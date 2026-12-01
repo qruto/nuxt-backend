@@ -29,7 +29,8 @@ const PRELAUNCH_FINDINGS: ReadonlySet<FindingId> = new Set<FindingId>([
 
 /**
  * Production's launch state, from its env names and the production ids
- * `billing.generated.ts` holds; `null` when the app has no billing catalog,
+ * `billing.generated.ts` holds (`billing.products.ts` on Stripe, Dodo and
+ * Creem); `null` when the app has no billing catalog,
  * or its id map does not load. The caller has read that production bills in
  * the provider's production environment.
  */

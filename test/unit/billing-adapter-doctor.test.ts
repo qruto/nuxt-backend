@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { adapterBillingFindings, adapterIdFindings, adapterProductKeys, adapterProviderOf } from '../../src/cli/billing/adapter-doctor'
 import { productionBillingLaunch } from '../../src/cli/billing/launch'
+import { runDoctorChecks } from '../../src/doctor'
 import type { BillingCatalog } from '../../src/convex/catalog'
 
 // Doctor on Stripe, Dodo and Creem: the catalog against billing.products.ts,
@@ -24,14 +25,14 @@ const CATALOG: BillingCatalog = {
 const roots: string[] = []
 afterAll(() => roots.forEach(root => rmSync(root, { recursive: true, force: true })))
 
-/** An app whose backend/billing.products.ts holds `products`, or none at all. */
-function app(products?: object): string {
+/** An app whose backend/billing.products.ts holds `products` (or this source), or none at all. */
+function app(products?: object | string): string {
   const root = mkdtempSync(join(tmpdir(), 'adapter-doctor-'))
   roots.push(root)
   writeFileSync(join(root, 'convex.json'), JSON.stringify({ functions: 'backend/' }))
   mkdirSync(join(root, 'backend'))
   writeFileSync(join(root, 'backend', 'billing.catalog.ts'), `export default ${JSON.stringify(CATALOG)}\n`)
-  if (products) writeFileSync(join(root, 'backend', 'billing.products.ts'), `export const products = ${JSON.stringify(products)}\n`)
+  if (products) writeFileSync(join(root, 'backend', 'billing.products.ts'), typeof products === 'string' ? products : `export const products = ${JSON.stringify(products)}\n`)
   return root
 }
 
@@ -75,6 +76,12 @@ describe('billing-adapter-ids', () => {
     expect((await adapterIdFindings(root, CATALOG, 'dodo', 'production', false))[0]).toMatchObject({ status: 'warn' })
     expect((await adapterIdFindings(app(), CATALOG, 'creem', 'sandbox'))[0]).toMatchObject({ status: 'warn' })
   })
+
+  it('fails a billing.products.ts that does not load, rather than reading it as empty', async () => {
+    const [ids] = await adapterIdFindings(app('throw new Error(\'boom\')\n'), CATALOG, 'stripe', 'sandbox')
+    expect(ids).toMatchObject({ status: 'fail' })
+    expect(ids!.message).toMatch(/does not load \(boom\)/)
+  })
 })
 
 describe('billing-adapter-token and billing-adapter-promotions', () => {
@@ -82,7 +89,7 @@ describe('billing-adapter-token and billing-adapter-promotions', () => {
   const ids = (findings: Awaited<ReturnType<typeof adapterBillingFindings>>) => findings.map(entry => `${entry.id}:${entry.status}`)
 
   it('takes a Stripe test key for the sandbox and a live one for production, and nothing else', async () => {
-    expect(ids(await adapterBillingFindings(root, CATALOG, { BILLING_ACCESS_TOKEN: 'rk_test_1' }, 'stripe', 'sandbox'))).toEqual(['billing-adapter-ids:pass'])
+    expect(ids(await adapterBillingFindings(root, CATALOG, { BILLING_ACCESS_TOKEN: 'rk_test_1' }, 'stripe', 'sandbox'))).toEqual(['billing-meter-usage:pass', 'billing-adapter-ids:pass'])
     expect(ids(await adapterBillingFindings(root, CATALOG, { BILLING_ACCESS_TOKEN: 'sk_live_1' }, 'stripe', 'sandbox'))).toContain('billing-adapter-token:fail')
     expect(ids(await adapterBillingFindings(root, CATALOG, { BILLING_ACCESS_TOKEN: 'sk_test_1' }, 'stripe', 'production'))).toContain('billing-adapter-token:fail')
     expect(ids(await adapterBillingFindings(root, CATALOG, { BILLING_ACCESS_TOKEN: 'polar_oat_1' }, 'stripe', 'sandbox'))).toContain('billing-adapter-token:fail')
@@ -92,6 +99,18 @@ describe('billing-adapter-token and billing-adapter-promotions', () => {
     expect(ids(await adapterBillingFindings(root, CATALOG, { BILLING_ACCESS_TOKEN: 'creem_1' }, 'creem', 'sandbox'))).toContain('billing-adapter-token:fail')
     expect(ids(await adapterBillingFindings(root, CATALOG, { BILLING_ACCESS_TOKEN: 'creem_test_1' }, 'creem', 'production'))).toContain('billing-adapter-token:fail')
     expect(ids(await adapterBillingFindings(root, CATALOG, { BILLING_ACCESS_TOKEN: 'anything' }, 'dodo', 'sandbox'))).not.toContain('billing-adapter-token:fail')
+  })
+
+  it('leaves the local ids and key alone under --prod, whose production checks read production\'s', async () => {
+    const misshapen = app({ sandbox: { studio: 'prod_s' } })
+    expect(ids(await adapterBillingFindings(misshapen, CATALOG, { BILLING_ACCESS_TOKEN: 'sk_test_1' }, 'stripe', 'sandbox', { prod: true }))).toEqual(['billing-meter-usage:pass'])
+  })
+
+  it('warns at a meter nothing funds, as on Polar', async () => {
+    const funded: BillingCatalog = { ...CATALOG, meters: { credits: {}, minutes: {} } }
+    const meter = (await adapterBillingFindings(root, funded, {}, 'stripe', 'sandbox')).find(entry => entry.id === 'billing-meter-usage')
+    expect(meter).toMatchObject({ status: 'warn' })
+    expect(meter!.message).toMatch(/minutes/)
   })
 
   it('names the catalog\'s running promotions as Polar\'s', async () => {
@@ -108,5 +127,23 @@ describe('the production launch on an adapter provider', () => {
     const launched = app({ production: { studio: 'price_live' } })
     expect(await productionBillingLaunch(launched, ['BILLING_ACCESS_TOKEN'], 'stripe')).toEqual({ launched: true })
     expect(await productionBillingLaunch(app({ production: {} }), ['BILLING_ACCESS_TOKEN'], 'stripe')).toEqual({ launched: false, reason: 'no_catalog' })
+    expect(await productionBillingLaunch(app('throw new Error(\'boom\')\n'), ['BILLING_ACCESS_TOKEN'], 'stripe')).toBeNull()
+  })
+})
+
+describe('doctor --prod on an adapter provider', () => {
+  const run = (root: string, billingProvider: string) => runDoctorChecks(root, {
+    prod: true,
+    only: ['billing'],
+    deployedNames: ['AUTH_SECRET', 'SITE_URL', 'BILLING_ACCESS_TOKEN', 'BILLING_PROVIDER'],
+    posture: Promise.resolve({ environment: 'production', siteOrigin: 'unset', email: 'unset', billingProvider } as never),
+  })
+
+  it('takes the provider production names, not the local one', async () => {
+    const root = app({ production: { studio: 'price_live' } })
+    const ids = (await run(root, 'stripe')).filter(entry => entry.id === 'billing-adapter-ids')
+    expect(ids).toEqual([expect.objectContaining({ status: 'fail' })])
+    expect(ids[0]!.message).toMatch(/no production id for studio:year, credits100/)
+    expect((await run(root, 'unset')).find(entry => entry.id === 'billing-adapter-ids')).toBeUndefined()
   })
 })

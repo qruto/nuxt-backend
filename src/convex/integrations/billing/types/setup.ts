@@ -400,7 +400,8 @@ export interface SetupBillingConfig {
   /**
    * Friendly product keys → provider product ids (`{ pro: '…' }`), so a
    * current subscription reads with its `productKey`. Usually supplied via
-   * `catalog`; an explicit map wins.
+   * `catalog`; an explicit map wins. Not with `commerce`, whose `products`
+   * is the map.
    */
   products?: Record<string, string>
   /**

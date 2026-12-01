@@ -219,6 +219,8 @@ describe('arguments', () => {
     expect(devSiteUrl(['-p', '4000'])).toBe('http://localhost:4000')
     expect(devSiteUrl(['--port', '3000'])).toBeUndefined()
     expect(devSiteUrl(['--port', 'auto'])).toBeUndefined()
+    expect(devSiteUrl(['--port', '99999'])).toBeUndefined()
+    expect(devSiteUrl(['--port', '0'])).toBeUndefined()
     expect(devSiteUrl(['--host'])).toBeUndefined()
   })
 

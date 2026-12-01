@@ -137,6 +137,7 @@ describe('adapter mode at the package boundary', () => {
     expect(commerceModeOf(components, {}, 'polar', 'sandbox', 'k')).toBeNull()
     expect(() => commerceModeOf(components, {}, 'stripe', 'sandbox', 'k')).toThrow(/needs `commerce: \{ definition, products \}`/)
     expect(() => commerceModeOf({ backend: {} } as never, { commerce: { definition: CATALOG, products: {} } }, 'dodo', 'sandbox', 'k')).toThrow(/no commerce records/)
+    expect(() => commerceModeOf(components, { commerce: { definition: CATALOG, products: {} }, products: { pro: 'price_old' } }, 'stripe', 'sandbox', 'k')).toThrow(/drop the top-level `products`/)
     const mode = commerceModeOf(components, { commerce: { definition: CATALOG, products: { production: IDS } } }, 'creem', 'production', 'k')!
     expect(mode.ids.products?.pro).toBe('price_pro')
     expect(mode.client().name).toBe('creem')

@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { type BillingCatalog, isFreePlan, planProductKey, pricedIntervals } from '../../convex/catalog'
+import { meterUsageFindings } from './doctor'
 import { billingProviderName, isAdapterProvider } from '../../convex/integrations/billing/providers/index'
 import type { BillingProviderName } from '../../convex/integrations/billing/providers/types'
 import { finding, type PreflightFinding } from '../../findings'
@@ -32,17 +33,15 @@ const ID_SHAPE: Record<AdapterName, { prefix: string, what: string }> = {
   creem: { prefix: 'prod_', what: 'a product id (prod_…)' },
 }
 
-/** The app's `billing.products.ts` (`products`, by environment), or `null` when there is none or it does not load. */
-export async function loadAdapterProducts(rootDir: string): Promise<{ sandbox?: Record<string, string>, production?: Record<string, string> } | null> {
+/** The ids `billing.products.ts` names, by environment. */
+type AdapterProducts = { sandbox?: Record<string, string>, production?: Record<string, string> }
+
+/** The app's `billing.products.ts` (`products`, by environment), or `null` when there is none; a file that does not import throws. */
+export async function loadAdapterProducts(rootDir: string): Promise<AdapterProducts | null> {
   const path = join(rootDir, resolveFunctionsDir(rootDir), 'billing.products.ts')
   if (!existsSync(path)) return null
-  try {
-    const module = await import(pathToFileURL(path).href) as { products?: { sandbox?: Record<string, string>, production?: Record<string, string> } }
-    return module.products ?? null
-  }
-  catch {
-    return null
-  }
+  const module = await import(pathToFileURL(path).href) as { products?: AdapterProducts }
+  return module.products ?? null
 }
 
 /** The catalog keys an adapter provider needs an id for: every price of a paid plan still sold, and every pack. */
@@ -75,16 +74,17 @@ function tokenProblem(name: AdapterName, token: string, environment: 'sandbox' |
  * is the catalog with `billing.products.ts`. Each paid plan price and pack
  * has an id in the environment billed, shaped as the provider's; the token
  * is the environment's; the catalog's promotions, which are Polar's, are
- * named as not sold there.
+ * named as not sold there. Under --prod, the ids and the key are
+ * production's, which the production checks read: the local ones are not.
  *
  * @internal
  */
-export async function adapterBillingFindings(rootDir: string, catalog: BillingCatalog, env: Record<string, string | undefined>, name: AdapterName, environment: 'sandbox' | 'production'): Promise<PreflightFinding[]> {
+export async function adapterBillingFindings(rootDir: string, catalog: BillingCatalog, env: Record<string, string | undefined>, name: AdapterName, environment: 'sandbox' | 'production', { prod = false }: { prod?: boolean } = {}): Promise<PreflightFinding[]> {
   const label = PROVIDER_LABEL[name]
-  const findings = await adapterIdFindings(rootDir, catalog, name, environment)
+  const findings = [...meterUsageFindings(catalog), ...prod ? [] : await adapterIdFindings(rootDir, catalog, name, environment)]
   const token = env.BILLING_ACCESS_TOKEN
-  const problem = token ? tokenProblem(name, token, environment) : undefined
-  if (problem) findings.push(finding('billing-adapter-token', 'fail', `BILLING_ACCESS_TOKEN ${problem}.`, `Put the ${environment === 'production' ? 'live' : 'test-mode'} ${label} key in .env.local and run \`npx nuxt-backend env push${environment === 'production' ? ' --prod' : ''}\`.`))
+  const problem = token && !prod ? tokenProblem(name, token, environment) : undefined
+  if (problem) findings.push(finding('billing-adapter-token', 'fail', `BILLING_ACCESS_TOKEN ${problem}.`, `Put the ${environment === 'production' ? 'live' : 'test-mode'} ${label} key in .env.local and run \`npx nuxt-backend env push${environment === 'production' ? ' --prod --force BILLING_ACCESS_TOKEN' : ''}\`.`))
   const promotions = Object.entries(catalog.discounts ?? {}).filter(([, discount]) => !discount.retired).map(([key]) => key)
   if (promotions.length > 0) {
     findings.push(finding(
@@ -99,9 +99,15 @@ export async function adapterBillingFindings(rootDir: string, catalog: BillingCa
 
 /** Every product the provider sells has its id in the environment billed, shaped as the provider's. */
 export async function adapterIdFindings(rootDir: string, catalog: BillingCatalog, name: AdapterName, environment: 'sandbox' | 'production', launched = true): Promise<PreflightFinding[]> {
-  const products = await loadAdapterProducts(rootDir)
-  const ids = products?.[environment] ?? {}
   const label = PROVIDER_LABEL[name]
+  let products: AdapterProducts | null
+  try {
+    products = await loadAdapterProducts(rootDir)
+  }
+  catch (error) {
+    return [finding('billing-adapter-ids', 'fail', `billing.products.ts does not load (${error instanceof Error ? error.message : String(error)}): the backend that imports it does not deploy, and nothing is for sale on ${label}.`, 'Fix the file so it exports `products`: { sandbox, production }, each an id by catalog key.')]
+  }
+  const ids = products?.[environment] ?? {}
   const shape = ID_SHAPE[name]
   const hint = `Create the products in ${label}'s ${environment === 'production' ? 'live mode' : 'test mode'}, and put each id in billing.products.ts under \`${environment}\`, by catalog key: https://nuxt-backend.dev/docs/services/merchants`
   const misshapen = Object.entries(ids).filter(([, id]) => typeof id === 'string' && id !== '' && !id.startsWith(shape.prefix)).map(([key, id]) => `${key} (${id})`)

@@ -322,12 +322,14 @@ export function serveCatalogProducts<Ctx, Product extends { id: string, isArchiv
  * provider without `commerce` config, or on a component without its
  * records, is a setup error, said at once.
  */
-export function commerceModeOf(components: BillingComponents, config: { commerce?: CommerceConfig }, provider: string | undefined, environment: ProviderEnvironment, accessToken: string | undefined): CommerceMode | null {
+export function commerceModeOf(components: BillingComponents, config: { commerce?: CommerceConfig, products?: Record<string, string> }, provider: string | undefined, environment: ProviderEnvironment, accessToken: string | undefined): CommerceMode | null {
   const name = billingProviderName(provider)
   if (!isAdapterProvider(name)) return null
   if (!config.commerce?.definition) {
     throw new TypeError(`[nuxt-backend] setupBilling: BILLING_PROVIDER is ${name}, which needs \`commerce: { definition, products }\` — the catalog (billing.catalog.ts) and ${name}'s id for each product.`)
   }
+  // One id map: the products table and a subscription's productKey both read commerce.products.
+  if (config.products) throw new TypeError(`[nuxt-backend] setupBilling: on ${name}, \`commerce.products\` names each product's id; drop the top-level \`products\`, which would disagree with it.`)
   const refs = components.backend.commerce
   if (!refs) throw new TypeError(`[nuxt-backend] setupBilling: BILLING_PROVIDER is ${name}, and this backend component has no commerce records — update nuxt-backend.`)
   const commerce = config.commerce

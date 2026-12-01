@@ -79,7 +79,7 @@ export function devSiteUrl(nuxtArgs: readonly string[]): string | undefined {
     if ((arg === '--port' || arg === '-p') && index + 1 < nuxtArgs.length) port = nuxtArgs[index + 1]
     else if (arg.startsWith('--port=')) port = arg.slice('--port='.length)
   }
-  if (!port || !/^\d{1,5}$/.test(port) || port === '3000') return undefined
+  if (!port || !/^\d{1,5}$/.test(port) || port === '3000' || Number(port) < 1 || Number(port) > 65535) return undefined
   return `${nuxtArgs.includes('--https') ? 'https' : 'http'}://localhost:${port}`
 }
 
