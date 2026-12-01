@@ -4,6 +4,7 @@ import { capabilityHealth } from '../../capabilities/health.js'
 import { detectCapabilities } from '../../capabilities/status.js'
 import { CAPABILITY_SWITCHES, type CapabilityContext, type CapabilityDeployment, type CapabilitySwitch } from '../../capabilities/types.js'
 import { readEnv } from '../delivery.js'
+import { isMerchantName, type MerchantName } from '../legal.js'
 import { parseBackendEnvironment } from '../environment.js'
 import { isLoopbackUrl } from '../loopback.js'
 import { parseMonitoringDsn } from '../monitoring.js'
@@ -30,6 +31,8 @@ const CLOUD_KINDS = new Set<CapabilityDeployment>(['cloud-dev', 'production', 'p
 interface BackendHealth {
   status: 'ok' | 'degraded' | 'failing'
   capabilities: Partial<Record<string, string>>
+  /** The merchant of record billing sells through (`BILLING_PROVIDER`), while billing is in use: the legal pages name it. */
+  merchant?: MerchantName
   detail?: Partial<Record<string, { reason: string, missingEnv: string[], top: string | null }>>
 }
 
@@ -161,7 +164,14 @@ export async function backendHealth(ctx: GenericActionCtx<GenericDataModel>, req
   const env = runtimeEnv()
   const statuses = detectCapabilities(deploymentLayerContext(env, readHealthHints(request.url)))
   const detail = parseBackendEnvironment(env.BACKEND_ENVIRONMENT) === 'development' || await isAdmin(ctx, auth, roles)
-  return detail ? capabilityHealth(statuses, { detail: true }) : capabilityHealth(statuses)
+  const health: BackendHealth = detail ? capabilityHealth(statuses, { detail: true }) : capabilityHealth(statuses)
+  return health.capabilities.billing && health.capabilities.billing !== 'missing' ? { ...health, merchant: merchantOf(env.BILLING_PROVIDER) } : health
+}
+
+/** The merchant of record `BILLING_PROVIDER` names, Polar unless it names another. */
+function merchantOf(value: string | undefined): MerchantName {
+  const name = (value ?? '').trim().toLowerCase()
+  return isMerchantName(name) ? name : 'polar'
 }
 
 /**

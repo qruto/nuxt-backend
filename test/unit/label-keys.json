@@ -1499,6 +1499,7 @@
   "legal.disclaimer": [],
   "legal.unset": ["fields"],
   "legal.thisApp": [],
+  "legal.merchantLocation": ["merchant"],
   "legal.nav": [],
   "legal.pages.privacy": [],
   "legal.pages.terms": [],

@@ -23,7 +23,7 @@ import { registerComponents } from '../helpers/register-components'
 // The pages render the public tables by name, as an app's same-named component would replace them.
 await registerComponents('LegalProcessors', 'LegalStorage', 'LegalDetail', 'LegalVersion', 'LegalContactPoints', 'LegalModeration')
 
-let health: { status: string, capabilities: Record<string, string> } | null = null
+let health: { status: string, capabilities: Record<string, string>, merchant?: string } | null = null
 registerEndpoint(HEALTH_ROUTE, () => health ?? { status: 'failing', capabilities: { data: 'failing' } })
 
 const { appConfig } = vi.hoisted(() => ({ appConfig: { backend: {} as Record<string, unknown> } }))
@@ -97,6 +97,21 @@ describe('the other legal pages', () => {
     const wrapper = await mountSuspended(LegalDocument, { props: { page: 'terms' } })
     expect(wrapper.text()).toContain('Polar sells our plans and credits to you as merchant of record')
     expect(wrapper.find('a[href="https://polar.sh/legal/checkout-buyer-terms"]').exists()).toBe(true)
+  })
+
+  it('names the merchant the backend sells through, and links buyer terms only where it knows them', async () => {
+    health!.capabilities.billing = 'live'
+    health!.merchant = 'stripe'
+    const terms = await mountSuspended(LegalDocument, { props: { page: 'terms' } })
+    expect(terms.text()).toContain('Stripe sells our plans and credits to you as merchant of record')
+    expect(terms.text()).not.toContain('Its terms for buyers')
+    const processors = await mountSuspended(LegalDocument, { props: { page: 'subprocessors' } })
+    expect(processors.find('[data-processor="billing"]').text()).toContain('Stripe')
+    expect(processors.find('[data-processor="billing"]').text()).toContain('Where Stripe\'s privacy notice says')
+    health!.merchant = 'dodo'
+    clearNuxtData('backend-legal-health')
+    const dodo = await mountSuspended(LegalDocument, { props: { page: 'terms' } })
+    expect(dodo.find('a[href="https://dodopayments.com/legal/buyer-terms"]').exists()).toBe(true)
   })
 
   it('the subprocessor list links each agreement it has', async () => {

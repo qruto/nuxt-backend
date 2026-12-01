@@ -163,6 +163,7 @@ const { t, details, app, paths } = legal
         <p>
           {{ t('terms.merchant', { merchant: legal.merchant.value.name }) }}
           <a
+            v-if="legal.merchant.value.terms"
             :href="legal.merchant.value.terms"
             rel="noopener"
             target="_blank"
