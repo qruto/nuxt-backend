@@ -95,7 +95,7 @@ describe('billing-adapter-token and billing-adapter-promotions', () => {
   })
 
   it('names the catalog\'s running promotions as Polar\'s', async () => {
-    const promoted: BillingCatalog = { ...CATALOG, discounts: { launch: { name: 'Launch', duration: 'once', code: 'LAUNCH', percentOff: 20 }, old: { name: 'Old', duration: 'once', code: 'OLD', percentOff: 10, retired: true } } }
+    const promoted: BillingCatalog = { ...CATALOG, discounts: { launch: { name: 'Launch', duration: 'once', code: 'LAUNCH', percentOff: 20, products: { plans: ['studio'] } }, old: { name: 'Old', duration: 'once', code: 'OLD', percentOff: 10, retired: true, products: { plans: ['studio'] } } } }
     const findings = await adapterBillingFindings(root, promoted, {}, 'stripe', 'sandbox')
     const promotions = findings.find(entry => entry.id === 'billing-adapter-promotions')
     expect(promotions).toMatchObject({ status: 'warn' })

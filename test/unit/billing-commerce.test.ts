@@ -88,10 +88,10 @@ describe('the product reads adapter mode answers from the catalog', () => {
   const client = (subscriptions: Subscription[]) => {
     const reads = {
       products: ids.products as Record<string, string>,
-      getProduct: async (): Promise<Row | null> => { throw new Error('read the table') },
-      listProducts: async (): Promise<Row[]> => { throw new Error('read the table') },
-      listAllUserSubscriptions: async () => subscriptions,
-      getCurrentSubscription: async (): Promise<(Subscription & { productKey?: string, product: Row }) | null> => { throw new Error('read the table') },
+      getProduct: async (_ctx: object, _args: { productId: string }): Promise<Row | null> => { throw new Error('read the table') },
+      listProducts: async (_ctx: object, _args?: { includeArchived?: boolean }): Promise<Row[]> => { throw new Error('read the table') },
+      listAllUserSubscriptions: async (_ctx: object, _args: { userId: string }) => subscriptions,
+      getCurrentSubscription: async (_ctx: object, _args: { userId: string }): Promise<(Subscription & { productKey?: string, product: Row }) | null> => { throw new Error('read the table') },
     }
     serveCatalogProducts(reads, rows)
     return reads
