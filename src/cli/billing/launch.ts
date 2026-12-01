@@ -1,5 +1,7 @@
 import { billingLaunch, type BillingLaunch } from '../../convex/billing-launch'
 import { finding, type FindingId, type PreflightFinding } from '../../findings'
+import type { adapterProviderOf } from './adapter-doctor'
+import { loadAdapterProducts } from './adapter-doctor'
 import { loadCatalog } from './doctor'
 import { loadGenerated } from './generated'
 
@@ -22,6 +24,7 @@ const PRELAUNCH_FINDINGS: ReadonlySet<FindingId> = new Set<FindingId>([
   'deployment-billing-webhook-secret',
   'billing-webhook-route',
   'billing-catalog-production',
+  'billing-adapter-ids',
 ])
 
 /**
@@ -30,10 +33,11 @@ const PRELAUNCH_FINDINGS: ReadonlySet<FindingId> = new Set<FindingId>([
  * or its id map does not load. The caller has read that production bills in
  * the provider's production environment.
  */
-export async function productionBillingLaunch(rootDir: string, deployed: readonly string[]): Promise<BillingLaunch | null> {
+export async function productionBillingLaunch(rootDir: string, deployed: readonly string[], adapter: ReturnType<typeof adapterProviderOf> = null): Promise<BillingLaunch | null> {
   try {
     if (!(await loadCatalog(rootDir))?.catalog) return null
-    const products = (await loadGenerated(rootDir)).production?.products
+    // On Stripe, Dodo and Creem the production ids are billing.products.ts's.
+    const products = adapter ? (await loadAdapterProducts(rootDir))?.production : (await loadGenerated(rootDir)).production?.products
     return billingLaunch({ environment: 'production', accessToken: deployed.includes('BILLING_ACCESS_TOKEN'), products })
   }
   catch {

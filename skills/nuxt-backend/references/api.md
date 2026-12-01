@@ -777,6 +777,9 @@ The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx n
 | `billing-promotion-limits` | billing | Promotion limits |
 | `billing-promotion-portal` | billing | Promotions and plan changes |
 | `billing-provider-sdk` | billing | Billing provider SDK |
+| `billing-adapter-ids` | billing | Provider product ids |
+| `billing-adapter-token` | billing | Provider key |
+| `billing-adapter-promotions` | billing | Promotions on the provider |
 | `billing-catalog-production` | billing | Production catalog |
 | `billing-launch` | billing | Billing launch |
 | `email-transport` | email | Email transport |

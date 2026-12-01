@@ -514,6 +514,24 @@ export const FINDING_DOCS = {
     why: 'Once a daily quota is reached, every send stops until midnight UTC, sign-in codes included: a launch day\'s sign-ups can reach it by noon.',
     fix: 'Move the account to a paid plan before launch: it has a monthly quota only.',
   },
+  'billing-adapter-ids': {
+    checks: '`BILLING_PROVIDER` names Stripe, Dodo or Creem, so the checks that read Polar\'s organization, its webhook endpoint and its customers do not run. Every price of a paid plan still sold (`pro`, `pro:year`) and every pack has its id in `billing.products.ts` under the environment billed (`sandbox`, or `production` under `--prod`), with the provider\'s shape: a Stripe price (`price_…`), a Dodo product (`pdt_…`), a Creem product (`prod_…`). A gap warns in development.',
+    fails: 'an id has another shape than the provider\'s',
+    prelaunch: true,
+    why: 'A catalog key with no id is not for sale, and a Stripe product id (`prod_…`) where its price id belongs fails every checkout of it.',
+    fix: 'Create the products in the provider\'s dashboard and put each id in `billing.products.ts` by catalog key ([Stripe, Dodo and Creem](/docs/services/merchants)).',
+  },
+  'billing-adapter-token': {
+    checks: 'On Stripe or Creem, `BILLING_ACCESS_TOKEN` visible here is a key of the environment billed: a test key for the sandbox, a live one for production; on Stripe, a secret or restricted key (`sk_…`, `rk_…`). No finding when it fits, without a token, or on Dodo, whose keys do not say.',
+    fails: 'the key is another environment\'s, or not a Stripe key',
+    why: 'A live key in development charges real cards, and a test key in production sells nothing.',
+    fix: 'Put the key of the environment billed in `.env.local` and run `npx nuxt-backend env push` (`--prod` for production).',
+  },
+  'billing-adapter-promotions': {
+    checks: 'On Stripe, Dodo or Creem, the catalog declares promotions (`discounts`) still running. Those are Polar\'s: a checkout that names one is refused there, and the pricing page offers none. No finding without one.',
+    why: 'A promotion the app advertises would be refused at checkout.',
+    fix: 'Create the codes in the provider\'s dashboard: a checkout takes one as `discountCode`.',
+  },
   'billing-catalog-production': {
     checks: 'Every price of a plan still sold (`pro`, `pro:year`), every pack and every meter of `billing.catalog.ts` has its production id in `billing.generated.ts`, which `billing sync --env production` writes. A retired plan is not asked for. A gap fails once production bills in the production environment and its billing is launched, and warns while it bills in the sandbox, on purpose or by default, or before billing launches there ([`billing-launch`](#billing-launch)). No finding without a catalog, or when the id map does not load.',
     prodFails: 'production bills in the production environment, its billing is launched, and an id is missing',

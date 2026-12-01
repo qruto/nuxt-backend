@@ -319,6 +319,24 @@
       "url": "/docs/reference/cli/diagnostics#billing-provider-sdk",
       "entry": "### `billing-provider-sdk`\n\nThe provider SDK the billing component resolves (its peer, from `@convex-dev/polar`'s own location, else the app's) is the 0.x line it is built on. No finding when it does not resolve.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `billing` | Billing provider SDK | Warns, never fails | Still a warning | No |\n\n**Why it matters:** The 1.0 SDK is a rewrite, and the billing component (`@convex-dev/polar` 0.9) breaks on it: its checkout, portal and webhook parsing. **Fix:** Pin `\"@polar-sh/sdk\": \"^0.49.0\"` in the app's `package.json` and reinstall, until a release of nuxt-backend supports the 1.x SDK. Check it again with `npx nuxt-backend doctor --only billing`."
     },
+    "billing-adapter-ids": {
+      "capability": "billing",
+      "title": "Provider product ids",
+      "url": "/docs/reference/cli/diagnostics#billing-adapter-ids",
+      "entry": "### `billing-adapter-ids`\n\n`BILLING_PROVIDER` names Stripe, Dodo or Creem, so the checks that read Polar's organization, its webhook endpoint and its customers do not run. Every price of a paid plan still sold (`pro`, `pro:year`) and every pack has its id in `billing.products.ts` under the environment billed (`sandbox`, or `production` under `--prod`), with the provider's shape: a Stripe price (`price_…`), a Dodo product (`pdt_…`), a Creem product (`prod_…`). A gap warns in development.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `billing` | Provider product ids | Fails when an id has another shape than the provider's; otherwise warns | A warning fails, except before billing launches | No |\n\n**Why it matters:** A catalog key with no id is not for sale, and a Stripe product id (`prod_…`) where its price id belongs fails every checkout of it. **Fix:** Create the products in the provider's dashboard and put each id in `billing.products.ts` by catalog key ([Stripe, Dodo and Creem](/docs/services/merchants)). Check it again with `npx nuxt-backend doctor --only billing`."
+    },
+    "billing-adapter-token": {
+      "capability": "billing",
+      "title": "Provider key",
+      "url": "/docs/reference/cli/diagnostics#billing-adapter-token",
+      "entry": "### `billing-adapter-token`\n\nOn Stripe or Creem, `BILLING_ACCESS_TOKEN` visible here is a key of the environment billed: a test key for the sandbox, a live one for production; on Stripe, a secret or restricted key (`sk_…`, `rk_…`). No finding when it fits, without a token, or on Dodo, whose keys do not say.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `billing` | Provider key | Fails when the key is another environment's, or not a Stripe key; otherwise warns | A warning fails | No |\n\n**Why it matters:** A live key in development charges real cards, and a test key in production sells nothing. **Fix:** Put the key of the environment billed in `.env.local` and run `npx nuxt-backend env push` (`--prod` for production). Check it again with `npx nuxt-backend doctor --only billing`."
+    },
+    "billing-adapter-promotions": {
+      "capability": "billing",
+      "title": "Promotions on the provider",
+      "url": "/docs/reference/cli/diagnostics#billing-adapter-promotions",
+      "entry": "### `billing-adapter-promotions`\n\nOn Stripe, Dodo or Creem, the catalog declares promotions (`discounts`) still running. Those are Polar's: a checkout that names one is refused there, and the pricing page offers none. No finding without one.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `billing` | Promotions on the provider | Warns, never fails | Still a warning | No |\n\n**Why it matters:** A promotion the app advertises would be refused at checkout. **Fix:** Create the codes in the provider's dashboard: a checkout takes one as `discountCode`. Check it again with `npx nuxt-backend doctor --only billing`."
+    },
     "billing-catalog-production": {
       "capability": "billing",
       "title": "Production catalog",
