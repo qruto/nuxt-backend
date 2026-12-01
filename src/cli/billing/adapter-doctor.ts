@@ -74,8 +74,9 @@ function tokenProblem(name: AdapterName, token: string, environment: 'sandbox' |
  * is the catalog with `billing.products.ts`. Each paid plan price and pack
  * has an id in the environment billed, shaped as the provider's; the token
  * is the environment's; the catalog's promotions, which are Polar's, are
- * named as not sold there. Under --prod, the ids and the key are
- * production's, which the production checks read: the local ones are not.
+ * named as not sold there. Under --prod neither local check runs: the
+ * production checks read production's ids, and production's key is not
+ * read at all.
  *
  * @internal
  */
