@@ -136,6 +136,7 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl }: Pr
           cancel_url: request.cancelUrl,
           metadata: { ...request.metadata, [ENTITY_METADATA_KEY]: entityId },
           discount_codes: request.discountCode ? [request.discountCode] : undefined,
+          feature_flags: request.allowDiscountCodes === false ? { allow_discount_code: false } : undefined,
           subscription_data: request.kind === 'subscription' && request.trialDays ? { trial_period_days: request.trialDays } : undefined,
         },
       })

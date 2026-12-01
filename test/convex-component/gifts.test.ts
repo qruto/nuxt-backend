@@ -70,6 +70,14 @@ describe('gift lifecycle (component)', () => {
     expect((await t.query(api.gifts.get, { giftId }))?.discountId).toBe('disc_1')
   })
 
+  test('getByOrder finds the gift its paid purchase order bought, and none for another order', async () => {
+    const giftId = await createGift()
+    expect(await t.query(api.gifts.getByOrder, { billingOrderId: 'pay_1' })).toBeNull()
+    await t.mutation(api.gifts.markPaid, { giftId, billingOrderId: 'pay_1' })
+    expect(await t.query(api.gifts.getByOrder, { billingOrderId: 'pay_1' })).toMatchObject({ id: giftId, status: 'paid' })
+    expect(await t.query(api.gifts.getByOrder, { billingOrderId: 'pay_2' })).toBeNull()
+  })
+
   test('markNotified stamps once, on the record the sender reads before sending', async () => {
     const giftId = await createGift()
     expect((await t.query(api.gifts.get, { giftId }))?.notifiedAt).toBeUndefined()

@@ -267,9 +267,9 @@ export function polarOnly(name: AdapterProviderName, what: string): Error {
 
 /**
  * The Polar SDK client in adapter mode: any use of it is refused (see
- * {@link polarOnly}), so a path the adapters do not serve yet (gifts,
- * passes, discounts, revenue, usage history, rewards) fails clearly
- * instead of calling Polar with a key of another provider.
+ * {@link polarOnly}), so a path the adapters do not serve yet (plan passes,
+ * discounts, revenue, usage history, rewards) fails clearly instead of
+ * calling Polar with a key of another provider.
  */
 export function refusingPolarClient<T extends object>(name: AdapterProviderName): T {
   return new Proxy({} as T, {

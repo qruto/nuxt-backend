@@ -623,6 +623,10 @@ describe('the provider requests the other options make', () => {
     const guest = JSON.parse(sent[1]!.body!)
     expect(guest.customer).toBeUndefined()
     expect(guest.subscription_data).toBeUndefined()
+    // The page offers a code unless the checkout turns it off, as a gift's does.
+    expect(guest.feature_flags).toBeUndefined()
+    await dodo.createCheckout({ productId: 'pdt_1', kind: 'one_time', customer: { entityId: 'ws_1' }, successUrl: 'https://comics.my/thanks', allowDiscountCodes: false })
+    expect(JSON.parse(sent[2]!.body!)).toMatchObject({ feature_flags: { allow_discount_code: false } })
   })
 
   it('keeps a Dodo reason the customer gave, and passes any other refusal on as it is', async () => {

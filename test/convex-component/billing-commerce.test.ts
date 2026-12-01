@@ -14,8 +14,9 @@ import { getBackendError } from '../../src/convex/errors'
 // `setupBilling({ commerce })`, a fake Stripe API behind `fetch`, and its
 // webhooks signed as Stripe signs them. The free plan's monthly credits, a
 // checkout, the subscription and its invoice filling the plan, the plan's
-// credits and features, a pack bought and refunded, a cancellation, and a
-// Polar-only feature refusing, all through the scaffold's functions.
+// credits and features, a pack bought and refunded, a cancellation, a
+// pack given as a gift, and a Polar-only feature refusing, all through the
+// scaffold's functions.
 
 const SECRET = 'whsec_commerce_suite'
 const SITE = 'http://localhost:3000'
@@ -183,7 +184,7 @@ describe('billing on Stripe Managed Payments (BILLING_PROVIDER=stripe)', { timeo
     expect(stripe.calls).toEqual([])
   })
 
-  test('opens a Stripe checkout for one catalog product, the entity in its metadata, and refuses what is Polar\'s', async () => {
+  test('opens a Stripe checkout for one catalog product, the entity in its metadata, and never the free plan', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
     const { url } = await ada.action(fn<'action'>('billing:generateCheckoutLink'), { productIds: ['price_pro_month'], origin: SITE, successUrl: `${SITE}/billing` }) as { url: string }
     expect(url).toBe('https://checkout.stripe.com/c/pay/cs_test_1')
@@ -193,7 +194,6 @@ describe('billing on Stripe Managed Payments (BILLING_PROVIDER=stripe)', { timeo
     expect(session.get('metadata[entity_id]')).toBe(ada.workspaceId)
     expect(session.get('success_url')).toMatch(/^http:\/\/localhost:3000\/billing\?checkout_return=[\da-f-]{36}$/)
     await expect(ada.action(fn<'action'>('billing:generateCheckoutLink'), { productIds: ['local:plan:free'], origin: SITE, successUrl: `${SITE}/billing` })).rejects.toThrow(/names the free plan/)
-    await expect(ada.action(fn<'action'>('billing:giftCheckout'), { pack: 'credits100', recipientEmail: 'bob@example.com', origin: SITE, successUrl: `${SITE}/billing` })).rejects.toThrow(/Polar's for now/)
   })
 
   test('fills the plan from the subscription and its invoice: features, quotas and the plan\'s credits, the free month lapsing', async () => {
@@ -353,6 +353,78 @@ describe('the orders, the lifecycle and the refusals on Stripe', { timeout: 30_0
     expect(await checkout({ productIds: ['price_pack_100'], discount: 'launch' })).toMatchObject({ code: 'invalid_input', data: { field: 'discount' } })
     expect(await checkout({ productIds: ['price_pack_100', 'price_pro_year'] })).toMatchObject({ code: 'invalid_input', data: { field: 'productIds' } })
     expect(await checkout({ productIds: ['price_unknown'] })).toMatchObject({ code: 'invalid_input' })
+  })
+})
+
+describe('gifts of a credit pack on Stripe', { timeout: 30_000 }, () => {
+  const refusal = (promise: Promise<unknown>) => promise.then(() => null, (error: unknown) => getBackendError(error))
+  const RECIPIENT = 'delivered+gift@resend.dev'
+
+  beforeEach(() => {
+    // The gift's email to its recipient goes out with a key (a test address takes it in test mode).
+    vi.stubEnv('EMAIL_API_KEY', 're_test_key')
+  })
+  afterEach(() => {
+    vi.stubEnv('EMAIL_API_KEY', '')
+  })
+
+  /** Ada, with a pack bought before (gifts open after a first purchase), and the gift she bought for the recipient, paid. */
+  const bought = async () => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    await t.action(internalFn('billing:startFreePlan'), { entityId: ada.workspaceId! })
+    await deliver('checkout.session.completed', { id: 'cs_first', mode: 'payment', payment_status: 'paid', payment_intent: 'pi_first', customer: 'cus_test_1', amount_total: 500, currency: 'usd', metadata: { entity_id: ada.workspaceId, product_id: 'price_pack_100' } })
+    const { url } = await ada.action(fn<'action'>('billing:giftCheckout'), { pack: 'credits100', recipientEmail: RECIPIENT, origin: SITE, successUrl: `${SITE}/gifts` }) as { url: string }
+    expect(url).toBe('https://checkout.stripe.com/c/pay/cs_test_1')
+    const session = stripe.calls.filter(call => call.path === 'checkout/sessions').at(-1)!.body
+    const giftId = session.get('metadata[giftId]')!
+    expect(session.get('line_items[0][price]')).toBe('price_pack_100')
+    expect(session.get('metadata[entity_id]')).toBe(ada.workspaceId)
+    expect(session.has('discounts[0][promotion_code]')).toBe(false)
+    await deliver('checkout.session.completed', { id: 'cs_gift', mode: 'payment', payment_status: 'paid', payment_intent: 'pi_gift', customer: 'cus_test_1', amount_total: 500, currency: 'usd', metadata: { entity_id: ada.workspaceId, product_id: 'price_pack_100', giftId } })
+    return { ada, giftId }
+  }
+
+  test('grants the purchaser nothing, and the recipient\'s claim grants the pack once into their own workspace', async () => {
+    const { ada, giftId } = await bought()
+    // The free month's 30 and the first pack's 100: the gift's 100 are not Ada's.
+    expect(await credits(ada)).toBe(130)
+    const recipient = await asUser(t, { email: RECIPIENT })
+    expect(await recipient.query(fn<'query'>('billing:getReceivedGifts'), {})).toMatchObject([{ id: giftId, pack: 'credits100', status: 'paid' }])
+    expect(await recipient.action(fn<'action'>('billing:claimGift'), { giftId })).toEqual({ url: null })
+    expect(await credits(recipient)).toBe(100)
+    expect(await recipient.query(fn<'query'>('billing:getReceivedGifts'), {})).toMatchObject([{ id: giftId, status: 'claimed' }])
+    // A second claim, and a redelivered purchase, grant nothing more.
+    expect(await recipient.action(fn<'action'>('billing:claimGift'), { giftId })).toEqual({ url: null })
+    await deliver('checkout.session.completed', { id: 'cs_gift', mode: 'payment', payment_status: 'paid', payment_intent: 'pi_gift', customer: 'cus_test_1', amount_total: 500, currency: 'usd', metadata: { entity_id: ada.workspaceId, product_id: 'price_pack_100', giftId } })
+    expect(await credits(recipient)).toBe(100)
+    expect(await credits(ada)).toBe(130)
+    // A refund after the claim leaves the credits with the recipient.
+    await deliver('refund.created', { id: 're_gift', payment_intent: 'pi_gift', amount: 500, currency: 'usd', status: 'succeeded' })
+    expect(await credits(recipient)).toBe(100)
+  })
+
+  test('voids the gift on a refund before the claim, and refunds it through Stripe when its sender cancels', async () => {
+    const { giftId } = await bought()
+    await deliver('refund.created', { id: 're_gift', payment_intent: 'pi_gift', amount: 500, currency: 'usd', status: 'succeeded' })
+    const recipient = await asUser(t, { email: RECIPIENT })
+    expect(await recipient.query(fn<'query'>('billing:getReceivedGifts'), {})).toEqual([])
+    expect(await refusal(recipient.action(fn<'action'>('billing:claimGift'), { giftId }))).toMatchObject({ code: 'forbidden', data: { reason: 'gift_refunded' } })
+    expect(await credits(recipient)).toBeUndefined()
+
+    t = testApp()
+    stripe = fakeStripe()
+    await t.action(internalFn('billing:syncProducts'), {})
+    const second = await bought()
+    await second.ada.action(fn<'action'>('billing:cancelGift'), { giftId: second.giftId })
+    const refund = stripe.calls.find(call => call.path === 'refunds')!
+    expect(refund.body.get('payment_intent')).toBe('pi_gift')
+    expect(refund.body.has('amount')).toBe(false)
+    expect(await second.ada.query(fn<'query'>('billing:getSentGifts'), {})).toMatchObject([{ id: second.giftId, status: 'refunded' }])
+  })
+
+  test('refuses a plan as a gift, which is Polar\'s', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    expect(await refusal(ada.action(fn<'action'>('billing:giftCheckout'), { plan: 'pro', months: 3, recipientEmail: RECIPIENT, origin: SITE, successUrl: `${SITE}/gifts` }))).toMatchObject({ code: 'unavailable', data: { reason: 'provider_unsupported' } })
   })
 })
 

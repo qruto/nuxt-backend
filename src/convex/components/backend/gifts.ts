@@ -354,6 +354,19 @@ export const get = query({
 })
 
 /**
+ * The gift a paid purchase order bought, or `null`: how an adapter
+ * provider's refund or dispute, which names only its order, finds it.
+ */
+export const getByOrder = query({
+  args: { billingOrderId: v.string() },
+  returns: v.union(vGift, v.null()),
+  handler: async (ctx, { billingOrderId }) => {
+    const row = await ctx.db.query('billingGifts').withIndex('billingOrderId', q => q.eq('billingOrderId', billingOrderId)).first()
+    return row ? toWire(row) : null
+  },
+})
+
+/**
  * The personal workspace of a user, the billing entity a gift is bought from
  * and claimed into by default: the workspace the sign-in hook made for them
  * (its slug starts `personal-<their id>`) that they still own, with no other

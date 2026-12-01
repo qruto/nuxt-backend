@@ -193,6 +193,7 @@ export interface BillingComponents {
       listByEmail: FunctionReference<'query', 'internal', { email: string, status?: 'paid' | 'claimed' }, GiftRecord[]>
       countBought: FunctionReference<'query', 'internal', { purchaserUserId: string, since: number, pendingSince: number, excludeGiftId?: string }, { count: number, oldest: number | null }>
       get: FunctionReference<'query', 'internal', { giftId: string }, GiftRecord | null>
+      getByOrder: FunctionReference<'query', 'internal', { billingOrderId: string }, GiftRecord | null>
       personalEntity: FunctionReference<'query', 'internal', { userId: string }, string | null>
       listByPurchaser: FunctionReference<'query', 'internal', { purchaserUserId: string }, GiftRecord[]>
       countToAddress: FunctionReference<'query', 'internal', { email: string, since: number, pendingSince: number, excludeGiftId?: string }, number>
