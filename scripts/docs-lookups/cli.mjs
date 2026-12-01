@@ -522,7 +522,7 @@ export const FINDING_DOCS = {
     fix: 'Create the products in the provider\'s dashboard and put each id in `billing.products.ts` by catalog key ([Stripe, Dodo and Creem](/docs/services/merchants)).',
   },
   'billing-adapter-token': {
-    checks: 'On Stripe or Creem, `BILLING_ACCESS_TOKEN` visible here is a key of the environment billed: a test key for the sandbox, a live one for production; on Stripe, a secret or restricted key (`sk_…`, `rk_…`). No finding when it fits, without a token, or on Dodo, whose keys do not say.',
+    checks: 'On Stripe or Creem, `BILLING_ACCESS_TOKEN` visible here is a key of the environment billed: a test key for the sandbox, a live one for production; on Stripe, a secret or restricted key (`sk_…`, `rk_…`). No finding when it fits, without a token, or on Dodo, whose keys do not say. Not under `--prod`: the key that bills there is production\'s own, which doctor does not read.',
     fails: 'the key is another environment\'s, or not a Stripe key',
     why: 'A live key in development charges real cards, and a test key in production sells nothing.',
     fix: 'Put the key of the environment billed in `.env.local` and run `npx nuxt-backend env push` (`--prod` for production).',
