@@ -449,6 +449,15 @@ describe('gifts of a credit pack on Stripe', { timeout: 30_000 }, () => {
     expect(await credits(ada)).toBe(130)
   })
 
+  test('records the workspace the credits went to when a racing claim granted them first', async () => {
+    const { giftId } = await bought()
+    const recipient = await asUser(t, { email: RECIPIENT })
+    await t.mutation(components.backend.commerce.grantCredits, { userId: 'ws-first', meterId: 'credits', amount: 100, externalId: `gift:${giftId}`, source: 'pack', rollover: true })
+    expect(await recipient.action(fn<'action'>('billing:claimGift'), { giftId })).toEqual({ url: null })
+    expect(await credits(recipient)).toBeUndefined()
+    expect(await t.query(components.backend.gifts.get, { giftId })).toMatchObject({ status: 'claimed', claimedEntityId: 'ws-first' })
+  })
+
   test('grants the pack to whoever paid when the order names a gift it did not buy', async () => {
     const { ada, giftId } = await bought()
     // A second payment for the gift already paid: the pack is the payer's.
@@ -575,7 +584,7 @@ describe('the credit grant ledger of adapter mode', () => {
     await t.mutation(ledger.forgetEntity, { entityId: 'w3' })
     expect(await t.query(ledger.getOrder, { orderId: 'o1' })).toBeNull()
     expect(await t.query(ledger.customerOf, { entityId: 'w3', provider: 'dodo' })).toBeNull()
-    expect(await t.query(ledger.hasGrant, { externalId: 'm1' })).toBe(false)
+    expect(await t.query(ledger.grantedTo, { externalId: 'm1' })).toBeNull()
   })
 
   test('counts each refund of an order once, a partial one keeping the order part paid', async () => {

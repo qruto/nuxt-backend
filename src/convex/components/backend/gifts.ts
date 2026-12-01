@@ -155,6 +155,12 @@ export const markPaid = mutation({
     const gift = await ctx.db.get('billingGifts', giftId)
     if (!gift || gift.status !== 'pending') return null
     const now = Date.now()
+    // An adapter's order refunded or disputed since its webhook read it as paid: the gift ends here, in this transaction.
+    const order = paid.billingOrderId === undefined ? null : await ctx.db.query('billingCommerceOrders').withIndex('orderId', q => q.eq('orderId', paid.billingOrderId!)).first()
+    if (order && order.status !== 'paid') {
+      await ctx.db.patch('billingGifts', giftId, { status: 'refunded', refundedAt: now })
+      return null
+    }
     // The date the purchaser chose, else now: delivered by the paying webhook or the sweep, never by a read.
     await ctx.db.patch('billingGifts', giftId, { status: 'paid', paidAt: now, deliverAt: gift.deliverAt ?? now, ...paid })
     return null

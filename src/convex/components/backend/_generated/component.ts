@@ -4072,11 +4072,11 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         { balance: number; granted: boolean },
         Name
       >;
-      hasGrant: FunctionReference<
+      grantedTo: FunctionReference<
         "query",
         "internal",
         { externalId: string },
-        boolean,
+        string | null,
         Name
       >;
       holdReversal: FunctionReference<

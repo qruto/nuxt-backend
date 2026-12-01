@@ -71,8 +71,9 @@ credits and gifts.
   component keeps the credit ledger and the orders. The free plan is the app's own there: no
   subscription row (`subscription` is null, `isFree` true). React to events with
   `commerce.onEvent`, idempotent.
-- A gift is a credit pack there: the purchaser buys the pack itself (codes off), and the claim
-  grants it from the ledger, with no checkout. A plan as a gift (a pass), catalog discounts, save
+- A gift is a credit pack there, on Stripe and Dodo: the purchaser buys the pack itself (codes
+  off), and the claim grants it from the ledger, with no checkout. Creem's page always takes a
+  code, so gifts refuse there. A plan as a gift (a pass), catalog discounts, save
   offers, the reverse trial, usage history, revenue and referral rewards are Polar's for now: they refuse with `unavailable` (reason
   `provider_unsupported`). See https://nuxt-backend.dev/docs/services/merchants.
 

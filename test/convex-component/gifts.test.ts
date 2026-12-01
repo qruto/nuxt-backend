@@ -78,6 +78,15 @@ describe('gift lifecycle (component)', () => {
     expect(await t.query(api.gifts.getByOrder, { billingOrderId: 'pay_2' })).toBeNull()
   })
 
+  test('markPaid ends the gift refunded when its adapter order was refunded since the webhook read it', async () => {
+    const giftId = await createGift()
+    await t.mutation(api.commerce.recordOrder, { orderId: 'pay_r', provider: 'stripe', entityId: 'org-1', amount: 500, currency: 'usd' })
+    await t.mutation(api.commerce.refundOrder, { orderId: 'pay_r', refundId: 're_1' })
+    await t.mutation(api.gifts.markPaid, { giftId, billingOrderId: 'pay_r' })
+    expect(await t.query(api.gifts.get, { giftId })).toMatchObject({ status: 'refunded' })
+    expect(await t.query(api.gifts.getByOrder, { billingOrderId: 'pay_r' })).toBeNull()
+  })
+
   test('markNotified stamps once, on the record the sender reads before sending', async () => {
     const giftId = await createGift()
     expect((await t.query(api.gifts.get, { giftId }))?.notifiedAt).toBeUndefined()
