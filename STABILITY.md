@@ -538,6 +538,9 @@ The backend component's maintenance is part of this surface by its windows: what
   - `site-url-origin`
 - `billing`:
   - `billing-access`
+  - `billing-adapter-ids`
+  - `billing-adapter-promotions`
+  - `billing-adapter-token`
   - `billing-benefit-grace`
   - `billing-catalog-production`
   - `billing-checkout-links`
