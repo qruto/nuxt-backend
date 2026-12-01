@@ -524,6 +524,7 @@ export const FINDING_DOCS = {
   'billing-adapter-token': {
     checks: 'On Stripe or Creem, `BILLING_ACCESS_TOKEN` visible here is a key of the environment billed: a test key for the sandbox, a live one for production; on Stripe, a secret or restricted key (`sk_…`, `rk_…`). No finding when it fits, without a token, or on Dodo, whose keys do not say. Not under `--prod`: the key that bills there is production\'s own, which doctor does not read.',
     fails: 'the key is another environment\'s, or not a Stripe key',
+    devOnly: true,
     why: 'A live key in development charges real cards, and a test key in production sells nothing.',
     fix: 'Put the key of the environment billed in `.env.local` and run `npx nuxt-backend env push` (`--prod` for production).',
   },
@@ -682,6 +683,7 @@ export const findingIds = () => Object.keys(FINDINGS)
 /** When a finding fails, in dev and under `--prod`, as its entry's table says it. */
 function severities(entry, docs) {
   const dev = docs.prodOnly ? 'Not checked' : docs.fails ? `Fails when ${docs.fails}; otherwise warns` : 'Warns, never fails'
+  if (docs.devOnly) return { dev, prod: 'Not checked' }
   if (entry.prod === 'fail') return { dev, prod: docs.prelaunch ? 'A warning fails, except before billing launches' : 'A warning fails' }
   if (docs.prodFails) return { dev, prod: `Fails when ${docs.prodFails}; otherwise warns` }
   if (docs.notChecked) return { dev, prod: 'Passes, saying it was not checked' }
