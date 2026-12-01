@@ -71,7 +71,7 @@ function invoiceSubscription(invoice: any): { id: string | null, metadata: Recor
   }
 }
 
-/** A paid invoice (a subscription's charge) as an order: the invoice id is the order id. */
+/** A paid subscription invoice (a subscription's charge) as an order: the invoice id is the order id. */
 export function stripeInvoiceOrder(invoice: any): NeutralOrder {
   const line = invoice.lines?.data?.[0]
   const { id: subscriptionId, metadata } = invoiceSubscription(invoice)
@@ -129,8 +129,13 @@ export function readStripeEvent(event: any): NeutralBillingEvent {
       return object.mode === 'payment' && object.payment_status === 'paid'
         ? { type: 'order.paid', order: stripeSessionOrder(object), providerType }
         : { type: 'ignored', providerType }
-    case 'invoice.paid':
-      return { type: 'order.paid', order: stripeInvoiceOrder(object), providerType }
+    case 'invoice.paid': {
+      // Managed Payments invoices a one-time Checkout payment too
+      // (`billing_reason: manual`, no subscription): its session is the
+      // order, so only a subscription's invoice is one here.
+      const order = stripeInvoiceOrder(object)
+      return order.subscriptionId ? { type: 'order.paid', order, providerType } : { type: 'ignored', providerType }
+    }
     case 'customer.subscription.created':
     case 'customer.subscription.updated':
     case 'customer.subscription.deleted':
@@ -232,7 +237,8 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl }: 
   /**
    * The invoice order a PaymentIntent paid, as `order.paid` named it: a
    * refund or a dispute names the PaymentIntent, a subscription's order is
-   * its invoice. `null` for a one-time order, whose id is the PaymentIntent.
+   * its invoice. `null` for a one-time order, whose id is the PaymentIntent,
+   * though Managed Payments invoices that payment too.
    */
   const invoiceOrderOf = async (paymentIntent: string): Promise<{ orderId: string, subscriptionId: string | null } | null> => {
     const payments = await call<{ data: any[] }>('invoice payment read', {
@@ -242,7 +248,8 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl }: 
     })
     const invoice = payments.data[0]?.invoice
     const orderId = idOf(invoice)
-    return orderId ? { orderId, subscriptionId: idOf(invoice?.parent?.subscription_details?.subscription) } : null
+    const subscriptionId = idOf(invoice?.parent?.subscription_details?.subscription) ?? idOf(invoice?.subscription)
+    return orderId && subscriptionId ? { orderId, subscriptionId } : null
   }
 
   /** A refund or dispute event with the order id `order.paid` gave it. */
@@ -326,6 +333,16 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl }: 
         if (!url) throw new Error(`[nuxt-backend] Stripe invoice ${orderId} has no link yet: it is not finalized.`)
         return { kind: 'url', url }
       }
+      // Managed Payments invoices a one-time payment as well: its invoice is
+      // the document a buyer keeps, the charge's receipt the fallback.
+      const payments = await call<{ data: any[] }>('invoice payment read', {
+        method: 'GET',
+        path: 'invoice_payments',
+        query: { 'payment[type]': 'payment_intent', 'payment[payment_intent]': orderId, 'limit': 1, 'expand[]': 'data.invoice' },
+      })
+      const invoiced = payments.data?.[0]?.invoice
+      const invoiceUrl = str(invoiced?.hosted_invoice_url) ?? str(invoiced?.invoice_pdf)
+      if (invoiceUrl) return { kind: 'url', url: invoiceUrl }
       const intent = await call<any>('receipt read', { method: 'GET', path: `payment_intents/${encodeURIComponent(orderId)}`, query: { 'expand[]': 'latest_charge' } })
       const url = str(intent.latest_charge?.receipt_url)
       if (!url) throw new Error(`[nuxt-backend] Stripe order ${orderId} has no receipt link: Managed Payments emails it from Link.`)

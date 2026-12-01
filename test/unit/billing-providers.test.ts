@@ -129,6 +129,11 @@ describe('stripe managed payments', () => {
     const invoice = readStripeEvent({ type: 'invoice.paid', data: { object: { id: 'in_1', customer: 'cus_1', amount_paid: 900, currency: 'usd', total_taxes: [{ amount: 50 }, { amount: 25 }], lines: { data: [{ pricing: { price_details: { price: 'price_monthly' } } }] }, parent: { subscription_details: { subscription: 'sub_1', metadata: { entity_id: 'ws_1' } } } } } })
     expect(invoice).toMatchObject({ type: 'order.paid', order: { id: 'in_1', subscriptionId: 'sub_1', entityId: 'ws_1', productId: 'price_monthly', taxAmount: 75 } })
 
+    // Managed Payments invoices a one-time Checkout payment as well: that
+    // invoice is the session's order again, never a second one.
+    const oneTimeInvoice = { id: 'in_2', billing_reason: 'manual', customer: 'cus_1', amount_paid: 499, currency: 'eur', parent: null, lines: { data: [{ pricing: { price_details: { price: 'price_issue1' } } }] } }
+    expect(readStripeEvent({ type: 'invoice.paid', data: { object: oneTimeInvoice } })).toEqual({ type: 'ignored', providerType: 'invoice.paid' })
+
     const subscription = readStripeEvent({ type: 'customer.subscription.updated', data: { object: { id: 'sub_1', customer: 'cus_1', status: 'active', cancel_at_period_end: true, metadata: { entity_id: 'ws_1' }, items: { data: [{ id: 'si_1', price: { id: 'price_monthly' }, current_period_end: 1_800_000_000 }] } } } })
     expect(subscription).toMatchObject({ type: 'subscription.updated', subscription: { id: 'sub_1', status: 'active', cancelAtPeriodEnd: true, productId: 'price_monthly', currentPeriodEnd: 1_800_000_000_000 } })
     expect(readStripeEvent({ type: 'customer.subscription.deleted', data: { object: { id: 'sub_1', status: 'canceled' } } })).toMatchObject({ subscription: { status: 'ended' } })
@@ -159,6 +164,10 @@ describe('stripe managed payments', () => {
     expect(sent[0]!.url.searchParams.get('payment[payment_intent]')).toBe('pi_9')
     const oneTime = await deliver(createStripeProvider({ apiKey: 'sk_test_1', environment: 'sandbox', fetch: fakeFetch(() => ({ data: [] })).impl }), { id: 'evt_d', type: 'charge.dispute.created', data: { object: { payment_intent: 'pi_1' } } })
     expect(oneTime?.event).toMatchObject({ type: 'order.disputed', orderId: 'pi_1', subscriptionId: null })
+    // A one-time payment Managed Payments invoiced keeps its PaymentIntent, the id order.paid gave it.
+    const invoiced = createStripeProvider({ apiKey: 'sk_test_1', environment: 'sandbox', fetch: fakeFetch(() => ({ data: [{ invoice: { id: 'in_2', parent: null } }] })).impl })
+    const invoicedRefund = await deliver(invoiced, { id: 'evt_r2', type: 'refund.created', data: { object: { id: 're_2', payment_intent: 'pi_2', status: 'succeeded' } } })
+    expect(invoicedRefund?.event).toMatchObject({ type: 'order.refunded', refund: { orderId: 'pi_2', subscriptionId: null } })
   })
 
   it('refuses a change of billing interval at the next renewal, which Stripe would bill at once', async () => {
@@ -201,6 +210,10 @@ describe('stripe managed payments', () => {
       if (r.url.pathname.endsWith('/payment_intents/pi_1')) return { id: 'pi_1', latest_charge: { receipt_url: 'https://pay.stripe.com/r/1' } }
       if (r.url.pathname.endsWith('/payment_intents/pi_link')) return { id: 'pi_link', latest_charge: {} }
       if (r.url.pathname.endsWith('/promotion_codes')) return { data: [] }
+      if (r.url.pathname.endsWith('/invoice_payments')) {
+        const paid = r.url.searchParams.get('payment[payment_intent]') === 'pi_invoiced'
+        return { data: paid ? [{ invoice: { id: 'in_mp', hosted_invoice_url: 'https://invoice.stripe.com/i/mp' } }] : [] }
+      }
       return { id: 'sub_1', status: 'active', items: { data: [] } }
     })
     const stripe = createStripeProvider({ apiKey: 'sk_test_1', environment: 'sandbox', fetch: impl })
@@ -221,6 +234,8 @@ describe('stripe managed payments', () => {
 
     expect(await stripe.invoice('in_1')).toEqual({ kind: 'url', url: 'https://invoice.stripe.com/i/1' })
     expect(await stripe.invoice('pi_1')).toEqual({ kind: 'url', url: 'https://pay.stripe.com/r/1' })
+    // Managed Payments invoices a one-time payment too: that invoice is the link.
+    expect(await stripe.invoice('pi_invoiced')).toEqual({ kind: 'url', url: 'https://invoice.stripe.com/i/mp' })
     await expect(stripe.invoice('in_draft')).rejects.toThrow(/not finalized/)
     await expect(stripe.invoice('pi_link')).rejects.toThrow(/receipt/)
     await expect(stripe.createCheckout({ productId: 'price_1', kind: 'one_time', customer: { entityId: 'ws_1' }, successUrl: 'https://comics.my/thanks', discountCode: 'NOPE' })).rejects.toThrow(/NOPE/)
