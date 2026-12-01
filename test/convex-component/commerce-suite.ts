@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest'
 import { defineSchema, makeFunctionReference, type FunctionReference } from 'convex/server'
 import type { TestConvex } from 'convex-test'
 import type { BillingCatalog } from '../../src/convex/catalog'
@@ -333,6 +333,19 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
     test('refuses a pause with a resume date, which no adapter can schedule', async () => {
       const { ada } = await subscribedAda()
       expect(await refusal(ada.action(fn<'action'>('billing:pauseSubscription'), { resumesAt: Date.now() + 60 * 24 * 3600 * 1000 }))).toMatchObject({ code: 'unavailable', data: { reason: 'provider_unsupported' } })
+    })
+
+    test('opens a gift of a pack where the checkout can keep codes off, and refuses one on Creem, whose page always takes a code', async () => {
+      // A gift is sent by email, so it needs a key (a test address takes it in test mode).
+      vi.stubEnv('EMAIL_API_KEY', 're_test_key')
+      onTestFinished(() => {
+        vi.stubEnv('EMAIL_API_KEY', '')
+      })
+      const ada = await freeAda()
+      await deliver(events.pack(ada.workspaceId!, 'order_before_gift'))
+      const gift = await refusal(ada.action(fn<'action'>('billing:giftCheckout'), { pack: 'credits100', recipientEmail: 'delivered+gift@resend.dev', origin: SITE, successUrl: `${SITE}/gifts` }))
+      if (fixture.name === 'creem') expect(gift).toMatchObject({ code: 'unavailable', data: { reason: 'provider_unsupported' } })
+      else expect(gift).toBeNull()
     })
 
     test('cancels at the period\'s end, takes it back, pauses, and returns to the free plan when it ends', async () => {

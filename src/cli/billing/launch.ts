@@ -1,5 +1,7 @@
 import { billingLaunch, type BillingLaunch } from '../../convex/billing-launch'
 import { finding, type FindingId, type PreflightFinding } from '../../findings'
+import type { adapterProviderOf } from './adapter-doctor'
+import { loadAdapterProducts } from './adapter-doctor'
 import { loadCatalog } from './doctor'
 import { loadGenerated } from './generated'
 
@@ -22,18 +24,21 @@ const PRELAUNCH_FINDINGS: ReadonlySet<FindingId> = new Set<FindingId>([
   'deployment-billing-webhook-secret',
   'billing-webhook-route',
   'billing-catalog-production',
+  'billing-adapter-ids',
 ])
 
 /**
  * Production's launch state, from its env names and the production ids
- * `billing.generated.ts` holds; `null` when the app has no billing catalog,
+ * `billing.generated.ts` holds (`billing.products.ts` on Stripe, Dodo and
+ * Creem); `null` when the app has no billing catalog,
  * or its id map does not load. The caller has read that production bills in
  * the provider's production environment.
  */
-export async function productionBillingLaunch(rootDir: string, deployed: readonly string[]): Promise<BillingLaunch | null> {
+export async function productionBillingLaunch(rootDir: string, deployed: readonly string[], adapter: ReturnType<typeof adapterProviderOf> = null): Promise<BillingLaunch | null> {
   try {
     if (!(await loadCatalog(rootDir))?.catalog) return null
-    const products = (await loadGenerated(rootDir)).production?.products
+    // On Stripe, Dodo and Creem the production ids are billing.products.ts's.
+    const products = adapter ? (await loadAdapterProducts(rootDir))?.production : (await loadGenerated(rootDir)).production?.products
     return billingLaunch({ environment: 'production', accessToken: deployed.includes('BILLING_ACCESS_TOKEN'), products })
   }
   catch {
@@ -44,13 +49,13 @@ export async function productionBillingLaunch(rootDir: string, deployed: readonl
 /** Why production's billing is not launched, as the finding says it. */
 const NOT_LAUNCHED_BECAUSE = {
   no_access_token: 'it bills in the provider\'s production environment and holds no BILLING_ACCESS_TOKEN',
-  no_catalog: 'it holds BILLING_ACCESS_TOKEN, but billing.generated.ts has no production products (billing sync --env production has not run)',
+  no_catalog: 'it holds BILLING_ACCESS_TOKEN, but has no production products: billing.generated.ts has none (billing sync --env production has not run), or on Stripe, Dodo and Creem billing.products.ts has none under `production`',
 } as const
 
 /** The launch steps still to take, from the reason. */
 function launchSteps(reason: keyof typeof NOT_LAUNCHED_BECAUSE): string {
   const token = 'put the live organization token in .env.local as BILLING_ACCESS_TOKEN and run `npx nuxt-backend env push --prod`; '
-  return `Once the provider has reviewed the organization: ${reason === 'no_access_token' ? token : ''}run \`npx nuxt-backend billing sync --env production\` with production's deploy key, commit and deploy the billing.generated.ts it writes, then start everyone who joined meanwhile on the free plan: \`npx convex run --prod billing:startFreePlan '{}'\`.`
+  return `Once the provider has reviewed the organization: ${reason === 'no_access_token' ? token : ''}run \`npx nuxt-backend billing sync --env production\` with production's deploy key, commit and deploy the billing.generated.ts it writes (on Stripe, Dodo and Creem: put the live product ids under \`production\` in billing.products.ts, and deploy), then start everyone who joined meanwhile on the free plan: \`npx convex run --prod billing:startFreePlan '{}'\`.`
 }
 
 /** `billing-launch`: production's billing launched, or the state it is in until then and the steps that launch it. */

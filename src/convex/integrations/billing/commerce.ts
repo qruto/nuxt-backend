@@ -267,9 +267,9 @@ export function polarOnly(name: AdapterProviderName, what: string): Error {
 
 /**
  * The Polar SDK client in adapter mode: any use of it is refused (see
- * {@link polarOnly}), so a path the adapters do not serve yet (gifts,
- * passes, discounts, revenue, usage history, rewards) fails clearly
- * instead of calling Polar with a key of another provider.
+ * {@link polarOnly}), so a path the adapters do not serve yet (plan passes,
+ * discounts, revenue, usage history, rewards) fails clearly instead of
+ * calling Polar with a key of another provider.
  */
 export function refusingPolarClient<T extends object>(name: AdapterProviderName): T {
   return new Proxy({} as T, {
@@ -281,17 +281,55 @@ export function refusingPolarClient<T extends object>(name: AdapterProviderName)
   })
 }
 
+/** The provider component client's product and current-subscription reads, which adapter mode answers from the catalog. */
+interface ProductReads<Ctx, Product, Subscription> {
+  products: Record<string, string>
+  getProduct: (ctx: Ctx, args: { productId: string }) => Promise<Product | null>
+  listProducts: (ctx: Ctx, args?: { includeArchived?: boolean }) => Promise<Product[]>
+  listAllUserSubscriptions: (ctx: Ctx, args: { userId: string }) => Promise<Subscription[]>
+  getCurrentSubscription: (ctx: Ctx, args: { userId: string }) => Promise<(Subscription & { productKey?: string, product: Product }) | null>
+}
+
+/**
+ * Answer the provider client's product reads from the catalog in code, not
+ * the products table: an adapter provider's catalog is the code, so a
+ * changed `billing.products.ts` or another `BILLING_PROVIDER` prices the
+ * page at the next push, with no `billing:syncProducts` to run, and a
+ * subscription whose product the table lacks never fails a read. The
+ * current subscription is the component's own read on these products: the
+ * one not ended, none for a trial past its end.
+ */
+export function serveCatalogProducts<Ctx, Product extends { id: string, isArchived: boolean }, Subscription extends { productId: string, endedAt?: string | null, status: string, trialEnd?: string | null }>(
+  client: ProductReads<Ctx, Product, Subscription>,
+  rows: readonly Product[],
+): void {
+  const byId = new Map(rows.map(row => [row.id, row]))
+  client.getProduct = async (_ctx, { productId }) => byId.get(productId) ?? null
+  client.listProducts = async (_ctx, args) => rows.filter(row => args?.includeArchived || !row.isArchived)
+  client.getCurrentSubscription = async (ctx, { userId }) => {
+    const subscription = (await client.listAllUserSubscriptions(ctx, { userId })).find(row => row.endedAt == null)
+    if (!subscription) return null
+    if (subscription.status === 'trialing' && subscription.trialEnd && subscription.trialEnd <= new Date().toISOString()) return null
+    const product = byId.get(subscription.productId)
+    if (!product) return null
+    const productKey = Object.keys(client.products).find(key => client.products[key] === subscription.productId)
+    return { ...subscription, productKey, product }
+  }
+}
+
 /**
  * Adapter mode for one `setupBilling` call, or `null` on Polar. An adapter
  * provider without `commerce` config, or on a component without its
  * records, is a setup error, said at once.
  */
-export function commerceModeOf(components: BillingComponents, config: { commerce?: CommerceConfig }, provider: string | undefined, environment: ProviderEnvironment, accessToken: string | undefined): CommerceMode | null {
+export function commerceModeOf(components: BillingComponents, config: { commerce?: CommerceConfig, products?: Record<string, string> }, provider: string | undefined, environment: ProviderEnvironment, accessToken: string | undefined): CommerceMode | null {
   const name = billingProviderName(provider)
   if (!isAdapterProvider(name)) return null
   if (!config.commerce?.definition) {
     throw new TypeError(`[nuxt-backend] setupBilling: BILLING_PROVIDER is ${name}, which needs \`commerce: { definition, products }\` — the catalog (billing.catalog.ts) and ${name}'s id for each product.`)
   }
+  // One id map: the products table and a subscription's productKey both read commerce.products.
+  if (config.products) throw new TypeError(`[nuxt-backend] setupBilling: on ${name}, \`commerce.products\` names each product's id; drop the top-level \`products\`, which would disagree with it.`)
   const refs = components.backend.commerce
   if (!refs) throw new TypeError(`[nuxt-backend] setupBilling: BILLING_PROVIDER is ${name}, and this backend component has no commerce records — update nuxt-backend.`)
   const commerce = config.commerce

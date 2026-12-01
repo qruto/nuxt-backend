@@ -9,6 +9,7 @@ import type { BillingContext } from './context.js'
 import type { BillingCustomers } from './customers.js'
 import type { BillingEntitlements } from './entitlements.js'
 import type { BillingFreePlan, FreePlanStart, QueueCtx } from './free-plan.js'
+import type { BillingGifts } from './gifts.js'
 import type { NeutralBillingEvent, NeutralOrder, NeutralSubscription } from './providers/types.js'
 import type { ProviderCtx, RunWriteCtx } from './types/base.js'
 
@@ -16,7 +17,8 @@ import type { ProviderCtx, RunWriteCtx } from './types/base.js'
 // event: the subscription into the provider component's subscriptions
 // table, the paid order into the order ledger with its credits granted,
 // a refund or a dispute taking the credits back; then the entity's plan is
-// written to the cache again. And the credit cycle the provider does not
+// written to the cache again; an order that bought a gift grants its pack
+// to nobody until the gift is claimed (gift-commerce.ts). And the credit cycle the provider does not
 // run: the free plan's monthly allowance (and a yearly plan's on a monthly
 // meter cycle), granted a month at a time on the scheduler.
 
@@ -145,6 +147,7 @@ export function createCommerceEvents(
   { refreshEntitlements }: Pick<BillingEntitlements, 'refreshEntitlements'>,
   { recordTrial }: Pick<BillingCustomers, 'recordTrial'>,
   freePlan: Pick<BillingFreePlan, 'restartAfterRevoke'>,
+  gifts: Pick<BillingGifts, 'commerceOrderPaid' | 'commerceOrderReversed'>,
 ) {
   const { provider, providerLib, components, webhookLog, webhookSecret, recordEvent, entityDeleting, cache } = context
   const commerce = context.commerce!
@@ -322,7 +325,8 @@ export function createCommerceEvents(
     // A redelivered order grants again what an earlier attempt may not have: each grant lands once by its key.
     const product = productOf(productId)
     const stored = await ctx.runQuery(refs.getOrder, { orderId: order.id })
-    await grantOrder(ctx, entityId, order, product, stored?.createdAt ?? Date.now())
+    // A gift's purchase grants nothing to the purchaser: the recipient's claim grants the pack.
+    if (!await gifts.commerceOrderPaid(ctx, order, stored)) await grantOrder(ctx, entityId, order, product, stored?.createdAt ?? Date.now())
     await settleRecorded(ctx, entityId, order, product, recorded, stored)
   }
 
@@ -373,6 +377,8 @@ export function createCommerceEvents(
     const { order } = counted
     // A whole refund takes the order's credits back; a partial one keeps them. A redelivery finishes a take-back that failed.
     if (order.status === 'refunded') await takeBack(ctx, order)
+    // Any refund voids the gift the order bought, before its claim.
+    await gifts.commerceOrderReversed(ctx, order.orderId)
     await refreshEntitlements(ctx, order.entityId)
     if (counted.counted) await recordEvent(ctx, order.entityId, { type: 'billing.order_refunded', actor: null, targetId: order.orderId, data: { amount: refund.amount ?? order.amount, currency: refund.currency ?? order.currency } })
   }
@@ -382,6 +388,7 @@ export function createCommerceEvents(
     const order = await ctx.runMutation(refs.disputeOrder, { orderId })
     if (!order) return
     await takeBack(ctx, order)
+    await gifts.commerceOrderReversed(ctx, order.orderId)
     await refreshEntitlements(ctx, order.entityId)
   }
 

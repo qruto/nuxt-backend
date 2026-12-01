@@ -611,7 +611,9 @@ export const billingTables = {
     .index('claimedEntityId_passEndedAt_passEndsAt', ['claimedEntityId', 'passEndedAt', 'passEndsAt'])
     // A plan pass's claim in flight, by the workspace it goes to.
     .index('claimingEntityId_claimingUntil', ['claimingEntityId', 'claimingUntil'])
-    .index('rewardId', ['rewardId']),
+    .index('rewardId', ['rewardId'])
+    // An adapter provider's refund names only its order: the gift it bought.
+    .index('billingOrderId', ['billingOrderId']),
   /**
    * Where the gift sweep wakes the app: the handle of the scaffold's
    * `billing:runGiftSweep`, kept with the first gift that is paid. The

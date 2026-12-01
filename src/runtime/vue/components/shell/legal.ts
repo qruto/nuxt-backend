@@ -3,7 +3,7 @@ import { computed, type ComputedRef, type Ref } from 'vue'
 import { useFetch } from '#imports'
 import type { AccountDataRecord } from '../../../../convex/account-data'
 import { HEALTH_ROUTE } from '../../../../convex/constants'
-import { BROWSER_STORAGE, browserStorageInUse, capabilityInUse, dataMap, type DataMapGroup, LEGAL_PAGE_KEYS, type LegalDetails, type LegalPageKey, SUBPROCESSORS, subprocessorsInUse } from '../../../../convex/legal'
+import { BROWSER_STORAGE, browserStorageInUse, capabilityInUse, dataMap, type DataMapGroup, isMerchantName, LEGAL_PAGE_KEYS, type LegalDetails, type LegalPageKey, MERCHANTS, SUBPROCESSORS, subprocessorsInUse } from '../../../../convex/legal'
 import { useBackendConfig } from '../../composables/use-backend-config'
 import { useBackendPagePath } from '../../composables/use-backend-page-path'
 import { type LabelGroupOverrides, useLabels } from '../../composables/use-labels'
@@ -20,6 +20,8 @@ import { useApiNamespace } from '../../utils/namespace'
 /** The health route's answer, as far as the pages read it. */
 interface Health {
   capabilities?: Record<string, string>
+  /** The merchant of record billing sells through, while billing is in use. */
+  merchant?: string
 }
 
 /** The details a page shows, in the order it shows them. */
@@ -69,7 +71,7 @@ export interface LegalLink {
 export function useLegalHealth() {
   // Only the capabilities reach the payload: an administrator's render also gets `detail`, and a
   // cached public page must not carry it.
-  return useFetch<Health | null>(HEALTH_ROUTE, { key: 'backend-legal-health', pick: ['capabilities'], default: () => null })
+  return useFetch<Health | null>(HEALTH_ROUTE, { key: 'backend-legal-health', pick: ['capabilities', 'merchant'], default: () => null })
 }
 
 /**
@@ -112,10 +114,19 @@ export function useLegalDocument(page: LegalPageKey, health: Ref<Health | null |
   })
   /** The host as a legal notice names it: its name, address and phone, once the app gives an address or a phone. */
   const hostLine = computed(() => hostLineOf(config.legal?.host))
+  /** The merchant of record billing sells through, as the backend states it: Polar when it says none. */
+  const seller = computed(() => {
+    const name = health.value?.merchant
+    return isMerchantName(name) ? name : 'polar'
+  })
   const processors = computed<LegalProcessor[]>(() => [
     ...subprocessorsInUse(inUse).map((key): LegalProcessor => {
       const processes = labels.t(`processors.${key}.processes`)
       if (key === 'host' && host.value) return { key, ...host.value, processes }
+      if (key === 'billing' && seller.value !== 'polar') {
+        const merchant: { name: string, agreement?: string } = MERCHANTS[seller.value]
+        return { key, name: merchant.name, agreement: merchant.agreement ?? null, processes, location: config.legal?.locations?.billing?.trim() || labels.t('merchantLocation', { merchant: merchant.name }) }
+      }
       const processor: { name: string, agreement?: string } = SUBPROCESSORS[key]
       return { key, name: processor.name, agreement: processor.agreement ?? null, processes, location: config.legal?.locations?.[key]?.trim() || labels.t(`processors.${key}.location`) }
     }),
@@ -176,7 +187,11 @@ export function useLegalDocument(page: LegalPageKey, health: Ref<Health | null |
     /** The version of this page's document, as `setupAccount({ consents })` declares it; null without one. */
     version: computed(() => (page === 'privacy' || page === 'terms' ? versions.version(page) : null)),
     /** The merchant of record's name and its terms for buyers, while billing is in use. */
-    merchant: computed(() => (billing.value ? { name: SUBPROCESSORS.billing.name, terms: SUBPROCESSORS.billing.agreement } : null)),
+    merchant: computed(() => {
+      if (!billing.value) return null
+      const merchant: { name: string, agreement?: string } = MERCHANTS[seller.value]
+      return { name: merchant.name, terms: merchant.agreement ?? null }
+    }),
     paths,
     links,
   }

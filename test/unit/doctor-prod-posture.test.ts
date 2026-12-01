@@ -304,6 +304,26 @@ describe('the catalog against its production ids', () => {
 `)
     expect((await doctor(['--only', 'billing']))['billing-catalog-production']!.status).toBe('pass')
   })
+  it('checks billing.products.ts instead when production sells through an adapter, read off production\'s own BILLING_PROVIDER', async () => {
+    writeFileSync(join(rootDir, 'backend/billing.products.ts'), `export const products = {
+  sandbox: {},
+  production: { pro: 'price_p1', credits100: 'price_p3' },
+}
+`)
+    deployed.names = [...LIVE, 'BILLING_PROVIDER']
+    deployed.values = { ...deployed.values, BILLING_PROVIDER: 'stripe' }
+    const findings = await doctor(['--only', 'billing'])
+    expect(gets().map(args => args.at(-1))).toContain('BILLING_PROVIDER')
+    expect(findings['billing-catalog-production']).toBeUndefined()
+    expect(findings['billing-adapter-ids']).toMatchObject({ status: 'fail', message: expect.stringContaining('no production id for pro:year') })
+    // A production that names no provider sells through Polar, whatever the local env says.
+    vi.mocked(console.log).mockClear()
+    vi.stubEnv('BILLING_PROVIDER', 'stripe')
+    deployed.names = [...LIVE]
+    const polar = await doctor(['--only', 'billing'])
+    expect(polar['billing-adapter-ids']).toBeUndefined()
+    expect(polar['billing-catalog-production']).toBeDefined()
+  })
 })
 
 describe('billing\'s launch on production', () => {

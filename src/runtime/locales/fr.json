@@ -1832,6 +1832,7 @@
       "disclaimer": "Cette page est établie à partir de ce que l’application exécute. Elle ne constitue pas un conseil juridique.",
       "unset": "Renseignez appConfig.backend.legal : {fields}.",
       "thisApp": "cette application",
+      "merchantLocation": "Là où l'indique la politique de confidentialité de {merchant} ; elle peut les conserver hors de l'EEE et du Royaume-Uni.",
       "nav": "Pages légales",
       "pages": {
         "privacy": "Politique de confidentialité",

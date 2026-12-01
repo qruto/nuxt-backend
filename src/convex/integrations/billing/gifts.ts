@@ -9,7 +9,6 @@ import { v } from 'convex/values'
 import { BILLING_MANAGER_ROLES, RUN_GIFT_SWEEP_FUNCTION } from '../../constants.js'
 import { hasAnyRole } from '../access.js'
 import { mintClaimDiscount, voidClaimDiscount } from './claim-discount.js'
-import { polarOnly } from './commerce.js'
 import { type BillingContext, isProviderNotFound } from './context.js'
 import { readEnv, UNDELIVERABLE_CAUSES, undeliverableReason } from '../../delivery.js'
 import type { BillingCustomers } from './customers.js'
@@ -17,9 +16,11 @@ import { withCheckoutReturn } from './checkout.js'
 import type { BillingFreePlan } from './free-plan.js'
 import { giftDeliverAt, giftMessage, giftSenderName } from './gift-rules.js'
 import { GIFT_ACCESS, giftCaller } from './gift-access.js'
+import { type CommerceGifts, createCommerceGifts, type GiftPaidOrder } from './gift-commerce.js'
 import { createGiftManagement } from './gift-manage.js'
 import { createPasses } from './passes.js'
 import type { PurchaseRules } from './purchase.js'
+import type { NeutralOrder } from './providers/types.js'
 import type { CheckoutCreateInput, ProviderCtx, RunQueryCtx, RunWriteCtx } from './types/base.js'
 import type { GiftRecord } from './types/records.js'
 import type { BillingAccessRule } from './types/setup.js'
@@ -41,7 +42,9 @@ import { pauseCheck, refusePaused } from '../../pauses.js'
 // recipient's free workspace to the plan's pass product (passes.ts). A gift
 // may be dated for later: it is paid at once and delivered (the recipient is
 // told, and may see and claim it) on its date, by a scheduled function and,
-// should that be missed, the component's sweep (gift-manage.ts).
+// should that be missed, the component's sweep (gift-manage.ts). On an
+// adapter provider a gift is a pack bought and claimed through the order
+// ledger instead (gift-commerce.ts).
 
 export { giftSenderName } from './gift-rules.js'
 
@@ -190,7 +193,8 @@ export function createGifts(
    * stolen card that could buy gifts for strangers at once would be a way
    * to cash it out, and a claimed gift can't be taken back.
    */
-  const requireEarlierOrder = async (entityIds: string[]): Promise<void> => {
+  const requireEarlierOrder = async (ctx: RunQueryCtx, entityIds: string[]): Promise<void> => {
+    if (commerceGifts) return await commerceGifts.requireEarlierOrder(ctx, entityIds)
     const listed = unwrapProvider(await ordersList(provider.polar, { externalCustomerId: entityIds, limit: 10, sorting: ['-created_at'] }), 'gift checkout')
     const paid = listed.result.items.some(order =>
       (order.status === 'paid' || order.status === 'partially_refunded') && order.netAmount > 0)
@@ -233,7 +237,11 @@ export function createGifts(
     if ((args.months === undefined) !== (args.plan === undefined)) {
       throw backendError('invalid_input', { field: 'months' }, '[nuxt-backend] giftCheckout: `months` goes with a `plan` (a plan pass), and a plan needs its `months`.')
     }
-    if (args.plan === undefined) return { productId: await requirePack(ctx, args.pack!), giftProductId: requireGiftProduct(args.pack!) }
+    if (args.plan === undefined) {
+      const productId = await requirePack(ctx, args.pack!)
+      // An adapter provider sells the pack itself: the order names the gift, and grants the purchaser nothing.
+      return { productId, giftProductId: commerceGifts ? productId : requireGiftProduct(args.pack!) }
+    }
     const { passProductId, purchaseProductId } = requirePassGift(args.plan, args.months!)
     return { productId: passProductId, giftProductId: purchaseProductId }
   }
@@ -267,7 +275,7 @@ export function createGifts(
       const purchaser = await giftCaller(ctx, 'giftCheckout', GIFT_ACCESS.buy, account)
       await refusePaused(paused, ctx, 'checkout')
       requireLaunched('gift checkout')
-      if (context.commerce) throw polarOnly(context.commerce.name, 'a gift')
+      commerceGifts?.requireSupported(args)
       const recipientEmail = requireRecipient(args.recipientEmail, purchaser.email)
       const message = giftMessage(args.message)
       const deliverAt = giftDeliverAt(args.deliverAt)
@@ -294,7 +302,7 @@ export function createGifts(
       }
       await requireAddressAllowance(ctx, recipientEmail)
       const profile = await profileOf(ctx, entityId)
-      await requireEarlierOrder(profile?.ownedEntityIds ?? [entityId])
+      await requireEarlierOrder(ctx, profile?.ownedEntityIds ?? [entityId])
       await ensureCustomer(ctx, { userId: entityId, email: purchaser.email }, profile, 'gift checkout')
       const giftId = await ctx.runMutation(gifts.create, {
         recipientEmail,
@@ -307,6 +315,9 @@ export function createGifts(
         message,
         ...(deliverAt === undefined ? {} : { deliverAt }),
       })
+      if (commerceGifts) {
+        return await commerceGifts.openCheckout(ctx, { giftId, productId: item.giftProductId, entityId, ...(purchaser.email ? { email: purchaser.email } : {}), successUrl: args.successUrl, ...(args.metadata ? { metadata: args.metadata } : {}) })
+      }
       const checkout = await checkoutsCreate(provider.polar, {
         products: [item.giftProductId],
         externalCustomerId: entityId,
@@ -355,7 +366,7 @@ export function createGifts(
       }
       if (gift.status === 'claimed') return { url: null }
       // A gift paid before 0.2 has no discount: it gets one on its claim (below). A plan pass never has one.
-      if (gift.status !== 'paid' || !(gift.plan || gift.discountId || gift.billingCustomerId)) {
+      if (gift.status !== 'paid' || !(gift.plan || gift.discountId || gift.billingCustomerId || commerceGifts)) {
         throw backendError('not_ready', { reason: 'not_paid' }, '[nuxt-backend] claimGift: this gift is not paid for yet.')
       }
       // Dated for later: not the recipient's before its notice goes out.
@@ -371,6 +382,7 @@ export function createGifts(
         await recordClaimed(ctx, gift, entityId, recipient.userId)
         return { url: null }
       }
+      if (commerceGifts) return await commerceGifts.claim(ctx, gift, recipient, entityId)
       return await claimPack(ctx, gift, recipient, entityId, successUrl)
     },
   })
@@ -593,14 +605,15 @@ export function createGifts(
    * is refunded in full instead of delivered: the purchaser's cap and the
    * address's daily cap hold at payment, not only at checkout.
    */
-  const overCap = async (ctx: RunWriteCtx, gift: GiftRecord, order: GiftOrder): Promise<boolean> => {
+  const overCap = async (ctx: RunWriteCtx, gift: GiftRecord, order: GiftOrder | GiftPaidOrder): Promise<boolean> => {
     const { count } = await giftsBought(ctx, gift.purchaserUserId, { settledOnly: true, excludeGiftId: gift.id })
     const purchaserFull = count >= limit.max
     if (!purchaserFull && await giftsSentTo(ctx, gift.recipientEmail, { settledOnly: true, excludeGiftId: gift.id }) < ADDRESS_LIMIT) return false
     if (purchaserFull) logBackend('error', 'billing.gift_over_limit', 'A gift was paid past its purchaser\'s gift limit, so it was refunded instead of delivered.')
     else logBackend('error', 'billing.gift_over_address_limit', 'A gift was paid past its recipient address\'s daily limit, so it was refunded instead of delivered.')
-    const amount = order.refundableAmount ?? order.netAmount
-    if (order.id && typeof amount === 'number' && amount > 0) {
+    const amount = ('refundableAmount' in order ? order.refundableAmount : undefined) ?? order.netAmount
+    if (order.id && commerceGifts) await commerceGifts.refund(gift, order.id, 'cap')
+    else if (order.id && typeof amount === 'number' && amount > 0) {
       unwrapProvider(await refundsCreate(provider.polar, { orderId: order.id, reason: 'other', amount, revokeBenefits: true }), 'gift refund')
     }
     if (await ctx.runMutation(gifts.markRefunded, { giftId: gift.id })) await recordGift(ctx, gift.purchaserEntityId, { type: 'gift.refunded', actor: null, targetId: gift.id })
@@ -749,6 +762,9 @@ export function createGifts(
     if (await ctx.runMutation(gifts.markRefunded, { giftId: gift.id })) await recordGift(ctx, gift.purchaserEntityId, { type: 'gift.refunded', actor: null, targetId: gift.id })
   }
 
+  // Adapter mode's half, made once the pieces it shares are: its handlers run later.
+  const commerceGifts: CommerceGifts | null = context.commerce ? createCommerceGifts(context, context.commerce, { deliver, recordGift, recordClaimed, overCap }) : null
+
   const management = createGiftManagement(context, {
     passes,
     delivered,
@@ -763,9 +779,19 @@ export function createGifts(
     schedulerOf,
     sweepReference,
     registerSweep,
+    refundCommerce: commerceGifts ? commerceGifts.refund : null,
   })
 
-  return { giftCheckout, claimGift, getReceivedGifts, handleGiftOrderPaid, handleGiftOrderRefunded, settleCheckout, passes, registerSweep, ...management }
+  /** Gift fulfilment on an adapter provider's paid order: whether the order bought a gift (commerce-events.ts). */
+  const commerceOrderPaid = (ctx: RunWriteCtx, order: NeutralOrder, ledger: { status: string } | null): Promise<boolean> =>
+    commerceGifts ? commerceGifts.orderPaid(ctx, order, ledger) : Promise.resolve(false)
+
+  /** A refund or a dispute of an adapter provider's order: the gift it bought is void before its claim. */
+  const commerceOrderReversed = async (ctx: RunWriteCtx, orderId: string): Promise<void> => {
+    if (commerceGifts) await commerceGifts.orderReversed(ctx, orderId)
+  }
+
+  return { giftCheckout, commerceOrderPaid, commerceOrderReversed, claimGift, getReceivedGifts, handleGiftOrderPaid, handleGiftOrderRefunded, settleCheckout, passes, registerSweep, ...management }
 }
 
 export type BillingGifts = ReturnType<typeof createGifts>

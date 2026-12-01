@@ -22,6 +22,8 @@ const LEGAL_LABELS = {
   unset: 'Fill in appConfig.backend.legal: {fields}.',
   // How the pages name the app without appConfig.backend.brand.name.
   thisApp: 'this app',
+  // Where the merchant of record keeps a buyer's data, on Stripe, Dodo or Creem ({merchant}, its name); appConfig.backend.legal.locations.billing names it instead.
+  merchantLocation: 'Where {merchant}\'s privacy notice says; it may keep them outside the EEA and the UK.',
   // The links between the legal pages.
   nav: 'Legal pages',
   pages: {

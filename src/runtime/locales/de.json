@@ -1832,6 +1832,7 @@
       "disclaimer": "Diese Seite wird aus dem erstellt, was die App tatsächlich ausführt. Sie ist keine Rechtsberatung.",
       "unset": "Ergänzen Sie appConfig.backend.legal: {fields}.",
       "thisApp": "diese App",
+      "merchantLocation": "Wo es die Datenschutzerklärung von {merchant} angibt; die Daten können auch außerhalb des EWR und des Vereinigten Königreichs gespeichert werden.",
       "nav": "Rechtliches",
       "pages": {
         "privacy": "Datenschutzerklärung",

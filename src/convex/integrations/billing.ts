@@ -218,7 +218,7 @@ export function setupBilling(
   const functions = createBillingFunctions(context, entitlements, subscriptions, history, customers, quotas, freePlan, lifecycle, revenue, gifts)
   const { resyncEntitlements } = createResync(context, entitlements)
   // Adapter mode: the provider's neutral events and the credit cycle it does not run.
-  const commerceEvents = context.commerce ? createCommerceEvents(context, entitlements, customers, freePlan) : null
+  const commerceEvents = context.commerce ? createCommerceEvents(context, entitlements, customers, freePlan, gifts) : null
   if (commerceEvents) freePlan.hooks.localStart = commerceEvents.cycle
   const { webhookEvents, webhookHandler: polarWebhookHandler } = createWebhooks(context, entitlements, gifts, customers, subscriptions, freePlan, lifecycle, createReferralOrders(context, rewards))
   const { hasFeature, requireFeature, activePlans } = createFeatures(context, pricing)
