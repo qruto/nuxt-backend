@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'vitest'
 import type { BillingCatalog } from '../../src/convex/catalog'
-import { adapterCatalogIds, applyCommerceUpdate, catalogProductOf, catalogProductRows, commerceFailure, commerceModeOf, type CommerceMode, localPlanProductId, refusingPolarClient } from '../../src/convex/integrations/billing/commerce'
+import { adapterCatalogIds, applyCommerceUpdate, catalogProductOf, catalogProductRows, commerceFailure, commerceModeOf, type CommerceMode, localPlanProductId, refusingPolarClient, serveCatalogProducts } from '../../src/convex/integrations/billing/commerce'
 import { ProviderHttpError, ProviderUnsupportedError, type CommerceProvider } from '../../src/convex/integrations/billing/providers/types'
 import { getBackendError } from '../../src/convex/errors'
 
@@ -77,6 +77,41 @@ describe('the product rows adapter mode writes for pricing, features and quotas'
     expect(catalogProductOf(CATALOG, ids, 'price_pack')).toEqual({ kind: 'pack', key: 'credits100' })
     expect(catalogProductOf(CATALOG, ids, 'price_other')).toBeNull()
     expect(catalogProductOf(CATALOG, ids, null)).toBeNull()
+  })
+})
+
+describe('the product reads adapter mode answers from the catalog', () => {
+  const ids = adapterCatalogIds(CATALOG, IDS)
+  const rows = catalogProductRows(CATALOG, ids)
+  type Row = (typeof rows)[number]
+  type Subscription = { id: string, productId: string, endedAt: string | null, status: string, trialEnd?: string | null }
+  const client = (subscriptions: Subscription[]) => {
+    const reads = {
+      products: ids.products as Record<string, string>,
+      getProduct: async (): Promise<Row | null> => { throw new Error('read the table') },
+      listProducts: async (): Promise<Row[]> => { throw new Error('read the table') },
+      listAllUserSubscriptions: async () => subscriptions,
+      getCurrentSubscription: async (): Promise<(Subscription & { productKey?: string, product: Row }) | null> => { throw new Error('read the table') },
+    }
+    serveCatalogProducts(reads, rows)
+    return reads
+  }
+
+  test('finds a product and lists them with no products table, the retired one only when asked', async () => {
+    const reads = client([])
+    expect((await reads.getProduct({}, { productId: 'price_pro' }))?.name).toBe('Pro')
+    expect(await reads.getProduct({}, { productId: 'price_stale' })).toBeNull()
+    expect((await reads.listProducts({})).map(row => row.id)).not.toContain('price_legacy')
+    expect((await reads.listProducts({}, { includeArchived: true })).map(row => row.id)).toContain('price_legacy')
+  })
+
+  test('reads the subscription not ended with its catalog product, and none for a lapsed trial or a product the catalog lacks', async () => {
+    const ended = { id: 'sub_0', productId: 'price_pro', endedAt: '2026-01-01T00:00:00Z', status: 'canceled' }
+    const current = await client([ended, { id: 'sub_1', productId: 'price_pro_y', endedAt: null, status: 'active' }]).getCurrentSubscription({}, { userId: 'ws_1' })
+    expect(current).toMatchObject({ id: 'sub_1', productKey: 'pro:year', product: { id: 'price_pro_y' } })
+    expect(await client([ended]).getCurrentSubscription({}, { userId: 'ws_1' })).toBeNull()
+    expect(await client([{ id: 'sub_2', productId: 'price_pro', endedAt: null, status: 'trialing', trialEnd: '2020-01-01T00:00:00Z' }]).getCurrentSubscription({}, { userId: 'ws_1' })).toBeNull()
+    expect(await client([{ id: 'sub_3', productId: 'price_stale', endedAt: null, status: 'active' }]).getCurrentSubscription({}, { userId: 'ws_1' })).toBeNull()
   })
 })
 
