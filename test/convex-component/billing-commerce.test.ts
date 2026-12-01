@@ -422,9 +422,41 @@ describe('gifts of a credit pack on Stripe', { timeout: 30_000 }, () => {
     expect(await second.ada.query(fn<'query'>('billing:getSentGifts'), {})).toMatchObject([{ id: second.giftId, status: 'refunded' }])
   })
 
-  test('refuses a plan as a gift, which is Polar\'s', async () => {
+  test('refuses a plan as a gift, which is Polar\'s, and a gift before any purchase', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
-    expect(await refusal(ada.action(fn<'action'>('billing:giftCheckout'), { plan: 'pro', months: 3, recipientEmail: RECIPIENT, origin: SITE, successUrl: `${SITE}/gifts` }))).toMatchObject({ code: 'unavailable', data: { reason: 'provider_unsupported' } })
+    const gift = (args: Record<string, unknown>) => refusal(ada.action(fn<'action'>('billing:giftCheckout'), { recipientEmail: RECIPIENT, origin: SITE, successUrl: `${SITE}/gifts`, ...args }))
+    expect(await gift({ plan: 'pro', months: 3 })).toMatchObject({ code: 'unavailable', data: { reason: 'provider_unsupported' } })
+    expect(await gift({ pack: 'credits100' })).toMatchObject({ code: 'forbidden', data: { reason: 'gift_refused' } })
+    expect(stripe.calls.some(call => call.path === 'checkout/sessions')).toBe(false)
+  })
+
+  test('voids the gift whose charge is disputed, or refunded before its order lands, and grants nothing for it', async () => {
+    const { ada, giftId } = await bought()
+    await deliver('charge.dispute.created', { id: 'dp_gift', payment_intent: 'pi_gift', amount: 500 })
+    expect(await ada.query(fn<'query'>('billing:getSentGifts'), {})).toMatchObject([{ id: giftId, status: 'refunded' }])
+    expect(await credits(ada)).toBe(130)
+
+    // A second gift whose refund arrives before its paid session.
+    await ada.action(fn<'action'>('billing:giftCheckout'), { pack: 'credits100', recipientEmail: 'delivered+early@resend.dev', origin: SITE, successUrl: `${SITE}/gifts` })
+    const early = stripe.calls.filter(call => call.path === 'checkout/sessions').at(-1)!.body.get('metadata[giftId]')!
+    await deliver('refund.created', { id: 're_early', payment_intent: 'pi_early', amount: 500, currency: 'usd', status: 'succeeded' })
+    const paid = { id: 'cs_early', mode: 'payment', payment_status: 'paid', payment_intent: 'pi_early', customer: 'cus_test_1', amount_total: 500, currency: 'usd', metadata: { entity_id: ada.workspaceId, product_id: 'price_pack_100', giftId: early } }
+    await deliver('checkout.session.completed', paid)
+    const sent = await ada.query(fn<'query'>('billing:getSentGifts'), {}) as Array<{ id: string, status: string }>
+    expect(sent.find(entry => entry.id === early)?.status).toBe('refunded')
+    // Its redelivery grants nothing either.
+    await deliver('checkout.session.completed', paid)
+    expect(await credits(ada)).toBe(130)
+  })
+
+  test('grants the pack to whoever paid when the order names a gift it did not buy', async () => {
+    const { ada, giftId } = await bought()
+    // A second payment for the gift already paid: the pack is the payer's.
+    await deliver('checkout.session.completed', { id: 'cs_again', mode: 'payment', payment_status: 'paid', payment_intent: 'pi_again', customer: 'cus_test_1', amount_total: 500, currency: 'usd', metadata: { entity_id: ada.workspaceId, product_id: 'price_pack_100', giftId } })
+    expect(await credits(ada)).toBe(230)
+    // A gift that does not exist names no gift at all.
+    await deliver('checkout.session.completed', { id: 'cs_none', mode: 'payment', payment_status: 'paid', payment_intent: 'pi_none', customer: 'cus_test_1', amount_total: 500, currency: 'usd', metadata: { entity_id: ada.workspaceId, product_id: 'price_pack_100', giftId: 'no-such-gift' } })
+    expect(await credits(ada)).toBe(330)
   })
 })
 
