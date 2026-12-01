@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { adoptBackendDevScript, backendDevScript, devScriptFinding, nuxtDevCommand, runDev, shellQuote, splitDevArgs, type DevSteps } from '../../src/cli/dev'
+import { adoptBackendDevScript, backendDevScript, devScriptFinding, devSiteUrl, nuxtDevCommand, runDev, shellQuote, splitDevArgs, type DevSteps } from '../../src/cli/dev'
 import { isEnvProvisioned, markEnvProvisioned, type EnvPushRunResult } from '../../src/env-push'
 
 let rootDir: string
@@ -211,6 +211,15 @@ describe('arguments', () => {
 
   it('keeps --anonymous for itself: nuxt dev never sees it', () => {
     expect(splitDevArgs(['--anonymous', '--port', '3001'])).toEqual({ cwd: '.', anonymous: true, nuxtArgs: ['--port', '3001'] })
+  })
+
+  it('reads the dev server\'s origin off another port, and none for the default', () => {
+    expect(devSiteUrl(['--port', '3100'])).toBe('http://localhost:3100')
+    expect(devSiteUrl(['--port=3100', '--https'])).toBe('https://localhost:3100')
+    expect(devSiteUrl(['-p', '4000'])).toBe('http://localhost:4000')
+    expect(devSiteUrl(['--port', '3000'])).toBeUndefined()
+    expect(devSiteUrl(['--port', 'auto'])).toBeUndefined()
+    expect(devSiteUrl(['--host'])).toBeUndefined()
   })
 
   it('quotes only what the shell would split or expand', () => {

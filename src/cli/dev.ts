@@ -67,6 +67,22 @@ export function splitDevArgs(rawArgs: readonly string[]): { cwd: string, anonymo
   return { cwd, anonymous, nuxtArgs }
 }
 
+/**
+ * The dev server's origin when `nuxt dev` is told another port
+ * (`--port 3100`, `--port=3100`, `-p 3100`), so a new dev deployment's
+ * SITE_URL is where the app runs; `undefined` for the default port.
+ */
+export function devSiteUrl(nuxtArgs: readonly string[]): string | undefined {
+  let port: string | undefined
+  for (let index = 0; index < nuxtArgs.length; index++) {
+    const arg = nuxtArgs[index]!
+    if ((arg === '--port' || arg === '-p') && index + 1 < nuxtArgs.length) port = nuxtArgs[index + 1]
+    else if (arg.startsWith('--port=')) port = arg.slice('--port='.length)
+  }
+  if (!port || !/^\d{1,5}$/.test(port) || port === '3000') return undefined
+  return `${nuxtArgs.includes('--https') ? 'https' : 'http'}://localhost:${port}`
+}
+
 /** What the Convex CLI reads to set up an account-free local deployment without asking. */
 const CONVEX_ANONYMOUS = { CONVEX_AGENT_MODE: 'anonymous' } as const
 
@@ -253,7 +269,7 @@ export const dev = withContract('dev', {
     const log = (line: string) => console.log(`[nuxt-backend] ${line}`)
     process.exitCode = await runDev(rootDir, nuxtArgs, {
       convex: (args, env) => spawnConvex(rootDir, args, { env }),
-      envPush: () => runEnvPush(rootDir, {}),
+      envPush: () => runEnvPush(rootDir, { ...(devSiteUrl(nuxtArgs) ? { devSiteUrl: devSiteUrl(nuxtArgs) } : {}) }),
       log,
     }, { anonymous })
   },
