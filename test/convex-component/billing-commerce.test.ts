@@ -452,10 +452,30 @@ describe('gifts of a credit pack on Stripe', { timeout: 30_000 }, () => {
   test('records the workspace the credits went to when a racing claim granted them first', async () => {
     const { giftId } = await bought()
     const recipient = await asUser(t, { email: RECIPIENT })
+    // Held by its sender's cancellation in flight, the gift can't be claimed.
+    await t.mutation(components.backend.gifts.beginCancel, { giftId, until: Date.now() + 60_000 })
+    expect(await refusal(recipient.action(fn<'action'>('billing:claimGift'), { giftId }))).toMatchObject({ code: 'forbidden', data: { reason: 'gift_refunded' } })
+    await t.mutation(components.backend.gifts.endCancel, { giftId })
     await t.mutation(components.backend.commerce.grantCredits, { userId: 'ws-first', meterId: 'credits', amount: 100, externalId: `gift:${giftId}`, source: 'pack', rollover: true })
     expect(await recipient.action(fn<'action'>('billing:claimGift'), { giftId })).toEqual({ url: null })
     expect(await credits(recipient)).toBeUndefined()
     expect(await t.query(components.backend.gifts.get, { giftId })).toMatchObject({ status: 'claimed', claimedEntityId: 'ws-first' })
+  })
+
+  test('refunds through Stripe, and never delivers, a gift paid past its recipient address\'s daily limit', async () => {
+    const { ada } = await bought()
+    await ada.action(fn<'action'>('billing:giftCheckout'), { pack: 'credits100', recipientEmail: RECIPIENT, origin: SITE, successUrl: `${SITE}/gifts` })
+    const late = stripe.calls.filter(call => call.path === 'checkout/sessions').at(-1)!.body.get('metadata[giftId]')!
+    // While its checkout is open, others fill the address's day: four more gifts paid to it from elsewhere.
+    for (let i = 0; i < 4; i++) {
+      const other = await t.mutation(components.backend.gifts.create, { recipientEmail: RECIPIENT, purchaserUserId: `user-${i}`, purchaserEntityId: `org-${i}`, purchaserName: 'Other', pack: 'credits100', productIds: ['price_pack_100'], giftProductId: 'price_pack_100' })
+      await t.mutation(components.backend.gifts.markPaid, { giftId: other })
+    }
+    await deliver('checkout.session.completed', { id: 'cs_late', mode: 'payment', payment_status: 'paid', payment_intent: 'pi_late', customer: 'cus_test_1', amount_total: 500, currency: 'usd', metadata: { entity_id: ada.workspaceId, product_id: 'price_pack_100', giftId: late } })
+    const sent = await ada.query(fn<'query'>('billing:getSentGifts'), {}) as Array<{ id: string, status: string }>
+    expect(sent.find(entry => entry.id === late)?.status).toBe('refunded')
+    expect(stripe.calls.filter(call => call.path === 'refunds').map(call => call.body.get('payment_intent'))).toEqual(['pi_late'])
+    expect(await credits(ada)).toBe(130)
   })
 
   test('grants the pack to whoever paid when the order names a gift it did not buy', async () => {
