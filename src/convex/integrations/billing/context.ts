@@ -5,7 +5,7 @@ import { type BillingLaunch, billingLaunch } from '../../billing-launch.js'
 import { BILLING_MANAGER_ROLES, RECENT_SIGN_IN_SECONDS } from '../../constants.js'
 import { type AdapterFindOne, type CallerRule, callerRefusal, createAccessReads, hasAnyRole, refuseCaller, refuseStaleSignIn, sandboxAdminRefusal } from '../access.js'
 import { createBillingActivity, type RecordBillingEvent } from './activity.js'
-import { catalogProductRows, type CommerceMode, commerceModeOf, refusingPolarClient } from './commerce.js'
+import { catalogProductRows, type CommerceMode, commerceModeOf, refusingPolarClient, serveCatalogProducts } from './commerce.js'
 import { syncProviderProducts } from './provider-events.js'
 import { markPassing } from './provider-failure.js'
 import { markRateLimited } from './rate-limit.js'
@@ -361,7 +361,10 @@ export function createBillingContext(components: BillingComponents, config: Setu
     organizationToken: accessToken,
     server: environment,
   })
-  if (commerce) provider.polar = refusingPolarClient(commerce.name)
+  if (commerce) {
+    provider.polar = refusingPolarClient(commerce.name)
+    serveCatalogProducts(provider, catalogProductRows(commerce.config.definition, commerce.ids))
+  }
   const cache = components.backend.billing
   const providerLib = (components.polar as unknown as ProviderLibRefs).lib
   const webhookLog = components.backend.webhooks

@@ -793,6 +793,18 @@
           "to": "/docs/reference/cli/diagnostics#billing-provider-sdk"
         },
         {
+          "name": "billing-adapter-ids",
+          "to": "/docs/reference/cli/diagnostics#billing-adapter-ids"
+        },
+        {
+          "name": "billing-adapter-token",
+          "to": "/docs/reference/cli/diagnostics#billing-adapter-token"
+        },
+        {
+          "name": "billing-adapter-promotions",
+          "to": "/docs/reference/cli/diagnostics#billing-adapter-promotions"
+        },
+        {
           "name": "billing-catalog-production",
           "to": "/docs/reference/cli/diagnostics#billing-catalog-production"
         },
@@ -1693,9 +1705,9 @@
       "kind": "Findings",
       "items": [
         {
-          "name": "110 in all",
+          "name": "113 in all",
           "to": "/docs/reference/cli/diagnostics",
-          "label": "110 findings in all"
+          "label": "113 findings in all"
         }
       ]
     }

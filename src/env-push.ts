@@ -70,6 +70,8 @@ export interface EnvPushPlanInput {
    * only the caller knows.
    */
   preview?: boolean
+  /** The dev server's origin when it is not the default one (`nuxt-backend dev --port`): a dev deployment's SITE_URL while none is set anywhere. */
+  devSiteUrl?: string
   /**
    * Names whose deployment value may be replaced by the local one. Rotation is
    * deliberate: a push never overwrites a live secret on its own, because the
@@ -91,12 +93,12 @@ export interface EnvPushPlanInput {
  * gets the dev server's origin, a preview waits for its own; anything else
  * never gets a value made up.
  */
-function gapAction(name: string, { dev, preview }: { dev: boolean, preview: boolean }): EnvPushAction {
+function gapAction(name: string, { dev, preview, devSiteUrl }: { dev: boolean, preview: boolean, devSiteUrl?: string }): EnvPushAction {
   const required = (REQUIRED_DEPLOYMENT_ENV as readonly string[]).includes(name)
   if (required && (dev || preview) && name === 'AUTH_SECRET') {
     return { name, action: 'provision', value: generateAuthSecret(), detail: `generated (${dev ? 'dev' : 'preview'} deployment)` }
   }
-  if (required && dev) return { name, action: 'provision', value: DEV_SITE_URL, detail: 'dev default' }
+  if (required && dev) return { name, action: 'provision', value: devSiteUrl ?? DEV_SITE_URL, detail: devSiteUrl ? 'the dev server\'s port' : 'dev default' }
   if (dev && name in DEV_ONLY_DEPLOYMENT_ENV) return { name, action: 'provision', value: DEV_ONLY_DEPLOYMENT_ENV[name], detail: 'dev default' }
   if (required) {
     return { name, action: 'missing', detail: preview ? 'required — pass the preview\'s own origin with --site-url' : 'required — set it in .env.local (or the dashboard) and push again' }
@@ -130,7 +132,7 @@ function notForProduction(name: string, value: string): string | null {
  *
  * @internal
  */
-export function planEnvPush({ deployedNames, localEnv, dev, preview = false, force, generated }: EnvPushPlanInput): EnvPushAction[] {
+export function planEnvPush({ deployedNames, localEnv, dev, preview = false, force, generated, devSiteUrl }: EnvPushPlanInput): EnvPushAction[] {
   const deployed = new Set(deployedNames)
   const target = { dev, preview, production: !dev && !preview }
   return BACKEND_ENV_NAMES.map((name) => {
@@ -145,7 +147,7 @@ export function planEnvPush({ deployedNames, localEnv, dev, preview = false, for
     if (value !== undefined) return localAction(name, value, target.production)
     const made = generated?.[name]
     if (made !== undefined) return { name, action: 'provision', value: made, detail: generatedDetail(name, dev) }
-    return gapAction(name, { dev, preview })
+    return gapAction(name, { dev, preview, ...(devSiteUrl ? { devSiteUrl } : {}) })
   })
 }
 
@@ -549,6 +551,8 @@ export interface RunEnvPushOptions extends DeploymentTarget {
    * (giving it is asking for it), and is a preview's only source of one.
    */
   siteUrl?: string
+  /** The dev server's origin, when `nuxt-backend dev` runs it on another port: SITE_URL's default on a dev deployment. */
+  devSiteUrl?: string
   setEnv?: ExecuteEnvPushOptions['setEnv']
 }
 
@@ -585,7 +589,7 @@ export async function runEnvPush(rootDir: string, options: RunEnvPushOptions = {
   if (options.siteUrl) localEnv.SITE_URL = options.siteUrl
   const force = options.siteUrl ? new Set([...options.force ?? [], 'SITE_URL']) : options.force
   const generated = await generatedEnv(rootDir, deployedNames, localEnv, { dev, dryRun: options.dryRun === true })
-  const actions = planEnvPush({ deployedNames, localEnv, dev, preview, ...(force ? { force } : {}), ...(generated ? { generated } : {}) })
+  const actions = planEnvPush({ deployedNames, localEnv, dev, preview, ...(force ? { force } : {}), ...(generated ? { generated } : {}), ...(options.devSiteUrl ? { devSiteUrl: options.devSiteUrl } : {}) })
   const results = await executeEnvPush(rootDir, actions, { dryRun: options.dryRun, ...target, ...(options.setEnv ? { setEnv: options.setEnv } : {}) })
   return {
     deployment,

@@ -1832,6 +1832,7 @@
       "disclaimer": "This page is drawn from what the app runs. It is not legal advice.",
       "unset": "Fill in appConfig.backend.legal: {fields}.",
       "thisApp": "this app",
+      "merchantLocation": "Where {merchant}'s privacy notice says; it may keep them outside the EEA and the UK.",
       "nav": "Legal pages",
       "pages": {
         "privacy": "Privacy policy",

@@ -377,12 +377,12 @@ async function revoke(ctx: MutationCtx, grant: Doc<'billingCreditGrants'>): Prom
   return taken
 }
 
-/** Whether a grant was made under `externalId`. */
-export const hasGrant = query({
+/** The entity a grant under `externalId` went to, or `null` when none was made. */
+export const grantedTo = query({
   args: { externalId: v.string() },
-  returns: v.boolean(),
+  returns: v.union(v.string(), v.null()),
   handler: async (ctx, { externalId }) =>
-    (await ctx.db.query('billingCreditGrants').withIndex('externalId', q => q.eq('externalId', externalId)).first()) !== null,
+    (await ctx.db.query('billingCreditGrants').withIndex('externalId', q => q.eq('externalId', externalId)).first())?.userId ?? null,
 })
 
 /**

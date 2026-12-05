@@ -368,6 +368,27 @@ export function dataMap(inUse: (capability: CapabilityName) => boolean = () => t
   return groups
 }
 
+/**
+ * The merchant of record billing sells through, as the pages name it: the
+ * `billing` processor's row is Polar's, and `BILLING_PROVIDER` (which the
+ * backend's health states as `merchant`) swaps another's name and buyer
+ * terms in. A provider whose buyer terms we have not confirmed links none.
+ */
+export const MERCHANTS = {
+  polar: { name: 'Polar', agreement: 'https://polar.sh/legal/checkout-buyer-terms' },
+  stripe: { name: 'Stripe' },
+  dodo: { name: 'Dodo Payments', agreement: 'https://dodopayments.com/legal/buyer-terms' },
+  creem: { name: 'Creem' },
+} as const satisfies Record<string, { name: string, agreement?: string }>
+
+/** A merchant of record by its `BILLING_PROVIDER` name. */
+export type MerchantName = keyof typeof MERCHANTS
+
+/** Whether a value names a merchant of record the pages know. */
+export function isMerchantName(value: unknown): value is MerchantName {
+  return typeof value === 'string' && Object.hasOwn(MERCHANTS, value)
+}
+
 /** The processors of the capabilities in use, in list order. */
 export function subprocessorsInUse(inUse: (capability: CapabilityName) => boolean = () => true): SubprocessorKey[] {
   return (Object.keys(SUBPROCESSORS) as SubprocessorKey[]).filter(key => inUse(SUBPROCESSORS[key].capability))

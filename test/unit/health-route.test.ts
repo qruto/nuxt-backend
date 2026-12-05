@@ -75,6 +75,15 @@ describe('the health route', () => {
     for (const name of Object.keys(BACKEND_ENV)) expect(text).not.toContain(name)
   })
 
+  it('names the merchant of record while billing is in use, Polar unless BILLING_PROVIDER names another', async () => {
+    deploymentEnv({ CONVEX_CLOUD_URL: CLOUD, BILLING_ACCESS_TOKEN: 't', BILLING_PROVIDER: 'Dodo' })
+    expect((await backendHealth(ctxOf(null), request())).merchant).toBe('dodo')
+    deploymentEnv({ CONVEX_CLOUD_URL: CLOUD, BILLING_ACCESS_TOKEN: 't' })
+    expect((await backendHealth(ctxOf(null), request())).merchant).toBe('polar')
+    deploymentEnv({ CONVEX_CLOUD_URL: CLOUD, BILLING_PROVIDER: 'stripe' })
+    expect((await backendHealth(ctxOf(null), request())).merchant).toBeUndefined()
+  })
+
   it('adds the app\'s own report: a DSN its server sees makes monitoring live', async () => {
     deploymentEnv({ CONVEX_CLOUD_URL: CLOUD })
     expect((await backendHealth(ctxOf(null), request('?monitoring=1'))).capabilities.monitoring).toBe('live')

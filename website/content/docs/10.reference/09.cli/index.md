@@ -247,7 +247,7 @@ The plan, per variable of the contract (`AUTH_SECRET`, `SITE_URL`, `BACKEND_ENVI
 | `skipped` | Already set on the deployment: left alone unless the name is in `--force`. A forced name with no local value is skipped too |
 | `set` (forward) | Present in `.env(.local)`: forwarded |
 | `set` (update, `--force` only) | Already set and named in `--force`: replaced with the value from `.env(.local)` |
-| `set` (provision, dev only) | Required and missing: `AUTH_SECRET` is generated (32 random bytes, base64), and `SITE_URL` defaults to `http://localhost:3000`. `EMAIL_DEV_INBOX` missing is set to `1`, which publishes the [dev inbox](/docs/develop/dev-inbox) to pages |
+| `set` (provision, dev only) | Required and missing: `AUTH_SECRET` is generated (32 random bytes, base64), and `SITE_URL` defaults to `http://localhost:3000`, or the port `nuxt-backend dev --port` names. `EMAIL_DEV_INBOX` missing is set to `1`, which publishes the [dev inbox](/docs/develop/dev-inbox) to pages |
 | `set` (derive) | `BACKEND_ENVIRONMENT` missing: set from the deployment's kind, `development` for a dev deployment, `preview` for a preview and `production` for production. A value already set stays, so a `sandbox` you set by hand is never replaced |
 | `MISSING` | Required and missing on a non-dev push: blocks with exit 1 |
 | `unset` | Optional and absent: informational, with the designed degradation. `EMAIL_DEV_INBOX` on a preview or production push too: it goes to dev deployments only, never from `.env.local` elsewhere |

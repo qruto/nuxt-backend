@@ -193,6 +193,7 @@ export interface BillingComponents {
       listByEmail: FunctionReference<'query', 'internal', { email: string, status?: 'paid' | 'claimed' }, GiftRecord[]>
       countBought: FunctionReference<'query', 'internal', { purchaserUserId: string, since: number, pendingSince: number, excludeGiftId?: string }, { count: number, oldest: number | null }>
       get: FunctionReference<'query', 'internal', { giftId: string }, GiftRecord | null>
+      getByOrder: FunctionReference<'query', 'internal', { billingOrderId: string }, GiftRecord | null>
       personalEntity: FunctionReference<'query', 'internal', { userId: string }, string | null>
       listByPurchaser: FunctionReference<'query', 'internal', { purchaserUserId: string }, GiftRecord[]>
       countToAddress: FunctionReference<'query', 'internal', { email: string, since: number, pendingSince: number, excludeGiftId?: string }, number>
@@ -400,7 +401,8 @@ export interface SetupBillingConfig {
   /**
    * Friendly product keys → provider product ids (`{ pro: '…' }`), so a
    * current subscription reads with its `productKey`. Usually supplied via
-   * `catalog`; an explicit map wins.
+   * `catalog`; an explicit map wins. Not with `commerce`, whose `products`
+   * is the map.
    */
   products?: Record<string, string>
   /**

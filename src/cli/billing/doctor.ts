@@ -526,6 +526,32 @@ function skippedOrganizationFinding(prod: boolean): PreflightFinding {
   )
 }
 
+/**
+ * A meter nothing grants and nothing prices is dead weight: spends against
+ * it draw on a balance that never gets funded and never gets invoiced. The
+ * catalog's alone, so it holds on every provider.
+ *
+ * @internal
+ */
+export function meterUsageFindings(catalog: BillingCatalog): PreflightFinding[] {
+  const meters = Object.keys(catalog.meters ?? {})
+  if (meters.length === 0) return []
+  const plans = Object.values(catalog.plans ?? {})
+  const referenced = new Set([
+    ...[...plans, ...Object.values(catalog.packs ?? {})].flatMap(product => product.credits ? [product.credits.meter] : []),
+    ...plans.flatMap(plan => (plan.usage ?? []).map(price => price.meter)),
+  ])
+  const orphans = meters.filter(meter => !referenced.has(meter))
+  return [orphans.length === 0
+    ? finding('billing-meter-usage', 'pass', `Every catalog meter is funded by a credit grant or billed by a usage price (${meters.join(', ')}).`)
+    : finding(
+        'billing-meter-usage',
+        'warn',
+        `No plan or pack grants credits on ${orphans.join(', ')}, and no plan prices usage against ${orphans.length === 1 ? 'it' : 'them'} — spends draw on a balance nothing funds and nothing invoices.`,
+        'Give a plan or pack `credits: { meter: … }`, add a `usage` price for it, or drop the meter from billing.catalog.ts.',
+      )]
+}
+
 export function collectBillingFindings(
   catalog: BillingCatalog | null,
   state: BillingOrganizationState | null,
@@ -542,29 +568,10 @@ export function collectBillingFindings(
   const sold = plans.filter(([, plan]) => !plan.retired)
   const offered = sold.reduce((count, [, plan]) => count + pricedIntervals(plan).length, 0)
   const packs = Object.entries(catalog.packs ?? {})
-  const meters = Object.keys(catalog.meters ?? {})
   const features = Object.keys(catalog.features ?? {})
   const grantsCredits = [...plans, ...packs].some(([, product]) => product.credits)
 
-  // A meter nothing grants and nothing prices is dead weight: spends against
-  // it draw on a balance that never gets funded and never gets invoiced.
-  if (meters.length > 0) {
-    const referenced = new Set([
-      ...[...plans, ...packs].flatMap(([, product]) => product.credits ? [product.credits.meter] : []),
-      ...plans.flatMap(([, plan]) => (plan.usage ?? []).map(price => price.meter)),
-    ])
-    const orphans = meters.filter(meter => !referenced.has(meter))
-    findings.push(orphans.length === 0
-      ? finding('billing-meter-usage', 'pass', `Every catalog meter is funded by a credit grant or billed by a usage price (${meters.join(', ')}).`)
-      : finding(
-          'billing-meter-usage',
-          'warn',
-          `No plan or pack grants credits on ${orphans.join(', ')}, and no plan prices usage against ${orphans.length === 1 ? 'it' : 'them'} — spends draw on a balance nothing funds and nothing invoices.`,
-          'Give a plan or pack `credits: { meter: … }`, add a `usage` price for it, or drop the meter from billing.catalog.ts.',
-        ))
-  }
-
-  findings.push(...promotionLimitsFinding(catalog))
+  findings.push(...meterUsageFindings(catalog), ...promotionLimitsFinding(catalog))
 
   if (!state) return [...findings, ...unreadOrganizationFindings(tokenPresent, deployedToken)]
 

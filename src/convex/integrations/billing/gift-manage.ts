@@ -51,6 +51,8 @@ export interface GiftKit {
   schedulerOf: (ctx: RunWriteCtx) => Scheduler | undefined
   sweepReference: FunctionReference<'action', 'internal', { op?: 'sweep', giftId?: string }>
   registerSweep: (ctx: RunWriteCtx) => Promise<void>
+  /** An adapter provider's refund of a gift's purchase in full (gift-commerce.ts); `null` on Polar. */
+  refundCommerce: ((gift: GiftRecord, orderId: string, reason: 'cancel') => Promise<void>) | null
 }
 
 /** A gift as the purchaser reads it in their sent list: never a billing id, nor the recipient's account. */
@@ -216,7 +218,8 @@ export function createGiftManagement(context: BillingContext, kit: GiftKit) {
       throw backendError('forbidden', { reason: 'gift_claimed' }, `[nuxt-backend] ${what}: this gift is being claimed, so it can't be changed.`)
     }
     try {
-      if (gift.billingOrderId) {
+      if (gift.billingOrderId && kit.refundCommerce) await kit.refundCommerce(gift, gift.billingOrderId, 'cancel')
+      else if (gift.billingOrderId) {
         const order = unwrapProvider(await ordersGet(provider.polar, { id: gift.billingOrderId }), 'gift cancellation')
         const amount = order.refundableAmount
         if (typeof amount === 'number' && amount > 0) {

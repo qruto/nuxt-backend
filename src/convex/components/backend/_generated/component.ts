@@ -4072,11 +4072,11 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         { balance: number; granted: boolean },
         Name
       >;
-      hasGrant: FunctionReference<
+      grantedTo: FunctionReference<
         "query",
         "internal",
         { externalId: string },
-        boolean,
+        string | null,
         Name
       >;
       holdReversal: FunctionReference<
@@ -4888,6 +4888,55 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "query",
         "internal",
         { giftId: string },
+        {
+          amount?: number;
+          billingCustomerId?: string;
+          billingOrderId?: string;
+          claimOrderId?: string;
+          claimedAt?: number;
+          claimedByUserId?: string;
+          claimedEntityId?: string;
+          claimingEntityId?: string;
+          claimingUserId?: string;
+          createdAt: number;
+          currency?: string;
+          deliverAt?: number;
+          deliveredAt?: number;
+          discountId?: string;
+          giftProductId?: string;
+          id: string;
+          message?: string;
+          months?: number;
+          noticeCount?: number;
+          noticedAt?: number;
+          notifiedAt?: number;
+          pack?: string;
+          paidAt?: number;
+          passEndedAt?: number;
+          passEndsAt?: number;
+          passNoticedAt?: number;
+          passReturnScheduledAt?: number;
+          passStartedAt?: number;
+          passSubscriptionId?: string;
+          plan?: string;
+          productIds: Array<string>;
+          purchaserEmail?: string;
+          purchaserEntityId?: string;
+          purchaserName?: string;
+          purchaserUserId: string;
+          recipientChanges?: number;
+          recipientEmail: string;
+          refundedAt?: number;
+          remindedAt?: number;
+          reverseTrial?: boolean;
+          status: string;
+        } | null,
+        Name
+      >;
+      getByOrder: FunctionReference<
+        "query",
+        "internal",
+        { billingOrderId: string },
         {
           amount?: number;
           billingCustomerId?: string;

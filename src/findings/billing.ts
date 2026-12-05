@@ -35,6 +35,12 @@ export const BILLING_FINDINGS = {
   'billing-promotion-limits': { title: 'Promotion limits' },
   'billing-promotion-portal': { title: 'Promotions and plan changes' },
   'billing-provider-sdk': { title: 'Billing provider SDK' },
+  // Stripe, Dodo, Creem: each paid plan price and pack has its id in billing.products.ts, shaped as the provider's.
+  'billing-adapter-ids': { title: 'Provider product ids', prod: 'fail' },
+  // Stripe, Creem: BILLING_ACCESS_TOKEN is a key of the environment billed (test or live). Dev only: production's key is not read.
+  'billing-adapter-token': { title: 'Provider key' },
+  // Stripe, Dodo, Creem: the catalog's promotions are Polar's, refused there.
+  'billing-adapter-promotions': { title: 'Promotions on the provider' },
   // --prod only: the catalog against the production ids billing sync wrote.
   'billing-catalog-production': { title: 'Production catalog' },
   // --prod only: whether billing sells on production yet (a token and a production catalog); before it does, the findings that only say so warn.

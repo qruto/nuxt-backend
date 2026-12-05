@@ -71,6 +71,12 @@ export interface CheckoutRequest {
   cancelUrl?: string
   /** A discount or promotion code the buyer entered. */
   discountCode?: string
+  /**
+   * `false` keeps the buyer from entering a code on the hosted page (Dodo's
+   * `allow_discount_code`). Stripe takes a code only when one is passed, and
+   * Creem's page has no switch for it.
+   */
+  allowDiscountCodes?: boolean
   /** The checkout page's language, as a BCP 47 tag (Stripe). */
   locale?: string
   /** Free trial length in days, for a subscription (Stripe, Dodo). */
