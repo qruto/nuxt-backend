@@ -1,7 +1,8 @@
 /// <reference types="vite/client" />
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest'
-import { defineSchema, makeFunctionReference, type FunctionReference } from 'convex/server'
+import { componentsGeneric, defineSchema, makeFunctionReference, type FunctionReference } from 'convex/server'
 import type { TestConvex } from 'convex-test'
+import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
 import type { BillingCatalog } from '../../src/convex/catalog'
 import { getBackendError } from '../../src/convex/errors'
 import type { Billing } from '../../src/convex/integrations/billing/types/surface'
@@ -82,6 +83,7 @@ export interface ProviderFixture {
 }
 
 const fn = <Kind extends 'query' | 'mutation' | 'action'>(path: string) => makeFunctionReference<Kind>(path) as FunctionReference<Kind, 'public'>
+const components = componentsGeneric() as unknown as { backend: ComponentApi<'backend'> }
 const internalFn = (path: string) => makeFunctionReference<'action'>(path) as unknown as FunctionReference<'action', 'internal'>
 
 const SCAFFOLD = '../fixtures/registration/backend/'
@@ -115,6 +117,9 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
     const { body, headers } = await fixture.delivery(event, id)
     return t.fetch('/billing/events', { method: 'POST', body, headers })
   }
+  const spend = (caller: Caller, times: number) => t.run(async (ctx) => {
+    for (let spent = 0; spent < times; spent++) await built.billing!.spendCredits(ctx as never, { userId: caller.workspaceId!, meter: 'credits', name: 'credits' })
+  })
   const credits = async (caller: Caller) => ((await caller.query(fn<'query'>('billing:getCredits'), {})) as { meters: Array<{ name?: string, balance: number }> } | null)?.meters.find(meter => meter.name === 'credits')?.balance
   const features = (caller: Caller) => caller.query(fn<'query'>('billing:getFeatures'), {}) as Promise<{ plans: string[], benefits: Array<{ metadata?: Record<string, unknown> }>, quotas: Record<string, { limit: number | 'unlimited' }> } | null>
   const current = (caller: Caller) => caller.query(fn<'query'>('billing:getCurrentSubscription'), {}) as Promise<{ id: string, productId: string, status: string, cancelAtPeriodEnd: boolean, pendingChange: { productId: string, appliesAt: string } | null } | null>
@@ -335,12 +340,35 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       try {
         const { ada, subscription } = await subscribedAda()
         const id = String(subscription.id ?? subscription.subscription_id)
+        await spend(ada, 3)
+        expect(await credits(ada)).toBe(397)
         await ada.action(fn<'action'>('billing:updateSubscription'), { productId: fixture.ids['pro:year'] })
         // The provider made the change at once, and its charge comes first: the synced row is still on the month.
         expect((await deliver(events.charge(api.subscriptions[id]!, 'order_change'))).status).toBe(200)
         const orders = await ada.action(fn<'action'>('billing:getOrders'), {}) as { items: Array<{ id: string, productId: string | null }> }
         expect(orders.items.find(order => order.id === 'order_change')?.productId).toBe(fixture.ids['pro:year'])
+        // The change's own delivery follows: the yearly price's month lands, what was left of the monthly one lapsing.
+        expect((await deliver(events.updated(api.subscriptions[id]!))).status).toBe(200)
         await runScheduledNow()
+        expect(await credits(ada)).toBe(400)
+      }
+      finally {
+        vi.useRealTimers()
+      }
+    })
+
+    test('grants a charge its first attempt recorded for the product it recorded, though the provider moved the plan since', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout'] })
+      try {
+        const { ada, subscription } = await subscribedAda()
+        const id = String(subscription.id ?? subscription.subscription_id)
+        await spend(ada, 3)
+        const monthly = structuredClone(subscription)
+        // A first attempt recorded the monthly charge and stopped before its grant.
+        await t.mutation(components.backend.commerce.recordOrder, { orderId: 'order_retry', provider: fixture.name, entityId: ada.workspaceId!, productId: fixture.ids.pro, subscriptionId: id, amount: 1200, currency: 'usd' })
+        await ada.action(fn<'action'>('billing:updateSubscription'), { productId: fixture.ids['pro:year'] })
+        // Its retry grants the month's 400 at once, the plan's leftover lapsing; never the yearly price's cycle.
+        expect((await deliver(events.charge(monthly, 'order_retry'))).status).toBe(200)
         expect(await credits(ada)).toBe(400)
       }
       finally {
@@ -404,9 +432,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         await deliver(events.pack(ada.workspaceId!, 'order_pack_kept'))
         expect(await credits(ada)).toBe(500)
         // Spent from the plan's month first.
-        await t.run(async (ctx) => {
-          for (let spent = 0; spent < 3; spent++) await built.billing!.spendCredits(ctx as never, { userId: ada.workspaceId!, meter: 'credits', name: 'credits' })
-        })
+        await spend(ada, 3)
         expect(await credits(ada)).toBe(497)
         // Ended in the month the free plan's credits already came: the plan's 397 go, the pack's 100 stay.
         await deliver(events.ended(subscription))

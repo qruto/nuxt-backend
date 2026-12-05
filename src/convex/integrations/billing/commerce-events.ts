@@ -245,19 +245,22 @@ export function createCommerceEvents(
     await linkEntity(ctx, entityId, subscription.customerId)
     const existing = await ctx.runQuery(getSubscription, { id: subscription.id })
     const row = subscriptionRow(subscription, entityId, existing)
+    // Its plan's credits end as it goes past due, a renewal that failed (the
+    // period that was paid is over, as Polar revokes a past-due
+    // subscription's benefits), or as it ends (as Polar removes a revoked
+    // benefit's credits); the charge that recovers it grants the next
+    // period's. Before the row is saved, so a delivery that fails past here
+    // lapses again when it comes back: a lapse closes each grant once.
+    if ((row.status === 'past_due' && existing?.status !== 'past_due') || (row.endedAt && !existing?.endedAt)) {
+      await ctx.runMutation(refs.lapseSubscriptionGrants, { userId: entityId, subscriptionId: row.id })
+    }
     await ctx.runMutation(providerLib.updateSubscription, { subscription: row as unknown as Record<string, unknown> })
     await keepScheduledChange(ctx, entityId, row)
     if (row.trialStart && !existing?.trialStart) await recordTrial(ctx, entityId)
     await refreshEntitlements(ctx, entityId)
     // The month's grant goes by its key, so this and the order's start grant it once.
     if (!row.endedAt && LIVE_STATUSES.has(row.status) && monthlyCycleOf(productOf(row.productId))) await (ctx as QueueCtx).scheduler.runAfter(0, cycleReference, { entityId })
-    // A renewal that failed ends the credits of the period that was paid, as
-    // Polar revokes a past-due subscription's benefits: the charge that
-    // recovers it grants the next period's.
-    if (row.status === 'past_due' && existing?.status !== 'past_due') await ctx.runMutation(refs.lapseSubscriptionGrants, { userId: entityId, subscriptionId: row.id })
     if (row.endedAt && !existing?.endedAt) {
-      // Its credits end with it, as Polar removes a revoked benefit's: what is left of the plan's grants lapses.
-      await ctx.runMutation(refs.lapseSubscriptionGrants, { userId: entityId, subscriptionId: row.id })
       // Back on the free plan, which starts its credit cycle again.
       await freePlan.restartAfterRevoke(ctx as QueueCtx, entityId, { id: row.id, customerDeleted: false })
     }
@@ -333,7 +336,9 @@ export function createCommerceEvents(
     }
     if (await entityDeleting(ctx, entityId)) return
     await linkEntity(ctx, entityId, order.customerId)
-    const productId = order.productId ?? await productOfSubscription(ctx, order.subscriptionId)
+    // A retry keeps the product its first attempt recorded, wherever the provider's subscription moved since.
+    const recordedProduct = order.productId ? undefined : (await ctx.runQuery(refs.getOrder, { orderId: order.id }))?.productId
+    const productId = order.productId ?? recordedProduct ?? await productOfSubscription(ctx, order.subscriptionId)
     // A subscription's order that names no product waits for the subscription's own delivery too.
     if (!productId && order.subscriptionId) throw beforeItsSubscription()
     const recorded = await ctx.runMutation(refs.recordOrder, {
