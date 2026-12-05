@@ -348,6 +348,15 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       }
     })
 
+    test('records a subscription\'s charge for the synced plan when the provider cannot be read', async () => {
+      const { ada, subscription } = await subscribedAda()
+      // The provider answers no subscription of that id.
+      api.subscriptions = {}
+      expect((await deliver(events.charge(subscription, 'order_plan_2'))).status).toBe(200)
+      const orders = await ada.action(fn<'action'>('billing:getOrders'), {}) as { items: Array<{ id: string, productId: string | null }> }
+      expect(orders.items.find(order => order.id === 'order_plan_2')?.productId).toBe(fixture.ids.pro)
+    })
+
     test('refuses a pause with a resume date, which no adapter can schedule', async () => {
       const { ada } = await subscribedAda()
       expect(await refusal(ada.action(fn<'action'>('billing:pauseSubscription'), { resumesAt: Date.now() + 60 * 24 * 3600 * 1000 }))).toMatchObject({ code: 'unavailable', data: { reason: 'provider_unsupported' } })

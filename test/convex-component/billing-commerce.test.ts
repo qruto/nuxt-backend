@@ -236,6 +236,16 @@ describe('billing on Stripe Managed Payments (BILLING_PROVIDER=stripe)', { timeo
     expect(await credits(ada)).toBe(30)
   })
 
+  test('records a payment the app\'s checkout did not open, which names no product, and grants nothing for it', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    await t.action(internalFn('billing:startFreePlan'), { entityId: ada.workspaceId! })
+    // A Payment Link's session names the entity by its client reference alone, and no product.
+    await deliver('checkout.session.completed', { id: 'cs_link', mode: 'payment', payment_status: 'paid', payment_intent: 'pi_link', customer: 'cus_test_1', client_reference_id: ada.workspaceId, amount_total: 900, currency: 'usd' })
+    expect(await credits(ada)).toBe(30)
+    const orders = await ada.action(fn<'action'>('billing:getOrders'), {}) as { items: Array<{ id: string, productId: string | null }> }
+    expect(orders.items.find(order => order.id === 'pi_link')).toMatchObject({ productId: null })
+  })
+
   test('reads the customer state from the plan and the ledger, and forgets both on the entity\'s erasure', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
     const entityId = ada.workspaceId!
@@ -698,5 +708,32 @@ describe('the credit grant ledger of adapter mode', () => {
     expect(await t.mutation(ledger.revokeGrant, { userId: 'w8', externalId: 'year:m2-other' })).toBe(0)
     expect(await balance('w8')).toBe(0)
     expect(await balance('w9')).toBe(100)
+  })
+
+  test('ends only the plan grants its subscription\'s orders paid for, of the entity they were paid by', async () => {
+    const order = (orderId: string, entityId: string) => t.mutation(ledger.recordOrder, { orderId, provider: 'dodo', entityId, subscriptionId: 'sub_e', amount: 1200, currency: 'usd' })
+    const paid = (externalId: string, orderId: string, rollover = false) => t.mutation(ledger.grantCredits, { userId: 'w11', meterId: 'credits', amount: 100, externalId, source: 'plan', rollover, orderId, keep: ['sub_e:m1', 'other:m1', 'none:m1'] })
+    // No order of the subscription: nothing to end.
+    expect(await t.mutation(ledger.lapseSubscriptionGrants, { userId: 'w11', subscriptionId: 'sub_e' })).toBe(0)
+    await order('o11', 'w11')
+    // An order of the same subscription id that another entity paid.
+    await order('o12', 'w12')
+    await paid('sub_e:m1', 'o11')
+    await paid('sub_e:roll', 'o11', true)
+    await paid('other:m1', 'o12')
+    // A month no order paid for, as the free plan's.
+    await t.mutation(ledger.grantCredits, { userId: 'w11', meterId: 'credits', amount: 30, externalId: 'none:m1', source: 'plan', rollover: false, keep: ['sub_e:m1', 'other:m1'] })
+    // A meter with nothing of the subscription's on it.
+    await t.mutation(ledger.grantCredits, { userId: 'w11', meterId: 'tokens', amount: 50, externalId: 'tokens:pack', source: 'pack', rollover: true })
+    await spend('w11', 20, 'w11-s1')
+    expect(await balance('w11')).toBe(310)
+    // What is left of its own month ends; the rollover month, the other entity's order's and the unpaid month stay.
+    expect(await t.mutation(ledger.lapseSubscriptionGrants, { userId: 'w11', subscriptionId: 'sub_e' })).toBe(80)
+    expect(await balance('w11')).toBe(230)
+    expect((await t.query(components.backend.billing.getByUser, { userId: 'w11' }))?.meters.find(meter => meter.meterId === 'tokens')?.balance).toBe(50)
+    // Ended once: a redelivery ends nothing more.
+    expect(await t.mutation(ledger.lapseSubscriptionGrants, { userId: 'w11', subscriptionId: 'sub_e' })).toBe(0)
+    // The other entity's order, for an entity with no credits at all.
+    expect(await t.mutation(ledger.lapseSubscriptionGrants, { userId: 'w12', subscriptionId: 'sub_e' })).toBe(0)
   })
 })
