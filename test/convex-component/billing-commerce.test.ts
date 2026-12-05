@@ -70,6 +70,8 @@ interface FakeStripe {
   schedules: Record<string, Record<string, unknown>>
   /** How the next refunds go: a code Stripe declines them with, or the status it answers. */
   refunds: { declined?: string, status?: string }
+  /** Runs before Stripe answers a call, as a delivery can land while a lifecycle call is under way. */
+  during?: (method: string, path: string) => Promise<void>
 }
 
 let t: TestConvex<ReturnType<typeof defineSchema>>
@@ -85,6 +87,7 @@ function fakeStripe(): FakeStripe {
     const method = init.method ?? 'GET'
     const body = new URLSearchParams(typeof init.body === 'string' ? init.body : '')
     state.calls.push({ method, path, body, key: new Headers(init.headers).get('idempotency-key') })
+    await state.during?.(method, path)
     const json = (value: unknown) => new Response(JSON.stringify(value), { status: 200, headers: { 'content-type': 'application/json' } })
     if (path === 'refunds' && state.refunds.declined) return new Response(JSON.stringify({ error: { code: state.refunds.declined } }), { status: 400 })
     if (path === 'refunds' && state.refunds.status) return json({ id: 're_test_1', payment_intent: body.get('payment_intent'), amount: 500, currency: 'usd', status: state.refunds.status })
@@ -99,7 +102,7 @@ function fakeStripe(): FakeStripe {
       const held = state.subscriptions[body.get('from_subscription')!]!
       const item = (held.items as { data: Array<{ price: { id: string }, current_period_end: number }> }).data[0]!
       const start = Math.floor(Date.now() / 1000) - 3600
-      state.schedules.sub_sched_1 = { id: 'sub_sched_1', subscription: held.id, current_phase: { start_date: start, end_date: item.current_period_end }, phases: [{ start_date: start, end_date: item.current_period_end, items: [{ price: item.price.id }], currency: 'usd' }] }
+      state.schedules.sub_sched_1 = { id: 'sub_sched_1', status: 'active', subscription: held.id, current_phase: { start_date: start, end_date: item.current_period_end }, phases: [{ start_date: start, end_date: item.current_period_end, items: [{ price: item.price.id }], currency: 'usd' }] }
       held.schedule = 'sub_sched_1'
       return json(state.schedules.sub_sched_1)
     }
@@ -437,6 +440,46 @@ describe('the orders, the lifecycle and the refusals on Stripe', { timeout: 30_0
     expect(stripe.calls.some(call => call.path === 'subscription_schedules/sub_sched_1/release')).toBe(true)
     expect(await current(ada)).toMatchObject({ productId: 'price_pro_year', pendingChange: null })
     await deliver('customer.subscription.updated', stripe.subscriptions.sub_test_1!)
+    expect(await current(ada)).toMatchObject({ pendingChange: null })
+  })
+
+  test('shows a Stripe change scheduled again while the delivery its schedule set off lands mid-call', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    const yearEnd = Math.floor(Date.now() / 1000) + 300 * 24 * 3600
+    const subscription = subscriptionOf(ada.workspaceId!, { schedule: null, currency: 'usd', items: { data: [{ id: 'si_1', quantity: 1, price: { id: 'price_pro_year', unit_amount: 12000 }, current_period_end: yearEnd }] } })
+    stripe.subscriptions.sub_test_1 = subscription
+    await deliver('customer.subscription.created', subscription)
+    await ada.action(fn<'action'>('billing:updateSubscription'), { productId: 'price_pro_month' })
+    await ada.action(fn<'action'>('billing:cancelPendingChange'), {})
+    await deliver('customer.subscription.updated', stripe.subscriptions.sub_test_1!)
+    expect(await current(ada)).toMatchObject({ pendingChange: null })
+    // Scheduled again; the delivery naming the new schedule runs during the read back, after the answer's
+    // time, and reads the schedule while it can't say (sandbox, 2026-12-05: the change went missing).
+    let landed = false
+    stripe.during = async (method, path) => {
+      if (landed || method !== 'GET' || path !== 'subscriptions/sub_test_1' || !stripe.schedules.sub_sched_1) return
+      landed = true
+      const schedules = stripe.schedules
+      stripe.schedules = {}
+      await new Promise(resolve => setTimeout(resolve, 5))
+      await deliver('customer.subscription.updated', { ...subscription, schedule: 'sub_sched_1' })
+      stripe.schedules = schedules
+    }
+    await ada.action(fn<'action'>('billing:updateSubscription'), { productId: 'price_pro_month' })
+    expect(landed).toBe(true)
+    expect(await current(ada)).toMatchObject({ productId: 'price_pro_year', pendingChange: { productId: 'price_pro_month', appliesAt: new Date(yearEnd * 1000).toISOString() } })
+  })
+
+  test('reads a schedule a delivery names by id, as one set in the customer portal', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    const yearEnd = Math.floor(Date.now() / 1000) + 300 * 24 * 3600
+    const subscription = subscriptionOf(ada.workspaceId!, { schedule: 'sub_sched_portal', currency: 'usd', items: { data: [{ id: 'si_1', quantity: 1, price: { id: 'price_pro_year', unit_amount: 12000 }, current_period_end: yearEnd }] } })
+    stripe.subscriptions.sub_test_1 = subscription
+    stripe.schedules.sub_sched_portal = { id: 'sub_sched_portal', status: 'active', subscription: 'sub_test_1', phases: [{ start_date: yearEnd - 3600, end_date: yearEnd, items: [{ price: 'price_pro_year' }] }, { start_date: yearEnd, items: [{ price: 'price_pro_month' }] }] }
+    await deliver('customer.subscription.updated', subscription)
+    expect(await current(ada)).toMatchObject({ productId: 'price_pro_year', pendingChange: { productId: 'price_pro_month', appliesAt: new Date(yearEnd * 1000).toISOString() } })
+    // Released in the Dashboard: the delivery says so.
+    await deliver('customer.subscription.updated', { ...subscription, schedule: null })
     expect(await current(ada)).toMatchObject({ pendingChange: null })
   })
 

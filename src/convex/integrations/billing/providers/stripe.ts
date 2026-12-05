@@ -356,6 +356,22 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl }: 
       : { ...event, ...order }
   }
 
+  /**
+   * A subscription delivery names its schedule by id only: the schedule is
+   * read for the change it holds, one set in the Dashboard or the customer
+   * portal too. Only a change found counts: a schedule `from_subscription`
+   * has just made holds none until its phases are set, so it, a schedule no
+   * longer running and a read that fails say nothing, and the change
+   * recorded before stands.
+   */
+  const withSchedule = async (event: NeutralBillingEvent, object: any): Promise<NeutralBillingEvent> => {
+    if (event.type !== 'subscription.updated' || typeof object.schedule !== 'string') return event
+    const schedule = await call<any>('subscription schedule read', { method: 'GET', path: `subscription_schedules/${encodeURIComponent(object.schedule)}` }).catch(() => null)
+    const running = schedule?.status === 'active' || schedule?.status === 'not_started'
+    const change = running ? scheduledChangeOf({ ...object, schedule }, event.subscription.productId) : undefined
+    return change ? { ...event, subscription: { ...event.subscription, scheduledChange: change } } : event
+  }
+
   return {
     name: 'stripe',
     environment,
@@ -442,7 +458,7 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl }: 
     verifyWebhook: async (body, headers, secrets, now): Promise<VerifiedDelivery | null> => {
       if (!await verifyStripeSignature(body, headers.get('stripe-signature'), secrets, now)) return null
       const event = JSON.parse(body)
-      return { id: String(event.id), event: await withOrderIds(readStripeEvent(event)) }
+      return { id: String(event.id), event: await withOrderIds(await withSchedule(readStripeEvent(event), event.data?.object ?? {})) }
     },
     verifyCheckoutRedirect: async () => {
       throw new ProviderUnsupportedError('stripe', 'verify the success redirect', 'read the session with {CHECKOUT_SESSION_ID} in the success URL, or wait for order.paid.')

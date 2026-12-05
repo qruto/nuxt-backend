@@ -180,6 +180,31 @@ describe('stripe managed payments', () => {
     expect(invoicedRefund?.event).toMatchObject({ type: 'order.refunded', refund: { orderId: 'pi_2', subscriptionId: null } })
   })
 
+  it('reads the schedule a subscription delivery names by id, and counts only a change it holds', async () => {
+    const at = Math.floor(NOW / 1000)
+    const secret = signingSecret()
+    // Phases are judged against the real clock, as Stripe's are.
+    const renewal = Math.floor(Date.now() / 1000) + 86_400
+    const schedules: Record<string, unknown> = {
+      sub_sched_set: { id: 'sub_sched_set', status: 'active', phases: [{ start_date: renewal - 86_400, items: [{ price: 'price_a' }] }, { start_date: renewal, items: [{ price: 'price_b' }] }] },
+      sub_sched_new: { id: 'sub_sched_new', status: 'active', phases: [{ start_date: renewal - 86_400, items: [{ price: 'price_a' }] }] },
+      sub_sched_gone: { id: 'sub_sched_gone', status: 'released', phases: [{ start_date: renewal - 86_400, items: [{ price: 'price_a' }] }, { start_date: renewal, items: [{ price: 'price_b' }] }] },
+    }
+    const impl = (async (input: string | URL) => {
+      const held = schedules[new URL(String(input)).pathname.split('/').at(-1)!]
+      return new Response(JSON.stringify(held ?? { error: { code: 'resource_missing' } }), { status: held ? 200 : 404 })
+    }) as unknown as typeof fetch
+    const stripe = createStripeProvider({ apiKey: 'sk_test_1', environment: 'sandbox', fetch: impl })
+    const deliver = async (schedule: string) => {
+      const body = JSON.stringify({ id: `evt_${schedule}`, type: 'customer.subscription.updated', data: { object: { id: 'sub_1', status: 'active', schedule, items: { data: [{ price: { id: 'price_a' } }] } } } })
+      const delivery = await stripe.verifyWebhook(body, new Headers({ 'stripe-signature': `t=${at},v1=${await hmacSha256Hex(secret, `${at}.${body}`)}` }), [secret], NOW)
+      return delivery?.event.type === 'subscription.updated' ? delivery.event.subscription : null
+    }
+    expect((await deliver('sub_sched_set'))?.scheduledChange).toEqual({ productId: 'price_b', appliesAt: renewal * 1000 })
+    // Just made from the subscription, its phases not set yet; released; unreadable: none can say.
+    for (const schedule of ['sub_sched_new', 'sub_sched_gone', 'sub_sched_missing']) expect(await deliver(schedule)).not.toHaveProperty('scheduledChange')
+  })
+
   it('schedules a change for the period\'s end on a subscription schedule, which bills it at the renewal, any interval', async () => {
     const periodStart = Math.floor(NOW / 1000) - 86_400
     const periodEnd = periodStart + 30 * 86_400

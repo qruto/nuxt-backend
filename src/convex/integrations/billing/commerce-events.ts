@@ -224,19 +224,21 @@ export function createCommerceEvents(
   }
 
   /**
-   * Record the plan change scheduled for the next period past a delivery of
-   * its subscription: the one the delivery names (Dodo's
-   * `scheduled_change`, none on a Stripe subscription with no schedule),
-   * else the one recorded before (a Stripe delivery names its schedule by
-   * id only; Creem's none). Recorded at the row's new time while it is still
-   * to come and the row still on the old product, dropped once the row
-   * moved to it.
+   * Settle the plan change recorded for a subscription with a delivery of
+   * it: the one the delivery names (Dodo's `scheduled_change`, a Stripe
+   * schedule read whole, none on a Stripe subscription with no schedule) is
+   * recorded while it is still to come and the row still on the old
+   * product. A delivery that can't say (a Stripe schedule whose phases are
+   * not set yet, Creem's) leaves the recorded one as it is, dropped only
+   * once the row moved to it or ended: written again at this delivery's
+   * time, it could go over a lifecycle answer newer than the delivery.
    */
   const keepScheduledChange = async (ctx: RunWriteCtx, entityId: string, row: SubscriptionRow, delivered: NeutralSubscription['scheduledChange']): Promise<void> => {
     const [change] = await ctx.runQuery(cache.subscriptionChanges, { subscriptionIds: [row.id] })
     const pending = delivered === undefined ? change?.pendingChange : delivered
     if (!pending && !change?.pendingChange) return
     const kept = pending && pending.appliesAt > Date.now() && pending.productId !== row.productId && !row.endedAt
+    if (kept && delivered === undefined) return
     await ctx.runMutation(cache.recordSubscriptionChange, { subscriptionId: row.id, userId: entityId, pendingChange: kept ? { productId: pending.productId, appliesAt: pending.appliesAt } : null, resumesAt: change?.resumesAt ?? null, modifiedAt: Date.parse(row.modifiedAt ?? '') || Date.now() })
   }
 
