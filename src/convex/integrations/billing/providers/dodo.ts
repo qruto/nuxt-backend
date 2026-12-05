@@ -48,6 +48,7 @@ export function dodoSubscription(subscription: any): NeutralSubscription {
     productId: str(subscription.product_id),
     status: DODO_STATUSES[subscription.status] ?? 'incomplete',
     cancelAtPeriodEnd: Boolean(subscription.cancel_at_next_billing_date),
+    currentPeriodStart: millis(subscription.previous_billing_date),
     currentPeriodEnd: millis(subscription.next_billing_date),
     metadata,
   }

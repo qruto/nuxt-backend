@@ -330,6 +330,24 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       expect((await current(ada))?.pendingChange).toMatchObject({ productId: fixture.ids.pro })
     })
 
+    test('records a plan change\'s charge for the new price, though it lands before the change\'s own delivery', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout'] })
+      try {
+        const { ada, subscription } = await subscribedAda()
+        const id = String(subscription.id ?? subscription.subscription_id)
+        await ada.action(fn<'action'>('billing:updateSubscription'), { productId: fixture.ids['pro:year'] })
+        // The provider made the change at once, and its charge comes first: the synced row is still on the month.
+        expect((await deliver(events.charge(api.subscriptions[id]!, 'order_change'))).status).toBe(200)
+        const orders = await ada.action(fn<'action'>('billing:getOrders'), {}) as { items: Array<{ id: string, productId: string | null }> }
+        expect(orders.items.find(order => order.id === 'order_change')?.productId).toBe(fixture.ids['pro:year'])
+        await runScheduledNow()
+        expect(await credits(ada)).toBe(400)
+      }
+      finally {
+        vi.useRealTimers()
+      }
+    })
+
     test('refuses a pause with a resume date, which no adapter can schedule', async () => {
       const { ada } = await subscribedAda()
       expect(await refusal(ada.action(fn<'action'>('billing:pauseSubscription'), { resumesAt: Date.now() + 60 * 24 * 3600 * 1000 }))).toMatchObject({ code: 'unavailable', data: { reason: 'provider_unsupported' } })
@@ -368,6 +386,33 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       // An ended subscription stays ended, whatever arrives after it.
       await deliver(events.updated(active))
       expect(await current(ada)).toBeNull()
+    })
+
+    test('ends what is left of a plan\'s credits with its subscription, keeps a pack\'s, and grants the free plan\'s next month', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'Date'], now: Date.UTC(2027, 0, 10, 12) })
+      try {
+        const { ada, subscription } = await subscribedAda()
+        await deliver(events.pack(ada.workspaceId!, 'order_pack_kept'))
+        expect(await credits(ada)).toBe(500)
+        // Spent from the plan's month first.
+        await t.run(async (ctx) => {
+          for (let spent = 0; spent < 3; spent++) await built.billing!.spendCredits(ctx as never, { userId: ada.workspaceId!, meter: 'credits', name: 'credits' })
+        })
+        expect(await credits(ada)).toBe(497)
+        // Ended in the month the free plan's credits already came: the plan's 397 go, the pack's 100 stay.
+        await deliver(events.ended(subscription))
+        await runScheduledNow()
+        expect(await credits(ada)).toBe(100)
+        // Its redelivery takes nothing more.
+        await deliver(events.ended(subscription))
+        expect(await credits(ada)).toBe(100)
+        vi.setSystemTime(Date.UTC(2027, 1, 1, 0, 1))
+        await t.action(internalFn('billing:startFreePlan'), { entityId: ada.workspaceId! })
+        expect(await credits(ada)).toBe(130)
+      }
+      finally {
+        vi.useRealTimers()
+      }
     })
 
     test(fixture.invoices ? 'serves an order\'s invoice to its owner alone' : 'refuses an invoice the provider has no API for', async () => {

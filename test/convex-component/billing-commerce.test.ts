@@ -93,7 +93,7 @@ function fakeStripe(): FakeStripe {
     if (subscription && state.subscriptions[subscription]) {
       const held = state.subscriptions[subscription]!
       if (method === 'POST' && body.has('cancel_at_period_end')) held.cancel_at_period_end = body.get('cancel_at_period_end') === 'true'
-      if (method === 'POST' && body.has('items[0][price]')) held.items = { data: [{ id: 'si_1', price: { id: body.get('items[0][price]') }, current_period_end: Math.floor(Date.now() / 1000) + 365 * 24 * 3600 }] }
+      if (method === 'POST' && body.has('items[0][price]')) held.items = { data: [{ id: 'si_1', price: { id: body.get('items[0][price]') }, current_period_start: Math.floor(Date.now() / 1000), current_period_end: Math.floor(Date.now() / 1000) + 365 * 24 * 3600 }] }
       if (method === 'DELETE') held.status = 'canceled'
       return json(held)
     }
@@ -339,6 +339,38 @@ describe('the orders, the lifecycle and the refusals on Stripe', { timeout: 30_0
     expect(stripe.calls.filter(call => call.body.get('cancel_at_period_end') === 'false').length).toBeGreaterThan(0)
     await ada.action(fn<'action'>('billing:cancelSubscription'), { offer: false, atPeriodEnd: false })
     expect(stripe.calls.some(call => call.method === 'DELETE')).toBe(true)
+  })
+
+  test('starts the yearly price\'s period at the change and grants its credits, though its invoice lists the old price\'s unused time first', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    const entityId = ada.workspaceId!
+    await t.action(internalFn('billing:startFreePlan'), { entityId })
+    stripe.subscriptions.sub_test_1 = subscriptionOf(entityId)
+    await deliver('customer.subscription.created', stripe.subscriptions.sub_test_1)
+    await deliver('invoice.paid', invoiceOf(entityId))
+    expect(await credits(ada)).toBe(400)
+    await ada.action(fn<'action'>('billing:updateSubscription'), { productId: 'price_pro_year' })
+    await deliver('customer.subscription.updated', stripe.subscriptions.sub_test_1!)
+    // As Stripe lists a change's invoice: the credit for the month's unused time, then the year.
+    const change = {
+      ...invoiceOf(entityId, 'in_change'),
+      billing_reason: 'subscription_update',
+      amount_paid: 11400,
+      lines: { data: [
+        { amount: -600, pricing: { price_details: { price: 'price_pro_month' } } },
+        { amount: 12000, pricing: { price_details: { price: 'price_pro_year' } } },
+      ] },
+    }
+    await deliver('invoice.paid', change)
+    // The month's unspent 400 lapse as the year's 4,800 land.
+    expect(await credits(ada)).toBe(4800)
+    // The change started a new period at once: Stripe's start, never the old month's end.
+    const period = await current(ada) as unknown as { currentPeriodStart: string }
+    expect(Math.abs(Date.parse(period.currentPeriodStart) - Date.now())).toBeLessThan(60_000)
+    const meter = ((await ada.query(fn<'query'>('billing:getCredits'), {})) as { meters: Array<{ name?: string, cycleStart?: number }> }).meters.find(entry => entry.name === 'credits')
+    expect(meter?.cycleStart).toBe(Date.parse(period.currentPeriodStart))
+    const orders = await ada.action(fn<'action'>('billing:getOrders'), {}) as { items: Array<{ id: string, productId?: string }> }
+    expect(orders.items.find(order => order.id === 'in_change')).toMatchObject({ productId: 'price_pro_year' })
   })
 
   test('refuses what Stripe or adapter mode has no call for: a pause, usage history, a discount, two products or one outside the catalog', async () => {

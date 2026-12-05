@@ -129,6 +129,12 @@ export interface NeutralSubscription {
   status: NeutralSubscriptionStatus
   /** Whether it ends at the end of the current period instead of renewing. */
   cancelAtPeriodEnd: boolean
+  /**
+   * When the current period started, in Unix milliseconds, where the
+   * provider says: a change of interval starts a new period there, never
+   * at the old one's end. Without it, a later end reads as a renewal.
+   */
+  currentPeriodStart?: number | null
   /** When the current period ends (and the next charge falls), in Unix milliseconds. */
   currentPeriodEnd: number | null
   metadata: Record<string, string>

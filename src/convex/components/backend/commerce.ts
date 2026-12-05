@@ -214,9 +214,10 @@ const PLAN_GRANTS_READ = 200
  * at the time: each stretch between two grants' landings goes to the grants
  * landed by then, oldest first. A grant already closed took what it was
  * spent of before it closed, so the open ones are not charged for it again.
- * Answers how many credits lapsed.
+ * `closes` picks the open grants that lapse (all of them by default); the
+ * rest still count in who spent what. Answers how many credits lapsed.
  */
-async function lapsePlanGrants(ctx: MutationCtx, userId: string, meter: MeterState, keep: readonly string[] = []): Promise<number> {
+async function lapsePlanGrants(ctx: MutationCtx, userId: string, meter: MeterState, keep: readonly string[] = [], closes: (grant: Doc<'billingCreditGrants'>) => boolean = () => true): Promise<number> {
   // The meter's latest plan grants, oldest first, whatever packs landed between them: far more than the months any open grant shares.
   const plans: Array<Doc<'billingCreditGrants'>> = []
   const grants = ctx.db.query('billingCreditGrants').withIndex('userId_meterId', q => q.eq('userId', userId).eq('meterId', meter.meterId)).order('desc')
@@ -236,7 +237,7 @@ async function lapsePlanGrants(ctx: MutationCtx, userId: string, meter: MeterSta
   })
   let lapsed = 0
   for (const [at, grant] of plans.entries()) {
-    if (grant.closed !== undefined || keep.includes(grant.externalId)) continue
+    if (grant.closed !== undefined || keep.includes(grant.externalId) || !closes(grant)) continue
     const closed = Math.min(left[at]!, Math.max(0, meter.balance - lapsed))
     lapsed += closed
     await ctx.db.patch('billingCreditGrants', grant._id, { closed })
@@ -332,6 +333,34 @@ export const revokeOrderGrants = mutation({
       taken += await revoke(ctx, grant)
     }
     return taken
+  },
+})
+
+/**
+ * End a subscription's plan credits as the subscription ends, as Polar
+ * removes a revoked benefit's credits: what is left of each open plan grant
+ * one of its orders paid for lapses, as at the next month's grant. Grants
+ * that roll over keep, as packs do. Answers how many credits lapsed.
+ */
+export const lapseSubscriptionGrants = mutation({
+  args: { userId: v.string(), subscriptionId: v.string() },
+  returns: v.number(),
+  handler: async (ctx, { userId, subscriptionId }) => {
+    const orderIds = new Set<string>()
+    for await (const order of ctx.db.query('billingCommerceOrders').withIndex('subscriptionId_createdAt', q => q.eq('subscriptionId', subscriptionId))) {
+      if (order.entityId === userId) orderIds.add(order.orderId)
+    }
+    const row = orderIds.size === 0 ? null : await ctx.db.query('billingEntitlements').withIndex('userId', q => q.eq('userId', userId)).unique()
+    if (!row) return 0
+    let total = 0
+    const meters: MeterState[] = []
+    for (const meter of row.meters) {
+      const lapsed = await lapsePlanGrants(ctx, userId, meter, [], grant => grant.orderId !== undefined && orderIds.has(grant.orderId))
+      total += lapsed
+      meters.push(lapsed > 0 ? { ...meter, balance: meter.balance - lapsed, creditedUnits: meter.creditedUnits - lapsed } : meter)
+    }
+    if (total > 0) await ctx.db.patch('billingEntitlements', row._id, { meters, updatedAt: Date.now() })
+    return total
   },
 })
 

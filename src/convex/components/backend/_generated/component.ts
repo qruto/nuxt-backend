@@ -4091,6 +4091,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         boolean,
         Name
       >;
+      lapseSubscriptionGrants: FunctionReference<
+        "mutation",
+        "internal",
+        { subscriptionId: string; userId: string },
+        number,
+        Name
+      >;
       linkCustomer: FunctionReference<
         "mutation",
         "internal",

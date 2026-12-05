@@ -134,8 +134,18 @@ describe('stripe managed payments', () => {
     const oneTimeInvoice = { id: 'in_2', billing_reason: 'manual', customer: 'cus_1', amount_paid: 499, currency: 'eur', parent: null, lines: { data: [{ pricing: { price_details: { price: 'price_issue1' } } }] } }
     expect(readStripeEvent({ type: 'invoice.paid', data: { object: oneTimeInvoice } })).toEqual({ type: 'ignored', providerType: 'invoice.paid' })
 
-    const subscription = readStripeEvent({ type: 'customer.subscription.updated', data: { object: { id: 'sub_1', customer: 'cus_1', status: 'active', cancel_at_period_end: true, metadata: { entity_id: 'ws_1' }, items: { data: [{ id: 'si_1', price: { id: 'price_monthly' }, current_period_end: 1_800_000_000 }] } } } })
-    expect(subscription).toMatchObject({ type: 'subscription.updated', subscription: { id: 'sub_1', status: 'active', cancelAtPeriodEnd: true, productId: 'price_monthly', currentPeriodEnd: 1_800_000_000_000 } })
+    // A plan change's invoice lists the old price's unused time first, as a credit: the order is for the price it charges.
+    const changeInvoice = { id: 'in_3', billing_reason: 'subscription_update', customer: 'cus_1', amount_paid: 11400, currency: 'usd', parent: { subscription_details: { subscription: 'sub_1', metadata: { entity_id: 'ws_1' } } }, lines: { data: [
+      { amount: -600, pricing: { price_details: { price: 'price_monthly' } } },
+      { amount: 12000, pricing: { price_details: { price: 'price_yearly' } } },
+    ] } }
+    expect(readStripeEvent({ type: 'invoice.paid', data: { object: changeInvoice } })).toMatchObject({ type: 'order.paid', order: { id: 'in_3', productId: 'price_yearly' } })
+    // A trial's $0 invoice charges nothing: its one line names the price.
+    const trialInvoice = { ...changeInvoice, id: 'in_4', amount_paid: 0, lines: { data: [{ amount: 0, pricing: { price_details: { price: 'price_monthly' } } }] } }
+    expect(readStripeEvent({ type: 'invoice.paid', data: { object: trialInvoice } })).toMatchObject({ order: { productId: 'price_monthly' } })
+
+    const subscription = readStripeEvent({ type: 'customer.subscription.updated', data: { object: { id: 'sub_1', customer: 'cus_1', status: 'active', cancel_at_period_end: true, metadata: { entity_id: 'ws_1' }, items: { data: [{ id: 'si_1', price: { id: 'price_monthly' }, current_period_start: 1_797_400_000, current_period_end: 1_800_000_000 }] } } } })
+    expect(subscription).toMatchObject({ type: 'subscription.updated', subscription: { id: 'sub_1', status: 'active', cancelAtPeriodEnd: true, productId: 'price_monthly', currentPeriodStart: 1_797_400_000_000, currentPeriodEnd: 1_800_000_000_000 } })
     expect(readStripeEvent({ type: 'customer.subscription.deleted', data: { object: { id: 'sub_1', status: 'canceled' } } })).toMatchObject({ subscription: { status: 'ended' } })
     expect(readStripeEvent({ type: 'charge.dispute.created', data: { object: { payment_intent: 'pi_1' } } })).toMatchObject({ type: 'order.disputed', orderId: 'pi_1' })
   })
@@ -367,8 +377,8 @@ describe('dodo payments', () => {
     expect(delivery).toMatchObject({ id: 'msg_1', event: { type: 'order.paid', order: { id: 'pay_1', entityId: 'ws_1', productId: 'pdt_issue1', amount: 499, taxAmount: 80, currency: 'eur' } } })
     expect(await dodo.verifyWebhook(`${body} `, headers, [secret])).toBeNull()
 
-    expect(readDodoEvent({ type: 'subscription.on_hold', data: { subscription_id: 'sub_1', status: 'on_hold', product_id: 'pdt_m', customer: { customer_id: 'cus_1' }, next_billing_date: '2026-12-24T00:00:00Z', cancel_at_next_billing_date: false, metadata: {} } }))
-      .toMatchObject({ type: 'subscription.updated', subscription: { id: 'sub_1', status: 'past_due', customerId: 'cus_1', currentPeriodEnd: Date.UTC(2026, 11, 24) } })
+    expect(readDodoEvent({ type: 'subscription.on_hold', data: { subscription_id: 'sub_1', status: 'on_hold', product_id: 'pdt_m', customer: { customer_id: 'cus_1' }, previous_billing_date: '2026-11-24T00:00:00Z', next_billing_date: '2026-12-24T00:00:00Z', cancel_at_next_billing_date: false, metadata: {} } }))
+      .toMatchObject({ type: 'subscription.updated', subscription: { id: 'sub_1', status: 'past_due', customerId: 'cus_1', currentPeriodStart: Date.UTC(2026, 10, 24), currentPeriodEnd: Date.UTC(2026, 11, 24) } })
     expect(readDodoEvent({ type: 'refund.succeeded', data: { refund_id: 'ref_1', payment_id: 'pay_1', status: 'succeeded' } })).toMatchObject({ type: 'order.refunded', refund: { orderId: 'pay_1', status: 'succeeded' } })
     expect(readDodoEvent({ type: 'payout.success', data: {} }).type).toBe('ignored')
   })
@@ -395,8 +405,8 @@ describe('creem', () => {
     expect(await creem.verifyWebhook(body, new Headers(), [secret])).toBeNull()
 
     expect(readCreemEvent({ eventType: 'checkout.completed', object: { subscription: { id: 'sub_1' } } }).type).toBe('ignored')
-    expect(readCreemEvent({ eventType: 'subscription.scheduled_cancel', object: { id: 'sub_1', status: 'scheduled_cancel', product: { id: 'prod_m' }, customer: { id: 'cust_1' }, current_period_end_date: '2026-12-24T00:00:00.000Z' } }))
-      .toMatchObject({ subscription: { status: 'active', cancelAtPeriodEnd: true, productId: 'prod_m' } })
+    expect(readCreemEvent({ eventType: 'subscription.scheduled_cancel', object: { id: 'sub_1', status: 'scheduled_cancel', product: { id: 'prod_m' }, customer: { id: 'cust_1' }, current_period_start_date: '2026-11-24T00:00:00.000Z', current_period_end_date: '2026-12-24T00:00:00.000Z' } }))
+      .toMatchObject({ subscription: { status: 'active', cancelAtPeriodEnd: true, productId: 'prod_m', currentPeriodStart: Date.UTC(2026, 10, 24), currentPeriodEnd: Date.UTC(2026, 11, 24) } })
     expect(readCreemEvent({ eventType: 'subscription.paid', object: { id: 'sub_1', product: { id: 'prod_m' }, last_transaction: { id: 'tran_2', amount: 900, currency: 'USD' }, metadata: { entity_id: 'ws_1' } } }))
       .toMatchObject({ type: 'order.paid', order: { id: 'tran_2', subscriptionId: 'sub_1', entityId: 'ws_1' } })
     expect(readCreemEvent({ eventType: 'refund.created', object: { id: 'ref_1', status: 'succeeded', refund_amount: 499, refund_currency: 'EUR', transaction: { id: 'tran_1' } } }))

@@ -77,9 +77,15 @@ function msOf(at: string | null | undefined): number | undefined {
 /** A row's state fields: its status, its period, and when it was canceled, ends, ended or trials. */
 type StateFields = Pick<SubscriptionRow, 'status' | 'currentPeriodStart' | 'currentPeriodEnd' | 'cancelAtPeriodEnd' | 'endedAt' | 'canceledAt' | 'endsAt' | 'trialStart' | 'trialEnd'>
 
-/** The period a delivered subscription is in: a later end than the row's starts the next one there. */
+/**
+ * The period a delivered subscription is in: where the provider gives its
+ * start, there (a change of interval starts a new period at once);
+ * otherwise a later end than the row's starts the next one there.
+ */
 function periodOf(subscription: NeutralSubscription, prior: Partial<SubscriptionRow>, now: string): Pick<SubscriptionRow, 'currentPeriodStart' | 'currentPeriodEnd'> {
   const currentPeriodEnd = isoOf(subscription.currentPeriodEnd) ?? prior.currentPeriodEnd ?? null
+  const given = isoOf(subscription.currentPeriodStart)
+  if (given) return { currentPeriodStart: given, currentPeriodEnd }
   const renewed = prior.currentPeriodEnd != null && currentPeriodEnd !== null && Date.parse(currentPeriodEnd) > Date.parse(prior.currentPeriodEnd)
   return { currentPeriodStart: renewed ? prior.currentPeriodEnd! : prior.currentPeriodStart ?? now, currentPeriodEnd }
 }
@@ -246,6 +252,8 @@ export function createCommerceEvents(
     // The month's grant goes by its key, so this and the order's start grant it once.
     if (!row.endedAt && LIVE_STATUSES.has(row.status) && monthlyCycleOf(productOf(row.productId))) await (ctx as QueueCtx).scheduler.runAfter(0, cycleReference, { entityId })
     if (row.endedAt && !existing?.endedAt) {
+      // Its credits end with it, as Polar removes a revoked benefit's: what is left of the plan's grants lapses.
+      await ctx.runMutation(refs.lapseSubscriptionGrants, { userId: entityId, subscriptionId: row.id })
       // Back on the free plan, which starts its credit cycle again.
       await freePlan.restartAfterRevoke(ctx as QueueCtx, entityId, { id: row.id, customerDeleted: false })
     }
@@ -296,6 +304,18 @@ export function createCommerceEvents(
     await ctx.runMutation(refs.linkGrants, { userId: entityId, orderId, externalIds, from, ...(until === undefined ? {} : { until }) })
   }
 
+  /**
+   * What a subscription's order that names no product pays for (Dodo's
+   * charges carry no cart): the subscription as the provider holds it now,
+   * since a plan change's charge can land before the change's own delivery
+   * updates the synced row; that row when the provider can't be read.
+   */
+  const productOfSubscription = async (ctx: RunWriteCtx, subscriptionId: string | null): Promise<string | null> => {
+    if (!subscriptionId) return null
+    const live = await commerce.client().getSubscription(subscriptionId).catch(() => null)
+    return live?.productId ?? (await subscriptionOf(ctx, subscriptionId))?.productId ?? null
+  }
+
   /** A subscription's order that arrived before the subscription it renews: failed, the provider delivers it again. */
   const beforeItsSubscription = () => new Error(`[nuxt-backend] A ${merchant} order arrived before its subscription; the provider delivers it again.`)
 
@@ -309,7 +329,7 @@ export function createCommerceEvents(
     }
     if (await entityDeleting(ctx, entityId)) return
     await linkEntity(ctx, entityId, order.customerId)
-    const productId = order.productId ?? (await subscriptionOf(ctx, order.subscriptionId))?.productId ?? null
+    const productId = order.productId ?? await productOfSubscription(ctx, order.subscriptionId)
     // A subscription's order that names no product waits for the subscription's own delivery too.
     if (!productId && order.subscriptionId) throw beforeItsSubscription()
     const recorded = await ctx.runMutation(refs.recordOrder, {
