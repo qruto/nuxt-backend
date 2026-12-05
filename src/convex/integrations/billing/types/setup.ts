@@ -189,6 +189,7 @@ export interface BillingComponents {
       releasePass: FunctionReference<'mutation', 'internal', { giftId: string, userId: string, entityId: string, until: number }, null>
       beginCancel: FunctionReference<'mutation', 'internal', { giftId: string, until: number }, boolean>
       endCancel: FunctionReference<'mutation', 'internal', { giftId: string }, null>
+      refuseCancel: FunctionReference<'mutation', 'internal', { giftId: string }, null>
       markClaimed: FunctionReference<'mutation', 'internal', { giftId: string, userId: string, entityId: string, claimOrderId?: string }, null>
       markRefunded: FunctionReference<'mutation', 'internal', { giftId: string }, boolean>
       reopenRefunded: FunctionReference<'mutation', 'internal', { giftId: string }, boolean>

@@ -127,6 +127,8 @@ describe('the checkout-return plugin', () => {
     expect(withoutCheckoutReturn({ tab: 'plan', checkout_return: 'sub_1', subscription_id: 'sub_1', status: 'active', email: 'buyer@example.com' })).toEqual({ tab: 'plan' })
     // Creem signs what it appends: an app may verify it, so it stays.
     expect(withoutCheckoutReturn({ checkout_return: 'ch_1', checkout_id: 'ch_1', subscription_id: 'sub_1', signature: 'sig' })).toEqual({ checkout_id: 'ch_1', subscription_id: 'sub_1', signature: 'sig' })
+    // The app's own `signature`, before the package's parameter, is no Creem return: Dodo's email still goes.
+    expect(withoutCheckoutReturn({ signature: 'app-state', checkout_return: 'pay_1', payment_id: 'pay_1', email: 'buyer@example.com' })).toEqual({ signature: 'app-state' })
   })
 
   it('finishes a return on the page it lands on, once, and loads nothing on any other page', async () => {

@@ -61,6 +61,16 @@ function scheduledChangeOf(subscription: any, price: string | null, now = Date.n
   return productId ? { productId, appliesAt: num(next.start_date)! * 1000 } : null
 }
 
+/** What both phases of a scheduled change carry from the subscription: its currency, its metadata and its discounts. */
+function sharedPhase(subscription: any, current: any): Record<string, unknown> {
+  const discounts = (Array.isArray(subscription.discounts) ? subscription.discounts : []).flatMap((discount: unknown) => idOf(discount) ?? [])
+  return {
+    currency: str(current?.currency) ?? str(subscription.currency) ?? undefined,
+    metadata: stringMetadata(subscription.metadata),
+    ...(discounts.length > 0 ? { discounts: discounts.map((discount: string) => ({ discount })) } : {}),
+  }
+}
+
 /** The phase of a subscription schedule running now: the one its `current_phase` starts, else its first. */
 function runningPhase(schedule: any): any {
   const phases: any[] = Array.isArray(schedule.phases) ? schedule.phases : []
@@ -70,19 +80,28 @@ function runningPhase(schedule: any): any {
 /**
  * A schedule's phases for a change at the period's end: the price running
  * now until the period ends, then `next.price` for a period of its own
- * interval. The subscription's metadata (its billing entity) and currency
- * ride on both.
+ * interval. The subscription's metadata (its billing entity), currency
+ * and discounts ride on both, and a trial runs on to its end: Stripe unsets
+ * what a phase leaves out, and a schedule made from the subscription
+ * copied them into the running phase.
  */
 function changePhases(subscription: any, schedule: any, next: { price: string, quantity: number | undefined, recurring: any }): unknown[] {
   const item = subscription.items?.data?.[0]
   const current = runningPhase(schedule)
   const count = num(item?.quantity) ?? 1
-  const shared = { currency: str(current?.currency) ?? str(subscription.currency) ?? undefined, metadata: stringMetadata(subscription.metadata) }
+  const shared = sharedPhase(subscription, current)
+  const trialEnd = subscription.status === 'trialing' ? num(subscription.trial_end) : null
   const periodEnd = num(item?.current_period_end) ?? num(subscription.current_period_end) ?? schedule.current_phase?.end_date
   return [
-    { items: [{ price: idOf(item?.price), quantity: count }], start_date: schedule.current_phase?.start_date ?? current?.start_date, end_date: periodEnd, ...shared },
+    { items: [{ price: idOf(item?.price), quantity: count }], start_date: schedule.current_phase?.start_date ?? current?.start_date, end_date: periodEnd, ...(trialEnd === null ? {} : { trial_end: trialEnd }), ...shared },
     { items: [{ price: next.price, quantity: next.quantity ?? count }], duration: { interval: next.recurring?.interval ?? 'month', interval_count: next.recurring?.interval_count ?? 1 }, proration_behavior: 'none', ...shared },
   ]
+}
+
+/** A price's `unit_amount` is in its own currency; one it is billed in besides is in its `currency_options`. */
+function billedUnitAmount(price: any, currency: string | undefined): number | null {
+  const priceCurrency = str(price?.currency)?.toLowerCase()
+  return !currency || !priceCurrency || priceCurrency === currency ? num(price?.unit_amount) : num(price?.currency_options?.[currency]?.unit_amount)
 }
 
 /** A Stripe subscription in neutral words. The period end moved onto the items in `2025-03-31.basil`; both places are read. */
@@ -90,7 +109,8 @@ export function stripeSubscription(subscription: any): NeutralSubscription {
   const item = subscription.items?.data?.[0]
   const metadata = stringMetadata(subscription.metadata)
   const price = idOf(item?.price) ?? idOf(item?.plan)
-  const unitAmount = num(item?.price?.unit_amount)
+  const currency = str(subscription.currency)?.toLowerCase()
+  const unitAmount = billedUnitAmount(item?.price, currency)
   const scheduledChange = scheduledChangeOf(subscription, price)
   return {
     id: String(subscription.id),
@@ -103,7 +123,7 @@ export function stripeSubscription(subscription: any): NeutralSubscription {
     currentPeriodEnd: millis(item?.current_period_end ?? subscription.current_period_end, 'seconds'),
     // The price Stripe bills each renewal, in the currency it is set in (Adaptive Pricing converts it for the buyer at payment).
     ...(unitAmount === null ? {} : { amount: unitAmount * (num(item?.quantity) ?? 1) }),
-    ...(str(subscription.currency) ? { currency: str(subscription.currency)!.toLowerCase() } : {}),
+    ...(currency ? { currency } : {}),
     ...(scheduledChange === undefined ? {} : { scheduledChange }),
     metadata,
   }
@@ -171,6 +191,7 @@ function stripeRefund(refund: any): NeutralRefund {
     amount: num(refund.amount),
     currency: str(refund.currency)?.toLowerCase() ?? null,
     status: refund.status === 'succeeded' ? 'succeeded' : refund.status === 'failed' || refund.status === 'canceled' ? 'failed' : 'pending',
+    ...(num(refund.created) === null ? {} : { createdAt: num(refund.created)! * 1000 }),
   }
 }
 
@@ -198,8 +219,10 @@ export function readStripeEvent(event: any): NeutralBillingEvent {
     case 'customer.subscription.updated':
     case 'customer.subscription.deleted':
     case 'customer.subscription.paused':
-    case 'customer.subscription.resumed':
-      return { type: 'subscription.updated', subscription: stripeSubscription(object), providerType }
+    case 'customer.subscription.resumed': {
+      const at = millis(event.created, 'seconds')
+      return { type: 'subscription.updated', subscription: { ...stripeSubscription(object), ...(at === null ? {} : { observedAt: at }) }, providerType }
+    }
     case 'refund.created':
     case 'refund.updated':
     case 'refund.failed':
@@ -366,10 +389,27 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl }: 
    */
   const withSchedule = async (event: NeutralBillingEvent, object: any): Promise<NeutralBillingEvent> => {
     if (event.type !== 'subscription.updated' || typeof object.schedule !== 'string') return event
+    const at = Date.now()
     const schedule = await call<any>('subscription schedule read', { method: 'GET', path: `subscription_schedules/${encodeURIComponent(object.schedule)}` }).catch(() => null)
     const running = schedule?.status === 'active' || schedule?.status === 'not_started'
     const change = running ? scheduledChangeOf({ ...object, schedule }, event.subscription.productId) : undefined
-    return change ? { ...event, subscription: { ...event.subscription, scheduledChange: change } } : event
+    return change ? { ...event, subscription: { ...event.subscription, scheduledChange: change, observedAt: at } } : event
+  }
+
+  /**
+   * A schedule's own event (`subscription_schedule.updated` once its phases
+   * are set, in the Dashboard too, where no subscription event follows, and
+   * `.released`, which names the subscription it let go as
+   * `released_subscription`): the subscription is read whole, schedule and
+   * all, as a delivery of it, held as of the read's start. A read that fails
+   * fails the delivery, for Stripe to send again. `null` for any other event.
+   */
+  const scheduleEvent = async (event: any): Promise<NeutralBillingEvent | null> => {
+    const providerType = String(event.type)
+    const subscriptionId = idOf(event.data?.object?.subscription) ?? idOf(event.data?.object?.released_subscription)
+    if (!providerType.startsWith('subscription_schedule.') || !subscriptionId) return null
+    const at = Date.now()
+    return { type: 'subscription.updated', subscription: { ...stripeSubscription(await readSubscription(subscriptionId)), observedAt: at }, providerType }
   }
 
   return {
@@ -458,7 +498,8 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl }: 
     verifyWebhook: async (body, headers, secrets, now): Promise<VerifiedDelivery | null> => {
       if (!await verifyStripeSignature(body, headers.get('stripe-signature'), secrets, now)) return null
       const event = JSON.parse(body)
-      return { id: String(event.id), event: await withOrderIds(await withSchedule(readStripeEvent(event), event.data?.object ?? {})) }
+      const scheduled = await scheduleEvent(event)
+      return { id: String(event.id), event: scheduled ?? await withOrderIds(await withSchedule(readStripeEvent(event), event.data?.object ?? {})) }
     },
     verifyCheckoutRedirect: async () => {
       throw new ProviderUnsupportedError('stripe', 'verify the success redirect', 'read the session with {CHECKOUT_SESSION_ID} in the success URL, or wait for order.paid.')

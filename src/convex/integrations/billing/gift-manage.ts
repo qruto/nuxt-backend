@@ -4,7 +4,7 @@ import { actionGeneric, type Auth, type FunctionReference, internalActionGeneric
 import { v } from 'convex/values'
 import { RECENT_SIGN_IN_SECONDS } from '../../constants.js'
 import { UNDELIVERABLE_CAUSES, undeliverableReason } from '../../delivery.js'
-import { backendError } from '../../errors.js'
+import { backendError, getBackendError } from '../../errors.js'
 import { logBackend } from '../../log.js'
 import { normalizeEmail } from '../../tokens.js'
 import { refuseStaleSignIn } from '../access.js'
@@ -229,7 +229,9 @@ export function createGiftManagement(context: BillingContext, kit: GiftKit) {
       }
     }
     catch (error) {
-      await ctx.runMutation(gifts.endCancel, { giftId: gift.id })
+      // A refund the provider refused, the next cancellation asks anew; after one that may have gone through, under the same key.
+      const refused = (getBackendError(error)?.data as { reason?: string } | undefined)?.reason === 'refund_refused'
+      await ctx.runMutation(refused ? gifts.refuseCancel : gifts.endCancel, { giftId: gift.id })
       throw error
     }
     if (await ctx.runMutation(gifts.markRefunded, { giftId: gift.id })) {

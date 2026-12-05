@@ -254,9 +254,9 @@ export const FINDING_DOCS = {
     fix: 'Run `npx nuxt-backend billing sync`: it attaches a missing benefit to the plan\'s product, and the provider grants it to its current subscribers too. A product that grants other credits on the same meter is drift: swap them in the provider\'s dashboard.',
   },
   'billing-catalog-drift': {
-    checks: 'Every plan and pack product that exists is priced as the catalog prices it, in each currency both name, and its credit grant gives the units the catalog says (a plan\'s grant for its cycle). A product not made yet is left to the sync.',
-    why: 'The sync makes a product once and never rewrites it, since an order references its price: a price or a grant changed since, in the catalog or in the provider\'s dashboard, means customers pay and receive what the provider has, while the pricing page shows the catalog\'s credits.',
-    fix: 'Change the price or the credit grant in the provider\'s dashboard (new orders and grants follow it), or put `billing.catalog.ts` back. `npx nuxt-backend billing sync --dry-run` lists the same drift.',
+    checks: 'On Polar (on Stripe, Dodo and Creem the products are yours, mapped by id, and doctor reads no price there), every plan and pack product that exists is priced as the catalog prices it, in each currency both name, and its credit grant, where it has one, gives the units the catalog says (a plan\'s grant for its cycle; a missing grant is [`billing-plan-benefits`](#billing-plan-benefits)). A retired plan is not checked, and a product not made yet is left to the sync.',
+    why: 'The sync adds a currency the catalog adds to a product and keeps its trial in line, but never changes an amount or a grant it made, since an order references its price: a price or a grant changed since, in the catalog or in the provider\'s dashboard, means customers pay and receive what the provider has, while the pricing page shows the catalog\'s credits.',
+    fix: 'A price: put `billing.catalog.ts` back to what the provider sells, or rename the key to publish a new product at the catalog\'s price ([Sync](/docs/build/billing/catalog#sync): drift is reported, never fixed). A credit grant: change it in the provider\'s dashboard (new grants follow it), or put the catalog back. `npx nuxt-backend billing sync --dry-run` lists the same drift.',
   },
   'billing-gift-twins': {
     checks: 'Every pack has a private gift product with no benefits, at its pack\'s live prices in every currency. A pack or twin with no live fixed price warns too.',
@@ -540,8 +540,8 @@ export const FINDING_DOCS = {
   },
   'billing-adapter-usage': {
     checks: 'On Stripe, Dodo or Creem, a plan still sold prices usage past its credits (`usage`). Only Polar bills that. No finding without one.',
-    why: 'Nothing bills the overage there: a spend with `allowOverage` takes the balance below zero, and nobody pays for it.',
-    fix: 'Sell more credits as packs, and spend without `allowOverage`, so a spend past the balance is refused (`insufficient_credits`); or bill on Polar.',
+    why: 'Nothing bills the overage there: a spend with `allowOverage` takes the balance below zero, and nobody pays for it. The package\'s own AI jobs do the same with a charge for work already done (an owed charge, its retry), whatever your spends ask: at most one job\'s price past the balance, unbilled.',
+    fix: 'Sell more credits as packs, and spend without `allowOverage`, so a spend of your own past the balance is refused (`insufficient_credits`); an AI job\'s owed charge still settles past it, so keep its price within what a plan grants. Or bill on Polar, which bills that overage too.',
   },
   'billing-catalog-production': {
     checks: 'Every price of a plan still sold (`pro`, `pro:year`), every pack and every meter of `billing.catalog.ts` has its production id in `billing.generated.ts`, which `billing sync --env production` writes. A retired plan is not asked for. A gap fails once production bills in the production environment and its billing is launched, and warns while it bills in the sandbox, on purpose or by default, or before billing launches there ([`billing-launch`](#billing-launch)). No finding without a catalog, or when the id map does not load.',

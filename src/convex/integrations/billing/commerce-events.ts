@@ -10,7 +10,7 @@ import type { BillingCustomers } from './customers.js'
 import type { BillingEntitlements } from './entitlements.js'
 import type { BillingFreePlan, FreePlanStart, QueueCtx } from './free-plan.js'
 import type { BillingGifts } from './gifts.js'
-import type { NeutralBillingEvent, NeutralOrder, NeutralSubscription } from './providers/types.js'
+import type { NeutralBillingEvent, NeutralOrder, NeutralRefund, NeutralSubscription } from './providers/types.js'
 import type { ProviderCtx, RunWriteCtx } from './types/base.js'
 
 // What adapter mode (commerce.ts) does with a provider's verified, neutral
@@ -232,14 +232,17 @@ export function createCommerceEvents(
    * not set yet, Creem's) leaves the recorded one as it is, dropped only
    * once the row moved to it or ended: written again at this delivery's
    * time, it could go over a lifecycle answer newer than the delivery.
+   * Recorded as of when the provider held it (`observedAt`, the event's
+   * time or its read's), so a late or retried delivery never undoes a
+   * change made since; the row's time where the delivery does not say.
    */
-  const keepScheduledChange = async (ctx: RunWriteCtx, entityId: string, row: SubscriptionRow, delivered: NeutralSubscription['scheduledChange']): Promise<void> => {
+  const keepScheduledChange = async (ctx: RunWriteCtx, entityId: string, row: SubscriptionRow, { scheduledChange: delivered, observedAt }: NeutralSubscription): Promise<void> => {
     const [change] = await ctx.runQuery(cache.subscriptionChanges, { subscriptionIds: [row.id] })
     const pending = delivered === undefined ? change?.pendingChange : delivered
     if (!pending && !change?.pendingChange) return
     const kept = pending && pending.appliesAt > Date.now() && pending.productId !== row.productId && !row.endedAt
     if (kept && delivered === undefined) return
-    await ctx.runMutation(cache.recordSubscriptionChange, { subscriptionId: row.id, userId: entityId, pendingChange: kept ? { productId: pending.productId, appliesAt: pending.appliesAt } : null, resumesAt: change?.resumesAt ?? null, modifiedAt: Date.parse(row.modifiedAt ?? '') || Date.now() })
+    await ctx.runMutation(cache.recordSubscriptionChange, { subscriptionId: row.id, userId: entityId, pendingChange: kept ? { productId: pending.productId, appliesAt: pending.appliesAt } : null, resumesAt: change?.resumesAt ?? null, modifiedAt: observedAt ?? (Date.parse(row.modifiedAt ?? '') || Date.now()) })
   }
 
   const onSubscription = async (ctx: RunWriteCtx, subscription: NeutralSubscription): Promise<void> => {
@@ -262,7 +265,7 @@ export function createCommerceEvents(
       await ctx.runMutation(refs.lapseSubscriptionGrants, { userId: entityId, subscriptionId: row.id })
     }
     await ctx.runMutation(providerLib.updateSubscription, { subscription: row as unknown as Record<string, unknown> })
-    await keepScheduledChange(ctx, entityId, row, subscription.scheduledChange)
+    await keepScheduledChange(ctx, entityId, row, subscription)
     if (row.trialStart && !existing?.trialStart) await recordTrial(ctx, entityId)
     await refreshEntitlements(ctx, entityId)
     // The month's grant goes by its key, so this and the order's start grant it once.
@@ -407,8 +410,8 @@ export function createCommerceEvents(
 
   const onRefund = async (ctx: RunWriteCtx, event: Extract<NeutralBillingEvent, { type: 'order.refunded' }>): Promise<void> => {
     const { refund } = event
-    // A refund pending or failed moves no money or credits: its `succeeded` delivery does. A failed one opens again a gift its sender cancelled.
-    if (refund.status === 'failed' && refund.orderId) await gifts.commerceRefundFailed(ctx, refund.orderId)
+    if (refund.status === 'failed' && refund.orderId) return onRefundFailed(ctx, { ...refund, orderId: refund.orderId })
+    // A pending refund moves no money or credits: its `succeeded` delivery does.
     if (refund.status !== 'succeeded' || !refund.orderId) return
     if (!await movesNow(ctx, refund.orderId, { kind: 'refund', refundId: refund.id, ...(refund.amount === null ? {} : { amount: refund.amount }) })) return
     const counted = await ctx.runMutation(refs.refundOrder, { orderId: refund.orderId, refundId: refund.id, ...(refund.amount === null ? {} : { amount: refund.amount }) })
@@ -420,6 +423,24 @@ export function createCommerceEvents(
     await gifts.commerceOrderReversed(ctx, order.orderId)
     await refreshEntitlements(ctx, order.entityId)
     if (counted.counted) await recordEvent(ctx, order.entityId, { type: 'billing.order_refunded', actor: null, targetId: order.orderId, data: { amount: refund.amount ?? order.amount, currency: refund.currency ?? order.currency } })
+  }
+
+  /**
+   * A refund that failed (Stripe's card refund the customer's bank
+   * returned after it succeeded, `refund.failed`; one failed at once): the
+   * money stayed, as Stripe's balance got it back. One counted comes off
+   * its order, the credits it took back with it, and one not counted yet
+   * never counts; a gift its sender cancelled opens again. The operator
+   * settles with the customer outside the provider, as Stripe asks.
+   */
+  const onRefundFailed = async (ctx: RunWriteCtx, refund: NeutralRefund & { orderId: string }): Promise<void> => {
+    const order = await ctx.runQuery(refs.getOrder, { orderId: refund.orderId })
+    if (order && await entityDeleting(ctx, order.entityId)) return
+    const failed = await ctx.runMutation(refs.failRefund, { orderId: refund.orderId, refundId: refund.id, ...(refund.amount === null ? {} : { amount: refund.amount }) })
+    if (failed?.undone) await refreshEntitlements(ctx, failed.order.entityId)
+    // A gift's purchase says it for the gift; another order says it here.
+    if (await gifts.commerceRefundFailed(ctx, refund) || !failed?.undone) return
+    logBackend('error', 'billing.refund_failed', `A refund of order ${refund.orderId} failed at ${merchant} after it went through (the customer's bank returned it): the order is paid again and its credits are back. Refund the customer outside ${merchant} if you still mean to.`)
   }
 
   const onDispute = async (ctx: RunWriteCtx, orderId: string | null): Promise<void> => {

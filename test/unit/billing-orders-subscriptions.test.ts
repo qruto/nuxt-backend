@@ -1022,8 +1022,9 @@ describe('checkout customization', () => {
     // An app's own id, under the name the provider suggests, stays as written beside the package's.
     ['https://app/done?checkout_id={CHECKOUT_ID}', 'https://app/done?checkout_id={CHECKOUT_ID}&checkout_return={CHECKOUT_ID}'],
     ['https://app/done?checkout_id=mine', 'https://app/done?checkout_id=mine&checkout_return={CHECKOUT_ID}'],
-    // One that already carries the package's parameter keeps it.
+    // One that already carries the package's parameter keeps it, moved last: an app's own parameters stay before it.
     ['https://app/done?checkout_return={CHECKOUT_ID}', 'https://app/done?checkout_return={CHECKOUT_ID}'],
+    ['https://app/done?checkout_return={CHECKOUT_ID}&status=receipt#top', 'https://app/done?status=receipt&checkout_return={CHECKOUT_ID}#top'],
   ])('sends %s back with the checkout\'s id: %s', async (successUrl, sent) => {
     const billing = make()
     primeCheckout(billing)

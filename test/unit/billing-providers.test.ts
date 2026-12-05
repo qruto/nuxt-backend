@@ -235,6 +235,41 @@ describe('stripe managed payments', () => {
     expect([phases.get('phases[0][metadata][entity_id]'), phases.get('phases[1][metadata][entity_id]'), phases.get('phases[1][currency]')]).toEqual(['ws_1', 'ws_1', 'usd'])
   })
 
+  it('carries the subscription\'s discounts onto both phases of a scheduled change, and a running trial to its end', async () => {
+    const periodStart = Math.floor(NOW / 1000) - 86_400
+    const trialEnd = periodStart + 14 * 86_400
+    const { impl, sent } = fakeFetch((r) => {
+      if (r.url.pathname.endsWith('/prices/price_yearly')) return { id: 'price_yearly', recurring: { interval: 'year', interval_count: 1 } }
+      if (r.url.pathname.endsWith('/subscription_schedules') && r.method === 'POST') return { id: 'sub_sched_1' }
+      if (r.url.pathname.endsWith('/subscription_schedules/sub_sched_1') && r.method === 'GET') {
+        return { id: 'sub_sched_1', current_phase: { start_date: periodStart, end_date: trialEnd }, phases: [{ start_date: periodStart, end_date: trialEnd, currency: 'usd' }] }
+      }
+      return { id: 'sub_1', status: 'trialing', trial_end: trialEnd, currency: 'usd', discounts: ['di_1', { id: 'di_2' }], schedule: null, metadata: { entity_id: 'ws_1' }, items: { data: [{ id: 'si_1', quantity: 1, current_period_end: trialEnd, price: { id: 'price_monthly', recurring: { interval: 'month', interval_count: 1 } } }] } }
+    })
+    await createStripeProvider({ apiKey: 'sk_test_1', environment: 'sandbox', fetch: impl }).changePlan({ subscriptionId: 'sub_1', productId: 'price_yearly', proration: 'next_period' })
+    const phases = new URLSearchParams(sent.at(-1)!.body)
+    // Stripe unsets what a phase leaves out: a discount the subscription carries, and the trial it is in.
+    expect([phases.get('phases[0][discounts][0][discount]'), phases.get('phases[0][discounts][1][discount]'), phases.get('phases[1][discounts][1][discount]')]).toEqual(['di_1', 'di_2', 'di_2'])
+    expect([phases.get('phases[0][trial_end]'), phases.get('phases[1][trial_end]')]).toEqual([String(trialEnd), null])
+  })
+
+  it('takes a subscription\'s amount in the currency it bills, from the price\'s currency options when another', () => {
+    const subscription = (currency: string, price: Record<string, unknown>) => stripeSubscription({ id: 'sub_1', currency, items: { data: [{ quantity: 2, price: { id: 'price_monthly', ...price } }] } })
+    expect(subscription('usd', { currency: 'usd', unit_amount: 1200 })).toMatchObject({ amount: 2400, currency: 'usd' })
+    expect(subscription('eur', { currency: 'usd', unit_amount: 1200, currency_options: { eur: { unit_amount: 1100 } } })).toMatchObject({ amount: 2200, currency: 'eur' })
+    // No option for it says nothing, rather than a dollar amount labelled in euros.
+    expect(subscription('eur', { currency: 'usd', unit_amount: 1200 })).not.toHaveProperty('amount')
+  })
+
+  it('dates a subscription delivery by its event and a refund by its creation, to order them against live reads', () => {
+    const updated = readStripeEvent({ type: 'customer.subscription.updated', created: 1_700_000_000, data: { object: { id: 'sub_1', items: { data: [] } } } })
+    expect(updated).toMatchObject({ subscription: { observedAt: 1_700_000_000_000 } })
+    expect(readStripeEvent({ type: 'refund.failed', data: { object: { id: 're_1', status: 'failed', payment_intent: 'pi_1', created: 1_700_000_000 } } })).toMatchObject({ refund: { status: 'failed', createdAt: 1_700_000_000_000 } })
+    expect(readDodoEvent({ type: 'subscription.plan_changed', timestamp: '2026-11-24T12:00:00Z', data: { subscription_id: 'sub_1' } })).toMatchObject({ subscription: { observedAt: NOW } })
+    expect(readDodoEvent({ type: 'refund.failed', data: { refund_id: 'ref_1', payment_id: 'pay_1', status: 'failed', created_at: '2026-11-24T12:00:00Z' } })).toMatchObject({ refund: { status: 'failed', createdAt: NOW } })
+    expect(readDodoEvent({ type: 'subscription.active', data: { subscription_id: 'sub_1' } })).not.toHaveProperty('subscription.observedAt')
+  })
+
   it('reads the change a schedule holds, takes it back by releasing it, and releases it before a direct change or a cancellation', async () => {
     // The schedule is read against the clock: its next phase is a day ahead.
     const later = Math.floor(Date.now() / 1000) + 86_400

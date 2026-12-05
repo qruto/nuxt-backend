@@ -153,6 +153,13 @@ export interface NeutralSubscription {
    * the delivery does not say (a Stripe webhook names its schedule by id only).
    */
   scheduledChange?: { productId: string, appliesAt: number } | null
+  /**
+   * When the provider held what a delivery says, in Unix milliseconds: its
+   * event's time, or its read's for one read whole. Orders the delivery's
+   * {@link scheduledChange} against a lifecycle answer, so a late or retried
+   * delivery never undoes a newer change. Absent where the delivery does not say.
+   */
+  observedAt?: number
   metadata: Record<string, string>
 }
 
@@ -180,6 +187,8 @@ export interface NeutralRefund {
   amount: number | null
   currency: string | null
   status: 'pending' | 'succeeded' | 'failed'
+  /** When the refund was made, in Unix milliseconds, where the provider says: a failure of one made before a gift opened again is not news. */
+  createdAt?: number
 }
 
 /**

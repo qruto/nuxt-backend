@@ -27,7 +27,7 @@ function orderRow(ctx: { db: QueryCtx['db'] }, orderId: string) {
 
 /** An order row as the app reads it: without the refund ids and the system fields. */
 function orderOf(row: Doc<'billingCommerceOrders'>): typeof vOrder.type {
-  const { _id: _ignored, _creationTime: _time, refundIds: _refunds, ...order } = row
+  const { _id: _ignored, _creationTime: _time, refundIds: _refunds, failedRefundIds: _failed, ...order } = row
   return order
 }
 
@@ -151,6 +151,39 @@ export const refundOrder = mutation({
     const { refundedAmount, status } = refunded(row, amount)
     await ctx.db.patch('billingCommerceOrders', row._id, { refundedAmount, status, refundIds: [...row.refundIds, refundId] })
     return { order: { ...orderOf(row), refundedAmount, status }, counted: true }
+  },
+})
+
+/**
+ * Mark a refund failed, once per refund id: a card refund the customer's
+ * bank returned after it succeeded (Stripe's `refund.failed`). The money
+ * never reached the customer, so one counted comes off its order, and the
+ * grants a whole refund took back open again with what they lost; one not
+ * counted yet never is, should its earlier delivery land late. A disputed
+ * order stays disputed, its credits gone. `null` for an order the app
+ * never recorded, or a refund marked failed before.
+ */
+export const failRefund = mutation({
+  args: { orderId: v.string(), refundId: v.string(), amount: v.optional(v.number()) },
+  returns: v.union(v.object({ order: vOrder, undone: v.boolean(), restored: v.number() }), v.null()),
+  handler: async (ctx, { orderId, refundId, amount }) => {
+    const row = await orderRow(ctx, orderId)
+    if (!row || row.failedRefundIds?.includes(refundId)) return null
+    const failedRefundIds = [...row.failedRefundIds ?? [], refundId]
+    if (!row.refundIds.includes(refundId)) {
+      await ctx.db.patch('billingCommerceOrders', row._id, { refundIds: [...row.refundIds, refundId], failedRefundIds })
+      return { order: orderOf(row), undone: false, restored: 0 }
+    }
+    const refundedAmount = Math.max(0, row.refundedAmount - (amount === undefined || !Number.isFinite(amount) ? row.amount : Math.max(0, amount)))
+    const status = row.status === 'disputed' ? 'disputed' as const : refundedAmount === 0 ? 'paid' as const : 'partially_refunded' as const
+    await ctx.db.patch('billingCommerceOrders', row._id, { refundedAmount, status, failedRefundIds })
+    let restored = 0
+    if (row.status === 'refunded' && status !== 'disputed') {
+      for (const grant of await ctx.db.query('billingCreditGrants').withIndex('userId_orderId', q => q.eq('userId', row.entityId).eq('orderId', orderId)).collect()) {
+        restored += await restore(ctx, grant)
+      }
+    }
+    return { order: { ...orderOf(row), refundedAmount, status }, undone: true, restored }
   },
 })
 
@@ -399,12 +432,24 @@ async function revoke(ctx: MutationCtx, grant: Doc<'billingCreditGrants'>): Prom
   const settledSince = Math.max(0, (meter?.consumedUnits ?? 0) - held - grant.consumedAtGrant)
   const heldOfIt = Math.min(held, Math.max(0, grant.amount - settledSince))
   const taken = meter ? Math.min(grant.amount, Math.max(0, meter.balance + heldOfIt)) : 0
-  await ctx.db.patch('billingCreditGrants', grant._id, { closed: taken })
+  await ctx.db.patch('billingCreditGrants', grant._id, { closed: taken, revoked: true })
   if (meter && taken > 0) {
     const meters = row!.meters.map((entry, at) => at === index ? { ...entry, balance: entry.balance - taken, creditedUnits: entry.creditedUnits - taken } : entry)
     await ctx.db.patch('billingEntitlements', row!._id, { meters, updatedAt: Date.now() })
   }
   return taken
+}
+
+/** Open again a grant a refund took back, its credits back on the balance: `0` for one no refund took. */
+async function restore(ctx: MutationCtx, grant: Doc<'billingCreditGrants'>): Promise<number> {
+  if (!grant.revoked) return 0
+  const back = grant.closed ?? 0
+  await ctx.db.patch('billingCreditGrants', grant._id, { closed: undefined, revoked: undefined })
+  const row = await ctx.db.query('billingEntitlements').withIndex('userId', q => q.eq('userId', grant.userId)).unique()
+  if (!row || back === 0 || !row.meters.some(meter => meter.meterId === grant.meterId)) return 0
+  const meters = row.meters.map(meter => meter.meterId === grant.meterId ? { ...meter, balance: meter.balance + back, creditedUnits: meter.creditedUnits + back } : meter)
+  await ctx.db.patch('billingEntitlements', row._id, { meters, updatedAt: Date.now() })
+  return back
 }
 
 /** The entity a grant under `externalId` went to, or `null` when none was made. */

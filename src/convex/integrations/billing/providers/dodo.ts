@@ -91,6 +91,7 @@ function dodoRefund(refund: any): NeutralRefund {
     amount: num(refund.amount),
     currency: str(refund.currency)?.toLowerCase() ?? null,
     status: refund.status === 'succeeded' ? 'succeeded' : refund.status === 'failed' ? 'failed' : 'pending',
+    ...(millis(refund.created_at) === null ? {} : { createdAt: millis(refund.created_at)! }),
   }
 }
 
@@ -99,7 +100,8 @@ export function readDodoEvent(event: any): NeutralBillingEvent {
   const providerType = String(event.type)
   const data = event.data ?? {}
   if (providerType.startsWith('subscription.')) {
-    return { type: 'subscription.updated', subscription: dodoSubscription(data), providerType }
+    const at = millis(event.timestamp)
+    return { type: 'subscription.updated', subscription: { ...dodoSubscription(data), ...(at === null ? {} : { observedAt: at }) }, providerType }
   }
   switch (providerType) {
     case 'payment.succeeded':

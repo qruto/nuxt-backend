@@ -66,8 +66,11 @@ const personMessage = v.optional(v.string())
  *   `checkout` or `ai`), which an administrator turns off, billing's
  *   `not_launched` (a production deployment with no provider token or
  *   production catalog yet), which launching it ends, and its
- *   `refund_refused` (the provider declined a refund for good: the log
- *   says what to settle there, a wallet below it, say). Nothing throws service `backend`
+ *   `refund_refused` (the provider declined this refund request, which
+ *   refunded nothing more: a balance short of it, which passes once it is
+ *   topped up, or a payment refunded already, still being refunded, past
+ *   its window or disputed; the server error and the log name which, and
+ *   what to settle there). Nothing throws service `backend`
  *   with reason `unexpected`: it is how a composable's `error` reads a
  *   failure without a code (a crash, an app's own error), and says nothing
  *   about whether a service is down.

@@ -4027,6 +4027,29 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         string | null,
         Name
       >;
+      failRefund: FunctionReference<
+        "mutation",
+        "internal",
+        { amount?: number; orderId: string; refundId: string },
+        {
+          order: {
+            amount: number;
+            createdAt: number;
+            currency: string;
+            entityId: string;
+            orderId: string;
+            productId?: string;
+            provider: string;
+            refundedAmount: number;
+            status: "paid" | "refunded" | "partially_refunded" | "disputed";
+            subscriptionId?: string;
+            taxAmount?: number;
+          };
+          restored: number;
+          undone: boolean;
+        } | null,
+        Name
+      >;
       forgetEntity: FunctionReference<
         "mutation",
         "internal",
@@ -5160,6 +5183,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         { userId: string },
         string | null,
+        Name
+      >;
+      refuseCancel: FunctionReference<
+        "mutation",
+        "internal",
+        { giftId: string },
+        null,
         Name
       >;
       registerSweep: FunctionReference<

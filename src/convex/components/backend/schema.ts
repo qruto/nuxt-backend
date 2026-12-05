@@ -527,6 +527,8 @@ export const billingTables = {
     refundedAmount: v.number(),
     /** The refunds counted in `refundedAmount`, by id: a redelivered refund counts once. */
     refundIds: v.array(v.string()),
+    /** The refunds that failed (a card refund the customer's bank returned), by id, among `refundIds`: counted no more, nor again. */
+    failedRefundIds: v.optional(v.array(v.string())),
     createdAt: v.number(),
   })
     .index('orderId', ['orderId'])
@@ -560,6 +562,8 @@ export const billingTables = {
     consumedAtGrant: v.number(),
     /** Set once the grant lapsed or was taken back: what of it left the balance. */
     closed: v.optional(v.number()),
+    /** Closed by a refund or a dispute rather than a lapse: a refund that fails afterwards opens it again. */
+    revoked: v.optional(v.boolean()),
     /** The order that paid for it, which a refund or a dispute takes it back with: its own, or a yearly plan's month. */
     orderId: v.optional(v.string()),
     /** A yearly plan's month: the subscription it was granted for, whose end lapses it, its order landed or not. */

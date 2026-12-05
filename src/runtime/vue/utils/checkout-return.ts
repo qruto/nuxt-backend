@@ -43,13 +43,18 @@ const APPENDED_PARAMS: ReadonlySet<string> = new Set(['payment_id', 'subscriptio
 /**
  * `query` without what a return from checkout adds to it: `checkout_return`,
  * the provider's `customer_session_token`, and what Dodo appends after the
- * package's parameter (an app's own parameters come before it, and stay).
- * A return Creem signed keeps what it appended, for an app that verifies
- * it. `null` when it has neither parameter, so there is nothing to take off.
+ * package's parameter (an app's own parameters come before it, and stay:
+ * the server puts its parameter last). A return Creem signed, a
+ * `signature` after the package's parameter, keeps what it appended, for
+ * an app that verifies it; an app's own `signature` before it changes
+ * nothing. `null` when it has neither parameter, so there is nothing to
+ * take off.
  */
 export function withoutCheckoutReturn(query: LocationQuery): LocationQuery | null {
   if (!(CHECKOUT_RETURN_PARAM in query) && !(CUSTOMER_SESSION_PARAM in query)) return null
-  const signed = 'signature' in query
+  const keys = Object.keys(query)
+  const marker = keys.indexOf(CHECKOUT_RETURN_PARAM)
+  const signed = marker !== -1 && keys.indexOf('signature') > marker
   const rest: LocationQuery = {}
   let appended = false
   for (const [key, value] of Object.entries(query)) {

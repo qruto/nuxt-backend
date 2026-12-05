@@ -745,6 +745,22 @@ describe('readBillingOrganizationState', () => {
     expect(state?.checkoutLinks).toEqual([{ label: 'Launch tweet', keys: ['pro', 'pro:year'] }])
   })
 
+  it('reads a yearly product made before plans had intervals by its own interval, as the sync finds it', async () => {
+    vi.mocked(organizationsListOrganizations).mockResolvedValue(page([organizationPayload]) as never)
+    vi.mocked(membersListMembers).mockResolvedValue(emptyPage as never)
+    vi.mocked(checkoutLinksList).mockResolvedValue(emptyPage as never)
+    vi.mocked(productsList).mockResolvedValue(page([
+      { id: 'p_pro', visibility: 'public', recurringInterval: 'month', benefits: [], prices: [], metadata: { managedBy: 'nuxt-backend', key: 'pro' } },
+      { id: 'p_pro_year', visibility: 'public', recurringInterval: 'year', benefits: [], prices: [], metadata: { managedBy: 'nuxt-backend', key: 'pro' } },
+      // A tag says it all: a product tagged monthly stays the monthly one, whatever its interval.
+      { id: 'p_team', visibility: 'public', recurringInterval: 'year', benefits: [], prices: [], metadata: { managedBy: 'nuxt-backend', key: 'team', interval: 'month' } },
+    ]) as never)
+
+    const state = await readBillingOrganizationState({ accessToken: 'tok', environment: 'sandbox' }, fakeClient)
+
+    expect(Object.keys(state?.productByKey ?? {}).sort()).toEqual(['pro', 'pro:year', 'team'])
+  })
+
   it('leaves the checkout links out when the token may not read them, and reads the rest', async () => {
     vi.mocked(organizationsListOrganizations).mockResolvedValue(page([organizationPayload]) as never)
     vi.mocked(membersListMembers).mockResolvedValue(emptyPage as never)

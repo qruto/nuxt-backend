@@ -496,13 +496,13 @@ export const beginCancel = mutation({
 })
 
 /** A mutation that lets go of a gift's hold, `cleared`, while `held` says the gift still has it. */
-function releaseHold(held: (gift: Doc<'billingGifts'>) => boolean, cleared: Partial<Doc<'billingGifts'>>) {
+function releaseHold(held: (gift: Doc<'billingGifts'>) => boolean, cleared: Partial<Doc<'billingGifts'>> | (() => Partial<Doc<'billingGifts'>>)) {
   return mutation({
     args: { giftId: v.id('billingGifts') },
     returns: v.null(),
     handler: async (ctx, { giftId }) => {
       const gift = await ctx.db.get('billingGifts', giftId)
-      if (gift && held(gift)) await ctx.db.patch('billingGifts', giftId, cleared)
+      if (gift && held(gift)) await ctx.db.patch('billingGifts', giftId, typeof cleared === 'function' ? cleared() : cleared)
       return null
     },
   })
@@ -510,6 +510,14 @@ function releaseHold(held: (gift: Doc<'billingGifts'>) => boolean, cleared: Part
 
 /** Let go of a cancellation that stopped before the refund: the gift is claimable again. */
 export const endCancel = releaseHold(gift => gift.cancelingUntil !== undefined, { cancelingUntil: undefined })
+
+/**
+ * Let go of a cancellation whose refund the provider refused at once: the
+ * gift is claimable again, and the next cancellation is a new refund
+ * attempt (`refundFailedAt`), as the provider answers a key it refused
+ * with the same refusal.
+ */
+export const refuseCancel = releaseHold(gift => gift.cancelingUntil !== undefined, () => ({ cancelingUntil: undefined, refundFailedAt: Date.now() }))
 
 /** Move the delivery date of a gift not delivered yet. Returns whether it moved. */
 export const setDeliverAt = mutation({
