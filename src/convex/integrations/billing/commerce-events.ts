@@ -251,6 +251,10 @@ export function createCommerceEvents(
     await refreshEntitlements(ctx, entityId)
     // The month's grant goes by its key, so this and the order's start grant it once.
     if (!row.endedAt && LIVE_STATUSES.has(row.status) && monthlyCycleOf(productOf(row.productId))) await (ctx as QueueCtx).scheduler.runAfter(0, cycleReference, { entityId })
+    // A renewal that failed ends the credits of the period that was paid, as
+    // Polar revokes a past-due subscription's benefits: the charge that
+    // recovers it grants the next period's.
+    if (row.status === 'past_due' && existing?.status !== 'past_due') await ctx.runMutation(refs.lapseSubscriptionGrants, { userId: entityId, subscriptionId: row.id })
     if (row.endedAt && !existing?.endedAt) {
       // Its credits end with it, as Polar removes a revoked benefit's: what is left of the plan's grants lapses.
       await ctx.runMutation(refs.lapseSubscriptionGrants, { userId: entityId, subscriptionId: row.id })
@@ -438,7 +442,7 @@ export function createCommerceEvents(
    * The plan credits a month of the cycle grants the entity, one per plan
    * by its key: each live yearly plan's on a monthly meter cycle, or the
    * free plan's while it holds no subscription. The provider's invoices
-   * grant the rest.
+   * grant the rest. A past-due plan grants none until a charge recovers it.
    */
   const monthlyCredits = async (ctx: RunWriteCtx, entityId: string): Promise<Array<NonNullable<ReturnType<typeof monthOfPlan>> & { paidBy?: { subscriptionId: string, since: number } }>> => {
     const live = await liveSubscriptions(ctx, entityId)
@@ -446,7 +450,7 @@ export function createCommerceEvents(
       const free = context.catalogIds?.free ? monthOfPlan(productOf(context.freePlan?.productId)) : null
       return free ? [free] : []
     }
-    return live.filter(subscription => monthlyCycleOf(productOf(subscription.productId))).flatMap((subscription) => {
+    return live.filter(subscription => subscription.status !== 'past_due' && monthlyCycleOf(productOf(subscription.productId))).flatMap((subscription) => {
       const month = monthOfPlan(productOf(subscription.productId))
       // Paid for by the subscription's order of this period, which the grant reads as it lands.
       return month ? [{ ...month, paidBy: { subscriptionId: subscription.id, since: periodStartOf(subscription, Date.now()) - DAY_MS } }] : []

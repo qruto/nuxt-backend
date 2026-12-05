@@ -223,6 +223,26 @@ describe('billing on Stripe Managed Payments (BILLING_PROVIDER=stripe)', { timeo
     expect(stripe.calls.find(call => call.path === 'billing_portal/sessions')!.body.get('customer')).toBe('cus_test_1')
   })
 
+  test('ends the paid period\'s plan credits when its renewal fails, keeps a pack\'s, and grants the next period\'s once a retry pays', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    await t.action(internalFn('billing:startFreePlan'), { entityId: ada.workspaceId! })
+    const subscription = subscriptionOf(ada.workspaceId!)
+    stripe.subscriptions.sub_test_1 = subscription
+    await deliver('customer.subscription.created', subscription)
+    await deliver('invoice.paid', invoiceOf(ada.workspaceId!))
+    await deliver('checkout.session.completed', { id: 'cs_kept', mode: 'payment', payment_status: 'paid', payment_intent: 'pi_kept', customer: 'cus_test_1', amount_total: 500, currency: 'usd', metadata: { entity_id: ada.workspaceId, product_id: 'price_pack_100' } })
+    expect(await credits(ada)).toBe(500)
+    // The renewal's charge failed: past due for as long as Stripe retries, the paid period's 400 end there.
+    await deliver('customer.subscription.updated', { ...subscription, status: 'past_due' })
+    expect(await credits(ada)).toBe(100)
+    await deliver('customer.subscription.updated', { ...subscription, status: 'past_due' })
+    expect(await credits(ada)).toBe(100)
+    // A retry pays the renewal: its period's credits land.
+    await deliver('invoice.paid', invoiceOf(ada.workspaceId!, 'in_test_2'))
+    await deliver('customer.subscription.updated', subscription)
+    expect(await credits(ada)).toBe(500)
+  })
+
   test('grants a pack\'s credits on its paid session, and takes them back on its whole refund', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
     await t.action(internalFn('billing:startFreePlan'), { entityId: ada.workspaceId! })
