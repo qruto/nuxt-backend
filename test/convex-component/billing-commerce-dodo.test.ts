@@ -84,7 +84,8 @@ commerceSuite({
     updated: subscription => ({ type: 'subscription.updated', object: subscription }),
     ended: subscription => ({ type: 'subscription.cancelled', object: { ...subscription, status: 'cancelled' } }),
     // A subscription's charge names the subscription, not the entity: the linked customer finds it.
-    charge: (subscription, orderId) => ({ type: 'payment.succeeded', object: payment(orderId, String(subscription.product_id), 1200, { subscription_id: subscription.subscription_id }) }),
+    // Nor its product: Dodo's subscription charges carry no cart.
+    charge: (subscription, orderId) => ({ type: 'payment.succeeded', object: payment(orderId, String(subscription.product_id), 1200, { subscription_id: subscription.subscription_id, product_cart: null }) }),
     pack: (entityId, orderId) => ({ type: 'payment.succeeded', object: payment(orderId, fixture.ids.credits100, 500, { metadata: { entity_id: entityId } }) }),
     refund: (orderId, refundId) => ({ type: 'refund.succeeded', object: { refund_id: refundId, payment_id: orderId, amount: 500, currency: 'USD', status: 'succeeded' } }),
     dispute: orderId => ({ type: 'dispute.opened', object: { dispute_id: 'dsp_1', payment_id: orderId, amount: '500', currency: 'USD' } }),

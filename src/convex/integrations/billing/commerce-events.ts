@@ -77,9 +77,15 @@ function msOf(at: string | null | undefined): number | undefined {
 /** A row's state fields: its status, its period, and when it was canceled, ends, ended or trials. */
 type StateFields = Pick<SubscriptionRow, 'status' | 'currentPeriodStart' | 'currentPeriodEnd' | 'cancelAtPeriodEnd' | 'endedAt' | 'canceledAt' | 'endsAt' | 'trialStart' | 'trialEnd'>
 
-/** The period a delivered subscription is in: a later end than the row's starts the next one there. */
+/**
+ * The period a delivered subscription is in: where the provider gives its
+ * start, there (a change of interval starts a new period at once);
+ * otherwise a later end than the row's starts the next one there.
+ */
 function periodOf(subscription: NeutralSubscription, prior: Partial<SubscriptionRow>, now: string): Pick<SubscriptionRow, 'currentPeriodStart' | 'currentPeriodEnd'> {
   const currentPeriodEnd = isoOf(subscription.currentPeriodEnd) ?? prior.currentPeriodEnd ?? null
+  const given = isoOf(subscription.currentPeriodStart)
+  if (given) return { currentPeriodStart: given, currentPeriodEnd }
   const renewed = prior.currentPeriodEnd != null && currentPeriodEnd !== null && Date.parse(currentPeriodEnd) > Date.parse(prior.currentPeriodEnd)
   return { currentPeriodStart: renewed ? prior.currentPeriodEnd! : prior.currentPeriodStart ?? now, currentPeriodEnd }
 }
@@ -239,6 +245,15 @@ export function createCommerceEvents(
     await linkEntity(ctx, entityId, subscription.customerId)
     const existing = await ctx.runQuery(getSubscription, { id: subscription.id })
     const row = subscriptionRow(subscription, entityId, existing)
+    // Its plan's credits end as it goes past due, a renewal that failed (the
+    // period that was paid is over, as Polar revokes a past-due
+    // subscription's benefits), or as it ends (as Polar removes a revoked
+    // benefit's credits); the charge that recovers it grants the next
+    // period's. Before the row is saved, so a delivery that fails past here
+    // lapses again when it comes back: a lapse closes each grant once.
+    if ((row.status === 'past_due' && existing?.status !== 'past_due') || (row.endedAt && !existing?.endedAt)) {
+      await ctx.runMutation(refs.lapseSubscriptionGrants, { userId: entityId, subscriptionId: row.id })
+    }
     await ctx.runMutation(providerLib.updateSubscription, { subscription: row as unknown as Record<string, unknown> })
     await keepScheduledChange(ctx, entityId, row)
     if (row.trialStart && !existing?.trialStart) await recordTrial(ctx, entityId)
@@ -277,6 +292,8 @@ export function createCommerceEvents(
       if (subscription && subscription.endedAt == null) await (ctx as QueueCtx).scheduler.runAfter(0, cycleReference, { entityId })
       return
     }
+    // An invoice of an ended subscription paid late pays for no period still to come: recorded, refundable, granting nothing.
+    if (subscription?.endedAt) return
     const units = planCreditUnits(credits, product.interval)
     if (units) await ctx.runMutation(refs.grantCredits, { userId: entityId, meterId: credits.meter, amount: units, externalId: `order:${order.id}`, source: 'plan', rollover: credits.rollover ?? false, orderId: order.id, ...periodBounds(subscription) })
   }
@@ -296,6 +313,18 @@ export function createCommerceEvents(
     await ctx.runMutation(refs.linkGrants, { userId: entityId, orderId, externalIds, from, ...(until === undefined ? {} : { until }) })
   }
 
+  /**
+   * What a subscription's order that names no product pays for (Dodo's
+   * charges carry no cart): the subscription as the provider holds it now,
+   * since a plan change's charge can land before the change's own delivery
+   * updates the synced row; that row when the provider can't be read.
+   */
+  const productOfSubscription = async (ctx: RunWriteCtx, subscriptionId: string | null): Promise<string | null> => {
+    if (!subscriptionId) return null
+    const live = await commerce.client().getSubscription(subscriptionId).catch(() => null)
+    return live?.productId ?? (await subscriptionOf(ctx, subscriptionId))?.productId ?? null
+  }
+
   /** A subscription's order that arrived before the subscription it renews: failed, the provider delivers it again. */
   const beforeItsSubscription = () => new Error(`[nuxt-backend] A ${merchant} order arrived before its subscription; the provider delivers it again.`)
 
@@ -309,7 +338,9 @@ export function createCommerceEvents(
     }
     if (await entityDeleting(ctx, entityId)) return
     await linkEntity(ctx, entityId, order.customerId)
-    const productId = order.productId ?? (await subscriptionOf(ctx, order.subscriptionId))?.productId ?? null
+    // A retry keeps the product its first attempt recorded, wherever the provider's subscription moved since.
+    const recordedProduct = order.productId ? undefined : (await ctx.runQuery(refs.getOrder, { orderId: order.id }))?.productId
+    const productId = order.productId ?? recordedProduct ?? await productOfSubscription(ctx, order.subscriptionId)
     // A subscription's order that names no product waits for the subscription's own delivery too.
     if (!productId && order.subscriptionId) throw beforeItsSubscription()
     const recorded = await ctx.runMutation(refs.recordOrder, {
@@ -418,7 +449,7 @@ export function createCommerceEvents(
    * The plan credits a month of the cycle grants the entity, one per plan
    * by its key: each live yearly plan's on a monthly meter cycle, or the
    * free plan's while it holds no subscription. The provider's invoices
-   * grant the rest.
+   * grant the rest. A past-due plan grants none until a charge recovers it.
    */
   const monthlyCredits = async (ctx: RunWriteCtx, entityId: string): Promise<Array<NonNullable<ReturnType<typeof monthOfPlan>> & { paidBy?: { subscriptionId: string, since: number } }>> => {
     const live = await liveSubscriptions(ctx, entityId)
@@ -426,7 +457,7 @@ export function createCommerceEvents(
       const free = context.catalogIds?.free ? monthOfPlan(productOf(context.freePlan?.productId)) : null
       return free ? [free] : []
     }
-    return live.filter(subscription => monthlyCycleOf(productOf(subscription.productId))).flatMap((subscription) => {
+    return live.filter(subscription => subscription.status !== 'past_due' && monthlyCycleOf(productOf(subscription.productId))).flatMap((subscription) => {
       const month = monthOfPlan(productOf(subscription.productId))
       // Paid for by the subscription's order of this period, which the grant reads as it lands.
       return month ? [{ ...month, paidBy: { subscriptionId: subscription.id, since: periodStartOf(subscription, Date.now()) - DAY_MS } }] : []

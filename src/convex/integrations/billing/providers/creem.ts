@@ -50,6 +50,7 @@ export function creemSubscription(subscription: any): NeutralSubscription {
     productId: idOf(subscription.product),
     status: CREEM_STATUSES[subscription.status] ?? 'incomplete',
     cancelAtPeriodEnd: subscription.status === 'scheduled_cancel',
+    currentPeriodStart: millis(subscription.current_period_start_date),
     currentPeriodEnd: millis(subscription.current_period_end_date),
     metadata,
   }

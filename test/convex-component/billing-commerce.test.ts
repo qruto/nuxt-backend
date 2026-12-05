@@ -93,7 +93,7 @@ function fakeStripe(): FakeStripe {
     if (subscription && state.subscriptions[subscription]) {
       const held = state.subscriptions[subscription]!
       if (method === 'POST' && body.has('cancel_at_period_end')) held.cancel_at_period_end = body.get('cancel_at_period_end') === 'true'
-      if (method === 'POST' && body.has('items[0][price]')) held.items = { data: [{ id: 'si_1', price: { id: body.get('items[0][price]') }, current_period_end: Math.floor(Date.now() / 1000) + 365 * 24 * 3600 }] }
+      if (method === 'POST' && body.has('items[0][price]')) held.items = { data: [{ id: 'si_1', price: { id: body.get('items[0][price]') }, current_period_start: Math.floor(Date.now() / 1000), current_period_end: Math.floor(Date.now() / 1000) + 365 * 24 * 3600 }] }
       if (method === 'DELETE') held.status = 'canceled'
       return json(held)
     }
@@ -223,6 +223,43 @@ describe('billing on Stripe Managed Payments (BILLING_PROVIDER=stripe)', { timeo
     expect(stripe.calls.find(call => call.path === 'billing_portal/sessions')!.body.get('customer')).toBe('cus_test_1')
   })
 
+  test('ends the paid period\'s plan credits when its renewal fails, keeps a pack\'s, and grants the next period\'s once a retry pays', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    await t.action(internalFn('billing:startFreePlan'), { entityId: ada.workspaceId! })
+    const subscription = subscriptionOf(ada.workspaceId!)
+    stripe.subscriptions.sub_test_1 = subscription
+    await deliver('customer.subscription.created', subscription)
+    await deliver('invoice.paid', invoiceOf(ada.workspaceId!))
+    await deliver('checkout.session.completed', { id: 'cs_kept', mode: 'payment', payment_status: 'paid', payment_intent: 'pi_kept', customer: 'cus_test_1', amount_total: 500, currency: 'usd', metadata: { entity_id: ada.workspaceId, product_id: 'price_pack_100' } })
+    expect(await credits(ada)).toBe(500)
+    // The renewal's charge failed: past due for as long as Stripe retries, the paid period's 400 end there.
+    await deliver('customer.subscription.updated', { ...subscription, status: 'past_due' })
+    expect(await credits(ada)).toBe(100)
+    await deliver('customer.subscription.updated', { ...subscription, status: 'past_due' })
+    expect(await credits(ada)).toBe(100)
+    // A retry pays the renewal: its period's credits land.
+    await deliver('invoice.paid', invoiceOf(ada.workspaceId!, 'in_test_2'))
+    await deliver('customer.subscription.updated', subscription)
+    expect(await credits(ada)).toBe(500)
+  })
+
+  test('grants nothing for an invoice of an ended subscription paid late, and records it', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    await t.action(internalFn('billing:startFreePlan'), { entityId: ada.workspaceId! })
+    const subscription = subscriptionOf(ada.workspaceId!)
+    stripe.subscriptions.sub_test_1 = subscription
+    await deliver('customer.subscription.created', subscription)
+    await deliver('invoice.paid', invoiceOf(ada.workspaceId!))
+    expect(await credits(ada)).toBe(400)
+    // Its retries ran out and Stripe canceled it; then its open invoice was paid.
+    await deliver('customer.subscription.deleted', { ...subscription, status: 'canceled', ended_at: Math.floor(Date.now() / 1000) })
+    expect(await credits(ada)).toBe(0)
+    expect((await deliver('invoice.paid', invoiceOf(ada.workspaceId!, 'in_late'))).status).toBe(200)
+    expect(await credits(ada)).toBe(0)
+    const orders = await ada.action(fn<'action'>('billing:getOrders'), {}) as { items: Array<{ id: string }> }
+    expect(orders.items.map(order => order.id)).toContain('in_late')
+  })
+
   test('grants a pack\'s credits on its paid session, and takes them back on its whole refund', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
     await t.action(internalFn('billing:startFreePlan'), { entityId: ada.workspaceId! })
@@ -234,6 +271,16 @@ describe('billing on Stripe Managed Payments (BILLING_PROVIDER=stripe)', { timeo
     // Its redelivery takes nothing more.
     await deliver('refund.created', { id: 're_pack', payment_intent: 'pi_pack', amount: 500, currency: 'usd', status: 'succeeded' })
     expect(await credits(ada)).toBe(30)
+  })
+
+  test('records a payment the app\'s checkout did not open, which names no product, and grants nothing for it', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    await t.action(internalFn('billing:startFreePlan'), { entityId: ada.workspaceId! })
+    // A Payment Link's session names the entity by its client reference alone, and no product.
+    await deliver('checkout.session.completed', { id: 'cs_link', mode: 'payment', payment_status: 'paid', payment_intent: 'pi_link', customer: 'cus_test_1', client_reference_id: ada.workspaceId, amount_total: 900, currency: 'usd' })
+    expect(await credits(ada)).toBe(30)
+    const orders = await ada.action(fn<'action'>('billing:getOrders'), {}) as { items: Array<{ id: string, productId: string | null }> }
+    expect(orders.items.find(order => order.id === 'pi_link')).toMatchObject({ productId: null })
   })
 
   test('reads the customer state from the plan and the ledger, and forgets both on the entity\'s erasure', async () => {
@@ -339,6 +386,38 @@ describe('the orders, the lifecycle and the refusals on Stripe', { timeout: 30_0
     expect(stripe.calls.filter(call => call.body.get('cancel_at_period_end') === 'false').length).toBeGreaterThan(0)
     await ada.action(fn<'action'>('billing:cancelSubscription'), { offer: false, atPeriodEnd: false })
     expect(stripe.calls.some(call => call.method === 'DELETE')).toBe(true)
+  })
+
+  test('starts the yearly price\'s period at the change and grants its credits, though its invoice lists the old price\'s unused time first', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    const entityId = ada.workspaceId!
+    await t.action(internalFn('billing:startFreePlan'), { entityId })
+    stripe.subscriptions.sub_test_1 = subscriptionOf(entityId)
+    await deliver('customer.subscription.created', stripe.subscriptions.sub_test_1)
+    await deliver('invoice.paid', invoiceOf(entityId))
+    expect(await credits(ada)).toBe(400)
+    await ada.action(fn<'action'>('billing:updateSubscription'), { productId: 'price_pro_year' })
+    await deliver('customer.subscription.updated', stripe.subscriptions.sub_test_1!)
+    // As Stripe lists a change's invoice: the credit for the month's unused time, then the year.
+    const change = {
+      ...invoiceOf(entityId, 'in_change'),
+      billing_reason: 'subscription_update',
+      amount_paid: 11400,
+      lines: { data: [
+        { amount: -600, pricing: { price_details: { price: 'price_pro_month' } } },
+        { amount: 12000, pricing: { price_details: { price: 'price_pro_year' } } },
+      ] },
+    }
+    await deliver('invoice.paid', change)
+    // The month's unspent 400 lapse as the year's 4,800 land.
+    expect(await credits(ada)).toBe(4800)
+    // The change started a new period at once: Stripe's start, never the old month's end.
+    const period = await current(ada) as unknown as { currentPeriodStart: string }
+    expect(Math.abs(Date.parse(period.currentPeriodStart) - Date.now())).toBeLessThan(60_000)
+    const meter = ((await ada.query(fn<'query'>('billing:getCredits'), {})) as { meters: Array<{ name?: string, cycleStart?: number }> }).meters.find(entry => entry.name === 'credits')
+    expect(meter?.cycleStart).toBe(Date.parse(period.currentPeriodStart))
+    const orders = await ada.action(fn<'action'>('billing:getOrders'), {}) as { items: Array<{ id: string, productId?: string }> }
+    expect(orders.items.find(order => order.id === 'in_change')).toMatchObject({ productId: 'price_pro_year' })
   })
 
   test('refuses what Stripe or adapter mode has no call for: a pause, usage history, a discount, two products or one outside the catalog', async () => {
@@ -653,6 +732,16 @@ describe('the credit grant ledger of adapter mode', () => {
     expect(await month('y:m4', 0)).toMatchObject({ granted: false })
   })
 
+  test('ends a yearly plan\'s month granted for its subscription before any order of it landed, and no other subscription\'s', async () => {
+    const month = (externalId: string, subscriptionId: string, amount: number) =>
+      t.mutation(ledger.grantCredits, { userId: 'w13', meterId: 'credits', amount, externalId, source: 'plan', rollover: false, paidBy: { subscriptionId, since: 0 }, keep: ['t:m1', 'z:m1'] })
+    await month('t:m1', 'sub_t', 400)
+    await month('z:m1', 'sub_z', 100)
+    await spend('w13', 100, 'w13-s1')
+    expect(await t.mutation(ledger.lapseSubscriptionGrants, { userId: 'w13', subscriptionId: 'sub_t' })).toBe(300)
+    expect(await balance('w13')).toBe(100)
+  })
+
   test('takes back every grant an order paid for, and ties to it only the grants no order paid for yet', async () => {
     await t.mutation(ledger.grantCredits, { userId: 'w8', meterId: 'credits', amount: 100, externalId: 'year:m1', source: 'plan', rollover: true, orderId: 'o5' })
     await grant('w8', 'year:m2', 100, 'plan', true)
@@ -666,5 +755,32 @@ describe('the credit grant ledger of adapter mode', () => {
     expect(await t.mutation(ledger.revokeGrant, { userId: 'w8', externalId: 'year:m2-other' })).toBe(0)
     expect(await balance('w8')).toBe(0)
     expect(await balance('w9')).toBe(100)
+  })
+
+  test('ends only the plan grants its subscription\'s orders paid for, of the entity they were paid by', async () => {
+    const order = (orderId: string, entityId: string) => t.mutation(ledger.recordOrder, { orderId, provider: 'dodo', entityId, subscriptionId: 'sub_e', amount: 1200, currency: 'usd' })
+    const paid = (externalId: string, orderId: string, rollover = false) => t.mutation(ledger.grantCredits, { userId: 'w11', meterId: 'credits', amount: 100, externalId, source: 'plan', rollover, orderId, keep: ['sub_e:m1', 'other:m1', 'none:m1'] })
+    // No order of the subscription: nothing to end.
+    expect(await t.mutation(ledger.lapseSubscriptionGrants, { userId: 'w11', subscriptionId: 'sub_e' })).toBe(0)
+    await order('o11', 'w11')
+    // An order of the same subscription id that another entity paid.
+    await order('o12', 'w12')
+    await paid('sub_e:m1', 'o11')
+    await paid('sub_e:roll', 'o11', true)
+    await paid('other:m1', 'o12')
+    // A month no order paid for, as the free plan's.
+    await t.mutation(ledger.grantCredits, { userId: 'w11', meterId: 'credits', amount: 30, externalId: 'none:m1', source: 'plan', rollover: false, keep: ['sub_e:m1', 'other:m1'] })
+    // A meter with nothing of the subscription's on it.
+    await t.mutation(ledger.grantCredits, { userId: 'w11', meterId: 'tokens', amount: 50, externalId: 'tokens:pack', source: 'pack', rollover: true })
+    await spend('w11', 20, 'w11-s1')
+    expect(await balance('w11')).toBe(310)
+    // What is left of its own month ends; the rollover month, the other entity's order's and the unpaid month stay.
+    expect(await t.mutation(ledger.lapseSubscriptionGrants, { userId: 'w11', subscriptionId: 'sub_e' })).toBe(80)
+    expect(await balance('w11')).toBe(230)
+    expect((await t.query(components.backend.billing.getByUser, { userId: 'w11' }))?.meters.find(meter => meter.meterId === 'tokens')?.balance).toBe(50)
+    // Ended once: a redelivery ends nothing more.
+    expect(await t.mutation(ledger.lapseSubscriptionGrants, { userId: 'w11', subscriptionId: 'sub_e' })).toBe(0)
+    // The other entity's order, for an entity with no credits at all.
+    expect(await t.mutation(ledger.lapseSubscriptionGrants, { userId: 'w12', subscriptionId: 'sub_e' })).toBe(0)
   })
 })

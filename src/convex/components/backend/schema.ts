@@ -553,6 +553,8 @@ export const billingTables = {
     closed: v.optional(v.number()),
     /** The order that paid for it, which a refund or a dispute takes it back with: its own, or a yearly plan's month. */
     orderId: v.optional(v.string()),
+    /** A yearly plan's month: the subscription it was granted for, whose end lapses it, its order landed or not. */
+    subscriptionId: v.optional(v.string()),
     at: v.number(),
   })
     .index('externalId', ['externalId'])

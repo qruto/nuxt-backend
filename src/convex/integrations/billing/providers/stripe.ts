@@ -57,6 +57,7 @@ export function stripeSubscription(subscription: any): NeutralSubscription {
     productId: idOf(item?.price) ?? idOf(item?.plan),
     status: STRIPE_STATUSES[subscription.status] ?? 'incomplete',
     cancelAtPeriodEnd: Boolean(subscription.cancel_at_period_end) || num(subscription.cancel_at) !== null,
+    currentPeriodStart: millis(item?.current_period_start ?? subscription.current_period_start, 'seconds'),
     currentPeriodEnd: millis(item?.current_period_end ?? subscription.current_period_end, 'seconds'),
     metadata,
   }
@@ -71,9 +72,20 @@ function invoiceSubscription(invoice: any): { id: string | null, metadata: Recor
   }
 }
 
+/**
+ * The line an invoice charges for: a plan change's invoice lists the
+ * unused time on the old price first, as a credit, so the first line that
+ * charges something names the price paid for, else the first line (a
+ * trial's $0 charge).
+ */
+function chargedLine(invoice: any): any {
+  const lines: any[] = Array.isArray(invoice.lines?.data) ? invoice.lines.data : []
+  return lines.find(line => (num(line.amount) ?? 0) > 0) ?? lines[0]
+}
+
 /** A paid subscription invoice (a subscription's charge) as an order: the invoice id is the order id. */
 export function stripeInvoiceOrder(invoice: any): NeutralOrder {
-  const line = invoice.lines?.data?.[0]
+  const line = chargedLine(invoice)
   const { id: subscriptionId, metadata } = invoiceSubscription(invoice)
   const taxes = Array.isArray(invoice.total_taxes) ? invoice.total_taxes.reduce((sum: number, tax: any) => sum + (num(tax.amount) ?? 0), 0) : num(invoice.tax)
   return {
