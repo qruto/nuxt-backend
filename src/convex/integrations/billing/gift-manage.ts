@@ -234,7 +234,8 @@ export function createGiftManagement(context: BillingContext, kit: GiftKit) {
       await ctx.runMutation(refused ? gifts.refuseCancel : gifts.endCancel, { giftId: gift.id })
       throw error
     }
-    if (await ctx.runMutation(gifts.markRefunded, { giftId: gift.id })) {
+    // Only while the cancellation still holds it: a refund that failed meanwhile let go of it.
+    if (await ctx.runMutation(gifts.markRefunded, { giftId: gift.id, held: true })) {
       await kit.recordGift(ctx, gift.purchaserEntityId, { type: 'gift.refunded', actor: { userId: caller.userId }, targetId: gift.id })
     }
     if (gift.discountId) await kit.voidDiscount(gift.discountId, 'gift cancellation')

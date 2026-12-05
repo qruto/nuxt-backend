@@ -116,7 +116,9 @@ export function createCommerceGifts(context: BillingContext, mode: CommerceMode,
    * A refund of a gift's purchase that failed (Stripe's `refund.failed`,
    * after the ledger took the refund off its order): a gift its purchaser
    * cancelled is theirs to give again, and delivered if its date came
-   * meanwhile; one voided another way stays void. Either way the money
+   * meanwhile, as is one whose cancellation the failure beat to its end
+   * (the cancellation lets go, and ends nothing); one voided another way
+   * stays void. Either way the money
    * never moved, which the operator has to see. A failure of a refund made
    * before the gift last opened again was seen to then. Answers whether the
    * order bought a gift, which says it for the order.
@@ -125,10 +127,12 @@ export function createCommerceGifts(context: BillingContext, mode: CommerceMode,
     const gift = await ctx.runQuery(gifts.getByOrder, { billingOrderId: refund.orderId })
     if (!gift) return false
     if (gift.refundFailedAt !== undefined && refund.createdAt !== undefined && refund.createdAt < gift.refundFailedAt) return true
-    if (gift.status === 'refunded' && await ctx.runMutation(gifts.reopenRefunded, { giftId: gift.id })) {
+    const reopened = gift.status === 'refunded' && await ctx.runMutation(gifts.reopenRefunded, { giftId: gift.id })
+    // Its failure can land before the cancellation ended the gift: letting go of it then ends nothing.
+    if (reopened || (gift.status !== 'refunded' && await ctx.runMutation(gifts.refuseCancel, { giftId: gift.id }))) {
       logBackend('error', 'billing.gift_refund_failed', 'The refund of a cancelled gift failed at the provider, so the gift is open again: its sender may cancel it anew.')
-      const reopened = await ctx.runQuery(gifts.get, { giftId: gift.id })
-      if (reopened) await kit.deliver(ctx, reopened)
+      const open = await ctx.runQuery(gifts.get, { giftId: gift.id })
+      if (open) await kit.deliver(ctx, open)
       return true
     }
     logBackend('error', 'billing.gift_refund_failed', 'A refund of a gift\'s purchase failed at the provider, and the gift was not opened again: if it stays void, refund its purchase outside the provider.')

@@ -665,6 +665,23 @@ describe('gifts of a credit pack on Stripe', { timeout: 30_000 }, () => {
     expect(await sent()).toMatchObject([{ id: giftId, status: 'refunded' }])
   })
 
+  test('keeps a gift open when its refund fails before the cancellation ends it', async () => {
+    const { ada, giftId } = await bought()
+    const sent = () => ada.query(fn<'query'>('billing:getSentGifts'), {}) as Promise<Array<{ id: string, status: string }>>
+    // Stripe takes the refund, and its failure lands while the cancellation still holds the gift.
+    stripe.during = async (method, path) => {
+      if (method !== 'POST' || path !== 'refunds') return
+      stripe.during = undefined
+      await deliver('refund.failed', { id: 're_test_1', payment_intent: 'pi_gift', amount: 500, currency: 'usd', created: Math.floor(Date.now() / 1000), status: 'failed' })
+    }
+    await ada.action(fn<'action'>('billing:cancelGift'), { giftId })
+    expect(await sent()).toMatchObject([{ id: giftId, status: 'delivered' }])
+    // The next cancellation is a new refund.
+    await ada.action(fn<'action'>('billing:cancelGift'), { giftId })
+    expect(new Set(stripe.calls.filter(call => call.path === 'refunds').map(call => call.key)).size).toBe(2)
+    expect(await sent()).toMatchObject([{ id: giftId, status: 'refunded' }])
+  })
+
   test('claims the pack as it was bought, though the catalog changed it since', async () => {
     const { giftId } = await bought()
     const pack = CATALOG.packs!.credits100!

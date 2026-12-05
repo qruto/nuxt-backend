@@ -188,10 +188,10 @@ export interface BillingComponents {
       reservePass: FunctionReference<'mutation', 'internal', { giftId: string, userId: string, entityId: string, until: number }, 'reserved' | 'busy' | 'taken' | 'closed'>
       releasePass: FunctionReference<'mutation', 'internal', { giftId: string, userId: string, entityId: string, until: number }, null>
       beginCancel: FunctionReference<'mutation', 'internal', { giftId: string, until: number }, boolean>
-      endCancel: FunctionReference<'mutation', 'internal', { giftId: string }, null>
-      refuseCancel: FunctionReference<'mutation', 'internal', { giftId: string }, null>
+      endCancel: FunctionReference<'mutation', 'internal', { giftId: string }, boolean>
+      refuseCancel: FunctionReference<'mutation', 'internal', { giftId: string }, boolean>
       markClaimed: FunctionReference<'mutation', 'internal', { giftId: string, userId: string, entityId: string, claimOrderId?: string }, null>
-      markRefunded: FunctionReference<'mutation', 'internal', { giftId: string }, boolean>
+      markRefunded: FunctionReference<'mutation', 'internal', { giftId: string, held?: boolean }, boolean>
       reopenRefunded: FunctionReference<'mutation', 'internal', { giftId: string }, boolean>
       listByEmail: FunctionReference<'query', 'internal', { email: string, status?: 'paid' | 'claimed' }, GiftRecord[]>
       countBought: FunctionReference<'query', 'internal', { purchaserUserId: string, since: number, pendingSince: number, excludeGiftId?: string }, { count: number, oldest: number | null }>

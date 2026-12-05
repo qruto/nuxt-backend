@@ -4912,7 +4912,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "mutation",
         "internal",
         { giftId: string },
-        null,
+        boolean,
         Name
       >;
       get: FunctionReference<
@@ -5160,7 +5160,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       markRefunded: FunctionReference<
         "mutation",
         "internal",
-        { giftId: string },
+        { giftId: string; held?: boolean },
         boolean,
         Name
       >;
@@ -5189,7 +5189,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "mutation",
         "internal",
         { giftId: string },
-        null,
+        boolean,
         Name
       >;
       registerSweep: FunctionReference<
