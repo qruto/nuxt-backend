@@ -292,6 +292,8 @@ export function createCommerceEvents(
       if (subscription && subscription.endedAt == null) await (ctx as QueueCtx).scheduler.runAfter(0, cycleReference, { entityId })
       return
     }
+    // An invoice of an ended subscription paid late pays for no period still to come: recorded, refundable, granting nothing.
+    if (subscription?.endedAt) return
     const units = planCreditUnits(credits, product.interval)
     if (units) await ctx.runMutation(refs.grantCredits, { userId: entityId, meterId: credits.meter, amount: units, externalId: `order:${order.id}`, source: 'plan', rollover: credits.rollover ?? false, orderId: order.id, ...periodBounds(subscription) })
   }

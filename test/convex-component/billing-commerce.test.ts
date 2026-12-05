@@ -243,6 +243,23 @@ describe('billing on Stripe Managed Payments (BILLING_PROVIDER=stripe)', { timeo
     expect(await credits(ada)).toBe(500)
   })
 
+  test('grants nothing for an invoice of an ended subscription paid late, and records it', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    await t.action(internalFn('billing:startFreePlan'), { entityId: ada.workspaceId! })
+    const subscription = subscriptionOf(ada.workspaceId!)
+    stripe.subscriptions.sub_test_1 = subscription
+    await deliver('customer.subscription.created', subscription)
+    await deliver('invoice.paid', invoiceOf(ada.workspaceId!))
+    expect(await credits(ada)).toBe(400)
+    // Its retries ran out and Stripe canceled it; then its open invoice was paid.
+    await deliver('customer.subscription.deleted', { ...subscription, status: 'canceled', ended_at: Math.floor(Date.now() / 1000) })
+    expect(await credits(ada)).toBe(0)
+    expect((await deliver('invoice.paid', invoiceOf(ada.workspaceId!, 'in_late'))).status).toBe(200)
+    expect(await credits(ada)).toBe(0)
+    const orders = await ada.action(fn<'action'>('billing:getOrders'), {}) as { items: Array<{ id: string }> }
+    expect(orders.items.map(order => order.id)).toContain('in_late')
+  })
+
   test('grants a pack\'s credits on its paid session, and takes them back on its whole refund', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
     await t.action(internalFn('billing:startFreePlan'), { entityId: ada.workspaceId! })
