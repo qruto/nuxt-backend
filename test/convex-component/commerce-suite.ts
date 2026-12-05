@@ -424,6 +424,25 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       }
     })
 
+    test('ends a yearly plan\'s month with its subscription, though no order of it landed', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout'] })
+      try {
+        const ada = await freeAda()
+        const subscription = events.yearly(ada.workspaceId!)
+        api.subscriptions[String(subscription.id ?? subscription.subscription_id)] = subscription
+        expect((await deliver(events.created(subscription))).status).toBe(200)
+        await runScheduledNow()
+        expect(await credits(ada)).toBe(400)
+        // Ended before its charge: the month granted for it goes with it.
+        expect((await deliver(events.ended(subscription))).status).toBe(200)
+        await runScheduledNow()
+        expect(await credits(ada)).toBe(0)
+      }
+      finally {
+        vi.useRealTimers()
+      }
+    })
+
     test(fixture.invoices ? 'serves an order\'s invoice to its owner alone' : 'refuses an invoice the provider has no API for', async () => {
       const { ada } = await subscribedAda()
       const invoice = refusal(ada.action(fn<'action'>('billing:getInvoiceUrl'), { orderId: 'order_plan_1' }))

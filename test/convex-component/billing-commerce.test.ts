@@ -695,6 +695,16 @@ describe('the credit grant ledger of adapter mode', () => {
     expect(await month('y:m4', 0)).toMatchObject({ granted: false })
   })
 
+  test('ends a yearly plan\'s month granted for its subscription before any order of it landed, and no other subscription\'s', async () => {
+    const month = (externalId: string, subscriptionId: string, amount: number) =>
+      t.mutation(ledger.grantCredits, { userId: 'w13', meterId: 'credits', amount, externalId, source: 'plan', rollover: false, paidBy: { subscriptionId, since: 0 }, keep: ['t:m1', 'z:m1'] })
+    await month('t:m1', 'sub_t', 400)
+    await month('z:m1', 'sub_z', 100)
+    await spend('w13', 100, 'w13-s1')
+    expect(await t.mutation(ledger.lapseSubscriptionGrants, { userId: 'w13', subscriptionId: 'sub_t' })).toBe(300)
+    expect(await balance('w13')).toBe(100)
+  })
+
   test('takes back every grant an order paid for, and ties to it only the grants no order paid for yet', async () => {
     await t.mutation(ledger.grantCredits, { userId: 'w8', meterId: 'credits', amount: 100, externalId: 'year:m1', source: 'plan', rollover: true, orderId: 'o5' })
     await grant('w8', 'year:m2', 100, 'plan', true)

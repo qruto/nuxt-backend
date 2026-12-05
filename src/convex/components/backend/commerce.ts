@@ -288,7 +288,7 @@ export const grantCredits = mutation({
     if (paying && (paying.status === 'refunded' || paying.status === 'disputed')) return { granted: false, balance: meter.balance }
     const lapsed = source === 'plan' ? await lapsePlanGrants(ctx, userId, meter, keep) : 0
     const now = Date.now()
-    await ctx.db.insert('billingCreditGrants', { userId, meterId, externalId, amount, source, rollover, consumedAtGrant: meter.consumedUnits, ...(paying ? { orderId: paying.orderId } : {}), at: now })
+    await ctx.db.insert('billingCreditGrants', { userId, meterId, externalId, amount, source, rollover, consumedAtGrant: meter.consumedUnits, ...(paying ? { orderId: paying.orderId } : {}), ...(paidBy ? { subscriptionId: paidBy.subscriptionId } : {}), at: now })
     const next = {
       ...meter,
       balance: meter.balance - lapsed + amount,
@@ -339,8 +339,9 @@ export const revokeOrderGrants = mutation({
 /**
  * End a subscription's plan credits as the subscription ends, as Polar
  * removes a revoked benefit's credits: what is left of each open plan grant
- * one of its orders paid for lapses, as at the next month's grant. Grants
- * that roll over keep, as packs do. Answers how many credits lapsed.
+ * one of its orders paid for lapses, as at the next month's grant, and of
+ * each month granted for it (a yearly plan's, its order landed or not).
+ * Grants that roll over keep, as packs do. Answers how many credits lapsed.
  */
 export const lapseSubscriptionGrants = mutation({
   args: { userId: v.string(), subscriptionId: v.string() },
@@ -350,12 +351,12 @@ export const lapseSubscriptionGrants = mutation({
     for await (const order of ctx.db.query('billingCommerceOrders').withIndex('subscriptionId_createdAt', q => q.eq('subscriptionId', subscriptionId))) {
       if (order.entityId === userId) orderIds.add(order.orderId)
     }
-    const row = orderIds.size === 0 ? null : await ctx.db.query('billingEntitlements').withIndex('userId', q => q.eq('userId', userId)).unique()
+    const row = await ctx.db.query('billingEntitlements').withIndex('userId', q => q.eq('userId', userId)).unique()
     if (!row) return 0
     let total = 0
     const meters: MeterState[] = []
     for (const meter of row.meters) {
-      const lapsed = await lapsePlanGrants(ctx, userId, meter, [], grant => grant.orderId !== undefined && orderIds.has(grant.orderId))
+      const lapsed = await lapsePlanGrants(ctx, userId, meter, [], grant => grant.subscriptionId === subscriptionId || (grant.orderId !== undefined && orderIds.has(grant.orderId)))
       total += lapsed
       meters.push(lapsed > 0 ? { ...meter, balance: meter.balance - lapsed, creditedUnits: meter.creditedUnits - lapsed } : meter)
     }
