@@ -4856,6 +4856,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           message?: string;
           months?: number;
           pack?: string;
+          packCredits?: { meter: string; rollover: boolean; units: number };
           plan?: string;
           productIds: Array<string>;
           purchaserEntityId?: string;
@@ -4918,6 +4919,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           noticedAt?: number;
           notifiedAt?: number;
           pack?: string;
+          packCredits?: { meter: string; rollover: boolean; units: number };
           paidAt?: number;
           passEndedAt?: number;
           passEndsAt?: number;
@@ -4933,6 +4935,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           purchaserUserId: string;
           recipientChanges?: number;
           recipientEmail: string;
+          refundFailedAt?: number;
           refundedAt?: number;
           remindedAt?: number;
           reverseTrial?: boolean;
@@ -4967,6 +4970,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           noticedAt?: number;
           notifiedAt?: number;
           pack?: string;
+          packCredits?: { meter: string; rollover: boolean; units: number };
           paidAt?: number;
           passEndedAt?: number;
           passEndsAt?: number;
@@ -4982,6 +4986,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           purchaserUserId: string;
           recipientChanges?: number;
           recipientEmail: string;
+          refundFailedAt?: number;
           refundedAt?: number;
           remindedAt?: number;
           reverseTrial?: boolean;
@@ -5016,6 +5021,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           noticedAt?: number;
           notifiedAt?: number;
           pack?: string;
+          packCredits?: { meter: string; rollover: boolean; units: number };
           paidAt?: number;
           passEndedAt?: number;
           passEndsAt?: number;
@@ -5031,6 +5037,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           purchaserUserId: string;
           recipientChanges?: number;
           recipientEmail: string;
+          refundFailedAt?: number;
           refundedAt?: number;
           remindedAt?: number;
           reverseTrial?: boolean;
@@ -5065,6 +5072,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           noticedAt?: number;
           notifiedAt?: number;
           pack?: string;
+          packCredits?: { meter: string; rollover: boolean; units: number };
           paidAt?: number;
           passEndedAt?: number;
           passEndsAt?: number;
@@ -5080,6 +5088,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           purchaserUserId: string;
           recipientChanges?: number;
           recipientEmail: string;
+          refundFailedAt?: number;
           refundedAt?: number;
           remindedAt?: number;
           reverseTrial?: boolean;
@@ -5165,6 +5174,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         { entityId: string; giftId: string; until: number; userId: string },
         null,
+        Name
+      >;
+      reopenRefunded: FunctionReference<
+        "mutation",
+        "internal",
+        { giftId: string },
+        boolean,
         Name
       >;
       reservePass: FunctionReference<

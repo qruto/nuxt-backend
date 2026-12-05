@@ -76,6 +76,9 @@ credits and gifts.
   code, so gifts refuse there. A plan as a gift (a pass), catalog discounts, save
   offers, the reverse trial, usage history, revenue and referral rewards are Polar's for now: they refuse with `unavailable` (reason
   `provider_unsupported`). See https://nuxt-backend.dev/docs/services/merchants.
+- A change for the next period, and `cancelPendingChange()`, work on Stripe and Dodo; Creem
+  switches at once. A plan's `usage` (overage) is billed nowhere there (doctor
+  `billing-adapter-usage`). A refund the provider declines refuses `unavailable`, reason `refund_refused`.
 
 ## Reading state and gating
 

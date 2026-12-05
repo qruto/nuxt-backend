@@ -149,6 +149,7 @@ describe('a lifecycle change on an adapter provider', () => {
   const adapter = (): CommerceProvider => ({
     name: 'dodo',
     changePlan: vi.fn(async () => {}),
+    cancelScheduledChange: vi.fn(async () => {}),
     cancelSubscription: vi.fn(async () => {}),
     uncancelSubscription: vi.fn(async () => {}),
     pauseSubscription: vi.fn(async () => {}),
@@ -179,11 +180,29 @@ describe('a lifecycle change on an adapter provider', () => {
 
   test('refuses what the adapters have no call for, before the provider is asked', async () => {
     const client = adapter()
-    for (const update of [{ pendingUpdate: null }, { discountId: 'd' }, {}]) {
+    for (const update of [{ discountId: 'd' }, {}]) {
       const refusal = await applyCommerceUpdate(modeOf(client), 'sub_1', update, 'change').catch((error: unknown) => error)
       expect(getBackendError(refusal)?.data).toMatchObject({ reason: 'provider_unsupported' })
     }
     expect(client.getSubscription).not.toHaveBeenCalled()
+  })
+
+  test('answers the change the provider holds for the period\'s end, takes it back, and keeps one a read back can\'t name', async () => {
+    const client = adapter()
+    const mode = modeOf(client)
+    const read = { id: 'sub_1', customerId: 'c', entityId: 'e', productId: 'p', status: 'active' as const, cancelAtPeriodEnd: false, currentPeriodEnd: Date.UTC(2027, 0, 1), metadata: {} }
+    vi.mocked(client.getSubscription).mockResolvedValueOnce({ ...read, scheduledChange: { productId: 'p2', appliesAt: Date.UTC(2027, 0, 1) } })
+    expect(await applyCommerceUpdate(mode, 'sub_1', { productId: 'p2', prorationBehavior: 'next_period' }, 'plan change')).toMatchObject({ pendingUpdate: { productId: 'p2', appliesAt: new Date(Date.UTC(2027, 0, 1)) } })
+    // Taken back: the provider's call, and none held after it.
+    vi.mocked(client.getSubscription).mockResolvedValueOnce({ ...read, scheduledChange: null })
+    expect(await applyCommerceUpdate(mode, 'sub_1', { pendingUpdate: null }, 'plan change cancellation')).toMatchObject({ pendingUpdate: null })
+    expect(client.cancelScheduledChange).toHaveBeenCalledWith('sub_1')
+    expect(client.changePlan).not.toHaveBeenCalledWith(expect.objectContaining({ proration: 'immediately' }))
+    // A read back that says none (Dodo's, a Stripe subscription with no schedule) clears one kept from before.
+    vi.mocked(client.getSubscription).mockResolvedValueOnce({ ...read, scheduledChange: null })
+    expect(await applyCommerceUpdate(mode, 'sub_1', { pauseAtPeriodEnd: true }, 'pause')).toMatchObject({ pendingUpdate: null })
+    // One that can't say (Creem's) answers nothing about it, so the caller keeps what it recorded.
+    expect(await applyCommerceUpdate(mode, 'sub_1', { pauseAtPeriodEnd: true }, 'pause')).not.toHaveProperty('pendingUpdate')
   })
 
   test('reads an ended subscription back as canceled, ending now', async () => {

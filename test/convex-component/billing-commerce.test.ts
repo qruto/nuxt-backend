@@ -64,24 +64,30 @@ const internalFn = (path: string) => makeFunctionReference<'action'>(path) as un
 
 /** What the fake Stripe API was asked, and the subscriptions it holds. */
 interface FakeStripe {
-  calls: Array<{ method: string, path: string, body: URLSearchParams }>
+  calls: Array<{ method: string, path: string, body: URLSearchParams, key: string | null }>
   subscriptions: Record<string, Record<string, unknown>>
+  /** Subscription schedules by id, as `expand[]=schedule` reads them. */
+  schedules: Record<string, Record<string, unknown>>
+  /** How the next refunds go: a code Stripe declines them with, or the status it answers. */
+  refunds: { declined?: string, status?: string }
 }
 
 let t: TestConvex<ReturnType<typeof defineSchema>>
 let stripe: FakeStripe
 
-/** The fake Stripe API: checkout and portal sessions, subscriptions read and changed, refunds. */
+/** The fake Stripe API: checkout and portal sessions, subscriptions read and changed, their schedules, refunds. */
 function fakeStripe(): FakeStripe {
-  const state: FakeStripe = { calls: [], subscriptions: {} }
+  const state: FakeStripe = { calls: [], subscriptions: {}, schedules: {}, refunds: {} }
   vi.stubGlobal('fetch', async (input: string | URL, init: RequestInit = {}) => {
     const url = new URL(String(input))
     if (url.host !== 'api.stripe.com') throw new Error(`unexpected fetch to ${url.host}`)
     const path = url.pathname.replace('/v1/', '')
     const method = init.method ?? 'GET'
     const body = new URLSearchParams(typeof init.body === 'string' ? init.body : '')
-    state.calls.push({ method, path, body })
+    state.calls.push({ method, path, body, key: new Headers(init.headers).get('idempotency-key') })
     const json = (value: unknown) => new Response(JSON.stringify(value), { status: 200, headers: { 'content-type': 'application/json' } })
+    if (path === 'refunds' && state.refunds.declined) return new Response(JSON.stringify({ error: { code: state.refunds.declined } }), { status: 400 })
+    if (path === 'refunds' && state.refunds.status) return json({ id: 're_test_1', payment_intent: body.get('payment_intent'), amount: 500, currency: 'usd', status: state.refunds.status })
     if (path === 'checkout/sessions') return json({ id: 'cs_test_1', url: 'https://checkout.stripe.com/c/pay/cs_test_1' })
     if (path === 'billing_portal/sessions') return json({ url: 'https://billing.stripe.com/p/session/test_1' })
     if (path === 'invoice_payments') return json({ data: [] })
@@ -89,13 +95,37 @@ function fakeStripe(): FakeStripe {
     if (path.startsWith('invoices/')) return json({ id: path.slice('invoices/'.length), hosted_invoice_url: 'https://invoice.stripe.com/i/test_1' })
     if (path.startsWith('payment_intents/')) return json({ id: path.slice('payment_intents/'.length), latest_charge: { receipt_url: 'https://pay.stripe.com/receipts/test_1' } })
     if (path.startsWith('prices/')) return json({ id: path.slice('prices/'.length), unit_amount: 1200, recurring: { interval: path.endsWith('year') ? 'year' : 'month' } })
+    if (path === 'subscription_schedules' && method === 'POST') {
+      const held = state.subscriptions[body.get('from_subscription')!]!
+      const item = (held.items as { data: Array<{ price: { id: string }, current_period_end: number }> }).data[0]!
+      const start = Math.floor(Date.now() / 1000) - 3600
+      state.schedules.sub_sched_1 = { id: 'sub_sched_1', subscription: held.id, current_phase: { start_date: start, end_date: item.current_period_end }, phases: [{ start_date: start, end_date: item.current_period_end, items: [{ price: item.price.id }], currency: 'usd' }] }
+      held.schedule = 'sub_sched_1'
+      return json(state.schedules.sub_sched_1)
+    }
+    const schedule = /^subscription_schedules\/([^/]+)(\/release)?$/.exec(path)
+    if (schedule && state.schedules[schedule[1]!]) {
+      const held = state.schedules[schedule[1]!]!
+      if (schedule[2]) {
+        state.subscriptions[String(held.subscription)]!.schedule = null
+        state.schedules = Object.fromEntries(Object.entries(state.schedules).filter(([id]) => id !== schedule[1]))
+      }
+      else if (method === 'POST') {
+        // The phase after the current one starts where it ends, on the new price.
+        const end = Number(body.get('phases[0][end_date]'))
+        held.phases = [(held.phases as unknown[])[0], { start_date: end, items: [{ price: body.get('phases[1][items][0][price]') }], currency: body.get('phases[1][currency]') }]
+      }
+      return json(held)
+    }
     const subscription = /^subscriptions\/(.+)$/.exec(path)?.[1]
     if (subscription && state.subscriptions[subscription]) {
       const held = state.subscriptions[subscription]!
       if (method === 'POST' && body.has('cancel_at_period_end')) held.cancel_at_period_end = body.get('cancel_at_period_end') === 'true'
       if (method === 'POST' && body.has('items[0][price]')) held.items = { data: [{ id: 'si_1', price: { id: body.get('items[0][price]') }, current_period_start: Math.floor(Date.now() / 1000), current_period_end: Math.floor(Date.now() / 1000) + 365 * 24 * 3600 }] }
       if (method === 'DELETE') held.status = 'canceled'
-      return json(held)
+      // Read with its schedule expanded, as the adapter asks.
+      const expanded = typeof held.schedule === 'string' && url.searchParams.get('expand[]') === 'schedule' ? { ...held, schedule: state.schedules[held.schedule] } : held
+      return json(expanded)
     }
     return new Response(JSON.stringify({ error: { code: 'resource_missing' } }), { status: 404 })
   })
@@ -388,6 +418,38 @@ describe('the orders, the lifecycle and the refusals on Stripe', { timeout: 30_0
     expect(stripe.calls.some(call => call.method === 'DELETE')).toBe(true)
   })
 
+  test('schedules the move to the monthly price for the paid year\'s end on a Stripe schedule, keeps it through deliveries, and takes it back', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    const yearEnd = Math.floor(Date.now() / 1000) + 300 * 24 * 3600
+    const subscription = subscriptionOf(ada.workspaceId!, { schedule: null, currency: 'usd', items: { data: [{ id: 'si_1', quantity: 1, price: { id: 'price_pro_year', unit_amount: 12000 }, current_period_end: yearEnd }] } })
+    stripe.subscriptions.sub_test_1 = subscription
+    await deliver('customer.subscription.created', subscription)
+    await ada.action(fn<'action'>('billing:updateSubscription'), { productId: 'price_pro_month' })
+    // The subscription itself is left as it is: its schedule moves it at the year's end, and bills the monthly price there.
+    expect(stripe.calls.some(call => call.method === 'POST' && call.path === 'subscriptions/sub_test_1')).toBe(false)
+    const phases = stripe.calls.filter(call => call.path === 'subscription_schedules/sub_sched_1' && call.method === 'POST').at(-1)!.body
+    expect([phases.get('phases[1][items][0][price]'), phases.get('end_behavior')]).toEqual(['price_pro_month', 'release'])
+    expect(await current(ada)).toMatchObject({ productId: 'price_pro_year', pendingChange: { productId: 'price_pro_month', appliesAt: new Date(yearEnd * 1000).toISOString() } })
+    // A delivery names the schedule by id alone: the change recorded stays.
+    await deliver('customer.subscription.updated', { ...subscription, schedule: 'sub_sched_1' })
+    expect(await current(ada)).toMatchObject({ pendingChange: { productId: 'price_pro_month' } })
+    await ada.action(fn<'action'>('billing:cancelPendingChange'), {})
+    expect(stripe.calls.some(call => call.path === 'subscription_schedules/sub_sched_1/release')).toBe(true)
+    expect(await current(ada)).toMatchObject({ productId: 'price_pro_year', pendingChange: null })
+    await deliver('customer.subscription.updated', stripe.subscriptions.sub_test_1!)
+    expect(await current(ada)).toMatchObject({ pendingChange: null })
+  })
+
+  test('says a refund Stripe declines for good was declined, with nothing refunded', async () => {
+    await withPack()
+    const admin = await asUser(t, { email: 'admin@example.com', role: 'admin' })
+    stripe.refunds.declined = 'balance_insufficient'
+    const declined = await refusal(admin.action(fn<'action'>('billing:refundOrder'), { orderId: 'pi_pack', reason: 'customer_request' }))
+    expect(declined).toMatchObject({ code: 'unavailable', data: { service: 'billing', reason: 'refund_refused' } })
+    // The caller reads the label; the deployment's log keeps the provider's code and what to do.
+    expect(declined?.message).toBe('The payment provider declined this refund, so nothing was refunded.')
+  })
+
   test('starts the yearly price\'s period at the change and grants its credits, though its invoice lists the old price\'s unused time first', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
     const entityId = ada.workspaceId!
@@ -499,6 +561,40 @@ describe('gifts of a credit pack on Stripe', { timeout: 30_000 }, () => {
     expect(refund.body.get('payment_intent')).toBe('pi_gift')
     expect(refund.body.has('amount')).toBe(false)
     expect(await second.ada.query(fn<'query'>('billing:getSentGifts'), {})).toMatchObject([{ id: second.giftId, status: 'refunded' }])
+  })
+
+  test('refuses a cancellation whose refund Stripe declines, and opens a cancelled gift again when its refund fails later', async () => {
+    const { ada, giftId } = await bought()
+    const sent = () => ada.query(fn<'query'>('billing:getSentGifts'), {}) as Promise<Array<{ id: string, status: string }>>
+    stripe.refunds.declined = 'balance_insufficient'
+    expect(await refusal(ada.action(fn<'action'>('billing:cancelGift'), { giftId }))).toMatchObject({ code: 'unavailable', data: { reason: 'refund_refused' } })
+    expect(await sent()).toMatchObject([{ id: giftId, status: 'delivered' }])
+    // Accepted, still pending: the gift ends, and its refund's failure opens it again.
+    stripe.refunds = { status: 'pending' }
+    await ada.action(fn<'action'>('billing:cancelGift'), { giftId })
+    expect(await sent()).toMatchObject([{ id: giftId, status: 'refunded' }])
+    await deliver('refund.failed', { id: 're_test_1', payment_intent: 'pi_gift', amount: 500, currency: 'usd', status: 'failed' })
+    expect(await sent()).toMatchObject([{ id: giftId, status: 'delivered' }])
+    // A new cancellation is a new refund: under the first key Stripe would answer the failed one again.
+    await ada.action(fn<'action'>('billing:cancelGift'), { giftId })
+    const keys = stripe.calls.filter(call => call.path === 'refunds').map(call => call.key)
+    expect(keys.at(-1)).not.toBe(keys.at(-2))
+    expect(await sent()).toMatchObject([{ id: giftId, status: 'refunded' }])
+  })
+
+  test('claims the pack as it was bought, though the catalog changed it since', async () => {
+    const { giftId } = await bought()
+    const pack = CATALOG.packs!.credits100!
+    const units = pack.credits.units
+    pack.credits.units = 150
+    try {
+      const recipient = await asUser(t, { email: RECIPIENT })
+      expect(await recipient.action(fn<'action'>('billing:claimGift'), { giftId })).toEqual({ url: null })
+      expect(await credits(recipient)).toBe(100)
+    }
+    finally {
+      pack.credits.units = units
+    }
   })
 
   test('refuses a plan as a gift, which is Polar\'s, and a gift before any purchase', async () => {

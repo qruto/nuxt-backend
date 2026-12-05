@@ -2729,6 +2729,7 @@
       "unavailable_checkout_paused": "Las compras están en pausa por ahora. Inténtalo más tarde.",
       "unavailable_not_launched": "Los planes llegan pronto. Todavía no se puede comprar nada.",
       "unavailable_ai_paused": "Las funciones de IA están en pausa por ahora. Inténtalo más tarde.",
+      "unavailable_refund_refused": "El proveedor de pagos rechazó este reembolso, así que no se reembolsó nada.",
       "unavailable_stalled": "Esta tarea dejó de responder. Se te reembolsaron los créditos.",
       "unavailable_job_failed": "Esta tarea falló. Se te reembolsaron los créditos.",
       "unavailable_unexpected": "Algo salió mal.",

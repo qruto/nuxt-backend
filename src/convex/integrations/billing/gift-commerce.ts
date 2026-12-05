@@ -14,9 +14,9 @@ import type { GiftRecord } from './types/records.js'
 // recorded on their entity, but its credits are not granted to them. The
 // recipient's claim needs no checkout: the backend component's ledger
 // grants the pack's credits to the entity they claim into, once, under the
-// gift's own key. A refund or a dispute of the purchase before the claim
-// voids the gift; one after it leaves the credits with the recipient, as
-// on Polar.
+// gift's own key, as many as the pack held when it was bought. A refund or
+// a dispute of the purchase before the claim voids the gift; one after it
+// leaves the credits with the recipient, as on Polar.
 
 /** A gift purchase's paid order, as the shared checks read it. */
 export interface GiftPaidOrder {
@@ -81,9 +81,51 @@ export function createCommerceGifts(context: BillingContext, mode: CommerceMode,
     return { url: session.url }
   }
 
-  /** Refund a gift's purchase in full at the provider, once per `reason`. */
+  /** A pack's credits as the catalog has them now: what a gift bought today holds. */
+  const packCredits = (packKey: string | undefined): NonNullable<GiftRecord['packCredits']> | undefined => {
+    const pack = packKey ? mode.config.definition.packs?.[packKey] : undefined
+    return pack ? { meter: pack.credits.meter, units: pack.credits.units, rollover: pack.credits.rollover ?? true } : undefined
+  }
+
+  /**
+   * Refund a gift's purchase in full at the provider. One it declines at
+   * once throws `refund_refused` and leaves the gift as it was; one it
+   * accepts (done, or still pending) ends the gift, and should it fail
+   * later, `refundFailed` opens a cancelled gift again. A gift over its cap
+   * is voided whatever the refund does: a refusal there is logged for the
+   * operator to refund by hand, so its webhook never loops on it.
+   */
   const refund = async (gift: GiftRecord, orderId: string, reason: 'cap' | 'cancel'): Promise<void> => {
-    await commerceCall('gift refund', () => mode.client().refundOrder({ orderId, reason: reason === 'cancel' ? 'Gift cancelled by its sender' : 'Gift over its limit', idempotencyKey: `gift:${gift.id}:refund` }))
+    // A cancellation after a failed refund is a new attempt: under the same key Stripe would answer the failed one again.
+    const idempotencyKey = `gift:${gift.id}:refund${gift.refundFailedAt === undefined ? '' : `:${gift.refundFailedAt}`}`
+    try {
+      const made = await commerceCall('gift refund', () => mode.client().refundOrder({ orderId, reason: reason === 'cancel' ? 'Gift cancelled by its sender' : 'Gift over its limit', idempotencyKey }))
+      if (made.status === 'failed') {
+        throw backendError('unavailable', { service: 'billing', reason: 'refund_refused' }, `[nuxt-backend] ${name} declined the gift refund: it failed at once, so nothing was refunded.`)
+      }
+    }
+    catch (error) {
+      if (reason === 'cancel') throw error
+      logBackend('error', 'billing.gift_refund_failed', 'A gift over its limit was voided, but the refund of its purchase failed: refund it in the provider dashboard.', error)
+    }
+  }
+
+  /**
+   * A refund the provider accepted, then failed (Stripe's `refund.failed`,
+   * Dodo's): a gift its purchaser cancelled is theirs to give again, and
+   * delivered if its date came meanwhile; one voided another way stays
+   * void. Either way the money never moved, which the operator has to see.
+   */
+  const refundFailed = async (ctx: RunWriteCtx, orderId: string): Promise<void> => {
+    const gift = await ctx.runQuery(gifts.getByOrder, { billingOrderId: orderId })
+    if (!gift || gift.status !== 'refunded') return
+    if (await ctx.runMutation(gifts.reopenRefunded, { giftId: gift.id })) {
+      logBackend('error', 'billing.gift_refund_failed', 'The refund of a cancelled gift failed at the provider, so the gift is open again: its sender may cancel it anew.')
+      const reopened = await ctx.runQuery(gifts.get, { giftId: gift.id })
+      if (reopened) await kit.deliver(ctx, reopened)
+      return
+    }
+    logBackend('error', 'billing.gift_refund_failed', 'The refund of a voided gift failed at the provider: refund its purchase in the provider dashboard.')
   }
 
   /**
@@ -92,15 +134,16 @@ export function createCommerceGifts(context: BillingContext, mode: CommerceMode,
    * under the gift's key, and the gift marked claimed.
    */
   const claim = async (ctx: RunWriteCtx, gift: GiftRecord, recipient: { userId: string }, entityId: string): Promise<{ url: null }> => {
-    const pack = gift.pack ? mode.config.definition.packs?.[gift.pack] : undefined
-    if (!pack) {
+    // The terms bought; a gift from before they were kept reads the catalog.
+    const credits = gift.packCredits ?? packCredits(gift.pack)
+    if (!credits) {
       throw backendError('not_ready', { reason: 'no_catalog' }, '[nuxt-backend] claimGift: the catalog no longer has this gift\'s credit pack.')
     }
     if (!await ctx.runMutation(gifts.startClaim, { giftId: gift.id, userId: recipient.userId, entityId })) {
       throw backendError('forbidden', { reason: 'gift_refunded' }, '[nuxt-backend] claimGift: this gift is being cancelled by its sender, so it can\'t be received.')
     }
     const externalId = `gift:${gift.id}`
-    const { granted } = await ctx.runMutation(refs.grantCredits, { userId: entityId, meterId: pack.credits.meter, amount: pack.credits.units, externalId, source: 'pack', rollover: pack.credits.rollover ?? true })
+    const { granted } = await ctx.runMutation(refs.grantCredits, { userId: entityId, meterId: credits.meter, amount: credits.units, externalId, source: 'pack', rollover: credits.rollover })
     // A claim racing this one into another workspace granted first: the gift records where the credits went.
     const credited = granted ? entityId : (await ctx.runQuery(refs.grantedTo, { externalId }) ?? entityId)
     await ctx.runMutation(gifts.markClaimed, { giftId: gift.id, userId: recipient.userId, entityId: credited })
@@ -176,7 +219,7 @@ export function createCommerceGifts(context: BillingContext, mode: CommerceMode,
     await voidGift(ctx, gift)
   }
 
-  return { requireSupported, requireEarlierOrder, openCheckout, refund, claim, orderPaid, orderReversed }
+  return { requireSupported, requireEarlierOrder, openCheckout, packCredits, refund, refundFailed, claim, orderPaid, orderReversed }
 }
 
 export type CommerceGifts = ReturnType<typeof createCommerceGifts>

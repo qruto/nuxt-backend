@@ -253,12 +253,14 @@ export function createSubscriptions(
    */
   /**
    * An adapter's change and its read back, keeping a plan change scheduled
-   * before it: an adapter reads back no schedule, so a later uncancel or
-   * pause would otherwise record none. A subscription that ended keeps none.
+   * before it where the read back can't say (Creem's reads no schedule), so
+   * a later uncancel or pause would otherwise record none. A subscription
+   * that ended keeps none.
    */
   const commerceUpdated = async (ctx: RunWriteCtx, subscription: SyncedSubscription, payload: SubscriptionUpdatePayload, operation: string) => {
     const updated = await applyCommerceUpdate(commerce!, subscription.id, payload as Parameters<typeof applyCommerceUpdate>[2], operation, subscription.currentPeriodEnd)
-    if (updated.pendingUpdate || updated.status === 'canceled') return updated
+    // The read back said what the provider holds (a change, or none now): that stands.
+    if ('pendingUpdate' in updated || updated.status === 'canceled') return updated
     const [synced] = await withChanges(ctx, [subscription])
     const pending = synced?.pendingChange
     return pending && pending.productId !== updated.productId ? { ...updated, pendingUpdate: { ...pending, modifiedAt: updated.modifiedAt } } : updated

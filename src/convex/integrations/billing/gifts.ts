@@ -312,6 +312,8 @@ export function createGifts(
         ...(args.plan === undefined ? { pack: args.pack } : { plan: args.plan, months: args.months }),
         productIds: [item.productId],
         giftProductId: item.giftProductId,
+        // An adapter's claim grants from the ledger: the pack's credits are kept as bought.
+        ...(commerceGifts && args.pack !== undefined ? { packCredits: commerceGifts.packCredits(args.pack) } : {}),
         message,
         ...(deliverAt === undefined ? {} : { deliverAt }),
       })
@@ -791,7 +793,12 @@ export function createGifts(
     if (commerceGifts) await commerceGifts.orderReversed(ctx, orderId)
   }
 
-  return { giftCheckout, commerceOrderPaid, commerceOrderReversed, claimGift, getReceivedGifts, handleGiftOrderPaid, handleGiftOrderRefunded, settleCheckout, passes, registerSweep, ...management }
+  /** An adapter provider's refund of an order that failed after it was accepted: a cancelled gift it was for is open again. */
+  const commerceRefundFailed = async (ctx: RunWriteCtx, orderId: string): Promise<void> => {
+    if (commerceGifts) await commerceGifts.refundFailed(ctx, orderId)
+  }
+
+  return { giftCheckout, commerceOrderPaid, commerceOrderReversed, commerceRefundFailed, claimGift, getReceivedGifts, handleGiftOrderPaid, handleGiftOrderRefunded, settleCheckout, passes, registerSweep, ...management }
 }
 
 export type BillingGifts = ReturnType<typeof createGifts>

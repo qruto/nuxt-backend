@@ -46,19 +46,65 @@ const STRIPE_STATUSES: Readonly<Record<string, NeutralSubscriptionStatus>> = {
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- the provider's JSON, read field by field */
 
+/**
+ * The plan change a subscription's schedule holds for later: the first
+ * phase after the one running now whose price is another. `undefined` when
+ * the schedule is named by id only (a webhook's), so nothing can be said.
+ */
+function scheduledChangeOf(subscription: any, price: string | null, now = Date.now()): NeutralSubscription['scheduledChange'] {
+  const schedule = subscription.schedule
+  if (schedule === null || schedule === undefined) return null
+  if (typeof schedule !== 'object') return undefined
+  const phases: any[] = Array.isArray(schedule.phases) ? schedule.phases : []
+  const next = phases.find(phase => (num(phase.start_date) ?? 0) * 1000 > now && idOf(phase.items?.[0]?.price) !== price)
+  const productId = idOf(next?.items?.[0]?.price)
+  return productId ? { productId, appliesAt: num(next.start_date)! * 1000 } : null
+}
+
+/** The phase of a subscription schedule running now: the one its `current_phase` starts, else its first. */
+function runningPhase(schedule: any): any {
+  const phases: any[] = Array.isArray(schedule.phases) ? schedule.phases : []
+  return phases.find(phase => phase.start_date === schedule.current_phase?.start_date) ?? phases[0]
+}
+
+/**
+ * A schedule's phases for a change at the period's end: the price running
+ * now until the period ends, then `next.price` for a period of its own
+ * interval. The subscription's metadata (its billing entity) and currency
+ * ride on both.
+ */
+function changePhases(subscription: any, schedule: any, next: { price: string, quantity: number | undefined, recurring: any }): unknown[] {
+  const item = subscription.items?.data?.[0]
+  const current = runningPhase(schedule)
+  const count = num(item?.quantity) ?? 1
+  const shared = { currency: str(current?.currency) ?? str(subscription.currency) ?? undefined, metadata: stringMetadata(subscription.metadata) }
+  const periodEnd = num(item?.current_period_end) ?? num(subscription.current_period_end) ?? schedule.current_phase?.end_date
+  return [
+    { items: [{ price: idOf(item?.price), quantity: count }], start_date: schedule.current_phase?.start_date ?? current?.start_date, end_date: periodEnd, ...shared },
+    { items: [{ price: next.price, quantity: next.quantity ?? count }], duration: { interval: next.recurring?.interval ?? 'month', interval_count: next.recurring?.interval_count ?? 1 }, proration_behavior: 'none', ...shared },
+  ]
+}
+
 /** A Stripe subscription in neutral words. The period end moved onto the items in `2025-03-31.basil`; both places are read. */
 export function stripeSubscription(subscription: any): NeutralSubscription {
   const item = subscription.items?.data?.[0]
   const metadata = stringMetadata(subscription.metadata)
+  const price = idOf(item?.price) ?? idOf(item?.plan)
+  const unitAmount = num(item?.price?.unit_amount)
+  const scheduledChange = scheduledChangeOf(subscription, price)
   return {
     id: String(subscription.id),
     customerId: idOf(subscription.customer),
     entityId: metadata[ENTITY_METADATA_KEY] ?? null,
-    productId: idOf(item?.price) ?? idOf(item?.plan),
+    productId: price,
     status: STRIPE_STATUSES[subscription.status] ?? 'incomplete',
     cancelAtPeriodEnd: Boolean(subscription.cancel_at_period_end) || num(subscription.cancel_at) !== null,
     currentPeriodStart: millis(item?.current_period_start ?? subscription.current_period_start, 'seconds'),
     currentPeriodEnd: millis(item?.current_period_end ?? subscription.current_period_end, 'seconds'),
+    // The price Stripe bills each renewal, in the currency it is set in (Adaptive Pricing converts it for the buyer at payment).
+    ...(unitAmount === null ? {} : { amount: unitAmount * (num(item?.quantity) ?? 1) }),
+    ...(str(subscription.currency) ? { currency: str(subscription.currency)!.toLowerCase() } : {}),
+    ...(scheduledChange === undefined ? {} : { scheduledChange }),
     metadata,
   }
 }
@@ -234,8 +280,43 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl }: 
     return { id: session.id, url: session.url }
   }
 
-  const getSubscription = async (subscriptionId: string) =>
-    stripeSubscription(await call('subscription read', { method: 'GET', path: `subscriptions/${encodeURIComponent(subscriptionId)}` }))
+  /** The subscription as Stripe holds it, its schedule read whole for the change it holds. */
+  const readSubscription = (subscriptionId: string) =>
+    call<any>('subscription read', { method: 'GET', path: `subscriptions/${encodeURIComponent(subscriptionId)}`, query: { 'expand[]': 'schedule' } })
+
+  const getSubscription = async (subscriptionId: string) => stripeSubscription(await readSubscription(subscriptionId))
+
+  /**
+   * Release the schedule a subscription runs on, if any, keeping the
+   * subscription as it is now: what Stripe asks before the subscription is
+   * changed directly (a cancellation, an immediate plan change), and how a
+   * change scheduled for the period's end is taken back.
+   */
+  const releaseSchedule = async (subscription: any): Promise<void> => {
+    const schedule = idOf(subscription.schedule)
+    if (schedule) await call('subscription schedule release', { method: 'POST', path: `subscription_schedules/${encodeURIComponent(schedule)}/release` })
+  }
+
+  /**
+   * Schedule a plan change for the end of the current period, as Stripe
+   * recommends for a downgrade: the subscription's schedule (made from it
+   * when it has none) keeps the current price until the period ends, then
+   * moves to the new one for a period of its own and lets go of the
+   * subscription. A change of interval, or from a free price to a paid one,
+   * is billed there, at the renewal. The subscription's metadata (its
+   * billing entity) and currency ride on both phases.
+   */
+  const scheduleChange = async (subscription: any, productId: string, quantity: number | undefined): Promise<void> => {
+    const price = await call<any>('price read', { method: 'GET', path: `prices/${encodeURIComponent(productId)}` })
+    const scheduleId = idOf(subscription.schedule)
+      ?? (await call<{ id: string }>('subscription schedule', { method: 'POST', path: 'subscription_schedules', body: stripeForm({ from_subscription: subscription.id }) })).id
+    const schedule = await call<any>('subscription schedule read', { method: 'GET', path: `subscription_schedules/${encodeURIComponent(scheduleId)}` })
+    await call('plan change', {
+      method: 'POST',
+      path: `subscription_schedules/${encodeURIComponent(scheduleId)}`,
+      body: stripeForm({ end_behavior: 'release', proration_behavior: 'none', phases: changePhases(subscription, schedule, { price: productId, quantity, recurring: price.recurring }) }),
+    })
+  }
 
   /** The PaymentIntent an order id names: itself, or the one that paid an invoice. */
   const paymentIntentOf = async (orderId: string): Promise<string> => {
@@ -286,36 +367,34 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl }: 
     },
     getSubscription,
     changePlan: async ({ subscriptionId, productId, proration, quantity }) => {
-      const current = await call<any>('subscription read', { method: 'GET', path: `subscriptions/${encodeURIComponent(subscriptionId)}` })
-      const item = current.items?.data?.[0]
-      if (proration === 'next_period') {
-        // Stripe bills a change of interval, or from a free price to a paid
-        // one, at once, whatever proration says.
-        const price = await call<any>('price read', { method: 'GET', path: `prices/${encodeURIComponent(productId)}` })
-        const [from, to] = [item?.price?.recurring, price.recurring]
-        if (from?.interval !== to?.interval || (from?.interval_count ?? 1) !== (to?.interval_count ?? 1)) {
-          throw new ProviderUnsupportedError('stripe', 'change the billing interval at the next renewal', 'change it with proration "immediately", or cancel at period end and check out the new plan.')
-        }
-        if (item?.price?.unit_amount === 0 && (num(price.unit_amount) ?? 1) > 0) {
-          throw new ProviderUnsupportedError('stripe', 'move a free subscription to a paid price at the next renewal', 'change it with proration "immediately": Stripe bills it at once either way.')
-        }
-      }
+      const current = await readSubscription(subscriptionId)
+      if (proration === 'next_period') return scheduleChange(current, productId, quantity)
+      // Changed directly, as one that runs on no schedule: a change scheduled before goes.
+      await releaseSchedule(current)
       await call('plan change', {
         method: 'POST',
         path: `subscriptions/${encodeURIComponent(subscriptionId)}`,
         body: stripeForm({
-          items: [{ id: item?.id, price: productId, quantity }],
-          proration_behavior: proration === 'immediately' ? 'always_invoice' : 'none',
+          items: [{ id: current.items?.data?.[0]?.id, price: productId, quantity }],
+          proration_behavior: 'always_invoice',
           cancel_at_period_end: false,
         }),
       })
     },
+    cancelScheduledChange: async (subscriptionId) => {
+      await releaseSchedule(await readSubscription(subscriptionId))
+    },
+    // Stripe refuses a cancellation set on a subscription its schedule manages: the schedule goes first, and the change it held with it.
     cancelSubscription: async (subscriptionId, options) => {
-      await (options?.immediately
-        ? call('cancellation', { method: 'DELETE', path: `subscriptions/${encodeURIComponent(subscriptionId)}` })
-        : call('cancellation', { method: 'POST', path: `subscriptions/${encodeURIComponent(subscriptionId)}`, body: stripeForm({ cancel_at_period_end: true }) }))
+      if (options?.immediately) {
+        await call('cancellation', { method: 'DELETE', path: `subscriptions/${encodeURIComponent(subscriptionId)}` })
+        return
+      }
+      await releaseSchedule(await readSubscription(subscriptionId))
+      await call('cancellation', { method: 'POST', path: `subscriptions/${encodeURIComponent(subscriptionId)}`, body: stripeForm({ cancel_at_period_end: true }) })
     },
     uncancelSubscription: async (subscriptionId) => {
+      await releaseSchedule(await readSubscription(subscriptionId))
       await call('uncancellation', { method: 'POST', path: `subscriptions/${encodeURIComponent(subscriptionId)}`, body: stripeForm({ cancel_at_period_end: false }) })
     },
     pauseSubscription: async () => {

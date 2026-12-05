@@ -253,6 +253,11 @@ export const FINDING_DOCS = {
     why: 'The sync finds a product by its key and keeps what it was made with: a grant or a feature added to the catalog since, or one another app\'s catalog on the same organization left off, reaches none of its subscribers until it is attached.',
     fix: 'Run `npx nuxt-backend billing sync`: it attaches a missing benefit to the plan\'s product, and the provider grants it to its current subscribers too. A product that grants other credits on the same meter is drift: swap them in the provider\'s dashboard.',
   },
+  'billing-catalog-drift': {
+    checks: 'Every plan and pack product that exists is priced as the catalog prices it, in each currency both name, and its credit grant gives the units the catalog says (a plan\'s grant for its cycle). A product not made yet is left to the sync.',
+    why: 'The sync makes a product once and never rewrites it, since an order references its price: a price or a grant changed since, in the catalog or in the provider\'s dashboard, means customers pay and receive what the provider has, while the pricing page shows the catalog\'s credits.',
+    fix: 'Change the price or the credit grant in the provider\'s dashboard (new orders and grants follow it), or put `billing.catalog.ts` back. `npx nuxt-backend billing sync --dry-run` lists the same drift.',
+  },
   'billing-gift-twins': {
     checks: 'Every pack has a private gift product with no benefits, at its pack\'s live prices in every currency. A pack or twin with no live fixed price warns too.',
     why: 'A gift buys the pack\'s twin; without one, gifts of that pack are refused, sold at the wrong price or in the wrong currency, or grant a benefit twice.',
@@ -532,6 +537,11 @@ export const FINDING_DOCS = {
     checks: 'On Stripe, Dodo or Creem, the catalog declares promotions (`discounts`) still running. Those are Polar\'s: a checkout that names one is refused there, and the pricing page offers none. No finding without one.',
     why: 'A promotion the app advertises would be refused at checkout.',
     fix: 'Create the codes in the provider\'s dashboard: a checkout takes one as `discountCode`.',
+  },
+  'billing-adapter-usage': {
+    checks: 'On Stripe, Dodo or Creem, a plan still sold prices usage past its credits (`usage`). Only Polar bills that. No finding without one.',
+    why: 'Nothing bills the overage there: a spend with `allowOverage` takes the balance below zero, and nobody pays for it.',
+    fix: 'Sell more credits as packs, and spend without `allowOverage`, so a spend past the balance is refused (`insufficient_credits`); or bill on Polar.',
   },
   'billing-catalog-production': {
     checks: 'Every price of a plan still sold (`pro`, `pro:year`), every pack and every meter of `billing.catalog.ts` has its production id in `billing.generated.ts`, which `billing sync --env production` writes. A retired plan is not asked for. A gap fails once production bills in the production environment and its billing is launched, and warns while it bills in the sandbox, on purpose or by default, or before billing launches there ([`billing-launch`](#billing-launch)). No finding without a catalog, or when the id map does not load.',

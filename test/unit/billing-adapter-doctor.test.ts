@@ -120,6 +120,14 @@ describe('billing-adapter-token and billing-adapter-promotions', () => {
     expect(promotions).toMatchObject({ status: 'warn' })
     expect(promotions!.message).toMatch(/\(launch\)/)
   })
+
+  it('names a plan still sold that prices usage past its credits, which nothing bills there', async () => {
+    const usage = [{ meter: 'credits', unitAmount: 5 }]
+    const metered: BillingCatalog = { ...CATALOG, plans: { ...CATALOG.plans, studio: { ...CATALOG.plans!.studio!, usage }, legacy: { ...CATALOG.plans!.legacy!, usage } } }
+    const found = (await adapterBillingFindings(root, metered, {}, 'dodo', 'sandbox')).find(entry => entry.id === 'billing-adapter-usage')
+    expect(found).toMatchObject({ status: 'warn', message: expect.stringMatching(/^studio prices usage past the credits .* on Dodo Payments a spend with `allowOverage` takes the balance below zero for free\.$/) })
+    expect((await adapterBillingFindings(root, CATALOG, {}, 'dodo', 'sandbox')).some(entry => entry.id === 'billing-adapter-usage')).toBe(false)
+  })
 })
 
 describe('the production launch on an adapter provider', () => {

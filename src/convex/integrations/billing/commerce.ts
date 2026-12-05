@@ -1,7 +1,7 @@
 import { type BillingCatalog, type CatalogInterval, type CatalogPlan, freePlanOf, isFreePlan, packPricesByCurrency, planCreditUnits, planPricesByCurrency, planProductKey, planQuotasKey, pricedIntervals, providerTrialOf, QUOTA_METADATA_PREFIX } from '../../catalog.js'
 import { backendError } from '../../errors.js'
 import { billingProviderName, createCommerceProvider, isAdapterProvider } from './providers/index.js'
-import type { BillingProviderName, CommerceProvider, ProviderEnvironment } from './providers/types.js'
+import type { BillingProviderName, CommerceProvider, NeutralSubscription, ProviderEnvironment } from './providers/types.js'
 import { ProviderHttpError, ProviderUnsupportedError } from './providers/types.js'
 import type { BillingCatalogIds, CreditMeterConfig } from './types/records.js'
 import type { BillingComponents, CommerceConfig } from './types/setup.js'
@@ -235,14 +235,37 @@ export function catalogProductOf(definition: BillingCatalog, ids: BillingCatalog
 }
 
 /**
+ * The provider's error codes that refuse a refund for good, whatever a
+ * retry does, and what to do instead: Dodo's (its error code list) and
+ * Stripe's. A refund is paid from the merchant's balance at the provider.
+ */
+const REFUND_REFUSALS: Readonly<Record<string, string>> = {
+  INSUFFICIENT_WALLET_FUNDS: 'Dodo pays a refund from your wallet balance, which is below it. Refund it once new payments have settled (Payouts → Balances), or email Dodo support with the payment id.',
+  balance_insufficient: 'Stripe pays a refund from your balance, which is below it. Refund it once new payments have settled, or add funds to the balance.',
+  REFUND_WINDOW_EXPIRED: 'the payment is past the provider\'s refund window (Dodo\'s is 30 days): settle it with the customer another way.',
+  EXISTING_REFUND_REQUEST_PROCESSING: 'an earlier refund of it is still processing: its outcome arrives on the webhook.',
+  PAYMENT_ALREADY_REFUNDED: 'it was refunded already.',
+  PAYMENT_HAS_BEEN_REFUNDED: 'it was refunded already.',
+  NOTHING_TO_REFUND: 'nothing of it is left to refund.',
+  charge_already_refunded: 'it was refunded already.',
+  charge_disputed: 'the customer disputed it: the dispute settles it.',
+}
+
+/**
  * What an adapter's refusal reads as at the package boundary, like a
  * Polar SDK error through `unwrapProvider`: `unavailable`, reason
  * `provider_unsupported` for a call the provider has no API for (its hint
- * kept, which names what to do instead), else `provider_refused`.
+ * kept, which names what to do instead), `refund_refused` for a refund the
+ * provider declines for good (its code and what to do in the message: a
+ * retry changes nothing), else `provider_refused`.
  */
 export function commerceFailure(error: unknown, operation: string): Error {
   if (error instanceof ProviderUnsupportedError) {
     return backendError('unavailable', { service: 'billing', reason: 'provider_unsupported' }, error.message)
+  }
+  const declined = error instanceof ProviderHttpError && error.code ? REFUND_REFUSALS[error.code] : undefined
+  if (declined && /refund/.test(operation)) {
+    return backendError('unavailable', { service: 'billing', reason: 'refund_refused' }, `[nuxt-backend] ${(error as ProviderHttpError).provider} declined the ${operation} (${(error as ProviderHttpError).code}): ${declined}`)
   }
   if (error instanceof ProviderHttpError || error instanceof TypeError) {
     return backendError('unavailable', { service: 'billing', reason: 'provider_refused' }, `[nuxt-backend] Billing is temporarily unavailable — the provider refused the ${operation}. Try again shortly.`)
@@ -360,28 +383,16 @@ interface LifecycleUpdate {
  * Make one lifecycle change at an adapter provider, as Polar's update arm
  * names it, and answer the subscription as the provider now has it, in the
  * shape a lifecycle caller reads (`endsAt`, `currentPeriodEnd` as dates).
- * An arm the adapters have no call for (a scheduled change's removal, a
- * discount, a pause that resumes on a date) is refused as Polar's. A plan
- * change for the next period answers the change it scheduled, which the
- * read back does not show, at the period's end (the synced row's, where the
- * read back has none).
+ * An arm the adapters have no call for (a discount, a pause that resumes
+ * on a date) is refused as Polar's. The answer carries the plan change the
+ * provider holds for the period's end, as its read back says (a Stripe
+ * schedule, Dodo's `scheduled_change`), or `null` once none is; a read back
+ * that can't say (Creem's) answers the change just scheduled, at the
+ * period's end (the synced row's, where the read back has none).
  */
 export async function applyCommerceUpdate(mode: CommerceMode, subscriptionId: string, update: LifecycleUpdate, operation: string, syncedPeriodEnd?: unknown) {
   const client = mode.client()
-  await commerceCall(operation, async () => {
-    if ('pendingUpdate' in update) throw polarOnly(mode.name, 'taking back a scheduled plan change')
-    if ('discountId' in update) throw polarOnly(mode.name, 'a discount on a subscription')
-    if (update.pauseAtPeriodEnd && update.resumesAt) throw polarOnly(mode.name, 'a pause that resumes on a date')
-    if (update.productId) {
-      await client.changePlan({ subscriptionId, productId: update.productId, proration: update.prorationBehavior === 'next_period' ? 'next_period' : 'immediately' })
-    }
-    else if (update.revoke) await client.cancelSubscription(subscriptionId, { immediately: true })
-    else if (update.cancelAtPeriodEnd === true) await client.cancelSubscription(subscriptionId)
-    else if (update.cancelAtPeriodEnd === false) await client.uncancelSubscription(subscriptionId)
-    else if (update.pauseAtPeriodEnd) await client.pauseSubscription(subscriptionId)
-    else if (update.resume) await client.resumeSubscription(subscriptionId)
-    else throw polarOnly(mode.name, operation)
-  })
+  await commerceCall(operation, () => callLifecycle(mode, subscriptionId, update, operation))
   const now = new Date()
   // Read back for the caller; the provider's webhook brings the same into the synced table.
   const read = await commerceCall(operation, () => client.getSubscription(subscriptionId))
@@ -389,7 +400,6 @@ export async function applyCommerceUpdate(mode: CommerceMode, subscriptionId: st
   // A read back without its period's end schedules the change at the end the synced row knows.
   const synced = typeof syncedPeriodEnd === 'string' || syncedPeriodEnd instanceof Date ? new Date(syncedPeriodEnd) : null
   const appliesAt = periodEnd ?? (synced && Number.isFinite(synced.getTime()) ? synced : null)
-  const scheduled = update.productId && update.prorationBehavior === 'next_period' && read.productId !== update.productId && appliesAt
   return {
     id: read.id,
     productId: read.productId,
@@ -399,6 +409,38 @@ export async function applyCommerceUpdate(mode: CommerceMode, subscriptionId: st
     endsAt: read.status === 'ended' ? now : read.cancelAtPeriodEnd ? periodEnd : null,
     createdAt: now,
     modifiedAt: now,
-    ...(scheduled ? { pendingUpdate: { productId: update.productId, appliesAt, modifiedAt: now } } : {}),
+    ...pendingAnswer(read, update, appliesAt, now),
   }
+}
+
+/** The adapter's call for one of Polar's update arms; an arm it has no call for is refused as Polar's. */
+async function callLifecycle(mode: CommerceMode, subscriptionId: string, update: LifecycleUpdate, operation: string): Promise<void> {
+  const client = mode.client()
+  const takeBack = 'pendingUpdate' in update
+  if (takeBack) await client.cancelScheduledChange(subscriptionId)
+  else if ('discountId' in update) throw polarOnly(mode.name, 'a discount on a subscription')
+  if (update.pauseAtPeriodEnd && update.resumesAt) throw polarOnly(mode.name, 'a pause that resumes on a date')
+  if (update.productId) {
+    await client.changePlan({ subscriptionId, productId: update.productId, proration: update.prorationBehavior === 'next_period' ? 'next_period' : 'immediately' })
+  }
+  else if (update.revoke) await client.cancelSubscription(subscriptionId, { immediately: true })
+  else if (update.cancelAtPeriodEnd === true) await client.cancelSubscription(subscriptionId)
+  else if (update.cancelAtPeriodEnd === false) await client.uncancelSubscription(subscriptionId)
+  else if (update.pauseAtPeriodEnd) await client.pauseSubscription(subscriptionId)
+  else if (update.resume) await client.resumeSubscription(subscriptionId)
+  else if (!takeBack) throw polarOnly(mode.name, operation)
+}
+
+/**
+ * The plan change a lifecycle answer carries: the one the provider holds,
+ * where its read back says (a Stripe schedule, Dodo's `scheduled_change`),
+ * else the one just asked for, at `appliesAt`. Said outright as `null`
+ * when the read back knows there is none, or one was just taken back: a
+ * change kept from before is gone. Nothing when neither can say.
+ */
+function pendingAnswer(read: NeutralSubscription, update: LifecycleUpdate, appliesAt: Date | null, now: Date): { pendingUpdate?: { productId: string, appliesAt: Date, modifiedAt: Date } | null } {
+  const asked = update.productId && update.prorationBehavior === 'next_period' && read.productId !== update.productId && appliesAt ? { productId: update.productId, appliesAt } : null
+  const held = read.scheduledChange === undefined ? asked : read.scheduledChange && { productId: read.scheduledChange.productId, appliesAt: new Date(read.scheduledChange.appliesAt) }
+  if (held) return { pendingUpdate: { ...held, modifiedAt: now } }
+  return read.scheduledChange === null || 'pendingUpdate' in update ? { pendingUpdate: null } : {}
 }

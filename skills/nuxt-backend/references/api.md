@@ -697,7 +697,7 @@ A refusal is a `ConvexError` with one of these codes; `getBackendError(error)` r
 | `quota_exceeded` | 402 | The billing entity's plan allows `limit` of the `quota`, `used` are held, and `amount` more do not fit; `plans` names the catalog plans on sale that allow enough, in pricing order. |
 | `invalid_input` | 400 | An argument the call refuses; `field` names it, and `reason` says why when the field alone does not (`otp_expired`, `passkey_cancelled`, `no_password`, `retired`, `has_account`). A job bigger than any budget of the queue is `over_budget` on `cost`, with its `need` and the owner's `units`; a step's model refusing the content is `content_blocked` on `prompt`. |
 | `not_ready` | 409 | There is nothing to act on yet, and retrying will not change that: `reason` says what has to happen first (`no_customer`, `not_synced`, `no_catalog`, `not_paid`, and `no_budget`: AI on a sandbox deployment whose `setupAi` sets no `spendLimit`). |
-| `unavailable` | 503 | A service can't serve the call; `service` and `reason` say which and why. Only `provider_refused` may pass on a retry; the others need the deployment fixed, but a kill switch's (`signups_paused`, `checkout_paused`, `ai_paused`, service `signups`, `checkout` or `ai`), which an administrator turns off, and billing's `not_launched` (a production deployment with no provider token or production catalog yet), which launching it ends. Nothing throws service `backend` with reason `unexpected`: it is how a composable's `error` reads a failure without a code (a crash, an app's own error), and says nothing about whether a service is down. |
+| `unavailable` | 503 | A service can't serve the call; `service` and `reason` say which and why. Only `provider_refused` may pass on a retry; the others need the deployment fixed, but a kill switch's (`signups_paused`, `checkout_paused`, `ai_paused`, service `signups`, `checkout` or `ai`), which an administrator turns off, billing's `not_launched` (a production deployment with no provider token or production catalog yet), which launching it ends, and its `refund_refused` (the provider declined a refund for good: the log says what to settle there, a wallet below it, say). Nothing throws service `backend` with reason `unexpected`: it is how a composable's `error` reads a failure without a code (a crash, an app's own error), and says nothing about whether a service is down. |
 
 ## Capabilities
 
@@ -771,6 +771,7 @@ The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx n
 | `billing-checkout-links` | billing | Provider checkout links |
 | `billing-currency` | billing | Billing currency |
 | `billing-plan-benefits` | billing | Plan benefits |
+| `billing-catalog-drift` | billing | Catalog drift |
 | `billing-gift-twins` | billing | Gift products |
 | `billing-pass-products` | billing | Plan pass products |
 | `billing-feature-benefits` | billing | Feature benefits |
@@ -780,6 +781,7 @@ The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx n
 | `billing-adapter-ids` | billing | Provider product ids |
 | `billing-adapter-token` | billing | Provider key |
 | `billing-adapter-promotions` | billing | Promotions on the provider |
+| `billing-adapter-usage` | billing | Usage billing on the provider |
 | `billing-catalog-production` | billing | Production catalog |
 | `billing-launch` | billing | Billing launch |
 | `email-transport` | email | Email transport |

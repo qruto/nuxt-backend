@@ -120,6 +120,8 @@ const ERROR_LABELS = {
   unavailable_checkout_paused: 'Purchases are paused for now. Try again later.',
   unavailable_not_launched: 'Plans open soon. Nothing can be bought yet.',
   unavailable_ai_paused: 'AI features are paused for now. Try again later.',
+  // The payment provider declines a refund for good (its balance is short, the payment is past its refund window): a retry changes nothing.
+  unavailable_refund_refused: 'The payment provider declined this refund, so nothing was refunded.',
   // A job that failed: a model kept failing, the job went silent, or the app's code threw.
   unavailable_stalled: 'This job stopped responding. Your credits were refunded.',
   unavailable_job_failed: 'This job failed. Your credits were refunded.',

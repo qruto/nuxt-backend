@@ -153,7 +153,7 @@ export function createCommerceEvents(
   { refreshEntitlements }: Pick<BillingEntitlements, 'refreshEntitlements'>,
   { recordTrial }: Pick<BillingCustomers, 'recordTrial'>,
   freePlan: Pick<BillingFreePlan, 'restartAfterRevoke'>,
-  gifts: Pick<BillingGifts, 'commerceOrderPaid' | 'commerceOrderReversed'>,
+  gifts: Pick<BillingGifts, 'commerceOrderPaid' | 'commerceOrderReversed' | 'commerceRefundFailed'>,
 ) {
   const { provider, providerLib, components, webhookLog, webhookSecret, recordEvent, entityDeleting, cache } = context
   const commerce = context.commerce!
@@ -204,7 +204,9 @@ export function createCommerceEvents(
     const prior: Partial<SubscriptionRow> = existing ?? {}
     const productId = subscription.productId ?? prior.productId ?? ''
     const product = productOf(productId)
-    const price = priceOf(product)
+    // What the provider bills each renewal, where it says (Dodo in the buyer's currency); else the catalog's price.
+    const charged = typeof subscription.amount === 'number' && subscription.currency ? { amount: subscription.amount, currency: subscription.currency } : null
+    const price = charged ?? priceOf(product)
     return {
       id: subscription.id,
       customerId: entityId,
@@ -222,17 +224,20 @@ export function createCommerceEvents(
   }
 
   /**
-   * Keep a plan change scheduled for the next period past a delivery of its
-   * subscription, which no adapter's delivery names: recorded again at the
-   * row's new time while it is still to come and the row still on the old
-   * product, dropped once the row moved to it.
+   * Record the plan change scheduled for the next period past a delivery of
+   * its subscription: the one the delivery names (Dodo's
+   * `scheduled_change`, none on a Stripe subscription with no schedule),
+   * else the one recorded before (a Stripe delivery names its schedule by
+   * id only; Creem's none). Recorded at the row's new time while it is still
+   * to come and the row still on the old product, dropped once the row
+   * moved to it.
    */
-  const keepScheduledChange = async (ctx: RunWriteCtx, entityId: string, row: SubscriptionRow): Promise<void> => {
+  const keepScheduledChange = async (ctx: RunWriteCtx, entityId: string, row: SubscriptionRow, delivered: NeutralSubscription['scheduledChange']): Promise<void> => {
     const [change] = await ctx.runQuery(cache.subscriptionChanges, { subscriptionIds: [row.id] })
-    const pending = change?.pendingChange
-    if (!pending) return
-    const kept = pending.appliesAt > Date.now() && pending.productId !== row.productId && !row.endedAt
-    await ctx.runMutation(cache.recordSubscriptionChange, { subscriptionId: row.id, userId: entityId, pendingChange: kept ? pending : null, resumesAt: change.resumesAt, modifiedAt: Date.parse(row.modifiedAt ?? '') || Date.now() })
+    const pending = delivered === undefined ? change?.pendingChange : delivered
+    if (!pending && !change?.pendingChange) return
+    const kept = pending && pending.appliesAt > Date.now() && pending.productId !== row.productId && !row.endedAt
+    await ctx.runMutation(cache.recordSubscriptionChange, { subscriptionId: row.id, userId: entityId, pendingChange: kept ? { productId: pending.productId, appliesAt: pending.appliesAt } : null, resumesAt: change?.resumesAt ?? null, modifiedAt: Date.parse(row.modifiedAt ?? '') || Date.now() })
   }
 
   const onSubscription = async (ctx: RunWriteCtx, subscription: NeutralSubscription): Promise<void> => {
@@ -255,7 +260,7 @@ export function createCommerceEvents(
       await ctx.runMutation(refs.lapseSubscriptionGrants, { userId: entityId, subscriptionId: row.id })
     }
     await ctx.runMutation(providerLib.updateSubscription, { subscription: row as unknown as Record<string, unknown> })
-    await keepScheduledChange(ctx, entityId, row)
+    await keepScheduledChange(ctx, entityId, row, subscription.scheduledChange)
     if (row.trialStart && !existing?.trialStart) await recordTrial(ctx, entityId)
     await refreshEntitlements(ctx, entityId)
     // The month's grant goes by its key, so this and the order's start grant it once.
@@ -400,7 +405,8 @@ export function createCommerceEvents(
 
   const onRefund = async (ctx: RunWriteCtx, event: Extract<NeutralBillingEvent, { type: 'order.refunded' }>): Promise<void> => {
     const { refund } = event
-    // A refund pending or failed moves nothing: its `succeeded` delivery does.
+    // A refund pending or failed moves no money or credits: its `succeeded` delivery does. A failed one opens again a gift its sender cancelled.
+    if (refund.status === 'failed' && refund.orderId) await gifts.commerceRefundFailed(ctx, refund.orderId)
     if (refund.status !== 'succeeded' || !refund.orderId) return
     if (!await movesNow(ctx, refund.orderId, { kind: 'refund', refundId: refund.id, ...(refund.amount === null ? {} : { amount: refund.amount }) })) return
     const counted = await ctx.runMutation(refs.refundOrder, { orderId: refund.orderId, refundId: refund.id, ...(refund.amount === null ? {} : { amount: refund.amount }) })

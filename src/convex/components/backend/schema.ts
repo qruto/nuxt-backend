@@ -310,6 +310,9 @@ export const vPendingSpend = v.object({
   releaseJobId: v.optional(v.string()),
 })
 
+/** A credit pack's grant as a gift keeps it from its purchase: the meter, the units, and whether they roll over. */
+export const vPackCredits = v.object({ meter: v.string(), units: v.number(), rollover: v.boolean() })
+
 /**
  * A gift purchase: one user pays for products (credit packs, plans) that a
  * recipient — identified by email — receives. Created at gift checkout, marked
@@ -340,6 +343,9 @@ const vGiftRow = v.object({
   // The pack's catalog key, and the private gift product the purchaser bought.
   pack: v.optional(v.string()),
   giftProductId: v.optional(v.string()),
+  // On an adapter provider, the pack's credits as the purchaser bought them:
+  // the claim grants these, whatever the catalog says by then.
+  packCredits: v.optional(vPackCredits),
   // What the purchase order charged, in the currency's smallest unit.
   amount: v.optional(v.number()),
   currency: v.optional(v.string()),
@@ -362,6 +368,9 @@ const vGiftRow = v.object({
   notifiedAt: v.optional(v.number()),
   claimedAt: v.optional(v.number()),
   refundedAt: v.optional(v.number()),
+  // When the provider failed the refund of a cancellation it had accepted:
+  // the gift was the recipient's again from then (adapter providers).
+  refundFailedAt: v.optional(v.number()),
   // A plan pass (the gift is a plan for `months` months, not a pack): the
   // plan's catalog key and the length the purchaser paid for.
   plan: v.optional(v.string()),

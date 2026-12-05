@@ -56,8 +56,10 @@ commerceSuite({
     const held = id ? state.subscriptions[id] : undefined
     if (!held) return undefined
     if (call.method === 'PATCH') Object.assign(held, call.body)
-    // A change for the next billing date waits for it.
-    if (action === 'change-plan' && call.body.effective_at !== 'next_billing_date') held.product_id = call.body.product_id
+    // A change for the next billing date waits for it, as `scheduled_change`; one made now replaces it.
+    if (action === 'change-plan' && call.body.effective_at === 'next_billing_date') held.scheduled_change = { product_id: call.body.product_id, effective_at: held.next_billing_date }
+    else if (action === 'change-plan') Object.assign(held, { product_id: call.body.product_id, scheduled_change: null })
+    if (action === 'change-plan/scheduled' && call.method === 'DELETE') held.scheduled_change = null
     return json(held)
   }),
   delivery: async ({ type, object }: FakeEvent, id: string) => {

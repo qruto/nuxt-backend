@@ -330,9 +330,14 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       expect(changed?.pendingChange).toMatchObject({ productId: fixture.ids.pro })
       expect((await deliver(events.updated(subscription))).status).toBe(200)
       expect((await current(ada))?.pendingChange).toMatchObject({ productId: fixture.ids.pro })
-      // A later lifecycle call reads back no schedule, and keeps the one recorded.
+      // A later lifecycle call reads back the change the provider holds, and keeps it.
       await ada.action(fn<'action'>('billing:pauseSubscription'), {})
       expect((await current(ada))?.pendingChange).toMatchObject({ productId: fixture.ids.pro })
+      // Taken back at the provider, and gone from the plan as the next delivery says too.
+      await ada.action(fn<'action'>('billing:cancelPendingChange'), {})
+      expect((await current(ada))?.pendingChange).toBeNull()
+      expect((await deliver(events.updated(subscription))).status).toBe(200)
+      expect((await current(ada))?.pendingChange).toBeNull()
     })
 
     test('records a plan change\'s charge for the new price, though it lands before the change\'s own delivery', async () => {

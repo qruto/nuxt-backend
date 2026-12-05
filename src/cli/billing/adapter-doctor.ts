@@ -73,8 +73,8 @@ function tokenProblem(name: AdapterName, token: string, environment: 'sandbox' |
  * Creem: Polar's organization checks do not apply, and what decides a sale
  * is the catalog with `billing.products.ts`. Each paid plan price and pack
  * has an id in the environment billed, shaped as the provider's; the token
- * is the environment's; the catalog's promotions, which are Polar's, are
- * named as not sold there. Under --prod neither local check runs: the
+ * is the environment's; the catalog's promotions and a plan's usage
+ * prices, which are Polar's, are named as not sold there. Under --prod neither local check runs: the
  * production checks read production's ids, and production's key is not
  * read at all.
  *
@@ -93,6 +93,15 @@ export async function adapterBillingFindings(rootDir: string, catalog: BillingCa
       'warn',
       `The catalog's promotions (${promotions.join(', ')}) are Polar's: on ${label} a checkout that names one is refused, and the pricing page offers none.`,
       `Create the codes in ${label}'s dashboard instead: a checkout takes one as \`discountCode\`.`,
+    ))
+  }
+  const metered = Object.entries(catalog.plans ?? {}).filter(([, plan]) => !plan.retired && (plan.usage ?? []).length > 0).map(([key]) => key)
+  if (metered.length > 0) {
+    findings.push(finding(
+      'billing-adapter-usage',
+      'warn',
+      `${metered.join(', ')} ${metered.length === 1 ? 'prices' : 'price'} usage past the credits (\`usage\`), which only Polar bills: on ${label} a spend with \`allowOverage\` takes the balance below zero for free.`,
+      'Sell more credits as packs, and spend without `allowOverage`, so a spend past the balance is refused (`insufficient_credits`); or bill on Polar.',
     ))
   }
   return findings

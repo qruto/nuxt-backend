@@ -801,6 +801,7 @@
   "errors.unavailable_checkout_paused": [],
   "errors.unavailable_not_launched": [],
   "errors.unavailable_ai_paused": [],
+  "errors.unavailable_refund_refused": [],
   "errors.unavailable_stalled": [],
   "errors.unavailable_job_failed": [],
   "errors.unavailable_unexpected": [],

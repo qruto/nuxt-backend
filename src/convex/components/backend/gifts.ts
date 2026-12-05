@@ -1,8 +1,8 @@
 import type { FunctionHandle } from 'convex/server'
 import { v } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel.js'
-import { internalMutation, mutation, query, type QueryCtx } from './_generated/server.js'
-import { vGift } from './schema.js'
+import { internalMutation, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
+import { vGift, vPackCredits } from './schema.js'
 import { keepWake } from './wake.js'
 
 /**
@@ -45,6 +45,7 @@ function toWire(row: Doc<'billingGifts'>) {
     purchaserEntityId: row.purchaserEntityId,
     pack: row.pack,
     giftProductId: row.giftProductId,
+    packCredits: row.packCredits,
     amount: row.amount,
     currency: row.currency,
     discountId: row.discountId,
@@ -58,6 +59,7 @@ function toWire(row: Doc<'billingGifts'>) {
     notifiedAt: row.notifiedAt,
     claimedAt: row.claimedAt,
     refundedAt: row.refundedAt,
+    refundFailedAt: row.refundFailedAt,
     plan: row.plan,
     months: row.months,
     deliverAt: row.deliverAt,
@@ -119,6 +121,7 @@ export const create = mutation({
     deliverAt: v.optional(v.number()),
     productIds: v.array(v.string()),
     giftProductId: v.optional(v.string()),
+    packCredits: v.optional(vPackCredits),
     message: v.optional(v.string()),
   },
   returns: v.string(),
@@ -261,6 +264,30 @@ export const markRefunded = mutation({
     return true
   },
 })
+
+/**
+ * Open again a gift its purchaser cancelled, once an adapter provider
+ * reports that the refund it had accepted failed: the purchase stands, so
+ * the gift is the recipient's again, and the purchaser may cancel anew.
+ * Only a gift its purchaser's cancellation ended (`cancelingUntil` set),
+ * whose order the ledger still holds paid, no refund of it counted.
+ * Returns whether this call opened it.
+ */
+export const reopenRefunded = mutation({
+  args: { giftId: v.id('billingGifts') },
+  returns: v.boolean(),
+  handler: (ctx, { giftId }) => reopenCancelled(ctx, giftId),
+})
+
+async function reopenCancelled(ctx: MutationCtx, giftId: Id<'billingGifts'>): Promise<boolean> {
+  const gift = await ctx.db.get('billingGifts', giftId)
+  const orderId = gift?.status === 'refunded' && gift.cancelingUntil !== undefined ? gift.billingOrderId : undefined
+  if (orderId === undefined) return false
+  const order = await ctx.db.query('billingCommerceOrders').withIndex('orderId', q => q.eq('orderId', orderId)).first()
+  if (order?.status !== 'paid') return false
+  await ctx.db.patch('billingGifts', giftId, { status: 'paid', refundedAt: undefined, cancelingUntil: undefined, refundFailedAt: Date.now() })
+  return true
+}
 
 /**
  * Gifts addressed to an email (lowercased) that are its recipient's to see:

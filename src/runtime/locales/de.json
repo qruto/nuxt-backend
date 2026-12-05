@@ -2729,6 +2729,7 @@
       "unavailable_checkout_paused": "Käufe sind vorerst pausiert. Versuchen Sie es später erneut.",
       "unavailable_not_launched": "Die Tarife starten in Kürze. Noch kann nichts gekauft werden.",
       "unavailable_ai_paused": "KI-Funktionen sind vorerst pausiert. Versuchen Sie es später erneut.",
+      "unavailable_refund_refused": "Der Zahlungsanbieter hat diese Rückerstattung abgelehnt, daher wurde nichts erstattet.",
       "unavailable_stalled": "Dieser Job reagiert nicht mehr. Ihre Credits wurden erstattet.",
       "unavailable_job_failed": "Dieser Job ist fehlgeschlagen. Ihre Credits wurden erstattet.",
       "unavailable_unexpected": "Etwas ist schiefgelaufen.",

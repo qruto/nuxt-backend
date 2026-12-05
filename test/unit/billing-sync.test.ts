@@ -768,15 +768,15 @@ describe('readBillingOrganizationState', () => {
     vi.mocked(organizationsListOrganizations).mockResolvedValue(page([organizationPayload]) as never)
     vi.mocked(membersListMembers).mockResolvedValue(emptyPage as never)
     vi.mocked(productsList).mockResolvedValue(page([
-      { id: 'p1', visibility: 'public', benefits: [{ id: 'b' }], prices: [{ amountType: 'fixed', priceAmount: 2000, priceCurrency: 'usd' }, { amountType: 'fixed', priceAmount: 1, isArchived: true }], metadata: { managedBy: 'nuxt-backend', key: 'credits500' } },
+      { id: 'p1', visibility: 'public', benefits: [{ id: 'b', type: 'meter_credit', properties: { units: 500 }, metadata: { managedBy: 'nuxt-backend', key: 'credits500-credits' } }], prices: [{ amountType: 'fixed', priceAmount: 2000, priceCurrency: 'usd' }, { amountType: 'fixed', priceAmount: 1, isArchived: true }], metadata: { managedBy: 'nuxt-backend', key: 'credits500' } },
       { id: 'p2', visibility: 'private', benefits: [], prices: [{ amountType: 'fixed', priceAmount: 2000, priceCurrency: 'usd' }, { amountType: 'fixed', priceAmount: 1800, priceCurrency: 'eur' }], metadata: { managedBy: 'nuxt-backend', key: 'credits500-gift' } },
     ]) as never)
 
     const state = await readBillingOrganizationState({ accessToken: 'tok', environment: 'sandbox' }, fakeClient)
 
-    // Every live fixed price, by its currency; an archived one never.
+    // Every live fixed price, by its currency; an archived one never. The managed credit grant's units, for the drift check.
     expect(state?.productByKey).toEqual({
-      'credits500': { visibility: 'public', prices: { usd: 2000 }, benefits: 1, benefitKeys: [] },
+      'credits500': { visibility: 'public', prices: { usd: 2000 }, benefits: 1, benefitKeys: ['credits500-credits'], creditUnits: 500 },
       'credits500-gift': { visibility: 'private', prices: { usd: 2000, eur: 1800 }, benefits: 0, benefitKeys: [] },
     })
   })
@@ -865,9 +865,24 @@ describe('collectBillingFindings', () => {
       'billing-checkout-links',
       'billing-currency',
       'billing-plan-benefits',
+      'billing-catalog-drift',
       'billing-gift-twins',
       'billing-feature-benefits',
     ])
+  })
+
+  it('warns about a product priced or granting otherwise than the catalog says, in a currency both name', () => {
+    const drift = (productByKey: BillingOrganizationState['productByKey']) => collectBillingFindings(catalog, { ...healthyState, productByKey: { ...healthyState.productByKey, ...productByKey } }, { tokenPresent: true })
+      .find(entry => entry.id === 'billing-catalog-drift')
+    expect(drift({})).toMatchObject({ status: 'pass' })
+    expect(drift({
+      pro: { visibility: 'public', prices: { usd: 2900 }, benefits: 2, benefitKeys: ['pro-credits', 'priority_support'], creditUnits: 100 },
+      credits500: { visibility: 'public', prices: { usd: 4000, eur: 1800 }, benefits: 1, creditUnits: 500 },
+    })).toMatchObject({ status: 'warn', message: expect.stringMatching(/^pro grants 100 credits, the catalog 500; credits500 is priced 4000 usd, the catalog 2000 usd \(/) })
+    // A product not made yet, or one whose grant can't be read, is no drift.
+    expect(drift({ pro: { visibility: 'public', prices: { usd: 2900 }, benefits: 0 } })).toMatchObject({ status: 'pass' })
+    const { pro: _pro, ...withoutPro } = healthyState.productByKey
+    expect(collectBillingFindings(catalog, { ...healthyState, productByKey: withoutPro }, { tokenPresent: true }).find(entry => entry.id === 'billing-catalog-drift')).toMatchObject({ status: 'pass' })
   })
 
   it('warns about a plan product that lacks its credits or a feature, by the key each cycle grants under', () => {
