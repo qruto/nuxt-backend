@@ -302,9 +302,13 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl }: 
     return { id: session.id, url: session.url }
   }
 
-  /** The subscription as Stripe holds it, its schedule read whole for the change it holds. */
+  /**
+   * The subscription as Stripe holds it, its schedule read whole for the
+   * change it holds, and its price with the `currency_options` Stripe returns
+   * only when asked, for the amount it bills in another currency.
+   */
   const readSubscription = (subscriptionId: string) =>
-    call<any>('subscription read', { method: 'GET', path: `subscriptions/${encodeURIComponent(subscriptionId)}`, query: { 'expand[]': 'schedule' } })
+    call<any>('subscription read', { method: 'GET', path: `subscriptions/${encodeURIComponent(subscriptionId)}`, query: { 'expand[0]': 'schedule', 'expand[1]': 'items.data.price.currency_options' } })
 
   const getSubscription = async (subscriptionId: string) => stripeSubscription(await readSubscription(subscriptionId))
 
@@ -376,6 +380,23 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl }: 
     return event.type === 'order.refunded'
       ? { ...event, refund: { ...event.refund, ...order } }
       : { ...event, ...order }
+  }
+
+  /**
+   * A subscription delivery billed in a currency its price holds among its
+   * `currency_options`, which a webhook leaves out: the price is read with
+   * them for the amount billed. A read that fails says nothing, and the row
+   * takes the catalog's price, in the catalog's currency.
+   */
+  const withBilledAmount = async (event: NeutralBillingEvent, object: any): Promise<NeutralBillingEvent> => {
+    const item = object.items?.data?.[0]
+    const currency = str(object.currency)?.toLowerCase()
+    const priceId = idOf(item?.price)
+    if (event.type !== 'subscription.updated' || event.subscription.amount !== undefined || !priceId || !currency) return event
+    if (str(item.price?.currency)?.toLowerCase() === currency || item.price?.currency_options) return event
+    const price = await call<any>('price read', { method: 'GET', path: `prices/${encodeURIComponent(priceId)}`, query: { 'expand[]': 'currency_options' } }).catch(() => null)
+    const unitAmount = billedUnitAmount(price, currency)
+    return unitAmount === null ? event : { ...event, subscription: { ...event.subscription, amount: unitAmount * (num(item.quantity) ?? 1) } }
   }
 
   /**
@@ -498,7 +519,8 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl }: 
       if (!await verifyStripeSignature(body, headers.get('stripe-signature'), secrets, now)) return null
       const event = JSON.parse(body)
       const scheduled = await scheduleEvent(event)
-      return { id: String(event.id), event: scheduled ?? await withOrderIds(await withSchedule(readStripeEvent(event), event.data?.object ?? {})) }
+      const object = event.data?.object ?? {}
+      return { id: String(event.id), event: scheduled ?? await withOrderIds(await withBilledAmount(await withSchedule(readStripeEvent(event), object), object)) }
     },
     verifyCheckoutRedirect: async () => {
       throw new ProviderUnsupportedError('stripe', 'verify the success redirect', 'read the session with {CHECKOUT_SESSION_ID} in the success URL, or wait for order.paid.')

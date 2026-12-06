@@ -225,7 +225,7 @@ describe('stripe managed payments', () => {
       'GET /v1/subscription_schedules/sub_sched_1',
       'POST /v1/subscription_schedules/sub_sched_1',
     ])
-    expect(sent[0]!.url.searchParams.get('expand[]')).toBe('schedule')
+    expect([sent[0]!.url.searchParams.get('expand[0]'), sent[0]!.url.searchParams.get('expand[1]')]).toEqual(['schedule', 'items.data.price.currency_options'])
     expect(new URLSearchParams(sent[2]!.body).get('from_subscription')).toBe('sub_1')
     const phases = new URLSearchParams(sent[4]!.body)
     // The price running now until the period ends, then the new one for a period of its own, and the schedule lets go.
@@ -259,6 +259,27 @@ describe('stripe managed payments', () => {
     expect(subscription('eur', { currency: 'usd', unit_amount: 1200, currency_options: { eur: { unit_amount: 1100 } } })).toMatchObject({ amount: 2200, currency: 'eur' })
     // No option for it says nothing, rather than a dollar amount labelled in euros.
     expect(subscription('eur', { currency: 'usd', unit_amount: 1200 })).not.toHaveProperty('amount')
+  })
+
+  it('reads a delivered subscription\'s price for the currency options a webhook leaves out, only when it bills in another currency', async () => {
+    const at = Math.floor(NOW / 1000)
+    const secret = signingSecret()
+    const { impl, sent } = fakeFetch(r => r.url.pathname.endsWith('/prices/price_monthly') && r.url.searchParams.get('expand[]') === 'currency_options'
+      ? { id: 'price_monthly', currency: 'usd', unit_amount: 1200, currency_options: { eur: { unit_amount: 1100 } } }
+      : { error: { code: 'resource_missing' } })
+    const stripe = createStripeProvider({ apiKey: 'sk_test_1', environment: 'sandbox', fetch: impl })
+    const deliver = async (currency: string, price: Record<string, unknown>) => {
+      const body = JSON.stringify({ id: 'evt_1', type: 'customer.subscription.updated', data: { object: { id: 'sub_1', status: 'active', currency, items: { data: [{ quantity: 2, price: { currency: 'usd', unit_amount: 1200, ...price } }] } } } })
+      const delivery = await stripe.verifyWebhook(body, new Headers({ 'stripe-signature': `t=${at},v1=${await hmacSha256Hex(secret, `${at}.${body}`)}` }), [secret], NOW)
+      return delivery?.event.type === 'subscription.updated' ? delivery.event.subscription : null
+    }
+    expect(await deliver('eur', { id: 'price_monthly' })).toMatchObject({ amount: 2200, currency: 'eur' })
+    expect(sent).toHaveLength(1)
+    // Billed in the price's own currency: nothing to read.
+    expect(await deliver('usd', { id: 'price_monthly' })).toMatchObject({ amount: 2400, currency: 'usd' })
+    expect(sent).toHaveLength(1)
+    // A price that can't be read says nothing, and the row takes the catalog's price.
+    expect(await deliver('eur', { id: 'price_gone' })).not.toHaveProperty('amount')
   })
 
   it('dates a subscription delivery by its event, to order it against live reads', () => {

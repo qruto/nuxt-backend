@@ -18,12 +18,17 @@ export interface ProviderRequest {
 /** A JSON client bound to one provider's base URL and credentials. */
 export type ProviderCall = <T = unknown>(operation: string, request: ProviderRequest) => Promise<T>
 
-/** The provider's own error code, when its error body carries one, for the log; never its message. */
+/**
+ * The provider's own error code, when its error body carries one, for the
+ * log; never its message. Stripe names some refusals in `message_code`
+ * instead of `code` (`charge_already_failed_refund`), beside a `type` too
+ * broad to act on.
+ */
 function errorCodeOf(body: unknown): string | undefined {
   if (typeof body !== 'object' || body === null) return undefined
   const record = body as Record<string, unknown>
   const nested = typeof record.error === 'object' && record.error !== null ? record.error as Record<string, unknown> : record
-  const code = nested.code ?? nested.type ?? record.code
+  const code = nested.code ?? nested.message_code ?? nested.type ?? record.code
   return typeof code === 'string' && code.length <= 80 ? code : undefined
 }
 

@@ -66,7 +66,7 @@ const internalFn = (path: string) => makeFunctionReference<'action'>(path) as un
 interface FakeStripe {
   calls: Array<{ method: string, path: string, body: URLSearchParams, key: string | null }>
   subscriptions: Record<string, Record<string, unknown>>
-  /** Subscription schedules by id, as `expand[]=schedule` reads them. */
+  /** Subscription schedules by id, as `expand[0]=schedule` reads them. */
   schedules: Record<string, Record<string, unknown>>
   /** How the next refunds go: a code Stripe declines them with, or the status it answers. */
   refunds: { declined?: string, status?: string }
@@ -89,7 +89,11 @@ function fakeStripe(): FakeStripe {
     state.calls.push({ method, path, body, key: new Headers(init.headers).get('idempotency-key') })
     await state.during?.(method, path)
     const json = (value: unknown) => new Response(JSON.stringify(value), { status: 200, headers: { 'content-type': 'application/json' } })
-    if (path === 'refunds' && state.refunds.declined) return new Response(JSON.stringify({ error: { code: state.refunds.declined } }), { status: 400 })
+    if (path === 'refunds' && state.refunds.declined) {
+      // Stripe names most refusals in `code`, a refund after a failed one in `message_code`, as its API answers them.
+      const named = state.refunds.declined === 'charge_already_failed_refund' ? { message_code: state.refunds.declined } : { code: state.refunds.declined }
+      return new Response(JSON.stringify({ error: { type: 'invalid_request_error', ...named } }), { status: 400 })
+    }
     if (path === 'refunds' && state.refunds.status) return json({ id: 're_test_1', payment_intent: body.get('payment_intent'), amount: 500, currency: 'usd', status: state.refunds.status })
     if (path === 'checkout/sessions') return json({ id: 'cs_test_1', url: 'https://checkout.stripe.com/c/pay/cs_test_1' })
     if (path === 'billing_portal/sessions') return json({ url: 'https://billing.stripe.com/p/session/test_1' })
@@ -127,7 +131,7 @@ function fakeStripe(): FakeStripe {
       if (method === 'POST' && body.has('items[0][price]')) held.items = { data: [{ id: 'si_1', price: { id: body.get('items[0][price]') }, current_period_start: Math.floor(Date.now() / 1000), current_period_end: Math.floor(Date.now() / 1000) + 365 * 24 * 3600 }] }
       if (method === 'DELETE') held.status = 'canceled'
       // Read with its schedule expanded, as the adapter asks.
-      const expanded = typeof held.schedule === 'string' && url.searchParams.get('expand[]') === 'schedule' ? { ...held, schedule: state.schedules[held.schedule] } : held
+      const expanded = typeof held.schedule === 'string' && url.searchParams.get('expand[0]') === 'schedule' ? { ...held, schedule: state.schedules[held.schedule] } : held
       return json(expanded)
     }
     return new Response(JSON.stringify({ error: { code: 'resource_missing' } }), { status: 404 })
