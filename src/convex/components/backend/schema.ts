@@ -538,11 +538,15 @@ export const billingTables = {
   // until the order's own delivery records it: the order then lands
   // refunded or disputed, and its credits go back with it. One row per
   // refund id (a dispute's is `dispute`), so a redelivery is held once.
+  // A refund that failed before its order landed stays as `failed`: the
+  // order lands without it, and a late delivery of its success is held
+  // no more.
   billingCommerceReversals: defineTable({
     orderId: v.string(),
     kind: v.union(v.literal('refund'), v.literal('dispute')),
     refundId: v.string(),
     amount: v.optional(v.number()),
+    failed: v.optional(v.boolean()),
     at: v.number(),
   })
     .index('orderId', ['orderId']),

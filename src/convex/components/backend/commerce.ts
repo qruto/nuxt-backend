@@ -78,7 +78,9 @@ function refunded(row: Pick<Doc<'billingCommerceOrders'>, 'amount' | 'refundedAm
  * Record a paid order once: `false` for one recorded before (a
  * redelivery). The refunds and the dispute held for it, which arrived
  * first, apply as it lands, in the order they came: a dispute keeps the
- * order disputed whatever is refunded with it, so its credits go back.
+ * order disputed whatever is refunded with it, so its credits go back. A
+ * held refund that failed is only noted, so neither it nor a later
+ * delivery of it counts.
  */
 export const recordOrder = mutation({
   args: commerceOrderFields,
@@ -89,6 +91,7 @@ export const recordOrder = mutation({
     let row: Omit<Doc<'billingCommerceOrders'>, '_id' | '_creationTime'> = { ...order, status: 'paid', refundedAmount: 0, refundIds: [], createdAt: Date.now() }
     for await (const reversal of ctx.db.query('billingCommerceReversals').withIndex('orderId', q => q.eq('orderId', order.orderId))) {
       if (reversal.kind === 'dispute') row = { ...row, status: 'disputed' }
+      else if (reversal.failed) row = { ...row, refundIds: [...new Set([...row.refundIds, reversal.refundId])], failedRefundIds: [...row.failedRefundIds ?? [], reversal.refundId] }
       else if (!row.refundIds.includes(reversal.refundId)) {
         const next = refunded(row, reversal.amount)
         row = { ...row, refundedAmount: next.refundedAmount, status: row.status === 'disputed' ? 'disputed' : next.status, refundIds: [...row.refundIds, reversal.refundId] }
@@ -162,18 +165,19 @@ export const refundOrder = mutation({
  * bank returned after it succeeded (Stripe's `refund.failed`). The money
  * never reached the customer, so one counted comes off its order, and the
  * grants a whole refund took back open again with what they lost; one not
- * counted yet never is, should its earlier delivery land late, nor one
- * held for an order not recorded yet. One that doesn't say its amount
- * beside other refunds of the order moves nothing. A disputed order stays
- * disputed, its credits gone. `null` for an order the app never recorded,
- * or a refund marked failed before.
+ * counted yet never is, should its earlier delivery land late. For an
+ * order not recorded yet, the refund is held as failed (see
+ * {@link recordOrder}). One that doesn't say its amount beside other
+ * refunds of the order moves nothing. A disputed order stays disputed, its
+ * credits gone. `null` for an order not recorded yet, or a refund marked
+ * failed before.
  */
 export const failRefund = mutation({
   args: vRefund,
   returns: v.union(v.object({ order: vOrder, undone: v.boolean(), restored: v.number() }), v.null()),
   handler: async (ctx, { orderId, refundId, amount }) => {
     const row = await orderRow(ctx, orderId)
-    if (!row) return await dropHeldRefund(ctx, orderId, refundId)
+    if (!row) return await failHeldRefund(ctx, orderId, refundId)
     if (row.failedRefundIds?.includes(refundId)) return null
     const failedRefundIds = [...row.failedRefundIds ?? [], refundId]
     const known = amount !== undefined && Number.isFinite(amount)
@@ -191,11 +195,19 @@ export const failRefund = mutation({
   },
 })
 
-/** A refund held for an order not recorded yet, dropped as it failed: the order lands without it. */
-async function dropHeldRefund(ctx: MutationCtx, orderId: string, refundId: string): Promise<null> {
+/**
+ * A refund of an order not recorded yet, held as failed, whether its
+ * success came first or not: the order lands without it, and its success
+ * delivered later finds it held and counts nothing.
+ */
+async function failHeldRefund(ctx: MutationCtx, orderId: string, refundId: string): Promise<null> {
   for await (const held of ctx.db.query('billingCommerceReversals').withIndex('orderId', q => q.eq('orderId', orderId))) {
-    if (held.kind === 'refund' && held.refundId === refundId) await ctx.db.delete('billingCommerceReversals', held._id)
+    if (held.kind === 'refund' && held.refundId === refundId) {
+      await ctx.db.patch('billingCommerceReversals', held._id, { failed: true })
+      return null
+    }
   }
+  await ctx.db.insert('billingCommerceReversals', { orderId, kind: 'refund', refundId, failed: true, at: Date.now() })
   return null
 }
 

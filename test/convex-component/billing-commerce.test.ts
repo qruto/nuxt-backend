@@ -923,6 +923,15 @@ describe('the credit grant ledger of adapter mode', () => {
     expect(await t.mutation(ledger.failRefund, { orderId: 'of1', refundId: 'rf1', amount: 1000 })).toBeNull()
     await t.mutation(ledger.recordOrder, order)
     expect(await t.query(ledger.getOrder, { orderId: 'of1' })).toMatchObject({ status: 'paid', refundedAmount: 0 })
+    // Its failure first, then its success, then the order: the success is held no more, and the order keeps its credits.
+    expect(await t.mutation(ledger.failRefund, { orderId: 'of0', refundId: 'rf0', amount: 1000 })).toBeNull()
+    expect(await t.mutation(ledger.holdReversal, { orderId: 'of0', kind: 'refund', refundId: 'rf0', amount: 1000 })).toBe(true)
+    await t.mutation(ledger.recordOrder, { ...order, orderId: 'of0' })
+    expect(await t.query(ledger.getOrder, { orderId: 'of0' })).toMatchObject({ status: 'paid', refundedAmount: 0 })
+    await t.mutation(ledger.grantCredits, { userId: 'w20', meterId: 'credits', amount: 50, externalId: 'of0:pack', source: 'pack', rollover: true, orderId: 'of0' })
+    expect(await t.mutation(ledger.refundOrder, { orderId: 'of0', refundId: 'rf0', amount: 1000 })).toMatchObject({ counted: false })
+    expect(await t.mutation(ledger.revokeOrderGrants, { userId: 'w20', orderId: 'of0' })).toBe(0)
+    expect(await balance('w20')).toBe(50)
     // Two refunds counted, then one fails without saying its amount: nothing moves, as how much can't be told.
     await t.mutation(ledger.recordOrder, { ...order, orderId: 'of2' })
     await t.mutation(ledger.refundOrder, { orderId: 'of2', refundId: 'ra', amount: 400 })
@@ -935,7 +944,7 @@ describe('the credit grant ledger of adapter mode', () => {
     await t.mutation(ledger.refundOrder, { orderId: 'of3', refundId: 'rc', amount: 1000 })
     await t.mutation(ledger.failRefund, { orderId: 'of3', refundId: 'rc', amount: 1000 })
     expect(await t.mutation(ledger.revokeOrderGrants, { userId: 'w20', orderId: 'of3' })).toBe(0)
-    expect(await balance('w20')).toBe(100)
+    expect(await balance('w20')).toBe(150)
   })
 
   test('keeps closed a plan grant a later one replaced while its refund was out, and opens a pack\'s again', async () => {
