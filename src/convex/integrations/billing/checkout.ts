@@ -57,16 +57,32 @@ const CHECKOUT_ID_PLACEHOLDER = '{CHECKOUT_ID}'
  * `URLSearchParams`, which would escape the braces the provider looks for.
  * The parameter is the package's own, so an app's own `checkout_id`
  * (the name the provider suggests) stays as the app wrote it, placeholder
- * and all: the provider fills in every placeholder. A URL that already
- * carries the package's parameter keeps it.
+ * and all: the provider fills in every placeholder. The parameter goes
+ * last, so what a provider appends comes after it and an app's own
+ * parameters before, which the client keeps: a URL that already carries
+ * it keeps its value, moved to the end.
  */
 export function withCheckoutReturn(successUrl: string, returnId: string = CHECKOUT_ID_PLACEHOLDER): string {
-  if (new URL(successUrl).searchParams.has(CHECKOUT_RETURN_PARAM)) return successUrl
   const hash = successUrl.indexOf('#')
   const base = hash === -1 ? successUrl : successUrl.slice(0, hash)
   const fragment = hash === -1 ? '' : successUrl.slice(hash)
-  const separator = !base.includes('?') ? '?' : base.endsWith('?') || base.endsWith('&') ? '' : '&'
-  return `${base}${separator}${CHECKOUT_RETURN_PARAM}=${returnId}${fragment}`
+  const query = base.indexOf('?')
+  const params = query === -1 ? [] : base.slice(query + 1).split('&').filter(Boolean)
+  // Its name as the URL reads it, encoded or not (`%63heckout_return`).
+  const at = params.findIndex(param => decodedName(param.split('=')[0]!) === CHECKOUT_RETURN_PARAM)
+  const own = at === -1 ? `${CHECKOUT_RETURN_PARAM}=${returnId}` : params[at]!
+  const rest = params.filter((_, index) => index !== at)
+  return `${query === -1 ? base : base.slice(0, query)}?${[...rest, own].join('&')}${fragment}`
+}
+
+/** A query parameter's name decoded, or as written when it does not decode. */
+function decodedName(name: string): string {
+  try {
+    return decodeURIComponent(name.replace(/\+/g, ' '))
+  }
+  catch {
+    return name
+  }
 }
 
 /**

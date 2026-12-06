@@ -29,6 +29,8 @@ export const BILLING_FINDINGS = {
   'billing-currency': { title: 'Billing currency' },
   // A plan product the sync found carries the credits and features the catalog gives its plan; `billing sync` attaches what is missing.
   'billing-plan-benefits': { title: 'Plan benefits' },
+  // A plan or pack product's live prices and credit grant against the catalog's: the sync never rewrites a product it made.
+  'billing-catalog-drift': { title: 'Catalog drift' },
   'billing-gift-twins': { title: 'Gift products' },
   'billing-pass-products': { title: 'Plan pass products' },
   'billing-feature-benefits': { title: 'Feature benefits' },
@@ -41,6 +43,8 @@ export const BILLING_FINDINGS = {
   'billing-adapter-token': { title: 'Provider key' },
   // Stripe, Dodo, Creem: the catalog's promotions are Polar's, refused there.
   'billing-adapter-promotions': { title: 'Promotions on the provider' },
+  // Stripe, Dodo, Creem: a plan's usage prices are Polar's, billed nowhere there.
+  'billing-adapter-usage': { title: 'Usage billing on the provider' },
   // --prod only: the catalog against the production ids billing sync wrote.
   'billing-catalog-production': { title: 'Production catalog' },
   // --prod only: whether billing sells on production yet (a token and a production catalog); before it does, the findings that only say so warn.

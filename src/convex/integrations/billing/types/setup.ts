@@ -178,6 +178,7 @@ export interface BillingComponents {
         deliverAt?: number
         productIds: string[]
         giftProductId?: string
+        packCredits?: { meter: string, units: number, rollover: boolean }
         message?: string
       }, string>
       markPaid: FunctionReference<'mutation', 'internal', { giftId: string, billingOrderId?: string, amount?: number, currency?: string }, null>
@@ -188,6 +189,7 @@ export interface BillingComponents {
       releasePass: FunctionReference<'mutation', 'internal', { giftId: string, userId: string, entityId: string, until: number }, null>
       beginCancel: FunctionReference<'mutation', 'internal', { giftId: string, until: number }, boolean>
       endCancel: FunctionReference<'mutation', 'internal', { giftId: string }, null>
+      refuseCancel: FunctionReference<'mutation', 'internal', { giftId: string }, null>
       markClaimed: FunctionReference<'mutation', 'internal', { giftId: string, userId: string, entityId: string, claimOrderId?: string }, null>
       markRefunded: FunctionReference<'mutation', 'internal', { giftId: string }, boolean>
       listByEmail: FunctionReference<'query', 'internal', { email: string, status?: 'paid' | 'claimed' }, GiftRecord[]>

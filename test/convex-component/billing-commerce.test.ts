@@ -59,29 +59,45 @@ const scaffold = import.meta.glob(['../fixtures/registration/backend/*.ts', '!**
 const testApp = defineBackendTestApp(defineSchema({}), { ...scaffold, [`${SCAFFOLD}_generated/api.js`]: () => Promise.resolve({}) })
 
 const fn = <Kind extends 'query' | 'mutation' | 'action'>(path: string) => makeFunctionReference<Kind>(path) as FunctionReference<Kind, 'public'>
-const components = componentsGeneric() as unknown as { backend: ComponentApi<'backend'> }
+const components = componentsGeneric() as unknown as { backend: ComponentApi<'backend'>, polar: { lib: Record<'getSubscription', FunctionReference<'query', 'internal'>> } }
 const internalFn = (path: string) => makeFunctionReference<'action'>(path) as unknown as FunctionReference<'action', 'internal'>
 
 /** What the fake Stripe API was asked, and the subscriptions it holds. */
 interface FakeStripe {
-  calls: Array<{ method: string, path: string, body: URLSearchParams }>
+  calls: Array<{ method: string, path: string, body: URLSearchParams, key: string | null }>
   subscriptions: Record<string, Record<string, unknown>>
+  /** Subscription schedules by id, as `expand[0]=schedule` reads them. */
+  schedules: Record<string, Record<string, unknown>>
+  /** How the next refunds go: a code Stripe declines them with, or the status it answers; and the refunds it lists. */
+  refunds: { declined?: string, status?: string, listed?: Array<Record<string, unknown>> }
+  /** A plan change whose invoice payment fails: Stripe keeps it as a pending update, the subscription as it was. */
+  declinePlanChange?: boolean
+  /** Runs before Stripe answers a call, as a delivery can land while a lifecycle call is under way. */
+  during?: (method: string, path: string) => Promise<void>
 }
 
 let t: TestConvex<ReturnType<typeof defineSchema>>
 let stripe: FakeStripe
 
-/** The fake Stripe API: checkout and portal sessions, subscriptions read and changed, refunds. */
+/** The fake Stripe API: checkout and portal sessions, subscriptions read and changed, their schedules, refunds. */
 function fakeStripe(): FakeStripe {
-  const state: FakeStripe = { calls: [], subscriptions: {} }
+  const state: FakeStripe = { calls: [], subscriptions: {}, schedules: {}, refunds: {} }
   vi.stubGlobal('fetch', async (input: string | URL, init: RequestInit = {}) => {
     const url = new URL(String(input))
     if (url.host !== 'api.stripe.com') throw new Error(`unexpected fetch to ${url.host}`)
     const path = url.pathname.replace('/v1/', '')
     const method = init.method ?? 'GET'
     const body = new URLSearchParams(typeof init.body === 'string' ? init.body : '')
-    state.calls.push({ method, path, body })
+    state.calls.push({ method, path, body, key: new Headers(init.headers).get('idempotency-key') })
+    await state.during?.(method, path)
     const json = (value: unknown) => new Response(JSON.stringify(value), { status: 200, headers: { 'content-type': 'application/json' } })
+    if (path === 'refunds' && method === 'GET') return json({ data: state.refunds.listed ?? [] })
+    if (path === 'refunds' && state.refunds.declined) {
+      // Stripe names most refusals in `code`; a refund after a failed one in its message alone.
+      const named = state.refunds.declined === 'previous_refund_failed' ? { message: 'A previous attempt to refund charge ch_test_1 to card ending in 5126 failed' } : { code: state.refunds.declined }
+      return new Response(JSON.stringify({ error: { type: 'invalid_request_error', ...named } }), { status: 400 })
+    }
+    if (path === 'refunds' && state.refunds.status) return json({ id: 're_test_1', payment_intent: body.get('payment_intent'), amount: 500, currency: 'usd', status: state.refunds.status })
     if (path === 'checkout/sessions') return json({ id: 'cs_test_1', url: 'https://checkout.stripe.com/c/pay/cs_test_1' })
     if (path === 'billing_portal/sessions') return json({ url: 'https://billing.stripe.com/p/session/test_1' })
     if (path === 'invoice_payments') return json({ data: [] })
@@ -89,13 +105,40 @@ function fakeStripe(): FakeStripe {
     if (path.startsWith('invoices/')) return json({ id: path.slice('invoices/'.length), hosted_invoice_url: 'https://invoice.stripe.com/i/test_1' })
     if (path.startsWith('payment_intents/')) return json({ id: path.slice('payment_intents/'.length), latest_charge: { receipt_url: 'https://pay.stripe.com/receipts/test_1' } })
     if (path.startsWith('prices/')) return json({ id: path.slice('prices/'.length), unit_amount: 1200, recurring: { interval: path.endsWith('year') ? 'year' : 'month' } })
+    if (path === 'subscription_schedules' && method === 'POST') {
+      const held = state.subscriptions[body.get('from_subscription')!]!
+      const item = (held.items as { data: Array<{ price: { id: string }, current_period_end: number }> }).data[0]!
+      const start = Math.floor(Date.now() / 1000) - 3600
+      state.schedules.sub_sched_1 = { id: 'sub_sched_1', status: 'active', subscription: held.id, current_phase: { start_date: start, end_date: item.current_period_end }, phases: [{ start_date: start, end_date: item.current_period_end, items: [{ price: item.price.id }], currency: 'usd' }] }
+      held.schedule = 'sub_sched_1'
+      return json(state.schedules.sub_sched_1)
+    }
+    const schedule = /^subscription_schedules\/([^/]+)(\/release)?$/.exec(path)
+    if (schedule && state.schedules[schedule[1]!]) {
+      const held = state.schedules[schedule[1]!]!
+      if (schedule[2]) {
+        state.subscriptions[String(held.subscription)]!.schedule = null
+        state.schedules = Object.fromEntries(Object.entries(state.schedules).filter(([id]) => id !== schedule[1]))
+      }
+      else if (method === 'POST') {
+        // The phase after the current one starts where it ends, on the new price.
+        const end = Number(body.get('phases[0][end_date]'))
+        held.phases = [(held.phases as unknown[])[0], { start_date: end, items: [{ price: body.get('phases[1][items][0][price]') }], currency: body.get('phases[1][currency]') }]
+      }
+      return json(held)
+    }
     const subscription = /^subscriptions\/(.+)$/.exec(path)?.[1]
     if (subscription && state.subscriptions[subscription]) {
       const held = state.subscriptions[subscription]!
       if (method === 'POST' && body.has('cancel_at_period_end')) held.cancel_at_period_end = body.get('cancel_at_period_end') === 'true'
+      if (method === 'POST' && body.has('items[0][price]') && state.declinePlanChange) {
+        return json({ ...held, pending_update: { expires_at: Math.floor(Date.now() / 1000) + 23 * 3600, subscription_items: [{ id: 'si_1', price: body.get('items[0][price]') }] } })
+      }
       if (method === 'POST' && body.has('items[0][price]')) held.items = { data: [{ id: 'si_1', price: { id: body.get('items[0][price]') }, current_period_start: Math.floor(Date.now() / 1000), current_period_end: Math.floor(Date.now() / 1000) + 365 * 24 * 3600 }] }
       if (method === 'DELETE') held.status = 'canceled'
-      return json(held)
+      // Read with its schedule expanded, as the adapter asks.
+      const expanded = typeof held.schedule === 'string' && url.searchParams.get('expand[0]') === 'schedule' ? { ...held, schedule: state.schedules[held.schedule] } : held
+      return json(expanded)
     }
     return new Response(JSON.stringify({ error: { code: 'resource_missing' } }), { status: 404 })
   })
@@ -359,6 +402,52 @@ describe('the orders, the lifecycle and the refusals on Stripe', { timeout: 30_0
     expect(await refusal(admin.action(fn<'action'>('billing:refundOrder'), { orderId: 'pi_none', reason: 'customer_request' }))).toMatchObject({ code: 'invalid_input', data: { field: 'orderId' } })
   })
 
+  test('gives a pack\'s credits back and counts its order paid again when its refund fails after it went through', async () => {
+    const ada = await withPack()
+    const orders = async () => (await ada.action(fn<'action'>('billing:getOrders'), {}) as { items: Array<{ id: string, status: string, refundedAmount: number }> }).items
+    const refundFailed = () => vi.mocked(console.error).mock.calls.filter(call => String(call[0]).includes('billing.refund_failed')).length
+    const logged = refundFailed()
+    const refund = { id: 're_bank', payment_intent: 'pi_pack', amount: 500, currency: 'usd', created: Math.floor(Date.now() / 1000) }
+    await deliver('refund.created', { ...refund, status: 'succeeded' })
+    expect(await credits(ada)).toBe(30)
+    expect(await orders()).toMatchObject([{ id: 'pi_pack', status: 'refunded', refundedAmount: 500 }])
+    // The customer's bank returned it: Stripe's `refund.failed`, and its `refund.updated` beside it.
+    await deliver('refund.failed', { ...refund, status: 'failed' })
+    expect(await credits(ada)).toBe(130)
+    expect(await orders()).toMatchObject([{ id: 'pi_pack', status: 'paid', refundedAmount: 0 }])
+    expect(refundFailed()).toBe(logged + 1)
+    await deliver('refund.updated', { ...refund, status: 'failed' })
+    // A succeeded delivery that comes late counts the refund no more.
+    await deliver('refund.updated', { ...refund, status: 'succeeded' })
+    expect(await credits(ada)).toBe(130)
+    expect(refundFailed()).toBe(logged + 1)
+    // Stripe takes no new refund of a charge whose refund failed: the refusal says to refund outside it.
+    const admin = await asUser(t, { email: 'admin@example.com', role: 'admin' })
+    stripe.refunds.declined = 'previous_refund_failed'
+    // Stripe says why in its message alone: until its refunds show the failed one, the refusal is any other.
+    expect(await refusal(admin.action(fn<'action'>('billing:refundOrder'), { orderId: 'pi_pack', reason: 'customer_request' }))).toMatchObject({ code: 'unavailable', data: { reason: 'provider_refused' } })
+    stripe.refunds.listed = [{ ...refund, status: 'failed' }]
+    const declined = await refusal(admin.action(fn<'action'>('billing:refundOrder'), { orderId: 'pi_pack', reason: 'customer_request' }))
+    expect(declined).toMatchObject({ code: 'unavailable', data: { reason: 'refund_refused' } })
+    expect(stripe.calls.filter(call => call.method === 'GET' && call.path === 'refunds').length).toBe(2)
+  })
+
+  test('keeps a pack\'s credits when a partial refund of it fails, and leaves a failure for no known order alone', async () => {
+    const ada = await withPack()
+    const orders = async () => (await ada.action(fn<'action'>('billing:getOrders'), {}) as { items: Array<{ id: string, status: string, refundedAmount: number }> }).items
+    const messages = () => vi.mocked(console.error).mock.calls.map(call => String(call[0])).filter(text => text.includes('billing.refund_failed'))
+    const refund = { id: 're_part', payment_intent: 'pi_pack', amount: 200, currency: 'usd', created: Math.floor(Date.now() / 1000) }
+    await deliver('refund.created', { ...refund, status: 'succeeded' })
+    expect(await orders()).toMatchObject([{ id: 'pi_pack', status: 'partially_refunded', refundedAmount: 200 }])
+    await deliver('refund.failed', { ...refund, status: 'failed' })
+    expect(await orders()).toMatchObject([{ id: 'pi_pack', status: 'paid', refundedAmount: 0 }])
+    expect(await credits(ada)).toBe(130)
+    expect(messages().at(-1)).toContain('it kept its credits')
+    const count = messages().length
+    expect((await deliver('refund.failed', { ...refund, id: 're_none', payment_intent: 'pi_none', status: 'failed' })).status).toBe(200)
+    expect(messages().length).toBe(count)
+  })
+
   test('takes a pack\'s credits back when its charge is disputed, and leaves a delivery for no known entity alone', async () => {
     const ada = await withPack()
     expect(await credits(ada)).toBe(130)
@@ -374,10 +463,17 @@ describe('the orders, the lifecycle and the refusals on Stripe', { timeout: 30_0
     const subscription = subscriptionOf(ada.workspaceId!, { items: { data: [{ id: 'si_1', price: { id: 'price_pro_month' }, current_period_end: Math.floor(Date.now() / 1000) + 30 * 24 * 3600 }] } })
     stripe.subscriptions.sub_test_1 = subscription
     await deliver('customer.subscription.created', subscription)
+    // A change whose invoice is declined waits on its payment, and the plan stays as it was.
+    stripe.declinePlanChange = true
+    const declined = await ada.action(fn<'action'>('billing:updateSubscription'), { productId: 'price_pro_year', proration: 'invoice' }).then(() => null, (error: unknown) => getBackendError(error))
+    expect(declined).toMatchObject({ code: 'not_ready', data: { reason: 'not_paid' } })
+    expect(await current(ada)).toMatchObject({ productId: 'price_pro_month' })
+    stripe.declinePlanChange = false
+    stripe.calls = []
     await ada.action(fn<'action'>('billing:updateSubscription'), { productId: 'price_pro_year', proration: 'invoice' })
     const change = stripe.calls.find(call => call.method === 'POST' && call.body.has('items[0][price]'))!
     expect(change.body.get('items[0][price]')).toBe('price_pro_year')
-    expect(change.body.get('proration_behavior')).toBe('always_invoice')
+    expect([change.body.get('proration_behavior'), change.body.get('payment_behavior')]).toEqual(['always_invoice', 'pending_if_incomplete'])
     await deliver('customer.subscription.updated', stripe.subscriptions.sub_test_1!)
     expect(await current(ada)).toMatchObject({ productId: 'price_pro_year' })
     await ada.action(fn<'action'>('billing:cancelSubscription'), { offer: false })
@@ -386,6 +482,113 @@ describe('the orders, the lifecycle and the refusals on Stripe', { timeout: 30_0
     expect(stripe.calls.filter(call => call.body.get('cancel_at_period_end') === 'false').length).toBeGreaterThan(0)
     await ada.action(fn<'action'>('billing:cancelSubscription'), { offer: false, atPeriodEnd: false })
     expect(stripe.calls.some(call => call.method === 'DELETE')).toBe(true)
+  })
+
+  test('keeps the charge a subscription recorded when a later delivery\'s price can\'t be read', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    const item = { id: 'si_1', quantity: 1, current_period_end: Math.floor(Date.now() / 1000) + 300 * 24 * 3600 }
+    const subscription = subscriptionOf(ada.workspaceId!, { schedule: null, currency: 'eur', items: { data: [{ ...item, price: { id: 'price_pro_year', currency: 'usd', unit_amount: 12000, currency_options: { eur: { unit_amount: 11000 } } } }] } })
+    stripe.subscriptions.sub_test_1 = subscription
+    await deliver('customer.subscription.created', subscription)
+    expect(await current(ada)).toMatchObject({ amount: 11000, currency: 'eur' })
+    // A delivery whose price read fails says no amount: the euros recorded stay, not the catalog's dollars.
+    stripe.during = async (_method, path) => {
+      if (path.startsWith('prices/')) throw new Error('Stripe is down')
+    }
+    await deliver('customer.subscription.updated', { ...subscription, items: { data: [{ ...item, price: { id: 'price_pro_year', currency: 'usd', unit_amount: 12000 } }] } })
+    expect(await current(ada)).toMatchObject({ amount: 11000, currency: 'eur' })
+    // Moved to a product the catalog has no price for, with its price unread: the old product's charge isn't carried over.
+    await deliver('customer.subscription.updated', { ...subscription, items: { data: [{ ...item, price: { id: 'price_legacy', currency: 'usd', unit_amount: 9900 } }] } })
+    expect(await t.query(components.polar.lib.getSubscription, { id: 'sub_test_1' })).toMatchObject({ productId: 'price_legacy', amount: null, currency: null })
+  })
+
+  test('schedules the move to the monthly price for the paid year\'s end on a Stripe schedule, keeps it through deliveries, and takes it back', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    const yearEnd = Math.floor(Date.now() / 1000) + 300 * 24 * 3600
+    const subscription = subscriptionOf(ada.workspaceId!, { schedule: null, currency: 'usd', items: { data: [{ id: 'si_1', quantity: 1, price: { id: 'price_pro_year', unit_amount: 12000 }, current_period_end: yearEnd }] } })
+    stripe.subscriptions.sub_test_1 = subscription
+    await deliver('customer.subscription.created', subscription)
+    await ada.action(fn<'action'>('billing:updateSubscription'), { productId: 'price_pro_month' })
+    // The subscription itself is left as it is: its schedule moves it at the year's end, and bills the monthly price there.
+    expect(stripe.calls.some(call => call.method === 'POST' && call.path === 'subscriptions/sub_test_1')).toBe(false)
+    const phases = stripe.calls.filter(call => call.path === 'subscription_schedules/sub_sched_1' && call.method === 'POST').at(-1)!.body
+    expect([phases.get('phases[1][items][0][price]'), phases.get('end_behavior')]).toEqual(['price_pro_month', 'release'])
+    expect(await current(ada)).toMatchObject({ productId: 'price_pro_year', pendingChange: { productId: 'price_pro_month', appliesAt: new Date(yearEnd * 1000).toISOString() } })
+    // A delivery names the schedule by id alone: the change recorded stays.
+    await deliver('customer.subscription.updated', { ...subscription, schedule: 'sub_sched_1' })
+    expect(await current(ada)).toMatchObject({ pendingChange: { productId: 'price_pro_month' } })
+    await ada.action(fn<'action'>('billing:cancelPendingChange'), {})
+    expect(stripe.calls.some(call => call.path === 'subscription_schedules/sub_sched_1/release')).toBe(true)
+    expect(await current(ada)).toMatchObject({ productId: 'price_pro_year', pendingChange: null })
+    await deliver('customer.subscription.updated', stripe.subscriptions.sub_test_1!)
+    expect(await current(ada)).toMatchObject({ pendingChange: null })
+  })
+
+  test('shows a Stripe change scheduled again while the delivery its schedule set off lands mid-call', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    const yearEnd = Math.floor(Date.now() / 1000) + 300 * 24 * 3600
+    const subscription = subscriptionOf(ada.workspaceId!, { schedule: null, currency: 'usd', items: { data: [{ id: 'si_1', quantity: 1, price: { id: 'price_pro_year', unit_amount: 12000 }, current_period_end: yearEnd }] } })
+    stripe.subscriptions.sub_test_1 = subscription
+    await deliver('customer.subscription.created', subscription)
+    await ada.action(fn<'action'>('billing:updateSubscription'), { productId: 'price_pro_month' })
+    await ada.action(fn<'action'>('billing:cancelPendingChange'), {})
+    await deliver('customer.subscription.updated', stripe.subscriptions.sub_test_1!)
+    expect(await current(ada)).toMatchObject({ pendingChange: null })
+    // Scheduled again; the delivery naming the new schedule runs during the read back, after the answer's
+    // time, and reads the schedule while it can't say (sandbox, 2026-12-05: the change went missing).
+    let landed = false
+    stripe.during = async (method, path) => {
+      if (landed || method !== 'GET' || path !== 'subscriptions/sub_test_1' || !stripe.schedules.sub_sched_1) return
+      landed = true
+      const schedules = stripe.schedules
+      stripe.schedules = {}
+      await new Promise(resolve => setTimeout(resolve, 5))
+      await deliver('customer.subscription.updated', { ...subscription, schedule: 'sub_sched_1' })
+      stripe.schedules = schedules
+    }
+    await ada.action(fn<'action'>('billing:updateSubscription'), { productId: 'price_pro_month' })
+    expect(landed).toBe(true)
+    expect(await current(ada)).toMatchObject({ productId: 'price_pro_year', pendingChange: { productId: 'price_pro_month', appliesAt: new Date(yearEnd * 1000).toISOString() } })
+  })
+
+  test('reads a schedule a delivery names by id, as one set in the customer portal', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    const yearEnd = Math.floor(Date.now() / 1000) + 300 * 24 * 3600
+    const subscription = subscriptionOf(ada.workspaceId!, { schedule: 'sub_sched_portal', currency: 'usd', items: { data: [{ id: 'si_1', quantity: 1, price: { id: 'price_pro_year', unit_amount: 12000 }, current_period_end: yearEnd }] } })
+    stripe.subscriptions.sub_test_1 = subscription
+    stripe.schedules.sub_sched_portal = { id: 'sub_sched_portal', status: 'active', subscription: 'sub_test_1', phases: [{ start_date: yearEnd - 3600, end_date: yearEnd, items: [{ price: 'price_pro_year' }] }, { start_date: yearEnd, items: [{ price: 'price_pro_month' }] }] }
+    await deliver('customer.subscription.updated', subscription)
+    expect(await current(ada)).toMatchObject({ productId: 'price_pro_year', pendingChange: { productId: 'price_pro_month', appliesAt: new Date(yearEnd * 1000).toISOString() } })
+    // Released in the Dashboard: the delivery says so.
+    await deliver('customer.subscription.updated', { ...subscription, schedule: null })
+    expect(await current(ada)).toMatchObject({ pendingChange: null })
+    // A schedule's phases set in the Dashboard send only its own event, which reads the subscription it runs.
+    await deliver('subscription_schedule.updated', stripe.schedules.sub_sched_portal)
+    expect(await current(ada)).toMatchObject({ pendingChange: { productId: 'price_pro_month' } })
+    // Its release names the subscription it let go, no longer the one it runs.
+    subscription.schedule = null
+    await deliver('subscription_schedule.released', { ...stripe.schedules.sub_sched_portal, status: 'released', subscription: null, released_subscription: 'sub_test_1' })
+    expect(await current(ada)).toMatchObject({ pendingChange: null })
+  })
+
+  test('says a refund Stripe declines for good was declined, with nothing refunded', async () => {
+    await withPack()
+    const admin = await asUser(t, { email: 'admin@example.com', role: 'admin' })
+    stripe.refunds.declined = 'balance_insufficient'
+    const declined = await refusal(admin.action(fn<'action'>('billing:refundOrder'), { orderId: 'pi_pack', reason: 'customer_request' }))
+    expect(declined).toMatchObject({ code: 'unavailable', data: { service: 'billing', reason: 'refund_refused' } })
+    // The caller reads the label; the deployment's log keeps the provider's code and what to do.
+    expect(declined?.message).toBe('The payment provider declined this refund, so this request refunded nothing.')
+    // Once topped up, the retry is a new request: under the refused key Stripe would answer the refusal again.
+    stripe.refunds = {}
+    await admin.action(fn<'action'>('billing:refundOrder'), { orderId: 'pi_pack', reason: 'customer_request' })
+    // A second click before its delivery counts it is that request again, however late: never a second refund.
+    await admin.action(fn<'action'>('billing:refundOrder'), { orderId: 'pi_pack', reason: 'customer_request' })
+    const keys = stripe.calls.filter(call => call.method === 'POST' && call.path === 'refunds').map(call => call.key)
+    expect(keys).toEqual(['refund:pi_pack:500:0:0', 'refund:pi_pack:500:0:1', 'refund:pi_pack:500:0:1'])
+    // A refusal of the first key answered late (a double click's, the same key answered twice) leaves the key on the request that went through.
+    expect(await t.mutation(components.backend.commerce.refundAttempt, { orderId: 'pi_pack', refused: 0 })).toBe(1)
+    expect(await t.mutation(components.backend.commerce.refundAttempt, { orderId: 'pi_pack' })).toBe(1)
   })
 
   test('starts the yearly price\'s period at the change and grants its credits, though its invoice lists the old price\'s unused time first', async () => {
@@ -501,6 +704,49 @@ describe('gifts of a credit pack on Stripe', { timeout: 30_000 }, () => {
     expect(await second.ada.query(fn<'query'>('billing:getSentGifts'), {})).toMatchObject([{ id: second.giftId, status: 'refunded' }])
   })
 
+  test('refuses a cancellation whose refund Stripe declines, and keeps a cancelled gift cancelled when its refund fails later', async () => {
+    const { ada, giftId } = await bought()
+    const sent = () => ada.query(fn<'query'>('billing:getSentGifts'), {}) as Promise<Array<{ id: string, status: string }>>
+    const logged = () => vi.mocked(console.error).mock.calls.filter(call => String(call[0]).includes('billing.gift_refund_failed')).length
+    stripe.refunds.declined = 'balance_insufficient'
+    expect(await refusal(ada.action(fn<'action'>('billing:cancelGift'), { giftId }))).toMatchObject({ code: 'unavailable', data: { reason: 'refund_refused' } })
+    expect(await sent()).toMatchObject([{ id: giftId, status: 'delivered' }])
+    // One Stripe takes and fails at once refunds nothing either: the gift stays as it was.
+    stripe.refunds = { status: 'failed' }
+    expect(await refusal(ada.action(fn<'action'>('billing:cancelGift'), { giftId }))).toMatchObject({ code: 'unavailable', data: { reason: 'refund_refused' } })
+    expect(await sent()).toMatchObject([{ id: giftId, status: 'delivered' }])
+    // A new cancellation is a new refund: under the key Stripe refused it would answer that refusal again.
+    stripe.refunds = {}
+    await ada.action(fn<'action'>('billing:cancelGift'), { giftId })
+    const keys = stripe.calls.filter(call => call.path === 'refunds').map(call => call.key)
+    expect(new Set(keys).size).toBe(3)
+    expect(await sent()).toMatchObject([{ id: giftId, status: 'refunded' }])
+    // It went through, the ledger took it off the order, and the customer's bank returned it: the gift stays cancelled, as its sender asked.
+    const before = logged()
+    const refund = { id: 're_test_1', payment_intent: 'pi_gift', amount: 500, currency: 'usd' }
+    await deliver('refund.created', { ...refund, status: 'succeeded' })
+    await deliver('refund.failed', { ...refund, status: 'failed' })
+    expect(await sent()).toMatchObject([{ id: giftId, status: 'refunded' }])
+    expect(logged()).toBe(before + 1)
+    const recipient = await asUser(t, { email: RECIPIENT })
+    expect(await refusal(recipient.action(fn<'action'>('billing:claimGift'), { giftId }))).toMatchObject({ code: 'forbidden', data: { reason: 'gift_refunded' } })
+  })
+
+  test('claims the pack as it was bought, though the catalog changed it since', async () => {
+    const { giftId } = await bought()
+    const pack = CATALOG.packs!.credits100!
+    const units = pack.credits.units
+    pack.credits.units = 150
+    try {
+      const recipient = await asUser(t, { email: RECIPIENT })
+      expect(await recipient.action(fn<'action'>('billing:claimGift'), { giftId })).toEqual({ url: null })
+      expect(await credits(recipient)).toBe(100)
+    }
+    finally {
+      pack.credits.units = units
+    }
+  })
+
   test('refuses a plan as a gift, which is Polar\'s, and a gift before any purchase', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
     const gift = (args: Record<string, unknown>) => refusal(ada.action(fn<'action'>('billing:giftCheckout'), { recipientEmail: RECIPIENT, origin: SITE, successUrl: `${SITE}/gifts`, ...args }))
@@ -543,6 +789,10 @@ describe('gifts of a credit pack on Stripe', { timeout: 30_000 }, () => {
 
   test('refunds through Stripe, and never delivers, a gift paid past its recipient address\'s daily limit', async () => {
     const { ada } = await bought()
+    const logged = () => vi.mocked(console.error).mock.calls.filter(call => String(call[0]).includes('billing.gift_refund_failed')).length
+    const before = logged()
+    // Stripe declines the refund: the gift is void all the same, and the log asks for the refund by hand.
+    stripe.refunds.declined = 'balance_insufficient'
     await ada.action(fn<'action'>('billing:giftCheckout'), { pack: 'credits100', recipientEmail: RECIPIENT, origin: SITE, successUrl: `${SITE}/gifts` })
     const late = stripe.calls.filter(call => call.path === 'checkout/sessions').at(-1)!.body.get('metadata[giftId]')!
     // While its checkout is open, others fill the address's day: four more gifts paid to it from elsewhere.
@@ -553,6 +803,7 @@ describe('gifts of a credit pack on Stripe', { timeout: 30_000 }, () => {
     await deliver('checkout.session.completed', { id: 'cs_late', mode: 'payment', payment_status: 'paid', payment_intent: 'pi_late', customer: 'cus_test_1', amount_total: 500, currency: 'usd', metadata: { entity_id: ada.workspaceId, product_id: 'price_pack_100', giftId: late } })
     const sent = await ada.query(fn<'query'>('billing:getSentGifts'), {}) as Array<{ id: string, status: string }>
     expect(sent.find(entry => entry.id === late)?.status).toBe('refunded')
+    expect(logged()).toBe(before + 1)
     expect(stripe.calls.filter(call => call.path === 'refunds').map(call => call.body.get('payment_intent'))).toEqual(['pi_late'])
     expect(await credits(ada)).toBe(130)
   })
@@ -718,6 +969,125 @@ describe('the credit grant ledger of adapter mode', () => {
     expect(await t.query(ledger.getOrder, { orderId: 'o9' })).toMatchObject({ status: 'partially_refunded', refundedAmount: 100 })
   })
 
+  test('undoes a failed refund only as far as the ledger can tell, and takes back nothing from an order paid again', async () => {
+    const order = { orderId: 'of1', provider: 'stripe', entityId: 'w20', amount: 1000, currency: 'usd' }
+    // A refund held for an order not recorded yet, then its failure: the order lands paid.
+    await t.mutation(ledger.holdReversal, { orderId: 'of1', kind: 'refund', refundId: 'rf1', amount: 1000 })
+    expect(await t.mutation(ledger.failRefund, { orderId: 'of1', refundId: 'rf1', amount: 1000 })).toBeNull()
+    await t.mutation(ledger.recordOrder, order)
+    expect(await t.query(ledger.getOrder, { orderId: 'of1' })).toMatchObject({ status: 'paid', refundedAmount: 0 })
+    // Its failure first, then its success, then the order: the success is held no more, and the order keeps its credits.
+    expect(await t.mutation(ledger.failRefund, { orderId: 'of0', refundId: 'rf0', amount: 1000 })).toBeNull()
+    expect(await t.mutation(ledger.holdReversal, { orderId: 'of0', kind: 'refund', refundId: 'rf0', amount: 1000 })).toBe(true)
+    await t.mutation(ledger.recordOrder, { ...order, orderId: 'of0' })
+    expect(await t.query(ledger.getOrder, { orderId: 'of0' })).toMatchObject({ status: 'paid', refundedAmount: 0 })
+    await t.mutation(ledger.grantCredits, { userId: 'w20', meterId: 'credits', amount: 50, externalId: 'of0:pack', source: 'pack', rollover: true, orderId: 'of0' })
+    expect(await t.mutation(ledger.refundOrder, { orderId: 'of0', refundId: 'rf0', amount: 1000 })).toMatchObject({ counted: false })
+    expect(await t.mutation(ledger.revokeOrderGrants, { userId: 'w20', orderId: 'of0' })).toBe(0)
+    expect(await balance('w20')).toBe(50)
+    // Two refunds counted, then one fails without saying its amount: nothing moves, as how much can't be told.
+    await t.mutation(ledger.recordOrder, { ...order, orderId: 'of2' })
+    await t.mutation(ledger.refundOrder, { orderId: 'of2', refundId: 'ra', amount: 400 })
+    await t.mutation(ledger.refundOrder, { orderId: 'of2', refundId: 'rb', amount: 600 })
+    expect(await t.mutation(ledger.failRefund, { orderId: 'of2', refundId: 'ra' })).toMatchObject({ undone: false })
+    expect(await t.query(ledger.getOrder, { orderId: 'of2' })).toMatchObject({ status: 'refunded', refundedAmount: 1000 })
+    // A take-back that comes after the refund failed finds the order paid again, and takes nothing.
+    await t.mutation(ledger.recordOrder, { ...order, orderId: 'of3' })
+    await t.mutation(ledger.grantCredits, { userId: 'w20', meterId: 'credits', amount: 100, externalId: 'of3:pack', source: 'pack', rollover: true, orderId: 'of3' })
+    await t.mutation(ledger.refundOrder, { orderId: 'of3', refundId: 'rc', amount: 1000 })
+    await t.mutation(ledger.failRefund, { orderId: 'of3', refundId: 'rc', amount: 1000 })
+    expect(await t.mutation(ledger.revokeOrderGrants, { userId: 'w20', orderId: 'of3' })).toBe(0)
+    expect(await balance('w20')).toBe(150)
+  })
+
+  test('opens a plan grant no later one replaced, takes a whole refund that names no amount off whole, and keeps a disputed order disputed', async () => {
+    const order = { provider: 'stripe', entityId: 'w22', amount: 1200, currency: 'usd' }
+    await t.mutation(ledger.recordOrder, { ...order, orderId: 'oq1' })
+    await t.mutation(ledger.grantCredits, { userId: 'w22', meterId: 'credits', amount: 400, externalId: 'oq1:m1', source: 'plan', rollover: false, orderId: 'oq1' })
+    await t.mutation(ledger.refundOrder, { orderId: 'oq1', refundId: 'rq1' })
+    expect(await t.mutation(ledger.revokeOrderGrants, { userId: 'w22', orderId: 'oq1' })).toBe(400)
+    // Its period still running, with no grant after it: the plan's credits come back.
+    expect(await t.mutation(ledger.failRefund, { orderId: 'oq1', refundId: 'rq1' })).toMatchObject({ undone: true, restored: 400, order: { status: 'paid', refundedAmount: 0 } })
+    expect(await balance('w22')).toBe(400)
+    // Disputed while refunded: the dispute settles it, so the credits stay gone.
+    await t.mutation(ledger.recordOrder, { ...order, orderId: 'oq2', amount: 500 })
+    await t.mutation(ledger.grantCredits, { userId: 'w22', meterId: 'credits', amount: 100, externalId: 'oq2:pack', source: 'pack', rollover: true, orderId: 'oq2' })
+    await t.mutation(ledger.refundOrder, { orderId: 'oq2', refundId: 'rq2', amount: 500 })
+    await t.mutation(ledger.disputeOrder, { orderId: 'oq2' })
+    await t.mutation(ledger.revokeOrderGrants, { userId: 'w22', orderId: 'oq2' })
+    expect(await t.mutation(ledger.failRefund, { orderId: 'oq2', refundId: 'rq2', amount: 500 })).toMatchObject({ undone: true, restored: 0, order: { status: 'disputed' } })
+    expect(await balance('w22')).toBe(400)
+    // Two live plans' grants of the same month keep each other open: the one refunded comes back when its refund fails.
+    await t.mutation(ledger.recordOrder, { ...order, orderId: 'oq4' })
+    const keep = ['cycle:w22:a:2026-12', 'cycle:w22:b:2026-12']
+    await t.mutation(ledger.grantCredits, { userId: 'w22', meterId: 'credits', amount: 100, externalId: keep[0]!, source: 'plan', rollover: false, keep, orderId: 'oq4' })
+    await t.mutation(ledger.grantCredits, { userId: 'w22', meterId: 'credits', amount: 100, externalId: keep[1]!, source: 'plan', rollover: false, keep })
+    const before = await balance('w22')
+    await t.mutation(ledger.refundOrder, { orderId: 'oq4', refundId: 'rq4' })
+    expect(await t.mutation(ledger.revokeOrderGrants, { userId: 'w22', orderId: 'oq4' })).toBe(100)
+    expect(await t.mutation(ledger.failRefund, { orderId: 'oq4', refundId: 'rq4' })).toMatchObject({ restored: 100 })
+    expect(await balance('w22')).toBe(before)
+    // A sibling of the same month that lands after the refund keeps the refunded grant too: it comes back when the refund fails.
+    await t.mutation(ledger.recordOrder, { ...order, orderId: 'oq5' })
+    const later = ['cycle:w22:a:2027-01', 'cycle:w22:b:2027-01']
+    await t.mutation(ledger.grantCredits, { userId: 'w22', meterId: 'credits', amount: 100, externalId: later[0]!, source: 'plan', rollover: false, keep: [later[0]!], orderId: 'oq5' })
+    const alone = await balance('w22')
+    await t.mutation(ledger.refundOrder, { orderId: 'oq5', refundId: 'rq5' })
+    expect(await t.mutation(ledger.revokeOrderGrants, { userId: 'w22', orderId: 'oq5' })).toBe(100)
+    await t.mutation(ledger.grantCredits, { userId: 'w22', meterId: 'credits', amount: 100, externalId: later[1]!, source: 'plan', rollover: false, keep: later })
+    expect(await t.mutation(ledger.failRefund, { orderId: 'oq5', refundId: 'rq5' })).toMatchObject({ restored: 100 })
+    expect(await balance('w22')).toBe(alone! + 100)
+    // Disputed before its refund is counted: the order stays disputed, so the refund's failure opens nothing.
+    await t.mutation(ledger.recordOrder, { ...order, orderId: 'oq6', amount: 500 })
+    await t.mutation(ledger.grantCredits, { userId: 'w22', meterId: 'credits', amount: 100, externalId: 'oq6:pack', source: 'pack', rollover: true, orderId: 'oq6' })
+    await t.mutation(ledger.disputeOrder, { orderId: 'oq6' })
+    await t.mutation(ledger.revokeOrderGrants, { userId: 'w22', orderId: 'oq6' })
+    expect(await t.mutation(ledger.refundOrder, { orderId: 'oq6', refundId: 'rq6', amount: 500 })).toMatchObject({ counted: true, order: { status: 'disputed' } })
+    const disputed = await balance('w22')
+    expect(await t.mutation(ledger.failRefund, { orderId: 'oq6', refundId: 'rq6', amount: 500 })).toMatchObject({ restored: 0, order: { status: 'disputed' } })
+    expect(await balance('w22')).toBe(disputed)
+    // A dispute held beside a refund that failed before the order: the order lands disputed, the refund not counted.
+    await t.mutation(ledger.holdReversal, { orderId: 'oq3', kind: 'dispute' })
+    await t.mutation(ledger.failRefund, { orderId: 'oq3', refundId: 'rq3', amount: 500 })
+    await t.mutation(ledger.recordOrder, { ...order, orderId: 'oq3', amount: 500 })
+    expect(await t.query(ledger.getOrder, { orderId: 'oq3' })).toMatchObject({ status: 'disputed', refundedAmount: 0 })
+  })
+
+  test('keeps closed a plan grant that lapsed while its refund was out, to a later plan grant or its subscription\'s end, and opens a pack\'s again', async () => {
+    const order = { provider: 'stripe', entityId: 'w21', amount: 1200, currency: 'usd' }
+    await t.mutation(ledger.recordOrder, { ...order, orderId: 'op1' })
+    await t.mutation(ledger.grantCredits, { userId: 'w21', meterId: 'credits', amount: 400, externalId: 'op1:m1', source: 'plan', rollover: false, orderId: 'op1' })
+    await t.mutation(ledger.refundOrder, { orderId: 'op1', refundId: 'rp1', amount: 1200 })
+    expect(await t.mutation(ledger.revokeOrderGrants, { userId: 'w21', orderId: 'op1' })).toBe(400)
+    // The next period's grant lands before the refund fails: the first period's 400 would have lapsed by now.
+    await t.mutation(ledger.grantCredits, { userId: 'w21', meterId: 'credits', amount: 400, externalId: 'op2:m1', source: 'plan', rollover: false })
+    expect((await t.mutation(ledger.failRefund, { orderId: 'op1', refundId: 'rp1', amount: 1200 }))?.restored).toBe(0)
+    expect(await balance('w21')).toBe(400)
+    // A later plan grant that rolls over lapses it just the same.
+    await t.mutation(ledger.recordOrder, { ...order, entityId: 'w23', orderId: 'or1' })
+    await t.mutation(ledger.grantCredits, { userId: 'w23', meterId: 'credits', amount: 400, externalId: 'or1:m1', source: 'plan', rollover: false, orderId: 'or1' })
+    await t.mutation(ledger.refundOrder, { orderId: 'or1', refundId: 'rr1' })
+    await t.mutation(ledger.revokeOrderGrants, { userId: 'w23', orderId: 'or1' })
+    await t.mutation(ledger.grantCredits, { userId: 'w23', meterId: 'credits', amount: 4800, externalId: 'or2:year', source: 'plan', rollover: true })
+    expect((await t.mutation(ledger.failRefund, { orderId: 'or1', refundId: 'rr1' }))?.restored).toBe(0)
+    expect(await balance('w23')).toBe(4800)
+    // So does its subscription's end, or its going past due, while the refund is out.
+    await t.mutation(ledger.recordOrder, { ...order, entityId: 'w24', orderId: 'os1', subscriptionId: 'sub_s' })
+    await t.mutation(ledger.grantCredits, { userId: 'w24', meterId: 'credits', amount: 400, externalId: 'os1:m1', source: 'plan', rollover: false, orderId: 'os1' })
+    await t.mutation(ledger.refundOrder, { orderId: 'os1', refundId: 'rs1' })
+    await t.mutation(ledger.revokeOrderGrants, { userId: 'w24', orderId: 'os1' })
+    expect(await t.mutation(ledger.lapseSubscriptionGrants, { userId: 'w24', subscriptionId: 'sub_s' })).toBe(0)
+    expect((await t.mutation(ledger.failRefund, { orderId: 'os1', refundId: 'rs1' }))?.restored).toBe(0)
+    expect(await balance('w24')).toBe(0)
+    // A pack keeps until spent: its credits come back.
+    await t.mutation(ledger.recordOrder, { ...order, orderId: 'op3', amount: 500 })
+    await t.mutation(ledger.grantCredits, { userId: 'w21', meterId: 'credits', amount: 100, externalId: 'op3:pack', source: 'pack', rollover: true, orderId: 'op3' })
+    await t.mutation(ledger.refundOrder, { orderId: 'op3', refundId: 'rp3', amount: 500 })
+    await t.mutation(ledger.revokeOrderGrants, { userId: 'w21', orderId: 'op3' })
+    expect((await t.mutation(ledger.failRefund, { orderId: 'op3', refundId: 'rp3', amount: 500 }))?.restored).toBe(100)
+    expect(await balance('w21')).toBe(500)
+  })
+
   test('grants a yearly plan\'s month to the order paying for its period, read as it lands, and none once that order is taken back', async () => {
     const month = (externalId: string, since: number) =>
       t.mutation(ledger.grantCredits, { userId: 'w10', meterId: 'credits', amount: 100, externalId, source: 'plan', rollover: true, paidBy: { subscriptionId: 'sub_y', since } })
@@ -727,8 +1097,8 @@ describe('the credit grant ledger of adapter mode', () => {
     expect((await month('y:m2', 0)).granted).toBe(true)
     // An order recorded before the period began pays for none of it.
     await month('y:m3', Date.now() + 60_000)
-    expect(await t.mutation(ledger.revokeOrderGrants, { userId: 'w10', orderId: 'oy' })).toBe(100)
     await t.mutation(ledger.disputeOrder, { orderId: 'oy' })
+    expect(await t.mutation(ledger.revokeOrderGrants, { userId: 'w10', orderId: 'oy' })).toBe(100)
     expect(await month('y:m4', 0)).toMatchObject({ granted: false })
   })
 

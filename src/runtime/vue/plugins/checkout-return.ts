@@ -6,8 +6,9 @@ import { CHECKOUT_RETURN_PARAM } from '../../../convex/constants.js'
  * Finishes a return from checkout. The server sends a plan or pack checkout,
  * a gift's purchase and its claim back with the checkout's id as
  * `?checkout_return=`; on a page that has it, this takes the parameter off
- * the address, with the `customer_session_token` the provider adds beside
- * it (a key to the customer's billing portal), and refreshes the
+ * the address, with what the provider adds beside it (Polar's
+ * `customer_session_token`, a key to the customer's billing portal; Dodo's
+ * payment or subscription id, status and the customer's email), and refreshes the
  * entitlements once, settling a gift bought in that checkout first, while
  * `useBilling().isFinishingCheckout` says so, which the billing section of
  * `<WorkspaceSettings>` and `<PricingTable>` read out as "Finishing your

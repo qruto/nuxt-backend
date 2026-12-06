@@ -8,7 +8,7 @@ import { checkoutLinksList } from '@polar-sh/sdk/funcs/checkoutLinksList.js'
 import { membersListMembers } from '@polar-sh/sdk/funcs/membersListMembers.js'
 import { organizationsListOrganizations } from '@polar-sh/sdk/funcs/organizationsListOrganizations.js'
 import { productsList } from '@polar-sh/sdk/funcs/productsList.js'
-import { type BillingCatalog, type CatalogInterval, type CatalogPlan, freePlanOf, planCreditUnits, planProductKey, pricedIntervals } from '../../convex/catalog'
+import { type BillingCatalog, type CatalogInterval, type CatalogPlan, freePlanOf, packPricesByCurrency, planCreditUnits, planPricesByCurrency, planProductKey, pricedIntervals } from '../../convex/catalog'
 import { providerClientOptions } from '../../convex/integrations/billing/provider-client'
 import { finding, type PreflightFinding } from '../../findings'
 import { resolveFunctionsDir } from '../../scaffold'
@@ -67,10 +67,11 @@ export interface BillingOrganizationState {
   /**
    * Managed catalog key → the product's visibility, its live fixed prices
    * (currency → amount, `''` for one that names no currency; absent when it
-   * has none), how many benefits it carries, for the gift twin checks, and
-   * the catalog keys of the managed ones among them, for the plan benefit check.
+   * has none), how many benefits it carries, for the gift twin checks, the
+   * catalog keys of the managed ones among them, for the plan benefit check,
+   * and the units its managed credit grant gives, for the drift check.
    */
-  productByKey: Record<string, { visibility?: string, prices?: Record<string, number>, benefits?: number, benefitKeys?: string[] }>
+  productByKey: Record<string, { visibility?: string, prices?: Record<string, number>, benefits?: number, benefitKeys?: string[], creditUnits?: number }>
   /**
    * The provider's own checkout links that sell a managed catalog product:
    * each link's label (`null` without one) and the catalog keys it sells.
@@ -104,32 +105,44 @@ function customerEmailsOff(settings: Record<string, unknown> | undefined): strin
 }
 
 /**
+ * A managed product's catalog key. A plan's yearly product shares its key: it
+ * goes by the generated map's `<plan>:year`. One made before plans had
+ * intervals is untagged: its own interval says, as the sync finds it
+ * (findPlanProduct).
+ */
+function managedProductKey(key: string, interval: unknown, recurringInterval: unknown): string {
+  const yearly = interval === 'year' || (interval === undefined && recurringInterval === 'year')
+  return yearly ? planProductKey(key, 'year') : key
+}
+
+/**
  * The managed products by catalog key: each one's visibility, its live
- * fixed prices and its benefit count; and each one's catalog key by its id.
+ * fixed prices, its benefit count and the units of its credit grant; and
+ * each one's catalog key by its id.
  */
 async function readManagedProducts(polar: Polar): Promise<{ productByKey: BillingOrganizationState['productByKey'], keyById: Map<string, string> }> {
   const productByKey: BillingOrganizationState['productByKey'] = {}
   const keyById = new Map<string, string>()
   for (const product of await listAllPages(page => productsList(polar, { metadata: { managedBy: MANAGED_BY }, limit: 100, page }))) {
-    const { metadata, prices, visibility, benefits } = product as {
+    const { metadata, prices, visibility, benefits, recurringInterval } = product as {
       metadata?: Record<string, unknown>
+      recurringInterval?: unknown
       prices?: Array<{ amountType?: string, priceAmount?: number, priceCurrency?: string, isArchived?: boolean }>
       visibility?: unknown
       benefits?: unknown[]
     }
     if (typeof metadata?.key !== 'string') continue
     const fixed = (prices ?? []).filter(price => price.amountType === 'fixed' && !price.isArchived && typeof price.priceAmount === 'number')
-    // A plan's yearly product shares its key: it goes by the generated map's `<plan>:year`.
-    const key = metadata.interval === 'year' ? planProductKey(metadata.key, 'year') : metadata.key
-    const benefitKeys = (benefits ?? []).flatMap((benefit) => {
-      const tag = (benefit as { metadata?: Record<string, unknown> }).metadata
-      return tag?.managedBy === MANAGED_BY && typeof tag.key === 'string' ? [tag.key] : []
-    })
+    const key = managedProductKey(metadata.key, metadata.interval, recurringInterval)
+    const managed = (benefits ?? []).filter(benefit => (benefit as { metadata?: Record<string, unknown> }).metadata?.managedBy === MANAGED_BY) as Array<{ type?: string, properties?: { units?: unknown }, metadata: Record<string, unknown> }>
+    const benefitKeys = managed.flatMap(benefit => typeof benefit.metadata.key === 'string' ? [benefit.metadata.key] : [])
+    const creditUnits = managed.find(benefit => benefit.type === 'meter_credit')?.properties?.units
     productByKey[key] = {
       visibility: typeof visibility === 'string' ? visibility : '',
       ...(fixed.length > 0 ? { prices: Object.fromEntries(fixed.map(price => [price.priceCurrency ?? '', price.priceAmount!])) } : {}),
       benefits: benefits?.length ?? 0,
       benefitKeys,
+      ...(typeof creditUnits === 'number' ? { creditUnits } : {}),
     }
     keyById.set(product.id, key)
   }
@@ -434,6 +447,61 @@ function currencyFinding(catalog: BillingCatalog, state: BillingOrganizationStat
       )]
 }
 
+/** What each plan and pack product the catalog sells is priced and grants, as `billing sync` makes it, by product key. */
+function catalogTerms(catalog: BillingCatalog, currency: string | undefined): Array<{ key: string, amounts: Array<[string | undefined, number]>, units?: number }> {
+  const plans = Object.entries(catalog.plans ?? {}).filter(([, plan]) => !plan.retired).flatMap(([key, plan]) => pricedIntervals(plan).map((interval) => {
+    const grantInterval = interval === 'year' && plan.meterCycle === 'month' ? 'month' : interval
+    const units = plan.credits && !plan.credits.once ? planCreditUnits(plan.credits, grantInterval) : undefined
+    const amounts = planPricesByCurrency(plan, currency).flatMap(([code, byInterval]) => {
+      const amount = byInterval[interval]
+      return amount === undefined ? [] : [[code, amount] as [string | undefined, number]]
+    })
+    return { key: planProductKey(key, interval), amounts, ...(units === undefined ? {} : { units }) }
+  }))
+  const packs = Object.entries(catalog.packs ?? {}).map(([key, pack]) => ({ key, amounts: packPricesByCurrency(pack, currency), units: pack.credits.units }))
+  return [...plans, ...packs]
+}
+
+/** How one product drifted from the catalog: each price, in a currency both name, and its credit grant's units. */
+function termsDrift(terms: ReturnType<typeof catalogTerms>[number], live: BillingOrganizationState['productByKey'][string]): string[] {
+  const prices = live.prices ?? {}
+  const values = Object.values(prices)
+  const drift = terms.amounts.flatMap(([code, amount]) => {
+    // A price that names no currency is in the organization's default: the one live price, when there is one.
+    const current = code === undefined ? (values.length === 1 ? values[0] : undefined) : prices[code]
+    const unit = code ? ` ${code}` : ''
+    return current === undefined || current === amount ? [] : [`${terms.key} is priced ${current}${unit}, the catalog ${amount}${unit}`]
+  })
+  if (terms.units !== undefined && live.creditUnits !== undefined && live.creditUnits !== terms.units) drift.push(`${terms.key} grants ${live.creditUnits} credits, the catalog ${terms.units}`)
+  return drift
+}
+
+/**
+ * Whether each plan and pack product is priced and grants credits as the
+ * catalog says. `billing sync` makes a product once and never rewrites it
+ * (an order references its price), so a price or a grant changed since, in
+ * either place, is drift: customers pay and receive what the provider has,
+ * while the pricing page reads the catalog's credits. A product not made
+ * yet is left to `billing sync`.
+ */
+function catalogDriftFinding(catalog: BillingCatalog, state: BillingOrganizationState): PreflightFinding[] {
+  const made = catalogTerms(catalog, catalog.currency?.toLowerCase() ?? state.defaultCurrency).flatMap((entry) => {
+    const live = state.productByKey[entry.key]
+    return live ? [{ entry, live }] : []
+  })
+  // Nothing made yet: nothing to compare, and `billing sync` makes it as the catalog says.
+  if (made.length === 0) return []
+  const problems = made.flatMap(({ entry, live }) => termsDrift(entry, live))
+  return [problems.length === 0
+    ? finding('billing-catalog-drift', 'pass', 'Every plan and pack product is priced and grants credits as billing.catalog.ts says.')
+    : finding(
+        'billing-catalog-drift',
+        'warn',
+        `${problems.join('; ')} (prices in the currency's smallest unit): customers pay and receive what the provider has, not what billing.catalog.ts says.`,
+        'A price: put billing.catalog.ts back to what the provider sells, or rename the key to publish a new product at the catalog\'s price (the provider never rewrites a price that carries orders). A credit grant: change it in the provider dashboard (new grants follow it), or put the catalog back. `npx nuxt-backend billing sync --dry-run` lists the same drift.',
+      )]
+}
+
 /** The plan pass finding, for a catalog that offers a plan as a gift. */
 function passFindings(catalog: BillingCatalog, state: BillingOrganizationState): PreflightFinding[] {
   const giftable = giftablePlans(catalog).map(([key, , months]) => [key, months] as [string, readonly number[]])
@@ -636,6 +704,7 @@ export function collectBillingFindings(
   findings.push(...checkoutLinksFinding(state))
   findings.push(...currencyFinding(catalog, state))
   findings.push(...planBenefitsFinding(catalog, state))
+  findings.push(...catalogDriftFinding(catalog, state))
   if (packs.length > 0) findings.push(giftTwinsFinding(packs.map(([key]) => key), state))
   findings.push(...passFindings(catalog, state))
 

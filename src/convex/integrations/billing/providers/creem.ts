@@ -195,6 +195,10 @@ export function createCreemProvider({ apiKey, environment, fetch: fetchImpl }: P
         body: { product_id: productId, update_behavior: proration === 'immediately' ? 'proration-charge-immediately' : 'proration-none' },
       })
     },
+    // Creem schedules no plan change: its `proration-none` switches at once and bills the new price from the renewal.
+    cancelScheduledChange: async () => {
+      throw new ProviderUnsupportedError('creem', 'take back a scheduled plan change', 'Creem schedules none: change the plan back.')
+    },
     cancelSubscription: async (id, options) => {
       await call('cancellation', { method: 'POST', path: `${subscriptionPath(id)}/cancel`, body: { mode: options?.immediately ? 'immediate' : 'scheduled' } })
     },

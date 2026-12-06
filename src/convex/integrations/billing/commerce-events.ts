@@ -10,7 +10,7 @@ import type { BillingCustomers } from './customers.js'
 import type { BillingEntitlements } from './entitlements.js'
 import type { BillingFreePlan, FreePlanStart, QueueCtx } from './free-plan.js'
 import type { BillingGifts } from './gifts.js'
-import type { NeutralBillingEvent, NeutralOrder, NeutralSubscription } from './providers/types.js'
+import type { NeutralBillingEvent, NeutralOrder, NeutralRefund, NeutralSubscription } from './providers/types.js'
 import type { ProviderCtx, RunWriteCtx } from './types/base.js'
 
 // What adapter mode (commerce.ts) does with a provider's verified, neutral
@@ -139,6 +139,11 @@ function periodStartOf(subscription: Pick<SubscriptionRow, 'currentPeriodStart'>
   return start !== undefined && start <= orderedAt ? start : orderedAt - DAY_MS
 }
 
+/** An amount with its currency, where both are known. */
+function chargeOf(amount: number | null | undefined, currency: string | null | undefined): { amount: number, currency: string } | null {
+  return typeof amount === 'number' && currency ? { amount, currency } : null
+}
+
 /** Whether a recorded order was taken back whole: refunded in full or disputed. */
 function reversed(order: { status: string }): boolean {
   return order.status === 'refunded' || order.status === 'disputed'
@@ -153,7 +158,7 @@ export function createCommerceEvents(
   { refreshEntitlements }: Pick<BillingEntitlements, 'refreshEntitlements'>,
   { recordTrial }: Pick<BillingCustomers, 'recordTrial'>,
   freePlan: Pick<BillingFreePlan, 'restartAfterRevoke'>,
-  gifts: Pick<BillingGifts, 'commerceOrderPaid' | 'commerceOrderReversed'>,
+  gifts: Pick<BillingGifts, 'commerceOrderPaid' | 'commerceOrderReversed' | 'commerceRefundFailed'>,
 ) {
   const { provider, providerLib, components, webhookLog, webhookSecret, recordEvent, entityDeleting, cache } = context
   const commerce = context.commerce!
@@ -204,14 +209,16 @@ export function createCommerceEvents(
     const prior: Partial<SubscriptionRow> = existing ?? {}
     const productId = subscription.productId ?? prior.productId ?? ''
     const product = productOf(productId)
-    const price = priceOf(product)
+    // What the provider bills each renewal, where it says (Dodo in the buyer's currency); what it said before for the same product, where this delivery can't (a price read that failed); else the catalog's price. Another product's charge is never carried over.
+    const kept: Partial<SubscriptionRow> = prior.productId === productId ? prior : {}
+    const price = chargeOf(subscription.amount, subscription.currency) ?? chargeOf(kept.amount, kept.currency) ?? priceOf(product)
     return {
       id: subscription.id,
       customerId: entityId,
       createdAt: prior.createdAt ?? now,
       modifiedAt: now,
-      amount: price?.amount ?? prior.amount ?? null,
-      currency: price?.currency ?? prior.currency ?? null,
+      amount: price?.amount ?? kept.amount ?? null,
+      currency: price?.currency ?? kept.currency ?? null,
       recurringInterval: product?.kind === 'plan' ? product.interval : prior.recurringInterval ?? null,
       startedAt: prior.startedAt ?? now,
       productId,
@@ -222,17 +229,27 @@ export function createCommerceEvents(
   }
 
   /**
-   * Keep a plan change scheduled for the next period past a delivery of its
-   * subscription, which no adapter's delivery names: recorded again at the
-   * row's new time while it is still to come and the row still on the old
-   * product, dropped once the row moved to it.
+   * Settle the plan change recorded for a subscription with a delivery of
+   * it: the one the delivery names (Dodo's `scheduled_change`, a Stripe
+   * schedule read whole, none on a Stripe subscription with no schedule) is
+   * recorded while it is still to come and the row still on the old
+   * product. A delivery that can't say (a Stripe schedule whose phases are
+   * not set yet, Creem's) leaves the recorded one as it is, dropped only
+   * once the row moved to it or ended: written again at this delivery's
+   * time, it could go over a lifecycle answer newer than the delivery.
+   * Recorded as of when the provider held it (`observedAt`, the event's
+   * time or its read's), so a late or retried delivery never undoes a
+   * change made since; the row's time where the delivery does not say.
    */
-  const keepScheduledChange = async (ctx: RunWriteCtx, entityId: string, row: SubscriptionRow): Promise<void> => {
+  const keepScheduledChange = async (ctx: RunWriteCtx, entityId: string, row: SubscriptionRow, { scheduledChange: delivered, observedAt }: NeutralSubscription): Promise<void> => {
     const [change] = await ctx.runQuery(cache.subscriptionChanges, { subscriptionIds: [row.id] })
-    const pending = change?.pendingChange
-    if (!pending) return
-    const kept = pending.appliesAt > Date.now() && pending.productId !== row.productId && !row.endedAt
-    await ctx.runMutation(cache.recordSubscriptionChange, { subscriptionId: row.id, userId: entityId, pendingChange: kept ? pending : null, resumesAt: change.resumesAt, modifiedAt: Date.parse(row.modifiedAt ?? '') || Date.now() })
+    const pending = delivered === undefined ? change?.pendingChange : delivered
+    const at = observedAt ?? (Date.parse(row.modifiedAt ?? '') || Date.now())
+    // None to record over none recorded: a delivery saying "none" still writes its time when newer, so an older one naming a change that came late can't bring it back.
+    if (!pending && !change?.pendingChange && (delivered === undefined || (change && at <= change.modifiedAt))) return
+    const kept = pending && pending.appliesAt > Date.now() && pending.productId !== row.productId && !row.endedAt
+    if (kept && delivered === undefined) return
+    await ctx.runMutation(cache.recordSubscriptionChange, { subscriptionId: row.id, userId: entityId, pendingChange: kept ? { productId: pending.productId, appliesAt: pending.appliesAt } : null, resumesAt: change?.resumesAt ?? null, modifiedAt: at })
   }
 
   const onSubscription = async (ctx: RunWriteCtx, subscription: NeutralSubscription): Promise<void> => {
@@ -255,7 +272,7 @@ export function createCommerceEvents(
       await ctx.runMutation(refs.lapseSubscriptionGrants, { userId: entityId, subscriptionId: row.id })
     }
     await ctx.runMutation(providerLib.updateSubscription, { subscription: row as unknown as Record<string, unknown> })
-    await keepScheduledChange(ctx, entityId, row)
+    await keepScheduledChange(ctx, entityId, row, subscription)
     if (row.trialStart && !existing?.trialStart) await recordTrial(ctx, entityId)
     await refreshEntitlements(ctx, entityId)
     // The month's grant goes by its key, so this and the order's start grant it once.
@@ -400,7 +417,8 @@ export function createCommerceEvents(
 
   const onRefund = async (ctx: RunWriteCtx, event: Extract<NeutralBillingEvent, { type: 'order.refunded' }>): Promise<void> => {
     const { refund } = event
-    // A refund pending or failed moves nothing: its `succeeded` delivery does.
+    if (refund.status === 'failed' && refund.orderId) return onRefundFailed(ctx, { ...refund, orderId: refund.orderId })
+    // A pending refund moves no money or credits: its `succeeded` delivery does.
     if (refund.status !== 'succeeded' || !refund.orderId) return
     if (!await movesNow(ctx, refund.orderId, { kind: 'refund', refundId: refund.id, ...(refund.amount === null ? {} : { amount: refund.amount }) })) return
     const counted = await ctx.runMutation(refs.refundOrder, { orderId: refund.orderId, refundId: refund.id, ...(refund.amount === null ? {} : { amount: refund.amount }) })
@@ -412,6 +430,31 @@ export function createCommerceEvents(
     await gifts.commerceOrderReversed(ctx, order.orderId)
     await refreshEntitlements(ctx, order.entityId)
     if (counted.counted) await recordEvent(ctx, order.entityId, { type: 'billing.order_refunded', actor: null, targetId: order.orderId, data: { amount: refund.amount ?? order.amount, currency: refund.currency ?? order.currency } })
+  }
+
+  /**
+   * A refund that failed (Stripe's card refund the customer's bank
+   * returned after it succeeded, `refund.failed`; one failed at once): the
+   * money stayed, as Stripe's balance got it back. One counted comes off
+   * its order, the credits it took back with it, and one not counted yet
+   * never counts; a gift stays as the refund left it. The operator settles
+   * with the customer outside the provider, as Stripe asks: it takes no
+   * new refund of that charge.
+   */
+  /** What a failed refund did to its order's credits, as its log says it: a whole refund's come back, but a period's since replaced; a partial one took none. */
+  const creditsBack = (whole: boolean, restored: number): string =>
+    restored > 0 ? `${restored} credits taken back when it was refunded in full are spendable again` : whole ? 'no credits came back: refunded in full, it had none taken back, or they have lapsed since, as a later period or the subscription\'s end lapses them' : 'it kept its credits, as an order refunded only in part does'
+
+  const onRefundFailed = async (ctx: RunWriteCtx, refund: NeutralRefund & { orderId: string }): Promise<void> => {
+    const order = await ctx.runQuery(refs.getOrder, { orderId: refund.orderId })
+    if (order && await entityDeleting(ctx, order.entityId)) return
+    const failed = await ctx.runMutation(refs.failRefund, { orderId: refund.orderId, refundId: refund.id, ...(refund.amount === null ? {} : { amount: refund.amount }) })
+    // Every delivery refreshes: a retry after the write above still brings the cache up to it, and an order recorded since the read above is the ledger's answer.
+    const entityId = order?.entityId ?? failed?.order.entityId
+    if (entityId) await refreshEntitlements(ctx, entityId)
+    // A gift's purchase says it for the gift; another order says it here.
+    if (await gifts.commerceRefundFailed(ctx, refund) || !failed?.undone) return
+    logBackend('error', 'billing.refund_failed', `A refund of order ${refund.orderId} failed at ${merchant} after it went through (the customer's bank returned it): the order counts as ${failed.order.status === 'paid' ? 'paid' : 'partly refunded'} again, and ${creditsBack(order?.status === 'refunded', failed.restored)}. Refund the customer outside ${merchant} if you still mean to.`)
   }
 
   const onDispute = async (ctx: RunWriteCtx, orderId: string | null): Promise<void> => {

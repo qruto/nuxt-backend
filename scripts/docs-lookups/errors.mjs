@@ -21,7 +21,7 @@ const HANDLING = {
   quota_exceeded: 'Say how many are used of how many, and offer the plans in `plans`, or ask the person to remove one first.',
   invalid_input: 'Mark `field` and show the message.',
   not_ready: 'Don\'t offer a retry: something has to happen first. `reason` says what (below).',
-  unavailable: 'Retry later only for `provider_refused`; the other reasons need the deployment fixed, and `reason` tells an operator what.',
+  unavailable: 'Retry later for `provider_refused`, and for `refund_refused` only once what refused it is settled (its row below says what); the other reasons need the deployment fixed, and `reason` tells an operator what.',
 }
 
 /** What else a code's entry says, under its table. */

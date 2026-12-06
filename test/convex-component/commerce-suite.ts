@@ -330,10 +330,37 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       expect(changed?.pendingChange).toMatchObject({ productId: fixture.ids.pro })
       expect((await deliver(events.updated(subscription))).status).toBe(200)
       expect((await current(ada))?.pendingChange).toMatchObject({ productId: fixture.ids.pro })
-      // A later lifecycle call reads back no schedule, and keeps the one recorded.
+      // A later lifecycle call reads back the change the provider holds, and keeps it.
       await ada.action(fn<'action'>('billing:pauseSubscription'), {})
       expect((await current(ada))?.pendingChange).toMatchObject({ productId: fixture.ids.pro })
+      // Taken back at the provider, and gone from the plan as the next delivery says too.
+      await ada.action(fn<'action'>('billing:cancelPendingChange'), {})
+      expect((await current(ada))?.pendingChange).toBeNull()
+      expect((await deliver(events.updated(subscription))).status).toBe(200)
+      expect((await current(ada))?.pendingChange).toBeNull()
     })
+
+    if (fixture.name === 'dodo') {
+      test('keeps a change taken back at the provider gone, though the delivery that scheduled it comes after the one saying none', async () => {
+        const ada = await freeAda()
+        const subscription = events.subscription(ada.workspaceId!)
+        api.subscriptions[String(subscription.subscription_id)] = subscription
+        expect((await deliver(events.created(subscription))).status).toBe(200)
+        const start = Date.now()
+        vi.useFakeTimers({ toFake: ['Date'], now: start + 2 * 3600_000 })
+        try {
+          // Taken back in the Dashboard: its delivery comes first, and nothing was recorded before it.
+          expect((await deliver(events.updated({ ...subscription, scheduled_change: null }))).status).toBe(200)
+          vi.setSystemTime(start + 3600_000)
+          // The scheduling delivery, an hour older, comes late: it changes nothing.
+          expect((await deliver(events.updated({ ...subscription, scheduled_change: { product_id: fixture.ids['pro:year'], effective_at: subscription.next_billing_date } }))).status).toBe(200)
+          expect((await current(ada))?.pendingChange).toBeNull()
+        }
+        finally {
+          vi.useRealTimers()
+        }
+      })
+    }
 
     test('records a plan change\'s charge for the new price, though it lands before the change\'s own delivery', async () => {
       vi.useFakeTimers({ toFake: ['setTimeout'] })

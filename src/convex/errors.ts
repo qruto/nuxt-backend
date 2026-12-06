@@ -63,9 +63,17 @@ const personMessage = v.optional(v.string())
  *   `reason` say which and why. Only `provider_refused` may pass on a retry;
  *   the others need the deployment fixed, but a kill switch's
  *   (`signups_paused`, `checkout_paused`, `ai_paused`, service `signups`,
- *   `checkout` or `ai`), which an administrator turns off, and billing's
+ *   `checkout` or `ai`), which an administrator turns off, billing's
  *   `not_launched` (a production deployment with no provider token or
- *   production catalog yet), which launching it ends. Nothing throws service `backend`
+ *   production catalog yet), which launching it ends, and its
+ *   `refund_refused` (the provider declined this refund request, which
+ *   refunded nothing more: a balance short of it, which passes once it is
+ *   topped up, or a payment refunded already, still being refunded, past
+ *   its window, disputed, or one whose refund failed before (Stripe takes
+ *   no other); the server error names which, by the provider's code, and
+ *   what to settle there: a gift refund that failed at once has no code,
+ *   and its error points to the refund on the payment in the provider's
+ *   dashboard). Nothing throws service `backend`
  *   with reason `unexpected`: it is how a composable's `error` reads a
  *   failure without a code (a crash, an app's own error), and says nothing
  *   about whether a service is down.

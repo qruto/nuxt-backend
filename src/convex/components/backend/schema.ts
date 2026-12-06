@@ -310,6 +310,9 @@ export const vPendingSpend = v.object({
   releaseJobId: v.optional(v.string()),
 })
 
+/** A credit pack's grant as a gift keeps it from its purchase: the meter, the units, and whether they roll over. */
+export const vPackCredits = v.object({ meter: v.string(), units: v.number(), rollover: v.boolean() })
+
 /**
  * A gift purchase: one user pays for products (credit packs, plans) that a
  * recipient — identified by email — receives. Created at gift checkout, marked
@@ -340,6 +343,9 @@ const vGiftRow = v.object({
   // The pack's catalog key, and the private gift product the purchaser bought.
   pack: v.optional(v.string()),
   giftProductId: v.optional(v.string()),
+  // On an adapter provider, the pack's credits as the purchaser bought them:
+  // the claim grants these, whatever the catalog says by then.
+  packCredits: v.optional(vPackCredits),
   // What the purchase order charged, in the currency's smallest unit.
   amount: v.optional(v.number()),
   currency: v.optional(v.string()),
@@ -362,6 +368,9 @@ const vGiftRow = v.object({
   notifiedAt: v.optional(v.number()),
   claimedAt: v.optional(v.number()),
   refundedAt: v.optional(v.number()),
+  // When the provider refused a cancellation's refund at once (adapter
+  // providers): the next cancellation is a new attempt, under a new key.
+  refundFailedAt: v.optional(v.number()),
   // A plan pass (the gift is a plan for `months` months, not a pack): the
   // plan's catalog key and the length the purchaser paid for.
   plan: v.optional(v.string()),
@@ -518,6 +527,10 @@ export const billingTables = {
     refundedAmount: v.number(),
     /** The refunds counted in `refundedAmount`, by id: a redelivered refund counts once. */
     refundIds: v.array(v.string()),
+    /** The refunds that failed (a card refund the customer's bank returned), by id, among `refundIds`: counted no more, nor again. */
+    failedRefundIds: v.optional(v.array(v.string())),
+    /** How many refund requests of it the provider refused: the next one goes under a new idempotency key, as the refused key answers its refusal again. */
+    refundsRefused: v.optional(v.number()),
     createdAt: v.number(),
   })
     .index('orderId', ['orderId'])
@@ -527,11 +540,15 @@ export const billingTables = {
   // until the order's own delivery records it: the order then lands
   // refunded or disputed, and its credits go back with it. One row per
   // refund id (a dispute's is `dispute`), so a redelivery is held once.
+  // A refund that failed before its order landed stays as `failed`: the
+  // order lands without it, and a late delivery of its success is held
+  // no more.
   billingCommerceReversals: defineTable({
     orderId: v.string(),
     kind: v.union(v.literal('refund'), v.literal('dispute')),
     refundId: v.string(),
     amount: v.optional(v.number()),
+    failed: v.optional(v.boolean()),
     at: v.number(),
   })
     .index('orderId', ['orderId']),
@@ -551,6 +568,8 @@ export const billingTables = {
     consumedAtGrant: v.number(),
     /** Set once the grant lapsed or was taken back: what of it left the balance. */
     closed: v.optional(v.number()),
+    /** Closed by a refund or a dispute rather than a lapse: a refund that fails afterwards opens it again, unless a lapse it would have met since (a later plan grant, its subscription's end) cleared this. */
+    revoked: v.optional(v.boolean()),
     /** The order that paid for it, which a refund or a dispute takes it back with: its own, or a yearly plan's month. */
     orderId: v.optional(v.string()),
     /** A yearly plan's month: the subscription it was granted for, whose end lapses it, its order landed or not. */

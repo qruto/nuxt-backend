@@ -283,6 +283,12 @@
       "url": "/docs/reference/cli/diagnostics#billing-plan-benefits",
       "entry": "### `billing-plan-benefits`\n\nEvery plan product that exists carries the credit grant for its cycle (`<plan>-credits`, `<plan>-credits-year`) and the plan's features. A product not made yet is left to the sync.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `billing` | Plan benefits | Warns, never fails | Still a warning | No |\n\n**Why it matters:** The sync finds a product by its key and keeps what it was made with: a grant or a feature added to the catalog since, or one another app's catalog on the same organization left off, reaches none of its subscribers until it is attached. **Fix:** Run `npx nuxt-backend billing sync`: it attaches a missing benefit to the plan's product, and the provider grants it to its current subscribers too. A product that grants other credits on the same meter is drift: swap them in the provider's dashboard. Check it again with `npx nuxt-backend doctor --only billing`."
     },
+    "billing-catalog-drift": {
+      "capability": "billing",
+      "title": "Catalog drift",
+      "url": "/docs/reference/cli/diagnostics#billing-catalog-drift",
+      "entry": "### `billing-catalog-drift`\n\nOn Polar (on Stripe, Dodo and Creem the products are yours, mapped by id, and doctor reads no price there), every plan and pack product that exists is priced as the catalog prices it, in each currency both name, and its credit grant, where it has one, gives the units the catalog says (a plan's grant for its cycle; a missing grant is [`billing-plan-benefits`](#billing-plan-benefits)). A retired plan is not checked, and a product not made yet is left to the sync.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `billing` | Catalog drift | Warns, never fails | Still a warning | No |\n\n**Why it matters:** The sync adds a currency the catalog adds to a product and keeps its trial in line, but never changes an amount or a grant it made, since an order references its price: a price or a grant changed since, in the catalog or in the provider's dashboard, means customers pay and receive what the provider has, while the pricing page shows the catalog's credits. **Fix:** A price: put `billing.catalog.ts` back to what the provider sells, or rename the key to publish a new product at the catalog's price ([Sync](/docs/build/billing/catalog#sync): drift is reported, never fixed). A credit grant: change it in the provider's dashboard (new grants follow it), or put the catalog back. `npx nuxt-backend billing sync --dry-run` lists the same drift. Check it again with `npx nuxt-backend doctor --only billing`."
+    },
     "billing-gift-twins": {
       "capability": "billing",
       "title": "Gift products",
@@ -336,6 +342,12 @@
       "title": "Promotions on the provider",
       "url": "/docs/reference/cli/diagnostics#billing-adapter-promotions",
       "entry": "### `billing-adapter-promotions`\n\nOn Stripe, Dodo or Creem, the catalog declares promotions (`discounts`) still running. Those are Polar's: a checkout that names one is refused there, and the pricing page offers none. No finding without one.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `billing` | Promotions on the provider | Warns, never fails | Still a warning | No |\n\n**Why it matters:** A promotion the app advertises would be refused at checkout. **Fix:** Create the codes in the provider's dashboard: a checkout takes one as `discountCode`. Check it again with `npx nuxt-backend doctor --only billing`."
+    },
+    "billing-adapter-usage": {
+      "capability": "billing",
+      "title": "Usage billing on the provider",
+      "url": "/docs/reference/cli/diagnostics#billing-adapter-usage",
+      "entry": "### `billing-adapter-usage`\n\nOn Stripe, Dodo or Creem, a plan still sold prices usage past its credits (`usage`). Only Polar bills that. No finding without one.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `billing` | Usage billing on the provider | Warns, never fails | Still a warning | No |\n\n**Why it matters:** Nothing bills the overage there: a spend with `allowOverage` takes the balance below zero, and nobody pays for it. The package's own AI work does the same with a charge for work already done, whatever your spends ask: the charge an AI job owes (one given up too, when an admin retries it), and a stream or chat reply that settles after its reservation was released on timeout. Each goes past the balance by at most its own price, and several add up, unbilled. **Fix:** Sell more credits as packs, and spend without `allowOverage`, so a spend of your own past the balance is refused (`insufficient_credits`); AI work already done still settles past it, so keep each job's and reply's price small against what a plan grants. Or bill on Polar, which bills that overage too. Check it again with `npx nuxt-backend doctor --only billing`."
     },
     "billing-catalog-production": {
       "capability": "billing",

@@ -769,6 +769,10 @@
           "to": "/docs/reference/cli/diagnostics#billing-plan-benefits"
         },
         {
+          "name": "billing-catalog-drift",
+          "to": "/docs/reference/cli/diagnostics#billing-catalog-drift"
+        },
+        {
           "name": "billing-gift-twins",
           "to": "/docs/reference/cli/diagnostics#billing-gift-twins"
         },
@@ -803,6 +807,10 @@
         {
           "name": "billing-adapter-promotions",
           "to": "/docs/reference/cli/diagnostics#billing-adapter-promotions"
+        },
+        {
+          "name": "billing-adapter-usage",
+          "to": "/docs/reference/cli/diagnostics#billing-adapter-usage"
         },
         {
           "name": "billing-catalog-production",
@@ -1705,9 +1713,9 @@
       "kind": "Findings",
       "items": [
         {
-          "name": "113 in all",
+          "name": "115 in all",
           "to": "/docs/reference/cli/diagnostics",
-          "label": "113 findings in all"
+          "label": "115 findings in all"
         }
       ]
     }
