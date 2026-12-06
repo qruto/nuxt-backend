@@ -90,8 +90,8 @@ function fakeStripe(): FakeStripe {
     await state.during?.(method, path)
     const json = (value: unknown) => new Response(JSON.stringify(value), { status: 200, headers: { 'content-type': 'application/json' } })
     if (path === 'refunds' && state.refunds.declined) {
-      // Stripe names most refusals in `code`, a refund after a failed one in `message_code`, as its API answers them.
-      const named = state.refunds.declined === 'charge_already_failed_refund' ? { message_code: state.refunds.declined } : { code: state.refunds.declined }
+      // Stripe names most refusals in `code`, a refund after a failed one in `message_code` beside another code.
+      const named = state.refunds.declined === 'charge_already_failed_refund' ? { code: 'invalid_request', message_code: state.refunds.declined } : { code: state.refunds.declined }
       return new Response(JSON.stringify({ error: { type: 'invalid_request_error', ...named } }), { status: 400 })
     }
     if (path === 'refunds' && state.refunds.status) return json({ id: 're_test_1', payment_intent: body.get('payment_intent'), amount: 500, currency: 'usd', status: state.refunds.status })

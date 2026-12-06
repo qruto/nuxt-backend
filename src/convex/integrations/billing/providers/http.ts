@@ -19,17 +19,17 @@ export interface ProviderRequest {
 export type ProviderCall = <T = unknown>(operation: string, request: ProviderRequest) => Promise<T>
 
 /**
- * The provider's own error code, when its error body carries one, for the
- * log; never its message. Stripe names some refusals in `message_code`
- * instead of `code` (`charge_already_failed_refund`), beside a `type` too
- * broad to act on.
+ * The provider's own error codes, when its error body carries them, for the
+ * log; never its message. Stripe names some refusals in `message_code`, apart
+ * from `code` (`charge_already_failed_refund`, a refund of a charge whose
+ * refund failed), beside a `type` too broad to act on.
  */
-function errorCodeOf(body: unknown): string | undefined {
-  if (typeof body !== 'object' || body === null) return undefined
+function errorCodesOf(body: unknown): { code?: string, messageCode?: string } {
+  if (typeof body !== 'object' || body === null) return {}
   const record = body as Record<string, unknown>
   const nested = typeof record.error === 'object' && record.error !== null ? record.error as Record<string, unknown> : record
-  const code = nested.code ?? nested.message_code ?? nested.type ?? record.code
-  return typeof code === 'string' && code.length <= 80 ? code : undefined
+  const short = (value: unknown) => typeof value === 'string' && value.length <= 80 ? value : undefined
+  return { code: short(nested.code ?? nested.type ?? record.code), messageCode: short(nested.message_code) }
 }
 
 /** The request's URL: `path` under `baseUrl`, with the query's defined values. */
@@ -50,14 +50,14 @@ function encodedBody(body: unknown): { body?: string, headers: Record<string, st
 
 /** The refusal a failed answer becomes: its status, and the provider's error code when the body names one. */
 async function refusalOf(provider: BillingProviderName, operation: string, response: Response): Promise<ProviderHttpError> {
-  let code: string | undefined
+  let codes: { code?: string, messageCode?: string } = {}
   try {
-    code = errorCodeOf(await response.json())
+    codes = errorCodesOf(await response.json())
   }
   catch {
     // No JSON body: the status says enough.
   }
-  return new ProviderHttpError(provider, operation, response.status, code)
+  return new ProviderHttpError(provider, operation, response.status, codes.code, codes.messageCode)
 }
 
 /** A successful answer's body: bytes, nothing, or JSON. */

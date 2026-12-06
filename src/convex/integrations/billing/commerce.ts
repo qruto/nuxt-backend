@@ -264,9 +264,10 @@ export function commerceFailure(error: unknown, operation: string): Error {
   if (error instanceof ProviderUnsupportedError) {
     return backendError('unavailable', { service: 'billing', reason: 'provider_unsupported' }, error.message)
   }
-  const declined = error instanceof ProviderHttpError && error.code ? REFUND_REFUSALS[error.code] : undefined
-  if (declined && /refund/.test(operation)) {
-    return backendError('unavailable', { service: 'billing', reason: 'refund_refused' }, `[nuxt-backend] ${(error as ProviderHttpError).provider} declined the ${operation} (${(error as ProviderHttpError).code}): ${declined}`)
+  // The narrower code first: Stripe names a refund after a failed one in `message_code` only.
+  const named = error instanceof ProviderHttpError ? [error.messageCode, error.code].find(code => code !== undefined && Object.hasOwn(REFUND_REFUSALS, code)) : undefined
+  if (named && /refund/.test(operation)) {
+    return backendError('unavailable', { service: 'billing', reason: 'refund_refused' }, `[nuxt-backend] ${(error as ProviderHttpError).provider} declined the ${operation} (${named}): ${REFUND_REFUSALS[named]}`)
   }
   if (error instanceof ProviderHttpError || error instanceof TypeError) {
     return backendError('unavailable', { service: 'billing', reason: 'provider_refused' }, `[nuxt-backend] Billing is temporarily unavailable — the provider refused the ${operation}. Try again shortly.`)

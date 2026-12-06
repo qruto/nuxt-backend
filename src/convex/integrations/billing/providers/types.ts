@@ -300,12 +300,15 @@ export class ProviderHttpError extends Error {
   readonly operation: string
   readonly statusCode: number
   readonly code: string | undefined
-  constructor(provider: BillingProviderName, operation: string, statusCode: number, code?: string) {
-    super(`[nuxt-backend] ${provider} refused ${operation} (HTTP ${statusCode}${code ? `, ${code}` : ''}).`)
+  /** A narrower code some refusals carry apart from `code` (Stripe's `message_code`). */
+  readonly messageCode: string | undefined
+  constructor(provider: BillingProviderName, operation: string, statusCode: number, code?: string, messageCode?: string) {
+    super(`[nuxt-backend] ${provider} refused ${operation} (HTTP ${statusCode}${[code, messageCode].filter(Boolean).map(named => `, ${named}`).join('')}).`)
     this.provider = provider
     this.operation = operation
     this.statusCode = statusCode
     this.code = code
+    this.messageCode = messageCode
   }
 }
 
