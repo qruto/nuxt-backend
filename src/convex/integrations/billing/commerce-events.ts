@@ -239,10 +239,12 @@ export function createCommerceEvents(
   const keepScheduledChange = async (ctx: RunWriteCtx, entityId: string, row: SubscriptionRow, { scheduledChange: delivered, observedAt }: NeutralSubscription): Promise<void> => {
     const [change] = await ctx.runQuery(cache.subscriptionChanges, { subscriptionIds: [row.id] })
     const pending = delivered === undefined ? change?.pendingChange : delivered
-    if (!pending && !change?.pendingChange) return
+    const at = observedAt ?? (Date.parse(row.modifiedAt ?? '') || Date.now())
+    // None to record over none recorded: a delivery saying "none" still writes its time when newer, so an older one naming a change that came late can't bring it back.
+    if (!pending && !change?.pendingChange && (delivered === undefined || (change && at <= change.modifiedAt))) return
     const kept = pending && pending.appliesAt > Date.now() && pending.productId !== row.productId && !row.endedAt
     if (kept && delivered === undefined) return
-    await ctx.runMutation(cache.recordSubscriptionChange, { subscriptionId: row.id, userId: entityId, pendingChange: kept ? { productId: pending.productId, appliesAt: pending.appliesAt } : null, resumesAt: change?.resumesAt ?? null, modifiedAt: observedAt ?? (Date.parse(row.modifiedAt ?? '') || Date.now()) })
+    await ctx.runMutation(cache.recordSubscriptionChange, { subscriptionId: row.id, userId: entityId, pendingChange: kept ? { productId: pending.productId, appliesAt: pending.appliesAt } : null, resumesAt: change?.resumesAt ?? null, modifiedAt: at })
   }
 
   const onSubscription = async (ctx: RunWriteCtx, subscription: NeutralSubscription): Promise<void> => {
@@ -434,17 +436,20 @@ export function createCommerceEvents(
    * with the customer outside the provider, as Stripe asks: it takes no
    * new refund of that charge.
    */
+  /** What a failed refund did to its order's credits, as its log says it: a whole refund's come back, but a period's since replaced; a partial one took none. */
+  const creditsBack = (whole: boolean, restored: number): string =>
+    restored > 0 ? `${restored} credits its refund took back are spendable again` : whole ? 'no credits came back: its refund took none, or a later period\'s grant replaced them' : 'it kept its credits, as a partial refund does'
+
   const onRefundFailed = async (ctx: RunWriteCtx, refund: NeutralRefund & { orderId: string }): Promise<void> => {
     const order = await ctx.runQuery(refs.getOrder, { orderId: refund.orderId })
     if (order && await entityDeleting(ctx, order.entityId)) return
     const failed = await ctx.runMutation(refs.failRefund, { orderId: refund.orderId, refundId: refund.id, ...(refund.amount === null ? {} : { amount: refund.amount }) })
-    // Every delivery refreshes: a retry after the write above still brings the cache up to it.
-    if (order) await refreshEntitlements(ctx, order.entityId)
+    // Every delivery refreshes: a retry after the write above still brings the cache up to it, and an order recorded since the read above is the ledger's answer.
+    const entityId = order?.entityId ?? failed?.order.entityId
+    if (entityId) await refreshEntitlements(ctx, entityId)
     // A gift's purchase says it for the gift; another order says it here.
     if (await gifts.commerceRefundFailed(ctx, refund) || !failed?.undone) return
-    // A whole refund took the order's credits back, and they return; a partial one never took any.
-    const credits = order?.status === 'refunded' ? 'the credits its refund took back are spendable again' : 'it kept its credits, as a partial refund does'
-    logBackend('error', 'billing.refund_failed', `A refund of order ${refund.orderId} failed at ${merchant} after it went through (the customer's bank returned it): the order counts as ${failed.order.status === 'paid' ? 'paid' : 'partly refunded'} again, and ${credits}. Refund the customer outside ${merchant} if you still mean to.`)
+    logBackend('error', 'billing.refund_failed', `A refund of order ${refund.orderId} failed at ${merchant} after it went through (the customer's bank returned it): the order counts as ${failed.order.status === 'paid' ? 'paid' : 'partly refunded'} again, and ${creditsBack(order?.status === 'refunded', failed.restored)}. Refund the customer outside ${merchant} if you still mean to.`)
   }
 
   const onDispute = async (ctx: RunWriteCtx, orderId: string | null): Promise<void> => {

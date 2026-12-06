@@ -529,6 +529,8 @@ export const billingTables = {
     refundIds: v.array(v.string()),
     /** The refunds that failed (a card refund the customer's bank returned), by id, among `refundIds`: counted no more, nor again. */
     failedRefundIds: v.optional(v.array(v.string())),
+    /** How many refund requests of it the provider refused: the next one goes under a new idempotency key, as the refused key answers its refusal again. */
+    refundsRefused: v.optional(v.number()),
     createdAt: v.number(),
   })
     .index('orderId', ['orderId'])
@@ -572,6 +574,8 @@ export const billingTables = {
     orderId: v.optional(v.string()),
     /** A yearly plan's month: the subscription it was granted for, whose end lapses it, its order landed or not. */
     subscriptionId: v.optional(v.string()),
+    /** The grants of its month that it left open as it landed (the monthly cycle's other plans): it lapsed every other plan grant before it. */
+    keeps: v.optional(v.array(v.string())),
     at: v.number(),
   })
     .index('externalId', ['externalId'])

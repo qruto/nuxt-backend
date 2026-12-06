@@ -560,7 +560,14 @@ describe('the orders, the lifecycle and the refusals on Stripe', { timeout: 30_0
     const declined = await refusal(admin.action(fn<'action'>('billing:refundOrder'), { orderId: 'pi_pack', reason: 'customer_request' }))
     expect(declined).toMatchObject({ code: 'unavailable', data: { service: 'billing', reason: 'refund_refused' } })
     // The caller reads the label; the deployment's log keeps the provider's code and what to do.
-    expect(declined?.message).toBe('The payment provider declined this refund, so nothing was refunded.')
+    expect(declined?.message).toBe('The payment provider declined this refund, so this request refunded nothing.')
+    // Once topped up, the retry is a new request: under the refused key Stripe would answer the refusal again.
+    stripe.refunds = {}
+    await admin.action(fn<'action'>('billing:refundOrder'), { orderId: 'pi_pack', reason: 'customer_request' })
+    // A second click before its delivery counts it is that request again, however late: never a second refund.
+    await admin.action(fn<'action'>('billing:refundOrder'), { orderId: 'pi_pack', reason: 'customer_request' })
+    const keys = stripe.calls.filter(call => call.method === 'POST' && call.path === 'refunds').map(call => call.key)
+    expect(keys).toEqual(['refund:pi_pack:500:0:0', 'refund:pi_pack:500:0:1', 'refund:pi_pack:500:0:1'])
   })
 
   test('starts the yearly price\'s period at the change and grants its credits, though its invoice lists the old price\'s unused time first', async () => {
@@ -989,6 +996,16 @@ describe('the credit grant ledger of adapter mode', () => {
     await t.mutation(ledger.revokeOrderGrants, { userId: 'w22', orderId: 'oq2' })
     expect(await t.mutation(ledger.failRefund, { orderId: 'oq2', refundId: 'rq2', amount: 500 })).toMatchObject({ undone: true, restored: 0, order: { status: 'disputed' } })
     expect(await balance('w22')).toBe(400)
+    // Two live plans' grants of the same month keep each other open: the one refunded comes back when its refund fails.
+    await t.mutation(ledger.recordOrder, { ...order, orderId: 'oq4' })
+    const keep = ['cycle:w22:a:2026-12', 'cycle:w22:b:2026-12']
+    await t.mutation(ledger.grantCredits, { userId: 'w22', meterId: 'credits', amount: 100, externalId: keep[0]!, source: 'plan', rollover: false, keep, orderId: 'oq4' })
+    await t.mutation(ledger.grantCredits, { userId: 'w22', meterId: 'credits', amount: 100, externalId: keep[1]!, source: 'plan', rollover: false, keep })
+    const before = await balance('w22')
+    await t.mutation(ledger.refundOrder, { orderId: 'oq4', refundId: 'rq4' })
+    expect(await t.mutation(ledger.revokeOrderGrants, { userId: 'w22', orderId: 'oq4' })).toBe(100)
+    expect(await t.mutation(ledger.failRefund, { orderId: 'oq4', refundId: 'rq4' })).toMatchObject({ restored: 100 })
+    expect(await balance('w22')).toBe(before)
     // A dispute held beside a refund that failed before the order: the order lands disputed, the refund not counted.
     await t.mutation(ledger.holdReversal, { orderId: 'oq3', kind: 'dispute' })
     await t.mutation(ledger.failRefund, { orderId: 'oq3', refundId: 'rq3', amount: 500 })

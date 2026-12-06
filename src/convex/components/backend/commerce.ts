@@ -27,7 +27,7 @@ function orderRow(ctx: { db: QueryCtx['db'] }, orderId: string) {
 
 /** An order row as the app reads it: without the refund ids and the system fields. */
 function orderOf(row: Doc<'billingCommerceOrders'>): typeof vOrder.type {
-  const { _id: _ignored, _creationTime: _time, refundIds: _refunds, failedRefundIds: _failed, ...order } = row
+  const { _id: _ignored, _creationTime: _time, refundIds: _refunds, failedRefundIds: _failed, refundsRefused: _refused, ...order } = row
   return order
 }
 
@@ -157,6 +157,26 @@ export const refundOrder = mutation({
     const { refundedAmount, status } = refunded(row, amount)
     await ctx.db.patch('billingCommerceOrders', row._id, { refundedAmount, status, refundIds: [...row.refundIds, refundId] })
     return { order: { ...orderOf(row), refundedAmount, status }, counted: true }
+  },
+})
+
+/**
+ * The attempt an order's next refund request is keyed by: the same one
+ * while the provider has refused none, so a retry of a request whose answer
+ * was lost is that request again, never a second refund. `refused` records
+ * the provider's refusal of the current attempt (a short balance, say),
+ * moving the key on: under it, the provider would answer the refusal again.
+ * `0` for an order not recorded.
+ */
+export const refundAttempt = mutation({
+  args: { orderId: v.string(), refused: v.optional(v.boolean()) },
+  returns: v.number(),
+  handler: async (ctx, { orderId, refused }) => {
+    const row = await orderRow(ctx, orderId)
+    if (!row) return 0
+    const attempt = (row.refundsRefused ?? 0) + (refused ? 1 : 0)
+    if (refused) await ctx.db.patch('billingCommerceOrders', row._id, { refundsRefused: attempt })
+    return attempt
   },
 })
 
@@ -354,7 +374,7 @@ export const grantCredits = mutation({
     if (paying && (paying.status === 'refunded' || paying.status === 'disputed')) return { granted: false, balance: meter.balance }
     const lapsed = source === 'plan' ? await lapsePlanGrants(ctx, userId, meter, keep) : 0
     const now = Date.now()
-    await ctx.db.insert('billingCreditGrants', { userId, meterId, externalId, amount, source, rollover, consumedAtGrant: meter.consumedUnits, ...(paying ? { orderId: paying.orderId } : {}), ...(paidBy ? { subscriptionId: paidBy.subscriptionId } : {}), at: now })
+    await ctx.db.insert('billingCreditGrants', { userId, meterId, externalId, amount, source, rollover, consumedAtGrant: meter.consumedUnits, ...grantTies(paying, paidBy, keep), at: now })
     const next = {
       ...meter,
       balance: meter.balance - lapsed + amount,
@@ -366,6 +386,11 @@ export const grantCredits = mutation({
     return { granted: true, balance: next.balance }
   },
 })
+
+/** What a grant is tied to, as it lands: the order that paid, a yearly plan's subscription, the grants of its month it kept open. */
+function grantTies(paying: { orderId: string } | null, paidBy: { subscriptionId: string } | undefined, keep: string[] | undefined) {
+  return { ...(paying ? { orderId: paying.orderId } : {}), ...(paidBy ? { subscriptionId: paidBy.subscriptionId } : {}), ...(keep?.length ? { keeps: keep } : {}) }
+}
 
 /**
  * Take a grant back, once: a refunded or disputed order's credits, as many
@@ -496,12 +521,16 @@ async function restore(ctx: MutationCtx, grant: Doc<'billingCreditGrants'>): Pro
   return back
 }
 
-/** Whether a plan's grant on the same meter landed after `grant`: the next month's or period's, which lapses what it leaves. */
+/**
+ * Whether a plan's grant on the same meter landed after `grant` and would
+ * have lapsed it: the next month's or period's, not another live plan's
+ * of the same month, which it kept open (see {@link lapsePlanGrants}).
+ */
 async function replaced(ctx: MutationCtx, grant: Doc<'billingCreditGrants'>): Promise<boolean> {
   const newer = ctx.db.query('billingCreditGrants').withIndex('userId_meterId', q => q.eq('userId', grant.userId).eq('meterId', grant.meterId)).order('desc')
   for await (const other of newer) {
     if (other._id === grant._id) return false
-    if (other.source === 'plan' && !other.rollover) return true
+    if (other.source === 'plan' && !other.rollover && !other.keeps?.includes(grant.externalId)) return true
   }
   return false
 }

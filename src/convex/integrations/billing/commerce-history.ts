@@ -1,4 +1,4 @@
-import { backendError } from '../../errors.js'
+import { backendError, getBackendError } from '../../errors.js'
 import { commerceCall, polarOnly } from './commerce.js'
 import { ADMIN_WRITE, BILLING_ACCESS, type BillingContext, resolveLimit } from './context.js'
 import type { BillingOrder } from './types/options.js'
@@ -9,9 +9,6 @@ import type { Billing } from './types/surface.js'
 // paid-order deliveries fill, and the invoice and the refund through the
 // adapter. The provider, the merchant of record, issues the invoice and
 // keeps the tax; usage history is Polar's (its events API) for now.
-
-/** How long an admin's refund keeps one idempotency key: a second click is the same refund, a retry after a refusal a new one. */
-const REFUND_KEY_WINDOW_MS = 5 * 60_000
 
 /** A ledger order as `getOrders` lists one, in the shape `<BillingHistory>` reads. */
 function orderOf(order: { orderId: string, createdAt: number, status: string, amount: number, currency: string, productId?: string, subscriptionId?: string, taxAmount?: number, refundedAmount: number }): BillingOrder {
@@ -86,13 +83,17 @@ export function createCommerceHistory({ commerce, accessToken, requireEntity, re
     if (!(amount > 0)) {
       throw backendError('invalid_input', { field: 'amount' }, `[nuxt-backend] refundOrder: order ${options.orderId} has nothing left to refund.`)
     }
+    // One key per request until the provider refuses it: a retry whose answer was lost is the same refund, however late; after a refusal (Stripe answers its key with it again for 24 hours) the next is a new request.
+    const attempt = await ctx.runMutation(mode.refs.refundAttempt, { orderId: order.orderId })
     const refund = await commerceCall('refund', () => mode.client().refundOrder({
       orderId: order.orderId,
       ...(options.amount === undefined ? {} : { amount }),
       ...(options.reason ? { reason: String(options.reason) } : {}),
-      // Within five minutes the same refund is one; past them a new one, as a refusal the provider keeps under its key (Stripe, 24 hours) would answer again.
-      idempotencyKey: `refund:${order.orderId}:${amount}:${order.refundedAmount}:${Math.floor(Date.now() / REFUND_KEY_WINDOW_MS)}`,
-    }))
+      idempotencyKey: `refund:${order.orderId}:${amount}:${order.refundedAmount}:${attempt}`,
+    })).catch(async (error: unknown) => {
+      if ((getBackendError(error)?.data as { reason?: string } | undefined)?.reason === 'refund_refused') await ctx.runMutation(mode.refs.refundAttempt, { orderId: order.orderId, refused: true })
+      throw error
+    })
     // The refund's delivery counts it on the ledger and takes the credits back.
     await recordEvent(ctx, order.entityId, {
       type: 'billing.refund_issued',

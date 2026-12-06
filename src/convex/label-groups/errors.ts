@@ -103,7 +103,7 @@ const ERROR_LABELS = {
   not_ready_no_customer: 'Nothing to show yet — this opens after your first purchase.',
   not_ready_no_catalog: 'Nothing to buy yet — this app has no plans or packs set up.',
   // A gift not paid for yet, or a plan change Stripe holds until its declined invoice is paid.
-  not_ready_not_paid: 'This isn\'t paid for yet, so nothing has changed.',
+  not_ready_not_paid: 'This isn\'t paid for yet. Nothing changes until it is.',
   not_ready_not_synced: 'Nothing to show yet — no credits have reached this account. Open billing to refresh, or get a credit pack.',
   // A demo or staging app (BACKEND_ENVIRONMENT=sandbox) makes no model call without a daily AI spend limit.
   not_ready_no_budget: 'AI is turned off in this demo for now.',
@@ -123,7 +123,7 @@ const ERROR_LABELS = {
   unavailable_not_launched: 'Plans open soon. Nothing can be bought yet.',
   unavailable_ai_paused: 'AI features are paused for now. Try again later.',
   // The payment provider declines a refund for good (its balance is short, the payment is past its refund window): a retry changes nothing.
-  unavailable_refund_refused: 'The payment provider declined this refund, so nothing was refunded.',
+  unavailable_refund_refused: 'The payment provider declined this refund, so this request refunded nothing.',
   // A job that failed: a model kept failing, the job went silent, or the app's code threw.
   unavailable_stalled: 'This job stopped responding. Your credits were refunded.',
   unavailable_job_failed: 'This job failed. Your credits were refunded.',

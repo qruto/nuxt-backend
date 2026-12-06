@@ -4190,6 +4190,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         boolean,
         Name
       >;
+      refundAttempt: FunctionReference<
+        "mutation",
+        "internal",
+        { orderId: string; refused?: boolean },
+        number,
+        Name
+      >;
       refundOrder: FunctionReference<
         "mutation",
         "internal",
