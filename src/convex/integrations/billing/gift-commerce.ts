@@ -90,8 +90,8 @@ export function createCommerceGifts(context: BillingContext, mode: CommerceMode,
   /**
    * Refund a gift's purchase in full at the provider. One it declines at
    * once throws `refund_refused` and leaves the gift as it was; one it
-   * accepts (done, or still pending) ends the gift, and should it fail
-   * later, `refundFailed` opens a cancelled gift again. The key is the
+   * accepts (done, or still pending) ends the gift, which stays ended
+   * should the refund fail later (`refundFailed`). The key is the
    * cancellation's attempt: one the provider refused moves it on
    * (`refuseCancel`), as a key it refused is refused again. A gift over its cap
    * is voided whatever the refund does: a refusal there is logged for the
@@ -113,29 +113,18 @@ export function createCommerceGifts(context: BillingContext, mode: CommerceMode,
   }
 
   /**
-   * A refund of a gift's purchase that failed (Stripe's `refund.failed`,
-   * after the ledger took the refund off its order): a gift its purchaser
-   * cancelled is theirs to give again, and delivered if its date came
-   * meanwhile, as is one whose cancellation the failure beat to its end
-   * (the cancellation lets go, and ends nothing); one voided another way
-   * stays void. Either way the money
-   * never moved, which the operator has to see. A failure of a refund made
-   * before the gift last opened again was seen to then. Answers whether the
-   * order bought a gift, which says it for the order.
+   * A refund of a gift's purchase that failed at the provider after it
+   * accepted it (`refund.failed`: on Stripe, a card refund the customer's
+   * bank returned). The gift stays as the refund left it: one its sender
+   * cancelled stays cancelled, never sent to its recipient again, as the
+   * sender asked. The purchaser was not refunded, and Stripe takes no new
+   * refund of that charge, so the operator refunds them outside the
+   * provider, as Stripe asks. Answers whether the order bought a gift,
+   * which says it for the order.
    */
-  const refundFailed = async (ctx: RunWriteCtx, refund: { orderId: string, createdAt?: number }): Promise<boolean> => {
-    const gift = await ctx.runQuery(gifts.getByOrder, { billingOrderId: refund.orderId })
-    if (!gift) return false
-    if (gift.refundFailedAt !== undefined && refund.createdAt !== undefined && refund.createdAt < gift.refundFailedAt) return true
-    const reopened = gift.status === 'refunded' && await ctx.runMutation(gifts.reopenRefunded, { giftId: gift.id })
-    // Its failure can land before the cancellation ended the gift: letting go of it then ends nothing.
-    if (reopened || (gift.status !== 'refunded' && await ctx.runMutation(gifts.refuseCancel, { giftId: gift.id }))) {
-      logBackend('error', 'billing.gift_refund_failed', 'The refund of a cancelled gift failed at the provider, so the gift is open again: its sender may cancel it anew.')
-      const open = await ctx.runQuery(gifts.get, { giftId: gift.id })
-      if (open) await kit.deliver(ctx, open)
-      return true
-    }
-    logBackend('error', 'billing.gift_refund_failed', 'A refund of a gift\'s purchase failed at the provider, and the gift was not opened again: if it stays void, refund its purchase outside the provider.')
+  const refundFailed = async (ctx: RunWriteCtx, refund: { orderId: string }): Promise<boolean> => {
+    if (!await ctx.runQuery(gifts.getByOrder, { billingOrderId: refund.orderId })) return false
+    logBackend('error', 'billing.gift_refund_failed', `A refund of gift order ${refund.orderId} failed at the provider, so its purchaser was not refunded and the gift stays as it is: refund the purchase outside the provider.`)
     return true
   }
 

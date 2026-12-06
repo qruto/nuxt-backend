@@ -187,8 +187,6 @@ export interface NeutralRefund {
   amount: number | null
   currency: string | null
   status: 'pending' | 'succeeded' | 'failed'
-  /** When the refund was made, in Unix milliseconds, where the provider says: a failure of one made before a gift opened again is not news. */
-  createdAt?: number
 }
 
 /**

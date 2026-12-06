@@ -91,7 +91,6 @@ function dodoRefund(refund: any): NeutralRefund {
     amount: num(refund.amount),
     currency: str(refund.currency)?.toLowerCase() ?? null,
     status: refund.status === 'succeeded' ? 'succeeded' : refund.status === 'failed' ? 'failed' : 'pending',
-    ...(millis(refund.created_at) === null ? {} : { createdAt: millis(refund.created_at)! }),
   }
 }
 

@@ -248,6 +248,7 @@ const REFUND_REFUSALS: Readonly<Record<string, string>> = {
   PAYMENT_HAS_BEEN_REFUNDED: 'it was refunded already.',
   NOTHING_TO_REFUND: 'nothing of it is left to refund.',
   charge_already_refunded: 'it was refunded already.',
+  charge_already_failed_refund: 'a refund of it failed before (the customer\'s bank returned it), and Stripe makes no other: refund the customer outside Stripe.',
   charge_disputed: 'the customer disputed it: the dispute settles it.',
 }
 

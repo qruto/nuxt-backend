@@ -261,12 +261,10 @@ describe('stripe managed payments', () => {
     expect(subscription('eur', { currency: 'usd', unit_amount: 1200 })).not.toHaveProperty('amount')
   })
 
-  it('dates a subscription delivery by its event and a refund by its creation, to order them against live reads', () => {
+  it('dates a subscription delivery by its event, to order it against live reads', () => {
     const updated = readStripeEvent({ type: 'customer.subscription.updated', created: 1_700_000_000, data: { object: { id: 'sub_1', items: { data: [] } } } })
     expect(updated).toMatchObject({ subscription: { observedAt: 1_700_000_000_000 } })
-    expect(readStripeEvent({ type: 'refund.failed', data: { object: { id: 're_1', status: 'failed', payment_intent: 'pi_1', created: 1_700_000_000 } } })).toMatchObject({ refund: { status: 'failed', createdAt: 1_700_000_000_000 } })
     expect(readDodoEvent({ type: 'subscription.plan_changed', timestamp: '2026-11-24T12:00:00Z', data: { subscription_id: 'sub_1' } })).toMatchObject({ subscription: { observedAt: NOW } })
-    expect(readDodoEvent({ type: 'refund.failed', data: { refund_id: 'ref_1', payment_id: 'pay_1', status: 'failed', created_at: '2026-11-24T12:00:00Z' } })).toMatchObject({ refund: { status: 'failed', createdAt: NOW } })
     expect(readDodoEvent({ type: 'subscription.active', data: { subscription_id: 'sub_1' } })).not.toHaveProperty('subscription.observedAt')
   })
 

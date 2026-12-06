@@ -204,8 +204,8 @@ export function createGiftManagement(context: BillingContext, kit: GiftKit) {
    * gift is held for the cancellation before any money moves, so no claim
    * starts meanwhile, and one that started first refuses it. The refund goes
    * next and the gift is ended after it, so a refused refund leaves the gift
-   * as it was (one an adapter provider fails later opens it again, see
-   * gift-commerce.ts); the claim discount is voided last (the provider's \`order.refunded\`
+   * as it was (one an adapter provider fails later leaves it cancelled,
+   * for the operator to refund outside the provider: gift-commerce.ts); the claim discount is voided last (the provider's \`order.refunded\`
    * does it too, should this stop short). A claimed gift can't be taken back.
    */
   const cancelGift = actionGeneric({ args: { giftId: v.string() }, handler: async (ctx, { giftId }) => {
@@ -234,8 +234,7 @@ export function createGiftManagement(context: BillingContext, kit: GiftKit) {
       await ctx.runMutation(refused ? gifts.refuseCancel : gifts.endCancel, { giftId: gift.id })
       throw error
     }
-    // Only while the cancellation still holds it: a refund that failed meanwhile let go of it.
-    if (await ctx.runMutation(gifts.markRefunded, { giftId: gift.id, held: true })) {
+    if (await ctx.runMutation(gifts.markRefunded, { giftId: gift.id })) {
       await kit.recordGift(ctx, gift.purchaserEntityId, { type: 'gift.refunded', actor: { userId: caller.userId }, targetId: gift.id })
     }
     if (gift.discountId) await kit.voidDiscount(gift.discountId, 'gift cancellation')

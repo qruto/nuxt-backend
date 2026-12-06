@@ -368,8 +368,8 @@ const vGiftRow = v.object({
   notifiedAt: v.optional(v.number()),
   claimedAt: v.optional(v.number()),
   refundedAt: v.optional(v.number()),
-  // When the provider failed the refund of a cancellation it had accepted:
-  // the gift was the recipient's again from then (adapter providers).
+  // When the provider refused a cancellation's refund at once (adapter
+  // providers): the next cancellation is a new attempt, under a new key.
   refundFailedAt: v.optional(v.number()),
   // A plan pass (the gift is a plan for `months` months, not a pack): the
   // plan's catalog key and the length the purchaser paid for.

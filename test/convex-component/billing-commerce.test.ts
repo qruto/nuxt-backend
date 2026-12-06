@@ -411,9 +411,10 @@ describe('the orders, the lifecycle and the refusals on Stripe', { timeout: 30_0
     await deliver('refund.updated', { ...refund, status: 'succeeded' })
     expect(await credits(ada)).toBe(130)
     expect(refundFailed()).toBe(logged + 1)
-    // The order is refundable again: the money is back in the balance.
+    // Stripe takes no new refund of a charge whose refund failed: the refusal says to refund outside it.
     const admin = await asUser(t, { email: 'admin@example.com', role: 'admin' })
-    expect(await admin.action(fn<'action'>('billing:refundOrder'), { orderId: 'pi_pack', reason: 'customer_request' })).toMatchObject({ orderId: 'pi_pack', amount: 500 })
+    stripe.refunds.declined = 'charge_already_failed_refund'
+    expect(await refusal(admin.action(fn<'action'>('billing:refundOrder'), { orderId: 'pi_pack', reason: 'customer_request' }))).toMatchObject({ code: 'unavailable', data: { reason: 'refund_refused' } })
   })
 
   test('takes a pack\'s credits back when its charge is disputed, and leaves a delivery for no known entity alone', async () => {
@@ -637,49 +638,28 @@ describe('gifts of a credit pack on Stripe', { timeout: 30_000 }, () => {
     expect(await second.ada.query(fn<'query'>('billing:getSentGifts'), {})).toMatchObject([{ id: second.giftId, status: 'refunded' }])
   })
 
-  test('refuses a cancellation whose refund Stripe declines, and opens a cancelled gift again when its refund fails later', async () => {
+  test('refuses a cancellation whose refund Stripe declines, and keeps a cancelled gift cancelled when its refund fails later', async () => {
     const { ada, giftId } = await bought()
     const sent = () => ada.query(fn<'query'>('billing:getSentGifts'), {}) as Promise<Array<{ id: string, status: string }>>
+    const logged = () => vi.mocked(console.error).mock.calls.filter(call => String(call[0]).includes('billing.gift_refund_failed')).length
     stripe.refunds.declined = 'balance_insufficient'
     expect(await refusal(ada.action(fn<'action'>('billing:cancelGift'), { giftId }))).toMatchObject({ code: 'unavailable', data: { reason: 'refund_refused' } })
     expect(await sent()).toMatchObject([{ id: giftId, status: 'delivered' }])
-    // Accepted, still pending: the gift ends, and its refund's failure opens it again.
-    stripe.refunds = { status: 'pending' }
-    await ada.action(fn<'action'>('billing:cancelGift'), { giftId })
-    expect(await sent()).toMatchObject([{ id: giftId, status: 'refunded' }])
-    await deliver('refund.failed', { id: 're_test_1', payment_intent: 'pi_gift', amount: 500, currency: 'usd', status: 'failed' })
-    expect(await sent()).toMatchObject([{ id: giftId, status: 'delivered' }])
-    // A new cancellation is a new refund: under a key Stripe refused or failed it would answer that one again.
+    // A new cancellation is a new refund: under the key Stripe refused it would answer that refusal again.
+    stripe.refunds = {}
     await ada.action(fn<'action'>('billing:cancelGift'), { giftId })
     const keys = stripe.calls.filter(call => call.path === 'refunds').map(call => call.key)
-    expect(new Set(keys).size).toBe(3)
+    expect(new Set(keys).size).toBe(2)
     expect(await sent()).toMatchObject([{ id: giftId, status: 'refunded' }])
-    // One that went through, the ledger taking it off the order, and failed later: the gift opens again all the same.
-    const later = { id: 're_bank', payment_intent: 'pi_gift', amount: 500, currency: 'usd', created: Math.floor(Date.now() / 1000) + 60 }
-    await deliver('refund.created', { ...later, status: 'succeeded' })
-    await deliver('refund.failed', { ...later, status: 'failed' })
-    expect(await sent()).toMatchObject([{ id: giftId, status: 'delivered' }])
-    // The failure of a refund made before the gift last opened again was seen to then.
-    await ada.action(fn<'action'>('billing:cancelGift'), { giftId })
-    await deliver('refund.failed', { id: 're_old', payment_intent: 'pi_gift', amount: 500, currency: 'usd', created: 1, status: 'failed' })
+    // It went through, the ledger took it off the order, and the customer's bank returned it: the gift stays cancelled, as its sender asked.
+    const before = logged()
+    const refund = { id: 're_test_1', payment_intent: 'pi_gift', amount: 500, currency: 'usd' }
+    await deliver('refund.created', { ...refund, status: 'succeeded' })
+    await deliver('refund.failed', { ...refund, status: 'failed' })
     expect(await sent()).toMatchObject([{ id: giftId, status: 'refunded' }])
-  })
-
-  test('keeps a gift open when its refund fails before the cancellation ends it', async () => {
-    const { ada, giftId } = await bought()
-    const sent = () => ada.query(fn<'query'>('billing:getSentGifts'), {}) as Promise<Array<{ id: string, status: string }>>
-    // Stripe takes the refund, and its failure lands while the cancellation still holds the gift.
-    stripe.during = async (method, path) => {
-      if (method !== 'POST' || path !== 'refunds') return
-      stripe.during = undefined
-      await deliver('refund.failed', { id: 're_test_1', payment_intent: 'pi_gift', amount: 500, currency: 'usd', created: Math.floor(Date.now() / 1000), status: 'failed' })
-    }
-    await ada.action(fn<'action'>('billing:cancelGift'), { giftId })
-    expect(await sent()).toMatchObject([{ id: giftId, status: 'delivered' }])
-    // The next cancellation is a new refund.
-    await ada.action(fn<'action'>('billing:cancelGift'), { giftId })
-    expect(new Set(stripe.calls.filter(call => call.path === 'refunds').map(call => call.key)).size).toBe(2)
-    expect(await sent()).toMatchObject([{ id: giftId, status: 'refunded' }])
+    expect(logged()).toBe(before + 1)
+    const recipient = await asUser(t, { email: RECIPIENT })
+    expect(await refusal(recipient.action(fn<'action'>('billing:claimGift'), { giftId }))).toMatchObject({ code: 'forbidden', data: { reason: 'gift_refunded' } })
   })
 
   test('claims the pack as it was bought, though the catalog changed it since', async () => {

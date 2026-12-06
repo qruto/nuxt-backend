@@ -430,8 +430,9 @@ export function createCommerceEvents(
    * returned after it succeeded, `refund.failed`; one failed at once): the
    * money stayed, as Stripe's balance got it back. One counted comes off
    * its order, the credits it took back with it, and one not counted yet
-   * never counts; a gift its sender cancelled opens again. The operator
-   * settles with the customer outside the provider, as Stripe asks.
+   * never counts; a gift stays as the refund left it. The operator settles
+   * with the customer outside the provider, as Stripe asks: it takes no
+   * new refund of that charge.
    */
   const onRefundFailed = async (ctx: RunWriteCtx, refund: NeutralRefund & { orderId: string }): Promise<void> => {
     const order = await ctx.runQuery(refs.getOrder, { orderId: refund.orderId })

@@ -342,7 +342,7 @@ export interface GiftRecord {
   notifiedAt?: number
   claimedAt?: number
   refundedAt?: number
-  /** When an adapter provider failed the refund of a cancellation it had accepted, which opened the gift again. */
+  /** When an adapter provider refused a cancellation's refund at once: the next cancellation asks under a new key. */
   refundFailedAt?: number
   /** A plan pass: the plan's catalog key, and the months the purchaser paid for. */
   plan?: string

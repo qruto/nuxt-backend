@@ -793,8 +793,8 @@ export function createGifts(
     if (commerceGifts) await commerceGifts.orderReversed(ctx, orderId)
   }
 
-  /** An adapter provider's refund of an order that failed after it was accepted: a cancelled gift it was for is open again. */
-  const commerceRefundFailed = async (ctx: RunWriteCtx, refund: { orderId: string, createdAt?: number }): Promise<boolean> => {
+  /** An adapter provider's refund of an order that failed after it was accepted: whether the order bought a gift, which logs it. */
+  const commerceRefundFailed = async (ctx: RunWriteCtx, refund: { orderId: string }): Promise<boolean> => {
     return commerceGifts ? commerceGifts.refundFailed(ctx, refund) : false
   }
 

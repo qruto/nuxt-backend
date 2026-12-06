@@ -69,7 +69,7 @@ const personMessage = v.optional(v.string())
  *   `refund_refused` (the provider declined this refund request, which
  *   refunded nothing more: a balance short of it, which passes once it is
  *   topped up, or a payment refunded already, still being refunded, past
- *   its window or disputed; the server error and the log name which, and
+ *   its window, disputed, or one whose refund failed before (Stripe takes no other); the server error and the log name which, and
  *   what to settle there). Nothing throws service `backend`
  *   with reason `unexpected`: it is how a composable's `error` reads a
  *   failure without a code (a crash, an app's own error), and says nothing

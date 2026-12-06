@@ -191,7 +191,6 @@ function stripeRefund(refund: any): NeutralRefund {
     amount: num(refund.amount),
     currency: str(refund.currency)?.toLowerCase() ?? null,
     status: refund.status === 'succeeded' ? 'succeeded' : refund.status === 'failed' || refund.status === 'canceled' ? 'failed' : 'pending',
-    ...(num(refund.created) === null ? {} : { createdAt: num(refund.created)! * 1000 }),
   }
 }
 
