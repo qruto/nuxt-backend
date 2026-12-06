@@ -108,7 +108,7 @@ export function createCommerceGifts(context: BillingContext, mode: CommerceMode,
     }
     catch (error) {
       if (reason === 'cancel') throw error
-      logBackend('error', 'billing.gift_refund_failed', 'A gift over its limit was voided, but the refund of its purchase failed: refund it in the provider dashboard.', error)
+      logBackend('error', 'billing.gift_refund_failed', 'A gift over its limit was voided, but the refund of its purchase failed or went unanswered: check the payment in the provider dashboard, and refund it there if no refund went through.', error)
     }
   }
 
