@@ -1,5 +1,39 @@
 # Changelog
 
+## v0.7.0
+
+[compare changes](https://github.com/qruto/nuxt-backend/compare/v0.6.0...v0.7.0)
+
+Selling through a merchant of record other than Polar, checked end to end. Stripe Managed Payments and Dodo Payments ran the billing flows on their own sandboxes: checkout, plan credits and packs, a switch from monthly to yearly, a renewal, a failed payment and its recovery, a plan change at the end of the period and taking it back, the portal and refunds. What those runs turned up is fixed here. A plan change can wait for the end of the period on Stripe and Dodo, and a change made at once applies only once its invoice is paid. A plan's credits follow its subscription, and a refund that fails after it succeeded gives back what it took. `doctor` names a catalog that drifted from Polar's prices and an adapter set up wrong. Creem is built from its API docs and has not run against a Creem test store yet, and Dodo's renewals have not been run, as Dodo has no test clock: the adapters stay experimental.
+
+### Upgrading from 0.6
+
+Run `npx nuxt-backend upgrade` as for every release. The backend component gains optional fields and an index; no data migrates. On Polar, `doctor` adds one warning, `billing-catalog-drift`, for a product whose price or credits differ from the catalog. On Stripe, Dodo and Creem, which are experimental:
+
+- **A failed payment takes the plan's credits.** A subscription that falls past due loses its plan's credits at once, as Polar revokes them by default; packs stay. Paying the open invoice grants the period again.
+- **A subscription that ends takes its plan's credits**, a yearly plan's months included.
+- **A plan change made at once waits for its invoice.** On Stripe, a declined card refuses the call as `not_ready` with reason `not_paid`, and the plan stays as it was; on Dodo a failed charge keeps the plan as it was.
+- **A plan change can wait for the end of the period** on Stripe and Dodo, and `useBilling().pendingChange` reads it back from the provider.
+- **A refund the provider declines** is refused as `unavailable` with reason `refund_refused`.
+- **Overage stays unbilled.** A plan's `usage` is not billed on the adapters, and `doctor` says so (`billing-adapter-usage`).
+
+### 🚀 Enhancements
+
+#### Billing
+
+- Schedule plan changes on Stripe and Dodo, flag catalog drift, harden gift refunds ([#282](https://github.com/qruto/nuxt-backend/pull/282))
+
+### 🩹 Fixes
+
+#### Billing
+
+- Fix the Stripe double grant and make doctor and legal pages provider-aware ([#279](https://github.com/qruto/nuxt-backend/pull/279))
+- Grant a plan change's new price, and end a plan's credits with its subscription ([#281](https://github.com/qruto/nuxt-backend/pull/281))
+
+### ❤️ Contributors
+
+- Slava Razum ([@slavarazum](https://github.com/slavarazum))
+
 ## v0.6.0
 
 [compare changes](https://github.com/qruto/nuxt-backend/compare/v0.5.1...v0.6.0)

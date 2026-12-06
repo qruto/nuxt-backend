@@ -1,6 +1,6 @@
 ---
-title: What's new in 0.6
-description: "0.6.0 sells through Stripe Managed Payments, Dodo Payments and Creem besides Polar, adds an authenticator app after the sign-in code, a sign-in-only Convex auth mode and live presence, and lets an app set the waitlist's friend credit, keep its rank private and plan the next wave. The module now requires Nuxt 4.7.0."
+title: What's new in 0.7
+description: "0.7.0 makes selling through Stripe Managed Payments and Dodo Payments hold up end to end, checked on their own sandboxes: plan changes at the end of the period, credits that follow the subscription, refunds that fail after they succeeded, and doctor checks for the catalog and each adapter."
 kind: landing
 related:
   - /docs/start/feature-map
@@ -11,26 +11,26 @@ navigation:
   icon: i-lucide-newspaper
 ---
 
-`0.6.0` widens where an app can sell and how people sign in, and hands the waitlist's rules to the app. The [Feature map](/docs/start/feature-map) lists every feature with its status, and the [Changelog](/docs/ship/releases/changelog) every change. What the release brings, capability by capability:
+`0.7.0` takes selling through a merchant of record other than Polar from built to checked: the billing flows ran on Stripe's and Dodo's own sandboxes, and what those runs turned up is fixed. The [Feature map](/docs/start/feature-map) lists every feature with its status, and the [Changelog](/docs/ship/releases/changelog) every change. What the release brings:
 
-- **[Billing](/docs/services/merchants).** `setupBilling` runs on Stripe Managed Payments, Dodo Payments and Creem as well as Polar, with the same checkout, portal, plans and webhooks. A refund that arrives before its order is held until the order does, and a yearly plan's months follow their own order.
-- **[Auth](/docs/build/auth/accounts/security).** An account can add an authenticator app, asked for after the sign-in code, with backup codes and a trusted device. [Convex auth](/docs/build/auth/convex-auth) is an opt-in mode for an app that only needs sign-in.
-- **[Data](/docs/build/data/read-write/presence).** Presence shows who else is on a page, and clears when they leave or lose access.
-- **[Growth](/docs/build/growth/launch/waitlist).** `setupAccess({ waitlist })` sets how far each friend moves a person up the line, with no limit if the app wants, and a head start for the friend. `place: { rank: false }` keeps the place and the size of the list to the administrators. They plan the next wave in the admin console, and each person reads only whether they are in it and how many friends short they are. A sharer can get one "a friend joined" email a day, and one mailbox earns one credit.
+- **[Plan changes](/docs/services/merchants#plan-changes-refunds-and-the-return-page).** On Stripe and Dodo a change can wait for the end of the period, through the provider's own schedule, and be taken back, and `useBilling().pendingChange` reads it back from the provider. A change made at once applies only once its invoice is paid.
+- **[Credits](/docs/services/merchants#how-credits-work-here).** A switch from monthly to yearly grants the yearly credits. A plan's credits end with its subscription and lapse while a payment is past due, as on Polar; packs stay.
+- **Refunds and gifts.** A refund that fails after it succeeded opens its order again and gives back the credits it took. A refund the provider declines is refused as `refund_refused`. A gift of a pack keeps the credits it was bought with.
+- **[The tools](/docs/reference/cli/diagnostics).** `doctor` warns when a Polar product's price or credits drift from the catalog, and checks each adapter's product ids, key, promotions and usage billing. The legal pages name the merchant the app sells through.
 
 Development runs on the providers' own test modes, with nothing simulated: Polar's sandbox, Resend's test addresses and the Convex AI Gateway ([Develop on real sandboxes](/docs/develop/sandboxes)). A feature the Feature map marks **Planned** arrives in the next minor release, and its page already describes it as it will ship.
 
-## Upgrading from 0.5
+## Upgrading from 0.6
 
-Run `npx nuxt-backend upgrade` as for every release. One requirement changes around it: the module needs Nuxt `4.7.0` or later, as Nuxt 4.6 no longer builds with Vite 8.4. The waitlist keeps its 0.5 behaviour unless `setupAccess({ waitlist })` says otherwise. The [Upgrade page](/docs/ship/releases/upgrade) lists each change with the edit it asks for.
+Run `npx nuxt-backend upgrade` as for every release: no name changes, and no data migrates. An app on Polar sees one new `doctor` warning, `billing-catalog-drift`. On Stripe, Dodo and Creem, a past-due subscription now loses its plan's credits until it is paid, and a plan change made at once waits for its invoice. The [Changelog](/docs/ship/releases/changelog) lists each change.
 
 ## What waits for a later release
 
-`0.6.0` still serves client apps. The features a service platform needs (API keys, outgoing webhooks, an MCP endpoint for your users' agents, and deeper workspaces with custom roles) arrive together in a later release. The [Roadmap](/docs/start/roadmap) says why each one waits.
+`0.7.0` still serves client apps. The features a service platform needs (API keys, outgoing webhooks, an MCP endpoint for your users' agents, and deeper workspaces with custom roles) arrive together in a later release. The [Roadmap](/docs/start/roadmap) says why each one waits.
 
 ## Experimental
 
-A few parts may still change shape in a minor release of the `0.x` line, without the deprecation cycle: metered AI (`nuxt-backend/ai`), the monitoring helpers for your own actions, the test helpers and the backend mock, plan quotas, the gift form and the dev inbox. Their pages carry the Experimental chip, and [the experimental tier](/docs/ship/releases/stability#the-experimental-tier) lists each name.
+A few parts may still change shape in a minor release of the `0.x` line, without the deprecation cycle: selling through Stripe, Dodo and Creem, metered AI (`nuxt-backend/ai`), the monitoring helpers for your own actions, the test helpers and the backend mock, plan quotas, the gift form and the dev inbox. Creem has not run against a Creem test store yet. Their pages carry the Experimental chip, and [the experimental tier](/docs/ship/releases/stability#the-experimental-tier) lists each name.
 
 ## In this section
 
