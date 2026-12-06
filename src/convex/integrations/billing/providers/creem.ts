@@ -50,6 +50,7 @@ export function creemSubscription(subscription: any): NeutralSubscription {
     productId: idOf(subscription.product),
     status: CREEM_STATUSES[subscription.status] ?? 'incomplete',
     cancelAtPeriodEnd: subscription.status === 'scheduled_cancel',
+    currentPeriodStart: millis(subscription.current_period_start_date),
     currentPeriodEnd: millis(subscription.current_period_end_date),
     metadata,
   }
@@ -193,6 +194,10 @@ export function createCreemProvider({ apiKey, environment, fetch: fetchImpl }: P
         path: `${subscriptionPath(subscriptionId)}/upgrade`,
         body: { product_id: productId, update_behavior: proration === 'immediately' ? 'proration-charge-immediately' : 'proration-none' },
       })
+    },
+    // Creem schedules no plan change: its `proration-none` switches at once and bills the new price from the renewal.
+    cancelScheduledChange: async () => {
+      throw new ProviderUnsupportedError('creem', 'take back a scheduled plan change', 'Creem schedules none: change the plan back.')
     },
     cancelSubscription: async (id, options) => {
       await call('cancellation', { method: 'POST', path: `${subscriptionPath(id)}/cancel`, body: { mode: options?.immediately ? 'immediate' : 'scheduled' } })

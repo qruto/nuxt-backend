@@ -178,6 +178,7 @@ export interface BillingComponents {
         deliverAt?: number
         productIds: string[]
         giftProductId?: string
+        packCredits?: { meter: string, units: number, rollover: boolean }
         message?: string
       }, string>
       markPaid: FunctionReference<'mutation', 'internal', { giftId: string, billingOrderId?: string, amount?: number, currency?: string }, null>
@@ -188,11 +189,13 @@ export interface BillingComponents {
       releasePass: FunctionReference<'mutation', 'internal', { giftId: string, userId: string, entityId: string, until: number }, null>
       beginCancel: FunctionReference<'mutation', 'internal', { giftId: string, until: number }, boolean>
       endCancel: FunctionReference<'mutation', 'internal', { giftId: string }, null>
+      refuseCancel: FunctionReference<'mutation', 'internal', { giftId: string }, null>
       markClaimed: FunctionReference<'mutation', 'internal', { giftId: string, userId: string, entityId: string, claimOrderId?: string }, null>
       markRefunded: FunctionReference<'mutation', 'internal', { giftId: string }, boolean>
       listByEmail: FunctionReference<'query', 'internal', { email: string, status?: 'paid' | 'claimed' }, GiftRecord[]>
       countBought: FunctionReference<'query', 'internal', { purchaserUserId: string, since: number, pendingSince: number, excludeGiftId?: string }, { count: number, oldest: number | null }>
       get: FunctionReference<'query', 'internal', { giftId: string }, GiftRecord | null>
+      getByOrder: FunctionReference<'query', 'internal', { billingOrderId: string }, GiftRecord | null>
       personalEntity: FunctionReference<'query', 'internal', { userId: string }, string | null>
       listByPurchaser: FunctionReference<'query', 'internal', { purchaserUserId: string }, GiftRecord[]>
       countToAddress: FunctionReference<'query', 'internal', { email: string, since: number, pendingSince: number, excludeGiftId?: string }, number>
@@ -400,7 +403,8 @@ export interface SetupBillingConfig {
   /**
    * Friendly product keys → provider product ids (`{ pro: '…' }`), so a
    * current subscription reads with its `productKey`. Usually supplied via
-   * `catalog`; an explicit map wins.
+   * `catalog`; an explicit map wins. Not with `commerce`, whose `products`
+   * is the map.
    */
   products?: Record<string, string>
   /**

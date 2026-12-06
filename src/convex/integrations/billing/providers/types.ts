@@ -71,6 +71,12 @@ export interface CheckoutRequest {
   cancelUrl?: string
   /** A discount or promotion code the buyer entered. */
   discountCode?: string
+  /**
+   * `false` keeps the buyer from entering a code on the hosted page (Dodo's
+   * `allow_discount_code`). Stripe takes a code only when one is passed, and
+   * Creem's page has no switch for it.
+   */
+  allowDiscountCodes?: boolean
   /** The checkout page's language, as a BCP 47 tag (Stripe). */
   locale?: string
   /** Free trial length in days, for a subscription (Stripe, Dodo). */
@@ -123,8 +129,37 @@ export interface NeutralSubscription {
   status: NeutralSubscriptionStatus
   /** Whether it ends at the end of the current period instead of renewing. */
   cancelAtPeriodEnd: boolean
+  /**
+   * When the current period started, in Unix milliseconds, where the
+   * provider says: a change of interval starts a new period there, never
+   * at the old one's end. Without it, a later end reads as a renewal.
+   */
+  currentPeriodStart?: number | null
   /** When the current period ends (and the next charge falls), in Unix milliseconds. */
   currentPeriodEnd: number | null
+  /**
+   * What each renewal charges before tax, in the minor unit of
+   * {@link currency}, as the provider holds it: the price it bills, which
+   * can differ from the catalog's (another currency for the buyer's country,
+   * or a price edited in the dashboard). Absent where the delivery does not
+   * say.
+   */
+  amount?: number | null
+  /** The currency {@link amount} is in, ISO 4217 lowercase. */
+  currency?: string | null
+  /**
+   * The plan change the provider has scheduled for a later date (a
+   * downgrade at the period's end): `null` when it holds none, absent when
+   * the delivery does not say (a Stripe webhook names its schedule by id only).
+   */
+  scheduledChange?: { productId: string, appliesAt: number } | null
+  /**
+   * When the provider held what a delivery says, in Unix milliseconds: its
+   * event's time, or its read's for one read whole. Orders the delivery's
+   * {@link scheduledChange} against a lifecycle answer, so a late or retried
+   * delivery never undoes a newer change. Absent where the delivery does not say.
+   */
+  observedAt?: number
   metadata: Record<string, string>
 }
 
@@ -177,10 +212,11 @@ export interface ChangePlanRequest {
   subscriptionId: string
   productId: string
   /**
-   * Charge (or credit) the difference now, or move without billing until
-   * the next renewal. Stripe refuses `next_period` for a change of billing
-   * interval (monthly to yearly) or from a free price to a paid one, which
-   * it would bill at once.
+   * Charge (or credit) the difference now, or schedule the change for the
+   * period's end, the old plan kept until then and the new one billed from
+   * the renewal: a Stripe subscription schedule, Dodo's
+   * `effective_at: next_billing_date`. Creem has no schedule: its
+   * `next_period` switches at once and bills the new price from the renewal.
    */
   proration: 'immediately' | 'next_period'
   /** The new quantity. Creem refuses it: its plan change takes a product only. */
@@ -209,6 +245,8 @@ export interface CommerceProvider {
   customerPortalUrl: (providerCustomerId: string, options?: { returnUrl?: string }) => Promise<string>
   getSubscription: (subscriptionId: string) => Promise<NeutralSubscription>
   changePlan: (request: ChangePlanRequest) => Promise<void>
+  /** Take back a plan change scheduled for the period's end; nothing when none is scheduled. */
+  cancelScheduledChange: (subscriptionId: string) => Promise<void>
   /** Cancel now (`immediately`), or at the end of the period. */
   cancelSubscription: (subscriptionId: string, options?: { immediately?: boolean }) => Promise<void>
   /** Take a scheduled cancellation back. */

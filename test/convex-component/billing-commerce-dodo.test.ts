@@ -56,8 +56,10 @@ commerceSuite({
     const held = id ? state.subscriptions[id] : undefined
     if (!held) return undefined
     if (call.method === 'PATCH') Object.assign(held, call.body)
-    // A change for the next billing date waits for it.
-    if (action === 'change-plan' && call.body.effective_at !== 'next_billing_date') held.product_id = call.body.product_id
+    // A change for the next billing date waits for it, as `scheduled_change`; one made now replaces it.
+    if (action === 'change-plan' && call.body.effective_at === 'next_billing_date') held.scheduled_change = { product_id: call.body.product_id, effective_at: held.next_billing_date }
+    else if (action === 'change-plan') Object.assign(held, { product_id: call.body.product_id, scheduled_change: null })
+    if (action === 'change-plan/scheduled' && call.method === 'DELETE') held.scheduled_change = null
     return json(held)
   }),
   delivery: async ({ type, object }: FakeEvent, id: string) => {
@@ -84,7 +86,8 @@ commerceSuite({
     updated: subscription => ({ type: 'subscription.updated', object: subscription }),
     ended: subscription => ({ type: 'subscription.cancelled', object: { ...subscription, status: 'cancelled' } }),
     // A subscription's charge names the subscription, not the entity: the linked customer finds it.
-    charge: (subscription, orderId) => ({ type: 'payment.succeeded', object: payment(orderId, String(subscription.product_id), 1200, { subscription_id: subscription.subscription_id }) }),
+    // Nor its product: Dodo's subscription charges carry no cart.
+    charge: (subscription, orderId) => ({ type: 'payment.succeeded', object: payment(orderId, String(subscription.product_id), 1200, { subscription_id: subscription.subscription_id, product_cart: null }) }),
     pack: (entityId, orderId) => ({ type: 'payment.succeeded', object: payment(orderId, fixture.ids.credits100, 500, { metadata: { entity_id: entityId } }) }),
     refund: (orderId, refundId) => ({ type: 'refund.succeeded', object: { refund_id: refundId, payment_id: orderId, amount: 500, currency: 'USD', status: 'succeeded' } }),
     dispute: orderId => ({ type: 'dispute.opened', object: { dispute_id: 'dsp_1', payment_id: orderId, amount: '500', currency: 'USD' } }),

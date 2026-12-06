@@ -63,6 +63,8 @@ export const LOG_CODES = {
   'billing.gift_refunded_after_claim': 'A gift purchase was refunded after its recipient claimed it, or while the claim was under way; the credits stay with them.',
   'billing.gift_over_limit': 'A gift was paid past its purchaser\'s gift limit, so it was refunded instead of delivered.',
   'billing.gift_settle_failed': 'A return from a gift checkout could not read its order from the provider, so the gift waits for its order.paid webhook to settle it.',
+  'billing.gift_refund_failed': 'A gift\'s refund failed at the provider (Stripe, Dodo): the gift stays void, and its purchase needs refunding outside the provider.',
+  'billing.refund_failed': 'A refund failed at the provider after it went through (Stripe\'s card refund the customer\'s bank returned): the order counts as paid again (partly refunded, if another refund of it stands), the credits taken back when the order was refunded in full (by one refund or several) are spendable again but those a later plan period or the subscription\'s end has lapsed since, and the customer is to be refunded outside the provider.',
   'billing.gift_over_address_limit': 'A gift was paid past its recipient address\'s daily limit of five, so it was refunded instead of delivered.',
   'billing.gift_sweep_unregistered': 'The gift sweep could not be registered with the component, so a gift dated for later is delivered by its scheduled function only.',
   'billing.referral_step_failed': 'The referral program could not act on an order delivery (start a hold, or void a referral); the delivery itself was accepted, and the sweep checks the order again at the end of the hold.',

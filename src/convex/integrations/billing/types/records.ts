@@ -324,6 +324,8 @@ export interface GiftRecord {
   pack?: string
   /** The private gift product the purchaser bought. */
   giftProductId?: string
+  /** On an adapter provider, the pack's credits as bought: what the claim grants, whatever the catalog says by then. */
+  packCredits?: { meter: string, units: number, rollover: boolean }
   /** What the purchase charged, in the currency's smallest unit. */
   amount?: number
   currency?: string
@@ -340,6 +342,8 @@ export interface GiftRecord {
   notifiedAt?: number
   claimedAt?: number
   refundedAt?: number
+  /** When an adapter provider refused a cancellation's refund at once: the next cancellation asks under a new key. */
+  refundFailedAt?: number
   /** A plan pass: the plan's catalog key, and the months the purchaser paid for. */
   plan?: string
   months?: number

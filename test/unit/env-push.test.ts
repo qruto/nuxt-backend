@@ -59,6 +59,12 @@ describe('planEnvPush', () => {
     expect(planEnvPush({ deployedNames: [], localEnv: { NEXT_PUBLIC_SENTRY_DSN: 'https://a@o.test/1' }, dev: false }).map(action => action.name)).not.toContain('NEXT_PUBLIC_SENTRY_DSN')
   })
 
+  it('gives a new dev deployment the dev server\'s own port, and keeps a SITE_URL set anywhere', () => {
+    expect(byName(planEnvPush({ deployedNames: [], localEnv: {}, dev: true, devSiteUrl: 'http://localhost:3100' }), 'SITE_URL')).toMatchObject({ action: 'provision', value: 'http://localhost:3100' })
+    expect(byName(planEnvPush({ deployedNames: [], localEnv: { SITE_URL: 'http://localhost:4000' }, dev: true, devSiteUrl: 'http://localhost:3100' }), 'SITE_URL')).toMatchObject({ value: 'http://localhost:4000' })
+    expect(byName(planEnvPush({ deployedNames: [], localEnv: {}, dev: false, devSiteUrl: 'http://localhost:3100' }), 'SITE_URL')).toMatchObject({ action: 'missing' })
+  })
+
   it('takes SITE_URL from NUXT_SITE_URL, as an origin, when SITE_URL itself is not set', () => {
     expect(byName(planEnvPush({ deployedNames: [], localEnv: { NUXT_SITE_URL: 'https://app.example.com/' }, dev: false }), 'SITE_URL')).toMatchObject({ action: 'forward', value: 'https://app.example.com' })
     expect(byName(planEnvPush({ deployedNames: [], localEnv: { NUXT_SITE_URL: 'https://app.example.com', SITE_URL: 'https://own.example.com' }, dev: false }), 'SITE_URL')).toMatchObject({ value: 'https://own.example.com' })

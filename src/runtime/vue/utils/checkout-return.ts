@@ -10,8 +10,9 @@ import { useBackendNamespace } from './namespace'
 // provider's placeholder to the success URL of every plan and pack checkout,
 // of a gift's purchase and of its claim, so a customer who paid comes back
 // with the checkout's id on the address. The client's checkout-return plugin
-// hands it here: the parameter comes off the address at once, with the
-// customer-session token the provider adds beside it, and the entitlements
+// hands it here: the parameter comes off the address at once, with what
+// the provider adds beside it (Polar's customer-session token, Dodo's ids,
+// status and the customer's email), and the entitlements
 // are refreshed from the provider once, with the checkout's id, so the new
 // plan reads back before its webhooks land, and a gift bought there is
 // settled where none land.
@@ -32,13 +33,34 @@ export const finishingCheckout = shallowRef(false)
 export const CUSTOMER_SESSION_PARAM = 'customer_session_token'
 
 /**
- * `query` without what a return from checkout adds to it: `checkout_return`
- * and the provider's `customer_session_token`. `null` when it has neither,
- * so there is nothing to take off.
+ * What Dodo appends to a success URL, after the package's parameter: the
+ * payment's or subscription's id, its status, a license key and the
+ * customer's email. Nothing in the package reads them (the webhook settles
+ * the order), and an email or a key has no place in an address either.
+ */
+const APPENDED_PARAMS: ReadonlySet<string> = new Set(['payment_id', 'subscription_id', 'status', 'license_key', 'email'])
+
+/**
+ * `query` without what a return from checkout adds to it: `checkout_return`,
+ * the provider's `customer_session_token`, and what Dodo appends after the
+ * package's parameter (an app's own parameters come before it, and stay:
+ * the server puts its parameter last). A return Creem signed, a
+ * `signature` after the package's parameter, keeps what it appended, for
+ * an app that verifies it; an app's own `signature` before it changes
+ * nothing. `null` when it has neither parameter, so there is nothing to
+ * take off.
  */
 export function withoutCheckoutReturn(query: LocationQuery): LocationQuery | null {
   if (!(CHECKOUT_RETURN_PARAM in query) && !(CUSTOMER_SESSION_PARAM in query)) return null
-  const { [CHECKOUT_RETURN_PARAM]: _returned, [CUSTOMER_SESSION_PARAM]: _token, ...rest } = query
+  const keys = Object.keys(query)
+  const marker = keys.indexOf(CHECKOUT_RETURN_PARAM)
+  const signed = marker !== -1 && keys.indexOf('signature') > marker
+  const rest: LocationQuery = {}
+  let appended = false
+  for (const [key, value] of Object.entries(query)) {
+    if (key === CHECKOUT_RETURN_PARAM) appended = true
+    else if (key !== CUSTOMER_SESSION_PARAM && !(appended && !signed && APPENDED_PARAMS.has(key))) rest[key] = value
+  }
   return rest
 }
 
@@ -64,7 +86,7 @@ export interface CheckoutReturn {
 
 /**
  * Finish a return from checkout: take `checkout_return` off the address, with
- * the provider's `customer_session_token` when it came along, then,
+ * what the provider appended beside it (`withoutCheckoutReturn`), then,
  * once per checkout, refresh the entitlements while
  * {@link finishingCheckout} is `true`. Answers whether a refresh ran and
  * went through. A refresh that fails changes nothing the customer sees: the

@@ -1832,6 +1832,7 @@
       "disclaimer": "Diese Seite wird aus dem erstellt, was die App tatsächlich ausführt. Sie ist keine Rechtsberatung.",
       "unset": "Ergänzen Sie appConfig.backend.legal: {fields}.",
       "thisApp": "diese App",
+      "merchantLocation": "Wo es die Datenschutzerklärung von {merchant} angibt; die Daten können auch außerhalb des EWR und des Vereinigten Königreichs gespeichert werden.",
       "nav": "Rechtliches",
       "pages": {
         "privacy": "Datenschutzerklärung",
@@ -2715,6 +2716,7 @@
       "not_ready": "Noch nichts anzuzeigen.",
       "not_ready_no_customer": "Noch nichts anzuzeigen – das ist nach Ihrem ersten Kauf verfügbar.",
       "not_ready_no_catalog": "Noch nichts zu kaufen – in dieser App sind keine Tarife oder Pakete eingerichtet.",
+      "not_ready_not_paid": "Das ist noch nicht bezahlt. Bis dahin ändert sich nichts.",
       "not_ready_not_synced": "Noch nichts anzuzeigen – bei diesem Konto sind noch keine Credits angekommen. Öffnen Sie die Abrechnung, um zu aktualisieren, oder holen Sie sich ein Credit-Paket.",
       "not_ready_no_budget": "KI ist in dieser Demo vorerst deaktiviert.",
       "not_ready_sandbox": "Diese App ist eine Demo, daher ist das hier deaktiviert.",
@@ -2728,6 +2730,7 @@
       "unavailable_checkout_paused": "Käufe sind vorerst pausiert. Versuchen Sie es später erneut.",
       "unavailable_not_launched": "Die Tarife starten in Kürze. Noch kann nichts gekauft werden.",
       "unavailable_ai_paused": "KI-Funktionen sind vorerst pausiert. Versuchen Sie es später erneut.",
+      "unavailable_refund_refused": "Der Zahlungsanbieter hat diese Rückerstattung abgelehnt, daher hat diese Anfrage nichts erstattet.",
       "unavailable_stalled": "Dieser Job reagiert nicht mehr. Ihre Credits wurden erstattet.",
       "unavailable_job_failed": "Dieser Job ist fehlgeschlagen. Ihre Credits wurden erstattet.",
       "unavailable_unexpected": "Etwas ist schiefgelaufen.",

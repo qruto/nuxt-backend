@@ -48,9 +48,22 @@ export function dodoSubscription(subscription: any): NeutralSubscription {
     productId: str(subscription.product_id),
     status: DODO_STATUSES[subscription.status] ?? 'incomplete',
     cancelAtPeriodEnd: Boolean(subscription.cancel_at_next_billing_date),
+    currentPeriodStart: millis(subscription.previous_billing_date),
     currentPeriodEnd: millis(subscription.next_billing_date),
+    // What each renewal charges, in the currency Dodo bills this buyer in (its adaptive pricing localizes it).
+    ...(num(subscription.recurring_pre_tax_amount) === null ? {} : { amount: num(subscription.recurring_pre_tax_amount) }),
+    ...(str(subscription.currency) ? { currency: str(subscription.currency)!.toLowerCase() } : {}),
+    ...('scheduled_change' in subscription ? { scheduledChange: dodoScheduledChange(subscription) } : {}),
     metadata,
   }
+}
+
+/** A subscription's scheduled plan change (`scheduled_change`), at its own date or the period's end. */
+function dodoScheduledChange(subscription: any): NeutralSubscription['scheduledChange'] {
+  const change = subscription.scheduled_change
+  const productId = str(change?.product_id)
+  const appliesAt = millis(change?.effective_at) ?? millis(subscription.next_billing_date)
+  return productId && appliesAt !== null ? { productId, appliesAt } : null
 }
 
 /** A succeeded Dodo payment (a purchase, or a subscription's charge) as an order: the payment id is the order id. */
@@ -86,7 +99,8 @@ export function readDodoEvent(event: any): NeutralBillingEvent {
   const providerType = String(event.type)
   const data = event.data ?? {}
   if (providerType.startsWith('subscription.')) {
-    return { type: 'subscription.updated', subscription: dodoSubscription(data), providerType }
+    const at = millis(event.timestamp)
+    return { type: 'subscription.updated', subscription: { ...dodoSubscription(data), ...(at === null ? {} : { observedAt: at }) }, providerType }
   }
   switch (providerType) {
     case 'payment.succeeded':
@@ -136,6 +150,7 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl }: Pr
           cancel_url: request.cancelUrl,
           metadata: { ...request.metadata, [ENTITY_METADATA_KEY]: entityId },
           discount_codes: request.discountCode ? [request.discountCode] : undefined,
+          feature_flags: request.allowDiscountCodes === false ? { allow_discount_code: false } : undefined,
           subscription_data: request.kind === 'subscription' && request.trialDays ? { trial_period_days: request.trialDays } : undefined,
         },
       })
@@ -150,14 +165,30 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl }: Pr
       return session.link
     },
     getSubscription: async id => dodoSubscription(await call('subscription read', { method: 'GET', path: subscriptionPath(id) })),
+    // A change for the next period is scheduled at the next billing date,
+    // which takes `full_immediately` alone: the new plan's whole price is
+    // charged there in place of the renewal, and with `prevent_change` a
+    // failed charge keeps the current plan. Either one replaces a change
+    // scheduled before it.
     changePlan: async ({ subscriptionId, productId, proration, quantity }) => {
       await call('plan change', {
         method: 'POST',
         path: `${subscriptionPath(subscriptionId)}/change-plan`,
-        body: proration === 'immediately'
-          ? { product_id: productId, quantity: quantity ?? 1, proration_billing_mode: 'prorated_immediately', effective_at: 'immediately', on_payment_failure: 'prevent_change' }
-          : { product_id: productId, quantity: quantity ?? 1, proration_billing_mode: 'do_not_bill', effective_at: 'next_billing_date' },
+        body: {
+          product_id: productId,
+          quantity: quantity ?? 1,
+          ...(proration === 'immediately'
+            ? { proration_billing_mode: 'prorated_immediately', effective_at: 'immediately' }
+            : { proration_billing_mode: 'full_immediately', effective_at: 'next_billing_date' }),
+          on_payment_failure: 'prevent_change',
+          cancel_scheduled_change_plan: true,
+        },
       })
+    },
+    cancelScheduledChange: async (id) => {
+      const subscription = await call<any>('subscription read', { method: 'GET', path: subscriptionPath(id) })
+      if (!subscription?.scheduled_change) return
+      await call('scheduled plan change cancellation', { method: 'DELETE', path: `${subscriptionPath(id)}/change-plan/scheduled` })
     },
     cancelSubscription: async (id, options) => {
       await patch('cancellation', id, options?.immediately ? { status: 'cancelled', cancel_reason: 'cancelled_by_customer' } : { cancel_at_next_billing_date: true })

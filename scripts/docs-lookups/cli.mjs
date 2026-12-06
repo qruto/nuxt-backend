@@ -253,6 +253,11 @@ export const FINDING_DOCS = {
     why: 'The sync finds a product by its key and keeps what it was made with: a grant or a feature added to the catalog since, or one another app\'s catalog on the same organization left off, reaches none of its subscribers until it is attached.',
     fix: 'Run `npx nuxt-backend billing sync`: it attaches a missing benefit to the plan\'s product, and the provider grants it to its current subscribers too. A product that grants other credits on the same meter is drift: swap them in the provider\'s dashboard.',
   },
+  'billing-catalog-drift': {
+    checks: 'On Polar (on Stripe, Dodo and Creem the products are yours, mapped by id, and doctor reads no price there), every plan and pack product that exists is priced as the catalog prices it, in each currency both name, and its credit grant, where it has one, gives the units the catalog says (a plan\'s grant for its cycle; a missing grant is [`billing-plan-benefits`](#billing-plan-benefits)). A retired plan is not checked, and a product not made yet is left to the sync.',
+    why: 'The sync adds a currency the catalog adds to a product and keeps its trial in line, but never changes an amount or a grant it made, since an order references its price: a price or a grant changed since, in the catalog or in the provider\'s dashboard, means customers pay and receive what the provider has, while the pricing page shows the catalog\'s credits.',
+    fix: 'A price: put `billing.catalog.ts` back to what the provider sells, or rename the key to publish a new product at the catalog\'s price ([Sync](/docs/build/billing/catalog#sync): drift is reported, never fixed). A credit grant: change it in the provider\'s dashboard (new grants follow it), or put the catalog back. `npx nuxt-backend billing sync --dry-run` lists the same drift.',
+  },
   'billing-gift-twins': {
     checks: 'Every pack has a private gift product with no benefits, at its pack\'s live prices in every currency. A pack or twin with no live fixed price warns too.',
     why: 'A gift buys the pack\'s twin; without one, gifts of that pack are refused, sold at the wrong price or in the wrong currency, or grant a benefit twice.',
@@ -514,6 +519,30 @@ export const FINDING_DOCS = {
     why: 'Once a daily quota is reached, every send stops until midnight UTC, sign-in codes included: a launch day\'s sign-ups can reach it by noon.',
     fix: 'Move the account to a paid plan before launch: it has a monthly quota only.',
   },
+  'billing-adapter-ids': {
+    checks: '`BILLING_PROVIDER` names Stripe, Dodo or Creem, so the checks that read Polar\'s organization, its webhook endpoint and its customers do not run. Every price of a paid plan still sold (`pro`, `pro:year`) and every pack has its id in `billing.products.ts` under the environment billed (`sandbox`, or `production` under `--prod`), with the provider\'s shape: a Stripe price (`price_…`), a Dodo product (`pdt_…`), a Creem product (`prod_…`). A gap warns in development.',
+    fails: 'an id has another shape than the provider\'s',
+    prelaunch: true,
+    why: 'A catalog key with no id is not for sale, and a Stripe product id (`prod_…`) where its price id belongs fails every checkout of it.',
+    fix: 'Create the products in the provider\'s dashboard and put each id in `billing.products.ts` by catalog key ([Stripe, Dodo and Creem](/docs/services/merchants)).',
+  },
+  'billing-adapter-token': {
+    checks: 'On Stripe or Creem, `BILLING_ACCESS_TOKEN` visible here is a key of the environment billed: a test key for the sandbox, a live one for production; on Stripe, a secret or restricted key (`sk_…`, `rk_…`). No finding when it fits, without a token, or on Dodo, whose keys do not say. Not under `--prod`: the key that bills there is production\'s own, which doctor does not read.',
+    fails: 'the key is another environment\'s, or not a Stripe key',
+    devOnly: true,
+    why: 'A live key in development charges real cards, and a test key in production sells nothing.',
+    fix: 'Put the key of the environment billed in `.env.local` and run `npx nuxt-backend env push` (`--prod` for production).',
+  },
+  'billing-adapter-promotions': {
+    checks: 'On Stripe, Dodo or Creem, the catalog declares promotions (`discounts`) still running. Those are Polar\'s: a checkout that names one is refused there, and the pricing page offers none. No finding without one.',
+    why: 'A promotion the app advertises would be refused at checkout.',
+    fix: 'Create the codes in the provider\'s dashboard: a checkout takes one as `discountCode`.',
+  },
+  'billing-adapter-usage': {
+    checks: 'On Stripe, Dodo or Creem, a plan still sold prices usage past its credits (`usage`). Only Polar bills that. No finding without one.',
+    why: 'Nothing bills the overage there: a spend with `allowOverage` takes the balance below zero, and nobody pays for it. The package\'s own AI work does the same with a charge for work already done, whatever your spends ask: the charge an AI job owes (one given up too, when an admin retries it), and a stream or chat reply that settles after its reservation was released on timeout. Each goes past the balance by at most its own price, and several add up, unbilled.',
+    fix: 'Sell more credits as packs, and spend without `allowOverage`, so a spend of your own past the balance is refused (`insufficient_credits`); AI work already done still settles past it, so keep each job\'s and reply\'s price small against what a plan grants. Or bill on Polar, which bills that overage too.',
+  },
   'billing-catalog-production': {
     checks: 'Every price of a plan still sold (`pro`, `pro:year`), every pack and every meter of `billing.catalog.ts` has its production id in `billing.generated.ts`, which `billing sync --env production` writes. A retired plan is not asked for. A gap fails once production bills in the production environment and its billing is launched, and warns while it bills in the sandbox, on purpose or by default, or before billing launches there ([`billing-launch`](#billing-launch)). No finding without a catalog, or when the id map does not load.',
     prodFails: 'production bills in the production environment, its billing is launched, and an id is missing',
@@ -664,6 +693,7 @@ export const findingIds = () => Object.keys(FINDINGS)
 /** When a finding fails, in dev and under `--prod`, as its entry's table says it. */
 function severities(entry, docs) {
   const dev = docs.prodOnly ? 'Not checked' : docs.fails ? `Fails when ${docs.fails}; otherwise warns` : 'Warns, never fails'
+  if (docs.devOnly) return { dev, prod: 'Not checked' }
   if (entry.prod === 'fail') return { dev, prod: docs.prelaunch ? 'A warning fails, except before billing launches' : 'A warning fails' }
   if (docs.prodFails) return { dev, prod: `Fails when ${docs.prodFails}; otherwise warns` }
   if (docs.notChecked) return { dev, prod: 'Passes, saying it was not checked' }

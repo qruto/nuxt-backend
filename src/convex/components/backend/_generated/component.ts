@@ -4027,6 +4027,29 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         string | null,
         Name
       >;
+      failRefund: FunctionReference<
+        "mutation",
+        "internal",
+        { amount?: number; orderId: string; refundId: string },
+        {
+          order: {
+            amount: number;
+            createdAt: number;
+            currency: string;
+            entityId: string;
+            orderId: string;
+            productId?: string;
+            provider: string;
+            refundedAmount: number;
+            status: "paid" | "refunded" | "partially_refunded" | "disputed";
+            subscriptionId?: string;
+            taxAmount?: number;
+          };
+          restored: number;
+          undone: boolean;
+        } | null,
+        Name
+      >;
       forgetEntity: FunctionReference<
         "mutation",
         "internal",
@@ -4072,11 +4095,11 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         { balance: number; granted: boolean },
         Name
       >;
-      hasGrant: FunctionReference<
+      grantedTo: FunctionReference<
         "query",
         "internal",
         { externalId: string },
-        boolean,
+        string | null,
         Name
       >;
       holdReversal: FunctionReference<
@@ -4089,6 +4112,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           refundId?: string;
         },
         boolean,
+        Name
+      >;
+      lapseSubscriptionGrants: FunctionReference<
+        "mutation",
+        "internal",
+        { subscriptionId: string; userId: string },
+        number,
         Name
       >;
       linkCustomer: FunctionReference<
@@ -4158,6 +4188,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           taxAmount?: number;
         },
         boolean,
+        Name
+      >;
+      refundAttempt: FunctionReference<
+        "mutation",
+        "internal",
+        { orderId: string; refused?: number },
+        number,
         Name
       >;
       refundOrder: FunctionReference<
@@ -4849,6 +4886,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           message?: string;
           months?: number;
           pack?: string;
+          packCredits?: { meter: string; rollover: boolean; units: number };
           plan?: string;
           productIds: Array<string>;
           purchaserEntityId?: string;
@@ -4911,6 +4949,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           noticedAt?: number;
           notifiedAt?: number;
           pack?: string;
+          packCredits?: { meter: string; rollover: boolean; units: number };
           paidAt?: number;
           passEndedAt?: number;
           passEndsAt?: number;
@@ -4926,6 +4965,58 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           purchaserUserId: string;
           recipientChanges?: number;
           recipientEmail: string;
+          refundFailedAt?: number;
+          refundedAt?: number;
+          remindedAt?: number;
+          reverseTrial?: boolean;
+          status: string;
+        } | null,
+        Name
+      >;
+      getByOrder: FunctionReference<
+        "query",
+        "internal",
+        { billingOrderId: string },
+        {
+          amount?: number;
+          billingCustomerId?: string;
+          billingOrderId?: string;
+          claimOrderId?: string;
+          claimedAt?: number;
+          claimedByUserId?: string;
+          claimedEntityId?: string;
+          claimingEntityId?: string;
+          claimingUserId?: string;
+          createdAt: number;
+          currency?: string;
+          deliverAt?: number;
+          deliveredAt?: number;
+          discountId?: string;
+          giftProductId?: string;
+          id: string;
+          message?: string;
+          months?: number;
+          noticeCount?: number;
+          noticedAt?: number;
+          notifiedAt?: number;
+          pack?: string;
+          packCredits?: { meter: string; rollover: boolean; units: number };
+          paidAt?: number;
+          passEndedAt?: number;
+          passEndsAt?: number;
+          passNoticedAt?: number;
+          passReturnScheduledAt?: number;
+          passStartedAt?: number;
+          passSubscriptionId?: string;
+          plan?: string;
+          productIds: Array<string>;
+          purchaserEmail?: string;
+          purchaserEntityId?: string;
+          purchaserName?: string;
+          purchaserUserId: string;
+          recipientChanges?: number;
+          recipientEmail: string;
+          refundFailedAt?: number;
           refundedAt?: number;
           remindedAt?: number;
           reverseTrial?: boolean;
@@ -4960,6 +5051,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           noticedAt?: number;
           notifiedAt?: number;
           pack?: string;
+          packCredits?: { meter: string; rollover: boolean; units: number };
           paidAt?: number;
           passEndedAt?: number;
           passEndsAt?: number;
@@ -4975,6 +5067,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           purchaserUserId: string;
           recipientChanges?: number;
           recipientEmail: string;
+          refundFailedAt?: number;
           refundedAt?: number;
           remindedAt?: number;
           reverseTrial?: boolean;
@@ -5009,6 +5102,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           noticedAt?: number;
           notifiedAt?: number;
           pack?: string;
+          packCredits?: { meter: string; rollover: boolean; units: number };
           paidAt?: number;
           passEndedAt?: number;
           passEndsAt?: number;
@@ -5024,6 +5118,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           purchaserUserId: string;
           recipientChanges?: number;
           recipientEmail: string;
+          refundFailedAt?: number;
           refundedAt?: number;
           remindedAt?: number;
           reverseTrial?: boolean;
@@ -5095,6 +5190,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         { userId: string },
         string | null,
+        Name
+      >;
+      refuseCancel: FunctionReference<
+        "mutation",
+        "internal",
+        { giftId: string },
+        null,
         Name
       >;
       registerSweep: FunctionReference<

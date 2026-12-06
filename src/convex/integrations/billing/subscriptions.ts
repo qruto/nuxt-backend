@@ -173,6 +173,10 @@ export function createSubscriptions(
    * a subscription nothing was recorded for, and for a record that is out of
    * date: older than the synced row (the subscription moved on since), or a
    * date that has already passed (the change applied, the pause ended).
+   * On an adapter provider every delivery that writes the row settles the
+   * record too (commerce-events.ts `keepScheduledChange`), and the row's
+   * time is when the delivery ran, which can be after a lifecycle answer
+   * newer than what it delivered: the row's time judges no record there.
    */
   const withChanges = async <Row extends { id: string, modifiedAt?: unknown, createdAt?: unknown }>(ctx: RunQueryCtx, rows: Row[]): Promise<Array<Row & SubscriptionChange>> => {
     if (rows.length === 0) return []
@@ -181,7 +185,7 @@ export function createSubscriptions(
     return rows.map((row) => {
       const synced = epochOf(row.modifiedAt) ?? epochOf(row.createdAt) ?? 0
       const change = recorded.get(row.id)
-      const current = change && change.modifiedAt >= synced ? change : undefined
+      const current = change && (commerce || change.modifiedAt >= synced) ? change : undefined
       const pending = current?.pendingChange && current.pendingChange.appliesAt > now ? current.pendingChange : null
       const resumesAt = current?.resumesAt != null && current.resumesAt > now ? current.resumesAt : null
       return {
@@ -253,12 +257,14 @@ export function createSubscriptions(
    */
   /**
    * An adapter's change and its read back, keeping a plan change scheduled
-   * before it: an adapter reads back no schedule, so a later uncancel or
-   * pause would otherwise record none. A subscription that ended keeps none.
+   * before it where the read back can't say (Creem's reads no schedule), so
+   * a later uncancel or pause would otherwise record none. A subscription
+   * that ended keeps none.
    */
   const commerceUpdated = async (ctx: RunWriteCtx, subscription: SyncedSubscription, payload: SubscriptionUpdatePayload, operation: string) => {
     const updated = await applyCommerceUpdate(commerce!, subscription.id, payload as Parameters<typeof applyCommerceUpdate>[2], operation, subscription.currentPeriodEnd)
-    if (updated.pendingUpdate || updated.status === 'canceled') return updated
+    // The read back said what the provider holds (a change, or none now): that stands.
+    if ('pendingUpdate' in updated || updated.status === 'canceled') return updated
     const [synced] = await withChanges(ctx, [subscription])
     const pending = synced?.pendingChange
     return pending && pending.productId !== updated.productId ? { ...updated, pendingUpdate: { ...pending, modifiedAt: updated.modifiedAt } } : updated
