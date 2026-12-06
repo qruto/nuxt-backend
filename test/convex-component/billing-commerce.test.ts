@@ -59,7 +59,7 @@ const scaffold = import.meta.glob(['../fixtures/registration/backend/*.ts', '!**
 const testApp = defineBackendTestApp(defineSchema({}), { ...scaffold, [`${SCAFFOLD}_generated/api.js`]: () => Promise.resolve({}) })
 
 const fn = <Kind extends 'query' | 'mutation' | 'action'>(path: string) => makeFunctionReference<Kind>(path) as FunctionReference<Kind, 'public'>
-const components = componentsGeneric() as unknown as { backend: ComponentApi<'backend'> }
+const components = componentsGeneric() as unknown as { backend: ComponentApi<'backend'>, polar: { lib: Record<'getSubscription', FunctionReference<'query', 'internal'>> } }
 const internalFn = (path: string) => makeFunctionReference<'action'>(path) as unknown as FunctionReference<'action', 'internal'>
 
 /** What the fake Stripe API was asked, and the subscriptions it holds. */
@@ -497,6 +497,9 @@ describe('the orders, the lifecycle and the refusals on Stripe', { timeout: 30_0
     }
     await deliver('customer.subscription.updated', { ...subscription, items: { data: [{ ...item, price: { id: 'price_pro_year', currency: 'usd', unit_amount: 12000 } }] } })
     expect(await current(ada)).toMatchObject({ amount: 11000, currency: 'eur' })
+    // Moved to a product the catalog has no price for, with its price unread: the old product's charge isn't carried over.
+    await deliver('customer.subscription.updated', { ...subscription, items: { data: [{ ...item, price: { id: 'price_legacy', currency: 'usd', unit_amount: 9900 } }] } })
+    expect(await t.query(components.polar.lib.getSubscription, { id: 'sub_test_1' })).toMatchObject({ productId: 'price_legacy', amount: null, currency: null })
   })
 
   test('schedules the move to the monthly price for the paid year\'s end on a Stripe schedule, keeps it through deliveries, and takes it back', async () => {

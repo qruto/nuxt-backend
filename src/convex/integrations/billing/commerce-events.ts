@@ -209,16 +209,16 @@ export function createCommerceEvents(
     const prior: Partial<SubscriptionRow> = existing ?? {}
     const productId = subscription.productId ?? prior.productId ?? ''
     const product = productOf(productId)
-    // What the provider bills each renewal, where it says (Dodo in the buyer's currency); what it said before for the same product, where this delivery can't (a price read that failed); else the catalog's price.
-    const recorded = prior.productId === productId ? chargeOf(prior.amount, prior.currency) : null
-    const price = chargeOf(subscription.amount, subscription.currency) ?? recorded ?? priceOf(product)
+    // What the provider bills each renewal, where it says (Dodo in the buyer's currency); what it said before for the same product, where this delivery can't (a price read that failed); else the catalog's price. Another product's charge is never carried over.
+    const kept: Partial<SubscriptionRow> = prior.productId === productId ? prior : {}
+    const price = chargeOf(subscription.amount, subscription.currency) ?? chargeOf(kept.amount, kept.currency) ?? priceOf(product)
     return {
       id: subscription.id,
       customerId: entityId,
       createdAt: prior.createdAt ?? now,
       modifiedAt: now,
-      amount: price?.amount ?? prior.amount ?? null,
-      currency: price?.currency ?? prior.currency ?? null,
+      amount: price?.amount ?? kept.amount ?? null,
+      currency: price?.currency ?? kept.currency ?? null,
       recurringInterval: product?.kind === 'plan' ? product.interval : prior.recurringInterval ?? null,
       startedAt: prior.startedAt ?? now,
       productId,
