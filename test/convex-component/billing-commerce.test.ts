@@ -432,6 +432,22 @@ describe('the orders, the lifecycle and the refusals on Stripe', { timeout: 30_0
     expect(stripe.calls.filter(call => call.method === 'GET' && call.path === 'refunds').length).toBe(2)
   })
 
+  test('keeps a pack\'s credits when a partial refund of it fails, and leaves a failure for no known order alone', async () => {
+    const ada = await withPack()
+    const orders = async () => (await ada.action(fn<'action'>('billing:getOrders'), {}) as { items: Array<{ id: string, status: string, refundedAmount: number }> }).items
+    const messages = () => vi.mocked(console.error).mock.calls.map(call => String(call[0])).filter(text => text.includes('billing.refund_failed'))
+    const refund = { id: 're_part', payment_intent: 'pi_pack', amount: 200, currency: 'usd', created: Math.floor(Date.now() / 1000) }
+    await deliver('refund.created', { ...refund, status: 'succeeded' })
+    expect(await orders()).toMatchObject([{ id: 'pi_pack', status: 'partially_refunded', refundedAmount: 200 }])
+    await deliver('refund.failed', { ...refund, status: 'failed' })
+    expect(await orders()).toMatchObject([{ id: 'pi_pack', status: 'paid', refundedAmount: 0 }])
+    expect(await credits(ada)).toBe(130)
+    expect(messages().at(-1)).toContain('it kept its credits')
+    const count = messages().length
+    expect((await deliver('refund.failed', { ...refund, id: 're_none', payment_intent: 'pi_none', status: 'failed' })).status).toBe(200)
+    expect(messages().length).toBe(count)
+  })
+
   test('takes a pack\'s credits back when its charge is disputed, and leaves a delivery for no known entity alone', async () => {
     const ada = await withPack()
     expect(await credits(ada)).toBe(130)
@@ -667,11 +683,15 @@ describe('gifts of a credit pack on Stripe', { timeout: 30_000 }, () => {
     stripe.refunds.declined = 'balance_insufficient'
     expect(await refusal(ada.action(fn<'action'>('billing:cancelGift'), { giftId }))).toMatchObject({ code: 'unavailable', data: { reason: 'refund_refused' } })
     expect(await sent()).toMatchObject([{ id: giftId, status: 'delivered' }])
+    // One Stripe takes and fails at once refunds nothing either: the gift stays as it was.
+    stripe.refunds = { status: 'failed' }
+    expect(await refusal(ada.action(fn<'action'>('billing:cancelGift'), { giftId }))).toMatchObject({ code: 'unavailable', data: { reason: 'refund_refused' } })
+    expect(await sent()).toMatchObject([{ id: giftId, status: 'delivered' }])
     // A new cancellation is a new refund: under the key Stripe refused it would answer that refusal again.
     stripe.refunds = {}
     await ada.action(fn<'action'>('billing:cancelGift'), { giftId })
     const keys = stripe.calls.filter(call => call.path === 'refunds').map(call => call.key)
-    expect(new Set(keys).size).toBe(2)
+    expect(new Set(keys).size).toBe(3)
     expect(await sent()).toMatchObject([{ id: giftId, status: 'refunded' }])
     // It went through, the ledger took it off the order, and the customer's bank returned it: the gift stays cancelled, as its sender asked.
     const before = logged()
@@ -741,6 +761,10 @@ describe('gifts of a credit pack on Stripe', { timeout: 30_000 }, () => {
 
   test('refunds through Stripe, and never delivers, a gift paid past its recipient address\'s daily limit', async () => {
     const { ada } = await bought()
+    const logged = () => vi.mocked(console.error).mock.calls.filter(call => String(call[0]).includes('billing.gift_refund_failed')).length
+    const before = logged()
+    // Stripe declines the refund: the gift is void all the same, and the log asks for the refund by hand.
+    stripe.refunds.declined = 'balance_insufficient'
     await ada.action(fn<'action'>('billing:giftCheckout'), { pack: 'credits100', recipientEmail: RECIPIENT, origin: SITE, successUrl: `${SITE}/gifts` })
     const late = stripe.calls.filter(call => call.path === 'checkout/sessions').at(-1)!.body.get('metadata[giftId]')!
     // While its checkout is open, others fill the address's day: four more gifts paid to it from elsewhere.
@@ -751,6 +775,7 @@ describe('gifts of a credit pack on Stripe', { timeout: 30_000 }, () => {
     await deliver('checkout.session.completed', { id: 'cs_late', mode: 'payment', payment_status: 'paid', payment_intent: 'pi_late', customer: 'cus_test_1', amount_total: 500, currency: 'usd', metadata: { entity_id: ada.workspaceId, product_id: 'price_pack_100', giftId: late } })
     const sent = await ada.query(fn<'query'>('billing:getSentGifts'), {}) as Array<{ id: string, status: string }>
     expect(sent.find(entry => entry.id === late)?.status).toBe('refunded')
+    expect(logged()).toBe(before + 1)
     expect(stripe.calls.filter(call => call.path === 'refunds').map(call => call.body.get('payment_intent'))).toEqual(['pi_late'])
     expect(await credits(ada)).toBe(130)
   })
@@ -945,6 +970,30 @@ describe('the credit grant ledger of adapter mode', () => {
     await t.mutation(ledger.failRefund, { orderId: 'of3', refundId: 'rc', amount: 1000 })
     expect(await t.mutation(ledger.revokeOrderGrants, { userId: 'w20', orderId: 'of3' })).toBe(0)
     expect(await balance('w20')).toBe(150)
+  })
+
+  test('opens a plan grant no later one replaced, takes a whole refund that names no amount off whole, and keeps a disputed order disputed', async () => {
+    const order = { provider: 'stripe', entityId: 'w22', amount: 1200, currency: 'usd' }
+    await t.mutation(ledger.recordOrder, { ...order, orderId: 'oq1' })
+    await t.mutation(ledger.grantCredits, { userId: 'w22', meterId: 'credits', amount: 400, externalId: 'oq1:m1', source: 'plan', rollover: false, orderId: 'oq1' })
+    await t.mutation(ledger.refundOrder, { orderId: 'oq1', refundId: 'rq1' })
+    expect(await t.mutation(ledger.revokeOrderGrants, { userId: 'w22', orderId: 'oq1' })).toBe(400)
+    // Its period still running, with no grant after it: the plan's credits come back.
+    expect(await t.mutation(ledger.failRefund, { orderId: 'oq1', refundId: 'rq1' })).toMatchObject({ undone: true, restored: 400, order: { status: 'paid', refundedAmount: 0 } })
+    expect(await balance('w22')).toBe(400)
+    // Disputed while refunded: the dispute settles it, so the credits stay gone.
+    await t.mutation(ledger.recordOrder, { ...order, orderId: 'oq2', amount: 500 })
+    await t.mutation(ledger.grantCredits, { userId: 'w22', meterId: 'credits', amount: 100, externalId: 'oq2:pack', source: 'pack', rollover: true, orderId: 'oq2' })
+    await t.mutation(ledger.refundOrder, { orderId: 'oq2', refundId: 'rq2', amount: 500 })
+    await t.mutation(ledger.disputeOrder, { orderId: 'oq2' })
+    await t.mutation(ledger.revokeOrderGrants, { userId: 'w22', orderId: 'oq2' })
+    expect(await t.mutation(ledger.failRefund, { orderId: 'oq2', refundId: 'rq2', amount: 500 })).toMatchObject({ undone: true, restored: 0, order: { status: 'disputed' } })
+    expect(await balance('w22')).toBe(400)
+    // A dispute held beside a refund that failed before the order: the order lands disputed, the refund not counted.
+    await t.mutation(ledger.holdReversal, { orderId: 'oq3', kind: 'dispute' })
+    await t.mutation(ledger.failRefund, { orderId: 'oq3', refundId: 'rq3', amount: 500 })
+    await t.mutation(ledger.recordOrder, { ...order, orderId: 'oq3', amount: 500 })
+    expect(await t.query(ledger.getOrder, { orderId: 'oq3' })).toMatchObject({ status: 'disputed', refundedAmount: 0 })
   })
 
   test('keeps closed a plan grant a later one replaced while its refund was out, and opens a pack\'s again', async () => {

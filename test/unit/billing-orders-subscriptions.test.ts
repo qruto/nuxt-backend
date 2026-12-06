@@ -1027,6 +1027,8 @@ describe('checkout customization', () => {
     ['https://app/done?checkout_return={CHECKOUT_ID}&status=receipt#top', 'https://app/done?status=receipt&checkout_return={CHECKOUT_ID}#top'],
     // Its name encoded is the same parameter, moved last as written.
     ['https://app/done?%63heckout_return=return-1&status=receipt', 'https://app/done?status=receipt&%63heckout_return=return-1'],
+    // A name that does not decode is no marker: it stays where it is.
+    ['https://app/done?%E0%A4%A=1', 'https://app/done?%E0%A4%A=1&checkout_return={CHECKOUT_ID}'],
   ])('sends %s back with the checkout\'s id: %s', async (successUrl, sent) => {
     const billing = make()
     primeCheckout(billing)

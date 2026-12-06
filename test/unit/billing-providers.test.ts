@@ -268,9 +268,9 @@ describe('stripe managed payments', () => {
       ? { id: 'price_monthly', currency: 'usd', unit_amount: 1200, currency_options: { eur: { unit_amount: 1100 } } }
       : { error: { code: 'resource_missing' } })
     const stripe = createStripeProvider({ apiKey: 'sk_test_1', environment: 'sandbox', fetch: impl })
-    const deliver = async (currency: string, price: Record<string, unknown>) => {
+    const deliver = async (currency: string, price: Record<string, unknown>, provider = stripe) => {
       const body = JSON.stringify({ id: 'evt_1', type: 'customer.subscription.updated', data: { object: { id: 'sub_1', status: 'active', currency, items: { data: [{ quantity: 2, price: { currency: 'usd', unit_amount: 1200, ...price } }] } } } })
-      const delivery = await stripe.verifyWebhook(body, new Headers({ 'stripe-signature': `t=${at},v1=${await hmacSha256Hex(secret, `${at}.${body}`)}` }), [secret], NOW)
+      const delivery = await provider.verifyWebhook(body, new Headers({ 'stripe-signature': `t=${at},v1=${await hmacSha256Hex(secret, `${at}.${body}`)}` }), [secret], NOW)
       return delivery?.event.type === 'subscription.updated' ? delivery.event.subscription : null
     }
     expect(await deliver('eur', { id: 'price_monthly' })).toMatchObject({ amount: 2200, currency: 'eur' })
@@ -280,6 +280,8 @@ describe('stripe managed payments', () => {
     expect(sent).toHaveLength(1)
     // A price that can't be read says nothing, and the row takes the catalog's price.
     expect(await deliver('eur', { id: 'price_gone' })).not.toHaveProperty('amount')
+    const down = createStripeProvider({ apiKey: 'sk_test_1', environment: 'sandbox', fetch: fakeFetch(() => ({ error: { type: 'api_error' } }), 500).impl })
+    expect(await deliver('eur', { id: 'price_monthly' }, down)).not.toHaveProperty('amount')
   })
 
   it('dates a subscription delivery by its event, to order it against live reads', () => {
@@ -613,10 +615,11 @@ describe('creem', () => {
     expect(sent).toHaveLength(0)
   })
 
-  it('has no refund or invoice API: it says where to go instead', async () => {
+  it('has no refund or invoice API, nor a scheduled plan change to take back: it says what to do instead', async () => {
     const creem = createCreemProvider({ apiKey: 'creem_test_1', environment: 'sandbox', fetch: fakeFetch(() => ({})).impl })
     await expect(creem.refundOrder({ orderId: 'tran_1' })).rejects.toThrow(/dashboard/)
     await expect(creem.invoice('tran_1')).rejects.toBeInstanceOf(ProviderUnsupportedError)
+    await expect(creem.cancelScheduledChange('sub_1')).rejects.toThrow(/change the plan back/)
   })
 })
 
@@ -816,6 +819,10 @@ describe('the provider requests the other options make', () => {
     const form = new URLSearchParams(sent[0]!.body)
     expect([form.get('payment_intent'), form.get('amount'), form.get('metadata[reason]')]).toEqual(['pi_1', '200', 'Duplicate purchase'])
     await expect(stripe.refundOrder({ orderId: 'in_unpaid' })).rejects.toThrow(/no paid PaymentIntent/)
+    // A refusal whose refunds can't be listed stays as Stripe gave it.
+    const refused = createStripeProvider({ apiKey: 'sk_test_1', environment: 'sandbox', fetch: fakeFetch(() => ({ error: { type: 'invalid_request_error', message: 'A previous attempt to refund charge ch_1 failed' } }), 400).impl })
+    const error = await refused.refundOrder({ orderId: 'pi_1' }).then(() => null, (caught: unknown) => caught as ProviderHttpError)
+    expect(error).toMatchObject({ statusCode: 400, code: 'invalid_request_error' })
   })
 
   it('defers a Stripe plan change on the same interval on a schedule, and names a dispute by its invoice', async () => {
