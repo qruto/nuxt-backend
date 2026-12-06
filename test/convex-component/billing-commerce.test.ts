@@ -1009,6 +1009,16 @@ describe('the credit grant ledger of adapter mode', () => {
     expect(await t.mutation(ledger.revokeOrderGrants, { userId: 'w22', orderId: 'oq4' })).toBe(100)
     expect(await t.mutation(ledger.failRefund, { orderId: 'oq4', refundId: 'rq4' })).toMatchObject({ restored: 100 })
     expect(await balance('w22')).toBe(before)
+    // A sibling of the same month that lands after the refund keeps the refunded grant too: it comes back when the refund fails.
+    await t.mutation(ledger.recordOrder, { ...order, orderId: 'oq5' })
+    const later = ['cycle:w22:a:2027-01', 'cycle:w22:b:2027-01']
+    await t.mutation(ledger.grantCredits, { userId: 'w22', meterId: 'credits', amount: 100, externalId: later[0]!, source: 'plan', rollover: false, keep: [later[0]!], orderId: 'oq5' })
+    const alone = await balance('w22')
+    await t.mutation(ledger.refundOrder, { orderId: 'oq5', refundId: 'rq5' })
+    expect(await t.mutation(ledger.revokeOrderGrants, { userId: 'w22', orderId: 'oq5' })).toBe(100)
+    await t.mutation(ledger.grantCredits, { userId: 'w22', meterId: 'credits', amount: 100, externalId: later[1]!, source: 'plan', rollover: false, keep: later })
+    expect(await t.mutation(ledger.failRefund, { orderId: 'oq5', refundId: 'rq5' })).toMatchObject({ restored: 100 })
+    expect(await balance('w22')).toBe(alone! + 100)
     // A dispute held beside a refund that failed before the order: the order lands disputed, the refund not counted.
     await t.mutation(ledger.holdReversal, { orderId: 'oq3', kind: 'dispute' })
     await t.mutation(ledger.failRefund, { orderId: 'oq3', refundId: 'rq3', amount: 500 })
