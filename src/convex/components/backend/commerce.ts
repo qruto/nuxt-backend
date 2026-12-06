@@ -301,7 +301,10 @@ const PLAN_GRANTS_READ = 200
  * landed by then, oldest first. A grant already closed took what it was
  * spent of before it closed, so the open ones are not charged for it again.
  * `closes` picks the open grants that lapse (all of them by default); the
- * rest still count in who spent what. Answers how many credits lapsed.
+ * rest still count in who spent what. One a refund took back lapses too:
+ * no longer revoked, a failure of that refund leaves it closed, its credits
+ * gone as they would be now (see {@link restore}). Answers how many
+ * credits lapsed.
  */
 async function lapsePlanGrants(ctx: MutationCtx, userId: string, meter: MeterState, keep: readonly string[] = [], closes: (grant: Doc<'billingCreditGrants'>) => boolean = () => true): Promise<number> {
   // The meter's latest plan grants, oldest first, whatever packs landed between them: far more than the months any open grant shares.
@@ -323,7 +326,9 @@ async function lapsePlanGrants(ctx: MutationCtx, userId: string, meter: MeterSta
   })
   let lapsed = 0
   for (const [at, grant] of plans.entries()) {
-    if (grant.closed !== undefined || keep.includes(grant.externalId) || !closes(grant)) continue
+    if (keep.includes(grant.externalId) || !closes(grant)) continue
+    if (grant.revoked) await ctx.db.patch('billingCreditGrants', grant._id, { revoked: undefined })
+    if (grant.closed !== undefined) continue
     const closed = Math.min(left[at]!, Math.max(0, meter.balance - lapsed))
     lapsed += closed
     await ctx.db.patch('billingCreditGrants', grant._id, { closed })
@@ -374,7 +379,7 @@ export const grantCredits = mutation({
     if (paying && (paying.status === 'refunded' || paying.status === 'disputed')) return { granted: false, balance: meter.balance }
     const lapsed = source === 'plan' ? await lapsePlanGrants(ctx, userId, meter, keep) : 0
     const now = Date.now()
-    await ctx.db.insert('billingCreditGrants', { userId, meterId, externalId, amount, source, rollover, consumedAtGrant: meter.consumedUnits, ...grantTies(paying, paidBy, keep), at: now })
+    await ctx.db.insert('billingCreditGrants', { userId, meterId, externalId, amount, source, rollover, consumedAtGrant: meter.consumedUnits, ...(paying ? { orderId: paying.orderId } : {}), ...(paidBy ? { subscriptionId: paidBy.subscriptionId } : {}), at: now })
     const next = {
       ...meter,
       balance: meter.balance - lapsed + amount,
@@ -386,11 +391,6 @@ export const grantCredits = mutation({
     return { granted: true, balance: next.balance }
   },
 })
-
-/** What a grant is tied to, as it lands: the order that paid, a yearly plan's subscription, the grants of its month it kept open. */
-function grantTies(paying: { orderId: string } | null, paidBy: { subscriptionId: string } | undefined, keep: string[] | undefined) {
-  return { ...(paying ? { orderId: paying.orderId } : {}), ...(paidBy ? { subscriptionId: paidBy.subscriptionId } : {}), ...(keep?.length ? { keeps: keep } : {}) }
-}
 
 /**
  * Take a grant back, once: a refunded or disputed order's credits, as many
@@ -503,15 +503,11 @@ async function revoke(ctx: MutationCtx, grant: Doc<'billingCreditGrants'>): Prom
 
 /**
  * Open again a grant a refund took back, its credits back on the balance:
- * `0` for one no refund took. A plan's grant a later one has replaced since
- * would have lapsed then: it stays closed, as a lapse, its credits gone.
+ * `0` for one no refund took, or one that would have lapsed since (a later
+ * plan grant, its subscription's end), which a lapse left no longer revoked.
  */
 async function restore(ctx: MutationCtx, grant: Doc<'billingCreditGrants'>): Promise<number> {
   if (!grant.revoked) return 0
-  if (grant.source === 'plan' && !grant.rollover && await replaced(ctx, grant)) {
-    await ctx.db.patch('billingCreditGrants', grant._id, { revoked: undefined })
-    return 0
-  }
   const back = grant.closed ?? 0
   await ctx.db.patch('billingCreditGrants', grant._id, { closed: undefined, revoked: undefined })
   const row = await ctx.db.query('billingEntitlements').withIndex('userId', q => q.eq('userId', grant.userId)).unique()
@@ -519,20 +515,6 @@ async function restore(ctx: MutationCtx, grant: Doc<'billingCreditGrants'>): Pro
   const meters = row.meters.map(meter => meter.meterId === grant.meterId ? { ...meter, balance: meter.balance + back, creditedUnits: meter.creditedUnits + back } : meter)
   await ctx.db.patch('billingEntitlements', row._id, { meters, updatedAt: Date.now() })
   return back
-}
-
-/**
- * Whether a plan's grant on the same meter landed after `grant` and would
- * have lapsed it: the next month's or period's, not another live plan's
- * of the same month, which it kept open (see {@link lapsePlanGrants}).
- */
-async function replaced(ctx: MutationCtx, grant: Doc<'billingCreditGrants'>): Promise<boolean> {
-  const newer = ctx.db.query('billingCreditGrants').withIndex('userId_meterId', q => q.eq('userId', grant.userId).eq('meterId', grant.meterId)).order('desc')
-  for await (const other of newer) {
-    if (other._id === grant._id) return false
-    if (other.source === 'plan' && !other.rollover && !other.keeps?.includes(grant.externalId)) return true
-  }
-  return false
 }
 
 /** The entity a grant under `externalId` went to, or `null` when none was made. */

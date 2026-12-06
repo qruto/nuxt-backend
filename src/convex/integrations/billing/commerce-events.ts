@@ -438,7 +438,7 @@ export function createCommerceEvents(
    */
   /** What a failed refund did to its order's credits, as its log says it: a whole refund's come back, but a period's since replaced; a partial one took none. */
   const creditsBack = (whole: boolean, restored: number): string =>
-    restored > 0 ? `${restored} credits its refund took back are spendable again` : whole ? 'no credits came back: its refund took none, or a later period\'s grant replaced them' : 'it kept its credits, as a partial refund does'
+    restored > 0 ? `${restored} credits its refund took back are spendable again` : whole ? 'no credits came back: its refund took none, or they have lapsed since, as a later period or the subscription\'s end lapses them' : 'it kept its credits, as a partial refund does'
 
   const onRefundFailed = async (ctx: RunWriteCtx, refund: NeutralRefund & { orderId: string }): Promise<void> => {
     const order = await ctx.runQuery(refs.getOrder, { orderId: refund.orderId })

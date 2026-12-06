@@ -568,14 +568,12 @@ export const billingTables = {
     consumedAtGrant: v.number(),
     /** Set once the grant lapsed or was taken back: what of it left the balance. */
     closed: v.optional(v.number()),
-    /** Closed by a refund or a dispute rather than a lapse: a refund that fails afterwards opens it again. */
+    /** Closed by a refund or a dispute rather than a lapse: a refund that fails afterwards opens it again, unless a lapse it would have met since (a later plan grant, its subscription's end) cleared this. */
     revoked: v.optional(v.boolean()),
     /** The order that paid for it, which a refund or a dispute takes it back with: its own, or a yearly plan's month. */
     orderId: v.optional(v.string()),
     /** A yearly plan's month: the subscription it was granted for, whose end lapses it, its order landed or not. */
     subscriptionId: v.optional(v.string()),
-    /** The grants of its month that it left open as it landed (the monthly cycle's other plans): it lapsed every other plan grant before it. */
-    keeps: v.optional(v.array(v.string())),
     at: v.number(),
   })
     .index('externalId', ['externalId'])

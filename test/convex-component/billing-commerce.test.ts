@@ -1013,7 +1013,7 @@ describe('the credit grant ledger of adapter mode', () => {
     expect(await t.query(ledger.getOrder, { orderId: 'oq3' })).toMatchObject({ status: 'disputed', refundedAmount: 0 })
   })
 
-  test('keeps closed a plan grant a later one replaced while its refund was out, and opens a pack\'s again', async () => {
+  test('keeps closed a plan grant that lapsed while its refund was out, to a later plan grant or its subscription\'s end, and opens a pack\'s again', async () => {
     const order = { provider: 'stripe', entityId: 'w21', amount: 1200, currency: 'usd' }
     await t.mutation(ledger.recordOrder, { ...order, orderId: 'op1' })
     await t.mutation(ledger.grantCredits, { userId: 'w21', meterId: 'credits', amount: 400, externalId: 'op1:m1', source: 'plan', rollover: false, orderId: 'op1' })
@@ -1023,6 +1023,22 @@ describe('the credit grant ledger of adapter mode', () => {
     await t.mutation(ledger.grantCredits, { userId: 'w21', meterId: 'credits', amount: 400, externalId: 'op2:m1', source: 'plan', rollover: false })
     expect((await t.mutation(ledger.failRefund, { orderId: 'op1', refundId: 'rp1', amount: 1200 }))?.restored).toBe(0)
     expect(await balance('w21')).toBe(400)
+    // A later plan grant that rolls over lapses it just the same.
+    await t.mutation(ledger.recordOrder, { ...order, entityId: 'w23', orderId: 'or1' })
+    await t.mutation(ledger.grantCredits, { userId: 'w23', meterId: 'credits', amount: 400, externalId: 'or1:m1', source: 'plan', rollover: false, orderId: 'or1' })
+    await t.mutation(ledger.refundOrder, { orderId: 'or1', refundId: 'rr1' })
+    await t.mutation(ledger.revokeOrderGrants, { userId: 'w23', orderId: 'or1' })
+    await t.mutation(ledger.grantCredits, { userId: 'w23', meterId: 'credits', amount: 4800, externalId: 'or2:year', source: 'plan', rollover: true })
+    expect((await t.mutation(ledger.failRefund, { orderId: 'or1', refundId: 'rr1' }))?.restored).toBe(0)
+    expect(await balance('w23')).toBe(4800)
+    // So does its subscription's end, or its going past due, while the refund is out.
+    await t.mutation(ledger.recordOrder, { ...order, entityId: 'w24', orderId: 'os1', subscriptionId: 'sub_s' })
+    await t.mutation(ledger.grantCredits, { userId: 'w24', meterId: 'credits', amount: 400, externalId: 'os1:m1', source: 'plan', rollover: false, orderId: 'os1' })
+    await t.mutation(ledger.refundOrder, { orderId: 'os1', refundId: 'rs1' })
+    await t.mutation(ledger.revokeOrderGrants, { userId: 'w24', orderId: 'os1' })
+    expect(await t.mutation(ledger.lapseSubscriptionGrants, { userId: 'w24', subscriptionId: 'sub_s' })).toBe(0)
+    expect((await t.mutation(ledger.failRefund, { orderId: 'os1', refundId: 'rs1' }))?.restored).toBe(0)
+    expect(await balance('w24')).toBe(0)
     // A pack keeps until spent: its credits come back.
     await t.mutation(ledger.recordOrder, { ...order, orderId: 'op3', amount: 500 })
     await t.mutation(ledger.grantCredits, { userId: 'w21', meterId: 'credits', amount: 100, externalId: 'op3:pack', source: 'pack', rollover: true, orderId: 'op3' })
