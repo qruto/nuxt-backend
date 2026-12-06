@@ -22,6 +22,9 @@ agent files and skills.
 | Was | Now | Change | Note |
 |---|---|---|---|
 | `>=1.46.0 <2` | `>=1.49.0 <2` | reshaped | the `convex` peer range: the bundled workpool component 0.5 and `convex-helpers` 0.1.137 need Convex 1.49, so move the app to `convex` 1.49 or later |
+| `workflow.list` | `workflow.list` | reshaped | the workflow component 0.5 pages with Convex's own pagination: a cursor kept from before the upgrade is no longer valid, and a query that paginates anything else cannot call it |
+| `listByName` | `listByName` | reshaped | the workflow component 0.5 pages with Convex's own pagination: a cursor kept from before the upgrade is no longer valid, and a query that paginates anything else cannot call it |
+| `listSteps` | `listSteps` | reshaped | the workflow component 0.5 pages with Convex's own pagination: a cursor kept from before the upgrade is no longer valid, and a query that paginates anything else cannot call it |
 
 ## [The module requires Nuxt 4.7.0](https://nuxt-backend.dev/docs/ship/releases/upgrade#the-module-requires-nuxt-470)
 

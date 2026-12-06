@@ -58,6 +58,7 @@ export function sectionUrl(section: string): string {
 }
 
 const CONVEX_FLOOR = 'The package requires Convex 1.49, and the workflow component moves to 0.5'
+const WORKFLOW_PAGES = 'the workflow component 0.5 pages with Convex\'s own pagination: a cursor kept from before the upgrade is no longer valid, and a query that paginates anything else cannot call it'
 const NUXT_FLOOR = 'The module requires Nuxt 4.7.0'
 const FALLBACK_FILE = 'A composable falls back when the app lacks its backend file'
 const DOCTOR_FIX = '`doctor --fix` asks before it syncs email, and a deploy runs the package\'s migrations'
@@ -88,6 +89,9 @@ const BETTER_AUTH_17 = 'Better Auth 1.7, and a deploy for the backend\'s schema'
 export const RENAMES: readonly Rename[] = [
   // 0.7: the package requires Convex 1.49, and the workflow component moves to 0.5.
   { from: '>=1.46.0 <2', to: '>=1.49.0 <2', change: 'reshaped', section: CONVEX_FLOOR, note: 'the `convex` peer range: the bundled workpool component 0.5 and `convex-helpers` 0.1.137 need Convex 1.49, so move the app to `convex` 1.49 or later' },
+  { from: 'workflow.list', to: 'workflow.list', change: 'reshaped', section: CONVEX_FLOOR, note: WORKFLOW_PAGES },
+  { from: 'listByName', to: 'listByName', change: 'reshaped', section: CONVEX_FLOOR, note: WORKFLOW_PAGES },
+  { from: 'listSteps', to: 'listSteps', change: 'reshaped', section: CONVEX_FLOOR, note: WORKFLOW_PAGES },
 
   // 0.6: the module requires Nuxt 4.7.0.
   { from: '^4.6.2', to: '^4.7.0', change: 'reshaped', section: NUXT_FLOOR, note: 'the module\'s Nuxt compatibility: Nuxt 4.6 no longer builds with Vite 8.4, so move the app to Nuxt 4.7.0 or later' },

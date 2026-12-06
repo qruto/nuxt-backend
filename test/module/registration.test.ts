@@ -896,11 +896,16 @@ describe('robots.txt with @nuxtjs/robots\' disallowNonIndexableRoutes', () => {
     const nuxt = getNuxt()
     const page = (name: string, meta?: NuxtPage['meta']): NuxtPage => ({ name, path: `/${name}`, file: join(fixtureDir, `app/pages/${name}.vue`), ...(meta ? { meta } : {}) })
     const resolve = async (...pages: NuxtPage[]) => nuxt.callHook('pages:resolved', await extendPages(nuxt, pages))
-    expect(disallowed(nuxt)).toHaveLength(2)
-    for (const lines of disallowed(nuxt)) expect(lines).toEqual(expect.arrayContaining(['/gifts', '/settings', '/profile']))
+    // Both private copies, every time: a copy that lost its groups would leave the loops below with nothing to check.
+    const copies = () => {
+      const all = disallowed(nuxt)
+      expect(all).toHaveLength(2)
+      return all
+    }
+    for (const lines of copies()) expect(lines).toEqual(expect.arrayContaining(['/gifts', '/settings', '/profile']))
 
     await resolve(page('gifts'), page('profile'))
-    for (const lines of disallowed(nuxt)) {
+    for (const lines of copies()) {
       expect(lines).not.toContain('/gifts')
       // Another private page keeps its line, and the app's own line stays.
       expect(lines).toEqual(expect.arrayContaining(['/settings', '/profile']))
@@ -908,7 +913,7 @@ describe('robots.txt with @nuxtjs/robots\' disallowNonIndexableRoutes', () => {
 
     for (const pages of [[page('gifts', { auth: true })], []]) {
       await resolve(...pages)
-      for (const lines of disallowed(nuxt)) expect(lines.filter(line => line === '/gifts')).toEqual(['/gifts'])
+      for (const lines of copies()) expect(lines.filter(line => line === '/gifts')).toEqual(['/gifts'])
     }
   })
 })
