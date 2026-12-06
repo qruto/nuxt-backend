@@ -88,7 +88,7 @@ https://nuxt-backend.dev/docs/ship/operate/troubleshooting.
 ## Measure the bundles
 
 `npx nuxt-backend analyze` measures the Convex bundle (the alpha `@convex-dev/bundle-analyzer`, pointed
-at `backend/`; an optional peer, so install it once with `npm install -D @convex-dev/bundle-analyzer@0.1.0`)
+at `backend/`; an optional peer, so install it once with `npm install -D @convex-dev/bundle-analyzer@0.1.1`)
 and the Nuxt client and server bundles: the largest packages, the share `nuxt-backend` and the app's own
 code take, and insights such as a package bundled twice. `--only convex` answers in
 seconds and skips the Nuxt build. For CI, `--max-convex 8MB --max-client 350kB --max-server 3MB` exits `1`

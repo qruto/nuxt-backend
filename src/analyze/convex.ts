@@ -129,7 +129,7 @@ export function buildConvexReport({ components, packages, insights }: AnalyzerOu
 }
 
 /** The analyzer's pinned version: an optional peer, so only the apps that run `analyze` install it. */
-export const BUNDLE_ANALYZER = '@convex-dev/bundle-analyzer@0.1.0'
+export const BUNDLE_ANALYZER = '@convex-dev/bundle-analyzer@0.1.1'
 
 /** The command that installs the analyzer, for the refusal when it is missing. */
 export const INSTALL_BUNDLE_ANALYZER = `npm install -D ${BUNDLE_ANALYZER}`
