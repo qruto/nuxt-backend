@@ -916,6 +916,47 @@ describe('the credit grant ledger of adapter mode', () => {
     expect(await t.query(ledger.getOrder, { orderId: 'o9' })).toMatchObject({ status: 'partially_refunded', refundedAmount: 100 })
   })
 
+  test('undoes a failed refund only as far as the ledger can tell, and takes back nothing from an order paid again', async () => {
+    const order = { orderId: 'of1', provider: 'stripe', entityId: 'w20', amount: 1000, currency: 'usd' }
+    // A refund held for an order not recorded yet, then its failure: the order lands paid.
+    await t.mutation(ledger.holdReversal, { orderId: 'of1', kind: 'refund', refundId: 'rf1', amount: 1000 })
+    expect(await t.mutation(ledger.failRefund, { orderId: 'of1', refundId: 'rf1', amount: 1000 })).toBeNull()
+    await t.mutation(ledger.recordOrder, order)
+    expect(await t.query(ledger.getOrder, { orderId: 'of1' })).toMatchObject({ status: 'paid', refundedAmount: 0 })
+    // Two refunds counted, then one fails without saying its amount: nothing moves, as how much can't be told.
+    await t.mutation(ledger.recordOrder, { ...order, orderId: 'of2' })
+    await t.mutation(ledger.refundOrder, { orderId: 'of2', refundId: 'ra', amount: 400 })
+    await t.mutation(ledger.refundOrder, { orderId: 'of2', refundId: 'rb', amount: 600 })
+    expect(await t.mutation(ledger.failRefund, { orderId: 'of2', refundId: 'ra' })).toMatchObject({ undone: false })
+    expect(await t.query(ledger.getOrder, { orderId: 'of2' })).toMatchObject({ status: 'refunded', refundedAmount: 1000 })
+    // A take-back that comes after the refund failed finds the order paid again, and takes nothing.
+    await t.mutation(ledger.recordOrder, { ...order, orderId: 'of3' })
+    await t.mutation(ledger.grantCredits, { userId: 'w20', meterId: 'credits', amount: 100, externalId: 'of3:pack', source: 'pack', rollover: true, orderId: 'of3' })
+    await t.mutation(ledger.refundOrder, { orderId: 'of3', refundId: 'rc', amount: 1000 })
+    await t.mutation(ledger.failRefund, { orderId: 'of3', refundId: 'rc', amount: 1000 })
+    expect(await t.mutation(ledger.revokeOrderGrants, { userId: 'w20', orderId: 'of3' })).toBe(0)
+    expect(await balance('w20')).toBe(100)
+  })
+
+  test('keeps closed a plan grant a later one replaced while its refund was out, and opens a pack\'s again', async () => {
+    const order = { provider: 'stripe', entityId: 'w21', amount: 1200, currency: 'usd' }
+    await t.mutation(ledger.recordOrder, { ...order, orderId: 'op1' })
+    await t.mutation(ledger.grantCredits, { userId: 'w21', meterId: 'credits', amount: 400, externalId: 'op1:m1', source: 'plan', rollover: false, orderId: 'op1' })
+    await t.mutation(ledger.refundOrder, { orderId: 'op1', refundId: 'rp1', amount: 1200 })
+    expect(await t.mutation(ledger.revokeOrderGrants, { userId: 'w21', orderId: 'op1' })).toBe(400)
+    // The next period's grant lands before the refund fails: the first period's 400 would have lapsed by now.
+    await t.mutation(ledger.grantCredits, { userId: 'w21', meterId: 'credits', amount: 400, externalId: 'op2:m1', source: 'plan', rollover: false })
+    expect((await t.mutation(ledger.failRefund, { orderId: 'op1', refundId: 'rp1', amount: 1200 }))?.restored).toBe(0)
+    expect(await balance('w21')).toBe(400)
+    // A pack keeps until spent: its credits come back.
+    await t.mutation(ledger.recordOrder, { ...order, orderId: 'op3', amount: 500 })
+    await t.mutation(ledger.grantCredits, { userId: 'w21', meterId: 'credits', amount: 100, externalId: 'op3:pack', source: 'pack', rollover: true, orderId: 'op3' })
+    await t.mutation(ledger.refundOrder, { orderId: 'op3', refundId: 'rp3', amount: 500 })
+    await t.mutation(ledger.revokeOrderGrants, { userId: 'w21', orderId: 'op3' })
+    expect((await t.mutation(ledger.failRefund, { orderId: 'op3', refundId: 'rp3', amount: 500 }))?.restored).toBe(100)
+    expect(await balance('w21')).toBe(500)
+  })
+
   test('grants a yearly plan\'s month to the order paying for its period, read as it lands, and none once that order is taken back', async () => {
     const month = (externalId: string, since: number) =>
       t.mutation(ledger.grantCredits, { userId: 'w10', meterId: 'credits', amount: 100, externalId, source: 'plan', rollover: true, paidBy: { subscriptionId: 'sub_y', since } })
@@ -925,8 +966,8 @@ describe('the credit grant ledger of adapter mode', () => {
     expect((await month('y:m2', 0)).granted).toBe(true)
     // An order recorded before the period began pays for none of it.
     await month('y:m3', Date.now() + 60_000)
-    expect(await t.mutation(ledger.revokeOrderGrants, { userId: 'w10', orderId: 'oy' })).toBe(100)
     await t.mutation(ledger.disputeOrder, { orderId: 'oy' })
+    expect(await t.mutation(ledger.revokeOrderGrants, { userId: 'w10', orderId: 'oy' })).toBe(100)
     expect(await month('y:m4', 0)).toMatchObject({ granted: false })
   })
 

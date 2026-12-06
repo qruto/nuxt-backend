@@ -1025,6 +1025,8 @@ describe('checkout customization', () => {
     // One that already carries the package's parameter keeps it, moved last: an app's own parameters stay before it.
     ['https://app/done?checkout_return={CHECKOUT_ID}', 'https://app/done?checkout_return={CHECKOUT_ID}'],
     ['https://app/done?checkout_return={CHECKOUT_ID}&status=receipt#top', 'https://app/done?status=receipt&checkout_return={CHECKOUT_ID}#top'],
+    // Its name encoded is the same parameter, moved last as written.
+    ['https://app/done?%63heckout_return=return-1&status=receipt', 'https://app/done?status=receipt&%63heckout_return=return-1'],
   ])('sends %s back with the checkout\'s id: %s', async (successUrl, sent) => {
     const billing = make()
     primeCheckout(billing)

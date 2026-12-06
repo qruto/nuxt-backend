@@ -103,7 +103,7 @@ export function createCommerceGifts(context: BillingContext, mode: CommerceMode,
     try {
       const made = await commerceCall('gift refund', () => mode.client().refundOrder({ orderId, reason: reason === 'cancel' ? 'Gift cancelled by its sender' : 'Gift over its limit', idempotencyKey }))
       if (made.status === 'failed') {
-        throw backendError('unavailable', { service: 'billing', reason: 'refund_refused' }, `[nuxt-backend] ${name} declined the gift refund: it failed at once, so nothing was refunded.`)
+        throw backendError('unavailable', { service: 'billing', reason: 'refund_refused' }, `[nuxt-backend] ${name} declined the gift refund: it failed at once, so nothing was refunded and the gift stays as it was. Its refund on the payment in the ${name} dashboard says why: settle that and cancel again, or refund the purchaser outside ${name}.`)
       }
     }
     catch (error) {

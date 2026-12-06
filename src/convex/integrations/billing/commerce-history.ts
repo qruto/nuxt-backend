@@ -10,6 +10,9 @@ import type { Billing } from './types/surface.js'
 // adapter. The provider, the merchant of record, issues the invoice and
 // keeps the tax; usage history is Polar's (its events API) for now.
 
+/** How long an admin's refund keeps one idempotency key: a second click is the same refund, a retry after a refusal a new one. */
+const REFUND_KEY_WINDOW_MS = 5 * 60_000
+
 /** A ledger order as `getOrders` lists one, in the shape `<BillingHistory>` reads. */
 function orderOf(order: { orderId: string, createdAt: number, status: string, amount: number, currency: string, productId?: string, subscriptionId?: string, taxAmount?: number, refundedAmount: number }): BillingOrder {
   return {
@@ -87,7 +90,8 @@ export function createCommerceHistory({ commerce, accessToken, requireEntity, re
       orderId: order.orderId,
       ...(options.amount === undefined ? {} : { amount }),
       ...(options.reason ? { reason: String(options.reason) } : {}),
-      idempotencyKey: `refund:${order.orderId}:${amount}:${order.refundedAmount}`,
+      // Within five minutes the same refund is one; past them a new one, as a refusal the provider keeps under its key (Stripe, 24 hours) would answer again.
+      idempotencyKey: `refund:${order.orderId}:${amount}:${order.refundedAmount}:${Math.floor(Date.now() / REFUND_KEY_WINDOW_MS)}`,
     }))
     // The refund's delivery counts it on the ledger and takes the credits back.
     await recordEvent(ctx, order.entityId, {

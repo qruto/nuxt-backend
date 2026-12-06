@@ -136,13 +136,16 @@ export const listOrders = query({
   },
 })
 
+/** A refund of an order, by its id at the provider, and how much it was when the provider says. */
+const vRefund = { orderId: v.string(), refundId: v.string(), amount: v.optional(v.number()) }
+
 /**
  * Count a refund against its order, once per refund id. Answers the order
  * as it now stands and whether this refund was new; `null` for an order
  * the app never recorded.
  */
 export const refundOrder = mutation({
-  args: { orderId: v.string(), refundId: v.string(), amount: v.optional(v.number()) },
+  args: vRefund,
   returns: v.union(v.object({ order: vOrder, counted: v.boolean() }), v.null()),
   handler: async (ctx, { orderId, refundId, amount }) => {
     const row = await orderRow(ctx, orderId)
@@ -159,33 +162,51 @@ export const refundOrder = mutation({
  * bank returned after it succeeded (Stripe's `refund.failed`). The money
  * never reached the customer, so one counted comes off its order, and the
  * grants a whole refund took back open again with what they lost; one not
- * counted yet never is, should its earlier delivery land late. A disputed
- * order stays disputed, its credits gone. `null` for an order the app
- * never recorded, or a refund marked failed before.
+ * counted yet never is, should its earlier delivery land late, nor one
+ * held for an order not recorded yet. One that doesn't say its amount
+ * beside other refunds of the order moves nothing. A disputed order stays
+ * disputed, its credits gone. `null` for an order the app never recorded,
+ * or a refund marked failed before.
  */
 export const failRefund = mutation({
-  args: { orderId: v.string(), refundId: v.string(), amount: v.optional(v.number()) },
+  args: vRefund,
   returns: v.union(v.object({ order: vOrder, undone: v.boolean(), restored: v.number() }), v.null()),
   handler: async (ctx, { orderId, refundId, amount }) => {
     const row = await orderRow(ctx, orderId)
-    if (!row || row.failedRefundIds?.includes(refundId)) return null
+    if (!row) return await dropHeldRefund(ctx, orderId, refundId)
+    if (row.failedRefundIds?.includes(refundId)) return null
     const failedRefundIds = [...row.failedRefundIds ?? [], refundId]
-    if (!row.refundIds.includes(refundId)) {
-      await ctx.db.patch('billingCommerceOrders', row._id, { refundIds: [...row.refundIds, refundId], failedRefundIds })
+    const known = amount !== undefined && Number.isFinite(amount)
+    const others = row.refundIds.some(id => id !== refundId && !failedRefundIds.includes(id))
+    // Not counted yet, it never is; of an amount it doesn't say beside other refunds, how much to take off can't be told.
+    if (!row.refundIds.includes(refundId) || (!known && others)) {
+      await ctx.db.patch('billingCommerceOrders', row._id, { refundIds: [...new Set([...row.refundIds, refundId])], failedRefundIds })
       return { order: orderOf(row), undone: false, restored: 0 }
     }
-    const refundedAmount = Math.max(0, row.refundedAmount - (amount === undefined || !Number.isFinite(amount) ? row.amount : Math.max(0, amount)))
+    const refundedAmount = Math.max(0, row.refundedAmount - (known ? Math.max(0, amount!) : row.amount))
     const status = row.status === 'disputed' ? 'disputed' as const : refundedAmount === 0 ? 'paid' as const : 'partially_refunded' as const
     await ctx.db.patch('billingCommerceOrders', row._id, { refundedAmount, status, failedRefundIds })
-    let restored = 0
-    if (row.status === 'refunded' && status !== 'disputed') {
-      for (const grant of await ctx.db.query('billingCreditGrants').withIndex('userId_orderId', q => q.eq('userId', row.entityId).eq('orderId', orderId)).collect()) {
-        restored += await restore(ctx, grant)
-      }
-    }
+    const restored = row.status === 'refunded' && status !== 'disputed' ? await reopenOrderGrants(ctx, row) : 0
     return { order: { ...orderOf(row), refundedAmount, status }, undone: true, restored }
   },
 })
+
+/** A refund held for an order not recorded yet, dropped as it failed: the order lands without it. */
+async function dropHeldRefund(ctx: MutationCtx, orderId: string, refundId: string): Promise<null> {
+  for await (const held of ctx.db.query('billingCommerceReversals').withIndex('orderId', q => q.eq('orderId', orderId))) {
+    if (held.kind === 'refund' && held.refundId === refundId) await ctx.db.delete('billingCommerceReversals', held._id)
+  }
+  return null
+}
+
+/** The grants an order's whole refund took back, open again with what they lost: how much came back. */
+async function reopenOrderGrants(ctx: MutationCtx, row: Doc<'billingCommerceOrders'>): Promise<number> {
+  let restored = 0
+  for (const grant of await ctx.db.query('billingCreditGrants').withIndex('userId_orderId', q => q.eq('userId', row.entityId).eq('orderId', row.orderId)).collect()) {
+    restored += await restore(ctx, grant)
+  }
+  return restored
+}
 
 /** Mark an order disputed (a chargeback opened): `null` for one the app never recorded. */
 export const disputeOrder = mutation({
@@ -361,6 +382,9 @@ export const revokeOrderGrants = mutation({
   args: { userId: v.string(), orderId: v.string() },
   returns: v.number(),
   handler: async (ctx, { userId, orderId }) => {
+    // Read as it stands now: a refund that failed since its delivery counted it left the order paid, its grants open.
+    const order = await orderRow(ctx, orderId)
+    if (order && order.status !== 'refunded' && order.status !== 'disputed') return 0
     let taken = 0
     for (const grant of await ctx.db.query('billingCreditGrants').withIndex('userId_orderId', q => q.eq('userId', userId).eq('orderId', orderId)).collect()) {
       taken += await revoke(ctx, grant)
@@ -440,9 +464,17 @@ async function revoke(ctx: MutationCtx, grant: Doc<'billingCreditGrants'>): Prom
   return taken
 }
 
-/** Open again a grant a refund took back, its credits back on the balance: `0` for one no refund took. */
+/**
+ * Open again a grant a refund took back, its credits back on the balance:
+ * `0` for one no refund took. A plan's grant a later one has replaced since
+ * would have lapsed then: it stays closed, as a lapse, its credits gone.
+ */
 async function restore(ctx: MutationCtx, grant: Doc<'billingCreditGrants'>): Promise<number> {
   if (!grant.revoked) return 0
+  if (grant.source === 'plan' && !grant.rollover && await replaced(ctx, grant)) {
+    await ctx.db.patch('billingCreditGrants', grant._id, { revoked: undefined })
+    return 0
+  }
   const back = grant.closed ?? 0
   await ctx.db.patch('billingCreditGrants', grant._id, { closed: undefined, revoked: undefined })
   const row = await ctx.db.query('billingEntitlements').withIndex('userId', q => q.eq('userId', grant.userId)).unique()
@@ -450,6 +482,16 @@ async function restore(ctx: MutationCtx, grant: Doc<'billingCreditGrants'>): Pro
   const meters = row.meters.map(meter => meter.meterId === grant.meterId ? { ...meter, balance: meter.balance + back, creditedUnits: meter.creditedUnits + back } : meter)
   await ctx.db.patch('billingEntitlements', row._id, { meters, updatedAt: Date.now() })
   return back
+}
+
+/** Whether a plan's grant on the same meter landed after `grant`: the next month's or period's, which lapses what it leaves. */
+async function replaced(ctx: MutationCtx, grant: Doc<'billingCreditGrants'>): Promise<boolean> {
+  const newer = ctx.db.query('billingCreditGrants').withIndex('userId_meterId', q => q.eq('userId', grant.userId).eq('meterId', grant.meterId)).order('desc')
+  for await (const other of newer) {
+    if (other._id === grant._id) return false
+    if (other.source === 'plan' && !other.rollover) return true
+  }
+  return false
 }
 
 /** The entity a grant under `externalId` went to, or `null` when none was made. */

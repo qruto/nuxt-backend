@@ -68,12 +68,21 @@ export function withCheckoutReturn(successUrl: string, returnId: string = CHECKO
   const fragment = hash === -1 ? '' : successUrl.slice(hash)
   const query = base.indexOf('?')
   const params = query === -1 ? [] : base.slice(query + 1).split('&').filter(Boolean)
-  const at = params.findIndex(param => param.split('=')[0] === CHECKOUT_RETURN_PARAM)
-  // Written another way (encoded): left as it is.
-  if (at === -1 && new URL(successUrl).searchParams.has(CHECKOUT_RETURN_PARAM)) return successUrl
+  // Its name as the URL reads it, encoded or not (`%63heckout_return`).
+  const at = params.findIndex(param => decodedName(param.split('=')[0]!) === CHECKOUT_RETURN_PARAM)
   const own = at === -1 ? `${CHECKOUT_RETURN_PARAM}=${returnId}` : params[at]!
   const rest = params.filter((_, index) => index !== at)
   return `${query === -1 ? base : base.slice(0, query)}?${[...rest, own].join('&')}${fragment}`
+}
+
+/** A query parameter's name decoded, or as written when it does not decode. */
+function decodedName(name: string): string {
+  try {
+    return decodeURIComponent(name.replace(/\+/g, ' '))
+  }
+  catch {
+    return name
+  }
 }
 
 /**

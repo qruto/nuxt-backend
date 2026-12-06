@@ -438,10 +438,13 @@ export function createCommerceEvents(
     const order = await ctx.runQuery(refs.getOrder, { orderId: refund.orderId })
     if (order && await entityDeleting(ctx, order.entityId)) return
     const failed = await ctx.runMutation(refs.failRefund, { orderId: refund.orderId, refundId: refund.id, ...(refund.amount === null ? {} : { amount: refund.amount }) })
-    if (failed?.undone) await refreshEntitlements(ctx, failed.order.entityId)
+    // Every delivery refreshes: a retry after the write above still brings the cache up to it.
+    if (order) await refreshEntitlements(ctx, order.entityId)
     // A gift's purchase says it for the gift; another order says it here.
     if (await gifts.commerceRefundFailed(ctx, refund) || !failed?.undone) return
-    logBackend('error', 'billing.refund_failed', `A refund of order ${refund.orderId} failed at ${merchant} after it went through (the customer's bank returned it): the order is paid again and its credits are back. Refund the customer outside ${merchant} if you still mean to.`)
+    // A whole refund took the order's credits back, and they return; a partial one never took any.
+    const credits = order?.status === 'refunded' ? 'the credits its refund took back are spendable again' : 'it kept its credits, as a partial refund does'
+    logBackend('error', 'billing.refund_failed', `A refund of order ${refund.orderId} failed at ${merchant} after it went through (the customer's bank returned it): the order counts as ${failed.order.status === 'paid' ? 'paid' : 'partly refunded'} again, and ${credits}. Refund the customer outside ${merchant} if you still mean to.`)
   }
 
   const onDispute = async (ctx: RunWriteCtx, orderId: string | null): Promise<void> => {
