@@ -568,6 +568,9 @@ describe('the orders, the lifecycle and the refusals on Stripe', { timeout: 30_0
     await admin.action(fn<'action'>('billing:refundOrder'), { orderId: 'pi_pack', reason: 'customer_request' })
     const keys = stripe.calls.filter(call => call.method === 'POST' && call.path === 'refunds').map(call => call.key)
     expect(keys).toEqual(['refund:pi_pack:500:0:0', 'refund:pi_pack:500:0:1', 'refund:pi_pack:500:0:1'])
+    // A refusal of the first key answered late (a double click's, the same key answered twice) leaves the key on the request that went through.
+    expect(await t.mutation(components.backend.commerce.refundAttempt, { orderId: 'pi_pack', refused: 0 })).toBe(1)
+    expect(await t.mutation(components.backend.commerce.refundAttempt, { orderId: 'pi_pack' })).toBe(1)
   })
 
   test('starts the yearly price\'s period at the change and grants its credits, though its invoice lists the old price\'s unused time first', async () => {

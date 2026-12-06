@@ -163,20 +163,23 @@ export const refundOrder = mutation({
 /**
  * The attempt an order's next refund request is keyed by: the same one
  * while the provider has refused none, so a retry of a request whose answer
- * was lost is that request again, never a second refund. `refused` records
- * the provider's refusal of the current attempt (a short balance, say),
- * moving the key on: under it, the provider would answer the refusal again.
- * `0` for an order not recorded.
+ * was lost is that request again, never a second refund. `refused` names
+ * the attempt the provider refused (a short balance, say), moving the key
+ * on from it: under it, the provider would answer the refusal again. Only
+ * the current attempt's refusal moves it, so a late or repeated one (a
+ * double click's, the same key answered twice) never skips past a newer
+ * request that went through. `0` for an order not recorded.
  */
 export const refundAttempt = mutation({
-  args: { orderId: v.string(), refused: v.optional(v.boolean()) },
+  args: { orderId: v.string(), refused: v.optional(v.number()) },
   returns: v.number(),
   handler: async (ctx, { orderId, refused }) => {
     const row = await orderRow(ctx, orderId)
     if (!row) return 0
-    const attempt = (row.refundsRefused ?? 0) + (refused ? 1 : 0)
-    if (refused) await ctx.db.patch('billingCommerceOrders', row._id, { refundsRefused: attempt })
-    return attempt
+    const attempt = row.refundsRefused ?? 0
+    if (refused !== attempt) return attempt
+    await ctx.db.patch('billingCommerceOrders', row._id, { refundsRefused: attempt + 1 })
+    return attempt + 1
   },
 })
 

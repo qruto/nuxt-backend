@@ -91,7 +91,7 @@ export function createCommerceHistory({ commerce, accessToken, requireEntity, re
       ...(options.reason ? { reason: String(options.reason) } : {}),
       idempotencyKey: `refund:${order.orderId}:${amount}:${order.refundedAmount}:${attempt}`,
     })).catch(async (error: unknown) => {
-      if ((getBackendError(error)?.data as { reason?: string } | undefined)?.reason === 'refund_refused') await ctx.runMutation(mode.refs.refundAttempt, { orderId: order.orderId, refused: true })
+      if ((getBackendError(error)?.data as { reason?: string } | undefined)?.reason === 'refund_refused') await ctx.runMutation(mode.refs.refundAttempt, { orderId: order.orderId, refused: attempt })
       throw error
     })
     // The refund's delivery counts it on the ledger and takes the credits back.

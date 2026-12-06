@@ -4193,7 +4193,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       refundAttempt: FunctionReference<
         "mutation",
         "internal",
-        { orderId: string; refused?: boolean },
+        { orderId: string; refused?: number },
         number,
         Name
       >;
