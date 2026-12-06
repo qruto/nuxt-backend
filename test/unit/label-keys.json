@@ -789,6 +789,7 @@
   "errors.not_ready": [],
   "errors.not_ready_no_customer": [],
   "errors.not_ready_no_catalog": [],
+  "errors.not_ready_not_paid": [],
   "errors.not_ready_not_synced": [],
   "errors.not_ready_no_budget": [],
   "errors.not_ready_sandbox": [],

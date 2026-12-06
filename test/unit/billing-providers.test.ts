@@ -300,6 +300,12 @@ describe('stripe managed payments', () => {
     }
     expect(stripeSubscription({ ...scheduled, status: 'active' })).toMatchObject({ amount: 2400, currency: 'usd', scheduledChange: { productId: 'price_basic', appliesAt: later * 1000 } })
     expect(stripeSubscription({ ...scheduled, schedule: null }).scheduledChange).toBeNull()
+    // A test clock runs Stripe's time ahead of ours: the schedule's running phase dates it, not the real clock.
+    const ahead = later + 400 * 86_400
+    const clocked = { id: 'sub_sched_1', current_phase: { start_date: ahead, end_date: ahead + 30 * 86_400 }, phases: [{ start_date: ahead - 365 * 86_400, end_date: ahead, items: [{ price: 'price_yearly' }] }, { start_date: ahead, end_date: ahead + 30 * 86_400, items: [{ price: 'price_monthly' }] }] }
+    expect(stripeSubscription({ ...scheduled, schedule: clocked }).scheduledChange).toBeNull()
+    const before = { ...clocked, current_phase: clocked.phases[0] }
+    expect(stripeSubscription({ ...scheduled, items: { data: [{ id: 'si_1', price: { id: 'price_yearly' } }] }, schedule: before }).scheduledChange).toEqual({ productId: 'price_monthly', appliesAt: ahead * 1000 })
     // A webhook names the schedule by id only: nothing can be said of it.
     expect('scheduledChange' in stripeSubscription({ ...scheduled, schedule: 'sub_sched_1' })).toBe(false)
 

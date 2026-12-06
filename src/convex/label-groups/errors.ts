@@ -102,6 +102,8 @@ const ERROR_LABELS = {
   not_ready: 'Nothing to show yet.',
   not_ready_no_customer: 'Nothing to show yet — this opens after your first purchase.',
   not_ready_no_catalog: 'Nothing to buy yet — this app has no plans or packs set up.',
+  // A gift not paid for yet, or a plan change Stripe holds until its declined invoice is paid.
+  not_ready_not_paid: 'This isn\'t paid for yet, so nothing has changed.',
   not_ready_not_synced: 'Nothing to show yet — no credits have reached this account. Open billing to refresh, or get a credit pack.',
   // A demo or staging app (BACKEND_ENVIRONMENT=sandbox) makes no model call without a daily AI spend limit.
   not_ready_no_budget: 'AI is turned off in this demo for now.',

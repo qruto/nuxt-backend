@@ -68,8 +68,10 @@ interface FakeStripe {
   subscriptions: Record<string, Record<string, unknown>>
   /** Subscription schedules by id, as `expand[0]=schedule` reads them. */
   schedules: Record<string, Record<string, unknown>>
-  /** How the next refunds go: a code Stripe declines them with, or the status it answers. */
-  refunds: { declined?: string, status?: string }
+  /** How the next refunds go: a code Stripe declines them with, or the status it answers; and the refunds it lists. */
+  refunds: { declined?: string, status?: string, listed?: Array<Record<string, unknown>> }
+  /** A plan change whose invoice payment fails: Stripe keeps it as a pending update, the subscription as it was. */
+  declinePlanChange?: boolean
   /** Runs before Stripe answers a call, as a delivery can land while a lifecycle call is under way. */
   during?: (method: string, path: string) => Promise<void>
 }
@@ -89,9 +91,10 @@ function fakeStripe(): FakeStripe {
     state.calls.push({ method, path, body, key: new Headers(init.headers).get('idempotency-key') })
     await state.during?.(method, path)
     const json = (value: unknown) => new Response(JSON.stringify(value), { status: 200, headers: { 'content-type': 'application/json' } })
+    if (path === 'refunds' && method === 'GET') return json({ data: state.refunds.listed ?? [] })
     if (path === 'refunds' && state.refunds.declined) {
-      // Stripe names most refusals in `code`, a refund after a failed one in `message_code` beside another code.
-      const named = state.refunds.declined === 'charge_already_failed_refund' ? { code: 'invalid_request', message_code: state.refunds.declined } : { code: state.refunds.declined }
+      // Stripe names most refusals in `code`; a refund after a failed one in its message alone.
+      const named = state.refunds.declined === 'previous_refund_failed' ? { message: 'A previous attempt to refund charge ch_test_1 to card ending in 5126 failed' } : { code: state.refunds.declined }
       return new Response(JSON.stringify({ error: { type: 'invalid_request_error', ...named } }), { status: 400 })
     }
     if (path === 'refunds' && state.refunds.status) return json({ id: 're_test_1', payment_intent: body.get('payment_intent'), amount: 500, currency: 'usd', status: state.refunds.status })
@@ -128,6 +131,9 @@ function fakeStripe(): FakeStripe {
     if (subscription && state.subscriptions[subscription]) {
       const held = state.subscriptions[subscription]!
       if (method === 'POST' && body.has('cancel_at_period_end')) held.cancel_at_period_end = body.get('cancel_at_period_end') === 'true'
+      if (method === 'POST' && body.has('items[0][price]') && state.declinePlanChange) {
+        return json({ ...held, pending_update: { expires_at: Math.floor(Date.now() / 1000) + 23 * 3600, subscription_items: [{ id: 'si_1', price: body.get('items[0][price]') }] } })
+      }
       if (method === 'POST' && body.has('items[0][price]')) held.items = { data: [{ id: 'si_1', price: { id: body.get('items[0][price]') }, current_period_start: Math.floor(Date.now() / 1000), current_period_end: Math.floor(Date.now() / 1000) + 365 * 24 * 3600 }] }
       if (method === 'DELETE') held.status = 'canceled'
       // Read with its schedule expanded, as the adapter asks.
@@ -417,8 +423,13 @@ describe('the orders, the lifecycle and the refusals on Stripe', { timeout: 30_0
     expect(refundFailed()).toBe(logged + 1)
     // Stripe takes no new refund of a charge whose refund failed: the refusal says to refund outside it.
     const admin = await asUser(t, { email: 'admin@example.com', role: 'admin' })
-    stripe.refunds.declined = 'charge_already_failed_refund'
-    expect(await refusal(admin.action(fn<'action'>('billing:refundOrder'), { orderId: 'pi_pack', reason: 'customer_request' }))).toMatchObject({ code: 'unavailable', data: { reason: 'refund_refused' } })
+    stripe.refunds.declined = 'previous_refund_failed'
+    // Stripe says why in its message alone: until its refunds show the failed one, the refusal is any other.
+    expect(await refusal(admin.action(fn<'action'>('billing:refundOrder'), { orderId: 'pi_pack', reason: 'customer_request' }))).toMatchObject({ code: 'unavailable', data: { reason: 'provider_refused' } })
+    stripe.refunds.listed = [{ ...refund, status: 'failed' }]
+    const declined = await refusal(admin.action(fn<'action'>('billing:refundOrder'), { orderId: 'pi_pack', reason: 'customer_request' }))
+    expect(declined).toMatchObject({ code: 'unavailable', data: { reason: 'refund_refused' } })
+    expect(stripe.calls.filter(call => call.method === 'GET' && call.path === 'refunds').length).toBe(2)
   })
 
   test('takes a pack\'s credits back when its charge is disputed, and leaves a delivery for no known entity alone', async () => {
@@ -436,10 +447,17 @@ describe('the orders, the lifecycle and the refusals on Stripe', { timeout: 30_0
     const subscription = subscriptionOf(ada.workspaceId!, { items: { data: [{ id: 'si_1', price: { id: 'price_pro_month' }, current_period_end: Math.floor(Date.now() / 1000) + 30 * 24 * 3600 }] } })
     stripe.subscriptions.sub_test_1 = subscription
     await deliver('customer.subscription.created', subscription)
+    // A change whose invoice is declined waits on its payment, and the plan stays as it was.
+    stripe.declinePlanChange = true
+    const declined = await ada.action(fn<'action'>('billing:updateSubscription'), { productId: 'price_pro_year', proration: 'invoice' }).then(() => null, (error: unknown) => getBackendError(error))
+    expect(declined).toMatchObject({ code: 'not_ready', data: { reason: 'not_paid' } })
+    expect(await current(ada)).toMatchObject({ productId: 'price_pro_month' })
+    stripe.declinePlanChange = false
+    stripe.calls = []
     await ada.action(fn<'action'>('billing:updateSubscription'), { productId: 'price_pro_year', proration: 'invoice' })
     const change = stripe.calls.find(call => call.method === 'POST' && call.body.has('items[0][price]'))!
     expect(change.body.get('items[0][price]')).toBe('price_pro_year')
-    expect(change.body.get('proration_behavior')).toBe('always_invoice')
+    expect([change.body.get('proration_behavior'), change.body.get('payment_behavior')]).toEqual(['always_invoice', 'pending_if_incomplete'])
     await deliver('customer.subscription.updated', stripe.subscriptions.sub_test_1!)
     expect(await current(ada)).toMatchObject({ productId: 'price_pro_year' })
     await ada.action(fn<'action'>('billing:cancelSubscription'), { offer: false })

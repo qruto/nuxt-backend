@@ -248,7 +248,8 @@ const REFUND_REFUSALS: Readonly<Record<string, string>> = {
   PAYMENT_HAS_BEEN_REFUNDED: 'it was refunded already.',
   NOTHING_TO_REFUND: 'nothing of it is left to refund.',
   charge_already_refunded: 'it was refunded already.',
-  charge_already_failed_refund: 'a refund of it failed before (the customer\'s bank returned it), and Stripe makes no other: refund the customer outside Stripe.',
+  // The package's own code: Stripe names this refusal in its message only (see the Stripe adapter's refundOrder).
+  refund_failed_before: 'a refund of it failed before (the customer\'s bank returned it), and Stripe makes no other: refund the customer outside Stripe.',
   charge_disputed: 'the customer disputed it: the dispute settles it.',
 }
 
@@ -264,10 +265,9 @@ export function commerceFailure(error: unknown, operation: string): Error {
   if (error instanceof ProviderUnsupportedError) {
     return backendError('unavailable', { service: 'billing', reason: 'provider_unsupported' }, error.message)
   }
-  // The narrower code first: Stripe names a refund after a failed one in `message_code` only.
-  const named = error instanceof ProviderHttpError ? [error.messageCode, error.code].find(code => code !== undefined && Object.hasOwn(REFUND_REFUSALS, code)) : undefined
-  if (named && /refund/.test(operation)) {
-    return backendError('unavailable', { service: 'billing', reason: 'refund_refused' }, `[nuxt-backend] ${(error as ProviderHttpError).provider} declined the ${operation} (${named}): ${REFUND_REFUSALS[named]}`)
+  const declined = error instanceof ProviderHttpError && error.code ? REFUND_REFUSALS[error.code] : undefined
+  if (declined && /refund/.test(operation)) {
+    return backendError('unavailable', { service: 'billing', reason: 'refund_refused' }, `[nuxt-backend] ${(error as ProviderHttpError).provider} declined the ${operation} (${(error as ProviderHttpError).code}): ${declined}`)
   }
   if (error instanceof ProviderHttpError || error instanceof TypeError) {
     return backendError('unavailable', { service: 'billing', reason: 'provider_refused' }, `[nuxt-backend] Billing is temporarily unavailable — the provider refused the ${operation}. Try again shortly.`)

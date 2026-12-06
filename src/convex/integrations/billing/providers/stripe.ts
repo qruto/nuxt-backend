@@ -1,4 +1,5 @@
 import { constantTimeEqual, ENTITY_METADATA_KEY, hmacSha256Hex, idOf, millis, num, providerClient, str, stringMetadata, stripeForm } from './http.js'
+import { backendError } from '../../../errors.js'
 import { PROVIDER_CAPABILITIES } from './capabilities.js'
 import type {
   CheckoutRequest,
@@ -12,7 +13,7 @@ import type {
   ProviderOptions,
   VerifiedDelivery,
 } from './types.js'
-import { ProviderUnsupportedError } from './types.js'
+import { ProviderHttpError, ProviderUnsupportedError } from './types.js'
 
 // Stripe Managed Payments: Stripe sells as merchant of record through its
 // Checkout, with `managed_payments[enabled]=true` on every session. Stripe
@@ -56,7 +57,9 @@ function scheduledChangeOf(subscription: any, price: string | null, now = Date.n
   if (schedule === null || schedule === undefined) return null
   if (typeof schedule !== 'object') return undefined
   const phases: any[] = Array.isArray(schedule.phases) ? schedule.phases : []
-  const next = phases.find(phase => (num(phase.start_date) ?? 0) * 1000 > now && idOf(phase.items?.[0]?.price) !== price)
+  // By the schedule's own clock where it says (a phase starts once the running one ends), which a test clock moves ahead of ours.
+  const runningEnd = num(schedule.current_phase?.end_date)
+  const next = phases.find(phase => (runningEnd === null ? (num(phase.start_date) ?? 0) * 1000 > now : (num(phase.start_date) ?? 0) >= runningEnd) && idOf(phase.items?.[0]?.price) !== price)
   const productId = idOf(next?.items?.[0]?.price)
   return productId ? { productId, appliesAt: num(next.start_date)! * 1000 } : null
 }
@@ -383,6 +386,21 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl }: 
   }
 
   /**
+   * Stripe declines a refund of a charge whose refund failed before with a
+   * bare `invalid_request_error`: no code, only its message ("A previous
+   * attempt to refund charge … failed"). The payment's refunds say so instead
+   * of the message: one that failed makes the refusal `refund_failed_before`,
+   * the package's own code. Any other refusal, or a list that can't be read,
+   * stays as Stripe answered.
+   */
+  const refundRefusal = async (error: unknown, paymentIntent: string): Promise<unknown> => {
+    if (!(error instanceof ProviderHttpError) || error.statusCode !== 400 || error.code !== 'invalid_request_error') return error
+    const refunds = await call<any>('refund list', { method: 'GET', path: 'refunds', query: { payment_intent: paymentIntent, limit: 100 } }).catch(() => null)
+    const failedBefore = Array.isArray(refunds?.data) && refunds.data.some((refund: any) => refund?.status === 'failed')
+    return failedBefore ? new ProviderHttpError('stripe', 'refund', error.statusCode, 'refund_failed_before') : error
+  }
+
+  /**
    * A subscription delivery billed in a currency its price holds among its
    * `currency_options`, which a webhook leaves out: the price is read with
    * them for the amount billed. A read that fails says nothing, and the row
@@ -447,15 +465,21 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl }: 
       if (proration === 'next_period') return scheduleChange(current, productId, quantity)
       // Changed directly, as one that runs on no schedule: a change scheduled before goes.
       await releaseSchedule(current)
-      await call('plan change', {
+      // A pending update, as Stripe advises for a change it invoices at once: it applies only once
+      // that invoice is paid, so a declined card leaves the plan as it was, as Dodo's prevent_change does.
+      const updated = await call<any>('plan change', {
         method: 'POST',
         path: `subscriptions/${encodeURIComponent(subscriptionId)}`,
         body: stripeForm({
           items: [{ id: current.items?.data?.[0]?.id, price: productId, quantity }],
           proration_behavior: 'always_invoice',
+          payment_behavior: 'pending_if_incomplete',
           cancel_at_period_end: false,
         }),
       })
+      if (updated?.pending_update) {
+        throw backendError('not_ready', { reason: 'not_paid' }, '[nuxt-backend] Stripe holds this plan change until its invoice is paid, and the payment did not go through, so the plan is as it was. It applies if the customer pays it (Stripe emails a link when the bank asks to confirm), else Stripe drops it within 23 hours; or update the card in the portal and change again.')
+      }
     },
     cancelScheduledChange: async (subscriptionId) => {
       await releaseSchedule(await readSubscription(subscriptionId))
@@ -480,16 +504,19 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl }: 
       throw new ProviderUnsupportedError('stripe', 'resume a Managed Payments subscription', 'a cancelled one is bought again through checkout.')
     },
     refundOrder: async ({ orderId, amount, reason, idempotencyKey }) => {
+      const paymentIntent = await paymentIntentOf(orderId)
       const refund = await call('refund', {
         method: 'POST',
         path: 'refunds',
         headers: idempotencyKey ? { 'idempotency-key': idempotencyKey } : undefined,
         body: stripeForm({
-          payment_intent: await paymentIntentOf(orderId),
+          payment_intent: paymentIntent,
           amount,
           reason: 'requested_by_customer',
           metadata: reason ? { reason: reason.slice(0, 500) } : undefined,
         }),
+      }).catch(async (error: unknown) => {
+        throw await refundRefusal(error, paymentIntent)
       })
       return { ...stripeRefund(refund), orderId }
     },

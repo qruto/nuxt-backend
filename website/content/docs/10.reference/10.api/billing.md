@@ -92,8 +92,7 @@ new ProviderHttpError(
    provider, 
    operation, 
    statusCode, 
-   code?, 
-   messageCode?
+   code?
 ): ProviderHttpError;
 ```
 
@@ -109,7 +108,6 @@ Defined in: [src/convex/integrations/billing/providers/types.ts](https://github.
 | `operation` | `string` |
 | `statusCode` | `number` |
 | `code?` | `string` |
-| `messageCode?` | `string` |
 
 ###### Returns
 
@@ -128,7 +126,6 @@ Defined in: [src/convex/integrations/billing/providers/types.ts](https://github.
 | <a id="operation-1"></a> `operation` | `readonly` | `string` | `undefined` | **`Experimental`** | - | - | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
 | <a id="statuscode"></a> `statusCode` | `readonly` | `number` | `undefined` | **`Experimental`** | - | - | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
 | <a id="code-1"></a> `code` | `readonly` | `string` \| `undefined` | `undefined` | **`Experimental`** | - | - | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="messagecode"></a> `messageCode` | `readonly` | `string` \| `undefined` | `undefined` | **`Experimental`** A narrower code some refusals carry apart from `code` (Stripe's `message_code`). | - | - | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
 | <a id="cause-1"></a> `cause?` | `public` | `unknown` | `undefined` | **`Experimental`** | - | `Error.cause` | node\_modules/typescript/lib/lib.es2022.error.d.ts:24 |
 | <a id="message-1"></a> `message` | `public` | `string` | `undefined` | **`Experimental`** | - | `Error.message` | node\_modules/typescript/lib/lib.es5.d.ts:1075 |
 | <a id="stack-1"></a> `stack?` | `public` | `string` | `undefined` | **`Experimental`** | - | `Error.stack` | node\_modules/typescript/lib/lib.es5.d.ts:1076 |
