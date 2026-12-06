@@ -143,9 +143,11 @@ export const listOrders = query({
 const vRefund = { orderId: v.string(), refundId: v.string(), amount: v.optional(v.number()) }
 
 /**
- * Count a refund against its order, once per refund id. Answers the order
- * as it now stands and whether this refund was new; `null` for an order
- * the app never recorded.
+ * Count a refund against its order, once per refund id. A disputed order
+ * stays disputed, as `recordOrder` keeps it, so a failure of the refund
+ * later never opens what the dispute took back. Answers the order as it
+ * now stands and whether this refund was new; `null` for an order the app
+ * never recorded.
  */
 export const refundOrder = mutation({
   args: vRefund,
@@ -154,7 +156,9 @@ export const refundOrder = mutation({
     const row = await orderRow(ctx, orderId)
     if (!row) return null
     if (row.refundIds.includes(refundId)) return { order: orderOf(row), counted: false }
-    const { refundedAmount, status } = refunded(row, amount)
+    const next = refunded(row, amount)
+    const { refundedAmount } = next
+    const status = row.status === 'disputed' ? 'disputed' as const : next.status
     await ctx.db.patch('billingCommerceOrders', row._id, { refundedAmount, status, refundIds: [...row.refundIds, refundId] })
     return { order: { ...orderOf(row), refundedAmount, status }, counted: true }
   },

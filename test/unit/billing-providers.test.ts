@@ -278,7 +278,7 @@ describe('stripe managed payments', () => {
     // Billed in the price's own currency: nothing to read.
     expect(await deliver('usd', { id: 'price_monthly' })).toMatchObject({ amount: 2400, currency: 'usd' })
     expect(sent).toHaveLength(1)
-    // A price that can't be read says nothing, and the row takes the catalog's price.
+    // A price that can't be read says nothing: the row keeps what it recorded, or takes the catalog's price.
     expect(await deliver('eur', { id: 'price_gone' })).not.toHaveProperty('amount')
     const down = createStripeProvider({ apiKey: 'sk_test_1', environment: 'sandbox', fetch: fakeFetch(() => ({ error: { type: 'api_error' } }), 500).impl })
     expect(await deliver('eur', { id: 'price_monthly' }, down)).not.toHaveProperty('amount')

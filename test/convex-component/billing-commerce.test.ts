@@ -484,6 +484,21 @@ describe('the orders, the lifecycle and the refusals on Stripe', { timeout: 30_0
     expect(stripe.calls.some(call => call.method === 'DELETE')).toBe(true)
   })
 
+  test('keeps the charge a subscription recorded when a later delivery\'s price can\'t be read', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    const item = { id: 'si_1', quantity: 1, current_period_end: Math.floor(Date.now() / 1000) + 300 * 24 * 3600 }
+    const subscription = subscriptionOf(ada.workspaceId!, { schedule: null, currency: 'eur', items: { data: [{ ...item, price: { id: 'price_pro_year', currency: 'usd', unit_amount: 12000, currency_options: { eur: { unit_amount: 11000 } } } }] } })
+    stripe.subscriptions.sub_test_1 = subscription
+    await deliver('customer.subscription.created', subscription)
+    expect(await current(ada)).toMatchObject({ amount: 11000, currency: 'eur' })
+    // A delivery whose price read fails says no amount: the euros recorded stay, not the catalog's dollars.
+    stripe.during = async (_method, path) => {
+      if (path.startsWith('prices/')) throw new Error('Stripe is down')
+    }
+    await deliver('customer.subscription.updated', { ...subscription, items: { data: [{ ...item, price: { id: 'price_pro_year', currency: 'usd', unit_amount: 12000 } }] } })
+    expect(await current(ada)).toMatchObject({ amount: 11000, currency: 'eur' })
+  })
+
   test('schedules the move to the monthly price for the paid year\'s end on a Stripe schedule, keeps it through deliveries, and takes it back', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
     const yearEnd = Math.floor(Date.now() / 1000) + 300 * 24 * 3600
@@ -1019,6 +1034,15 @@ describe('the credit grant ledger of adapter mode', () => {
     await t.mutation(ledger.grantCredits, { userId: 'w22', meterId: 'credits', amount: 100, externalId: later[1]!, source: 'plan', rollover: false, keep: later })
     expect(await t.mutation(ledger.failRefund, { orderId: 'oq5', refundId: 'rq5' })).toMatchObject({ restored: 100 })
     expect(await balance('w22')).toBe(alone! + 100)
+    // Disputed before its refund is counted: the order stays disputed, so the refund's failure opens nothing.
+    await t.mutation(ledger.recordOrder, { ...order, orderId: 'oq6', amount: 500 })
+    await t.mutation(ledger.grantCredits, { userId: 'w22', meterId: 'credits', amount: 100, externalId: 'oq6:pack', source: 'pack', rollover: true, orderId: 'oq6' })
+    await t.mutation(ledger.disputeOrder, { orderId: 'oq6' })
+    await t.mutation(ledger.revokeOrderGrants, { userId: 'w22', orderId: 'oq6' })
+    expect(await t.mutation(ledger.refundOrder, { orderId: 'oq6', refundId: 'rq6', amount: 500 })).toMatchObject({ counted: true, order: { status: 'disputed' } })
+    const disputed = await balance('w22')
+    expect(await t.mutation(ledger.failRefund, { orderId: 'oq6', refundId: 'rq6', amount: 500 })).toMatchObject({ restored: 0, order: { status: 'disputed' } })
+    expect(await balance('w22')).toBe(disputed)
     // A dispute held beside a refund that failed before the order: the order lands disputed, the refund not counted.
     await t.mutation(ledger.holdReversal, { orderId: 'oq3', kind: 'dispute' })
     await t.mutation(ledger.failRefund, { orderId: 'oq3', refundId: 'rq3', amount: 500 })

@@ -139,6 +139,11 @@ function periodStartOf(subscription: Pick<SubscriptionRow, 'currentPeriodStart'>
   return start !== undefined && start <= orderedAt ? start : orderedAt - DAY_MS
 }
 
+/** An amount with its currency, where both are known. */
+function chargeOf(amount: number | null | undefined, currency: string | null | undefined): { amount: number, currency: string } | null {
+  return typeof amount === 'number' && currency ? { amount, currency } : null
+}
+
 /** Whether a recorded order was taken back whole: refunded in full or disputed. */
 function reversed(order: { status: string }): boolean {
   return order.status === 'refunded' || order.status === 'disputed'
@@ -204,9 +209,9 @@ export function createCommerceEvents(
     const prior: Partial<SubscriptionRow> = existing ?? {}
     const productId = subscription.productId ?? prior.productId ?? ''
     const product = productOf(productId)
-    // What the provider bills each renewal, where it says (Dodo in the buyer's currency); else the catalog's price.
-    const charged = typeof subscription.amount === 'number' && subscription.currency ? { amount: subscription.amount, currency: subscription.currency } : null
-    const price = charged ?? priceOf(product)
+    // What the provider bills each renewal, where it says (Dodo in the buyer's currency); what it said before for the same product, where this delivery can't (a price read that failed); else the catalog's price.
+    const recorded = prior.productId === productId ? chargeOf(prior.amount, prior.currency) : null
+    const price = chargeOf(subscription.amount, subscription.currency) ?? recorded ?? priceOf(product)
     return {
       id: subscription.id,
       customerId: entityId,
