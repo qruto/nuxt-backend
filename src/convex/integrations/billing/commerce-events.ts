@@ -106,7 +106,8 @@ function stateFields(subscription: NeutralSubscription, prior: Partial<Subscript
     endedAt: null,
     canceledAt: cancelling ? prior.canceledAt ?? now : null,
     endsAt: cancelling ? period.currentPeriodEnd : null,
-    ...(subscription.status === 'trialing' ? { trialStart: trial.trialStart ?? now, trialEnd: period.currentPeriodEnd } : trial),
+    // A trial is its first period: it starts where the provider says that period did, so a late first delivery still counts its days in full.
+    ...(subscription.status === 'trialing' ? { trialStart: trial.trialStart ?? period.currentPeriodStart, trialEnd: period.currentPeriodEnd } : trial),
   }
 }
 
@@ -293,6 +294,12 @@ export function createCommerceEvents(
       await ctx.runMutation(refs.lapseSubscriptionGrants, { userId: entityId, subscriptionId: row.id })
     }
     await ctx.runMutation(providerLib.updateSubscription, { subscription: row as unknown as Record<string, unknown> })
+    // Its start, cancellation, failed renewal and end on the activity trail, judged against the row before this delivery:
+    // at once after the row is saved, since a retry reads the saved row and finds no change left. Recording never throws.
+    for (const type of subscriptionEvents(existing, row)) {
+      const activity = webhookActivity({ type, data: row })
+      if (activity) await recordEvent(ctx, entityId, { ...activity, actor: null })
+    }
     await keepScheduledChange(ctx, entityId, row, subscription)
     if (row.trialStart && !existing?.trialStart) await recordTrial(ctx, entityId)
     await refreshEntitlements(ctx, entityId)
@@ -301,10 +308,6 @@ export function createCommerceEvents(
     if (row.endedAt && !existing?.endedAt) {
       // Back on the free plan, which starts its credit cycle again.
       await freePlan.restartAfterRevoke(ctx as QueueCtx, entityId, { id: row.id, customerDeleted: false })
-    }
-    for (const type of subscriptionEvents(existing, row)) {
-      const activity = webhookActivity({ type, data: row })
-      if (activity) await recordEvent(ctx, entityId, { ...activity, actor: null })
     }
   }
 

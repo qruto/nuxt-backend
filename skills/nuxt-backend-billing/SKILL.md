@@ -75,8 +75,8 @@ credits and gifts.
   off), and the claim grants it from the ledger, with no checkout. Creem's page always takes a
   code, so gifts refuse there. A plan as a gift (a pass), catalog discounts, save
   offers, the reverse trial, usage history, revenue and referral rewards are Polar's for now: they refuse with `unavailable` (reason
-  `provider_unsupported`). So are the abandoned-checkout event, the soft opt-in, the auto-renew consent record and the
-  annual reminder, which run on Polar's deliveries. Pause is until `resume()` on Dodo and Creem and absent on Stripe, so
+  `provider_unsupported`). The abandoned-checkout event, the soft opt-in (no box on the checkout), the auto-renew
+  consent record and the annual reminder run on Polar's deliveries alone: elsewhere they are skipped, with no error. Pause is until `resume()` on Dodo and Creem and absent on Stripe, so
   `useBilling().canPause` is `false` and `/settings` hides it. See https://nuxt-backend.dev/docs/services/merchants.
 - A change for the next period, and `cancelPendingChange()`, work on Stripe and Dodo; Creem
   switches at once. A plan's `usage` (overage) is billed nowhere there (doctor

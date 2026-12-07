@@ -3,7 +3,7 @@ import type { Auth, FunctionReference } from 'convex/server'
 import { resolveBackendPaths } from '../../paths.js'
 import { backendError } from '../../errors.js'
 import { logBackend } from '../../log.js'
-import { applyCommerceUpdate } from './commerce.js'
+import { commerceCall } from './commerce.js'
 import { BILLING_ACCESS, type BillingContext } from './context.js'
 import { backendEnvironment, isSandboxAddress, readEnv } from '../../delivery.js'
 import { type BackendEnvironment, isLive } from '../../environment.js'
@@ -335,8 +335,8 @@ export function createLifecycle(
     await throttle(ctx, entityId, 'withdrawals')
     const identity = await ctx.auth?.getUserIdentity()
     const caller = { userId: identity?.subject ?? entityId, email: typeof (identity as { email?: unknown } | null)?.email === 'string' ? (identity as unknown as { email: string }).email : '' }
-    // On an adapter provider, its own immediate cancellation; its webhook ends the plan's credits.
-    if (commerce) await applyCommerceUpdate(commerce, open.subscription.id, { revoke: true }, 'withdrawal')
+    // On an adapter provider, its own immediate cancellation, with no read back to fail once it went through; its webhook ends the plan's credits.
+    if (commerce) await commerceCall('withdrawal', () => commerce.client().cancelSubscription(open.subscription.id, { immediately: true }))
     else unwrapProvider(await subscriptionsUpdate(provider.polar, { id: open.subscription.id, subscriptionUpdate: { revoke: true } }), 'withdrawal')
     const withdrawnAt = Date.now()
     await ctx.runMutation(records.recordWithdrawal, { entityId, subscriptionId: open.subscription.id, userId: caller.userId, productId: open.subscription.productId, at: withdrawnAt })

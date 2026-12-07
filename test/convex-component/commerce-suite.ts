@@ -476,6 +476,20 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       expect(await count('billing.subscription_updated')).toBeGreaterThan(1)
     })
 
+    if (fixture.name === 'dodo') {
+      test('reads Dodo\'s trial from its first period, so a late first delivery starts the trial in full', async () => {
+        const ada = await freeAda()
+        const day = 86_400_000
+        const createdAt = Date.now() - 13 * day
+        const subscription = events.subscription(ada.workspaceId!, { created_at: new Date(createdAt).toISOString(), previous_billing_date: new Date(createdAt).toISOString(), next_billing_date: new Date(createdAt + 14 * day).toISOString(), trial_period_days: 14 })
+        expect((await deliver(events.created(subscription))).status).toBe(200)
+        expect(await current(ada)).toMatchObject({ status: 'trialing' })
+        const started = (await t.query(components.backend.audit.list, { view: { kind: 'workspace', workspaceId: ada.workspaceId!, viewerId: ada.userId }, paginationOpts: { numItems: 100, cursor: null } }))
+          .page.find(entry => entry.type === 'billing.subscription_created')
+        expect(started?.data).toMatchObject({ trialDays: 14, trialEndsAt: createdAt + 14 * day })
+      })
+    }
+
     test('tells the billing section it pauses no plan until a date, and keeps the soft opt-in\'s box off its checkouts', async () => {
       const ada = await freeAda()
       expect(await ada.query(fn<'query'>('billing:getBillingAccess'), {})).toMatchObject({ canManage: true, pause: false, softOptIn: false })

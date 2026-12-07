@@ -38,6 +38,22 @@ const DODO_STATUSES: Readonly<Record<string, NeutralSubscriptionStatus>> = {
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- the provider's JSON, read field by field */
 
+/** Slack between a Dodo subscription's creation and its first charge, which Dodo sets a trial's length after it. */
+const TRIAL_SLACK_MS = 60 * 60 * 1000
+
+/**
+ * Whether an active Dodo subscription is still in its trial. Dodo has no
+ * trial status: the trial is its first period, so it runs while the next
+ * charge is still the trial's end, `trial_period_days` after its creation
+ * ([Dodo's advice](https://docs.dodopayments.com/features/subscription)).
+ */
+function dodoTrialing(subscription: any): boolean {
+  const days = num(subscription.trial_period_days) ?? 0
+  const createdAt = millis(subscription.created_at)
+  const next = millis(subscription.next_billing_date)
+  return subscription.status === 'active' && days > 0 && createdAt !== null && next !== null && next <= createdAt + days * 86_400_000 + TRIAL_SLACK_MS
+}
+
 /** A Dodo subscription (an API answer, or a `Subscription` webhook payload) in neutral words. */
 export function dodoSubscription(subscription: any): NeutralSubscription {
   const metadata = stringMetadata(subscription.metadata)
@@ -46,7 +62,7 @@ export function dodoSubscription(subscription: any): NeutralSubscription {
     customerId: idOf(subscription.customer?.customer_id) ?? str(subscription.customer_id),
     entityId: metadata[ENTITY_METADATA_KEY] ?? null,
     productId: str(subscription.product_id),
-    status: DODO_STATUSES[subscription.status] ?? 'incomplete',
+    status: dodoTrialing(subscription) ? 'trialing' : DODO_STATUSES[subscription.status] ?? 'incomplete',
     cancelAtPeriodEnd: Boolean(subscription.cancel_at_next_billing_date),
     currentPeriodStart: millis(subscription.previous_billing_date),
     currentPeriodEnd: millis(subscription.next_billing_date),
