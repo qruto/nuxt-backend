@@ -138,8 +138,8 @@ const organizationAnswers: Record<string, (mock: BackendMock, args: Args) => unk
   'organization.listUserInvitations': mock => mock.state.invitations.filter(invitation =>
     invitation.status === 'pending' && invitation.email.toLowerCase() === mock.state.user?.email.toLowerCase()).map(upstreamInvitation),
   'organization.getInvitation': (mock, { query }) => {
-    // Better Auth answers a missing invitation here with a bare 400: no code.
-    const invitation = answerableInvitation(mock, query?.id, () => new Refusal({ status: 400, statusText: 'BAD_REQUEST', message: 'Invitation not found!' }))
+    // Better Auth answers a missing invitation here with a 400 and its code (1.7.28 and later).
+    const invitation = answerableInvitation(mock, query?.id, INVITATION_NOT_FOUND)
     const known = workspaceById(mock, invitation.workspaceId)
     return {
       ...upstreamInvitation(invitation),

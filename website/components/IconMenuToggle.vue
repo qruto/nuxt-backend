@@ -13,6 +13,15 @@ const props = defineProps<{
   open: boolean
 }>()
 
+// UHeader renders a second toggle in its menu overlay, mounted already open
+// (Docus 5.15.1): it draws closed for its first frame, so the bars fold into
+// the cross instead of appearing as one.
+const ready = ref(false)
+onMounted(() => requestAnimationFrame(() => requestAnimationFrame(() => {
+  ready.value = true
+})))
+const crossed = computed(() => props.open && ready.value)
+
 const BAR = 'origin-center transition-[transform,opacity] duration-200 ease-out [transform-box:view-box] motion-reduce:transition-none'
 </script>
 
@@ -41,21 +50,21 @@ const BAR = 'origin-center transition-[transform,opacity] duration-200 ease-out 
         y1="6"
         x2="20"
         y2="6"
-        :class="[BAR, props.open && '[transform:rotate(45deg)_translateY(6px)]']"
+        :class="[BAR, crossed && '[transform:rotate(45deg)_translateY(6px)]']"
       />
       <line
         x1="4"
         y1="12"
         x2="20"
         y2="12"
-        :class="[BAR, props.open && 'opacity-0']"
+        :class="[BAR, crossed && 'opacity-0']"
       />
       <line
         x1="4"
         y1="18"
         x2="20"
         y2="18"
-        :class="[BAR, props.open && '[transform:rotate(-45deg)_translateY(-6px)]']"
+        :class="[BAR, crossed && '[transform:rotate(-45deg)_translateY(-6px)]']"
       />
     </svg>
   </UButton>

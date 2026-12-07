@@ -322,7 +322,7 @@ export function devPushRefusal(rootDir: string): string | null {
  * Read deployment env var NAMES via `convex env list --names-only`: the
  * values are never requested, so a production secret never reaches this
  * process. (`--names-only` arrived in convex 1.42; the peer range starts
- * at 1.46.)
+ * at 1.49.)
  */
 export async function deploymentEnvNames(rootDir: string, options: DeploymentTarget = {}): Promise<string[] | null> {
   try {
