@@ -133,6 +133,23 @@ describe('useBillingSection: what each offer waits for', () => {
     }
   })
 
+  it('offers no pause on a provider that cannot pause until a date (Stripe, Dodo, Creem), whose server says so', async () => {
+    createBackendMock({
+      user: {},
+      queries: {
+        'billing:getConfiguredProducts': PRODUCTS,
+        'billing:getBillingAccess': { canManage: true, pause: false },
+        'billing:getCurrentSubscription': subscription(),
+        'billing:getFeatures': { plans: [], benefits: [] },
+        'billing:getPricing': PRICING,
+      },
+    })
+    const read = await section()
+    expect(read.state.value).toBe('active')
+    expect(read.pausable.value).toBe(false)
+    expect(read.actions.value).toEqual(['portal', 'change-plan', 'cancel'])
+  })
+
   it('offers no switch while a change is scheduled, the plan is set to end or paused, nor with no other price', async () => {
     for (const fields of [{ pendingChange: { productId: 'prod_team', appliesAt: PERIOD_END } }, { cancelAtPeriodEnd: true }, { status: 'paused' }]) {
       backendWith(subscription(fields))

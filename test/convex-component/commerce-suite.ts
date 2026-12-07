@@ -452,6 +452,44 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       expect(await current(ada)).toBeNull()
     })
 
+    test('records a subscription\'s start, cancellation, failed renewal and end as Polar\'s deliveries do, each once', async () => {
+      const { ada, subscription } = await subscribedAda()
+      const kinds = async () => (await t.query(components.backend.audit.list, { view: { kind: 'workspace', workspaceId: ada.workspaceId!, viewerId: ada.userId }, paginationOpts: { numItems: 100, cursor: null } }))
+        .page.filter(entry => entry.type.startsWith('billing.subscription_')).map(entry => entry.type)
+      const count = async (kind: string) => (await kinds()).filter(type => type === kind).length
+      expect(await count('billing.subscription_created')).toBe(1)
+      // A redelivery of its start is no second start.
+      await deliver(events.created(subscription))
+      expect(await count('billing.subscription_created')).toBe(1)
+      await deliver(events.updated({ ...subscription, status: 'past_due' }))
+      await deliver(events.updated({ ...subscription, status: 'past_due' }))
+      expect(await count('billing.subscription_past_due')).toBe(1)
+      await deliver(events.updated(subscription))
+      await ada.action(fn<'action'>('billing:cancelSubscription'), { offer: false })
+      await deliver(events.updated(api.subscriptions[String(subscription.id ?? subscription.subscription_id)]!))
+      expect(await count('billing.subscription_canceled')).toBe(1)
+      // Its end is no second cancellation: it was set to end already.
+      await deliver(events.ended(subscription))
+      await deliver(events.ended(subscription))
+      expect(await count('billing.subscription_revoked')).toBe(1)
+      expect(await count('billing.subscription_canceled')).toBe(1)
+      expect(await count('billing.subscription_updated')).toBeGreaterThan(1)
+    })
+
+    test('tells the billing section it pauses no plan until a date, and keeps the soft opt-in\'s box off its checkouts', async () => {
+      const ada = await freeAda()
+      expect(await ada.query(fn<'query'>('billing:getBillingAccess'), {})).toMatchObject({ canManage: true, pause: false, softOptIn: false })
+    })
+
+    test('withdraws from a purchase inside its 14 days by the provider\'s immediate cancellation', async () => {
+      const { ada, subscription } = await subscribedAda()
+      expect(await ada.query(fn<'query'>('billing:getWithdrawal'), {})).toMatchObject({ period: { subscriptionId: String(subscription.id ?? subscription.subscription_id) } })
+      expect(await ada.action(fn<'action'>('billing:withdraw'), {})).toMatchObject({ withdrawnAt: expect.any(Number) })
+      expect(api.calls.some(fixture.lifecycle.cancelNow)).toBe(true)
+      // Withdrawn once: the period is closed.
+      expect(await ada.query(fn<'query'>('billing:getWithdrawal'), {})).toEqual({ period: null })
+    })
+
     test('ends what is left of a plan\'s credits with its subscription, keeps a pack\'s, and grants the free plan\'s next month', async () => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'Date'], now: Date.UTC(2027, 0, 10, 12) })
       try {

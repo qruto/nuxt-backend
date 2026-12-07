@@ -71,7 +71,8 @@ export interface UseBillingSectionReturn {
   /**
    * Whether a pause is offered: a running plan, not gifted, set to end,
    * paused, past due or in its trial (the provider pauses only an active
-   * subscription), and with no pause scheduled (`resumesAt` is `null`).
+   * subscription), with no pause scheduled (`resumesAt` is `null`), on a
+   * provider that pauses until a date (`useBilling().canPause`).
    */
   pausable: ComputedRef<boolean>
   /** Whether a cancellation is offered: a running plan, not gifted, set to end already or paused, which the provider would refuse a second one for. */
@@ -146,8 +147,8 @@ export function useBillingSection(options: UseBillingSectionOptions = {}): UseBi
   // A running plan the person changes themselves: not gifted, not set to end, not paused.
   const running = computed(() => billing.isSubscribed.value && !gifted.value && !billing.cancelAtPeriodEnd.value && !billing.isPaused.value)
   const switchable = computed(() => running.value && billing.pendingChange.value === null && (change.targets.value?.length ?? 0) > 0)
-  // The provider pauses only an active subscription, never one in its trial.
-  const pausable = computed(() => running.value && !billing.isPastDue.value && !billing.isTrialing.value && billing.resumesAt.value === null)
+  // The provider pauses only an active subscription, never one in its trial, and only one that pauses until a date.
+  const pausable = computed(() => billing.canPause.value && running.value && !billing.isPastDue.value && !billing.isTrialing.value && billing.resumesAt.value === null)
   const actions = computed<BillingSectionAction[]>(() => {
     const now = state.value
     if (!(PLAN_STATES as readonly string[]).includes(now) || !billing.canManage.value) return []

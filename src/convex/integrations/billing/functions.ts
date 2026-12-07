@@ -211,11 +211,13 @@ export function createBillingFunctions(
     handler: async (ctx) => {
       if (!(await allowedEntity(ctx, BILLING_ACCESS.read))) return null
       // `saveOffers`: the cancel flow has an offer for some reason, so the billing section opens `<CancelFlow>`.
-      // `softOptIn`: a paid checkout joins topics with `softOptIn`, so a checkout shows the notice and its box.
+      // `softOptIn`: a paid checkout joins topics with `softOptIn`, so a checkout shows the notice and its box. Polar's sale delivery joins them; an adapter provider's does not.
+      // `pause`: the provider pauses a plan until a date, so the billing section offers its pause. Polar does; Stripe pauses nothing, Dodo and Creem only until resumed.
       return {
         canManage: (await allowedEntity(ctx, BILLING_ACCESS.portal)) !== null,
         saveOffers: Object.values(config.lifecycle?.saveOffers ?? {}).some(Boolean),
-        softOptIn: Object.values(config.email.preferences?.topics ?? {}).some(topic => topic.softOptIn === true),
+        softOptIn: !commerce && Object.values(config.email.preferences?.topics ?? {}).some(topic => topic.softOptIn === true),
+        pause: !commerce,
       }
     },
   })

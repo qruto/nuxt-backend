@@ -209,6 +209,7 @@ const billing = {
   cancel: vi.fn(never),
   acceptOffer: vi.fn(never),
   saveOffers: computed(() => false),
+  canPause: computed(() => true),
   uncancel: vi.fn(never),
   cancelPendingChange: vi.fn(never),
   pause: vi.fn(never),
@@ -812,7 +813,7 @@ vi.mock('../../src/runtime/vue/utils/live-query', async importOriginal => ({
 vi.mock('../../src/runtime/vue/composables/use-human-check', () => ({ useHumanCheck: () => ({ token: async () => null }) }))
 vi.mock('../../src/runtime/vue/utils/billing-access', () => ({
   useCanManage: () => computed(() => world.canManage.value),
-  useBillingAccess: () => ({ canManage: computed(() => world.canManage.value), saveOffers: computed(() => false), softOptIn: computed(() => false) }),
+  useBillingAccess: () => ({ canManage: computed(() => world.canManage.value), saveOffers: computed(() => false), softOptIn: computed(() => false), pause: computed(() => true) }),
 }))
 vi.mock('../../src/runtime/vue/composables/billing-provider', async importOriginal => ({
   ...await importOriginal<Record<string, unknown>>(),
