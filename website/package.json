@@ -30,7 +30,7 @@
     "docus": "^5.15.0",
     "nuxt": "catalog:",
     "nuxt-backend": "workspace:*",
-    "nuxt-convex-module": "^0.15.2",
+    "nuxt-convex-module": "^0.16.0",
     "vue": "^3.5.46",
     "vue-router": "^5.3.1",
     "zod": "^4.6.7"

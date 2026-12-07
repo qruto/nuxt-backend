@@ -105,8 +105,8 @@ importers:
         specifier: ^1.5.5
         version: 1.5.5
       nuxt-convex-module:
-        specifier: ^0.15.2
-        version: 0.15.2(5dbfc584b5346eda20795765e151bb79)
+        specifier: ^0.16.0
+        version: 0.16.0(5dbfc584b5346eda20795765e151bb79)
       nuxt-security:
         specifier: ^2.7.0
         version: 2.7.0(@nuxt/schema@4.7.0)(confbox@0.3.2)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(oxc-parser@0.160.0)(rolldown@1.2.19)(rollup@4.68.8)(supports-color@10.2.2)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.2.19)(rollup@4.68.8)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.1))(webpack@5.111.0(cssnano@9.9.0(postcss@8.5.33))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.33)(sharp@0.35.5(@types/node@26.6.11))(svgo@4.1.0)))
@@ -394,8 +394,8 @@ importers:
         specifier: workspace:*
         version: link:..
       nuxt-convex-module:
-        specifier: ^0.15.2
-        version: 0.15.2(d38e1ccb748c552dab061ac15df7591b)
+        specifier: ^0.16.0
+        version: 0.16.0(d38e1ccb748c552dab061ac15df7591b)
       vue:
         specifier: ^3.5.46
         version: 3.5.46(typescript@6.0.3)
@@ -8488,8 +8488,8 @@ packages:
     resolution: {integrity: sha512-tPfLqJVSOsGu5Tj0NB5f1DFVa4GYEbwfWqrsiO0niS+LyCTof2FoC5iIYAzA4u2+EeYx6UIpxPnoJhIK7p1raw==}
     hasBin: true
 
-  nuxt-convex-module@0.15.2:
-    resolution: {integrity: sha512-6QjTM1UcIx3BOxl1h33crULL2YznRLyz+b4yEuyuUYB5ZvR9NY/ZpZqJS2xTyst+dqhx479rH75GmnnOc5cubA==}
+  nuxt-convex-module@0.16.0:
+    resolution: {integrity: sha512-qOZ2/oTazmfMsxAKD9W/vEoq+iroMs+GYVcrsrUuxmVgbYjUut84UbDErqcxhJLcvkNbdin92UNMzxG94eo3fQ==}
     engines: {node: '>=24.11.0'}
     peerDependencies:
       '@auth0/auth0-vue': ^2.0.0
@@ -8499,12 +8499,12 @@ packages:
       '@convex-dev/persistent-text-streaming': '>=0.3.0 <0.4.0'
       '@convex-dev/polar': '>=0.9.0 <0.10.0'
       '@convex-dev/presence': '>=0.4.0 <0.5.0'
-      '@convex-dev/r2': '>=0.10.0 <0.11.0'
+      '@convex-dev/r2': '>=0.11.0 <0.12.0'
       '@convex-dev/rate-limiter': '>=0.4.0 <0.5.0'
       '@polar-sh/checkout': ^0.6.0
       '@simplewebauthn/browser': ^14.0.0
-      better-auth: ~1.7.16
-      convex: ^1.46.0
+      better-auth: ~1.7.25
+      convex: ^1.49.0
       convex-helpers: '>=0.1.135 <0.2.0'
       nuxt-security: ^2.6.0
       vue: ^3.5.0
@@ -21384,7 +21384,7 @@ snapshots:
       - vite
       - webpack
 
-  nuxt-convex-module@0.15.2(5dbfc584b5346eda20795765e151bb79):
+  nuxt-convex-module@0.16.0(5dbfc584b5346eda20795765e151bb79):
     dependencies:
       '@nuxt/kit': 4.7.0(@nuxt/schema@4.7.0)(confbox@0.3.2)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(oxc-parser@0.160.0)(rolldown@1.2.19)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.2.19)(rollup@4.68.8)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.1))(webpack@5.111.0(cssnano@9.9.0(postcss@8.5.33))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.33)(sharp@0.35.5(@types/node@26.6.11))(svgo@4.1.0)))
       convex: 1.51.0(react@19.3.0)
@@ -21414,7 +21414,7 @@ snapshots:
       - rolldown
       - unplugin
 
-  nuxt-convex-module@0.15.2(d38e1ccb748c552dab061ac15df7591b):
+  nuxt-convex-module@0.16.0(d38e1ccb748c552dab061ac15df7591b):
     dependencies:
       '@nuxt/kit': 4.7.0(@nuxt/schema@4.7.0)(confbox@0.3.2)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(oxc-parser@0.157.0)(rolldown@1.2.19)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.2.19)(rollup@4.68.8)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.1))(webpack@5.111.0(cssnano@9.9.0(postcss@8.5.33))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.33)(sharp@0.35.5(@types/node@26.6.11))(svgo@4.1.0)))
       convex: 1.51.0(react@19.3.0)
