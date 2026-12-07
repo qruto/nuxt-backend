@@ -122,13 +122,14 @@ export interface UseWorkspaceReturn {
 /**
  * Whether a failed invitation read is the server saying there is no such
  * invitation, or none still pending (expired, answered): Better Auth answers
- * exactly that with a bare 400, a message and no code. Every other refusal
- * carries a code (`ORGANIZATION_NOT_FOUND`, `VALIDATION_ERROR`, …) or
- * another status (not the recipient, signed out), and rejects.
+ * exactly that with a 400, `INVITATION_NOT_FOUND` from 1.7.28 and no code
+ * before it. Every other refusal carries another code
+ * (`ORGANIZATION_NOT_FOUND`, `VALIDATION_ERROR`, …) or another status (not
+ * the recipient, signed out), and rejects.
  */
 function invitationNotFound(cause: unknown): boolean {
   const body = (cause as { cause?: { status?: unknown, code?: unknown } } | null)?.cause
-  return body?.status === 400 && !body.code
+  return body?.status === 400 && (!body.code || body.code === 'INVITATION_NOT_FOUND')
 }
 
 /** Better Auth's names a membership or an invitation arrives with. */

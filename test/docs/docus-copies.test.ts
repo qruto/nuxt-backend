@@ -13,7 +13,7 @@ import { at } from './helpers'
 
 /** Each shadowing file, the Docus source it replaces, and that source's sha256 (first 16 hex digits). */
 const SHADOWS: Record<string, [upstream: string, sha256: string]> = {
-  'website/components/IconMenuToggle.vue': ['app/components/IconMenuToggle.vue', 'afd3c575d543d5ec'],
+  'website/components/IconMenuToggle.vue': ['app/components/IconMenuToggle.vue', 'b1893dbf7638a54c'],
   'website/components/app/AppFooter.vue': ['app/components/app/AppFooter.vue', '803f3a044f7ca533'],
   'website/components/app/AppHeader.vue': ['app/components/app/AppHeader.vue', '34c4def5643765d0'],
   'website/components/app/AppHeaderBody.vue': ['app/components/app/AppHeaderBody.vue', '58af51854f28f7ef'],
@@ -35,7 +35,7 @@ const DEPENDS: Record<string, [reliedOn: string, sha256: string]> = {
   'app/composables/useSeo.ts': ['the BreadcrumbList and TechArticle that [...slug].vue feeds it, `dateModified` from `modifiedAt`, and the homepage JSON-LD without `seo.schema`', '07fdd050eb991782'],
   'app/components/app/AppHeaderLeft.vue': ['the logo link\'s only accessible name, `header.title`: AppHeaderLogo\'s mark is hidden from assistive technology and its wordmark drops out below 420px', '02b3f61019af6548'],
   'app/templates/landing.vue': ['the homepage\'s <title> and social card, both from `seo.title` (SITE.seoTitle)', '722a1fe5604e8a80'],
-  'app/error.vue': ['website/error.vue, which imports it by this path (Docus has no exports map) for every error but the page guard\'s 403, with the one `error` prop', 'c73def8f16e3c0ec'],
+  'app/error.vue': ['website/error.vue, which imports it by this path (Docus has no exports map) for every error but the page guard\'s 403, with the one `error` prop', 'abc0ccea3d9bbbfb'],
   'server/api/__sitemap__/urls.ts': ['the sitemap\'s `lastmod`, read from `meta.modifiedAt`, which modules/docs-pages.ts stamps', '52eb23417d3584e6'],
 }
 

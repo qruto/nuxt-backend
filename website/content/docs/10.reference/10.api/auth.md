@@ -14,7 +14,7 @@ navigation:
 
 ### APIError
 
-Defined in: node\_modules/@better-auth/core/dist/error/index.d.mts:11
+Defined in: node\_modules/@better-auth/core/dist/error/index.d.mts:10
 
 The auth layer's request error, re-exported so an app needs no direct
 dependency on the auth library. Throw it from a hook `setupAuth` passes
@@ -37,7 +37,7 @@ reads it with `getBackendError` like the package's own refusals.
 new APIError(...args): APIError;
 ```
 
-Defined in: node\_modules/@better-auth/core/dist/error/index.d.mts:18
+Defined in: node\_modules/@better-auth/core/dist/error/index.d.mts:17
 
 ###### Parameters
 
@@ -57,12 +57,12 @@ Defined in: node\_modules/@better-auth/core/dist/error/index.d.mts:18
 
 | Property | Type | Overrides | Inherited from | Defined in |
 | ------ | ------ | ------ | ------ | ------ |
-| <a id="status"></a> `status` | \| `Status` \| `"OK"` \| `"CREATED"` \| `"ACCEPTED"` \| `"NO_CONTENT"` \| `"MULTIPLE_CHOICES"` \| `"MOVED_PERMANENTLY"` \| `"FOUND"` \| `"SEE_OTHER"` \| `"NOT_MODIFIED"` \| `"TEMPORARY_REDIRECT"` \| `"BAD_REQUEST"` \| `"UNAUTHORIZED"` \| `"PAYMENT_REQUIRED"` \| `"FORBIDDEN"` \| `"NOT_FOUND"` \| `"METHOD_NOT_ALLOWED"` \| `"NOT_ACCEPTABLE"` \| `"PROXY_AUTHENTICATION_REQUIRED"` \| `"REQUEST_TIMEOUT"` \| `"CONFLICT"` \| `"GONE"` \| `"LENGTH_REQUIRED"` \| `"PRECONDITION_FAILED"` \| `"PAYLOAD_TOO_LARGE"` \| `"URI_TOO_LONG"` \| `"UNSUPPORTED_MEDIA_TYPE"` \| `"RANGE_NOT_SATISFIABLE"` \| `"EXPECTATION_FAILED"` \| `"I'M_A_TEAPOT"` \| `"MISDIRECTED_REQUEST"` \| `"UNPROCESSABLE_ENTITY"` \| `"LOCKED"` \| `"FAILED_DEPENDENCY"` \| `"TOO_EARLY"` \| `"UPGRADE_REQUIRED"` \| `"PRECONDITION_REQUIRED"` \| `"TOO_MANY_REQUESTS"` \| `"REQUEST_HEADER_FIELDS_TOO_LARGE"` \| `"UNAVAILABLE_FOR_LEGAL_REASONS"` \| `"INTERNAL_SERVER_ERROR"` \| `"NOT_IMPLEMENTED"` \| `"BAD_GATEWAY"` \| `"SERVICE_UNAVAILABLE"` \| `"GATEWAY_TIMEOUT"` \| `"HTTP_VERSION_NOT_SUPPORTED"` \| `"VARIANT_ALSO_NEGOTIATES"` \| `"INSUFFICIENT_STORAGE"` \| `"LOOP_DETECTED"` \| `"NOT_EXTENDED"` \| `"NETWORK_AUTHENTICATION_REQUIRED"` | `APIError$1.status` | - | node\_modules/@better-auth/core/dist/error/index.d.mts:12 |
-| <a id="body"></a> `body` | \| \{ `message?`: `string`; `code?`: `string`; `cause?`: `unknown`; \} & `Record`\<`string`, `any`\> \| `undefined` | `APIError$1.body` | - | node\_modules/@better-auth/core/dist/error/index.d.mts:13 |
-| <a id="headers"></a> `headers` | `HeadersInit` | `APIError$1.headers` | - | node\_modules/@better-auth/core/dist/error/index.d.mts:14 |
-| <a id="statuscode"></a> `statusCode` | `number` | `APIError$1.statusCode` | - | node\_modules/@better-auth/core/dist/error/index.d.mts:15 |
-| <a id="message"></a> `message` | `string` | `APIError$1.message` | - | node\_modules/@better-auth/core/dist/error/index.d.mts:16 |
-| <a id="errorstack"></a> `errorStack` | `string` \| `undefined` | `APIError$1.errorStack` | - | node\_modules/@better-auth/core/dist/error/index.d.mts:17 |
+| <a id="status"></a> `status` | \| `Status` \| `"OK"` \| `"CREATED"` \| `"ACCEPTED"` \| `"NO_CONTENT"` \| `"MULTIPLE_CHOICES"` \| `"MOVED_PERMANENTLY"` \| `"FOUND"` \| `"SEE_OTHER"` \| `"NOT_MODIFIED"` \| `"TEMPORARY_REDIRECT"` \| `"BAD_REQUEST"` \| `"UNAUTHORIZED"` \| `"PAYMENT_REQUIRED"` \| `"FORBIDDEN"` \| `"NOT_FOUND"` \| `"METHOD_NOT_ALLOWED"` \| `"NOT_ACCEPTABLE"` \| `"PROXY_AUTHENTICATION_REQUIRED"` \| `"REQUEST_TIMEOUT"` \| `"CONFLICT"` \| `"GONE"` \| `"LENGTH_REQUIRED"` \| `"PRECONDITION_FAILED"` \| `"PAYLOAD_TOO_LARGE"` \| `"URI_TOO_LONG"` \| `"UNSUPPORTED_MEDIA_TYPE"` \| `"RANGE_NOT_SATISFIABLE"` \| `"EXPECTATION_FAILED"` \| `"I'M_A_TEAPOT"` \| `"MISDIRECTED_REQUEST"` \| `"UNPROCESSABLE_ENTITY"` \| `"LOCKED"` \| `"FAILED_DEPENDENCY"` \| `"TOO_EARLY"` \| `"UPGRADE_REQUIRED"` \| `"PRECONDITION_REQUIRED"` \| `"TOO_MANY_REQUESTS"` \| `"REQUEST_HEADER_FIELDS_TOO_LARGE"` \| `"UNAVAILABLE_FOR_LEGAL_REASONS"` \| `"INTERNAL_SERVER_ERROR"` \| `"NOT_IMPLEMENTED"` \| `"BAD_GATEWAY"` \| `"SERVICE_UNAVAILABLE"` \| `"GATEWAY_TIMEOUT"` \| `"HTTP_VERSION_NOT_SUPPORTED"` \| `"VARIANT_ALSO_NEGOTIATES"` \| `"INSUFFICIENT_STORAGE"` \| `"LOOP_DETECTED"` \| `"NOT_EXTENDED"` \| `"NETWORK_AUTHENTICATION_REQUIRED"` | `APIError$1.status` | - | node\_modules/@better-auth/core/dist/error/index.d.mts:11 |
+| <a id="body"></a> `body` | \| \{ `message?`: `string`; `code?`: `string`; `cause?`: `unknown`; \} & `Record`\<`string`, `any`\> \| `undefined` | `APIError$1.body` | - | node\_modules/@better-auth/core/dist/error/index.d.mts:12 |
+| <a id="headers"></a> `headers` | `HeadersInit` | `APIError$1.headers` | - | node\_modules/@better-auth/core/dist/error/index.d.mts:13 |
+| <a id="statuscode"></a> `statusCode` | `number` | `APIError$1.statusCode` | - | node\_modules/@better-auth/core/dist/error/index.d.mts:14 |
+| <a id="message"></a> `message` | `string` | `APIError$1.message` | - | node\_modules/@better-auth/core/dist/error/index.d.mts:15 |
+| <a id="errorstack"></a> `errorStack` | `string` \| `undefined` | `APIError$1.errorStack` | - | node\_modules/@better-auth/core/dist/error/index.d.mts:16 |
 | <a id="cause"></a> `cause?` | `unknown` | - | `APIError$1.cause` | node\_modules/typescript/lib/lib.es2022.error.d.ts:24 |
 | <a id="name"></a> `name` | `string` | - | `APIError$1.name` | node\_modules/typescript/lib/lib.es5.d.ts:1074 |
 | <a id="stack"></a> `stack?` | `string` | - | `APIError$1.stack` | node\_modules/typescript/lib/lib.es5.d.ts:1076 |
@@ -75,7 +75,7 @@ Defined in: node\_modules/@better-auth/core/dist/error/index.d.mts:18
 static fromStatus(status, body?): APIError;
 ```
 
-Defined in: node\_modules/@better-auth/core/dist/error/index.d.mts:19
+Defined in: node\_modules/@better-auth/core/dist/error/index.d.mts:18
 
 ###### Parameters
 
@@ -98,7 +98,7 @@ static from(
 ): APIError;
 ```
 
-Defined in: node\_modules/@better-auth/core/dist/error/index.d.mts:20
+Defined in: node\_modules/@better-auth/core/dist/error/index.d.mts:19
 
 ###### Parameters
 
