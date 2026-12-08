@@ -30,9 +30,11 @@ export function useCanManage(getBillingAccess: BillingAccessQuery | undefined): 
  * and whether the provider pauses a plan until a date (`pause`), `true`
  * until the server says otherwise, as `canManage` is: Stripe, Dodo and
  * Creem say no; and whether the backend keeps a usage history to read
- * (`usageHistory`), `false` until the server says so, so `<UsageHistory>`
- * neither loads nor shows on Stripe, Dodo and Creem, which refuse it, and
- * `true` on a backend without the query.
+ * (`usageHistory`), `false` while the read is on its way, so
+ * `<UsageHistory>` neither loads nor shows on Stripe, Dodo and Creem, which
+ * refuse it; `true` while signed out (the panel shows its empty state), on
+ * a backend without the query, and where the read failed, so the history's
+ * own load reports why.
  */
 export function useBillingAccess(getBillingAccess: BillingAccessQuery | undefined): { canManage: ComputedRef<boolean>, saveOffers: ComputedRef<boolean>, softOptIn: ComputedRef<boolean>, pause: ComputedRef<boolean>, usageHistory: ComputedRef<boolean> } {
   const auth = inject(ConvexAuthStateKey, null)
@@ -47,6 +49,6 @@ export function useBillingAccess(getBillingAccess: BillingAccessQuery | undefine
     saveOffers: computed(() => read?.data.value?.saveOffers === true),
     softOptIn: computed(() => read?.data.value?.softOptIn === true),
     pause: computed(() => read?.data.value?.pause !== false),
-    usageHistory: computed(() => !read || read.data.value?.usageHistory === true),
+    usageHistory: computed(() => !read || signedOut.value || read.error.value != null || read.data.value?.usageHistory === true),
   }
 }

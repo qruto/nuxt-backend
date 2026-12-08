@@ -152,6 +152,12 @@ export interface BillingComponents {
         resumesAt: number | null
         modifiedAt: number
       }, null>
+      /** On Stripe, Dodo or Creem: note the state a subscription is in before a delivery saves it (`null` for none yet), unless one is noted already. */
+      noteSubscriptionState: FunctionReference<'mutation', 'internal', {
+        subscriptionId: string
+        userId: string
+        state: { status: string, ending: boolean, ended: boolean } | null
+      }, null>
       /** On Stripe, Dodo or Creem: note the state a delivery leaves a subscription in, answering the one noted before it (`null` for none), in one transaction. */
       swapSubscriptionState: FunctionReference<'mutation', 'internal', {
         subscriptionId: string

@@ -539,6 +539,19 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         expect(started).toHaveLength(1)
       })
 
+      test('ends a trial ended early where its paid period starts, as Creem keeps the trial\'s end date after its end-trial', async () => {
+        const ada = await freeAda()
+        const hour = 3_600_000
+        const trialing = events.subscription(ada.workspaceId!, { status: 'trialing', current_period_start_date: new Date(Date.now() - hour).toISOString(), current_period_end_date: new Date(Date.now() + 23 * hour).toISOString() })
+        expect((await deliver(events.updated(trialing))).status).toBe(200)
+        expect(await current(ada)).toMatchObject({ status: 'trialing' })
+        // Its end-trial charges at once and starts the first paid period.
+        const paidFrom = new Date(Date.now() - 60_000).toISOString()
+        const paid = { ...trialing, status: 'active', current_period_start_date: paidFrom, current_period_end_date: new Date(Date.now() + 720 * hour).toISOString() }
+        expect((await deliver(events.charge(paid, 'order_plan_1'))).status).toBe(200)
+        expect(await current(ada)).toMatchObject({ status: 'active', trialEnd: paidFrom })
+      })
+
       test('refuses an admin\'s refund of part of an order, which Creem makes in its dashboard alone', async () => {
         await subscribedAda()
         const admin = await asUser(t, { email: 'admin@example.com', role: 'admin' })

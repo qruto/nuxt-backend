@@ -3874,6 +3874,17 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         null,
         Name
       >;
+      noteSubscriptionState: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          state: null | { ended: boolean; ending: boolean; status: string };
+          subscriptionId: string;
+          userId: string;
+        },
+        null,
+        Name
+      >;
       quotaKeys: FunctionReference<
         "query",
         "internal",

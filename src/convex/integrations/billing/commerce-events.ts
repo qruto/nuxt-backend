@@ -94,7 +94,9 @@ function periodOf(subscription: NeutralSubscription, prior: Partial<Subscription
 /** The state a delivered subscription sets on its row, keeping each time from `prior` where it was set before: an ended one stays ended. */
 function stateFields(subscription: NeutralSubscription, prior: Partial<SubscriptionRow>, now: string): StateFields {
   const period = periodOf(subscription, prior, now)
-  const trial = { trialStart: prior.trialStart ?? null, trialEnd: prior.trialEnd ?? null }
+  // A trial ended early (Creem's end-trial, a charge before its end) ends where the paid period starts.
+  const trialEnd = prior.trialEnd && period.currentPeriodStart && subscription.status !== 'trialing' && Date.parse(period.currentPeriodStart) < Date.parse(prior.trialEnd) ? period.currentPeriodStart : prior.trialEnd ?? null
+  const trial = { trialStart: prior.trialStart ?? null, trialEnd }
   if (subscription.status === 'ended' || prior.endedAt != null) {
     return { status: 'canceled', ...period, cancelAtPeriodEnd: false, endedAt: prior.endedAt ?? now, canceledAt: prior.canceledAt ?? now, endsAt: prior.endsAt ?? now, ...trial }
   }
@@ -291,13 +293,11 @@ export function createCommerceEvents(
    * this delivery. Judged against the state it moves from, swapped for this
    * one in one transaction: two deliveries of the same change at once (Dodo
    * sends `subscription.updated` beside each of its events) move it once
-   * between them. Where none was noted (a subscription synced before the
-   * package noted them), the row read before this delivery. Recording never
-   * throws.
+   * between them. Recording never throws.
    */
-  const recordTransitions = async (ctx: RunWriteCtx, entityId: string, row: SubscriptionRow, existing: SubscriptionRow | null): Promise<boolean> => {
+  const recordTransitions = async (ctx: RunWriteCtx, entityId: string, row: SubscriptionRow): Promise<boolean> => {
     const state = stateOf(row)!
-    const before = (await ctx.runMutation(cache.swapSubscriptionState, { subscriptionId: row.id, userId: entityId, state })) ?? stateOf(existing)
+    const before = await ctx.runMutation(cache.swapSubscriptionState, { subscriptionId: row.id, userId: entityId, state })
     for (const type of subscriptionEvents(before, state)) {
       const activity = webhookActivity({ type, data: row })
       if (activity) await recordEvent(ctx, entityId, { ...activity, actor: null })
@@ -324,9 +324,12 @@ export function createCommerceEvents(
     if ((row.status === 'past_due' && existing?.status !== 'past_due') || (row.endedAt && !existing?.endedAt)) {
       await ctx.runMutation(refs.lapseSubscriptionGrants, { userId: entityId, subscriptionId: row.id })
     }
+    // The state its transitions are judged from, noted by the first delivery to read it, before any saves it: a delivery
+    // that reads the row another one just saved still judges against the state before that one (a new subscription's start).
+    await ctx.runMutation(cache.noteSubscriptionState, { subscriptionId: row.id, userId: entityId, state: stateOf(existing) })
     await ctx.runMutation(providerLib.updateSubscription, { subscription: row as unknown as Record<string, unknown> })
     // Right after the row is saved, so a retry finds its move noted.
-    const ended = await recordTransitions(ctx, entityId, row, existing)
+    const ended = await recordTransitions(ctx, entityId, row)
     await keepScheduledChange(ctx, entityId, row, subscription)
     if (row.trialStart && !existing?.trialStart) await recordTrial(ctx, entityId)
     await refreshEntitlements(ctx, entityId)

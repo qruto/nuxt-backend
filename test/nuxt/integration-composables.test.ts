@@ -12,6 +12,7 @@ import { useFeatures } from '../../src/runtime/vue/composables/use-features'
 import { useCredits } from '../../src/runtime/vue/composables/use-credits'
 import { useOrders } from '../../src/runtime/vue/composables/use-orders'
 import { useUsage } from '../../src/runtime/vue/composables/use-usage'
+import { useBillingAccess } from '../../src/runtime/vue/utils/billing-access'
 import { type EmailApi, useEmailStatus } from '../../src/runtime/vue/composables/use-email-status'
 import { type SandboxInboxApi, useSandboxInbox } from '../../src/runtime/vue/composables/use-sandbox-inbox'
 import { useGifts } from '../../src/runtime/vue/composables/use-gifts'
@@ -721,6 +722,30 @@ describe('useUsage', () => {
     await flushPromises()
     expect(polar.result.events.value).toHaveLength(2)
     expect(actionSpy).toHaveBeenCalledWith(usageRef, { meter: undefined, page: 1, limit: undefined })
+  })
+
+  it('loads where the access read failed, so the history reports why itself', async () => {
+    const actionSpy = vi.spyOn(client, 'action').mockRejectedValue(new ConvexError({ code: 'rate_limited' }))
+    failQuery(accessRef, new ConvexError({ code: 'rate_limited' }))
+    const api = { getUsageHistory: usageRef, getBillingAccess: accessRef } as unknown as BillingApi
+    const { result } = await mountWithConvex(client, () => useUsage({ api }), { provide: authedProvide })
+    await flushPromises()
+    expect(actionSpy).toHaveBeenCalledWith(usageRef, { meter: undefined, page: 1, limit: undefined })
+    expect(result.error.value).toMatchObject({ code: 'rate_limited' })
+  })
+
+  it('reads a usage history as kept while signed out, so <UsageHistory> shows its empty state, and as not kept until the server says', async () => {
+    const authenticated = ref(false)
+    const signedOut = await mountWithConvex(client, () => useBillingAccess(accessRef as never), { provide: () => provide(ConvexAuthStateKey, authState(authenticated)) })
+    await flushPromises()
+    expect(signedOut.result.usageHistory.value).toBe(true)
+
+    authenticated.value = true
+    await flushPromises()
+    expect(signedOut.result.usageHistory.value).toBe(false)
+    seed(store => store.setQuery(accessRef, {}, { canManage: true, usageHistory: true }))
+    await flushPromises()
+    expect(signedOut.result.usageHistory.value).toBe(true)
   })
 
   it('degrades to an empty list when the backend has no usage function', async () => {
