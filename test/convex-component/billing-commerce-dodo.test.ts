@@ -102,5 +102,5 @@ commerceSuite({
   },
   schedulesChanges: true,
   invoices: true,
-  refunds: true,
+  refunds: { payment_id: 'order_plan_1' },
 }, fixture)

@@ -813,7 +813,7 @@ vi.mock('../../src/runtime/vue/utils/live-query', async importOriginal => ({
 vi.mock('../../src/runtime/vue/composables/use-human-check', () => ({ useHumanCheck: () => ({ token: async () => null }) }))
 vi.mock('../../src/runtime/vue/utils/billing-access', () => ({
   useCanManage: () => computed(() => world.canManage.value),
-  useBillingAccess: () => ({ canManage: computed(() => world.canManage.value), saveOffers: computed(() => false), softOptIn: computed(() => false), pause: computed(() => true) }),
+  useBillingAccess: () => ({ canManage: computed(() => world.canManage.value), saveOffers: computed(() => false), softOptIn: computed(() => false), pause: computed(() => true), usageHistory: computed(() => true) }),
 }))
 vi.mock('../../src/runtime/vue/composables/billing-provider', async importOriginal => ({
   ...await importOriginal<Record<string, unknown>>(),

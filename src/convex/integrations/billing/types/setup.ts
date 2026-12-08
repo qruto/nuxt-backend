@@ -152,6 +152,12 @@ export interface BillingComponents {
         resumesAt: number | null
         modifiedAt: number
       }, null>
+      /** On Stripe, Dodo or Creem: note the state a delivery leaves a subscription in, answering the one noted before it (`null` for none), in one transaction. */
+      swapSubscriptionState: FunctionReference<'mutation', 'internal', {
+        subscriptionId: string
+        userId: string
+        state: { status: string, ending: boolean, ended: boolean }
+      }, { status: string, ending: boolean, ended: boolean } | null>
       /** The recorded plan changes and resume dates (epoch ms) of these subscriptions, with the provider time each was recorded at. */
       subscriptionChanges: FunctionReference<'query', 'internal', { subscriptionIds: string[] }, Array<{
         subscriptionId: string

@@ -706,6 +706,23 @@ describe('useUsage', () => {
     expect(result.events.value).toStrictEqual([])
   })
 
+  it('loads only once the server says it keeps a usage history: never on Stripe, Dodo or Creem', async () => {
+    const actionSpy = vi.spyOn(client, 'action').mockResolvedValue(page)
+    const api = { getUsageHistory: usageRef, getBillingAccess: accessRef } as unknown as BillingApi
+    seed(store => store.setQuery(accessRef, {}, { canManage: true, usageHistory: false }))
+    const adapter = await mountWithConvex(client, () => useUsage({ api }), { provide: authedProvide })
+    await flushPromises()
+    expect(adapter.result.events.value).toStrictEqual([])
+    expect(adapter.result.error.value).toBeNull()
+    expect(actionSpy).not.toHaveBeenCalled()
+
+    seed(store => store.setQuery(accessRef, {}, { canManage: true, usageHistory: true }))
+    const polar = await mountWithConvex(client, () => useUsage({ api }), { provide: authedProvide })
+    await flushPromises()
+    expect(polar.result.events.value).toHaveLength(2)
+    expect(actionSpy).toHaveBeenCalledWith(usageRef, { meter: undefined, page: 1, limit: undefined })
+  })
+
   it('degrades to an empty list when the backend has no usage function', async () => {
     const actionSpy = vi.spyOn(client, 'action').mockResolvedValue(page)
     const { result } = await mountWithConvex(client, () => useUsage({ api: {} as BillingApi }), { provide: authedProvide })

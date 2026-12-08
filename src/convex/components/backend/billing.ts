@@ -648,6 +648,34 @@ export const recordSubscriptionChange = mutation({
   },
 })
 
+const vSubscriptionState = v.object({ status: v.string(), ending: v.boolean(), ended: v.boolean() })
+
+/**
+ * Note the state a delivery leaves a subscription in on Stripe, Dodo or
+ * Creem (its status, whether it is set to end, whether it ended), and answer
+ * the one noted before it, `null` for none: in one transaction, so two
+ * deliveries of the same change at once (Dodo sends `subscription.updated`
+ * beside each of its events) find it changed once between them, and its
+ * start, cancellation, failed renewal and end are each recorded once.
+ */
+export const swapSubscriptionState = mutation({
+  args: { subscriptionId: v.string(), userId: v.string(), state: vSubscriptionState },
+  returns: v.union(v.null(), vSubscriptionState),
+  handler: async (ctx, { subscriptionId, userId, state }) => {
+    const existing = await ctx.db
+      .query('billingSubscriptionChanges')
+      .withIndex('subscriptionId', q => q.eq('subscriptionId', subscriptionId))
+      .first()
+    if (existing) {
+      await ctx.db.patch('billingSubscriptionChanges', existing._id, { state })
+      return existing.state ?? null
+    }
+    // No change recorded yet: none to show, and `modifiedAt` 0 lets any recorded one write over it.
+    await ctx.db.insert('billingSubscriptionChanges', { subscriptionId, userId, pendingChange: null, resumesAt: null, modifiedAt: 0, state })
+    return null
+  },
+})
+
 /**
  * The recorded plan changes and resume dates of these subscriptions, with
  * the provider time each was recorded at: one indexed read per id, so an

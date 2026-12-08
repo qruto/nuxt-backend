@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import type { BillingApi } from '../../composables/use-billing'
 import { useLabels, type BackendLabels, type LabelOverrides } from '../../composables/use-labels'
 import { useUsage } from '../../composables/use-usage'
+import { useBillingAccess } from '../../utils/billing-access'
+import { useBackendNamespace } from '../../utils/namespace'
 import { usePageTurns } from '../../utils/page-turns'
 import { VNodes } from '../../utils/vnodes'
 import PagedList from '../shell/PagedList.vue'
@@ -15,7 +18,8 @@ import { provideUsageLabels, type UsageHistorySlotContext, type UsageHistorySlot
  * `data-usage` attributes for styling, each event a `UsageHistoryEvent`
  * part, a slot for every region (each receives {@link UsageHistorySlotContext}),
  * and its copy from the `usage` labels. Renders its empty state — never an
- * error — when billing is unconfigured or the visitor is signed out.
+ * error — when billing is unconfigured or the visitor is signed out, and
+ * nothing on Stripe, Dodo or Creem, whose billing keeps no usage history.
  *
  * @example
  * ```vue
@@ -37,6 +41,8 @@ defineEmits({})
 const slots = defineSlots<UsageHistorySlots>()
 
 const usage = useUsage({ meter: () => props.meter, limit: () => props.limit })
+// Billing on Stripe, Dodo or Creem keeps no usage history: the panel shows nothing there.
+const { usageHistory } = useBillingAccess(useBackendNamespace<BillingApi>('billing', 'UsageHistory').getBillingAccess)
 const labels = useLabels('usage', () => props.labels)
 const { t, errorMessage } = labels
 provideUsageLabels(labels)
@@ -57,6 +63,7 @@ const heading = computed(() => props.title ?? t('title'))
 
 <template>
   <div
+    v-if="usageHistory"
     data-backend
     data-usage="root"
     :aria-busy="busy ? 'true' : undefined"

@@ -3942,6 +3942,17 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         }>,
         Name
       >;
+      swapSubscriptionState: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          state: { ended: boolean; ending: boolean; status: string };
+          subscriptionId: string;
+          userId: string;
+        },
+        null | { ended: boolean; ending: boolean; status: string },
+        Name
+      >;
       upsert: FunctionReference<
         "mutation",
         "internal",
