@@ -1,6 +1,6 @@
 ---
-title: What's new in 0.7
-description: "0.7.0 sells through Stripe Managed Payments, Dodo Payments or Creem beside Polar, with the billing flows checked on Stripe's and Dodo's own sandboxes: plan changes at the end of the period, credits that follow the subscription, trial and win-back emails, refunds that fail after they succeeded, and doctor checks for each adapter. It needs Convex 1.49."
+title: What's new in 0.6
+description: "0.6.0 sells through Stripe Managed Payments, Dodo Payments and Creem besides Polar, adds an authenticator app after the sign-in code, a sign-in-only Convex auth mode and live presence, and lets an app set the waitlist's friend credit, keep its rank private and plan the next wave. The module now requires Nuxt 4.7.0."
 kind: landing
 related:
   - /docs/start/feature-map
@@ -11,29 +11,26 @@ navigation:
   icon: i-lucide-newspaper
 ---
 
-`0.7.0` sells through a merchant of record beside Polar: [Stripe Managed Payments, Dodo Payments or Creem](/docs/services/merchants). Set `BILLING_PROVIDER`, give `setupBilling` the provider's product ids, and the same catalog, `useBilling`, credits, quotas, checkout, portal and plan changes run on it. `0.6` shipped the adapters as a preview. For `0.7` the billing flows ran on Stripe's and Dodo's own sandboxes, and what those runs turned up is fixed. The adapters stay experimental: Creem has not run against a Creem test store yet, and Dodo's renewals and the trials have not run live. The [Feature map](/docs/start/feature-map) lists every feature with its status, and the [Changelog](/docs/ship/releases/changelog) every change. What the release brings:
+`0.6.0` widens where an app can sell and how people sign in, and hands the waitlist's rules to the app. The [Feature map](/docs/start/feature-map) lists every feature with its status, and the [Changelog](/docs/ship/releases/changelog) every change. What the release brings, capability by capability:
 
-- **[Stripe, Dodo and Creem beside Polar](/docs/services/merchants).** One setting moves checkout, the portal, plan changes, credits, packs, refunds and invoices to the merchant you choose. [What stays on Polar](/docs/services/merchants#what-stays-on-polar) lists the rest, each with what the app does instead.
-- **[Plan changes](/docs/services/merchants#plan-changes-refunds-and-the-return-page).** On Stripe and Dodo a change can wait for the end of the period, through the provider's own schedule, and be taken back, and `useBilling().pendingChange` reads it back from the provider. A change made at once applies only once its invoice is paid.
-- **[Credits](/docs/services/merchants#how-credits-work-here).** A switch from monthly to yearly grants the yearly credits. A plan's credits end with its subscription and lapse while a payment is past due, as on Polar; packs stay.
-- **Subscriptions and trials.** A subscription's start, cancellation, failed renewal and end are recorded as on Polar, so the trial-ending and win-back emails, the in-app notices and the funnel's trial step work on every provider. Dodo trials count, so one trial per owner holds there too. The EU withdrawal button cancels through the adapter, and the settings page hides Pause where the provider cannot pause until a date.
-- **Refunds and gifts.** A refund that fails after it succeeded opens its order again and gives back the credits it took. A refund the provider declines is refused as `refund_refused`. A gift of a pack keeps the credits it was bought with.
-- **[The tools](/docs/reference/cli/diagnostics).** `doctor` warns when a Polar product's price or credits drift from the catalog, and checks each adapter's product ids, key, promotions and usage billing. The legal pages name the merchant the app sells through.
-- **Convex 1.49.** The package needs `convex` 1.49 or later, and its workflow and workpool components move to 0.5. A deployment that runs `0.7` cannot go back to `0.6`.
+- **[Billing](/docs/services/merchants).** `setupBilling` runs on Stripe Managed Payments, Dodo Payments and Creem as well as Polar, with the same checkout, portal, plans and webhooks. A refund that arrives before its order is held until the order does, and a yearly plan's months follow their own order.
+- **[Auth](/docs/build/auth/accounts/security).** An account can add an authenticator app, asked for after the sign-in code, with backup codes and a trusted device. [Convex auth](/docs/build/auth/convex-auth) is an opt-in mode for an app that only needs sign-in.
+- **[Data](/docs/build/data/read-write/presence).** Presence shows who else is on a page, and clears when they leave or lose access.
+- **[Growth](/docs/build/growth/launch/waitlist).** `setupAccess({ waitlist })` sets how far each friend moves a person up the line, with no limit if the app wants, and a head start for the friend. `place: { rank: false }` keeps the place and the size of the list to the administrators. They plan the next wave in the admin console, and each person reads only whether they are in it and how many friends short they are. A sharer can get one "a friend joined" email a day, and one mailbox earns one credit.
 
 Development runs on the providers' own test modes, with nothing simulated: Polar's sandbox, Resend's test addresses and the Convex AI Gateway ([Develop on real sandboxes](/docs/develop/sandboxes)). A feature the Feature map marks **Planned** arrives in the next minor release, and its page already describes it as it will ship.
 
-## Upgrading from 0.6
+## Upgrading from 0.5
 
-Install the release with `convex` 1.49 or later (`npm install nuxt-backend@latest convex@latest`), then run `npx nuxt-backend upgrade` as for every release. Try it on a dev or preview deployment first: once a deployment runs it, the workpool has moved its queue to a new format and going back to `0.6` is not supported. An app that calls `workflow.list`, `listByName` or `listSteps` drops any cursor it kept, as they now page with Convex's own pagination. An app on Polar sees one new `doctor` warning, `billing-catalog-drift`. On Stripe, Dodo and Creem, a past-due subscription now loses its plan's credits until it is paid, and a plan change made at once waits for its invoice. The [Upgrade page](/docs/ship/releases/upgrade) has each step, and the [Changelog](/docs/ship/releases/changelog) each change.
+Run `npx nuxt-backend upgrade` as for every release. One requirement changes around it: the module needs Nuxt `4.7.0` or later, as Nuxt 4.6 no longer builds with Vite 8.4. The waitlist keeps its 0.5 behaviour unless `setupAccess({ waitlist })` says otherwise. The [Upgrade page](/docs/ship/releases/upgrade) lists each change with the edit it asks for.
 
 ## What waits for a later release
 
-`0.7.0` still serves client apps. The features a service platform needs (API keys, outgoing webhooks, an MCP endpoint for your users' agents, and deeper workspaces with custom roles) arrive together in a later release. The [Roadmap](/docs/start/roadmap) says why each one waits.
+`0.6.0` still serves client apps. The features a service platform needs (API keys, outgoing webhooks, an MCP endpoint for your users' agents, and deeper workspaces with custom roles) arrive together in a later release. The [Roadmap](/docs/start/roadmap) says why each one waits.
 
 ## Experimental
 
-A few parts may still change shape in a minor release of the `0.x` line, without the deprecation cycle: selling through Stripe, Dodo and Creem, metered AI (`nuxt-backend/ai`), the monitoring helpers for your own actions, the test helpers and the backend mock, plan quotas, the gift form and the dev inbox. Creem has not run against a Creem test store yet. Their pages carry the Experimental chip, and [the experimental tier](/docs/ship/releases/stability#the-experimental-tier) lists each name.
+A few parts may still change shape in a minor release of the `0.x` line, without the deprecation cycle: metered AI (`nuxt-backend/ai`), the monitoring helpers for your own actions, the test helpers and the backend mock, plan quotas, the gift form and the dev inbox. Their pages carry the Experimental chip, and [the experimental tier](/docs/ship/releases/stability#the-experimental-tier) lists each name.
 
 ## In this section
 
