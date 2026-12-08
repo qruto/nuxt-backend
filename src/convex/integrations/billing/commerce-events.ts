@@ -94,7 +94,9 @@ function periodOf(subscription: NeutralSubscription, prior: Partial<Subscription
 /** The state a delivered subscription sets on its row, keeping each time from `prior` where it was set before: an ended one stays ended. */
 function stateFields(subscription: NeutralSubscription, prior: Partial<SubscriptionRow>, now: string): StateFields {
   const period = periodOf(subscription, prior, now)
-  const trial = { trialStart: prior.trialStart ?? null, trialEnd: prior.trialEnd ?? null }
+  // A trial ended early (Creem's end-trial, a charge before its end) ends where the paid period starts.
+  const trialEnd = prior.trialEnd && period.currentPeriodStart && subscription.status !== 'trialing' && Date.parse(period.currentPeriodStart) < Date.parse(prior.trialEnd) ? period.currentPeriodStart : prior.trialEnd ?? null
+  const trial = { trialStart: prior.trialStart ?? null, trialEnd }
   if (subscription.status === 'ended' || prior.endedAt != null) {
     return { status: 'canceled', ...period, cancelAtPeriodEnd: false, endedAt: prior.endedAt ?? now, canceledAt: prior.canceledAt ?? now, endsAt: prior.endsAt ?? now, ...trial }
   }
@@ -154,22 +156,33 @@ function reversed(order: { status: string }): boolean {
 /** The provider component's subscription read, which the structural refs leave out. */
 type GetSubscription = FunctionReference<'query', 'internal', { id: string }, SubscriptionRow | null>
 
+/** What a subscription's transitions are judged by: its status, whether it is set to end (or ended), and whether it ended. */
+interface SubscriptionState {
+  status: string
+  ending: boolean
+  ended: boolean
+}
+
+/** A row's {@link SubscriptionState}, `null` for none. */
+function stateOf(row: SubscriptionRow | null): SubscriptionState | null {
+  return row && { status: row.status, ending: Boolean(row.cancelAtPeriodEnd || row.endedAt), ended: row.endedAt != null }
+}
+
 /**
  * The events Polar would have sent for a delivery that moved a subscription
- * from `existing` to `row`: its start, its cancellation (set to end, or
+ * from `before` to `after`: its start, its cancellation (set to end, or
  * ended at once), its failed renewal and its end, each once as it happens,
  * and `subscription.updated` with every delivery. The activity trail records
  * them as it records Polar's, so the lifecycle emails that start from them
  * (`trialEnding`, `winBack`), the notices and the funnel's trial step run on
  * an adapter provider too.
  */
-function subscriptionEvents(existing: SubscriptionRow | null, row: SubscriptionRow): string[] {
-  const ending = (subscription: SubscriptionRow | null) => Boolean(subscription?.cancelAtPeriodEnd || subscription?.endedAt)
+function subscriptionEvents(before: SubscriptionState | null, after: SubscriptionState): string[] {
   return [
-    ...(existing ? [] : ['subscription.created']),
-    ...(ending(row) && !ending(existing) ? ['subscription.canceled'] : []),
-    ...(row.status === 'past_due' && existing?.status !== 'past_due' ? ['subscription.past_due'] : []),
-    ...(row.endedAt && !existing?.endedAt ? ['subscription.revoked'] : []),
+    ...(before ? [] : ['subscription.created']),
+    ...(after.ending && !before?.ending ? ['subscription.canceled'] : []),
+    ...(after.status === 'past_due' && before?.status !== 'past_due' ? ['subscription.past_due'] : []),
+    ...(after.ended && !before?.ended ? ['subscription.revoked'] : []),
     'subscription.updated',
   ]
 }
@@ -274,6 +287,24 @@ export function createCommerceEvents(
     await ctx.runMutation(cache.recordSubscriptionChange, { subscriptionId: row.id, userId: entityId, pendingChange: kept ? { productId: pending.productId, appliesAt: pending.appliesAt } : null, resumesAt: change?.resumesAt ?? null, modifiedAt: at })
   }
 
+  /**
+   * Record a saved subscription's start, cancellation, failed renewal and
+   * end on the activity trail, each once, and say whether it ended with
+   * this delivery. Judged against the state it moves from, swapped for this
+   * one in one transaction: two deliveries of the same change at once (Dodo
+   * sends `subscription.updated` beside each of its events) move it once
+   * between them. Recording never throws.
+   */
+  const recordTransitions = async (ctx: RunWriteCtx, entityId: string, row: SubscriptionRow): Promise<boolean> => {
+    const state = stateOf(row)!
+    const before = await ctx.runMutation(cache.swapSubscriptionState, { subscriptionId: row.id, userId: entityId, state })
+    for (const type of subscriptionEvents(before, state)) {
+      const activity = webhookActivity({ type, data: row })
+      if (activity) await recordEvent(ctx, entityId, { ...activity, actor: null })
+    }
+    return state.ended && !before?.ended
+  }
+
   const onSubscription = async (ctx: RunWriteCtx, subscription: NeutralSubscription): Promise<void> => {
     const entityId = await entityOf(ctx, { ...subscription, subscriptionId: subscription.id })
     if (!entityId) {
@@ -293,19 +324,18 @@ export function createCommerceEvents(
     if ((row.status === 'past_due' && existing?.status !== 'past_due') || (row.endedAt && !existing?.endedAt)) {
       await ctx.runMutation(refs.lapseSubscriptionGrants, { userId: entityId, subscriptionId: row.id })
     }
+    // The state its transitions are judged from, noted by the first delivery to read it, before any saves it: a delivery
+    // that reads the row another one just saved still judges against the state before that one (a new subscription's start).
+    await ctx.runMutation(cache.noteSubscriptionState, { subscriptionId: row.id, userId: entityId, state: stateOf(existing) })
     await ctx.runMutation(providerLib.updateSubscription, { subscription: row as unknown as Record<string, unknown> })
-    // Its start, cancellation, failed renewal and end on the activity trail, judged against the row before this delivery:
-    // at once after the row is saved, since a retry reads the saved row and finds no change left. Recording never throws.
-    for (const type of subscriptionEvents(existing, row)) {
-      const activity = webhookActivity({ type, data: row })
-      if (activity) await recordEvent(ctx, entityId, { ...activity, actor: null })
-    }
+    // Right after the row is saved, so a retry finds its move noted.
+    const ended = await recordTransitions(ctx, entityId, row)
     await keepScheduledChange(ctx, entityId, row, subscription)
     if (row.trialStart && !existing?.trialStart) await recordTrial(ctx, entityId)
     await refreshEntitlements(ctx, entityId)
     // The month's grant goes by its key, so this and the order's start grant it once.
     if (!row.endedAt && LIVE_STATUSES.has(row.status) && monthlyCycleOf(productOf(row.productId))) await (ctx as QueueCtx).scheduler.runAfter(0, cycleReference, { entityId })
-    if (row.endedAt && !existing?.endedAt) {
+    if (ended) {
       // Back on the free plan, which starts its credit cycle again.
       await freePlan.restartAfterRevoke(ctx as QueueCtx, entityId, { id: row.id, customerDeleted: false })
     }
@@ -496,7 +526,11 @@ export function createCommerceEvents(
   /** What the package does with a verified event, then the app's own `commerce.onEvent`. */
   const onEvent = async (ctx: RunWriteCtx, event: NeutralBillingEvent, delivery: { id: string }): Promise<void> => {
     if (event.type === 'subscription.updated') await onSubscription(ctx, event.subscription)
-    else if (event.type === 'order.paid') await onOrderPaid(ctx, event.order)
+    else if (event.type === 'order.paid') {
+      // The subscription a charge carries whole (Creem's `subscription.paid`) is synced first: its plan, and the period the order's credits run for.
+      if (event.subscription) await onSubscription(ctx, event.subscription)
+      await onOrderPaid(ctx, event.order)
+    }
     else if (event.type === 'order.refunded') await onRefund(ctx, event)
     else if (event.type === 'order.disputed') await onDispute(ctx, event.orderId)
     if (commerce.config.onEvent) await commerce.config.onEvent(ctx, event, delivery)

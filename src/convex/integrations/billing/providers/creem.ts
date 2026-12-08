@@ -13,9 +13,9 @@ import {
 } from './types.js'
 
 // Creem: a merchant of record that sells in its own name, handles sales tax
-// and VAT, and emails receipts. Its API has no refund or invoice endpoint:
-// refunds are made in its dashboard, and the `refund.created` webhook still
-// tells the app. Its webhooks carry an HMAC of the body alone, with no
+// and VAT, and emails receipts. Its API refunds a transaction in full and
+// has no invoice endpoint; the `refund.created` webhook tells the app of
+// every refund, the dashboard's too. Its webhooks carry an HMAC of the body alone, with no
 // timestamp, so a replay is caught by the delivery log's dedupe on the
 // event id, never by the signature.
 // https://docs.creem.io/api-reference/introduction
@@ -93,6 +93,23 @@ export function creemRenewalOrder(subscription: any): NeutralOrder {
   }
 }
 
+/**
+ * Creem's answer to a refund the app asked for: its status, which is all
+ * Creem documents of it (`refund.created` brings the rest once it
+ * succeeds). One cancelled refunded nothing, as a failed one did.
+ */
+function creemRefundAnswer(answer: any, orderId: string): NeutralRefund {
+  const status = str(answer?.status)
+  return {
+    id: str(answer?.id) ?? orderId,
+    orderId,
+    subscriptionId: null,
+    amount: num(answer?.refund_amount),
+    currency: str(answer?.refund_currency)?.toLowerCase() ?? null,
+    status: status === 'succeeded' ? 'succeeded' : status === 'failed' || status === 'canceled' ? 'failed' : 'pending',
+  }
+}
+
 function creemRefund(refund: any): NeutralRefund {
   return {
     id: String(refund.id),
@@ -115,8 +132,11 @@ export function readCreemEvent(event: any): NeutralBillingEvent {
       return object.subscription
         ? { type: 'ignored', providerType }
         : { type: 'order.paid', order: creemCheckoutOrder(object), providerType }
+    // Creem's event for granting access, its first charge's included, with
+    // the whole subscription: synced from here too, since its
+    // `subscription.active` is for syncing only and may not come.
     case 'subscription.paid':
-      return { type: 'order.paid', order: creemRenewalOrder(object), providerType }
+      return { type: 'order.paid', order: creemRenewalOrder(object), subscription: creemSubscription(object), providerType }
     case 'refund.created':
       return { type: 'order.refunded', refund: creemRefund(object), providerType }
     case 'dispute.created':
@@ -154,6 +174,21 @@ async function verifyCreemRedirect(search: string | URLSearchParams, apiKey: str
   return constantTimeEqual(signature.toLowerCase(), await sha256Hex(pairs.join('|')))
 }
 
+/**
+ * Whether Creem takes `url` as a checkout's success URL: it refuses an IP
+ * host, and a port on any host but `localhost` (checked 2026-12-08), so a
+ * dev server at `https://app.localhost:8443` can't be returned to.
+ */
+function creemTakesReturn(url: string): boolean {
+  try {
+    const { hostname, port } = new URL(url)
+    return !/^[\d.]+$|^\[/.test(hostname) && (port === '' || hostname === 'localhost')
+  }
+  catch {
+    return false
+  }
+}
+
 /** The Creem adapter. */
 export function createCreemProvider({ apiKey, environment, fetch: fetchImpl }: ProviderOptions): CommerceProvider {
   const call = providerClient('creem', CREEM_BASE_URLS[environment], { 'x-api-key': apiKey }, fetchImpl)
@@ -175,7 +210,8 @@ export function createCreemProvider({ apiKey, environment, fetch: fetchImpl }: P
           units: request.quantity,
           discount_code: request.discountCode,
           customer: providerCustomerId ? { id: providerCustomerId } : email ? { email } : undefined,
-          success_url: request.successUrl,
+          // A success URL Creem refuses (a dev server's port) is left out: the buyer ends on Creem's own page, and the webhook brings the purchase.
+          success_url: creemTakesReturn(request.successUrl) ? request.successUrl : undefined,
           metadata: { ...request.metadata, [ENTITY_METADATA_KEY]: entityId },
         },
       })
@@ -212,8 +248,10 @@ export function createCreemProvider({ apiKey, environment, fetch: fetchImpl }: P
     resumeSubscription: async (id) => {
       await call('resume', { method: 'POST', path: `${subscriptionPath(id)}/resume` })
     },
-    refundOrder: async () => {
-      throw new ProviderUnsupportedError('creem', 'refund an order', 'refund it in the Creem dashboard; the refund.created webhook updates the app.')
+    // Creem refunds what is left of a transaction, never a part of it.
+    refundOrder: async ({ orderId, amount }) => {
+      if (amount !== undefined) throw new ProviderUnsupportedError('creem', 'refund part of an order', 'it refunds the whole order: refund part of it in the Creem dashboard.')
+      return creemRefundAnswer(await call('refund', { method: 'POST', path: 'refunds', body: { transaction_id: orderId } }), orderId)
     },
     invoice: async () => {
       throw new ProviderUnsupportedError('creem', 'read an invoice', 'Creem emails each receipt to the customer, and the portal lists them.')

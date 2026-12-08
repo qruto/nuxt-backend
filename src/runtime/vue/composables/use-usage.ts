@@ -1,6 +1,7 @@
 import { computed, inject, toValue, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
 import { useAction, ConvexAuthStateKey } from 'nuxt-convex-module/client'
 import type { BackendError } from '../utils/backend-error'
+import { useBillingAccess } from '../utils/billing-access'
 import { useBackendNamespace } from '../utils/namespace'
 import { useReaderKey } from '../utils/reader'
 import { type BillingApi, createProviderPager, type UsageEvent } from './use-billing'
@@ -54,8 +55,9 @@ export interface UseUsageReturn {
  * usage ledger by design (`useCredits()` reads the balance cache; this reads
  * the history), so what renders here is exactly what the provider metered.
  *
- * Degrades all the way down: signed-out visitors and backends without
- * `getUsageHistory` get an empty list rather than an error, and a failed load
+ * Degrades all the way down: signed-out visitors, backends without
+ * `getUsageHistory`, and billing on Stripe, Dodo or Creem (which keep no
+ * usage history) get an empty list rather than an error, and a failed load
  * lands in `error` instead of rejecting. Loads happen in the browser only;
  * changing `meter` or `limit` reloads from the first page.
  *
@@ -80,6 +82,8 @@ export function useUsage(options: UseUsageOptions = {}): UseUsageReturn {
   const signedOut = computed(() => auth != null && !auth.isAuthenticated.value)
 
   const runUsage = billing.getUsageHistory ? useAction(billing.getUsageHistory) : null
+  // Polar's events API keeps the history; Stripe, Dodo and Creem keep none, and the server refuses it there.
+  const { usageHistory } = useBillingAccess(billing.getBillingAccess)
   const reader = useReaderKey()
 
   const pager = createProviderPager<UsageEvent>(
@@ -87,7 +91,7 @@ export function useUsage(options: UseUsageOptions = {}): UseUsageReturn {
     {
       limit: options.limit,
       immediate: options.immediate,
-      enabled: () => !signedOut.value,
+      enabled: () => !signedOut.value && usageHistory.value,
       watchSources: () => toValue(options.meter),
       // The server meters the active workspace: another one is another history.
       reader: () => reader.value,

@@ -6,8 +6,8 @@ import { commerceSuite, json, stubApi, type FakeEvent } from './commerce-suite'
 
 // Billing on Creem end to end: the shared adapter flows (commerce-suite.ts)
 // against a fake of Creem's API, its webhooks signed with the
-// `creem-signature` HMAC of the body. Creem has no refund or invoice API,
-// so those two refuse.
+// `creem-signature` HMAC of the body. Creem refunds a whole transaction
+// through its API, and has no invoice API.
 
 const fixture = vi.hoisted(() => ({
   billing: undefined as Billing | undefined,
@@ -46,6 +46,7 @@ commerceSuite({
   fake: () => stubApi('test-api.creem.io', '/v1/', (call, state) => {
     if (call.path === 'checkouts') return json({ id: 'ch_1', checkout_url: 'https://creem.io/test/checkout/ch_1' })
     if (call.path === 'customers/billing') return json({ customer_portal_link: 'https://creem.io/test/portal/cust_1' })
+    if (call.path === 'refunds') return json({ status: 'pending' })
     if (call.path === 'subscriptions') return state.subscriptions[call.query.get('subscription_id') ?? ''] ? json(state.subscriptions[call.query.get('subscription_id')!]) : undefined
     const [, id, action] = /^subscriptions\/([^/]+)\/(.+)$/.exec(call.path) ?? []
     const held = id ? state.subscriptions[id] : undefined
@@ -94,5 +95,5 @@ commerceSuite({
   },
   schedulesChanges: false,
   invoices: false,
-  refunds: false,
+  refunds: { transaction_id: 'order_plan_1' },
 }, fixture)

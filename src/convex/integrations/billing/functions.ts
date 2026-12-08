@@ -213,11 +213,13 @@ export function createBillingFunctions(
       // `saveOffers`: the cancel flow has an offer for some reason, so the billing section opens `<CancelFlow>`.
       // `softOptIn`: a paid checkout joins topics with `softOptIn`, so a checkout shows the notice and its box. Polar's sale delivery joins them; an adapter provider's does not.
       // `pause`: the provider pauses a plan until a date, so the billing section offers its pause. Polar does; Stripe pauses nothing, Dodo and Creem only until resumed.
+      // `usageHistory`: `getUsageHistory` answers, so `<UsageHistory>` shows. Polar's events API keeps it; on Stripe, Dodo and Creem it refuses.
       return {
         canManage: (await allowedEntity(ctx, BILLING_ACCESS.portal)) !== null,
         saveOffers: Object.values(config.lifecycle?.saveOffers ?? {}).some(Boolean),
         softOptIn: !commerce && Object.values(config.email.preferences?.topics ?? {}).some(topic => topic.softOptIn === true),
         pause: !commerce,
+        usageHistory: !commerce,
       }
     },
   })

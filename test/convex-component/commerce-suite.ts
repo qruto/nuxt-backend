@@ -77,9 +77,10 @@ export interface ProviderFixture {
   lifecycle: { cancel: (call: FakeCall) => boolean, uncancel: (call: FakeCall) => boolean, cancelNow: (call: FakeCall) => boolean, pause: (call: FakeCall) => boolean }
   /** Whether a plan change for the next period waits there (else the provider makes it at once). */
   schedulesChanges: boolean
-  /** Whether the provider answers an invoice and an admin's refund through its API. */
+  /** Whether the provider answers an invoice through its API. */
   invoices: boolean
-  refunds: boolean
+  /** What an admin's refund of `order_plan_1` asks the provider's API for, `false` where it has none. */
+  refunds: false | Record<string, unknown>
 }
 
 const fn = <Kind extends 'query' | 'mutation' | 'action'>(path: string) => makeFunctionReference<Kind>(path) as FunctionReference<Kind, 'public'>
@@ -476,7 +477,39 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       expect(await count('billing.subscription_updated')).toBeGreaterThan(1)
     })
 
+    test('records a failed renewal once, though two deliveries of it arrive at once', async () => {
+      const { ada, subscription } = await subscribedAda()
+      const pastDue = { ...subscription, status: 'past_due' }
+      // Dodo sends subscription.updated beside its subscription.on_hold, a few milliseconds apart.
+      const answers = await Promise.all([deliver(events.updated(pastDue)), deliver(events.updated(pastDue))])
+      expect(answers.map(answer => answer.status)).toEqual([200, 200])
+      const pastDues = (await t.query(components.backend.audit.list, { view: { kind: 'workspace', workspaceId: ada.workspaceId!, viewerId: ada.userId }, paginationOpts: { numItems: 100, cursor: null } }))
+        .page.filter(entry => entry.type === 'billing.subscription_past_due')
+      expect(pastDues).toHaveLength(1)
+    })
+
     if (fixture.name === 'dodo') {
+      test('grants nothing for the payment of 0 a card saved in Dodo\'s portal makes, which pays for no period', async () => {
+        const { ada, subscription } = await subscribedAda()
+        await spend(ada, 10)
+        expect(await credits(ada)).toBe(390)
+        const charge = events.charge(subscription, 'pay_card_saved')
+        expect((await deliver({ ...charge, object: { ...charge.object, total_amount: 0, tax: null, is_update_payment_method: true, charge_type: null } })).status).toBe(200)
+        expect(await credits(ada)).toBe(390)
+        const orders = await ada.action(fn<'action'>('billing:getOrders'), {}) as { items: Array<{ id: string }> }
+        expect(orders.items.map(order => order.id)).toEqual(['order_plan_1'])
+      })
+
+      test('reads a paid subscription as no trial, though its next billing date was moved back into the trial\'s window', async () => {
+        const ada = await freeAda()
+        const minute = 60_000
+        const createdAt = Date.now() - 10 * minute
+        // Charged five minutes in (its trial ended early), then its next billing date set a minute from now through the API.
+        const subscription = events.subscription(ada.workspaceId!, { created_at: new Date(createdAt).toISOString(), previous_billing_date: new Date(createdAt + 5 * minute).toISOString(), next_billing_date: new Date(Date.now() + minute).toISOString(), trial_period_days: 1 })
+        expect((await deliver(events.created(subscription))).status).toBe(200)
+        expect(await current(ada)).toMatchObject({ status: 'active' })
+      })
+
       test('reads Dodo\'s trial from its first period, so a late first delivery starts the trial in full', async () => {
         const ada = await freeAda()
         const day = 86_400_000
@@ -490,9 +523,52 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       })
     }
 
-    test('tells the billing section it pauses no plan until a date, and keeps the soft opt-in\'s box off its checkouts', async () => {
+    if (fixture.name === 'creem') {
+      test('shows the plan from its first charge alone, as Creem\'s subscription.active is for syncing and may never come', async () => {
+        const ada = await freeAda()
+        const subscription = events.subscription(ada.workspaceId!)
+        api.subscriptions[String(subscription.id)] = subscription
+        expect((await deliver(events.charge(subscription, 'order_plan_1'))).status).toBe(200)
+        expect(await current(ada)).toMatchObject({ productId: fixture.ids.pro, status: 'active', cancelAtPeriodEnd: false })
+        expect((await features(ada))?.plans).toEqual([fixture.ids.pro])
+        expect(await credits(ada)).toBe(400)
+        // Its subscription.active, should it come after, is no second start.
+        expect((await deliver(events.created(subscription))).status).toBe(200)
+        const started = (await t.query(components.backend.audit.list, { view: { kind: 'workspace', workspaceId: ada.workspaceId!, viewerId: ada.userId }, paginationOpts: { numItems: 100, cursor: null } }))
+          .page.filter(entry => entry.type === 'billing.subscription_created')
+        expect(started).toHaveLength(1)
+      })
+
+      test('ends a trial ended early where its paid period starts, as Creem keeps the trial\'s end date after its end-trial', async () => {
+        const ada = await freeAda()
+        const hour = 3_600_000
+        const trialing = events.subscription(ada.workspaceId!, { status: 'trialing', current_period_start_date: new Date(Date.now() - hour).toISOString(), current_period_end_date: new Date(Date.now() + 23 * hour).toISOString() })
+        expect((await deliver(events.updated(trialing))).status).toBe(200)
+        expect(await current(ada)).toMatchObject({ status: 'trialing' })
+        // Its end-trial charges at once and starts the first paid period.
+        const paidFrom = new Date(Date.now() - 60_000).toISOString()
+        const paid = { ...trialing, status: 'active', current_period_start_date: paidFrom, current_period_end_date: new Date(Date.now() + 720 * hour).toISOString() }
+        expect((await deliver(events.charge(paid, 'order_plan_1'))).status).toBe(200)
+        expect(await current(ada)).toMatchObject({ status: 'active', trialEnd: paidFrom })
+      })
+
+      test('refuses an admin\'s refund of part of an order, which Creem makes in its dashboard alone', async () => {
+        await subscribedAda()
+        const admin = await asUser(t, { email: 'admin@example.com', role: 'admin' })
+        expect(await refusal(admin.action(fn<'action'>('billing:refundOrder'), { orderId: 'order_plan_1', amount: 100, reason: 'customer_request' }))).toMatchObject({ code: 'unavailable', data: { reason: 'provider_unsupported' } })
+        expect(api.calls.some(call => call.path === 'refunds')).toBe(false)
+      })
+    }
+
+    test('tells the billing section it pauses no plan until a date, keeps the soft opt-in\'s box off its checkouts and shows no usage history', async () => {
       const ada = await freeAda()
-      expect(await ada.query(fn<'query'>('billing:getBillingAccess'), {})).toMatchObject({ canManage: true, pause: false, softOptIn: false })
+      expect(await ada.query(fn<'query'>('billing:getBillingAccess'), {})).toMatchObject({ canManage: true, pause: false, softOptIn: false, usageHistory: false })
+    })
+
+    test(fixture.invoices ? 'lists each order with its invoice' : 'lists each order without an invoice, which the provider\'s API does not serve', async () => {
+      const { ada } = await subscribedAda()
+      const orders = await ada.action(fn<'action'>('billing:getOrders'), {}) as { items: Array<{ id: string, isInvoiceGenerated: boolean }> }
+      expect(orders.items).toMatchObject([{ id: 'order_plan_1', isInvoiceGenerated: fixture.invoices }])
     })
 
     test('withdraws from a purchase inside its 14 days by the provider\'s immediate cancellation', async () => {
@@ -603,7 +679,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       const refund = refusal(admin.action(fn<'action'>('billing:refundOrder'), { orderId: 'order_plan_1', reason: 'customer_request' }))
       if (fixture.refunds) {
         expect(await refund).toBeNull()
-        expect(api.calls.find(call => call.path === 'refunds')?.body).toMatchObject({ payment_id: 'order_plan_1' })
+        expect(api.calls.find(call => call.path === 'refunds')?.body).toMatchObject(fixture.refunds)
       }
       else {
         expect(await refund).toMatchObject({ code: 'unavailable', data: { reason: 'provider_unsupported' } })

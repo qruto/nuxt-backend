@@ -1,5 +1,6 @@
 import { backendError, getBackendError } from '../../errors.js'
 import { commerceCall, polarOnly } from './commerce.js'
+import { PROVIDER_CAPABILITIES } from './providers/capabilities.js'
 import { ADMIN_WRITE, BILLING_ACCESS, type BillingContext, resolveLimit } from './context.js'
 import type { BillingOrder } from './types/options.js'
 import type { Billing } from './types/surface.js'
@@ -11,7 +12,7 @@ import type { Billing } from './types/surface.js'
 // keeps the tax; usage history is Polar's (its events API) for now.
 
 /** A ledger order as `getOrders` lists one, in the shape `<BillingHistory>` reads. */
-function orderOf(order: { orderId: string, createdAt: number, status: string, amount: number, currency: string, productId?: string, subscriptionId?: string, taxAmount?: number, refundedAmount: number }): BillingOrder {
+function orderOf(order: { orderId: string, createdAt: number, status: string, amount: number, currency: string, productId?: string, subscriptionId?: string, taxAmount?: number, refundedAmount: number }, invoices: boolean): BillingOrder {
   return {
     id: order.orderId,
     createdAt: new Date(order.createdAt).toISOString(),
@@ -19,9 +20,9 @@ function orderOf(order: { orderId: string, createdAt: number, status: string, am
     totalAmount: order.amount,
     currency: order.currency,
     paid: true,
-    // The provider numbers its invoices; the ledger keeps none.
+    // The provider numbers its invoices; the ledger keeps none. Creem's API has none to link: it emails each receipt.
     invoiceNumber: null,
-    isInvoiceGenerated: true,
+    isInvoiceGenerated: invoices,
     refundedAmount: order.refundedAmount,
     ...(order.taxAmount === undefined ? {} : { taxAmount: order.taxAmount }),
     productId: order.productId ?? null,
@@ -39,7 +40,7 @@ export function createCommerceHistory({ commerce, accessToken, requireEntity, re
     await throttle(ctx, userId, 'order reads')
     // The ledger pages by its own cursor, opaque at the boundary like the provider's page number.
     const read = await ctx.runQuery(mode.refs.listOrders, { entityId: userId, paginationOpts: { cursor: options.cursor ?? null, numItems: resolveLimit(options.limit) } })
-    const items = read.page.map(orderOf)
+    const items = read.page.map(order => orderOf(order, PROVIDER_CAPABILITIES[mode.name].invoices))
     return {
       items,
       // The ledger counts no total: what this page holds, and one more page while there is one.

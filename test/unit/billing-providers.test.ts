@@ -58,7 +58,7 @@ describe('choosing a provider', () => {
 
   it('says every provider sells as merchant of record, and what Creem\'s API lacks', () => {
     for (const capabilities of Object.values(PROVIDER_CAPABILITIES)) expect(capabilities.merchantOfRecord).toBe(true)
-    expect(PROVIDER_CAPABILITIES.creem.refundApi).toBe(false)
+    expect(PROVIDER_CAPABILITIES.creem.refundApi).toBe(true)
     expect(PROVIDER_CAPABILITIES.creem.invoices).toBe(false)
   })
 })
@@ -532,6 +532,21 @@ describe('dodo payments', () => {
       .toMatchObject({ type: 'subscription.updated', subscription: { id: 'sub_1', status: 'past_due', customerId: 'cus_1', currentPeriodStart: Date.UTC(2026, 10, 24), currentPeriodEnd: Date.UTC(2026, 11, 24) } })
     expect(readDodoEvent({ type: 'refund.succeeded', data: { refund_id: 'ref_1', payment_id: 'pay_1', status: 'succeeded' } })).toMatchObject({ type: 'order.refunded', refund: { orderId: 'pay_1', status: 'succeeded' } })
     expect(readDodoEvent({ type: 'payout.success', data: {} }).type).toBe('ignored')
+    // A card saved in the portal pays 0 and is no order; one that also settles a failed renewal charges it, and is.
+    const cardSaved = { payment_id: 'pay_2', subscription_id: 'sub_1', customer: { customer_id: 'cus_1' }, total_amount: 0, currency: 'EUR', charge_type: null, is_update_payment_method: true, product_cart: null, metadata: {} }
+    expect(readDodoEvent({ type: 'payment.succeeded', data: cardSaved }).type).toBe('ignored')
+    expect(readDodoEvent({ type: 'payment.succeeded', data: { ...cardSaved, total_amount: 1327 } })).toMatchObject({ type: 'order.paid', order: { id: 'pay_2', amount: 1327, subscriptionId: 'sub_1' } })
+    expect(readDodoEvent({ type: 'payment.succeeded', data: { ...cardSaved, is_update_payment_method: false, charge_type: 'new' } }).type).toBe('order.paid')
+  })
+
+  it('reads a trial while its first period is not charged, never once a charge moved it', () => {
+    const created = '2026-12-08T15:01:45.195395Z'
+    const trial = { subscription_id: 'sub_1', status: 'active', trial_period_days: 1, created_at: created, previous_billing_date: '2026-12-08T15:01:45.195870Z', next_billing_date: '2026-12-09T15:01:48.492988Z', metadata: {} }
+    expect(dodoSubscription(trial).status).toBe('trialing')
+    expect(dodoSubscription({ ...trial, previous_billing_date: undefined }).status).toBe('trialing')
+    // Charged, then its next billing date moved back inside the trial's day.
+    expect(dodoSubscription({ ...trial, previous_billing_date: '2026-12-08T15:05:15Z', next_billing_date: '2026-12-08T15:07:00Z' }).status).toBe('active')
+    expect(dodoSubscription({ ...trial, previous_billing_date: '2026-12-09T15:01:48Z', next_billing_date: '2027-01-09T15:01:48Z' }).status).toBe('active')
   })
 })
 
@@ -559,7 +574,7 @@ describe('creem', () => {
     expect(readCreemEvent({ eventType: 'subscription.scheduled_cancel', object: { id: 'sub_1', status: 'scheduled_cancel', product: { id: 'prod_m' }, customer: { id: 'cust_1' }, current_period_start_date: '2026-11-24T00:00:00.000Z', current_period_end_date: '2026-12-24T00:00:00.000Z' } }))
       .toMatchObject({ subscription: { status: 'active', cancelAtPeriodEnd: true, productId: 'prod_m', currentPeriodStart: Date.UTC(2026, 10, 24), currentPeriodEnd: Date.UTC(2026, 11, 24) } })
     expect(readCreemEvent({ eventType: 'subscription.paid', object: { id: 'sub_1', product: { id: 'prod_m' }, last_transaction: { id: 'tran_2', amount: 900, currency: 'USD' }, metadata: { entity_id: 'ws_1' } } }))
-      .toMatchObject({ type: 'order.paid', order: { id: 'tran_2', subscriptionId: 'sub_1', entityId: 'ws_1' } })
+      .toMatchObject({ type: 'order.paid', order: { id: 'tran_2', subscriptionId: 'sub_1', entityId: 'ws_1' }, subscription: { id: 'sub_1', productId: 'prod_m', entityId: 'ws_1' } })
     expect(readCreemEvent({ eventType: 'refund.created', object: { id: 'ref_1', status: 'succeeded', refund_amount: 499, refund_currency: 'EUR', transaction: { id: 'tran_1' } } }))
       .toMatchObject({ type: 'order.refunded', refund: { orderId: 'tran_1', amount: 499, status: 'succeeded' } })
   })
@@ -615,11 +630,32 @@ describe('creem', () => {
     expect(sent).toHaveLength(0)
   })
 
-  it('has no refund or invoice API, nor a scheduled plan change to take back: it says what to do instead', async () => {
+  it('refunds a whole order through POST /v1/refunds, and leaves part of one to the dashboard', async () => {
+    const { impl, sent } = fakeFetch(() => ({ status: 'pending' }))
+    const creem = createCreemProvider({ apiKey: 'creem_test_1', environment: 'sandbox', fetch: impl })
+    expect(await creem.refundOrder({ orderId: 'tran_1', reason: 'customer_request' })).toEqual({ id: 'tran_1', orderId: 'tran_1', subscriptionId: null, amount: null, currency: null, status: 'pending' })
+    expect(sent.map(r => `${r.method} ${r.url.pathname}`)).toEqual(['POST /v1/refunds'])
+    expect(JSON.parse(sent[0]!.body!)).toEqual({ transaction_id: 'tran_1' })
+    await expect(creem.refundOrder({ orderId: 'tran_1', amount: 100 })).rejects.toThrow(/dashboard/)
+    expect(sent).toHaveLength(1)
+    const canceled = createCreemProvider({ apiKey: 'creem_test_1', environment: 'sandbox', fetch: fakeFetch(() => ({ status: 'canceled' })).impl })
+    expect((await canceled.refundOrder({ orderId: 'tran_1' })).status).toBe('failed')
+  })
+
+  it('has no invoice API, nor a scheduled plan change to take back: it says what to do instead', async () => {
     const creem = createCreemProvider({ apiKey: 'creem_test_1', environment: 'sandbox', fetch: fakeFetch(() => ({})).impl })
-    await expect(creem.refundOrder({ orderId: 'tran_1' })).rejects.toThrow(/dashboard/)
     await expect(creem.invoice('tran_1')).rejects.toBeInstanceOf(ProviderUnsupportedError)
     await expect(creem.cancelScheduledChange('sub_1')).rejects.toThrow(/change the plan back/)
+  })
+
+  it('leaves out a success URL Creem refuses, a port on a host but localhost or an IP host, so the checkout still opens', async () => {
+    const successUrlOf = async (successUrl: string) => {
+      const { impl, sent } = fakeFetch(() => ({ id: 'ch_1', checkout_url: 'https://checkout.creem.io/ch_1' }))
+      await createCreemProvider({ apiKey: 'creem_test_1', environment: 'sandbox', fetch: impl }).createCheckout({ productId: 'prod_1', kind: 'one_time', customer: { entityId: 'ws_1' }, successUrl })
+      return (JSON.parse(sent[0]!.body!) as { success_url?: string }).success_url
+    }
+    for (const kept of ['https://comics.my/thanks', 'https://app.localhost/billing', 'https://localhost:8443/billing', 'http://localhost:3000/billing']) expect(await successUrlOf(kept)).toBe(kept)
+    for (const refused of ['https://nuxt-backend.localhost:8443/billing', 'https://example.com:8443/billing', 'http://127.0.0.1:3000/billing', 'http://[::1]:3000/billing']) expect(await successUrlOf(refused)).toBeUndefined()
   })
 })
 

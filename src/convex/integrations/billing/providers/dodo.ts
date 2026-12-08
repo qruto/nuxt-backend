@@ -41,17 +41,26 @@ const DODO_STATUSES: Readonly<Record<string, NeutralSubscriptionStatus>> = {
 /** Slack between a Dodo subscription's creation and its first charge, which Dodo sets a trial's length after it. */
 const TRIAL_SLACK_MS = 60 * 60 * 1000
 
+/** Slack between a new Dodo subscription's creation and the start of its first period (`previous_billing_date`), which Dodo sets a moment apart. */
+const FIRST_PERIOD_SLACK_MS = 60 * 1000
+
 /**
  * Whether an active Dodo subscription is still in its trial. Dodo has no
- * trial status: the trial is its first period, so it runs while the next
- * charge is still the trial's end, `trial_period_days` after its creation
+ * trial status: the trial is its first period, so it runs while that
+ * period has not been charged (`previous_billing_date` is still its
+ * creation: a charge moves it) and the next charge is still the trial's
+ * end, `trial_period_days` after its creation
  * ([Dodo's advice](https://docs.dodopayments.com/features/subscription)).
+ * A paid one whose next billing date was moved back into that window (the
+ * API's `next_billing_date`) is no trial again.
  */
 function dodoTrialing(subscription: any): boolean {
   const days = num(subscription.trial_period_days) ?? 0
   const createdAt = millis(subscription.created_at)
   const next = millis(subscription.next_billing_date)
-  return subscription.status === 'active' && days > 0 && createdAt !== null && next !== null && next <= createdAt + days * 86_400_000 + TRIAL_SLACK_MS
+  const previous = millis(subscription.previous_billing_date)
+  const firstPeriod = previous === null || (createdAt !== null && Math.abs(previous - createdAt) <= FIRST_PERIOD_SLACK_MS)
+  return subscription.status === 'active' && days > 0 && createdAt !== null && next !== null && firstPeriod && next <= createdAt + days * 86_400_000 + TRIAL_SLACK_MS
 }
 
 /** A Dodo subscription (an API answer, or a `Subscription` webhook payload) in neutral words. */
@@ -120,7 +129,11 @@ export function readDodoEvent(event: any): NeutralBillingEvent {
   }
   switch (providerType) {
     case 'payment.succeeded':
-      return { type: 'order.paid', order: dodoOrder(data), providerType }
+      // A card saved in Dodo's portal is a payment of 0 marked `is_update_payment_method`: it pays for no period, so it is no order.
+      // (One that also settles a failed renewal charges it, and is.)
+      return data.is_update_payment_method === true && num(data.total_amount) === 0
+        ? { type: 'ignored', providerType }
+        : { type: 'order.paid', order: dodoOrder(data), providerType }
     case 'refund.succeeded':
     case 'refund.failed':
       return { type: 'order.refunded', refund: dodoRefund(data), providerType }

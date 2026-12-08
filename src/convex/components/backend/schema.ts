@@ -594,6 +594,8 @@ export const billingTables = {
     resumesAt: v.union(v.null(), v.number()),
     // The provider's `modifiedAt` (else `createdAt`) of the state written, epoch ms.
     modifiedAt: v.number(),
+    // On Stripe, Dodo or Creem, the state its last delivery left it in, which its next one is judged against (`swapSubscriptionState`); `null` before its first.
+    state: v.optional(v.union(v.null(), v.object({ status: v.string(), ending: v.boolean(), ended: v.boolean() }))),
   })
     .index('subscriptionId', ['subscriptionId'])
     .index('userId', ['userId']),

@@ -8,9 +8,9 @@ import type { BillingProviderName, ProviderCapabilities } from './types.js'
  *
  * - Stripe Managed Payments: docs.stripe.com/payments/managed-payments
  * - Dodo Payments: docs.dodopayments.com/api-reference
- * - Creem: docs.creem.io/api-reference. No refund or invoice endpoint is
- *   documented: refunds are made in the dashboard (the `refund.created`
- *   webhook still reaches the app) and Creem emails every receipt.
+ * - Creem: docs.creem.io/api-reference. Its API refunds a transaction in
+ *   full (`POST /v1/refunds`, checked 2026-12-08; part of one is refunded in
+ *   the dashboard) and has no invoice endpoint: Creem emails every receipt.
  *
  * @experimental
  */
@@ -68,7 +68,7 @@ export const PROVIDER_CAPABILITIES: Readonly<Record<BillingProviderName, Provide
     cancelAtPeriodEnd: true,
     uncancel: true,
     pause: true,
-    refundApi: false,
+    refundApi: true,
     invoices: false,
     discountCodes: true,
     signedRedirect: true,

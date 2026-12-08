@@ -192,10 +192,14 @@ export interface NeutralRefund {
 /**
  * A verified delivery, read into what it means for the app. A provider's
  * event that changes nothing the package keeps reads as `ignored`, with its
- * own type kept for the delivery log.
+ * own type kept for the delivery log. An `order.paid` carries its
+ * `subscription` where the delivery holds it whole (Creem's
+ * `subscription.paid`, the event Creem says to grant access on): it is
+ * synced before the order, so the plan shows even when the subscription's
+ * own event never comes.
  */
 export type NeutralBillingEvent
-  = | { type: 'order.paid', order: NeutralOrder, providerType: string }
+  = | { type: 'order.paid', order: NeutralOrder, subscription?: NeutralSubscription, providerType: string }
     | { type: 'order.refunded', refund: NeutralRefund, providerType: string }
     | { type: 'order.disputed', orderId: string | null, subscriptionId: string | null, providerType: string }
     | { type: 'subscription.updated', subscription: NeutralSubscription, providerType: string }
