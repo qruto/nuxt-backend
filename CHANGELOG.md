@@ -1,5 +1,37 @@
 # Changelog
 
+## v0.7.0
+
+[compare changes](https://github.com/qruto/nuxt-backend/compare/v0.6.0...v0.7.0)
+
+### 🚀 Enhancements
+
+#### Billing
+
+- Schedule plan changes on Stripe and Dodo, flag catalog drift, harden gift refunds ([#282](https://github.com/qruto/nuxt-backend/pull/282))
+
+### 🩹 Fixes
+
+#### Billing
+
+- Fix the Stripe double grant and make doctor and legal pages provider-aware ([#279](https://github.com/qruto/nuxt-backend/pull/279))
+- Grant a plan change's new price, and end a plan's credits with its subscription ([#281](https://github.com/qruto/nuxt-backend/pull/281))
+- Pause, withdrawal, trials and subscription events on Stripe, Dodo and Creem ([#289](https://github.com/qruto/nuxt-backend/pull/289))
+
+### 📦 Build
+
+#### Deps
+
+- ⚠️  Require Convex 1.49, take workflow 0.5 and the pending dependency updates ([#286](https://github.com/qruto/nuxt-backend/pull/286))
+
+#### ⚠️ Breaking Changes
+
+- **deps:** ⚠️  Require Convex 1.49, take workflow 0.5 and the pending dependency updates ([#286](https://github.com/qruto/nuxt-backend/pull/286))
+
+### ❤️ Contributors
+
+- Slava Razum ([@slavarazum](https://github.com/slavarazum))
+
 ## v0.6.0
 
 [compare changes](https://github.com/qruto/nuxt-backend/compare/v0.5.1...v0.6.0)
