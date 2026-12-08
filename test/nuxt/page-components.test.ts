@@ -57,6 +57,7 @@ const billing = {
   changeOf: () => null,
   isPending: computed(() => false),
   canManage: computed(() => canManage.value),
+  canPause: computed(() => true),
   error: computed(() => billingError.value),
   // The products read's own failure: the failure while there are no products, unless a test says otherwise.
   productsError: computed(() => (productsFailure.value !== undefined ? productsFailure.value : products.value === undefined ? billingError.value : null)),

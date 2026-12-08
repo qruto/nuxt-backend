@@ -8,6 +8,7 @@ import { type CatalogProduct, catalogProductOf } from './commerce.js'
 import type { BillingContext } from './context.js'
 import type { BillingCustomers } from './customers.js'
 import type { BillingEntitlements } from './entitlements.js'
+import { webhookActivity } from './events.js'
 import type { BillingFreePlan, FreePlanStart, QueueCtx } from './free-plan.js'
 import type { BillingGifts } from './gifts.js'
 import type { NeutralBillingEvent, NeutralOrder, NeutralRefund, NeutralSubscription } from './providers/types.js'
@@ -105,7 +106,8 @@ function stateFields(subscription: NeutralSubscription, prior: Partial<Subscript
     endedAt: null,
     canceledAt: cancelling ? prior.canceledAt ?? now : null,
     endsAt: cancelling ? period.currentPeriodEnd : null,
-    ...(subscription.status === 'trialing' ? { trialStart: trial.trialStart ?? now, trialEnd: period.currentPeriodEnd } : trial),
+    // A trial is its first period: it starts where the provider says that period did, so a late first delivery still counts its days in full.
+    ...(subscription.status === 'trialing' ? { trialStart: trial.trialStart ?? period.currentPeriodStart, trialEnd: period.currentPeriodEnd } : trial),
   }
 }
 
@@ -151,6 +153,26 @@ function reversed(order: { status: string }): boolean {
 
 /** The provider component's subscription read, which the structural refs leave out. */
 type GetSubscription = FunctionReference<'query', 'internal', { id: string }, SubscriptionRow | null>
+
+/**
+ * The events Polar would have sent for a delivery that moved a subscription
+ * from `existing` to `row`: its start, its cancellation (set to end, or
+ * ended at once), its failed renewal and its end, each once as it happens,
+ * and `subscription.updated` with every delivery. The activity trail records
+ * them as it records Polar's, so the lifecycle emails that start from them
+ * (`trialEnding`, `winBack`), the notices and the funnel's trial step run on
+ * an adapter provider too.
+ */
+function subscriptionEvents(existing: SubscriptionRow | null, row: SubscriptionRow): string[] {
+  const ending = (subscription: SubscriptionRow | null) => Boolean(subscription?.cancelAtPeriodEnd || subscription?.endedAt)
+  return [
+    ...(existing ? [] : ['subscription.created']),
+    ...(ending(row) && !ending(existing) ? ['subscription.canceled'] : []),
+    ...(row.status === 'past_due' && existing?.status !== 'past_due' ? ['subscription.past_due'] : []),
+    ...(row.endedAt && !existing?.endedAt ? ['subscription.revoked'] : []),
+    'subscription.updated',
+  ]
+}
 
 /** The events, the credit cycle and the webhook edge of adapter mode. */
 export function createCommerceEvents(
@@ -272,6 +294,12 @@ export function createCommerceEvents(
       await ctx.runMutation(refs.lapseSubscriptionGrants, { userId: entityId, subscriptionId: row.id })
     }
     await ctx.runMutation(providerLib.updateSubscription, { subscription: row as unknown as Record<string, unknown> })
+    // Its start, cancellation, failed renewal and end on the activity trail, judged against the row before this delivery:
+    // at once after the row is saved, since a retry reads the saved row and finds no change left. Recording never throws.
+    for (const type of subscriptionEvents(existing, row)) {
+      const activity = webhookActivity({ type, data: row })
+      if (activity) await recordEvent(ctx, entityId, { ...activity, actor: null })
+    }
     await keepScheduledChange(ctx, entityId, row, subscription)
     if (row.trialStart && !existing?.trialStart) await recordTrial(ctx, entityId)
     await refreshEntitlements(ctx, entityId)
@@ -281,7 +309,6 @@ export function createCommerceEvents(
       // Back on the free plan, which starts its credit cycle again.
       await freePlan.restartAfterRevoke(ctx as QueueCtx, entityId, { id: row.id, customerDeleted: false })
     }
-    await recordEvent(ctx, entityId, { type: 'billing.subscription_updated', actor: null, targetId: row.id, data: { productId: row.productId, status: row.status } })
   }
 
   /** The subscription row an order renews, if it renews one. */

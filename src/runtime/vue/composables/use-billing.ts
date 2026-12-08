@@ -672,6 +672,13 @@ export interface UseBillingReturn {
    */
   softOptIn: ComputedRef<boolean>
   /**
+   * Whether the provider pauses a plan until a date (`pause({ resumesAt })`),
+   * so the billing section of `/settings` offers its pause: Polar does.
+   * Stripe Managed Payments pauses nothing, and Dodo and Creem pause only
+   * until `resume()`, so it is `false` there. `true` until known.
+   */
+  canPause: ComputedRef<boolean>
+  /**
    * Why the last action failed, else why the subscription, the subscription
    * list or the products could not be read, else `null`. An action clears
    * its own failure when the next one starts.
@@ -932,7 +939,7 @@ export function useBilling(options: UseBillingOptions = {}): UseBillingReturn {
   const resumesAt = field(subscription => toBillingDate(subscription.resumesAt))
 
   // Who may buy and manage, as the server decides it on every billing call.
-  const { canManage, saveOffers, softOptIn } = useBillingAccess(billing.getBillingAccess)
+  const { canManage, saveOffers, softOptIn, pause: canPause } = useBillingAccess(billing.getBillingAccess)
 
   // The interval a product bills at (the catalog key's `:year`, else the
   // product's own), and the trial it grants, as the provider lists it.
@@ -1011,6 +1018,7 @@ export function useBilling(options: UseBillingOptions = {}): UseBillingReturn {
     canManage,
     saveOffers,
     softOptIn,
+    canPause,
     // The last action's failure, else the first read that failed. A skipped
     // read (signed out) never fails.
     error: computed(() => failure.value ?? currentRead?.error.value ?? listRead.error.value ?? products.error.value),

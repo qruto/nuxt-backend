@@ -1056,7 +1056,7 @@ describe('billing entity resolution (billTo)', () => {
     })
     const { instance } = setup({ billTo: 'user', resolveEntity: refuse })
     const ctx = identityCtx({ subject: 'u1' }, {})
-    expect(await handlerOf(instance.api.getBillingAccess)(ctx, {})).toEqual({ canManage: false, saveOffers: false, softOptIn: false })
+    expect(await handlerOf(instance.api.getBillingAccess)(ctx, {})).toEqual({ canManage: false, saveOffers: false, softOptIn: false, pause: true })
     await expect(instance.requireEntity(ctx as never, { access: 'manage' })).rejects.toMatchObject({ data: { code: 'forbidden', reason: 'not_billing_manager' } })
 
     const crash = setup({

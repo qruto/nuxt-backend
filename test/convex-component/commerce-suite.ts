@@ -452,6 +452,58 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       expect(await current(ada)).toBeNull()
     })
 
+    test('records a subscription\'s start, cancellation, failed renewal and end as Polar\'s deliveries do, each once', async () => {
+      const { ada, subscription } = await subscribedAda()
+      const kinds = async () => (await t.query(components.backend.audit.list, { view: { kind: 'workspace', workspaceId: ada.workspaceId!, viewerId: ada.userId }, paginationOpts: { numItems: 100, cursor: null } }))
+        .page.filter(entry => entry.type.startsWith('billing.subscription_')).map(entry => entry.type)
+      const count = async (kind: string) => (await kinds()).filter(type => type === kind).length
+      expect(await count('billing.subscription_created')).toBe(1)
+      // A redelivery of its start is no second start.
+      await deliver(events.created(subscription))
+      expect(await count('billing.subscription_created')).toBe(1)
+      await deliver(events.updated({ ...subscription, status: 'past_due' }))
+      await deliver(events.updated({ ...subscription, status: 'past_due' }))
+      expect(await count('billing.subscription_past_due')).toBe(1)
+      await deliver(events.updated(subscription))
+      await ada.action(fn<'action'>('billing:cancelSubscription'), { offer: false })
+      await deliver(events.updated(api.subscriptions[String(subscription.id ?? subscription.subscription_id)]!))
+      expect(await count('billing.subscription_canceled')).toBe(1)
+      // Its end is no second cancellation: it was set to end already.
+      await deliver(events.ended(subscription))
+      await deliver(events.ended(subscription))
+      expect(await count('billing.subscription_revoked')).toBe(1)
+      expect(await count('billing.subscription_canceled')).toBe(1)
+      expect(await count('billing.subscription_updated')).toBeGreaterThan(1)
+    })
+
+    if (fixture.name === 'dodo') {
+      test('reads Dodo\'s trial from its first period, so a late first delivery starts the trial in full', async () => {
+        const ada = await freeAda()
+        const day = 86_400_000
+        const createdAt = Date.now() - 13 * day
+        const subscription = events.subscription(ada.workspaceId!, { created_at: new Date(createdAt).toISOString(), previous_billing_date: new Date(createdAt).toISOString(), next_billing_date: new Date(createdAt + 14 * day).toISOString(), trial_period_days: 14 })
+        expect((await deliver(events.created(subscription))).status).toBe(200)
+        expect(await current(ada)).toMatchObject({ status: 'trialing' })
+        const started = (await t.query(components.backend.audit.list, { view: { kind: 'workspace', workspaceId: ada.workspaceId!, viewerId: ada.userId }, paginationOpts: { numItems: 100, cursor: null } }))
+          .page.find(entry => entry.type === 'billing.subscription_created')
+        expect(started?.data).toMatchObject({ trialDays: 14, trialEndsAt: createdAt + 14 * day })
+      })
+    }
+
+    test('tells the billing section it pauses no plan until a date, and keeps the soft opt-in\'s box off its checkouts', async () => {
+      const ada = await freeAda()
+      expect(await ada.query(fn<'query'>('billing:getBillingAccess'), {})).toMatchObject({ canManage: true, pause: false, softOptIn: false })
+    })
+
+    test('withdraws from a purchase inside its 14 days by the provider\'s immediate cancellation', async () => {
+      const { ada, subscription } = await subscribedAda()
+      expect(await ada.query(fn<'query'>('billing:getWithdrawal'), {})).toMatchObject({ period: { subscriptionId: String(subscription.id ?? subscription.subscription_id) } })
+      expect(await ada.action(fn<'action'>('billing:withdraw'), {})).toMatchObject({ withdrawnAt: expect.any(Number) })
+      expect(api.calls.some(fixture.lifecycle.cancelNow)).toBe(true)
+      // Withdrawn once: the period is closed.
+      expect(await ada.query(fn<'query'>('billing:getWithdrawal'), {})).toEqual({ period: null })
+    })
+
     test('ends what is left of a plan\'s credits with its subscription, keeps a pack\'s, and grants the free plan\'s next month', async () => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'Date'], now: Date.UTC(2027, 0, 10, 12) })
       try {

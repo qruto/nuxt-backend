@@ -750,6 +750,16 @@ describe('reading what a provider leaves out', () => {
     expect(readStripeEvent({ type: 'customer.created' })).toEqual({ type: 'ignored', providerType: 'customer.created' })
   })
 
+  it('reads an active Dodo subscription as trialing while its next charge is still the trial\'s end', () => {
+    const created = '2026-12-01T10:00:00Z'
+    const trial = { subscription_id: 'sub_1', customer_id: 'cus_1', status: 'active', created_at: created, previous_billing_date: created, trial_period_days: 14 }
+    expect(dodoSubscription({ ...trial, next_billing_date: '2026-12-15T10:00:05Z' })).toMatchObject({ status: 'trialing', currentPeriodStart: Date.parse(created), currentPeriodEnd: Date.parse('2026-12-15T10:00:05Z') })
+    // Charged once the trial ended: the next charge is a period later.
+    expect(dodoSubscription({ ...trial, previous_billing_date: '2026-12-15T10:00:05Z', next_billing_date: '2027-01-15T10:00:05Z' }).status).toBe('active')
+    expect(dodoSubscription({ ...trial, trial_period_days: 0, next_billing_date: '2027-01-01T10:00:00Z' }).status).toBe('active')
+    expect(dodoSubscription({ ...trial, status: 'on_hold', next_billing_date: '2026-12-15T10:00:05Z' }).status).toBe('past_due')
+  })
+
   it('reads a bare Dodo payment and subscription, and each refund status', () => {
     expect(dodoOrder({ payment_id: 'pay_1' })).toEqual({ id: 'pay_1', ...sparseOrder })
     expect(dodoSubscription({ subscription_id: 'sub_1', customer_id: 'cus_1', status: 'something_new' })).toMatchObject({ customerId: 'cus_1', status: 'incomplete', currentPeriodEnd: null })
