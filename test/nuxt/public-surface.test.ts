@@ -12,10 +12,12 @@ const relative = (from: string, to: string): string => nativeRelative(from, to).
 
 // The public surface, frozen. STABILITY.md promises the 0.x line keeps every
 // `nuxt-backend/<subpath>` and every value/type reachable from one; this file
-// makes the promise mechanical. The ENTRY table below is the surface — package
-// `exports`, the per-entry export names, the docs, and the
-// TypeDoc entry points are all checked against it, so a subpath or an export
-// cannot appear, move, or vanish without a deliberate edit here.
+// makes the promise mechanical. The snapshots in test/nuxt/surface/, one per
+// entry, are the surface — package `exports`, the per-entry export names,
+// the registry, the docs, and the TypeDoc entry points are all checked
+// against them, so a subpath or an export cannot appear, move, or vanish
+// without a deliberate edit of one, or a target (`<entry>.next.json`) that
+// plans it.
 //
 // The nuxt environment gives modules an http `import.meta.url`, so the repo
 // root comes from the working directory vitest was started in (its config
@@ -47,34 +49,80 @@ interface Entry {
   typesOnly?: true
 }
 
-/** Every `exports` subpath → its source file. Literal on purpose: this is the freeze. */
-const ENTRIES: Record<string, Entry> = {
-  '.': { source: 'src/module.ts', kind: 'runtime' },
-  './auth': { source: 'src/convex/client/index.ts', kind: 'convex' },
-  './http': { source: 'src/convex/integrations/http.ts', kind: 'convex' },
-  './functions': { source: 'src/convex/integrations/functions.ts', kind: 'convex' },
-  './app': { source: 'src/convex/app.ts', kind: 'convex' },
-  './billing': { source: 'src/convex/integrations/billing.ts', kind: 'convex' },
-  './email': { source: 'src/convex/integrations/email.ts', kind: 'convex' },
-  './presence': { source: 'src/convex/integrations/presence.ts', kind: 'convex' },
-  './rate-limit': { source: 'src/convex/integrations/rate-limit.ts', kind: 'convex' },
-  './search': { source: 'src/convex/integrations/search.ts', kind: 'convex' },
-  './workflows': { source: 'src/convex/integrations/workflows.ts', kind: 'convex' },
-  './audit': { source: 'src/convex/integrations/audit.ts', kind: 'convex' },
-  './access': { source: 'src/convex/integrations/launch.ts', kind: 'convex' },
-  './account': { source: 'src/convex/integrations/account.ts', kind: 'convex' },
-  './admin': { source: 'src/convex/integrations/admin.ts', kind: 'convex' },
-  './flags': { source: 'src/convex/integrations/flags.ts', kind: 'convex' },
-  './ai': { source: 'src/convex/integrations/ai.ts', kind: 'convex' },
-  './storage': { source: 'src/convex/integrations/storage.ts', kind: 'convex' },
-  './notifications': { source: 'src/convex/integrations/notifications.ts', kind: 'convex' },
-  './monitoring': { source: 'src/convex/integrations/monitoring.ts', kind: 'convex' },
-  './convex.config': { source: 'src/convex/components/backend/convex.config.ts', kind: 'convex' },
-  './_generated/component': { source: 'src/convex/components/backend/_generated/component.ts', kind: 'convex', typesOnly: true },
-  './auth.config': { source: 'src/convex/auth.config.ts', kind: 'convex' },
-  './test': { source: 'src/convex/test.ts', kind: 'raw' },
-  './test-utils': { source: 'src/runtime/test-utils/index.ts', kind: 'runtime' },
-  './eslint': { source: 'src/eslint.ts', kind: 'entry' },
+/** The names the module registers in an app (STABILITY.md surface 3), by kind. */
+interface Registry {
+  /** Auto-imports (src/nuxt/registry/). */
+  composables: string[]
+  /**
+   * Components. `StorageImage` aliases the base module's `ConvexImage`, and
+   * `BillingCheckoutLink` and `BillingPortalLink` replace its `CheckoutLink`
+   * and `CustomerPortalLink`; the module hides all three originals.
+   */
+  components: string[]
+  /** The parts of the components (src/ui/registry.ts): an app component of the same name replaces one everywhere. */
+  parts: string[]
+  /** Nitro auto-imports. */
+  server: string[]
+  /** Route middleware: the global page guard behind `definePageMeta({ auth })`, the one way a page says who may open it. */
+  middleware: string[]
+}
+
+/**
+ * One entry's snapshot: test/nuxt/surface/<entry>.json, `nuxt-backend.json`
+ * for the module itself, and `<entry>.next.json` for the surface a plan
+ * moves it to.
+ */
+interface Snapshot extends Entry {
+  /** The `exports` subpath. */
+  entry: string
+  /**
+   * `Object.keys(await import(source)).sort()`, for a JavaScript entry. A
+   * changed array is a surface change: a removal needs the deprecation
+   * cycle in STABILITY.md, an addition needs docs.
+   */
+  exports?: string[]
+  /** What the module entry registers in an app. */
+  registry?: Registry
+}
+
+const SURFACE = 'test/nuxt/surface'
+
+/** The snapshot file of an `exports` subpath: `./a/b` → `a-b`, `.` → the package's name. */
+const snapshotFile = (key: string) => (key === '.' ? packageJson.name : key.slice(2).replaceAll('/', '-'))
+
+const readSnapshot = (file: string) => JSON.parse(read(`${SURFACE}/${file}`)) as Snapshot
+
+/** Every entry's snapshot, by subpath. */
+const SNAPSHOTS: Record<string, Snapshot> = Object.fromEntries(readdirSync(join(root, SURFACE))
+  .filter(file => file.endsWith('.json') && !file.endsWith('.next.json'))
+  .map(file => readSnapshot(file))
+  .map(snapshot => [snapshot.entry, snapshot]))
+
+/** The surface a plan moves an entry to, when it has written one. */
+const NEXT: Record<string, Snapshot> = Object.fromEntries(Object.keys(SNAPSHOTS)
+  .filter(key => existsSync(join(root, SURFACE, `${snapshotFile(key)}.next.json`)))
+  .map(key => [key, readSnapshot(`${snapshotFile(key)}.next.json`)]))
+
+/** Every `exports` subpath → its source file and how it is built: the snapshots are the freeze. */
+const ENTRIES: Record<string, Entry> = Object.fromEntries(Object.values(SNAPSHOTS)
+  .map(({ entry, source, kind, typesOnly }) => [entry, { source, kind, ...(typesOnly ? { typesOnly } : {}) }]))
+
+/**
+ * What keeps `live` from its snapshot: the ratchet every snapshot runs as.
+ * With no target, the live names must be exactly the snapshot's. With one
+ * (`next`), a name may appear only when the target plans it, and go only
+ * when the target drops it, so the surface moves from its snapshot towards
+ * its target and nowhere else. Each problem reads `+ name` or `- name`.
+ */
+function ratchet(live: readonly string[], snapshot: readonly string[], next?: readonly string[]): string[] {
+  const count = (names: readonly string[]) => names.reduce((counts, name) => counts.set(name, (counts.get(name) ?? 0) + 1), new Map<string, number>())
+  const [now, then] = [count(live), count(snapshot)]
+  return [...new Set([...now.keys(), ...then.keys()])].sort().flatMap((name) => {
+    const [is, was] = [now.get(name) ?? 0, then.get(name) ?? 0]
+    if (is > was && !next?.includes(name)) return [`+ ${name}`]
+    if (is < was && (!next || next.includes(name))) return [`- ${name}`]
+    return []
+  })
 }
 
 /**
@@ -115,6 +163,27 @@ function expectedCondition(key: string, entry: Entry): ExportCondition {
   if (entry.typesOnly) return { types }
   return { types, default: `${base}.js` }
 }
+
+describe('the snapshots', () => {
+  it('name each file after its entry, and pair each target with a snapshot', () => {
+    const files = readdirSync(join(root, SURFACE)).sort()
+    const expected = Object.keys(SNAPSHOTS).flatMap(key => [`${snapshotFile(key)}.json`, ...(NEXT[key] ? [`${snapshotFile(key)}.next.json`] : [])])
+    expect(files).toEqual(expected.sort())
+    for (const [key, next] of Object.entries(NEXT)) expect(next.entry, `${snapshotFile(key)}.next.json`).toBe(key)
+  })
+
+  it('run as a ratchet: exact with no target, towards the target with one', () => {
+    expect(ratchet(['a', 'b'], ['a', 'b'])).toEqual([])
+    expect(ratchet(['a', 'c'], ['a', 'b'])).toEqual(['- b', '+ c'])
+    expect(ratchet(['a', 'a'], ['a'])).toEqual(['+ a'])
+    // Planned: `b` goes, `c` comes; `a` stays. Either move may land first.
+    expect(ratchet(['a', 'b'], ['a', 'b'], ['a', 'c'])).toEqual([])
+    expect(ratchet(['a', 'c'], ['a', 'b'], ['a', 'c'])).toEqual([])
+    expect(ratchet(['a'], ['a', 'b'], ['a', 'c'])).toEqual([])
+    // Unplanned: `a` gone though the target keeps it, `d` added though it plans no `d`.
+    expect(ratchet(['b', 'd'], ['a', 'b'], ['a', 'c'])).toEqual(['- a', '+ d'])
+  })
+})
 
 describe('package exports ↔ ENTRY table', () => {
   it('reads the package under test', () => {
@@ -369,41 +438,11 @@ function internalTakenBy(file: string, text?: string): string[] {
 }
 
 // ---------------------------------------------------------------------------
-// Export names — observed at runtime, written down here as literals.
+// Export names — observed at runtime, held by each entry's snapshot.
 
-/**
- * `Object.keys(await import(source)).sort()` per JavaScript entry. A changed
- * array is a surface change: a removal needs the deprecation cycle in
- * STABILITY.md, an addition needs docs.
- */
-const EXPORT_NAMES: Record<string, string[]> = {
-  '.': ['default'],
-  './auth': ['APIError', 'resolveSignInMethod', 'setupAuth', 'storesLastSignInCookie'],
-  './http': ['registerBackendRoutes'],
-  './functions': ['BACKEND_ERRORS', 'RECENT_SIGN_IN_SECONDS', 'SENSITIVE_ACTIONS', 'backendError', 'createFunctions', 'defineRetention', 'getBackendError', 'normalizeEmail', 'randomToken', 'scheduleRetention', 'sha256Hex', 'verifyHuman'],
-  './app': ['backendEnv', 'backendEnvironment'],
-  './billing': ['ALL_BILLING_EVENTS', 'DIGITAL_CONTENT_CONSENT_TEXT', 'DIGITAL_CONTENT_CONSENT_VERSION', 'PROVIDER_CAPABILITIES', 'ProviderHttpError', 'ProviderUnsupportedError', 'billingProviderName', 'commerceProviderFromEnv', 'consentFromMetadata', 'consentMetadata', 'createCommerceProvider', 'createCommerceWebhookHandler', 'defineBillingCatalog', 'recordDigitalContentConsent', 'setupBilling', 'setupReferrals', 'webhookSecretsFromEnv'],
-  './email': ['ALL_EMAIL_EVENTS', 'describeOrigin', 'escapeHtml', 'forceColorScheme', 'html', 'linkBlocks', 'plainName', 'setupEmail', 'trustedHtml'],
-  './presence': ['setupPresence'],
-  './rate-limit': ['DAY', 'DEFAULT_LIMITS', 'HOUR', 'MINUTE', 'SECOND', 'setupRateLimiter'],
-  './search': ['defineSearch', 'search'],
-  './workflows': ['defineEmailSequence', 'setupWorkflows'],
-  './audit': ['BACKEND_EVENTS', 'defineActivation', 'setupAudit', 'vBackendEvent'],
-  './access': ['ACCESS_PHASES', 'setupAccess', 'setupWaitlist'],
-  './account': ['ACCOUNT_DATA_SOURCES', 'setupAccount'],
-  './admin': ['IMPERSONATION_SESSION_SECONDS', 'setupAdmin', 'setupWebhooks'],
-  './flags': ['BACKEND_FLAGS', 'FLAG_TARGETS_MAX', 'MAINTENANCE_MESSAGE_MAX', 'ROLLOUT_BUCKETS', 'defineFlags', 'flagBucket', 'setupFlags'],
-  './ai': ['DEFAULT_THRESHOLDS', 'MODERATION_CATEGORIES', 'arachnidShield', 'azureContentSafety', 'defineJobQueue', 'openaiModeration', 'priceTokens', 'retryable', 'setupAi', 'vJobEnd', 'vOwedCharge'],
-  './storage': ['DEFAULT_ACCEPTED_TYPES', 'DEFAULT_MAX_FILE_SIZE', 'SIGNED_URL_TTL_MAX_MS', 'SIGNED_URL_TTL_MS', 'setupStorage', 'sniffContentType', 'stripImageMetadata'],
-  './notifications': ['setupNotifications'],
-  './monitoring': ['MONITORING_TAGS', 'checkIn', 'checkingIn', 'isReportable', 'reportError', 'reportingErrors'],
-
-  './convex.config': ['default'],
-  './auth.config': ['default', 'defineBackendAuthConfig'],
-  './test': ['TEST_FAINT', 'TEST_KNOWN_ABUSE', 'TEST_PNG', 'TEST_STORAGE_URL', 'TEST_UNSAFE', 'TEST_UNSAFE_CODE', 'asUser', 'default', 'defineBackendTestApp', 'drain', 'fileExists', 'register', 'seedBilling', 'seedCredits', 'seedWorkspace', 'stubBillingProvider', 'stubStorageFetch', 'upload'],
-  './test-utils': ['backendMockProvides', 'backendTestAliases', 'createBackendMock', 'renderEmail', 'resetBackendMock'],
-  './eslint': ['BACKEND_ESLINT_RULES', 'backendEslint'],
-}
+/** Each JavaScript entry's snapshot of its export names, and its target's. */
+const EXPORT_NAMES: Record<string, string[]> = Object.fromEntries(Object.values(SNAPSHOTS).flatMap(snapshot => (snapshot.exports ? [[snapshot.entry, snapshot.exports]] : [])))
+const NEXT_NAMES: Record<string, string[] | undefined> = Object.fromEntries(Object.entries(NEXT).map(([key, next]) => [key, next.exports]))
 
 /**
  * Entries whose module graph only evaluates inside the Convex runtime:
@@ -414,25 +453,27 @@ const EXPORT_NAMES: Record<string, string[]> = {
 const STATIC_ONLY = ['./convex.config']
 
 describe('entry export names', () => {
-  it('freezes one literal array per JavaScript entry', () => {
+  it('keeps one snapshot of export names per JavaScript entry', () => {
     expect(Object.keys(EXPORT_NAMES).sort()).toEqual(jsEntries.map(([key]) => key).sort())
   })
 
   // The first import of an entry transforms its module graph: seconds on a loaded machine.
-  it.each(jsEntries.filter(([key]) => !STATIC_ONLY.includes(key)))('%s exports exactly the frozen names', async (key, entry) => {
+  it.each(jsEntries.filter(([key]) => !STATIC_ONLY.includes(key)))('%s exports the names its snapshot holds', async (key, entry) => {
     const namespace = await import(/* @vite-ignore */ resolve(root, entry.source)) as Record<string, unknown>
-    expect(Object.keys(namespace).sort()).toEqual(EXPORT_NAMES[key])
+    const names = Object.keys(namespace).sort()
+    expect(ratchet(names, EXPORT_NAMES[key]!, NEXT_NAMES[key])).toEqual([])
+    // The runtime and static readings must never disagree — a mismatch means
+    // a conditional export or a bundler-only name slipped into an entry.
+    expect(staticExportNames(join(root, entry.source))).toEqual(names)
   }, 30_000)
 
-  it.each(STATIC_ONLY)('%s exports exactly the frozen names (static)', (key) => {
-    expect(staticExportNames(join(root, ENTRIES[key]!.source))).toEqual(EXPORT_NAMES[key])
+  it.each(STATIC_ONLY)('%s exports the names its snapshot holds (static)', (key) => {
+    expect(ratchet(staticExportNames(join(root, ENTRIES[key]!.source)), EXPORT_NAMES[key]!, NEXT_NAMES[key])).toEqual([])
   })
 
   it('agrees with the static view of every entry', () => {
-    // The runtime and static readings must never disagree — a mismatch means
-    // a conditional export or a bundler-only name slipped into an entry.
     for (const [key, entry] of jsEntries) {
-      expect(staticExportNames(join(root, entry.source)), key).toEqual(EXPORT_NAMES[key])
+      expect(ratchet(staticExportNames(join(root, entry.source)), EXPORT_NAMES[key]!, NEXT_NAMES[key]), key).toEqual([])
     }
   })
 })
@@ -500,158 +541,11 @@ describe('@internal', () => {
 
 // ---------------------------------------------------------------------------
 // The registry — the auto-import and component names `src/module.ts`
-// installs through its `src/nuxt/` helpers (STABILITY.md surface 3), frozen
-// the same way as the export names.
+// installs through its `src/nuxt/` helpers (STABILITY.md surface 3), held by
+// the module's snapshot (nuxt-backend.json) the same way as the export names.
 
-const REGISTRY = {
-  composables: [
-    'getBackendError',
-    'formatBillingAmount',
-    'useAccount',
-    'useConsents',
-    'useContactForm',
-    'useReportForm',
-    'useReportAppeal',
-    'useOnboarding',
-    'useActivation',
-    'useAppShell',
-    'useAdmin',
-    'useFlag',
-    'useFlagAdmin',
-    'useAccessPhase',
-    'useInvite',
-    'useMemberTicket',
-    'useAccessAdmin',
-    'useWaitlist',
-    'useWaitlistAdmin',
-    'useAiStream',
-    'useAuditLog',
-    'useAuth',
-    'useBackendClient',
-    'useBackendConfig',
-    'useBackendPagePath',
-    'useReturnPath',
-    'useAiLabel',
-    'useBilling',
-    'useBillingSection',
-    'useCampaign',
-    'useConnectionState',
-    'useCredits',
-    'useEmailChange',
-    'useEmailStatus',
-    'useExperiment',
-    'useFeatures',
-    'useGifts',
-    'useGiftList',
-    'useGiftForm',
-    'useWithdrawal',
-    'useHumanCheck',
-    'useInboxAdmin',
-    'useJob',
-    'useChat',
-    'useLabels',
-    'useLoginFlow',
-    'useNotificationInbox',
-    'useEmailPreferences',
-    'useEmailLink',
-    'usePushSubscription',
-    'useInstallPrompt',
-    'useAnnouncements',
-    'useAnnouncementsAdmin',
-    'useNotifications',
-    'useOrders',
-    'useReferrals',
-    'useReferralInvite',
-    'useReferralAdmin',
-    'useWorkspace',
-    'usePasskeys',
-    'useTwoFactor',
-    'useRoomPresence',
-    'usePlanChange',
-    'usePricing',
-    'useReauthentication',
-    'useSandboxInbox',
-    'useSearch',
-    'useSessions',
-    'useSignInAlerts',
-    'useShareLink',
-    'useUploadField',
-    'preparePhoto',
-    'isPhotoFile',
-    'PhotoPrepError',
-    'useUsage',
-    'useWorkflowStatus',
-  ],
-  // `StorageImage` aliases the base module's `ConvexImage`, and
-  // `BillingCheckoutLink` and `BillingPortalLink` replace its `CheckoutLink`
-  // and `CustomerPortalLink`; the module hides all three originals.
-  components: [
-    'AcceptInvitation',
-    'WaitlistForm',
-    'AppShell',
-    'OnboardingFlow',
-    'ActivationChecklist',
-    'AccessDenied',
-    'AccountData',
-    'AdminUsers',
-    'AdminWorkspaces',
-    'AiLabel',
-    'AuditLog',
-    'AuthForm',
-    'BackendNotices',
-    'BillingCheckoutLink',
-    'BillingHistory',
-    'BillingPortalLink',
-    'CancelFlow',
-    'ConnectionStatus',
-    'ConsentPrompt',
-    'ContactForm',
-    'Gate',
-    'GiftForm',
-    'GiftList',
-    'HowDidYouHear',
-    'LegalContactPoints',
-    'LegalDetail',
-    'LegalModeration',
-    'LegalProcessors',
-    'LegalStorage',
-    'LegalVersion',
-    'NotificationInbox',
-    'NotificationInboxBell',
-    'NotificationInboxItem',
-    'PricingTable',
-    'ProfileSettings',
-    'ReauthenticateDialog',
-    'ReferralCard',
-    'SecuritySettings',
-    'StorageImage',
-    'UpgradePrompt',
-    'UploadField',
-    'UsageHistory',
-    'WithdrawalButton',
-    'WorkspaceSettings',
-  ],
-  // The parts of the components above (src/ui/registry.ts): an app component of
-  // the same name replaces one everywhere.
-  parts: [
-    'AuthFormHeader', 'AuthFormChoose', 'AuthFormPasskey', 'AuthFormEmail', 'AuthFormCode', 'AuthFormRecover', 'AuthFormWaitlisted', 'AuthFormInviteCode', 'AuthFormAge', 'AuthFormTwoFactor', 'AuthFormUndeliverable', 'AuthFormPasskeyOffer', 'AuthFormAgreement', 'AuthFormError',
-    'WaitlistJoin', 'WaitlistCode', 'WaitlistPlace', 'WaitlistShare',
-    'ReauthenticatePasskey', 'ReauthenticateCode',
-    'ProfileIdentity', 'ProfileNameSection', 'ProfileEmailSection', 'ProfileLanguageSection', 'ProfilePreferencesSection',
-    'SecurityPasskeys', 'SecurityTwoFactor', 'SecuritySessions', 'SecurityAlerts', 'AccountExport', 'AccountDeletion',
-    'WorkspaceList', 'WorkspaceBilling', 'WorkspaceCredits', 'AcceptInvitationActions', 'AuditLogEvent',
-    'PricingPeriodSwitch', 'PricingCurrencySelect', 'PricingPlanCard', 'PricingPackCard', 'PricingCancelConfirm', 'PricingChangeConfirm', 'PricingEmailOptOut',
-    'BillingHistoryOrder', 'UsageHistoryEvent',
-    'CancelFlowQuestion', 'CancelFlowOffer', 'CancelFlowConfirm', 'CancelFlowEnd',
-    'AdminUsersTable', 'AdminUserDrawer', 'AdminWorkspacesTable', 'AdminWorkspaceDrawer',
-    'AccountMenu', 'WorkspaceSwitcher',
-    'OnboardingProfile', 'OnboardingWorkspace', 'OnboardingTeammates', 'OnboardingPlan',
-  ],
-  server: ['backendAuth'],
-  // Route middleware: the global page guard behind `definePageMeta({ auth })`,
-  // the one way a page says who may open it.
-  middleware: ['backend-access'],
-}
+const REGISTRY: Registry = SNAPSHOTS['.']!.registry!
+const NEXT_REGISTRY: Registry | undefined = NEXT['.']?.registry
 
 /** The experimental tier, by the names STABILITY.md lists. */
 const EXPERIMENTAL = ['./ai', './monitoring', './presence', 'useRoomPresence', 'useAiStream', 'useJob', 'useInboxAdmin', 'useChat', 'useWorkflowStatus', 'useSandboxInbox', 'defineBackendTestApp', 'asUser', 'seedWorkspace', 'upload', 'drain', 'stubStorageFetch', 'seedBilling', 'seedCredits', 'TEST_PNG', 'TEST_STORAGE_URL', 'TEST_UNSAFE', 'TEST_UNSAFE_CODE', 'TEST_FAINT', 'TEST_KNOWN_ABUSE', 'fileExists', 'stubBillingProvider', 'StubBillingProviderOptions', 'TestBillingProvider', 'TestUsageEvent', 'DrainOptions', 'ComponentTestKit', 'BackendTestAppOptions', 'BackendTestApp', 'TestFile', 'TestUploadOptions', 'StubStorageFetchOptions', 'TestTimers', 'TestBilling', './test-utils', 'EmailPreview', 'forceColorScheme', 'CatalogQuota', 'QuotaUsage', 'PricedPlanGift', 'PricedGiftLength', 'useGiftForm', 'DIGITAL_CONTENT_CONSENT_TEXT', 'DIGITAL_CONTENT_CONSENT_VERSION', 'PROVIDER_CAPABILITIES', 'ProviderHttpError', 'ProviderUnsupportedError', 'billingProviderName', 'commerceProviderFromEnv', 'consentFromMetadata', 'consentMetadata', 'createCommerceProvider', 'createCommerceWebhookHandler', 'recordDigitalContentConsent', 'webhookSecretsFromEnv', 'CommerceConfig']
@@ -685,7 +579,7 @@ describe('the registry', () => {
     const registered = [...readModuleSources().matchAll(/\bname: '(\w[\w-]*)'(?:, as: '(\w+)')?/g)]
       .map(([, name, alias]) => alias ?? name!)
       .filter(name => name !== packageJson.name)
-    expect(registered.sort()).toEqual(Object.values(REGISTRY).flat().sort())
+    expect(ratchet(registered, Object.values(REGISTRY).flat(), NEXT_REGISTRY && Object.values(NEXT_REGISTRY).flat())).toEqual([])
   })
 })
 

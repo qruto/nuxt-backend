@@ -155,7 +155,7 @@ The tabs run from general to detailed: what it is, how to connect each service, 
 
 <!-- generated:docs-line (pnpm docs:lookups, from website/shared/docs-version.ts) -->
 
-These docs describe the `0.6.x` line.
+These docs describe the `0.7.x` line.
 
 <!-- /generated:docs-line -->
 

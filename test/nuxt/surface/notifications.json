@@ -1,0 +1,8 @@
+{
+  "entry": "./notifications",
+  "source": "src/convex/integrations/notifications.ts",
+  "kind": "convex",
+  "exports": [
+    "setupNotifications"
+  ]
+}

@@ -1,0 +1,1198 @@
+[
+  {
+    "addImports": {
+      "name": "useAuth",
+      "from": "<src>/runtime/vue/composables/use-auth"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "AuthForm",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/auth/AuthForm.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "AuthFormHeader",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/auth/AuthFormHeader.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "AuthFormChoose",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/auth/AuthFormChoose.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "AuthFormPasskey",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/auth/AuthFormPasskey.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "AuthFormEmail",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/auth/AuthFormEmail.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "AuthFormCode",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/auth/AuthFormCode.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "AuthFormRecover",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/auth/AuthFormRecover.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "AuthFormWaitlisted",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/auth/AuthFormWaitlisted.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "AuthFormInviteCode",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/auth/AuthFormInviteCode.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "AuthFormAge",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/auth/AuthFormAge.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "AuthFormTwoFactor",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/auth/AuthFormTwoFactor.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "AuthFormUndeliverable",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/auth/AuthFormUndeliverable.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "AuthFormPasskeyOffer",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/auth/AuthFormPasskeyOffer.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "AuthFormAgreement",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/auth/AuthFormAgreement.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "AuthFormError",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/auth/AuthFormError.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "WaitlistForm",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/auth/WaitlistForm.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "WaitlistJoin",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/auth/WaitlistJoin.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "WaitlistCode",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/auth/WaitlistCode.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "WaitlistPlace",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/auth/WaitlistPlace.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "WaitlistShare",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/auth/WaitlistShare.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "ReauthenticateDialog",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/auth/ReauthenticateDialog.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "ReauthenticatePasskey",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/auth/ReauthenticatePasskey.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "ReauthenticateCode",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/auth/ReauthenticateCode.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "ProfileSettings",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/account/ProfileSettings.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "ProfileIdentity",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/account/ProfileIdentity.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "ProfileNameSection",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/account/ProfileNameSection.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "ProfileEmailSection",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/account/ProfileEmailSection.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "ProfileLanguageSection",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/account/ProfileLanguageSection.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "ProfilePreferencesSection",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/account/ProfilePreferencesSection.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "SecuritySettings",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/account/SecuritySettings.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "SecurityPasskeys",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/account/SecurityPasskeys.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "SecurityTwoFactor",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/account/SecurityTwoFactor.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "SecuritySessions",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/account/SecuritySessions.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "SecurityAlerts",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/account/SecurityAlerts.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "ConsentPrompt",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/account/ConsentPrompt.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "OnboardingFlow",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/account/OnboardingFlow.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "OnboardingProfile",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/account/OnboardingProfile.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "OnboardingWorkspace",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/account/OnboardingWorkspace.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "OnboardingTeammates",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/account/OnboardingTeammates.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "OnboardingPlan",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/account/OnboardingPlan.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "ActivationChecklist",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/account/ActivationChecklist.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "HowDidYouHear",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/account/HowDidYouHear.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "AccountData",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/account/AccountData.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "AccountExport",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/account/AccountExport.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "AccountDeletion",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/account/AccountDeletion.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "WorkspaceSettings",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/workspaces/WorkspaceSettings.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "WorkspaceList",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/workspaces/WorkspaceList.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "WorkspaceBilling",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/workspaces/WorkspaceBilling.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "WorkspaceCredits",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/workspaces/WorkspaceCredits.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "AcceptInvitation",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/workspaces/AcceptInvitation.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "AcceptInvitationActions",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/workspaces/AcceptInvitationActions.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "AuditLog",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/workspaces/AuditLog.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "AuditLogEvent",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/workspaces/AuditLogEvent.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "PricingTable",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/billing/PricingTable.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "PricingPeriodSwitch",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/billing/PricingPeriodSwitch.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "PricingCurrencySelect",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/billing/PricingCurrencySelect.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "PricingPlanCard",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/billing/PricingPlanCard.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "PricingPackCard",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/billing/PricingPackCard.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "PricingCancelConfirm",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/billing/PricingCancelConfirm.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "PricingChangeConfirm",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/billing/PricingChangeConfirm.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "PricingEmailOptOut",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/billing/PricingEmailOptOut.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "BillingCheckoutLink",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/billing/BillingCheckoutLink.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "BillingPortalLink",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/billing/BillingPortalLink.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "BillingHistory",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/billing/BillingHistory.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "BillingHistoryOrder",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/billing/BillingHistoryOrder.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "UsageHistory",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/billing/UsageHistory.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "UsageHistoryEvent",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/billing/UsageHistoryEvent.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "UpgradePrompt",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/billing/UpgradePrompt.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "CancelFlow",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/billing/CancelFlow.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "CancelFlowQuestion",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/billing/CancelFlowQuestion.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "CancelFlowOffer",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/billing/CancelFlowOffer.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "CancelFlowConfirm",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/billing/CancelFlowConfirm.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "CancelFlowEnd",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/billing/CancelFlowEnd.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "WithdrawalButton",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/billing/WithdrawalButton.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "GiftForm",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/billing/GiftForm.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "GiftList",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/billing/GiftList.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "ReferralCard",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/billing/ReferralCard.vue"
+    }
+  },
+  {
+    "addTemplate": {
+      "filename": "nuxt-backend/lazy/AdminUsers.mjs"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "AdminUsers",
+      "export": "AdminUsers",
+      "filePath": "<buildDir>/nuxt-backend/lazy/AdminUsers.mjs",
+      "declarationPath": "<src>/runtime/vue/components/admin/AdminUsers.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "AdminUsersTable",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/admin/AdminUsersTable.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "AdminUserDrawer",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/admin/AdminUserDrawer.vue"
+    }
+  },
+  {
+    "addTemplate": {
+      "filename": "nuxt-backend/lazy/AdminWorkspaces.mjs"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "AdminWorkspaces",
+      "export": "AdminWorkspaces",
+      "filePath": "<buildDir>/nuxt-backend/lazy/AdminWorkspaces.mjs",
+      "declarationPath": "<src>/runtime/vue/components/admin/AdminWorkspaces.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "AdminWorkspacesTable",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/admin/AdminWorkspacesTable.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "AdminWorkspaceDrawer",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/admin/AdminWorkspaceDrawer.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "Gate",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/shell/Gate.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "BackendNotices",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/shell/BackendNotices.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "AccessDenied",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/shell/AccessDenied.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "ConnectionStatus",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/shell/ConnectionStatus.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "UploadField",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/shell/UploadField.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "NotificationInbox",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/shell/NotificationInbox.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "NotificationInboxBell",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/shell/NotificationInboxBell.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "NotificationInboxItem",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/shell/NotificationInboxItem.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "ContactForm",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/shell/ContactForm.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "AppShell",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/shell/AppShell.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "AccountMenu",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/shell/AccountMenu.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "WorkspaceSwitcher",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/shell/WorkspaceSwitcher.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "AiLabel",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/shell/AiLabel.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "LegalProcessors",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/shell/LegalProcessors.vue",
+      "global": true
+    }
+  },
+  {
+    "addComponent": {
+      "name": "LegalStorage",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/shell/LegalStorage.vue",
+      "global": true
+    }
+  },
+  {
+    "addComponent": {
+      "name": "LegalDetail",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/shell/LegalDetail.vue",
+      "global": true
+    }
+  },
+  {
+    "addComponent": {
+      "name": "LegalVersion",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/shell/LegalVersion.vue",
+      "global": true
+    }
+  },
+  {
+    "addComponent": {
+      "name": "LegalContactPoints",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/shell/LegalContactPoints.vue",
+      "global": true
+    }
+  },
+  {
+    "addComponent": {
+      "name": "LegalModeration",
+      "export": "default",
+      "filePath": "<src>/runtime/vue/components/shell/LegalModeration.vue",
+      "global": true
+    }
+  },
+  {
+    "addImports": {
+      "name": "useConnectionState",
+      "from": "<src>/runtime/vue/composables/base-aliases"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useBackendClient",
+      "from": "<src>/runtime/vue/composables/base-aliases"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useLoginFlow",
+      "from": "<src>/runtime/vue/composables/use-login-flow"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useEmailChange",
+      "from": "<src>/runtime/vue/composables/use-email-change"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useWorkspace",
+      "from": "<src>/runtime/vue/composables/use-workspace"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useSearch",
+      "from": "<src>/runtime/vue/composables/use-search"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useBilling",
+      "from": "<src>/runtime/vue/composables/use-billing"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useFeatures",
+      "from": "<src>/runtime/vue/composables/use-features"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useCredits",
+      "from": "<src>/runtime/vue/composables/use-credits"
+    }
+  },
+  {
+    "addImports": {
+      "name": "usePricing",
+      "from": "<src>/runtime/vue/composables/use-pricing"
+    }
+  },
+  {
+    "addImports": {
+      "name": "usePlanChange",
+      "from": "<src>/runtime/vue/composables/use-plan-change"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useBillingSection",
+      "from": "<src>/runtime/vue/composables/use-billing-section"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useCampaign",
+      "from": "<src>/runtime/vue/composables/use-campaign"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useOrders",
+      "from": "<src>/runtime/vue/composables/use-orders"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useUsage",
+      "from": "<src>/runtime/vue/composables/use-usage"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useGifts",
+      "from": "<src>/runtime/vue/composables/use-gifts"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useGiftList",
+      "from": "<src>/runtime/vue/composables/use-gift-list"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useGiftForm",
+      "from": "<src>/runtime/vue/composables/use-gift-form"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useWithdrawal",
+      "from": "<src>/runtime/vue/composables/use-withdrawal"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useReferrals",
+      "from": "<src>/runtime/vue/composables/use-referrals"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useReferralInvite",
+      "from": "<src>/runtime/vue/composables/use-referral-invite"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useReferralAdmin",
+      "from": "<src>/runtime/vue/composables/use-referral-admin"
+    }
+  },
+  {
+    "addImports": {
+      "name": "usePasskeys",
+      "from": "<src>/runtime/vue/composables/use-passkeys"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useTwoFactor",
+      "from": "<src>/runtime/vue/composables/use-two-factor"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useRoomPresence",
+      "from": "<src>/runtime/vue/composables/use-room-presence"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useSessions",
+      "from": "<src>/runtime/vue/composables/use-sessions"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useSignInAlerts",
+      "from": "<src>/runtime/vue/composables/use-sign-in-alerts"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useReauthentication",
+      "from": "<src>/runtime/vue/composables/use-reauthentication"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useAuditLog",
+      "from": "<src>/runtime/vue/composables/use-audit-log"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useAccount",
+      "from": "<src>/runtime/vue/composables/use-account"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useConsents",
+      "from": "<src>/runtime/vue/composables/use-consents"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useAdmin",
+      "from": "<src>/runtime/vue/composables/use-admin"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useFlag",
+      "from": "<src>/runtime/vue/composables/use-flags"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useFlagAdmin",
+      "from": "<src>/runtime/vue/composables/use-flags"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useAccessPhase",
+      "from": "<src>/runtime/vue/composables/use-access"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useInvite",
+      "from": "<src>/runtime/vue/composables/use-access"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useMemberTicket",
+      "from": "<src>/runtime/vue/composables/use-access"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useAccessAdmin",
+      "from": "<src>/runtime/vue/composables/use-access"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useWaitlist",
+      "from": "<src>/runtime/vue/composables/use-waitlist"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useWaitlistAdmin",
+      "from": "<src>/runtime/vue/composables/use-waitlist-admin"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useShareLink",
+      "from": "<src>/runtime/vue/composables/use-share-link"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useUploadField",
+      "from": "<src>/runtime/vue/composables/use-upload-field"
+    }
+  },
+  {
+    "addImports": {
+      "name": "preparePhoto",
+      "from": "<src>/runtime/vue/composables/prepare-photo"
+    }
+  },
+  {
+    "addImports": {
+      "name": "isPhotoFile",
+      "from": "<src>/runtime/vue/composables/prepare-photo"
+    }
+  },
+  {
+    "addImports": {
+      "name": "PhotoPrepError",
+      "from": "<src>/runtime/vue/composables/prepare-photo"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useNotifications",
+      "from": "<src>/runtime/vue/composables/use-notifications"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useNotificationInbox",
+      "from": "<src>/runtime/vue/composables/use-notification-inbox"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useEmailPreferences",
+      "from": "<src>/runtime/vue/composables/use-email-preferences"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useEmailLink",
+      "from": "<src>/runtime/vue/composables/use-email-link"
+    }
+  },
+  {
+    "addImports": {
+      "name": "usePushSubscription",
+      "from": "<src>/runtime/vue/composables/use-push-subscription"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useInstallPrompt",
+      "from": "<src>/runtime/vue/composables/use-install-prompt"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useAnnouncements",
+      "from": "<src>/runtime/vue/composables/use-announcements"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useAnnouncementsAdmin",
+      "from": "<src>/runtime/vue/composables/use-announcements"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useContactForm",
+      "from": "<src>/runtime/vue/composables/use-contact-form"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useReportForm",
+      "from": "<src>/runtime/vue/composables/use-report-form"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useReportAppeal",
+      "from": "<src>/runtime/vue/composables/use-report-appeal"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useOnboarding",
+      "from": "<src>/runtime/vue/composables/use-onboarding"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useActivation",
+      "from": "<src>/runtime/vue/composables/use-activation"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useExperiment",
+      "from": "<src>/runtime/vue/composables/use-experiment"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useAppShell",
+      "from": "<src>/runtime/vue/composables/use-app-shell"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useInboxAdmin",
+      "from": "<src>/runtime/vue/composables/use-inbox-admin"
+    }
+  },
+  {
+    "addImports": {
+      "name": "getBackendError",
+      "from": "<src>/runtime/vue/utils/backend-error"
+    }
+  },
+  {
+    "addImports": {
+      "name": "formatBillingAmount",
+      "from": "<src>/runtime/vue/composables/billing-format"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useBackendConfig",
+      "from": "<src>/runtime/vue/composables/use-backend-config"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useLabels",
+      "from": "<src>/runtime/vue/composables/use-labels"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useBackendPagePath",
+      "from": "<src>/runtime/vue/composables/use-backend-page-path"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useReturnPath",
+      "from": "<src>/runtime/vue/composables/use-return-path"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useEmailStatus",
+      "from": "<src>/runtime/vue/composables/use-email-status"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useSandboxInbox",
+      "from": "<src>/runtime/vue/composables/use-sandbox-inbox"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useWorkflowStatus",
+      "from": "<src>/runtime/vue/composables/use-workflow"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useAiStream",
+      "from": "<src>/runtime/vue/composables/use-ai-stream"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useJob",
+      "from": "<src>/runtime/vue/composables/use-job"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useAiLabel",
+      "from": "<src>/runtime/vue/composables/use-ai-label"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useChat",
+      "from": "<src>/runtime/vue/composables/use-chat"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useHumanCheck",
+      "from": "<src>/runtime/vue/composables/use-human-check"
+    }
+  },
+  {
+    "addServerImports": [
+      {
+        "name": "backendAuth",
+        "from": "<src>/runtime/server/monitoring/backend-calls"
+      }
+    ]
+  }
+]

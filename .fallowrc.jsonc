@@ -116,7 +116,7 @@
     // file; nothing here imports it by path.
     { "file": "src/runtime/vue/auth-client.ts", "exports": ["AuthClient"] },
     // Auto-imports registered by name (addImports / addComponent in
-    // src/nuxt/registry.ts, frozen by test/nuxt/public-surface.test.ts): the app
+    // src/nuxt/registry/, frozen by test/nuxt/public-surface.test.ts): the app
     // reaches them through the auto-import, never by importing the file.
     { "file": "src/runtime/vue/composables/base-aliases.ts", "exports": ["useConnectionState", "useBackendClient"] },
     { "file": "src/runtime/vue/composables/use-ai-stream.ts", "exports": ["useAiStream"] },

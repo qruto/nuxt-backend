@@ -14,7 +14,7 @@ import { backendError } from '../errors.js'
 // their token expires. The runtime rows live beside the functions they gate
 // (`BILLING_ACCESS` and `ADMIN_WRITE` in billing, the tiers of
 // `createFunctions`, each auth function's own); the probe suite's registry
-// (test/convex-component/authorization-policies.ts) mirrors them for every
+// (test/convex-component/authorization-policies/) mirrors them for every
 // public function the scaffold ships, and calls each one as every kind of
 // caller.
 

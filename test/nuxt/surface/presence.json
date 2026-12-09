@@ -1,0 +1,8 @@
+{
+  "entry": "./presence",
+  "source": "src/convex/integrations/presence.ts",
+  "kind": "convex",
+  "exports": [
+    "setupPresence"
+  ]
+}

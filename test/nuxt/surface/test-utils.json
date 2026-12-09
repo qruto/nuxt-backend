@@ -1,0 +1,12 @@
+{
+  "entry": "./test-utils",
+  "source": "src/runtime/test-utils/index.ts",
+  "kind": "runtime",
+  "exports": [
+    "backendMockProvides",
+    "backendTestAliases",
+    "createBackendMock",
+    "renderEmail",
+    "resetBackendMock"
+  ]
+}

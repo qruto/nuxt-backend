@@ -1,0 +1,13 @@
+{
+  "entry": "./rate-limit",
+  "source": "src/convex/integrations/rate-limit.ts",
+  "kind": "convex",
+  "exports": [
+    "DAY",
+    "DEFAULT_LIMITS",
+    "HOUR",
+    "MINUTE",
+    "SECOND",
+    "setupRateLimiter"
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "entry": "./admin",
+  "source": "src/convex/integrations/admin.ts",
+  "kind": "convex",
+  "exports": [
+    "IMPERSONATION_SESSION_SECONDS",
+    "setupAdmin",
+    "setupWebhooks"
+  ]
+}

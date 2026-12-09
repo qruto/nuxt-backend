@@ -13,7 +13,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
-import { BRAND_NAME, PROVIDER_WORDED_COMPONENTS } from '../../src/nuxt/registry.ts'
+import { BRAND_NAME, PROVIDER_WORDED_COMPONENTS } from '../../src/nuxt/registry/brand.ts'
 import { REGISTERED_UI, uiPath } from '../../src/ui/registry.ts'
 
 /** The repository root. */
@@ -376,9 +376,11 @@ const stringOf = node => node && ts.isStringLiteralLike(node) ? node.text : unde
 /** The path a `resolver.resolve('./runtime/…')` names, as its source file, or `undefined`. */
 function resolvedFile(node) {
   if (!node || !ts.isCallExpression(node) || node.expression.getText() !== 'resolver.resolve') return undefined
-  const path = stringOf(node.arguments[0])
-  return path ? `src/${path.replace(/^\.\//, '')}.ts` : undefined
+  return sourceFileOf(stringOf(node.arguments[0]))
 }
+
+/** The source file of a path the module's resolver takes: `./runtime/x` → `src/runtime/x.ts`. */
+const sourceFileOf = path => (path ? `src/${path.replace(/^\.\//, '')}.ts` : undefined)
 
 /** Every call of a function by name in a file, with its first argument. */
 function callsOf(file, name) {
@@ -418,8 +420,6 @@ function registration(file, call) {
   const options = argument && ts.isCallExpression(argument) && argument.expression.getText() === 'lazily' ? argument.arguments[0] : argument
   const [object] = objectsIn(options)
   if (!object) throw unreadable(file, call)
-  // A development-only stand-in for a renamed component, registered under a name it is passed.
-  if (propertyOf(object, 'priority')) return null
   const name = stringOf(propertyOf(object, 'name'))
   const exported = stringOf(propertyOf(object, 'export'))
   if (!name || !exported) throw unreadable(file, call)
@@ -427,8 +427,8 @@ function registration(file, call) {
 }
 
 /** The module's components: its own (with the export they register) and its neutral names for the base module's. */
-function componentsOf(file) {
-  const read = callsOf(file, 'addComponent').map(call => registration(file, call)).filter(Boolean)
+function componentsOf(files) {
+  const read = files.flatMap(file => callsOf(file, 'addComponent').map(call => registration(file, call)).filter(Boolean))
   // The packaged components, from the UI registry (src/ui/registry.ts): each a `.vue` file's default export.
   const packaged = REGISTERED_UI.filter(entry => entry.kind === 'component').map(entry => ({ name: entry.name, exported: 'default', file: `src/runtime/vue/components/${uiPath(entry)}.vue` }))
   return {
@@ -448,22 +448,41 @@ function importNames(file, call) {
   })
 }
 
-/** The composables the module auto-imports: the `addImports` objects, and the list it loops over. */
-function composablesOf(file) {
-  const direct = callsOf(file, 'addImports').filter(call => objectsIn(call.arguments[0]).length > 0).flatMap(call => importNames(file, call))
-  const listed = sourceOf(file).statements.flatMap(statement => ts.isFunctionDeclaration(statement) ? [statement] : [])
-    .flatMap((fn) => {
-      const lists = []
-      const visit = (node) => {
-        if (ts.isVariableDeclaration(node) && node.name.getText() === 'composables' && node.initializer) lists.push(node.initializer)
-        ts.forEachChild(node, visit)
-      }
-      visit(fn)
-      return lists
-    })
-    .flatMap(list => objectsIn(list).map(object => ({ name: stringOf(propertyOf(object, 'name')), file: resolvedFile(propertyOf(object, 'from')) })))
+/** A parsed file's top-level `const` declaration, by name. */
+export function constDeclaration(source, name) {
+  return source.statements.filter(ts.isVariableStatement).flatMap(statement => statement.declarationList.declarations)
+    .find(candidate => candidate.name.getText() === name)
+}
+
+/** A top-level `const` of a file, by name: its initializer. */
+function constantOf(file, name) {
+  const declaration = constDeclaration(sourceOf(file), name)
+  if (!declaration?.initializer) throw new Error(`surface: ${file} has no \`${name}\` list; update scripts/lib/surface.mjs`)
+  return declaration.initializer
+}
+
+/**
+ * The composables the module auto-imports, in the order it registers them:
+ * the `addImports` objects of the registry's files (`useAuth`, first), then
+ * the index's `COMPOSABLES`, each `...capability.group` read from the
+ * capability's file as `{ name, from }` literals.
+ */
+function composablesOf(files) {
+  const direct = files.flatMap(file => callsOf(file, 'addImports').filter(call => objectsIn(call.arguments[0]).length > 0).flatMap(call => importNames(file, call)))
+  const index = `${REGISTRY}index.ts`
+  const namespaces = new Map(sourceOf(index).statements.filter(ts.isImportDeclaration).flatMap((statement) => {
+    const bindings = statement.importClause?.namedBindings
+    return bindings && ts.isNamespaceImport(bindings) ? [[bindings.name.text, `${REGISTRY}${stringOf(statement.moduleSpecifier).replace(/^\.\//, '')}.ts`]] : []
+  }))
+  const listed = constantOf(index, 'COMPOSABLES').elements.flatMap((element) => {
+    const group = ts.isSpreadElement(element) && ts.isPropertyAccessExpression(element.expression) ? element.expression : undefined
+    const file = group && namespaces.get(group.expression.getText())
+    if (!file) throw new Error(`surface: ${index} lists ${element.getText()}, which is no capability's group`)
+    return objectsIn(constantOf(file, group.name.text))
+      .map(object => ({ name: stringOf(propertyOf(object, 'name')), file: sourceFileOf(stringOf(propertyOf(object, 'from'))) }))
+  })
   const all = [...direct, ...listed]
-  if (all.some(item => !item.name || !item.file)) throw new Error('surface: a composable in src/nuxt/registry.ts has no literal name or resolved file')
+  if (all.some(item => !item.name || !item.file)) throw new Error(`surface: a composable in ${REGISTRY} has no literal name or file`)
   return all
 }
 
@@ -473,6 +492,9 @@ export function appAliases() {
   if (aliases.length === 0) throw new Error('surface: read no #backend alias from src/aliases.ts')
   return aliases
 }
+
+/** The registry: one file per capability, composed by its index (src/nuxt/registry/index.ts). */
+const REGISTRY = 'src/nuxt/registry/'
 
 /** A list the registry must not leave empty. */
 function nonEmpty(kind, list) {
@@ -488,8 +510,9 @@ function nonEmpty(kind, list) {
  * `#backend/*` aliases.
  */
 export function moduleRegistry() {
-  const files = readdirSync(join(root, 'src/nuxt')).filter(file => file.endsWith('.ts')).sort().map(file => `src/nuxt/${file}`)
-  const { own, aliases } = componentsOf('src/nuxt/registry.ts')
+  const files = readdirSync(join(root, 'src/nuxt'), { recursive: true }).map(file => `src/nuxt/${file.replaceAll('\\', '/')}`).filter(file => file.endsWith('.ts')).sort()
+  const registry = files.filter(file => file.startsWith(REGISTRY))
+  const { own, aliases } = componentsOf(registry)
   const registered = files.flatMap(file => callsOf(file, 'addRouteMiddleware').map((call) => {
     const options = objectsIn(call.arguments[0])[0] ?? { properties: [] }
     const name = stringOf(propertyOf(options, 'name'))
@@ -498,7 +521,7 @@ export function moduleRegistry() {
   }))
   const middleware = registered.map(entry => entry.name)
   return {
-    composables: nonEmpty('composables', composablesOf('src/nuxt/registry.ts')),
+    composables: nonEmpty('composables', composablesOf(registry)),
     components: nonEmpty('components', own),
     parts: REGISTERED_UI.filter(entry => entry.kind === 'part').map(entry => ({ name: entry.name, parent: entry.parent, file: `src/runtime/vue/components/${uiPath(entry)}.vue` })),
     aliases: nonEmpty('component aliases', aliases),
@@ -516,8 +539,7 @@ const BASE_GROUPS = new Set(['core', 'betterAuth', 'polar'])
 
 /** The `{ name, type? }` entries of one of the base module's registration tables, by group. */
 function baseTable(source, table) {
-  const declaration = source.statements.filter(ts.isVariableStatement).flatMap(statement => statement.declarationList.declarations)
-    .find(candidate => candidate.name.getText() === table)
+  const declaration = constDeclaration(source, table)
   if (!declaration || !ts.isObjectLiteralExpression(declaration.initializer)) throw new Error(`surface: nuxt-convex-module has no ${table} table`)
   const entries = []
   for (const group of declaration.initializer.properties.filter(ts.isPropertyAssignment)) {
@@ -535,7 +557,7 @@ function baseTable(source, table) {
 
 /**
  * The base module's auto-imports an app keeps, by kind: the ones whose names
- * say no brand (src/nuxt/registry.ts hides the rest) of the groups this
+ * say no brand (src/nuxt/registry/brand.ts hides the rest) of the groups this
  * package turns on.
  */
 export function baseModuleSurface() {

@@ -1,0 +1,10 @@
+{
+  "entry": "./access",
+  "source": "src/convex/integrations/launch.ts",
+  "kind": "convex",
+  "exports": [
+    "ACCESS_PHASES",
+    "setupAccess",
+    "setupWaitlist"
+  ]
+}

@@ -1,0 +1,9 @@
+[
+  {
+    "addComponent": {
+      "name": "StorageImage",
+      "filePath": "<root>/node_modules/nuxt-convex-module/dist/runtime/vue/components/convex-image.js",
+      "export": "ConvexImage"
+    }
+  }
+]

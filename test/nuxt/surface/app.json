@@ -1,0 +1,9 @@
+{
+  "entry": "./app",
+  "source": "src/convex/app.ts",
+  "kind": "convex",
+  "exports": [
+    "backendEnv",
+    "backendEnvironment"
+  ]
+}

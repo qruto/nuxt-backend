@@ -73,7 +73,7 @@ function listFiles(dir: string, prefix = ''): string[] {
 
 describe('the home page init writes', () => {
   it('calls only composables the module registers, and links to ready-made pages that exist', () => {
-    const registry = readFileSync(join(rootDir, 'src/nuxt/registry.ts'), 'utf-8')
+    const registry = readdirSync(join(rootDir, 'src/nuxt/registry')).map(file => readFileSync(join(rootDir, 'src/nuxt/registry', file), 'utf-8')).join('\n')
     const composables = [...new Set(DEFAULT_INDEX_PAGE_TEMPLATE.match(/\buse[A-Z]\w+/g))]
     expect(composables).toEqual(['useBackendConfig', 'useAuth', 'useBackendPagePath'])
     for (const name of composables) expect(registry, name).toContain(`name: '${name}'`)

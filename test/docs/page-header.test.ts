@@ -7,7 +7,7 @@ import { expected } from '../../scripts/sync-panels.mjs'
 import { playgroundRoutes } from '../helpers/playground-routes'
 import { REPOSITORY } from '../../website/shared/page-keys'
 import { BACKEND_CALL, namedComponents, needsBackend, pascalCase, siteComponents } from './components'
-import { at, contentFile, contentRoute, GENERATED_REFERENCE, read, walk } from './helpers'
+import { aheadOfCode, at, contentFile, contentRoute, GENERATED_REFERENCE, read, walk } from './helpers'
 
 // What a docs page's header and aside promise, from its frontmatter: the
 // Try live, API and Source keys lead somewhere real, the live demos sit
@@ -19,12 +19,19 @@ const DOCS = 'website/content/docs'
 const pages = walk(DOCS, ['.md']).map(file => file.slice(file.indexOf(DOCS)))
 const handWritten = pages.filter(file => !`${file}/`.includes(GENERATED_REFERENCE))
 
+/**
+ * The hand-written pages that describe built code. A page ahead of it
+ * (`status: planned` or `changing`, website/shared/planned.ts) may name
+ * a demo, a reference page or a file that arrives with the code.
+ */
+const built = handWritten.filter(file => !aheadOfCode(file))
+
 /** A page's frontmatter, read as YAML: any list style, nested keys, real booleans. */
 function fields(file: string): Record<string, unknown> {
   const block = read(file).match(/^---\n([\s\S]*?)\n---\n/)?.[1]
   return (block ? parse(block) as Record<string, unknown> | null : null) ?? {}
 }
-const withField = (name: string) => handWritten.flatMap((file) => {
+const withField = (name: string) => built.flatMap((file) => {
   const value = fields(file)[name]
   return typeof value === 'string' && value ? [[contentRoute(file), value] as const] : []
 })
