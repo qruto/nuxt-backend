@@ -33,3 +33,39 @@
 # as well. GitHub still folds a `linguist-generated` file by default, so the
 # diff is one click away rather than unreadable.
 pnpm-lock.yaml linguist-generated
+
+# Written by a command, never by hand: `pnpm generate` (TypeDoc, the docs'
+# lookups and includes, the labels, the pages registry, the agent skills'
+# references), Convex codegen, or the module's own config writer. CI fails when
+# a committed copy differs from a fresh run, so review the source that produced
+# a change rather than the change itself. `linguist-generated` folds each file
+# in a pull request and keeps it out of the language statistics; the diff
+# stays one click away.
+website/content/docs/10.reference/10.api/** linguist-generated
+website/content/docs/05.ship/6.releases/1.changelog.md linguist-generated
+website/content/docs/05.ship/6.releases/2.stability.md linguist-generated
+**/_generated/** linguist-generated
+*.generated.ts linguist-generated
+src/pages/registry.ts linguist-generated
+src/runtime/locales/en.json linguist-generated
+src/convex/label-translations.ts linguist-generated
+skills/*/references/api.md linguist-generated
+skills/nuxt-backend/references/surface.json linguist-generated
+skills/nuxt-backend/references/renames.json linguist-generated
+skills/nuxt-backend-upgrade/references/upgrade.md linguist-generated
+
+# The docs MCP's lookups: one JSON string per entry, each a whole Markdown
+# section on one line, so a line diff of it is one unreadable line per change.
+# `-diff` makes `git diff` say only that it changed; the pages the lookups are
+# read from (`<!-- generated:… -->` regions under website/content) show the
+# same change as prose.
+website/server/docs-mcp/lookups.generated.json linguist-generated -diff
+
+# Third-party agent skills, restored from skills-lock.json by `pnpm
+# skills:install`: vendored, so out of the language statistics. They stay
+# diffed — a skill is instructions an agent follows, and an upstream change to
+# one is worth reading. The two skills this repository writes itself are not
+# vendored (the `nuxt-backend*` entries are symlinks into skills/).
+.agents/skills/** linguist-vendored
+.agents/skills/depth-design/** -linguist-vendored
+.agents/skills/test-nuxt-backend/** -linguist-vendored

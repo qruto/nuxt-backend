@@ -16,7 +16,7 @@ pnpm run check:rulesets     # needs `gh auth` or GH_TOKEN
 
 | File | State | What it does |
 | --- | --- | --- |
-| `main-guard.json` | active | Blocks deletion and force-pushes on `main`, with no bypass for anyone |
+| `main-guard.json` | active | Blocks deletion and force-pushes on `main`, and any unsigned or merge commit, with no bypass for anyone |
 | `main-pr-gate.json` | active | Makes CI actually gate a merge — see below |
 | `tag-guard.json` | active | Freezes `v*` tags: no update, delete or force-push |
 
@@ -37,7 +37,9 @@ rewriting are `main-guard`'s, below.
 ## `main-guard`
 
 `deletion` and `non_fast_forward`: `main` can't be deleted or force-pushed, so history can be
-added to, never rewritten. It is its own ruleset with no bypass actor at all, so nothing about the
+added to, never rewritten. `required_signatures` and `required_linear_history`: every commit on
+`main` is signed and none is a merge commit, so the break-glass bypass of the merge gate cannot
+land an unsigned commit or a merge either. It is its own ruleset with no bypass actor at all, so nothing about the
 merge gate (its break-glass bypass, or a week in evaluate mode, which applies to a whole ruleset)
 can ever loosen it.
 

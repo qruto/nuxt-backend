@@ -23,6 +23,7 @@ import { sectionsOf } from './sections.mjs'
 import { sensitiveActionsTable } from './sensitive-actions.mjs'
 import { root } from './source.mjs'
 import { whatYouGet } from './what-you-get.mjs'
+import { DOCS_VERSION } from '../../website/shared/docs-version.ts'
 
 const REFERENCE = 'website/content/docs/10.reference'
 const CONFIGURATION = `${REFERENCE}/05.configuration`
@@ -38,6 +39,8 @@ export const WHAT_YOU_GET_FILE = 'website/shared/what-you-get.json'
  * (or, with no `region`, the whole file).
  */
 export const LOOKUPS = [
+  // The release line the docs describe, where the Start tab says it
+  { file: 'website/content/docs/01.start/index.md', region: 'docs-line', source: 'website/shared/docs-version.ts', render: () => `These docs describe the \`${DOCS_VERSION.line}\` line.` },
   // Configuration
   { file: `${CONFIGURATION}/3.environment-variables.md`, region: 'env', source: 'src/env-registry.ts', render: envTable },
   { file: `${CONFIGURATION}/3.environment-variables.md`, region: 'env-example', source: 'src/capabilities/env-example.ts', render: envExample },
