@@ -79,6 +79,12 @@ const components = {
   backend: {
     // The auth tables' adapter: the fresh member and role reads.
     adapter: { findOne: 'ref:findOne' },
+    // The modules every backend component has, which billing reads unguarded.
+    account: { isDeleting: 'ref:account.isDeleting' },
+    audit: { record: 'ref:audit.record' },
+    flags: { get: 'ref:flags.get' },
+    storage: { quotaUsage: 'ref:storage.quotaUsage' },
+    referrals: { offerFor: 'ref:referrals.offerFor', orderPaid: 'ref:referrals.orderPaid', orderRefunded: 'ref:referrals.orderRefunded' },
     billing: {
       getByUser: 'ref:getByUser',
       upsert: 'ref:upsert',
@@ -695,14 +701,11 @@ describe('orders & invoices', () => {
     expect(mockOrdersInvoice).not.toHaveBeenCalled()
   })
 
-  it('getInvoiceUrl does not let a customer keyed to another entity vouch for its orders', async () => {
+  it('getInvoiceUrl does not let a mapped customer keyed to another entity vouch for its orders', async () => {
     const billing = make()
     withCustomer(billing)
-    // The component still maps u1 onto cus_1, but cus_1 is keyed to another
-    // entity (shared by the 0.1 email lookup): its orders are not u1's.
-    mockCustomersGet.mockResolvedValue({ ok: true, value: { id: 'cus_1', externalId: 'org-0', metadata: {} } } as never)
-    mockOrdersGet.mockResolvedValue({ ok: true, value: providerOrder } as never)
-    vi.spyOn(console, 'error').mockImplementation(() => {})
+    // The component maps u1 onto cus_1, but the order's customer is keyed to another entity.
+    mockOrdersGet.mockResolvedValue({ ok: true, value: { ...providerOrder, customer: { externalId: 'org-0' } } } as never)
 
     await expect(billing.getInvoiceUrl(makeCtx() as never, 'order_1'))
       .rejects.toMatchObject({ data: { code: 'forbidden', reason: 'not_owner' } })
@@ -1340,33 +1343,9 @@ describe('one customer per workspace', () => {
   })
 })
 
-// A customer from before 0.2 has no external id, and every live call goes by it.
-describe('customers from before 0.2', () => {
+// The customer the component maps an entity to, and an earlier one of its owner's email.
+describe('mapped and earlier customers', () => {
   const args = { productIds: ['prod_a'], origin: 'https://app', successUrl: 'https://app/done' }
-
-  it('keys a mapped customer by its entity\'s id on first touch', async () => {
-    const billing = make()
-    vi.spyOn(Polar.prototype, 'getCustomerByUserId').mockResolvedValue({ id: 'cus_old', userId: 'u1' } as never)
-    mockCustomersGet.mockResolvedValue({ ok: true, value: { id: 'cus_old', externalId: null, metadata: { note: 'x' } } } as never)
-    mockCustomersUpdate.mockResolvedValue({ ok: true, value: { id: 'cus_old' } } as never)
-    mockCheckoutsCreate.mockResolvedValue({ ok: true, value: { url: 'https://checkout/1' } } as never)
-
-    await invoke(billing.api.generateCheckoutLink)(makeCtx(), args)
-
-    expect(mockCustomersUpdate).toHaveBeenCalledWith(expect.anything(), { id: 'cus_old', customerUpdate: { externalId: 'u1', metadata: { note: 'x', userId: 'u1' } } })
-    expect(mockCheckoutsCreate).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ externalCustomerId: 'u1' }))
-  })
-
-  it('refuses an entity mapped onto a customer another entity is keyed to', async () => {
-    const billing = make({ billTo: 'workspace' })
-    vi.spyOn(Polar.prototype, 'getCustomerByUserId').mockResolvedValue({ id: 'cus_shared', userId: 'org-1' } as never)
-    mockCustomersGet.mockResolvedValue({ ok: true, value: { id: 'cus_shared', externalId: 'org-0', metadata: {} } } as never)
-    vi.spyOn(console, 'error').mockImplementation(() => {})
-
-    await expect(invoke(billing.api.generateCheckoutLink)(makeCtx(), args)).rejects.toMatchObject({ data: { code: 'forbidden', reason: 'customer_taken' } })
-    expect(mockCustomersUpdate).not.toHaveBeenCalled()
-    expect(mockCheckoutsCreate).not.toHaveBeenCalled()
-  })
 
   it('refuses an entity mapped onto a customer the provider does not know, from another organization, and reads nothing for it', async () => {
     const billing = make({ billTo: 'workspace' })
@@ -1382,38 +1361,6 @@ describe('customers from before 0.2', () => {
     // A live read shows nothing, rather than another organization's.
     expect(await billing.getOrders(makeCtx() as never)).toStrictEqual({ items: [], pagination: { totalCount: 0, maxPage: 0 } })
     expect(mockOrdersList).not.toHaveBeenCalled()
-  })
-
-  it('keys a mapped customer before reading its orders and usage by the entity\'s id', async () => {
-    const billing = make()
-    vi.spyOn(Polar.prototype, 'getCustomerByUserId').mockResolvedValue({ id: 'cus_old', userId: 'u1' } as never)
-    mockCustomersGet.mockResolvedValue({ ok: true, value: { id: 'cus_old', externalId: null, metadata: {} } } as never)
-    mockCustomersUpdate.mockResolvedValue({ ok: true, value: { id: 'cus_old' } } as never)
-    mockOrdersList.mockResolvedValue({ ok: true, value: { result: { items: [{ id: 'order_old' }], pagination: { totalCount: 1, maxPage: 1 } } } } as never)
-    mockEventsList.mockResolvedValue({ ok: true, value: { items: [], pagination: { totalCount: 0, maxPage: 1 } } } as never)
-
-    const orders = await billing.getOrders(makeCtx() as never)
-    await billing.getUsageHistory(makeCtx() as never)
-
-    // Keyed before the read, so the 0.1 customer's orders are found by its entity's id.
-    expect(mockCustomersUpdate).toHaveBeenCalledWith(expect.anything(), { id: 'cus_old', customerUpdate: { externalId: 'u1', metadata: { userId: 'u1' } } })
-    expect(mockCustomersUpdate.mock.invocationCallOrder[0]).toBeLessThan(mockOrdersList.mock.invocationCallOrder[0]!)
-    expect(mockOrdersList).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ externalCustomerId: 'u1' }))
-    expect(mockEventsList).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ externalCustomerId: 'u1' }))
-    expect(orders!.items).toHaveLength(1)
-  })
-
-  it('shows no orders or usage for an entity mapped onto another entity\'s customer', async () => {
-    const billing = make({ billTo: 'workspace' })
-    vi.spyOn(Polar.prototype, 'getCustomerByUserId').mockResolvedValue({ id: 'cus_shared', userId: 'org-1' } as never)
-    mockCustomersGet.mockResolvedValue({ ok: true, value: { id: 'cus_shared', externalId: 'org-0', metadata: {} } } as never)
-    vi.spyOn(console, 'error').mockImplementation(() => {})
-    const empty = { items: [], pagination: { totalCount: 0, maxPage: 0 } }
-
-    expect(await billing.getOrders(makeCtx() as never)).toStrictEqual(empty)
-    expect(await billing.getUsageHistory(makeCtx() as never)).toStrictEqual(empty)
-    expect(mockOrdersList).not.toHaveBeenCalled()
-    expect(mockEventsList).not.toHaveBeenCalled()
   })
 
   it('adopts an earlier customer of the user\'s email only for a verified email', async () => {

@@ -28,6 +28,12 @@ const components = {
   polar: { lib: { insertCustomer: ref('insertCustomer') } },
   backend: {
     adapter: { findOne: ref('findOne'), findMany: ref('findMany') },
+    // The modules every backend component has, which billing reads unguarded.
+    account: { isDeleting: ref('account.isDeleting') },
+    audit: { record: ref('audit.record') },
+    flags: { get: ref('flags.get') },
+    storage: { quotaUsage: ref('storage.quotaUsage') },
+    referrals: { offerFor: ref('referrals.offerFor'), orderPaid: ref('referrals.orderPaid'), orderRefunded: ref('referrals.orderRefunded') },
     billing: Object.fromEntries(['getByUser', 'upsert', 'userByCustomer', 'entityProfile', 'claimTrial', 'markTrialUsed', 'reserveDiscountCode', 'releaseDiscountCode', 'recordSubscriptionChange', 'subscriptionChanges'].map(name => [name, ref(name)])),
     gifts: Object.fromEntries(['create', 'activePass', 'get', 'trialPassTaken', 'startTrialPass', 'registerSweep'].map(name => [name, ref(`gifts.${name}`)])),
     subscriptions: Object.fromEntries(['recordOffer', 'lastOffer', 'takeOffer', 'releaseOffer', 'recordConsent', 'confirmConsent', 'purchasedAt', 'markOnce', 'recordWithdrawal', 'withdrawalOf', 'lifecycleConsole'].map(name => [name, ref(`lifecycle.${name}`)])),

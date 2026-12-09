@@ -28,13 +28,8 @@ export { APIError }
 /** The app's paths `setupAuth({ paths })` takes: the `paths` of the generated `paths.generated.ts`. */
 export type { BackendPaths } from '../paths.js'
 
-/**
- * `storesLastSignInCookie`, the consent check an app's own
- * `lastLoginMethod` passes as `beforeStoreCookie`, and the deprecated
- * `resolveSignInMethod`, kept until a later minor release removes it.
- */
-// eslint-disable-next-line @typescript-eslint/no-deprecated -- the deprecation cycle keeps the name exported
-export { resolveSignInMethod, storesLastSignInCookie } from './plugins.js'
+/** The consent check an app's own `lastLoginMethod` passes as `beforeStoreCookie`. */
+export { storesLastSignInCookie } from './plugins.js'
 
 // `setupAuth` is the entry's one builder: every auth instance is built
 // through it. The public types live in auth-types.ts and are re-exported in

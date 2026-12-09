@@ -5,7 +5,7 @@ import { backendError } from '../errors.js'
 import { setupAccount } from '../integrations/account.js'
 import { setupAudit } from '../integrations/audit.js'
 import { identitySessionId } from './identity.js'
-import type { AuthComponentApi, AuthIntegrations, AuthSetupComponents, PublicAuthComponentRef } from './auth-types.js'
+import type { AuthAccount, AuthAudit, AuthComponentApi, AuthIntegrations, AuthSetupComponents, PublicAuthComponentRef } from './auth-types.js'
 import type { AuthRuntime, ChannelOpen, DeviceCheck, SeenDevice, SuppressionCheck, UserExists } from './runtime.js'
 import { pauseCheck } from '../pauses.js'
 import { componentGuests } from './guest-claim.js'
@@ -112,23 +112,18 @@ function componentUserExists(components: AuthSetupComponents): UserExists | unde
 
 /**
  * The audit trail the auth layer records on when the app passes no
- * `audit`: the component's own, with no `onEvent`. `undefined` without
- * the component's audit module (a component built before it).
+ * `audit`: the component's own, with no `onEvent`.
  */
-function componentAudit(components: AuthSetupComponents): AuthRuntime['audit'] {
-  const backend = components.backend as { audit?: unknown, adapter?: unknown } | undefined
-  return backend?.audit && backend.adapter ? setupAudit(components) : undefined
+function componentAudit(components: AuthSetupComponents): AuthAudit {
+  return setupAudit(components)
 }
 
 /**
  * What erases an account when the app passes no `account`: the
  * component's own participants, with nothing of the providers' or the
- * app's. `undefined` without the component's account module (a component
- * built before it).
+ * app's.
  */
-function componentAccount(components: AuthSetupComponents): AuthRuntime['account'] {
-  const backend = components.backend as { account?: unknown, adapter?: unknown } | undefined
-  if (!backend?.account || !backend.adapter) return undefined
+function componentAccount(components: AuthSetupComponents): AuthAccount {
   // No grace period without the app's own instance: the scheduled erasure runs the app's `eraseAccountData`, which only `backend/account.ts` exports.
   const { scheduleDeletion: _scheduleDeletion, ...immediate } = setupAccount(components)
   return immediate
@@ -170,9 +165,9 @@ export function resolveIntegrations<DM extends GenericDataModel>(
   return {
     ...(userExists ? { userExists } : {}),
     ...integrations,
-    ...(audit ? { audit } : {}),
-    ...(account ? { account } : {}),
-    ...(guests ? { guests } : {}),
+    audit,
+    account,
+    guests,
     ...(suppressed ? { suppressed } : {}),
     ...(devices ? { devices } : {}),
     ...(channelOpen ? { channelOpen } : {}),

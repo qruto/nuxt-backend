@@ -187,7 +187,7 @@ export function setupBilling(
   const catalogDiscounts = createCatalogDiscounts(context)
   const customers = createCustomers(context, rules)
   const freePlan = createFreePlan(context, customers)
-  const entitlements = createEntitlements(context, customers)
+  const entitlements = createEntitlements(context)
   const { getCustomerState, forgetEntity } = entitlements
   const credits = createCredits(context, entitlements)
   const { reserveCredits, settleSpend, releaseSpend, spendCredits, refundCredits, reportCost } = credits

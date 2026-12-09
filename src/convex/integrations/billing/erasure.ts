@@ -35,8 +35,8 @@ export function createBillingErasure(
 
   /**
    * Delete and anonymize an entity's provider customer: by its external id,
-   * or, for a customer an earlier release mapped but never keyed (keying is
-   * lazy), by the provider id the app mapped it to.
+   * or, for a customer a release before 0.2 mapped and no read keyed
+   * since, by the provider id the app mapped it to: erasure still reaches it.
    */
   const deleteCustomer = async (ctx: RunWriteCtx, entityId: string): Promise<void> => {
     const byExternal = await customersDeleteExternal(provider.polar, { externalId: entityId, anonymize: true })

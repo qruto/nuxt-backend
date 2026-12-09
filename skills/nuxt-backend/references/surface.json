@@ -21,7 +21,6 @@
     "nuxt-backend/auth": {
       "values": [
         "APIError",
-        "resolveSignInMethod",
         "setupAuth",
         "storesLastSignInCookie"
       ],

@@ -29,20 +29,11 @@ export interface BillingActivity<T extends BackendEventType> {
 export type RecordBillingEvent = <T extends BackendEventType>(ctx: RunWriteCtx & Partial<Pick<AuditCtx, 'auth'>>, entityId: string, event: BillingActivity<T>) => Promise<void>
 
 /**
- * The audit trail billing records on: the app's instance (`setupBilling({
- * audit })`), else the component's own when the component has its audit
- * module, else none (a component built before it).
- */
-function trailOf(components: BillingComponents, audit: BillingAudit | undefined): BillingAudit | undefined {
-  if (audit) return audit
-  const backend = components.backend as { audit?: unknown, adapter?: unknown }
-  return backend.audit && backend.adapter ? setupAudit(components) : undefined
-}
-
-/**
- * The recorder of one `setupBilling` call. An entity is a workspace with
- * `billTo: 'workspace'`, so its events name it as their workspace; with
- * `billTo: 'user'` it is an account, which the events are about.
+ * The recorder of one `setupBilling` call, on the app's audit trail
+ * (`setupBilling({ audit })`), else the component's own. An entity is a
+ * workspace with `billTo: 'workspace'`, so its events name it as their
+ * workspace; with `billTo: 'user'` it is an account, which the events are
+ * about.
  */
 export function createBillingActivity(
   components: BillingComponents,
@@ -50,9 +41,9 @@ export function createBillingActivity(
   audit: BillingAudit | undefined,
   entityDeleting: (ctx: RunWriteCtx, entityId: string) => Promise<boolean>,
 ): RecordBillingEvent {
-  const trail = trailOf(components, audit)
+  const trail = audit ?? setupAudit(components)
   return async (ctx, entityId, event) => {
-    if (!trail || !entityId) return
+    if (!entityId) return
     try {
       if (await entityDeleting(ctx, entityId)) return
       await trail.recordBackendEvent(ctx as AuditCtx, {

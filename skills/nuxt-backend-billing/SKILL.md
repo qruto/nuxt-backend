@@ -18,7 +18,7 @@ credits and gifts.
 - A plan has `prices: { month, year }` (cents), one product per price: `products.pro` is the
   monthly one, `products['pro:year']` the yearly one. Its `credits.units` is a month's
   allowance; the yearly price grants twelve times it once a year (`units: { month, year }` to set
-  each). Never write `interval` and `price` on a plan: that is the 0.1 shape, and sync refuses it.
+  each). Never write `interval` and `price` on a plan: sync refuses a plan without `prices`.
 - A switch from a yearly price to a monthly one is scheduled for the paid year's end, whatever
   `proration` says (it reads back as `useBilling().pendingChange`): the year's credits were granted
   up front.

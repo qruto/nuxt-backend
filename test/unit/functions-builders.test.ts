@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createFunctions } from 'nuxt-backend/functions'
 import { backendError, getBackendError } from '#hub/errors'
 
-const component = { backend: { adapter: { findOne: {} as never, updateOne: {} as never } } }
+const component = { backend: { adapter: { findOne: {} as never, updateOne: {} as never }, audit: { record: {} as never } } }
 const components = component
 
 /** Fake `_generated/server` builders: capture the composed definition. */

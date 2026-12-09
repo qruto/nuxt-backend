@@ -7,7 +7,7 @@ import { detectCapabilities, healthStatus, CAPABILITY_NAMES, capabilitySummary, 
 import { appMonitoringDsn, monitoringSdkInstalled } from '../monitoring'
 import { readProductionPosture, type ProductionPosture } from './posture'
 
-/** What `nuxt-backend status --json` prints. */
+/** Each capability's state: what `doctor` opens with, and what the developer MCP's `status` tool answers. */
 export interface StatusReport {
   /** The deployment checked: its kind, and its id when `.env.local` names it. */
   deployment: { kind: CapabilityDeployment, id?: string }
@@ -19,17 +19,24 @@ export interface StatusReport {
   summary: string
 }
 
+/** doctor's findings, and each capability's state read from them, from one run. */
+export interface Diagnosis {
+  findings: Awaited<ReturnType<typeof runDoctorChecks>>
+  report: StatusReport
+}
+
 /**
- * Detect every capability of the project in `rootDir` (production's with `prod`):
- * doctor's checks, run once against the deployment's env names, read once,
- * then each capability's detection over them. No probe of its own beyond the
- * deployment's `BACKEND_ENVIRONMENT`, read off it where it sets one; under
- * `--prod` it comes from production's posture, which doctor's checks read
- * with it (and the live site with it), once.
+ * Run doctor's checks on the project in `rootDir` (production's with
+ * `prod`) once, against the deployment's env names, read once, then detect
+ * each capability over them. No probe of its own beyond the deployment's
+ * `BACKEND_ENVIRONMENT`, read off it where it sets one; under `--prod` it
+ * comes from production's posture, which doctor's checks read with it (and
+ * the live site with it), once. `deployedNames` are the deployment's env
+ * names when the caller read them already (`doctor --fix`).
  */
-export async function collectStatus(rootDir: string, { prod }: { prod: boolean }): Promise<StatusReport> {
+export async function diagnose(rootDir: string, { prod, deployedNames: read }: { prod: boolean, deployedNames?: string[] | null }): Promise<Diagnosis> {
   const env = { ...readEnvFiles(rootDir), ...process.env } as Record<string, string | undefined>
-  const deployedNames = await deploymentEnvNames(rootDir, { prod })
+  const deployedNames = read !== undefined ? read : await deploymentEnvNames(rootDir, { prod })
   const posture = prod && deployedNames ? readProductionPosture(rootDir, deployedNames, () => true) : null
   const [findings, switches] = await Promise.all([
     runDoctorChecks(rootDir, { prod, deployedNames, ...posture ? { posture } : {} }),
@@ -41,7 +48,13 @@ export async function collectStatus(rootDir: string, { prod }: { prod: boolean }
   // Under --prod the env here is not production's: the app's side is unknown.
   const app = { monitoring: !prod && Boolean(appMonitoringDsn(env)) && monitoringSdkInstalled(rootDir) }
   const capabilities = detectCapabilities({ env, deployed: deployedNames ? new Set(deployedNames) : null, switches, deployment: deployment.kind, findings, prod, app })
-  return { deployment, status: healthStatus(capabilities.map(capability => capability.state)), capabilities, summary: capabilitySummary(capabilities.map(capability => capability.state)) }
+  const states = capabilities.map(capability => capability.state)
+  return { findings, report: { deployment, status: healthStatus(states), capabilities, summary: capabilitySummary(states) } }
+}
+
+/** Every capability's state, with doctor's checks run for it: what the developer MCP's `status` tool answers. */
+export async function collectStatus(rootDir: string, { prod }: { prod: boolean }): Promise<StatusReport> {
+  return (await diagnose(rootDir, { prod })).report
 }
 
 /** The switch production's posture read, as detection takes it: one unset or unread is left out. */
@@ -75,28 +88,22 @@ export function terminalShowsColor(stream: { isTTY?: boolean, hasColors?: () => 
 /** Each state's colour, on a terminal that shows colour: the console's three signals and grey. */
 const STATE_COLOR = { live: 'green', test: 'yellow', missing: 'gray', failing: 'red' } as const satisfies Record<CapabilityState, string>
 
-const FINDING_GLYPH = { pass: '✓', warn: '⚠', fail: '✗' } as const
-
 /** The name column: as wide as the longest capability name. */
 const NAME_WIDTH = Math.max(...CAPABILITY_NAMES.map(name => name.length))
 
 /**
- * The console `status` prints: a line per capability with its light, state,
- * providers and why, then the env it lacks and its most pressing finding,
- * and a summary that names the doctor run for the capabilities needing attention.
+ * The lines `doctor` opens with: the deployment it checked, then a line per
+ * capability with its light, state, providers and why, and how many are in
+ * each state. The findings `doctor` prints under them say what each needs.
  */
-export function formatStatus(report: StatusReport, { color = false, prod = false }: { color?: boolean, prod?: boolean } = {}): string[] {
+export function formatCapabilities(report: StatusReport, { color = false }: { color?: boolean } = {}): string[] {
   const light = (state: CapabilityState) => color ? styleText(STATE_COLOR[state], STATE_GLYPH[state], { validateStream: false }) : STATE_GLYPH[state]
   const { deployment } = report
-  const lines = [`nuxt-backend status · ${deployment.id ? `${deployment.id} (${DEPLOYMENT_KIND_LABEL[deployment.kind]})` : DEPLOYMENT_KIND_LABEL[deployment.kind]}`, '']
-  for (const capability of report.capabilities) {
-    lines.push(`${light(capability.state)} ${capability.name.padEnd(NAME_WIDTH)} ${capability.state.padEnd(10)} ${capability.providers.join(', ')}: ${capability.reason}`)
-    if (capability.missingEnv.length > 0) lines.push(`    unset: ${capability.missingEnv.join(', ')}`)
-    if (capability.top) lines.push(`    ${FINDING_GLYPH[capability.top.status]} ${capability.top.title}: ${capability.top.message}`)
-  }
-  const attention = report.capabilities.filter(capability => capability.top).map(capability => capability.name)
-  lines.push('', attention.length > 0
-    ? `${report.summary} — fixes: npx nuxt-backend doctor --only ${attention.join(',')}${prod ? ' --prod' : ''}`
-    : report.summary)
-  return lines
+  return [
+    `nuxt-backend doctor · ${deployment.id ? `${deployment.id} (${DEPLOYMENT_KIND_LABEL[deployment.kind]})` : DEPLOYMENT_KIND_LABEL[deployment.kind]}`,
+    '',
+    ...report.capabilities.map(capability => `${light(capability.state)} ${capability.name.padEnd(NAME_WIDTH)} ${capability.state.padEnd(10)} ${capability.providers.join(', ')}: ${capability.reason}`),
+    '',
+    report.summary,
+  ]
 }

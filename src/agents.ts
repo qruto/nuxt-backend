@@ -192,44 +192,36 @@ export const AGENT_HINT = 'A coding agent is running this app, which runs on nux
 
 export type McpJsonAction = 'created' | 'added' | 'replaced' | 'unchanged' | 'invalid'
 
-/** Whether a server entry runs the Convex CLI's own MCP server, as `init` wrote it before 0.2.0. */
-function isConvexServer(server: unknown): boolean {
-  return isRecord(server) && Array.isArray(server.args) && server.args.join(' ').includes('convex mcp start')
-}
-
 /**
  * `.mcp.json` with a `nuxt-backend` server. A missing file is created; an
  * existing one gains the server only when it has none by that name, keeping
  * its indentation, final newline and every other server. `force` replaces
  * a `nuxt-backend` server that differs (`replaced`). A file that is not a
- * JSON object is left alone (`invalid`). `convexServer` says whether it
- * still holds the Convex server an earlier version wrote, which the
- * developer server makes redundant.
+ * JSON object is left alone (`invalid`).
  */
-export function mergeMcpJson(existing: string | undefined, { force = false }: { force?: boolean } = {}): { content: string | undefined, action: McpJsonAction, convexServer: boolean } {
+export function mergeMcpJson(existing: string | undefined, { force = false }: { force?: boolean } = {}): { content: string | undefined, action: McpJsonAction } {
   if (existing === undefined) {
-    return { content: `${JSON.stringify({ mcpServers: { [MCP_SERVER_NAME]: DEVELOPER_MCP_SERVER } }, null, 2)}\n`, action: 'created', convexServer: false }
+    return { content: `${JSON.stringify({ mcpServers: { [MCP_SERVER_NAME]: DEVELOPER_MCP_SERVER } }, null, 2)}\n`, action: 'created' }
   }
   let config: unknown
   try {
     config = JSON.parse(existing)
   }
   catch {
-    return { content: undefined, action: 'invalid', convexServer: false }
+    return { content: undefined, action: 'invalid' }
   }
   if (!isRecord(config) || (config.mcpServers !== undefined && !isRecord(config.mcpServers))) {
-    return { content: undefined, action: 'invalid', convexServer: false }
+    return { content: undefined, action: 'invalid' }
   }
   const servers = (config.mcpServers ?? {}) as Record<string, unknown>
-  const convexServer = Object.values(servers).some(isConvexServer)
   const current = servers[MCP_SERVER_NAME]
   if (current !== undefined && (!force || JSON.stringify(current) === JSON.stringify(DEVELOPER_MCP_SERVER))) {
-    return { content: existing, action: 'unchanged', convexServer }
+    return { content: existing, action: 'unchanged' }
   }
   const indent = /^(\s+)"/m.exec(existing)?.[1] ?? '  '
   const eol = existing.endsWith('\n') ? '\n' : ''
   const content = JSON.stringify({ ...config, mcpServers: { ...servers, [MCP_SERVER_NAME]: DEVELOPER_MCP_SERVER } }, null, indent) + eol
-  return { content, action: current === undefined ? 'added' : 'replaced', convexServer }
+  return { content, action: current === undefined ? 'added' : 'replaced' }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -514,9 +506,6 @@ const MCP_MESSAGES: Record<McpJsonAction, string | undefined> = {
   invalid: '.mcp.json is not a JSON object, so it was left alone. Add the developer MCP server yourself: "nuxt-backend": { "command": "npx", "args": ["nuxt-backend", "mcp"] }',
 }
 
-/** What `init` says about a Convex server an earlier version wrote: it stays, and may go. */
-const CONVEX_SERVER_NOTE = 'The convex server in .mcp.json is no longer needed: the nuxt-backend server passes Convex\'s tools through. Remove it when you like'
-
 /** What `writeAgentFiles` did to each file, and the lines `init` prints about it. */
 export interface AgentFilesResult {
   agentsMd: AgentsMdAction
@@ -545,7 +534,6 @@ export function writeAgentFiles(rootDir: string, { force = false, version }: { f
   const mcp = mergeMcpJson(readIfExists(mcpPath), { force })
   if ((mcp.action === 'created' || mcp.action === 'added' || mcp.action === 'replaced') && mcp.content) writeFileSync(mcpPath, mcp.content)
   if (MCP_MESSAGES[mcp.action]) messages.push(MCP_MESSAGES[mcp.action]!)
-  if (mcp.convexServer) messages.push(CONVEX_SERVER_NOTE)
 
   const skills = applyAgentSkills(rootDir, force)
   messages.push(...skills.messages)

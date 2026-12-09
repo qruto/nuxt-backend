@@ -119,15 +119,14 @@ describe('deleting an account', () => {
 })
 
 describe('the erasure the auth layer runs', () => {
-  it('is the component\'s own when the app passes no account instance, and none on a component built before it', () => {
+  it('is the component\'s own when the app passes no account instance', () => {
     const account = resolveIntegrations({ backend: { account: { forget: 'backend.account.forget', soleOwnerships: 'backend.account.soleOwnerships' }, adapter: { findOne: 'backend.adapter.findOne' } } } as never, {} as never).account
     expect(account).toMatchObject({ forget: expect.any(Function), soleOwnerships: expect.any(Function) })
-    expect(resolveIntegrations({ backend: {} } as never, {} as never).account).toBeUndefined()
   })
 
   it('runs the app\'s own instance when setupAuth gets one', () => {
     const mine = { forget: vi.fn(), soleOwnerships: vi.fn() }
-    expect(resolveIntegrations({ backend: {} } as never, { account: mine } as never).account).toBe(mine)
+    expect(resolveIntegrations({ backend: { adapter: { findOne: 'backend.adapter.findOne' } } } as never, { account: mine } as never).account).toBe(mine)
   })
 })
 

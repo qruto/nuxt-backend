@@ -20,6 +20,7 @@ const components = {
     },
     costs: { record: 'ref:costs.record', summary: 'ref:costs.summary' },
     adapter: { findOne: 'ref:adapter.findOne' },
+    flags: { get: 'ref:flags.get' },
   },
   persistentTextStreaming: { lib: { createStream: 'ref:pts.createStream' } },
 } as unknown as AiComponents

@@ -40,12 +40,13 @@ export function authOptionProblems(option: unknown): string[] {
  * The base module's auth switches for a provider. Better Auth: its
  * integration with the package's client, and Convex Auth off even where
  * @convex-dev/auth is installed. Convex Auth: the base module's own
- * integration, Better Auth off, and its Polar integration off with it, as the
- * package's billing runs on Better Auth's accounts.
+ * integration, and Better Auth off. Its Polar integration is off under
+ * both: it only registers checkout and portal link components, which the
+ * package's own billing components replace.
  */
 export function baseAuthOverrides(provider: AuthProvider, { betterAuth, loginPath }: { betterAuth: Record<string, unknown>, loginPath: string }): Record<string, unknown> {
   if (provider === 'convex-auth') return { betterAuth: false, convexAuth: { loginPath }, polar: false }
-  return { betterAuth, convexAuth: false, polar: true }
+  return { betterAuth, convexAuth: false, polar: false }
 }
 
 /**

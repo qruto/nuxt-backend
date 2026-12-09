@@ -127,7 +127,7 @@ Types: `BackendEslintOptions`.
 
 ### `npx nuxt-backend doctor`
 
-Check the project + deployment configuration.
+Show each capability's state — live, test, missing or failing — then check the project + deployment configuration.
 
 - `--cwd`: Project directory
 - `--json`: Machine-readable output
@@ -140,7 +140,7 @@ Check the project + deployment configuration.
 
 ### `npx nuxt-backend status`
 
-Show each capability's state — live, test, missing or failing — with its providers, unset env and most pressing finding.
+Deprecated: `doctor` opens with each capability's state. Prints those lines alone, or with --json as one document.
 
 - `--cwd`: Project directory
 - `--json`: Machine-readable output

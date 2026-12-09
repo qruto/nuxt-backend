@@ -33,9 +33,6 @@ const PROVIDER_OWNER_ONLY = 'Only the workspace owner opens its billing portal f
 /** What a `billTo: 'user'` checkout says when the account's email already pays for another account. */
 const EMAIL_TAKEN = 'Your email already pays for another account. Check out with a different email, or ask the app\'s operator to move that billing profile.'
 
-/** What a checkout says for an entity the component maps onto a customer another entity is keyed to. */
-const MAPPING_TAKEN = 'This billing account is tied to another account\'s billing profile, from before billing gave each its own. Ask the app\'s operator to reset it.'
-
 /** What a billing call says for an entity the component maps onto a customer the provider does not know. */
 const MAPPING_STALE = 'Billing for this account points at a billing profile the provider no longer has, from another billing organization. Ask the app\'s operator to reset it.'
 
@@ -45,13 +42,10 @@ const MAPPING_STALE = 'Billing for this account points at a billing profile the 
  */
 const TRIAL_HOLD_MS = 60 * 60 * 1000
 
-/** The refusals of a mapping the package will not use, as `code/reason`: keyed to another entity, or unknown to the provider. */
-const UNUSABLE_MAPPINGS = new Set(['forbidden/customer_taken', 'unavailable/customer_unknown'])
-
-/** Whether an error refuses a mapping the package will not use. */
-function isUnusableMapping(error: unknown): boolean {
+/** Whether an error refuses a mapping the provider does not know (`unavailable`, reason `customer_unknown`). */
+function isUnknownMapping(error: unknown): boolean {
   const refusal = getBackendError(error)
-  return UNUSABLE_MAPPINGS.has(`${refusal?.code}/${(refusal?.data as { reason?: string } | undefined)?.reason}`)
+  return refusal?.code === 'unavailable' && (refusal.data as { reason?: string } | undefined)?.reason === 'customer_unknown'
 }
 
 /** A provider refusal of a create that another request may have won: a 4xx other than "not found". */
@@ -201,52 +195,38 @@ export function createCustomers(
   }
 
   /**
-   * Key a customer the component maps an entity to, once: a customer
-   * created before 0.2 carries no external id, and every live read goes by
-   * it. One already keyed to another entity was shared between the two by
-   * the old email lookup, and is refused (`forbidden`, reason
-   * `customer_taken`) until the operator resets it. One the provider does
-   * not know is a mapping from another organization, made before
-   * `BILLING_ACCESS_TOKEN` moved: the synced subscriptions are that
+   * The customer the component maps an entity to, once the provider knows
+   * it. One it does not know is a mapping from another organization, made
+   * before `BILLING_ACCESS_TOKEN` moved: the synced subscriptions are that
    * organization's too, and the provider's component has no way to forget a
    * mapping, so it is refused (`unavailable`, reason `customer_unknown`)
    * until the operator resets the billing data.
    */
-  const keyMapped = async (customerId: string, entityId: string, operation: string): Promise<string> => {
+  const knownMapping = async (customerId: string, operation: string): Promise<string> => {
     const found = await customersGet(provider.polar, { id: customerId })
     if (!found.ok && isProviderNotFound(found.error)) {
       logBackend('error', 'billing.customer_mapping_stale', 'A billing entity is mapped onto a customer the billing provider does not know: BILLING_ACCESS_TOKEN names another organization than the one the mapping was made in. It is refused until the deployment\'s billing data is reset.')
       throw backendError('unavailable', { service: 'billing', reason: 'customer_unknown', message: MAPPING_STALE }, MAPPING_STALE)
     }
-    const customer = unwrapProvider(found, operation)
-    if (customer.externalId === entityId) return customerId
-    if (customer.externalId) {
-      logBackend('error', 'billing.customer_mapping_shared', 'A billing entity is mapped onto a customer keyed to another entity; it is refused until the deployment\'s billing data is reset.')
-      throw backendError('forbidden', { reason: 'customer_taken', message: MAPPING_TAKEN }, MAPPING_TAKEN)
-    }
-    const keyed = await customersUpdate(provider.polar, {
-      id: customerId,
-      customerUpdate: { externalId: entityId, metadata: { ...customer.metadata, userId: entityId } },
-    })
-    return unwrapProvider(keyed, operation).id
+    unwrapProvider(found, operation)
+    return customerId
   }
 
   /**
-   * Whether an entity has a customer its live reads find by its id: the one
-   * the component maps it to, keyed now when it predates 0.2. `false` when
-   * it has none, when that customer is keyed to another entity (shared by
-   * the old email lookup), so a read shows nothing of another entity's, or
-   * when the provider does not know it (a mapping of another organization).
+   * Whether an entity has a customer its live reads find: the one the
+   * component maps it to. `false` when it has none, or when the provider
+   * does not know it (a mapping of another organization), so a read shows
+   * nothing of another organization's.
    */
-  const keyedCustomer = async (ctx: RunQueryCtx, entityId: string, operation: string): Promise<boolean> => {
+  const hasCustomer = async (ctx: RunQueryCtx, entityId: string, operation: string): Promise<boolean> => {
     const mapped = await mappedCustomer(ctx, entityId)
     if (!mapped) return false
     try {
-      await keyMapped(mapped, entityId, operation)
+      await knownMapping(mapped, operation)
       return true
     }
     catch (error) {
-      if (isUnusableMapping(error)) return false
+      if (isUnknownMapping(error)) return false
       throw error
     }
   }
@@ -257,8 +237,7 @@ export function createCustomers(
    * matched by email: in workspace mode one person's email stands behind
    * several workspaces, and each pays through a customer of its own.
    *
-   * 1. The component's mapping, when the entity was seen before, keyed by
-   *    the entity's id on first touch when it predates 0.2.
+   * 1. The component's mapping, when the entity was seen before.
    * 2. The customer keyed by the entity's id (created by an earlier run, or
    *    by a provider checkout that named the external id).
    * 3. An earlier, unkeyed customer of the owner's verified email — only for
@@ -282,7 +261,7 @@ export function createCustomers(
       return entity.userId
     }
     const mapped = await mappedCustomer(ctx, entity.userId)
-    if (mapped) return await keyMapped(mapped, entity.userId, operation)
+    if (mapped) return await knownMapping(mapped, operation)
     const customerId = (await customerByExternalId(entity.userId, operation))?.id
       ?? await firstCustomer(ctx, entity, profile, operation, onBehalfOf)
     await ctx.runMutation(providerLib.insertCustomer, { id: customerId, userId: entity.userId })
@@ -376,7 +355,7 @@ export function createCustomers(
     return { url: unwrapProvider(session, 'portal session').customerPortalUrl }
   }
 
-  return { mappedCustomer, profileOf, ensureCustomer, keyMapped, keyedCustomer, trialAllowed, recordTrial, portal }
+  return { mappedCustomer, profileOf, ensureCustomer, hasCustomer, trialAllowed, recordTrial, portal }
 }
 
 /** The customer functions of one `setupBilling` call. */

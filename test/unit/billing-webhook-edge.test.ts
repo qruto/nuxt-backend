@@ -5,9 +5,8 @@ import { WEBHOOK_BODY_LIMIT, type WebhookLogRefs, type WebhookOutcome } from '..
 import { fakeCredential, signingSecret } from '../helpers/secrets'
 
 // The `/billing/events` edge, end to end with nothing of the route mocked: the
-// one verifier (Standard Webhooks, plus Polar's legacy key for a secret
-// created before 2026-09-08) checks every secret of the rotation list, the
-// provider SDK parses the event, the provider component's subscriptions and
+// one verifier (Standard Webhooks) checks every secret of the rotation list,
+// the provider SDK parses the event, the provider component's subscriptions and
 // products are written as its own route would, and the event map runs. The
 // status table the guard and the route produce between them is pinned here.
 //
@@ -148,7 +147,7 @@ describe('signatures', () => {
     expect(errors).not.toHaveBeenCalled()
   })
 
-  it('a secret created before 2026-09-08: Polar\'s legacy key reading verifies', async () => {
+  it('a secret created before 2026-09-08, signed under Polar\'s earlier key reading → 403', async () => {
     const secret = fakeCredential('polar_whs_')
     const deleted = vi.fn(async () => {})
     const { ctx, rows } = makeCtx()
@@ -166,9 +165,9 @@ describe('signatures', () => {
 
     const response = await billing({ webhookSecret: secret, events: { 'member.deleted': deleted } }).webhookHandler(ctx, request)
 
-    expect(response.status).toBe(202)
-    expect(deleted).toHaveBeenCalledTimes(1)
-    expect(outcomes(rows)).toStrictEqual([['ok', 'member.deleted']])
+    expect(response.status).toBe(403)
+    expect(deleted).not.toHaveBeenCalled()
+    expect(outcomes(rows)).toStrictEqual([['invalid_signature', undefined]])
   })
 
   it('a stale timestamp → 403, however right the signature', async () => {

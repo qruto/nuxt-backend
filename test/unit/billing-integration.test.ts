@@ -2,7 +2,6 @@ import { Polar } from '@convex-dev/polar'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { customersGet } from '@polar-sh/sdk/funcs/customersGet.js'
 import { customersGetStateExternal } from '@polar-sh/sdk/funcs/customersGetStateExternal.js'
-import { customersUpdate } from '@polar-sh/sdk/funcs/customersUpdate.js'
 import { membersListMembers } from '@polar-sh/sdk/funcs/membersListMembers.js'
 import { benefitsGet } from '@polar-sh/sdk/funcs/benefitsGet.js'
 import { discountsCreate } from '@polar-sh/sdk/funcs/discountsCreate.js'
@@ -30,7 +29,6 @@ vi.mock('@polar-sh/sdk/funcs/productsList.js', () => ({ productsList: vi.fn() })
 
 const mockCustomersGetState = vi.mocked(customersGetStateExternal)
 const mockCustomersGet = vi.mocked(customersGet)
-const mockCustomersUpdate = vi.mocked(customersUpdate)
 const mockMembersList = vi.mocked(membersListMembers)
 const mockBenefitsGet = vi.mocked(benefitsGet)
 const mockDiscountsCreate = vi.mocked(discountsCreate)
@@ -44,6 +42,12 @@ const components = {
   backend: {
     // The auth tables' adapter: the fresh member and role reads.
     adapter: { findOne: 'ref:findOne' },
+    // The modules every backend component has, which billing reads unguarded.
+    account: { isDeleting: 'ref:account.isDeleting' },
+    audit: { record: 'ref:audit.record' },
+    flags: { get: 'ref:flags.get' },
+    storage: { quotaUsage: 'ref:storage.quotaUsage' },
+    referrals: { offerFor: 'ref:referrals.offerFor', orderPaid: 'ref:referrals.orderPaid', orderRefunded: 'ref:referrals.orderRefunded' },
     billing: {
       getByUser: 'ref:getByUser',
       entityProfile: 'ref:entityProfile',
@@ -245,30 +249,6 @@ describe('getCustomerState', () => {
         ? { ok: true, value: { metadata: {}, type: 'meter_credit', properties: { meterId: 'm1', units: 100, rollover: false } } }
         : { ok: false, error: { statusCode: 500 } })) as never)
     expect((await billing.getCustomerState(makeCtx() as never, { userId: 'u1' })).meters[0]).not.toHaveProperty('rollover')
-  })
-
-  it('keys a customer from before 0.2 on the first read, then reads it by the entity\'s id', async () => {
-    getCustomerByUserId.mockResolvedValue({ id: 'cus_old' } as never)
-    mockCustomersGetState
-      .mockResolvedValueOnce({ ok: false, error: { statusCode: 404 } } as never)
-      .mockResolvedValueOnce({ ok: true, value: { id: 'cus_old', activeSubscriptions: [], grantedBenefits: [], activeMeters: [] } } as never)
-    mockCustomersGet.mockResolvedValue({ ok: true, value: { id: 'cus_old', externalId: null, metadata: {} } } as never)
-    mockCustomersUpdate.mockResolvedValue({ ok: true, value: { id: 'cus_old' } } as never)
-
-    const state = await billing.getCustomerState(makeCtx() as never, { userId: 'u1' })
-
-    expect(mockCustomersUpdate).toHaveBeenCalledWith(expect.anything(), { id: 'cus_old', customerUpdate: { externalId: 'u1', metadata: { userId: 'u1' } } })
-    expect(state.customerId).toBe('cus_old')
-  })
-
-  it('reads an entity mapped onto another entity\'s customer as having none', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
-    getCustomerByUserId.mockResolvedValue({ id: 'cus_shared' } as never)
-    mockCustomersGetState.mockResolvedValue({ ok: false, error: { statusCode: 404 } } as never)
-    mockCustomersGet.mockResolvedValue({ ok: true, value: { id: 'cus_shared', externalId: 'org-0', metadata: {} } } as never)
-
-    expect(await billing.getCustomerState(makeCtx() as never, { userId: 'org-1' })).toStrictEqual({ customerId: null, activeProductIds: [], benefits: [], meters: [] })
-    expect(mockCustomersUpdate).not.toHaveBeenCalled()
   })
 
   it('returns an empty state when no provider customer carries the entity\'s id', async () => {
@@ -765,7 +745,7 @@ describe('webhook refresh handler', () => {
 
     await handler(ctx as never, { data: { customer: { id: 'cus_1', metadata: { userId: 'u1' } } } } as never)
 
-    expect(ctx.runQuery).not.toHaveBeenCalled() // metadata short-circuits the cache lookup
+    expect(ctx.runQuery).not.toHaveBeenCalledWith('ref:userByCustomer', expect.anything()) // metadata short-circuits the cache lookup
     expect(ctx.runMutation).toHaveBeenCalledWith('ref:upsert', expect.objectContaining({ userId: 'u1' }))
   })
 
@@ -774,7 +754,7 @@ describe('webhook refresh handler', () => {
   it.each(['order.paid', 'subscription.updated'] as const)('never takes the entity from a %s payload\'s own metadata', async (type) => {
     primeRefresh()
     const ctx = makeCtx()
-    ctx.runQuery.mockResolvedValue('u-owner')
+    ctx.runQuery.mockImplementation(async (ref: unknown) => ref === 'ref:account.isDeleting' ? false : 'u-owner')
 
     await billing.webhookEvents[type]!(ctx as never, { type, data: { customer: { id: 'cus_1', metadata: {} }, metadata: { userId: 'u-victim' } } } as never)
 
@@ -859,14 +839,14 @@ describe('webhook refresh handler', () => {
 
     await billing.webhookEvents['customer.state_changed']!(ctx as never, { type: 'customer.state_changed', data: { id: 'cus_1', metadata: { userId: 'u1' } } } as never)
 
-    expect(ctx.runQuery).not.toHaveBeenCalled()
+    expect(ctx.runQuery).not.toHaveBeenCalledWith('ref:userByCustomer', expect.anything())
     expect(ctx.runMutation).toHaveBeenCalledWith('ref:upsert', expect.objectContaining({ userId: 'u1' }))
   })
 
   it('falls back to the cache to resolve the user from the customer id', async () => {
     primeRefresh()
     const ctx = makeCtx()
-    ctx.runQuery.mockResolvedValue('u2')
+    ctx.runQuery.mockImplementation(async (ref: unknown) => ref === 'ref:account.isDeleting' ? false : 'u2')
     const handler = billing.webhookEvents['order.paid']!
 
     await handler(ctx as never, { data: { customerId: 'cus_2' } } as never)

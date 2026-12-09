@@ -185,7 +185,6 @@ Types: `BackendAuthOptions`, `BackendAuthService`, `AccessDeniedData`, `AccessDe
 | Export | What it is |
 |---|---|
 | `APIError` | Re-exported from `better-auth/api`. |
-| `resolveSignInMethod()` | Names a code sign-in (`/sign-in/email-otp`, which also signs a new account up) `email-otp`, and nothing else. |
 | `storesLastSignInCookie()` | Whether the browser that signs in allowed the `preferences` purpose of optional storage: its choice rides in a first-party cookie of the consent manager (`backend.storage`), which the request carries. |
 | `setupAuth()` | The app's auth, from one call: the auth instance factory, the functions the scaffold re-exports. |
 
@@ -503,7 +502,7 @@ Run Convex and Nuxt together: set up the dev deployment on the first run, provis
 
 ### `npx nuxt-backend doctor`
 
-Check the project + deployment configuration.
+Show each capability's state — live, test, missing or failing — then check the project + deployment configuration.
 
 - `--cwd`: Project directory
 - `--json`: Machine-readable output
@@ -516,7 +515,7 @@ Check the project + deployment configuration.
 
 ### `npx nuxt-backend status`
 
-Show each capability's state — live, test, missing or failing — with its providers, unset env and most pressing finding.
+Deprecated: `doctor` opens with each capability's state. Prints those lines alone, or with --json as one document.
 
 - `--cwd`: Project directory
 - `--json`: Machine-readable output
@@ -701,7 +700,7 @@ A refusal is a `ConvexError` with one of these codes; `getBackendError(error)` r
 
 ## Capabilities
 
-The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx nuxt-backend status` shows them, and `doctor --only <capability>` checks one.
+The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx nuxt-backend doctor` opens with them, and `doctor --only <capability>` checks one.
 
 | Capability | Gives the app | Env |
 |---|---|---|

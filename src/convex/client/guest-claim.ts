@@ -21,11 +21,10 @@ export interface AuthGuests {
   claim: (ctx: AuthMutationCtx, claim: { visitor: string, userId: string }) => Promise<number>
 }
 
-/** The component's claim, when its jobs module exists (a component built before it has none). */
-export function componentGuests(components: AuthSetupComponents): AuthGuests | undefined {
-  const claimVisitor = (components.backend as { jobs?: { claimVisitor?: ClaimVisitorRef } } | undefined)?.jobs?.claimVisitor
-  if (!claimVisitor) return undefined
-  return { claim: (ctx, claim) => ctx.runMutation(claimVisitor, claim) }
+/** The component's claim, on its jobs module. */
+export function componentGuests(components: AuthSetupComponents): AuthGuests {
+  const backend = components.backend as unknown as { jobs: { claimVisitor: ClaimVisitorRef } }
+  return { claim: (ctx, claim) => ctx.runMutation(backend.jobs.claimVisitor, claim) }
 }
 
 /** A header of the request a database hook runs for, if any. */

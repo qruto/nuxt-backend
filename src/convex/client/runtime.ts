@@ -54,7 +54,7 @@ export interface AuthRuntime<DM extends GenericDataModel = GenericDataModel> {
   /** Whether a service is paused by its kill switch: `signups` refuses every new account. */
   paused?: PauseCheck
   /** What erases a deleted account and refuses deleting a workspace's only owner: the app's account instance, else one of its own over the component. */
-  account?: AuthAccount
+  account: AuthAccount
   /** The launch gate: the phase and the ticket a new address signs up with (`setupAuth({ access })`). */
   access?: AccessGate
   /** Who hears of each workspace or account made: billing, once `registerBackendRoutes` connects it. */

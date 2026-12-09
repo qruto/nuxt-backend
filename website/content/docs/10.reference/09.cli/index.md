@@ -11,7 +11,7 @@ navigation:
 
 `npx nuxt-backend <command>` ships with the package and covers an app's life from the terminal: scaffold it, run it, check it, push its env, sync its billing catalog and email topics, read its dev inbox, upgrade it and deploy it. Each section below gives one command's flags and its contract: what it may change, what `--json` prints, and what each exit code means.
 
-Every command takes `--cwd <dir>` (default `.`, the project directory) and reads `.env` and `.env.local` from it. A deployment's env is read by name, through `npx convex env list`. A **value** is read only where a name alone says too little, and never printed: `BACKEND_ENVIRONMENT` (by `status`, `doctor --prod` and `billing sync`), and the origin of production's `SITE_URL` under `--prod`. A value the CLI sets reaches `npx convex env set` on its stdin, never as an argument.
+Every command takes `--cwd <dir>` (default `.`, the project directory) and reads `.env` and `.env.local` from it. A deployment's env is read by name, through `npx convex env list`. A **value** is read only where a name alone says too little, and never printed: `BACKEND_ENVIRONMENT` (by `doctor` and `billing sync`), and the origin of production's `SITE_URL` under `--prod`. A value the CLI sets reaches `npx convex env set` on its stdin, never as an argument.
 
 No command needs an answer: every input is a flag, so a coding agent or a script runs each one unattended. A few ask at a terminal, and only there: the first run of [`dev`](#dev) with no deployment configured, which hands the terminal to `convex dev` for the Convex login, and `doctor --fix`, which asks for the first administrator's address on a deployment with none and asks before each change it makes at a provider (`--yes` answers for it). An empty answer skips it, and `--json` or a run without a terminal never asks. Each command states its contract, which `--help` repeats at the end of its description:
 
@@ -115,7 +115,7 @@ Two terminals still work if you prefer them: `npx convex dev` in one, `nuxt dev`
 
 ## `doctor`
 
-Check the project and the deployment's configuration. It exits with `1` when any finding fails.
+Show each [capability](/docs/reference/capabilities) and its state, then check the project and the deployment's configuration. It exits with `1` when any finding fails.
 
 ```bash
 npx nuxt-backend doctor
@@ -142,6 +142,33 @@ npx nuxt-backend doctor --only billing,email   # some capabilities' checks
 | `--json` | Machine-readable output, described by [its JSON Schema](https://nuxt-backend.dev/schemas/doctor.json). With `--fix`, the repair's progress goes to stderr, so stdout stays one JSON document. |
 | `--only <capabilities>` | Run only the checks of these [capabilities](/docs/reference/capabilities), comma-separated: `auth`, `data`, `jobs`, `billing`, `email`, `notifications`, `ai`, `protection`, `monitoring`, `flags`, `analytics` and `hosting`. The other checks never run, so their deployment reads, route probes, site probes and provider calls are skipped too. |
 
+### Capabilities
+
+A run of every check (no `--only`) opens with one line per [capability](/docs/reference/capabilities) and its state: `live`, `test`, `missing` or `failing`. A capability on its service's test mode, or on a deployment that is not production, reads `test`. The states are read from the same run of the checks, so they probe nothing the findings do not. The one value read beside them is `BACKEND_ENVIRONMENT`, off the deployment, so a capability outside production never reads as live. Under `--prod` it is read with the rest of [production's posture](#under---prod), once, and an env name counts as set only on the deployment (none does when its names cannot be read). `--only` shows only the capabilities it names. `--json` prints the findings alone; the developer MCP server's `status` tool answers the capabilities as JSON ([Developer MCP](/docs/develop/agents/developer-mcp)).
+
+On a cloud dev deployment `env push` set up, which generates the web push key pair, with no billing token yet, it opens with:
+
+```text
+nuxt-backend doctor · dev:happy-otter-123 (cloud dev deployment)
+
+◐ auth          test       Better Auth: sign-in codes print in the dev console, or reach the email provider's test addresses
+◐ data          test       Convex: runs on the cloud dev deployment
+◐ jobs          test       Convex: runs on the cloud dev deployment
+○ billing       missing    Polar: BILLING_ACCESS_TOKEN is not set
+◐ email         test       Resend: BACKEND_ENVIRONMENT is development: only the provider's test addresses receive mail
+◐ notifications test       Web Push: runs on the cloud dev deployment
+○ ai            missing    AI SDK, Convex AI Gateway, Vercel AI Gateway, Convex persistent text streaming, Polar: its credits need billing: BILLING_ACCESS_TOKEN is not set
+◐ protection    test       Vercel BotID, Cloudflare Turnstile: test mode: the dev server's bot check answers human, as BotID does in development
+◐ monitoring    test       Sentry: no DSN is set, so errors go to the dev server's local error log (DevTools › Monitoring)
+● flags         live       Convex: flags are evaluated in your own functions: their defaults from code, and the overrides stored on the deployment
+○ analytics     missing    Polar: its metrics need billing: BILLING_ACCESS_TOKEN is not set
+○ hosting       missing    Vercel: no production deployment yet
+
+1 live · 7 test · 4 missing
+```
+
+Each line is one capability: its light, its state, what it is built on and why it is in that state. The lights are the console's: `●` live, `◐` test, `○` missing and `✗` failing, in green, amber, grey and red on a terminal that shows colour. The findings under them say what each one lacks and how to fix it.
+
 ### Findings
 
 Each finding has an `id`, the `capability` it belongs to, a status (`pass`, `warn` or `fail`), a message, a fix hint, and a `docsUrl`: `https://nuxt-backend.dev/d/<id>`, which opens its entry on [Diagnostics](/docs/reference/cli/diagnostics). That page lists every finding with what it checks, when it fails, and its fix. In `0.x` a minor release may rename a finding or move it to another capability, and any release may change its wording ([Stability](/docs/ship/releases/stability)).
@@ -163,52 +190,23 @@ The posture the other capabilities already report is not repeated here: bot prot
 
 ## `status`
 
-Show each [capability](/docs/reference/capabilities) and its state: `live`, `test`, `missing` or `failing`. A capability on its service's test mode, or on a deployment that is not production, reads `test`. `status` runs `doctor`'s checks once and reads the result per capability, so it probes nothing `doctor` does not. The one value it adds is `BACKEND_ENVIRONMENT`, read off the deployment, so a capability outside production never reads as live. Under `--prod` it reads it with the rest of [production's posture](#under---prod), once, and shows the same findings, the live site's among them.
+Deprecated: [`doctor`](#doctor) opens with the same lines ([Capabilities](#capabilities)). `status` prints them alone, or with `--json` as one document, and says on stderr that it is deprecated. A later release removes it: read the capabilities from `doctor`, or as JSON from the developer MCP server's `status` tool ([Developer MCP](/docs/develop/agents/developer-mcp)).
 
 ```bash
-npx nuxt-backend status          # the dev deployment's capabilities
-npx nuxt-backend status --prod   # production's, under doctor's production posture
-npx nuxt-backend status --json   # { deployment, status, capabilities, summary }
+npx nuxt-backend status --json          # { deployment, status, capabilities, summary }
+npx nuxt-backend status --json --prod   # production's
 ```
+
+| Flag | Effect |
+|---|---|
+| `--prod` | Production's capabilities, as `doctor --prod` reads them. Refuses a dev or preview `CONVEX_DEPLOY_KEY`. |
+| `--json` | Print the capabilities as one JSON document. `status` is `ok` while every capability is live or test, `degraded` once one is missing, and `failing` once one fails. |
 
 <!-- generated:cli-status (pnpm docs:lookups, from src/cli/contract.ts) -->
 
 **Side effects:** reads only. **`--json`:** `{ deployment, status, capabilities: [{ name, title, state, reason, providers, missingEnv, findings, top, docsUrl, devtools }], summary }`: `state` is `live`, `test`, `missing` or `failing`, `status` is `ok`, `degraded` or `failing`. **Exit codes:** `0` no capability is failing (missing and test capabilities allowed); `1` a capability is failing, or --prod was refused.
 
 <!-- /generated:cli-status -->
-
-| Flag | Effect |
-|---|---|
-| `--prod` | The production deployment's capabilities. An env name counts as set only on the deployment (none does when its names cannot be read), the mode follows the `BACKEND_ENVIRONMENT` read off it, and `doctor`'s production posture turns a warning production cannot run with into a failure, so the capability fails. Refuses a dev or preview `CONVEX_DEPLOY_KEY`, as `doctor --prod` does. |
-| `--json` | Print the capabilities as one JSON document. `status` is `ok` while every capability is live or test, `degraded` once one is missing, and `failing` once one fails. |
-
-Each line is one capability: its light, its state, what it is built on and why it is in that state. Under it come the env names the capability lacks and its most pressing finding, and the last line names the `doctor --only` run that shows their fixes.
-
-On a cloud dev deployment `env push` set up, which generates the web push key pair, with no billing token yet, it prints:
-
-```text
-nuxt-backend status · dev:happy-otter-123 (cloud dev deployment)
-
-◐ auth          test       Better Auth: sign-in codes print in the dev console, or reach the email provider's test addresses
-◐ data          test       Convex: runs on the cloud dev deployment
-◐ jobs          test       Convex: runs on the cloud dev deployment
-○ billing       missing    Polar: BILLING_ACCESS_TOKEN is not set
-    unset: BILLING_ACCESS_TOKEN, BILLING_WEBHOOK_SECRET
-    ⚠ Billing access: BILLING_ACCESS_TOKEN is not set (optional): billing reads answer empty; on production billing is not launched (the pricing reads "Plans open soon" and every sale is refused as not_launched), elsewhere a checkout is refused as not_configured.
-◐ email         test       Resend: BACKEND_ENVIRONMENT is development: only the provider's test addresses receive mail
-◐ notifications test       Web Push: runs on the cloud dev deployment
-○ ai            missing    AI SDK, Convex AI Gateway, Vercel AI Gateway, Convex persistent text streaming, Polar: its credits need billing: BILLING_ACCESS_TOKEN is not set
-◐ protection    test       Vercel BotID, Cloudflare Turnstile: test mode: the dev server's bot check answers human, as BotID does in development
-◐ monitoring    test       Sentry: no DSN is set, so errors go to the dev server's local error log (DevTools › Monitoring)
-    unset: MONITORING_DSN
-● flags         live       Convex: flags are evaluated in your own functions: their defaults from code, and the overrides stored on the deployment
-○ analytics     missing    Polar: its metrics need billing: BILLING_ACCESS_TOKEN is not set
-○ hosting       missing    Vercel: no production deployment yet
-
-1 live · 7 test · 4 missing — fixes: npx nuxt-backend doctor --only billing
-```
-
-The lights are the console's: `●` live, `◐` test, `○` missing and `✗` failing, in green, amber, grey and red on a terminal that shows colour.
 
 ## `env push`
 
@@ -317,7 +315,7 @@ Push `backend/billing.catalog.ts` to the billing provider and write `backend/bil
 
 <!-- generated:cli-billing-sync (pnpm docs:lookups, from src/cli/contract.ts) -->
 
-**Side effects:** writes provider accounts; writes project files; writes the dev deployment; writes production. **`--json`:** `{ environment, dryRun, deployment, log: [{ action, kind, key, id?, note? }], generated, webhook: { url, action: "created" | "exists" | "would-create" | "skipped", secret: "stored" | "kept" | "not-stored" | "none", note? }, products: { status: "synced" | "failed" | "skipped", note? } }`. **Exit codes:** `0` synced, or a dry run. A webhook or product step that could not run is reported, not fatal; `1` refused or failed: unknown environment, no access token or catalog, a catalog plan still in the 0.1 shape (`interval` and `price`) or priced at no interval, an id map (`billing.generated.ts`) that does not load, a deploy key for the other kind of deployment, a production webhook URL that cannot be derived, a webhook URL on a deployment other than the one written, a provider error, or a webhook secret that belongs on the deployment and could not be stored.
+**Side effects:** writes provider accounts; writes project files; writes the dev deployment; writes production. **`--json`:** `{ environment, dryRun, deployment, log: [{ action, kind, key, id?, note? }], generated, webhook: { url, action: "created" | "exists" | "would-create" | "skipped", secret: "stored" | "kept" | "not-stored" | "none", note? }, products: { status: "synced" | "failed" | "skipped", note? } }`. **Exit codes:** `0` synced, or a dry run. A webhook or product step that could not run is reported, not fatal; `1` refused or failed: unknown environment, no access token or catalog, a catalog plan priced at no interval, an id map (`billing.generated.ts`) that does not load, a deploy key for the other kind of deployment, a production webhook URL that cannot be derived, a webhook URL on a deployment other than the one written, a provider error, or a webhook secret that belongs on the deployment and could not be stored.
 
 <!-- /generated:cli-billing-sync -->
 

@@ -172,8 +172,8 @@ export interface BillingComponents {
         modifiedAt: number
       }>>
     }
-    /** The referral program: what the first paid checkout and the order webhooks ask of it. Absent from a component built before it. */
-    referrals?: {
+    /** The referral program: what the first paid checkout and the order webhooks ask of it. */
+    referrals: {
       offerFor: FunctionReference<'query', 'internal', { userId: string }, { id: string, discount?: string, trialDays?: number } | null>
       orderPaid: FunctionReference<'mutation', 'internal', { ownerId: string, entityId: string, orderId: string }, { id: string, holdUntil: number } | null>
       orderRefunded: FunctionReference<'mutation', 'internal', { orderId: string }, string | null>
@@ -251,24 +251,22 @@ export interface BillingComponents {
     }
     /**
      * The records of a provider on the neutral adapters (`BILLING_PROVIDER`
-     * stripe, dodo or creem): customers, orders and credit grants. Absent on
-     * a component built before them, which sells through Polar only.
+     * stripe, dodo or creem): customers, orders and credit grants.
      */
-    commerce?: ComponentApi['commerce']
+    commerce: ComponentApi['commerce']
     /**
      * What the storage module counts by billing quota key (a holder's files
      * and bytes): a quota read adds it to the count the app claims itself,
-     * so a quota shows one number. Absent on a component built before it.
+     * so a quota shows one number.
      */
-    storage?: {
+    storage: {
       quotaUsage: FunctionReference<'query', 'internal', { holder: string }, Record<string, number>>
     }
     /**
      * Export and erasure: a billing entity an account's erasure is
-     * deleting starts no free plan again. Absent on a component built
-     * before it.
+     * deleting starts no free plan again.
      */
-    account?: {
+    account: {
       isDeleting: FunctionReference<'query', 'internal', { entityId: string }, boolean>
     }
   }

@@ -19,14 +19,11 @@ const base64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes))
 /** A signing secret as the providers issue them: `whsec_` and 24 to 32 random key bytes in base64. */
 const signingSecret = fc.uint8Array({ minLength: 24, maxLength: 32 }).map(bytes => `whsec_${base64(bytes)}`)
 
-/** A secret of Polar's older kind: any printable token, read as its UTF-8 bytes. */
+/** A secret of Polar's older kind: any printable token, which Polar read as its UTF-8 bytes. */
 const legacySecret = fc.stringMatching(/^\w{16,48}$/).filter(secret => !secret.startsWith('whsec_'))
 
 /** A spec secret whose key is too short to be one: 0 to 15 bytes. */
 const shortSecret = fc.uint8Array({ maxLength: 15 }).map(bytes => `whsec_${base64(bytes)}`)
-
-/** A legacy secret too short to be a key: 1 to 15 characters. */
-const shortLegacySecret = fc.stringMatching(/^\w{1,15}$/)
 
 /** A delivery body: JSON, or any text (the verifier checks the bytes alone). */
 const body = fc.oneof(fc.json(), fc.string({ unit: 'grapheme', maxLength: 200 }))
@@ -80,20 +77,20 @@ describe('the one webhook verifier', () => {
 
   it('a body changed after signing never verifies', () => {
     fc.assert(fc.property(signingSecret, body.chain(original => fc.tuple(fc.constant(original), otherBody(original))), messageId, freshTime, family, (secret, [original, changed], id, at, prefix) => {
-      expect(verifyWebhookSignature([secret], changed, headersOf(prefix, id, at, signed(secret, id, at, original)), { legacyKey: true })).toBe(false)
+      expect(verifyWebhookSignature([secret], changed, headersOf(prefix, id, at, signed(secret, id, at, original)))).toBe(false)
     }))
   })
 
   it('a delivery signed with a secret off the list never verifies', () => {
     fc.assert(fc.property(signingSecret, fc.array(signingSecret, { maxLength: 3 }), body, messageId, freshTime, family, (secret, accepted, payload, id, at, prefix) => {
       fc.pre(!accepted.includes(secret))
-      expect(verifyWebhookSignature(accepted, payload, headersOf(prefix, id, at, signed(secret, id, at, payload)), { legacyKey: true })).toBe(false)
+      expect(verifyWebhookSignature(accepted, payload, headersOf(prefix, id, at, signed(secret, id, at, payload)))).toBe(false)
     }))
   })
 
   it('a delivery sent more than five minutes from now never verifies, even with the right secret', () => {
     fc.assert(fc.property(signingSecret, body, messageId, staleTime, family, (secret, payload, id, at, prefix) => {
-      expect(verifyWebhookSignature([secret], payload, headersOf(prefix, id, at, signed(secret, id, at, payload)), { legacyKey: true })).toBe(false)
+      expect(verifyWebhookSignature([secret], payload, headersOf(prefix, id, at, signed(secret, id, at, payload)))).toBe(false)
     }))
   })
 
@@ -104,7 +101,7 @@ describe('the one webhook verifier', () => {
     fc.assert(fc.property(signingSecret, body, messageId, freshTime, family, decorate, (secret, payload, id, at, prefix, form) => {
       const headers = headersOf(prefix, id, at, signed(secret, id, at, payload))
       const forged = { ...headers, [`${prefix}-timestamp`]: form(headers[`${prefix}-timestamp`]!) }
-      expect(verifyWebhookSignature([secret], payload, forged, { legacyKey: true })).toBe(false)
+      expect(verifyWebhookSignature([secret], payload, forged)).toBe(false)
     }))
   })
 
@@ -138,48 +135,36 @@ describe('the one webhook verifier', () => {
     }))
   })
 
-  it('a legacy-keyed delivery verifies on the route that takes the legacy key, and nowhere else', () => {
+  it('a delivery signed under Polar\'s earlier key reading, the whole secret\'s bytes, never verifies', () => {
     fc.assert(fc.property(legacySecret, body, messageId, freshTime, (secret, payload, id, at) => {
-      const headers = headersOf('webhook', id, at, signedLegacy(secret, id, at, payload))
-      expect(verifyWebhookSignature([secret], payload, headers, { legacyKey: true })).toBe(true)
-      expect(verifyWebhookSignature([secret], payload, headers)).toBe(false)
+      expect(verifyWebhookSignature([secret], payload, headersOf('webhook', id, at, signedLegacy(secret, id, at, payload)))).toBe(false)
     }))
   })
 
-  it('a legacy-keyed delivery that is stale or changed never verifies either', () => {
-    fc.assert(fc.property(legacySecret, body.chain(original => fc.tuple(fc.constant(original), otherBody(original))), messageId, freshTime, staleTime, (secret, [original, changed], id, fresh, stale) => {
-      expect(verifyWebhookSignature([secret], changed, headersOf('webhook', id, fresh, signedLegacy(secret, id, fresh, original)), { legacyKey: true })).toBe(false)
-      expect(verifyWebhookSignature([secret], original, headersOf('webhook', id, stale, signedLegacy(secret, id, stale, original)), { legacyKey: true })).toBe(false)
-    }))
-  })
-
-  it('a bare `whsec_` is no key: a delivery signed with the empty key, under either reading, never verifies', () => {
-    fc.assert(fc.property(body, messageId, freshTime, family, fc.boolean(), (payload, id, at, prefix, legacyKey) => {
+  it('a bare `whsec_` is no key: a delivery signed with the empty key, or with the prefix as its key, never verifies', () => {
+    fc.assert(fc.property(body, messageId, freshTime, family, (payload, id, at, prefix) => {
       const forged = [signedWithKey(new Uint8Array(0), id, at, payload), signedWithKey(new TextEncoder().encode('whsec_'), id, at, payload)].join(' ')
-      expect(verifyWebhookSignature(['whsec_'], payload, headersOf(prefix, id, at, forged), { legacyKey })).toBe(false)
+      expect(verifyWebhookSignature(['whsec_'], payload, headersOf(prefix, id, at, forged))).toBe(false)
     }))
   })
 
   it('a secret with under 16 bytes of key verifies nothing, even a delivery signed with it', () => {
     fc.assert(fc.property(shortSecret, body, messageId, freshTime, family, (secret, payload, id, at, prefix) => {
       const key = Uint8Array.from(atob(secret.slice('whsec_'.length)), char => char.charCodeAt(0))
-      expect(verifyWebhookSignature([secret], payload, headersOf(prefix, id, at, signedWithKey(key, id, at, payload)), { legacyKey: true })).toBe(false)
-    }))
-    fc.assert(fc.property(shortLegacySecret, body, messageId, freshTime, (secret, payload, id, at) => {
-      expect(verifyWebhookSignature([secret], payload, headersOf('webhook', id, at, signedLegacy(secret, id, at, payload)), { legacyKey: true })).toBe(false)
+      expect(verifyWebhookSignature([secret], payload, headersOf(prefix, id, at, signedWithKey(key, id, at, payload)))).toBe(false)
     }))
   })
 
   it('no secret verifies nothing', () => {
     fc.assert(fc.property(signingSecret, body, messageId, freshTime, (secret, payload, id, at) => {
-      expect(verifyWebhookSignature([], payload, headersOf('webhook', id, at, signed(secret, id, at, payload)), { legacyKey: true })).toBe(false)
+      expect(verifyWebhookSignature([], payload, headersOf('webhook', id, at, signed(secret, id, at, payload)))).toBe(false)
     }))
   })
 
   it('arbitrary headers, bodies and secrets never make it throw, and never verify', () => {
     const anyHeaders = fc.dictionary(fc.oneof(fc.constantFrom('webhook-id', 'webhook-timestamp', 'webhook-signature', 'svix-id', 'svix-timestamp', 'svix-signature'), fc.string({ maxLength: 20 })), fc.string({ maxLength: 80 }))
-    fc.assert(fc.property(anyHeaders, fc.string(), fc.array(fc.string(), { maxLength: 4 }), fc.boolean(), (headers, payload, secrets, legacyKey) => {
-      expect(verifyWebhookSignature(secrets, payload, headers, { legacyKey })).toBe(false)
+    fc.assert(fc.property(anyHeaders, fc.string(), fc.array(fc.string(), { maxLength: 4 }), (headers, payload, secrets) => {
+      expect(verifyWebhookSignature(secrets, payload, headers)).toBe(false)
     }))
   })
 })

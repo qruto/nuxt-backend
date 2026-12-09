@@ -98,10 +98,6 @@ The [agent plugin](/docs/develop/agents/plugin) installs the developer MCP serve
   :::card{icon="i-lucide-package" title="Agent plugin" to="/docs/develop/agents/plugin"}
   The skills and both MCP servers in one install for Claude Code.
   :::
-
-  :::card{icon="i-lucide-milestone" title="MCP endpoint for your users' agents" to="/docs/develop/agents/mcp"}
-  Why the package ships no `/mcp` for your users' agents, and what to build until a later release brings it.
-  :::
 ::
 
 ## Not covered here

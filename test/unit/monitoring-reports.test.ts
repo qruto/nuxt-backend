@@ -386,7 +386,7 @@ describe('an alert', () => {
 
 describe('the tiers of createFunctions', () => {
   const builder = vi.fn((definition: { handler: (ctx: unknown, args: unknown) => unknown }) => definition)
-  const tiers = createFunctions({ query: builder as never, mutation: builder as never, action: builder as never }, { components: { backend: { adapter: { findOne: {} as never, updateOne: {} as never } } } })
+  const tiers = createFunctions({ query: builder as never, mutation: builder as never, action: builder as never }, { components: { backend: { adapter: { findOne: {} as never, updateOne: {} as never }, audit: { record: {} as never } } } })
   const ctx = {
     // A session signed in just now: the admin tier's writes take a recent sign-in.
     auth: { getUserIdentity: async () => ({ subject: 'user-1', role: 'admin', sessionId: 'session-1', authTime: Date.now() }) },

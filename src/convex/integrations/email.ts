@@ -996,9 +996,9 @@ export function setupEmail(components: EmailComponents, options: SetupEmailOptio
   }
 
   // A bounce is recorded for the account its address belongs to: the app's
-  // trail, else the component's own (a component built before it has none).
-  const backend = components.backend as { audit?: unknown, adapter?: unknown }
-  const trail = options.audit ?? (backend.audit && backend.adapter ? setupAudit(components as never) : undefined)
+  // trail, else the component's own, which reads the accounts through the
+  // adapter (none without it).
+  const trail = options.audit ?? (components.backend.adapter ? setupAudit(components as never) : undefined)
   // The suppression copy, in a backend component that keeps one.
   const suppressionRefs = (components.backend as { suppressions?: SuppressionRefs }).suppressions
 

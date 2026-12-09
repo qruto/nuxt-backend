@@ -374,25 +374,17 @@ describe('mergeMcpJson', () => {
 
   it('leaves a nuxt-backend server alone, unless forced to the installed version\'s', () => {
     const existing = '{ "mcpServers": { "nuxt-backend": { "command": "bunx", "args": ["nuxt-backend", "mcp"] } } }\n'
-    expect(mergeMcpJson(existing)).toEqual({ content: existing, action: 'unchanged', convexServer: false })
+    expect(mergeMcpJson(existing)).toEqual({ content: existing, action: 'unchanged' })
     const forced = mergeMcpJson(existing, { force: true })
     expect(forced.action).toBe('replaced')
     expect(JSON.parse(forced.content!)).toEqual({ mcpServers: { 'nuxt-backend': DEVELOPER_MCP_SERVER } })
     const current = mergeMcpJson(undefined).content!
-    expect(mergeMcpJson(current, { force: true })).toEqual({ content: current, action: 'unchanged', convexServer: false })
-  })
-
-  it('keeps the Convex server an earlier version wrote, and says it is redundant', () => {
-    const existing = '{ "mcpServers": { "convex": { "command": "npx", "args": ["convex", "mcp", "start"] } } }\n'
-    const { content, action, convexServer } = mergeMcpJson(existing)
-    expect(action).toBe('added')
-    expect(convexServer).toBe(true)
-    expect(Object.keys((JSON.parse(content!) as { mcpServers: object }).mcpServers)).toEqual(['convex', 'nuxt-backend'])
+    expect(mergeMcpJson(current, { force: true })).toEqual({ content: current, action: 'unchanged' })
   })
 
   it('refuses what is not a JSON object', () => {
     for (const existing of ['{ nope', '[]', '{ "mcpServers": [] }']) {
-      expect(mergeMcpJson(existing)).toEqual({ content: undefined, action: 'invalid', convexServer: false })
+      expect(mergeMcpJson(existing)).toEqual({ content: undefined, action: 'invalid' })
     }
   })
 })

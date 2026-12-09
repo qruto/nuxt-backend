@@ -19,6 +19,12 @@ const components = {
   polar: { lib: { insertCustomer: 'ref:insertCustomer' } },
   backend: {
     adapter: { findOne: 'ref:findOne', findMany: 'ref:findMany' },
+    // The modules every backend component has, which billing reads unguarded.
+    account: { isDeleting: 'ref:account.isDeleting' },
+    audit: { record: 'ref:audit.record' },
+    flags: { get: 'ref:flags.get' },
+    storage: { quotaUsage: 'ref:storage.quotaUsage' },
+    referrals: { offerFor: 'ref:referrals.offerFor', orderPaid: 'ref:referrals.orderPaid', orderRefunded: 'ref:referrals.orderRefunded' },
     billing: { upsert: 'ref:upsert', getBenefitMetadata: 'ref:getBenefitMetadata', upsertBenefitMetadata: 'ref:upsertBenefitMetadata', deleteByUser: 'ref:deleteByUser' },
     email: { send: 'ref:email.send' },
   },
@@ -56,7 +62,7 @@ afterEach(() => {
 })
 
 const ctx = (page: { page: Array<{ _id: string }>, isDone: boolean, continueCursor: string } = { page: [], isDone: true, continueCursor: '' }) => ({
-  runQuery: vi.fn(async (ref: unknown) => (ref === 'ref:findMany' ? page : [])),
+  runQuery: vi.fn(async (ref: unknown) => (ref === 'ref:findMany' ? page : ref === 'ref:account.isDeleting' ? false : [])),
   runMutation: vi.fn(async () => null),
   runAction: vi.fn(),
   scheduler: { runAfter: vi.fn(async () => null) },

@@ -520,7 +520,7 @@ ${table(['Code', 'Status', 'Meaning'], data.errors.map(item => [code(item.code),
 
 ## Capabilities
 
-The app's parts, each detected as \`live\`, \`test\`, \`missing\` or \`failing\`: \`npx nuxt-backend status\` shows them, and \`doctor --only <capability>\` checks one.
+The app's parts, each detected as \`live\`, \`test\`, \`missing\` or \`failing\`: \`npx nuxt-backend doctor\` opens with them, and \`doctor --only <capability>\` checks one.
 
 ${table(['Capability', 'Gives the app', 'Env'], data.capabilities.map(capability => [code(capability.name), CAPABILITIES[capability.name].purpose, capability.env.map(code).join(', ')]))}
 

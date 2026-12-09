@@ -5,7 +5,7 @@ import type { FindingGroup, PreflightFinding } from '../findings/types.js'
 /**
  * The app capabilities: the package's services composed into parts with neutral
  * names, each one what an app gets (auth, data, billing…) rather than the
- * service underneath. `doctor --only`, `nuxt-backend status`, the DevTools
+ * service underneath. `doctor` (its `--only` and the states it opens with), the DevTools
  * Overview, the `.env.example` groups and the docs' Capabilities page all read
  * them from one registry (src/capabilities/registry.ts).
  *
@@ -35,7 +35,7 @@ export const CAPABILITY_STATES = ['live', 'test', 'missing', 'failing'] as const
 
 /**
  * What each state means, and the light a console shows for it: the
- * terminal's `status`, the DevTools channels and the docs' state tables all
+ * terminal's `doctor`, the DevTools channels and the docs' state tables all
  * say it in these words.
  */
 export const CAPABILITY_STATE_MEANING = {
@@ -105,7 +105,7 @@ export interface CapabilityContext {
   /**
    * What the Nuxt app says of itself: `monitoring`, whether it reports
    * errors (the error-reporting SDK installed and wired with a DSN). The
-   * backend's health route reads it off the app's request; `status` and
+   * backend's health route reads it off the app's request; `doctor` and
    * DevTools from the app's root. Absent, the app reports nothing.
    */
   app?: { monitoring?: boolean }
@@ -150,7 +150,7 @@ export interface CapabilityDefinition {
 export type CapabilityFinding = Pick<PreflightFinding, 'id' | 'status' | 'title' | 'message' | 'fixHint' | 'docsUrl'>
 
 /**
- * One capability as `nuxt-backend status` reports it, and the DevTools Overview
+ * One capability as `nuxt-backend doctor` reports it, and the DevTools Overview
  * shows it: detected state, providers, unset env and its most pressing
  * finding.
  */

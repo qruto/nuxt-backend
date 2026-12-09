@@ -287,9 +287,8 @@ export function createWebhooks(
   // --- The guarded webhook edge (mounted by registerBackendRoutes) ---
   //
   // The package's own handlers, behind the shared webhook edge: the one
-  // verifier checks the signature (Standard Webhooks, and Polar's legacy key
-  // for a secret created before 2026-09-08) against every secret of the
-  // comma-separated rotation list, then the event is parsed into the
+  // verifier checks the signature (Standard Webhooks) against every secret
+  // of the comma-separated rotation list, then the event is parsed into the
   // provider SDK's typed shape, the provider component's tables are kept in
   // step (subscriptions and products, as its own route would), and the event
   // map runs. The edge adds missing-secret 503, the 1 MiB cap, webhook-id
@@ -297,7 +296,7 @@ export function createWebhooks(
   const webhookSecrets = parseSecretList(webhookSecret)
 
   const verify = async (ctx: RunWriteCtx, request: Request, body: string): Promise<WebhookVerdict> => {
-    if (!verifyWebhookSignature(webhookSecrets, body, request.headers, { legacyKey: true })) return { outcome: 'invalid_signature' }
+    if (!verifyWebhookSignature(webhookSecrets, body, request.headers)) return { outcome: 'invalid_signature' }
     let event: PolarWebhookEvent
     try {
       event = parseBillingEvent(body)

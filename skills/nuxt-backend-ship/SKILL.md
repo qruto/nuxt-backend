@@ -72,13 +72,13 @@ products, webhook and secret. Only `production` leaves the test modes; a demo or
 CONVEX_DEPLOY_KEY=prod:... npx nuxt-backend doctor --prod
 ```
 
-`--prod` checks the production deployment and turns the optional tier's designed degradations
-into failures: no email transport, no billing token, a webhook route that refuses every event, the
+`--prod` shows production's capabilities, checks the production deployment and turns the optional
+tier's designed degradations into failures: no email transport, no billing token, a webhook route that refuses every event, the
 dev-only origin flag left set. It reads what the names alone cannot say: test mode, the billing
 environment and the sender left at their unset defaults fail (set to test mode or the sandbox on
 purpose, they warn), and production reports its sending domain, bounces and quota itself. Then it
 probes the live site `SITE_URL` names: HTTPS and HSTS, the CSP, the deployment the page talks to,
-a gated page, the docs for agents and the health endpoint (`status --prod` too). It refuses a dev
+a gated page, the docs for agents and the health endpoint. It refuses a dev
 or preview deploy key. For an agent, `npx nuxt-backend mcp --prod`
 serves the same reads as MCP tools, with production's logs and insights and every write refused
 (https://nuxt-backend.dev/docs/develop/agents/developer-mcp). Fix each failure with its fix line, then walk

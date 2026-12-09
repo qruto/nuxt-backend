@@ -30,7 +30,7 @@ Start with [Run the dev loop](/docs/develop/dev-loop). Connect each provider onc
   :::
 
   :::card{icon="i-lucide-stethoscope" title="Diagnose your setup with doctor" to="/docs/develop/doctor"}
-  Find what is missing or misconfigured with doctor and status, narrow the checks to one capability, let doctor fix what it can, and gate CI and a launch on its JSON and production posture.
+  Find what is missing or misconfigured with doctor, narrow the checks to one capability, let doctor fix what it can, and gate CI and a launch on its JSON and production posture.
   :::
 
   :::card{icon="i-lucide-chart-pie" title="See what is inside your bundles" to="/docs/develop/analyze"}

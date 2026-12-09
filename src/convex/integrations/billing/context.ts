@@ -190,7 +190,7 @@ export interface BillingContext {
    * Whether an account's erasure is deleting a billing entity (`account.forget`
    * marks it before any provider call): no free plan starts for it, and the
    * provider's deliveries about it sync and record nothing, so the erasure
-   * leaves nothing behind. `false` on a component built before it.
+   * leaves nothing behind.
    */
   entityDeleting: (ctx: RunQueryCtx, entityId: string) => Promise<boolean>
 }
@@ -494,8 +494,7 @@ export function createBillingContext(components: BillingComponents, config: Setu
     refuseStaleSignIn(claims, recentSignIn, what)
   }
 
-  const isDeleting = components.backend.account?.isDeleting
-  const entityDeleting = async (ctx: RunQueryCtx, entityId: string): Promise<boolean> => isDeleting ? await ctx.runQuery(isDeleting, { entityId }) : false
+  const entityDeleting = async (ctx: RunQueryCtx, entityId: string): Promise<boolean> => await ctx.runQuery(components.backend.account.isDeleting, { entityId })
 
   return {
     components,

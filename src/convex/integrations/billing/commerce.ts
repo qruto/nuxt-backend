@@ -344,8 +344,7 @@ export function serveCatalogProducts<Ctx, Product extends { id: string, isArchiv
 
 /**
  * Adapter mode for one `setupBilling` call, or `null` on Polar. An adapter
- * provider without `commerce` config, or on a component without its
- * records, is a setup error, said at once.
+ * provider without `commerce` config is a setup error, said at once.
  */
 export function commerceModeOf(components: BillingComponents, config: { commerce?: CommerceConfig, products?: Record<string, string> }, provider: string | undefined, environment: ProviderEnvironment, accessToken: string | undefined): CommerceMode | null {
   const name = billingProviderName(provider)
@@ -356,7 +355,6 @@ export function commerceModeOf(components: BillingComponents, config: { commerce
   // One id map: the products table and a subscription's productKey both read commerce.products.
   if (config.products) throw new TypeError(`[nuxt-backend] setupBilling: on ${name}, \`commerce.products\` names each product's id; drop the top-level \`products\`, which would disagree with it.`)
   const refs = components.backend.commerce
-  if (!refs) throw new TypeError(`[nuxt-backend] setupBilling: BILLING_PROVIDER is ${name}, and this backend component has no commerce records — update nuxt-backend.`)
   const commerce = config.commerce
   let client: CommerceProvider | undefined
   return {

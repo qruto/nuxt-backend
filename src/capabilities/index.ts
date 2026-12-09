@@ -1,4 +1,4 @@
-// The app capabilities: one registry that `doctor --only`, `nuxt-backend status`,
+// The app capabilities: one registry that `doctor` (its `--only`, and the states it opens with),
 // the DevTools Overview, `.env.example` and the docs' Capabilities page read.
 
 export type { CapabilityContext, CapabilityDeployment, CapabilityName, CapabilityState, CapabilityStatus, CapabilitySwitch } from './types'

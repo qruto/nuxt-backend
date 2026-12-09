@@ -60,7 +60,7 @@ After the install and the first `npx nuxt-backend dev`, with no account anywhere
 - **Sign-in.** `/login` takes a passkey or a sign-in code. The code prints in your terminal until email is connected, and every new account gets a personal workspace: the unit that pays, holds members and owns data.
 - **Accounts.** `/settings`, `/profile` and `/security`: the workspace and its members, the plan and credits, the profile, passkeys and signed-in devices.
 - **For administrators.** `/admin`, for the people who run the app.
-- **A view of it all.** The DevTools Backend tab and `npx nuxt-backend status` show each capability's state, and `npx nuxt-backend doctor` names what is missing.
+- **A view of it all.** The DevTools Backend tab and `npx nuxt-backend doctor` show each capability's state, and `doctor` names what is missing.
 
 A Polar sandbox token adds the rest of the first hour. `npx nuxt-backend billing sync` creates the plans and credit packs of `backend/billing.catalog.ts` in Polar's sandbox, `/pricing` sells them, and a scaffolded metered action spends the credits. [What you got](/docs/start/what-you-got) lists every file, page, route and composable of that first run.
 

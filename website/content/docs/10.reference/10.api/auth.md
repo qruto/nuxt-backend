@@ -1993,35 +1993,6 @@ export const { authComponent, createAuth, getAuthUser } = setupAuth(components, 
 
 ***
 
-### ~~resolveSignInMethod()~~
-
-```ts
-function resolveSignInMethod(ctx): string | null;
-```
-
-Names a code sign-in (`/sign-in/email-otp`, which also signs a new
-account up) `email-otp`, and nothing else.
-
-#### Parameters
-
-| Parameter | Type |
-| ------ | ------ |
-| `ctx` | \{ `path?`: `string`; \} |
-| `ctx.path?` | `string` |
-
-#### Returns
-
-`string` \| `null`
-
-#### Deprecated
-
-Better Auth 1.7 names a code sign-in `email-otp` itself, so
-`lastLoginMethod` needs no `customResolveMethod` for it. Drop
-`customResolveMethod: resolveSignInMethod` from your own plugin. It keeps
-working until it is removed in a later minor release.
-
-***
-
 ### storesLastSignInCookie()
 
 ```ts

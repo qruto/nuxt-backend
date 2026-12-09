@@ -131,12 +131,11 @@ describe('adapter mode at the package boundary', () => {
     expect(() => client._options).toThrow(/Polar's for now — dodo billing does not offer it/)
   })
 
-  test('needs the catalog and the component\'s records on an adapter provider, and is off on Polar', () => {
+  test('needs the catalog on an adapter provider, and is off on Polar', () => {
     const components = { backend: { commerce: {} } } as never
     expect(commerceModeOf(components, {}, undefined, 'sandbox', 'k')).toBeNull()
     expect(commerceModeOf(components, {}, 'polar', 'sandbox', 'k')).toBeNull()
     expect(() => commerceModeOf(components, {}, 'stripe', 'sandbox', 'k')).toThrow(/needs `commerce: \{ definition, products \}`/)
-    expect(() => commerceModeOf({ backend: {} } as never, { commerce: { definition: CATALOG, products: {} } }, 'dodo', 'sandbox', 'k')).toThrow(/no commerce records/)
     expect(() => commerceModeOf(components, { commerce: { definition: CATALOG, products: {} }, products: { pro: 'price_old' } }, 'stripe', 'sandbox', 'k')).toThrow(/drop the top-level `products`/)
     const mode = commerceModeOf(components, { commerce: { definition: CATALOG, products: { production: IDS } } }, 'creem', 'production', 'k')!
     expect(mode.ids.products?.pro).toBe('price_pro')

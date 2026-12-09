@@ -308,7 +308,7 @@ test('signs in with a code', async ({ page }) => {
 
 ## Coming from the current API
 
-`resolveSignInMethod` is deprecated: Better Auth 1.7 names a code sign-in `email-otp` itself, so drop `customResolveMethod: resolveSignInMethod` from your own `lastLoginMethod`. It still works until a later minor release removes it. Passkeys now require user verification: a device that signs in without checking the person's fingerprint, face or PIN is refused.
+`resolveSignInMethod` is gone: Better Auth 1.7 names a code sign-in `email-otp` itself, so drop `customResolveMethod: resolveSignInMethod` from your own `lastLoginMethod`. Passkeys now require user verification: a device that signs in without checking the person's fingerprint, face or PIN is refused.
 
 A passkey saved under 0.2, which asked for verification as `preferred`, by a security key with no PIN was stored unverified, and it is now refused at sign-in and in `useReauthentication().withPasskey`. Chrome offers to set a PIN on such a key; a U2F-only key can never verify. The passkey row keeps no verification flag, so you can't find those accounts in advance. The refusal is `invalid_input` on `passkey`, whose label tells a security key's owner to set a PIN, or reason `passkey_cancelled` when the browser gives up on the key itself. The person signs in with an email code and saves a new passkey. A passkey-only account uses its recovery code, and without one an administrator's `allowSignInCodes` ([Passkey-only accounts](#passkey-only-accounts)).
 

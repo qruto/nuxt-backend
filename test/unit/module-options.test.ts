@@ -2,12 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { assertModuleOptions } from '../../src/nuxt/options'
 import { pagesOptionProblems, privatePagePaths, resolvedBackendPages, resolvePagePath } from '../../src/pages'
 
-// What a 0.1 config left behind meets in 0.2: `doctor` and the page helpers
-// read it without crashing, and the module refuses it, naming each leftover
-// and linking the Module options section that says what replaced it.
+// A `pages` value that is neither a path nor `false`: `doctor` and the page
+// helpers read it without crashing, and the module refuses it, naming each
+// one and linking the Module options section on the page keys.
 
 const PAGE_KEYS = 'https://nuxt-backend.dev/docs/reference/configuration/module-options#page-keys'
-const REMOVED = 'https://nuxt-backend.dev/docs/reference/configuration/module-options#removed-options'
 
 /** The error `assertModuleOptions` throws for these options. */
 function refusal(options: unknown): Error {
@@ -20,7 +19,7 @@ function refusal(options: unknown): Error {
   throw new Error(`accepted ${JSON.stringify(options)}`)
 }
 
-describe('the page helpers on a 0.1 config', () => {
+describe('the page helpers on a value that is no path', () => {
   it('read only a string as a path, so a leftover value is the default and never a crash', () => {
     for (const value of [false, true, null, 0, {}, ['/me']]) {
       expect(resolvePagePath({ profile: value } as never, 'profile'), String(value)).toBe('/profile')
@@ -61,7 +60,7 @@ describe('pagesOptionProblems', () => {
 })
 
 describe('assertModuleOptions', () => {
-  it('passes the options 0.2 takes, and a module turned off', () => {
+  it('passes the options it takes, and a module turned off', () => {
     expect(() => assertModuleOptions({ pages: { login: '/sign-in' }, authRoute: '/api/auth', devtools: false })).not.toThrow()
     expect(() => assertModuleOptions({})).not.toThrow()
     expect(() => assertModuleOptions(undefined)).not.toThrow()
@@ -77,49 +76,20 @@ describe('assertModuleOptions', () => {
     const error = refusal({ pages: false })
     expect(error.name).toBe('BackendOptionsError')
     expect(error.message).toBe([
-      'nuxt-backend: these `backend` options changed in 0.2:',
+      'nuxt-backend: `backend.pages` takes a path or `false` per page key:',
       '  - `backend.pages` is `false`. It takes a path or `false` per page key: to replace a page, put an app page at its path.',
-      `What to change: ${PAGE_KEYS}`,
+      `See ${PAGE_KEYS}`,
     ].join('\n'))
   })
 
-  it('names every leftover at once: page values and `loginPath`', () => {
-    const { message } = refusal({ pages: { profile: true, pricing: true }, loginPath: '/sign-in' })
+  it('names every page value that is no path at once', () => {
+    const { message } = refusal({ pages: { profile: true, pricing: true } })
     expect(message.split('\n').filter(line => line.startsWith('  - '))).toEqual([
       // In the order the pages are registered.
       expect.stringContaining('`backend.pages.pricing` is `true`.'),
       expect.stringContaining('`backend.pages.profile` is `true`.'),
-      '  - `loginPath` is gone. The page guard follows `backend.pages.login`: set the path there.',
     ])
-    expect(message.endsWith(`What to change: ${PAGE_KEYS} and ${REMOVED}`)).toBe(true)
-  })
-
-  it('refuses the three options the environment replaces, each naming what does', () => {
-    const { message } = refusal({ siteUrl: 'https://x.convex.site', autoEnv: false, scaffold: false })
-    expect(message.split('\n').filter(line => line.startsWith('  - '))).toEqual([
-      expect.stringMatching(/^ {2}- `siteUrl` is gone\. The site origin derives from `url`.*`NUXT_PUBLIC_CONVEX_SITE_URL`/),
-      expect.stringMatching(/^ {2}- `autoEnv` is gone\. `npx nuxt-backend dev` provisions.*`npx nuxt-backend env push`/),
-      expect.stringMatching(/^ {2}- `scaffold` is gone\. `npx nuxt-backend init` scaffolds.*`npx nuxt-backend dev`/),
-    ])
-    // Only the section that says more about these three.
-    expect(message.endsWith(`What to change: ${REMOVED}`)).toBe(true)
-    expect(message).not.toContain(PAGE_KEYS)
-  })
-
-  it('refuses a removed option whatever its value, but not one left undefined', () => {
-    for (const options of [{ autoEnv: true }, { autoEnv: false }, { scaffold: 'auto' }, { siteUrl: '' }]) expect(refusal(options).message, JSON.stringify(options)).toContain('is gone.')
-    expect(() => assertModuleOptions({ siteUrl: undefined })).not.toThrow()
-  })
-
-  it('links both sections when a page value goes with a removed option', () => {
-    const { message } = refusal({ pages: { profile: true }, autoEnv: false })
-    expect(message.endsWith(`What to change: ${PAGE_KEYS} and ${REMOVED}`)).toBe(true)
-  })
-
-  it('refuses `mcp`, the endpoint for users\' agents, which waits for a later release', () => {
-    const { message } = refusal({ mcp: { route: '/agent' } })
-    expect(message).toContain('`mcp` is gone. The MCP endpoint for your users\' agents waits for a later release')
-    expect(message).toContain('https://nuxt-backend.dev/docs/start/roadmap')
+    expect(message.endsWith(`See ${PAGE_KEYS}`)).toBe(true)
   })
 })
 

@@ -72,7 +72,7 @@ The **active workspace** is the one a person works in right now. Every account h
 
 - **On your machine.** The code prints in the `convex dev` console, and Resend's test addresses receive real emails you read in the [dev inbox](/docs/develop/dev-inbox). The bot check lets every request through, as Vercel's BotID does in development ([Develop with real sandboxes](/docs/develop/sandboxes)).
 - **In production.** `AUTH_SECRET` and `SITE_URL` are required on the deployment, `EMAIL_*` delivers the codes ([Resend](/docs/services/resend)), and a bot check guards each code request ([Bot protection](/docs/services/bot-protection)). Make the first administrator with `npx nuxt-backend doctor --fix`.
-- **Its state.** `npx nuxt-backend status` and DevTools show the capability's state, and `npx nuxt-backend doctor --only auth` names what is missing ([the `auth` findings](/docs/reference/cli/diagnostics#auth)).
+- **Its state.** `npx nuxt-backend doctor` and DevTools show the capability's state, and `doctor --only auth` names what is missing ([the `auth` findings](/docs/reference/cli/diagnostics#auth)).
 
 ## Start here
 

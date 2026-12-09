@@ -35,14 +35,14 @@ export const DOCS_FRAGMENT_MOVES: Record<string, string> = {
   '/docs/start/concepts/capabilities#the-thirteen-layers': '/docs/start/concepts/capabilities#the-twelve-capabilities',
   // AI: development runs on real models (NOSIM), agents spend through no scope (DEFER), and chat drops its agent tools.
   '/docs/build/ai/models#develop-against-the-stand-in': '/docs/build/ai/models#develop-and-test',
-  '/docs/build/ai/metered-actions#agents': '/docs/develop/agents/mcp',
+  '/docs/build/ai/metered-actions#agents': '/docs/start/roadmap#service-app-features',
   '/docs/build/ai/chat#define-an-agent': '/docs/build/ai/chat#define-a-chat',
   '/docs/build/ai/chat#show-threads-in-the-app': '/docs/build/ai/chat#show-it-in-a-page',
   '/docs/build/ai/chat/knowledge-search#let-an-agent-answer-from-it': '/docs/build/ai/chat/knowledge-search#ground-chat-replies-in-it',
   '/docs/build/ai/chat/knowledge-search#add-content': '/docs/build/ai/chat/knowledge-search#add-documents',
   // Agents: the tab builds with agents; the MCP endpoint for users' agents waits for the next release.
-  '/docs/develop/agents#your-app-as-tools': '/docs/develop/agents/mcp',
-  '/docs/develop/agents#how-an-agent-signs-in': '/docs/develop/agents/mcp',
+  '/docs/develop/agents#your-app-as-tools': '/docs/start/roadmap#service-app-features',
+  '/docs/develop/agents#how-an-agent-signs-in': '/docs/start/roadmap#service-app-features',
   '/docs/develop/agents#coding-agents': '/docs/develop/agents#in-this-section',
   '/docs/develop/agents/developer-mcp#limits': '/docs/develop/agents/developer-mcp#what-it-changes-and-where',
   '/docs/start/feature-map#agents': '/docs/start/feature-map#developer-tools',
@@ -167,6 +167,8 @@ export const DOCS_FRAGMENT_MOVES: Record<string, string> = {
   '/docs/ship/security#oauth-consent-what-an-agent-can-do': '/docs/start/roadmap#service-app-features',
   // Docs v3: Reference › Layers became Capabilities, its generated section with it.
   '/docs/reference/capabilities#every-layer': '/docs/reference/capabilities#every-capability',
+  // 0.7 drops the refusal of the options 0.2.0 removed; 0.2.0 to 0.6 still link the section from its error.
+  '/docs/reference/configuration/module-options#removed-options': '/docs/reference/configuration/module-options',
 
   // Docs v3 writer lanes: each lane adds its fragment moves between its own two lines only.
   // lane 1: start
