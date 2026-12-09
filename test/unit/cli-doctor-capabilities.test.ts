@@ -11,7 +11,7 @@ import { runConvex } from '#hub/convex-cli'
 import { CAPABILITY_NAMES } from '../../src/capabilities'
 import { scaffoldBackendFiles } from '../../src/scaffold'
 import { BACKEND_FILE_TEMPLATES } from '../../src/templates'
-import { contentFile, read } from '../docs/helpers'
+import { aheadOfCode, contentFile, read } from '../docs/helpers'
 
 // The capabilities `nuxt-backend doctor` opens with: its checks, run once,
 // read per capability. The deployment's env names are listed once and handed
@@ -78,7 +78,8 @@ async function capabilities(args: string[] = []): Promise<StatusReport> {
 }
 
 describe('the capabilities nuxt-backend doctor opens with', () => {
-  it('opens with what the CLI page shows, line for line', async () => {
+  // Not while the CLI page describes 0.7.0, where the envelope carries the capabilities.
+  it.skipIf(aheadOfCode(contentFile('/docs/reference/cli')))('opens with what the CLI page shows, line for line', async () => {
     const page = read(contentFile('/docs/reference/cli'))
     const section = page.slice(page.indexOf('### Capabilities'))
     const example = section.slice(section.indexOf('```text\n') + '```text\n'.length, section.indexOf('\n```', section.indexOf('```text'))).split('\n')

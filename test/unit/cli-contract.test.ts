@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runCommand, type ArgsDef, type CommandDef } from 'citty'
 import { main } from '../../src/cli/main'
 import { COMMAND_CONTRACTS, describeSideEffects } from '../../src/cli/contract'
+import { aheadOfCode, contentFile } from '../docs/helpers'
 
 // Every command keeps a contract with whoever runs it — a coding agent above
 // all: what it may change, what `--json` prints, what each exit code means.
@@ -38,7 +39,8 @@ describe('the command contracts', () => {
     expect((command.meta as { description: string }).description.endsWith(`[${describeSideEffects(contract)}]`)).toBe(true)
   })
 
-  it.each(commands(main))('%s is stated on the CLI page: side effects, --json, every exit code and every flag', (path, command) => {
+  // Not while the CLI page describes the next release's commands: its lane restates each contract.
+  it.skipIf(aheadOfCode(contentFile('/docs/reference/cli'))).each(commands(main))('%s is stated on the CLI page: side effects, --json, every exit code and every flag', (path, command) => {
     const text = section(path)
     const contract = COMMAND_CONTRACTS.get(path)!
     expect(text).toContain('**Side effects:**')

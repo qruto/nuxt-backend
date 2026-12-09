@@ -82,7 +82,7 @@ describe('nuxt-backend upgrade', () => {
     const union = source.slice(source.indexOf('export type DataState'), source.indexOf('\n', source.indexOf('export type DataState')))
     const states = [...union.matchAll(/'([a-z-]+)'/g)].map(match => match[1]!)
     expect(states.length).toBeGreaterThan(5)
-    expect(tableRows('data.state')).toEqual(states)
+    expect(tableRows('migrations.state')).toEqual(states)
   })
 
   it('names every state of the workpool step, and only those', () => {

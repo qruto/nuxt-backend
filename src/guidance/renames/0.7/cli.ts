@@ -1,4 +1,34 @@
-import type { Rename } from '../index'
+import type { Addition, Rename } from '../index'
+import { DOCTOR_ABSORBS_STATUS } from './sections'
 
 /** 0.7.0's renames of the CLI: `nuxt-backend` commands, their flags and their `--json` shapes. */
 export const CLI_RENAMES: readonly Rename[] = []
+
+/** Where a script or a workflow runs the CLI and reads what it prints or exits with. */
+const SCRIPTS = ['package.json', '.github/workflows/*.yml', 'scripts/**']
+
+/** The draft of 0.7.0's cli renames, ahead of the code: see {@link DRAFT_RENAMES}. */
+export const CLI_DRAFT: readonly Rename[] = [
+  { release: '0.7.0', kind: 'cli', from: 'npx nuxt-backend status', to: 'npx nuxt-backend doctor', change: 'removed', section: DOCTOR_ABSORBS_STATUS, note: '`doctor` prints each capability\'s state above its findings', scope: ['package.json', '.github/workflows/*.yml', '*.md'], match: 'nuxt-backend status\\b', auto: true },
+  { release: '0.7.0', kind: 'cli', from: 'npx nuxt-backend status --json', to: 'npx nuxt-backend doctor --json', change: 'reshaped', section: DOCTOR_ABSORBS_STATUS, note: 'the capabilities are `data.capabilities` of the envelope `doctor --json` prints, and `status` is `data.status`', scope: SCRIPTS, match: 'nuxt-backend status --json' },
+  { release: '0.7.0', kind: 'cli', from: 'npx nuxt-backend inbox', to: 'npx nuxt-backend email inbox', change: 'renamed', section: DOCTOR_ABSORBS_STATUS, scope: ['package.json', 'tests/**', 'test/**', '*.md'], match: 'nuxt-backend inbox\\b', auto: true },
+  { release: '0.7.0', kind: 'cli', from: 'npx nuxt-backend <command> --json', to: 'npx nuxt-backend <command> --json', change: 'reshaped', section: DOCTOR_ABSORBS_STATUS, note: 'every command prints one envelope, `{ schema, ok, command, version, deployment, data, errors, next }`, when it fails too: the document 0.6 printed is its `data`, and that document\'s `deployment` and `next` move up into the envelope', scope: SCRIPTS, match: 'nuxt-backend [^\\n]*--json' },
+  { release: '0.7.0', kind: 'cli', from: 'npx nuxt-backend doctor --json', to: 'npx nuxt-backend doctor --json', change: 'reshaped', section: DOCTOR_ABSORBS_STATUS, note: 'the report is the envelope\'s `data`, which gains `project` (the versions), `status` and `capabilities` beside `findings` and `summary`; each finding gains `fixable`, a failing one is in `errors` too, and `$schema` becomes the envelope\'s `schema`', scope: SCRIPTS, match: 'nuxt-backend doctor[^\\n]*--json' },
+  { release: '0.7.0', kind: 'cli', from: 'npx nuxt-backend upgrade --json', to: 'npx nuxt-backend upgrade --json', change: 'reshaped', section: DOCTOR_ABSORBS_STATUS, note: 'the report is the envelope\'s `data`, which gains `from`, `api` (the functions added to `backend/api.lock.json` and removed from it) and `edits` (the rename-map entries located in the app, each with `auto` and `done`); `upgrade` makes the `auto` edits, and `--dry-run` reports them without writing', scope: SCRIPTS, match: 'nuxt-backend upgrade[^\\n]*--json' },
+  { release: '0.7.0', kind: 'cli', from: 'exit code 1', to: 'exit codes 1, 2, 3 and 4', change: 'reshaped', section: DOCTOR_ABSORBS_STATUS, note: '`1` stays a check or a run that failed; a usage error or a refusal is `2`, a step that needs a person `3` (with `errors[].fix`), and a provider or a deployment that did not answer `4`', scope: SCRIPTS },
+  { release: '0.7.0', kind: 'cli', from: 'npx nuxt-backend env push --prod', to: 'npx nuxt-backend env push --prod --yes', change: 'reshaped', section: DOCTOR_ABSORBS_STATUS, note: 'every command that writes production needs `--yes` beside `--prod`, in every mode, or exits `2`: `env push`, `env rotate`, `email sync`, `billing resync`, `access admit` and `doctor --fix`; reading production (`doctor --prod`, `billing check --prod`, any `--dry-run`) needs none', scope: [...SCRIPTS, '*.md'], match: 'nuxt-backend (?:env (?:push|rotate)|email sync|billing resync|access admit|doctor)[^\\n]*--prod\\b' },
+  { release: '0.7.0', kind: 'cli', from: 'npx nuxt-backend doctor --fix', to: 'npx nuxt-backend doctor --fix', change: 'reshaped', section: DOCTOR_ABSORBS_STATUS, note: 'without a TTY, in CI or under a coding agent `--yes` is implied on the dev deployment, so the provider changes and `email sync` are applied where 0.6 listed and skipped them; it refreshes the managed backend files, and leaves `backend/api.lock.json` to `upgrade`', scope: SCRIPTS, match: 'nuxt-backend doctor[^\\n]*--fix' },
+  { release: '0.7.0', kind: 'cli', from: 'npx nuxt-backend upgrade --dry-run', to: 'npx nuxt-backend upgrade --dry-run', change: 'reshaped', section: DOCTOR_ABSORBS_STATUS, note: 'the one preview: beside what `upgrade` will write it lists `edits`, the rename-map entries found in the app; there is no `upgrade --plan`', scope: [...SCRIPTS, '*.md'], match: 'nuxt-backend upgrade[^\\n]*--(?:dry-run|plan)\\b' },
+  { release: '0.7.0', kind: 'cli', from: 'data', to: 'data.migrations', change: 'renamed', section: DOCTOR_ABSORBS_STATUS, note: 'in `upgrade --json`: the envelope\'s `data` holds the whole report, so the data migrations\' part, 0.6\'s `data` with its `state` and `runs`, is `data.migrations`', scope: SCRIPTS, match: 'nuxt-backend upgrade[^\\n]*--json' },
+  { release: '0.7.0', kind: 'cli', from: 'fixHint', to: 'fix', change: 'renamed', section: DOCTOR_ABSORBS_STATUS, note: 'on a finding of `doctor --json` and on an entry of the envelope\'s `errors`: one command to run, or `null`', scope: SCRIPTS, match: '\\bfixHint\\b', auto: true },
+  { release: '0.7.0', kind: 'cli', from: 'docsUrl', to: 'docs', change: 'renamed', section: DOCTOR_ABSORBS_STATUS, note: 'on a finding of `doctor --json` and on an entry of the envelope\'s `errors`: the page that explains it', scope: SCRIPTS, match: '\\bdocsUrl\\b', auto: true },
+]
+
+/** The names the draft adds with nothing before them: see {@link DRAFT_ADDITIONS}. */
+export const CLI_ADDED: readonly Addition[] = [
+  { release: '0.7.0', kind: 'cli', name: 'npx nuxt-backend add <capability>', section: DOCTOR_ABSORBS_STATUS, note: 'turns a capability on: its config, env names and files, then `doctor --only <capability>`; every input is a flag' },
+  { release: '0.7.0', kind: 'cli', name: 'npx nuxt-backend billing check', section: DOCTOR_ABSORBS_STATUS, note: 'reads the provider through the provider interface and writes nothing' },
+  { release: '0.7.0', kind: 'cli', name: 'npx nuxt-backend eject api', section: DOCTOR_ABSORBS_STATUS, note: 'rewrites the re-export in `backend.ts` into the explicit function list, so an upgrade adds no function to the app\'s API' },
+  { release: '0.7.0', kind: 'cli', name: 'npx nuxt-backend open [target]', section: DOCTOR_ABSORBS_STATUS, note: 'opens a dashboard (`convex`, `vercel`, `billing` or `email`), or prints its URL where nothing can open' },
+  { release: '0.7.0', kind: 'cli', name: '--quiet', section: DOCTOR_ABSORBS_STATUS, note: 'a global flag beside `--cwd`, `--json`, `--yes`, `--prod` and `--dry-run`: the result alone, without progress' },
+]

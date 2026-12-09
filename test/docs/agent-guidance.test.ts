@@ -1,7 +1,7 @@
 import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 import { bareName, collect, findingSkill, headingAnchor, knownNames, orphans, outputs, renamedNames, skillOf, skillRegions, surfaceManifest } from '../../scripts/agent-guidance.mjs'
-import { RENAMES } from '../../src/guidance/renames'
+import { DRAFT_ADDITIONS, DRAFT_RENAMES, RENAMES } from '../../src/guidance/renames'
 import { AGENT_SKILLS, type AgentSkill } from '../../src/guidance/skills'
 import { WRONG_NAMES, type WrongNameKind } from '../../src/guidance/wrong-names'
 import { at, contentFile, read, readModuleSources, walk } from './helpers'
@@ -136,7 +136,8 @@ describe('the rename map', () => {
   const sections = new Map(page.split(/^## /m).slice(1).map(chunk => [chunk.slice(0, chunk.indexOf('\n')), chunk]))
 
   it('has an entry for every section of the Upgrade page, as every breaking change adds one', () => {
-    const covered = new Set(RENAMES.map(entry => entry.section))
+    // The draft's sections too: the 0.7.0 spec, ahead of the code (test/unit/upgrade-draft.test.ts).
+    const covered = new Set([...RENAMES, ...DRAFT_RENAMES, ...DRAFT_ADDITIONS].map(entry => entry.section))
     for (const heading of sections.keys()) {
       expect(covered.has(heading), `"## ${heading}" on the Upgrade page has no entry in src/guidance/renames/`).toBe(true)
     }

@@ -1,0 +1,456 @@
+{
+  "$comment": "The public surface 0.7.0 promises, per import path: the target of the code lanes and the other side of the rename map's set difference with 0.6.0/surface.json. Written by hand with the spec (website/content/docs/10.reference/04.entrypoints.md); the 0.7.0 release replaces it with the generated surface.json.",
+  "release": "0.7.0",
+  "aliases": {
+    "nuxt-backend/convex.config.js": "nuxt-backend/convex.config",
+    "nuxt-backend/_generated/component.js": "nuxt-backend/_generated/component"
+  },
+  "entrypoints": {
+    "nuxt-backend": {
+      "values": [
+        "default"
+      ],
+      "types": [
+        "AccessDeniedData",
+        "AdminTabMeta",
+        "ModuleOptions",
+        "PageAccessRules"
+      ]
+    },
+    "nuxt-backend/server": {
+      "values": [
+        "BACKEND_ERRORS",
+        "backendError",
+        "checkIn",
+        "DAY",
+        "DEFAULT_LIMITS",
+        "defineBackend",
+        "getBackendError",
+        "HOUR",
+        "isReportable",
+        "MINUTE",
+        "MONITORING_TAGS",
+        "reportError",
+        "SECOND",
+        "verifyHuman",
+        "withCheckIn",
+        "withReporting"
+      ],
+      "types": [
+        "Backend",
+        "BackendError",
+        "BackendErrorCode",
+        "BackendErrorData",
+        "BackendHooks",
+        "BackendOptions",
+        "CheckInOptions",
+        "CronSchedule",
+        "FunctionDeclaration",
+        "LimitsOptions",
+        "Policy",
+        "Register",
+        "ReportErrorOptions",
+        "RetentionOptions",
+        "User",
+        "Workspace"
+      ]
+    },
+    "nuxt-backend/api": {
+      "values": [],
+      "types": [],
+      "summary": "every packaged function",
+      "note": "The packaged functions, one export each, for `export * from 'nuxt-backend/api'` in `backend/backend.ts`. Their names are the Functions and access page's to list, and an app's `backend/api.lock.json` pins them."
+    },
+    "nuxt-backend/http": {
+      "values": [
+        "default"
+      ],
+      "types": []
+    },
+    "nuxt-backend/auth": {
+      "values": [
+        "ACCOUNT_DATA_SOURCES",
+        "IMPERSONATION_TTL",
+        "RECENT_SIGN_IN_TTL",
+        "SENSITIVE_ACTIONS"
+      ],
+      "types": [
+        "AccountDataSource",
+        "AccountDeletion",
+        "AccountErasureTarget",
+        "AccountExport",
+        "AccountExportStatus",
+        "AccountOptions",
+        "AdminOptions",
+        "AdminUser",
+        "AdminUserDetail",
+        "AdminUserPage",
+        "AdminWorkspace",
+        "AdminWorkspaceDetail",
+        "AdminWorkspacePage",
+        "AuthOptions",
+        "Consent",
+        "Consents",
+        "ConsentTerms",
+        "CookieChoice",
+        "Onboarding",
+        "SensitiveAction",
+        "Session",
+        "SignInAlert",
+        "WebhookDelivery",
+        "WebhookReplay",
+        "WorkspaceOptions"
+      ]
+    },
+    "nuxt-backend/billing": {
+      "values": [
+        "BILLING_CAPABILITIES",
+        "BILLING_EVENTS",
+        "BillingHttpError",
+        "BillingUnsupportedError",
+        "defineCatalog",
+        "DIGITAL_CONSENT"
+      ],
+      "types": [
+        "AdminBilling",
+        "AdminReferrals",
+        "AdminRevenue",
+        "ApplyDiscountOptions",
+        "Billing",
+        "BillingCapabilities",
+        "BillingEntity",
+        "BillingEvent",
+        "BillingLaunch",
+        "BillingOptions",
+        "BillingPage",
+        "BillingProvider",
+        "BillingProviderName",
+        "CancelFlow",
+        "CancellationReason",
+        "CancelSubscriptionOptions",
+        "Catalog",
+        "CatalogDiscount",
+        "CatalogFeature",
+        "CatalogIds",
+        "CatalogInterval",
+        "CatalogMeter",
+        "CatalogPack",
+        "CatalogPlan",
+        "CatalogQuota",
+        "ChangePlanOptions",
+        "Checkout",
+        "CheckoutOptions",
+        "CostReport",
+        "DigitalConsent",
+        "Discount",
+        "DiscountListOptions",
+        "Entitlements",
+        "FeatureCheckOptions",
+        "Gift",
+        "Invoice",
+        "Order",
+        "OrdersOptions",
+        "Pack",
+        "PauseSubscriptionOptions",
+        "Plan",
+        "Price",
+        "Pricing",
+        "Proration",
+        "Quota",
+        "Referral",
+        "ReferralCode",
+        "ReferralOffer",
+        "ReferralPreview",
+        "ReferralProgram",
+        "Referrals",
+        "ReferralsOptions",
+        "Refund",
+        "RefundCreditsOptions",
+        "RefundOrderOptions",
+        "RefundReason",
+        "Reservation",
+        "RevenueMetric",
+        "RevenueOptions",
+        "SaveOffer",
+        "SpendCreditsOptions",
+        "Subscription",
+        "SubscriptionStatus",
+        "UsageEvent",
+        "UsageOptions",
+        "VerifiedDelivery",
+        "Withdrawal"
+      ]
+    },
+    "nuxt-backend/email": {
+      "values": [
+        "describeOrigin",
+        "EMAIL_EVENTS",
+        "forceColorScheme",
+        "html",
+        "linkBlocks",
+        "trustedHtml"
+      ],
+      "types": [
+        "AdminAnnouncements",
+        "AdminInbox",
+        "Announcement",
+        "AppLabels",
+        "EmailBlock",
+        "EmailData",
+        "EmailEvent",
+        "EmailLink",
+        "EmailMessage",
+        "EmailOptions",
+        "EmailPreview",
+        "EmailRenderContext",
+        "EmailSequenceStep",
+        "EmailStatus",
+        "EmailTemplateName",
+        "EmailTemplates",
+        "EmailTheme",
+        "EmailTopic",
+        "EmailTopicPreference",
+        "InboundMessage",
+        "NotificationChannel",
+        "NotificationEntry",
+        "NotificationKind",
+        "NotificationKindChoice",
+        "NotificationPage",
+        "NotificationsOptions",
+        "NotificationType",
+        "PushConfig",
+        "RequestOrigin",
+        "SandboxMessage",
+        "SendEmailOptions",
+        "Suppression",
+        "SuppressionPage",
+        "Translate",
+        "TrustedHtml",
+        "UnreadCount"
+      ]
+    },
+    "nuxt-backend/ai": {
+      "values": [
+        "DEFAULT_THRESHOLDS",
+        "MODERATION_CATEGORIES",
+        "priceTokens",
+        "retryable",
+        "vJobEnd",
+        "vOwedCharge"
+      ],
+      "types": [
+        "AdminCosts",
+        "AdminJob",
+        "AdminReports",
+        "AiEmbeddingModel",
+        "AiImageModel",
+        "AiModel",
+        "AiOptions",
+        "Appeal",
+        "CancelOptions",
+        "Chat",
+        "ChatMessage",
+        "ChatOptions",
+        "ChatThread",
+        "EnqueueOptions",
+        "Job",
+        "JobChargeOptions",
+        "JobContext",
+        "JobDefinition",
+        "JobEnd",
+        "JobQueue",
+        "JobQueueOptions",
+        "JobStepContext",
+        "JobStepDefinition",
+        "Knowledge",
+        "KnowledgeDocument",
+        "KnowledgeOptions",
+        "KnowledgePassage",
+        "MeteredActionOptions",
+        "MeteredContext",
+        "MeteredCost",
+        "MeteredStreamOptions",
+        "ModelStatus",
+        "Moderation",
+        "ModerationCategory",
+        "ModerationFlag",
+        "ModerationInput",
+        "ModerationOptions",
+        "ModerationProvider",
+        "ModerationStatement",
+        "OwedCharge",
+        "ReportReason",
+        "ReportsOptions",
+        "StepResult",
+        "StoreImageOptions",
+        "TokenPriceTable",
+        "TokenUsage"
+      ]
+    },
+    "nuxt-backend/data": {
+      "values": [
+        "DEFAULT_ACCEPTED_TYPES",
+        "DEFAULT_MAX_FILE_SIZE",
+        "MAX_SIGNED_URL_TTL",
+        "search",
+        "SIGNED_URL_TTL",
+        "sniffContentType",
+        "stripImageMetadata"
+      ],
+      "types": [
+        "AcceptUploadOptions",
+        "FileOwner",
+        "PresenceOptions",
+        "ResolvedShareLink",
+        "RoomMember",
+        "SearchOptions",
+        "ShareableOptions",
+        "ShareLink",
+        "StorageOptions",
+        "StoredFile",
+        "WorkflowId",
+        "WorkflowStatus"
+      ]
+    },
+    "nuxt-backend/access": {
+      "values": [
+        "ACCESS_PHASES",
+        "MAX_MAINTENANCE_MESSAGE"
+      ],
+      "types": [
+        "AccessOptions",
+        "AccessPhase",
+        "AccessPhaseState",
+        "AccessTicket",
+        "AdminAccess",
+        "AdminWaitlist",
+        "InviteStatus",
+        "MemberTicket",
+        "MemberTicketsOptions",
+        "PausableService",
+        "WaitlistCaps",
+        "WaitlistEntry",
+        "WaitlistOptions",
+        "WaitlistPlace",
+        "WaitlistStatus"
+      ]
+    },
+    "nuxt-backend/flags": {
+      "values": [
+        "BACKEND_FLAGS",
+        "defineFlags",
+        "flagBucket",
+        "MAX_FLAG_TARGETS",
+        "ROLLOUT_BUCKETS"
+      ],
+      "types": [
+        "AdminFlag",
+        "BackendFlag",
+        "FlagDefinition",
+        "FlagOverride",
+        "FlagSubject",
+        "FlagValues"
+      ]
+    },
+    "nuxt-backend/events": {
+      "values": [
+        "BACKEND_EVENTS",
+        "defineActivation",
+        "vBackendEvent"
+      ],
+      "types": [
+        "Activation",
+        "ActivationTask",
+        "AdminFunnel",
+        "AppEventType",
+        "AuditEntry",
+        "AuditOptions",
+        "AuditPage",
+        "BackendEvent",
+        "BackendEventData",
+        "BackendEventInput",
+        "BackendEventType",
+        "Campaign",
+        "FunnelStep",
+        "Source"
+      ]
+    },
+    "nuxt-backend/app": {
+      "values": [
+        "env",
+        "forwardEnv",
+        "stage"
+      ],
+      "types": [
+        "Stage"
+      ]
+    },
+    "nuxt-backend/convex.config": {
+      "values": [
+        "default"
+      ],
+      "types": []
+    },
+    "nuxt-backend/_generated/component": {
+      "values": [],
+      "types": []
+    },
+    "nuxt-backend/auth.config": {
+      "values": [
+        "default",
+        "defineAuthConfig"
+      ],
+      "types": [
+        "AuthConfigOptions"
+      ]
+    },
+    "nuxt-backend/test": {
+      "values": [
+        "asUser",
+        "backendTest",
+        "default",
+        "drain",
+        "fileExists",
+        "fixtures",
+        "seedBilling",
+        "seedCredits",
+        "seedWorkspace",
+        "stubBilling",
+        "stubStorage",
+        "upload"
+      ],
+      "types": [
+        "BackendTest",
+        "BackendTestOptions",
+        "DrainOptions",
+        "StubBillingOptions",
+        "StubStorageOptions",
+        "TestBilling",
+        "TestUploadOptions",
+        "TestUser",
+        "TestUserOptions"
+      ]
+    },
+    "nuxt-backend/test-utils": {
+      "values": [
+        "backendVitest",
+        "mockBackend",
+        "renderEmail"
+      ],
+      "types": [
+        "MockBackend",
+        "MockBackendOptions",
+        "RenderEmailOptions"
+      ]
+    },
+    "nuxt-backend/eslint": {
+      "values": [
+        "BACKEND_ESLINT_RULES",
+        "backendEslint"
+      ],
+      "types": [
+        "BackendEslintOptions"
+      ]
+    }
+  }
+}

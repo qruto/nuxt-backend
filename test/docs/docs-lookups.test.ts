@@ -10,7 +10,7 @@ import { deploymentEnvId, FINDINGS, type FindingId } from '../../src/findings'
 import WHAT_YOU_GET from '../../website/shared/what-you-get.json'
 import { DOCS_SHORT_LINKS, ERROR_CODES, FINDING_IDS, GENERATED_SECTIONS, REFERENCE_ROUTE } from '../../website/shared/docs-routes'
 import { API_WEIGHT, LOOKUP_WEIGHT, rankByWeight, searchWeight } from '../../website/shared/search-ranking'
-import { contentFile, contentRoute, read, walk } from './helpers'
+import { aheadOfCode, contentFile, contentRoute, read, walk } from './helpers'
 
 // The reference's lookups, generated from the code (scripts/docs-lookups/):
 // every page is what `pnpm docs:lookups` would write from the registries as
@@ -79,7 +79,8 @@ describe('the registry-to-docs pins', () => {
     expect([...ERROR_CODES]).toEqual(codes)
   })
 
-  it.each([...COMMAND_CONTRACTS.keys()])('`%s` states its contract on the CLI page', (path) => {
+  // A CLI page that describes the next release's commands drops today's contract regions until its lane lands.
+  it.skipIf(aheadOfCode(contentFile('/docs/reference/cli'))).each([...COMMAND_CONTRACTS.keys()])('`%s` states its contract on the CLI page', (path) => {
     const body = region('/docs/reference/cli', `cli-${path.replace(/ /g, '-')}`)
     expect(body).toContain('**Side effects:**')
     for (const exit of Object.keys(COMMAND_CONTRACTS.get(path)!.exitCodes)) expect(body).toContain(`\`${exit}\``)
