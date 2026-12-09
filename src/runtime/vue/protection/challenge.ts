@@ -33,6 +33,7 @@ function loadChallenge(): Promise<ChallengeApi> {
   loading ??= new Promise<ChallengeApi>((resolve, reject) => {
     const script = document.createElement('script')
     // Through the package's Trusted Types policy: the page's CSP requires one at this sink.
+    // fallow-ignore-next-line security-sink -- SCRIPT_URL is the provider's fixed script, a module constant, never input; verified 2026-12-09
     script.src = trustedScriptUrl(SCRIPT_URL)
     script.async = true
     script.onload = () => {

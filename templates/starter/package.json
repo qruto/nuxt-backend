@@ -9,7 +9,7 @@
     "postinstall": "nuxt prepare"
   },
   "dependencies": {
-    "convex": "^1.48.0",
+    "convex": "^1.49.0",
     "nuxt": "^4.7.0",
     "nuxt-backend": "latest",
     "vue": "^3.5.42",

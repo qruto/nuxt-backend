@@ -20,6 +20,7 @@ const ID = /^[\w-]+$/
 /** The linked project: `vercel link` writes it. */
 export function linkedProject(rootDir: string): { projectId: string, orgId: string } | null {
   try {
+    // fallow-ignore-next-line security-sink -- a fixed file under the project root the dev server runs in, never input; verified 2026-12-09
     const { projectId, orgId } = JSON.parse(readFileSync(join(rootDir, '.vercel', 'project.json'), 'utf8')) as { projectId?: unknown, orgId?: unknown }
     return typeof projectId === 'string' && ID.test(projectId) && typeof orgId === 'string' && ID.test(orgId) ? { projectId, orgId } : null
   }

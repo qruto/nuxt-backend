@@ -13,4 +13,5 @@ export const Probe = defineComponent({
   },
 })
 
+// fallow-ignore-next-line duplicate-export-alias -- the test lazy-loads the probe by each name
 export default Probe

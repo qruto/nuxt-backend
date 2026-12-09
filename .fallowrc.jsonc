@@ -112,19 +112,16 @@
 
   "ignoreExports": [
     // The `#convex/auth-client` contract: the base module imports `authClient`
-    // and its `AuthClient` type through the alias src/module.ts points at one
-    // of these two files; nothing here imports them by path.
+    // and its `AuthClient` type through the alias src/module.ts points at this
+    // file; nothing here imports it by path.
     { "file": "src/runtime/vue/auth-client.ts", "exports": ["AuthClient"] },
-    { "file": "src/runtime/vue/auth-client-solo.ts", "exports": ["AuthClient"] },
     // Auto-imports registered by name (addImports / addComponent in
     // src/nuxt/registry.ts, frozen by test/nuxt/public-surface.test.ts): the app
     // reaches them through the auto-import, never by importing the file.
-    { "file": "src/runtime/vue/composables/base-aliases.ts", "exports": ["useAuthState", "useConnectionState", "useBackendClient"] },
+    { "file": "src/runtime/vue/composables/base-aliases.ts", "exports": ["useConnectionState", "useBackendClient"] },
     { "file": "src/runtime/vue/composables/use-ai-stream.ts", "exports": ["useAiStream"] },
     { "file": "src/runtime/vue/composables/use-access.ts", "exports": ["useAccessPhase"] },
     { "file": "src/runtime/vue/composables/use-experiment.ts", "exports": ["useExperiment"] },
-    { "file": "src/runtime/vue/components/feature-boundary.ts", "exports": ["FeatureBoundary"] },
-    { "file": "src/runtime/vue/components/gift-claim-banner.ts", "exports": ["GiftClaimBanner"] },
     { "file": "src/runtime/vue/utils/backend-error.ts", "exports": ["getBackendError"] },
     // Documented on the useBilling reference page beside formatBillingAmount;
     // the packaged components read dates through formatBillingDate instead.
@@ -164,8 +161,15 @@
     // Never imported: listed so npm hoists better-auth's own core line,
     // which the passkey plugin's caret peer range would otherwise lift to the
     // next minor (test/unit/peer-ranges.test.ts).
-    "@better-auth/core"
+    "@better-auth/core",
+    // test/docs/docs-mcp.test.ts mocks `#agent-discovery`, the alias the
+    // module registers in the website (which gets it through docus).
+    "nuxt-agent-discovery"
   ],
+
+  // Provided by the system, not a package: scripts/try/index.mjs runs the
+  // Tailscale CLI for `pnpm try --tailscale`, and says so when it is missing.
+  "ignoreBinaries": ["tailscale"],
 
   "ignoreExportsUsedInFile": true,
 
@@ -202,10 +206,14 @@
     // instead (vGift, vAiRequest, vRenewalConsent, vConsent).
     "ignoredClones": [
       "dup:9a635424:2", // components/backend/inbound.ts storeContact ↔ the contactMessages table
-      "dup:a7dc2fba:2", // the public contact form's args ↔ joinWaitlist's (integrations/inbound.ts, waitlist.ts)
+      "dup:1c763bfa:2", // the public contact form's args ↔ joinWaitlist's (integrations/inbound.ts, waitlist.ts)
       "dup:0277f76a:2", // notifications.ts: the event a scheduled delivery carries ↔ the notifications table
       "dup:32eeccaa:2", // components/backend/waitlist.ts staging a join ↔ the waitlistJoins table
-      "dup:1713db46:2" // components/backend/access.ts admit ↔ the accessAdmissions table
+      "dup:1713db46:2", // components/backend/access.ts admit ↔ the accessAdmissions table
+      // getOrders' guard in provider and adapter mode (billing/history.ts,
+      // commerce-history.ts): who asks, then configured or not, then the
+      // throttle. Three calls whose order is the access policy, read in place.
+      "dup:0c44b893:2"
     ]
   },
 
