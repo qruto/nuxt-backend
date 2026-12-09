@@ -1,6 +1,5 @@
 import { fileURLToPath } from 'node:url'
 import type { Resolver } from '@nuxt/kit'
-import type { Nuxt } from '@nuxt/schema'
 import { describe, expect, it, vi } from 'vitest'
 import { registerBaseComponentAliases, registerSaasComposables } from '../../src/nuxt/registry'
 
@@ -23,7 +22,6 @@ vi.mock('@nuxt/kit', async (importOriginal) => {
 
 const root = fileURLToPath(new URL('../../', import.meta.url)).replaceAll('\\', '/')
 const resolver = { resolve: (path: string) => `<src>/${path.replace(/^\.\//, '')}` } as Resolver
-const nuxt = (dev: boolean) => ({ options: { dev } }) as Nuxt
 
 /** The calls one registration makes, with every absolute path relative to the repository. */
 function registered(register: () => void): string {
@@ -37,8 +35,7 @@ describe('the registry, composed', () => {
     const snapshot = {
       betterAuth: registered(() => registerSaasComposables(resolver)),
       convexAuth: registered(() => registerSaasComposables(resolver, { betterAuth: false })),
-      dev: registered(() => registerBaseComponentAliases(resolver, nuxt(true))),
-      production: registered(() => registerBaseComponentAliases(resolver, nuxt(false))),
+      aliases: registered(() => registerBaseComponentAliases()),
     }
     for (const [mode, calls] of Object.entries(snapshot)) await expect(calls).toMatchFileSnapshot(`./__snapshots__/nuxt-registry/${mode}.json`)
   })

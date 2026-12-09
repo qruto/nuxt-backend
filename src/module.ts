@@ -339,7 +339,7 @@ export default defineNuxtModule<ModuleOptions>({
       addNitroPlugin({ nitro2: chunkRecovery, nitro3: chunkRecovery })
       addPlugin({ src: resolver.resolve('./runtime/vue/plugins/chunk-recovery.client'), mode: 'client' })
     }
-    registerBaseComponentAliases(resolver, nuxt)
+    registerBaseComponentAliases()
     hideBaseBrandNames(nuxt, { convexAuth: !betterAuth })
 
     // Every ready-made page reads the Better Auth session: Convex Auth mode mounts none.

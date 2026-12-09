@@ -443,7 +443,7 @@ export type ContractedComponent = keyof typeof COMPONENT_CONTRACT
 /**
  * Components an app sees that the contract does not cover, by name, each
  * with its reason: the base module's own components, which follow its
- * guarantees, and the development-only stand-ins for renamed ones.
+ * guarantees.
  */
 export const CONTRACT_EXEMPT: Readonly<Record<string, string>> = {
   Authenticated: 'The base module\'s auth-state gate: it renders only your slot.',
@@ -452,7 +452,4 @@ export const CONTRACT_EXEMPT: Readonly<Record<string, string>> = {
   AuthRefreshing: 'The base module\'s auth-state gate: it renders only your slot.',
   AuthBoundary: 'The base module\'s session-expiry boundary: it renders only your slots.',
   StorageImage: 'The base module\'s `<ConvexImage>` under a neutral name: an `<img>` with the attributes you pass, `alt` included, and your `default` (loading) and `missing` slots; no words of its own.',
-  ConvexImage: 'A development-only stand-in: it renders `<StorageImage>` and warns once to rename it.',
-  CheckoutLink: 'A development-only stand-in: it renders `<BillingCheckoutLink>` and warns once to rename it.',
-  CustomerPortalLink: 'A development-only stand-in: it renders `<BillingPortalLink>` and warns once to rename it.',
 }

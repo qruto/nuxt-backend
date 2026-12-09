@@ -1294,20 +1294,12 @@ describe('dev boot under nuxi prepare (_prepare: true, test: false)', () => {
     expect(info?.pages.map(page => page.path)).toContain('/login')
     expect(info?.doctorRanAt).toBeNull()
   })
-  // A type check cannot see a component name in a template, so in development
-  // the hidden names render their replacement and warn (test/unit/brand-names.test.ts).
-  it('keeps the hidden component names as warning stand-ins, in place of the base module\'s', async () => {
+  // The base module's provider-worded names are gone in development too: no
+  // stand-in renders under them any more, only the neutral names do.
+  it('registers none of the hidden component names, in development either', async () => {
     const components: ExtendedComponents = []
     await getNuxt().callHook('components:extend', components)
-    const standIns = components
-      .filter(component => ['ConvexImage', 'CheckoutLink', 'CustomerPortalLink'].includes(component.pascalName))
-      .map(({ pascalName, export: name, filePath }) => ({ pascalName, export: name, filePath }))
-    expect(standIns).toStrictEqual([
-      { pascalName: 'CheckoutLink', export: 'CheckoutLink', filePath: join(runtimeDir, 'vue/components/renamed-billing-links') },
-      { pascalName: 'CustomerPortalLink', export: 'CustomerPortalLink', filePath: join(runtimeDir, 'vue/components/renamed-billing-links') },
-      { pascalName: 'ConvexImage', export: 'ConvexImage', filePath: join(runtimeDir, 'vue/components/renamed-storage-image') },
-    ])
-    for (const { filePath } of standIns) expect(existsWithExtension(filePath), filePath).toBe(true)
+    expect(components.filter(component => ['ConvexImage', 'CheckoutLink', 'CustomerPortalLink'].includes(component.pascalName))).toStrictEqual([])
   })
 })
 

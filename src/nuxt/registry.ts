@@ -223,24 +223,8 @@ export function registerPageAccess(resolver: Resolver, nuxt: Nuxt): void {
  * {@link hideBaseBrandNames} hides the originals. Without the base runtime
  * on disk there is nothing to alias (and the base module's own registration
  * is missing too).
- *
- * In development the old names stay registered as stand-ins that warn once,
- * naming the new one, and render it: a type check cannot see a component name
- * in a template, so this is where an app still using one finds out. A
- * production build has no stand-ins.
  */
-export function registerBaseComponentAliases(resolver: Resolver, nuxt: Nuxt): void {
-  const renamed = (name: string, file: string) => {
-    // Priority 1: it replaces the base module's registration under the same name, whichever hook runs first.
-    if (nuxt.options.dev) addComponent({ name, export: name, filePath: resolver.resolve(`./runtime/vue/components/${file}`), priority: 1 })
-  }
-  // The billing links are the package's own (registered with the other
-  // components), bound to its checkout and portal: the base module's bind by
-  // name and create a session on render. The old names stand in for them.
-  if (resolveBaseRuntime('nuxt-convex-module/polar/vue')) {
-    renamed('CheckoutLink', 'renamed-billing-links')
-    renamed('CustomerPortalLink', 'renamed-billing-links')
-  }
+export function registerBaseComponentAliases(): void {
   const client = resolveBaseRuntime('nuxt-convex-module/client')
   if (client) {
     // The component's own file when the build has one (what the base module
@@ -249,7 +233,6 @@ export function registerBaseComponentAliases(resolver: Resolver, nuxt: Nuxt): vo
       .map(file => join(dirname(client), file))
       .find(file => existsSync(file))
     addComponent({ name: 'StorageImage', filePath: own ?? client, export: 'ConvexImage' })
-    renamed('ConvexImage', 'renamed-storage-image')
   }
 }
 

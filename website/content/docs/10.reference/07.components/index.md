@@ -233,5 +233,3 @@ These come from `nuxt-convex-module` and follow its guarantees, not the contract
 | `<Authenticated>`, `<Unauthenticated>`, `<AuthLoading>`, `<AuthRefreshing>` | The auth-state gates: each renders only your slot |
 | `<AuthBoundary>` | The session-expiry boundary: it renders only your slots |
 | `<StorageImage>` | The base module's `<ConvexImage>` under a neutral name: an `<img>` with the attributes you pass, `alt` included, and your `default` (while the URL loads) and `missing` slots. It has no words of its own, so the `alt` text is yours |
-
-In development, `<ConvexImage>`, `<CheckoutLink>` and `<CustomerPortalLink>` still render their replacement and warn once, naming it; a production build does not know those names.

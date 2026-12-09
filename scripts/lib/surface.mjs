@@ -418,8 +418,6 @@ function registration(file, call) {
   const options = argument && ts.isCallExpression(argument) && argument.expression.getText() === 'lazily' ? argument.arguments[0] : argument
   const [object] = objectsIn(options)
   if (!object) throw unreadable(file, call)
-  // A development-only stand-in for a renamed component, registered under a name it is passed.
-  if (propertyOf(object, 'priority')) return null
   const name = stringOf(propertyOf(object, 'name'))
   const exported = stringOf(propertyOf(object, 'export'))
   if (!name || !exported) throw unreadable(file, call)
