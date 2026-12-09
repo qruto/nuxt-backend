@@ -1,7 +1,7 @@
 import type { FunctionReference } from 'convex/server'
 import { computed, type ComputedRef, onMounted, ref, type Ref, shallowRef, watch } from 'vue'
 import { useMutation } from 'nuxt-convex-module/client'
-import type { ClaimRefusal, ReferralCodeView, ReferralConsole, ReferralPreview, ReferralProgram, ReferralsView } from '../../../convex/integrations/referrals'
+import type { ClaimRefusal, ReferralCodeView, ReferralConsole, ReferralPreview, ReferralProgram, ReferralsView } from '../../../convex/billing/referrals/index'
 import { useActionState } from '../utils/action-state'
 import { useAuthSession } from '../utils/auth-session'
 import type { BackendError } from '../utils/backend-error'
@@ -11,7 +11,7 @@ import { usePageOrigin } from '../utils/page-origin'
 import { useBackendPagePath } from './use-backend-page-path'
 import { useLabels } from './use-labels'
 
-export type { ClaimRefusal, ReferralCodeView, ReferralConsole, ReferralPreview, ReferralProgram, ReferralsView } from '../../../convex/integrations/referrals'
+export type { ClaimRefusal, ReferralCodeView, ReferralConsole, ReferralPreview, ReferralProgram, ReferralsView } from '../../../convex/billing/referrals/index'
 
 /** The functions re-exported from your `backend/referrals.ts`. */
 export interface ReferralsApiRefs {

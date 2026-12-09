@@ -6,7 +6,7 @@ import type {
   AnnouncementsConsole,
   LiveAnnouncement,
   PublishAnnouncementInput,
-} from '../../../convex/integrations/announcements'
+} from '../../../convex/email/announcements/index'
 import { useActionState } from '../utils/action-state'
 import type { BackendError } from '../utils/backend-error'
 import { absentQuery, diagnostics, useLiveQuery } from '../utils/live-query'
@@ -18,7 +18,7 @@ export type {
   AnnouncementsConsole,
   LiveAnnouncement,
   PublishAnnouncementInput,
-} from '../../../convex/integrations/announcements'
+} from '../../../convex/email/announcements/index'
 
 /** The announcement functions re-exported from your `backend/email.ts` (`email.api`). */
 export interface AnnouncementsApiRefs {

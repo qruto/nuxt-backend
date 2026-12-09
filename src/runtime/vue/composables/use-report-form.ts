@@ -2,9 +2,9 @@ import type { FunctionReference } from 'convex/server'
 import { computed, type ComputedRef, inject, type MaybeRefOrGetter, ref, type Ref, toValue, useId, watch } from 'vue'
 import { useRequestURL, useRoute } from '#imports'
 import { ConvexAuthStateKey, useAction, useMutation } from 'nuxt-convex-module/client'
-import { backendError } from '../../../convex/errors.js'
-import type { NoticeInput } from '../../../convex/integrations/reports.js'
-import { REPORT_DETAILS_MAX, REPORT_REASONS, type ReportReason } from '../../../convex/report-rules.js'
+import { backendError } from '../../../convex/core/errors.js'
+import type { NoticeInput } from '../../../convex/ai/reports/index.js'
+import { REPORT_DETAILS_MAX, REPORT_REASONS, type ReportReason } from '../../../convex/ai/reports/rules.js'
 import { useActiveLocale } from '../utils/active-locale'
 import { type BackendError, failureOf } from '../utils/backend-error'
 import { useBackendNamespace } from '../utils/namespace'
@@ -12,7 +12,7 @@ import { useBackendPagePath } from './use-backend-page-path'
 import { useHumanCheck } from './use-human-check'
 import { type LabelGroupOverrides, useLabels, type UseLabelsReturn } from './use-labels'
 
-export type { ReportReason } from '../../../convex/report-rules.js'
+export type { ReportReason } from '../../../convex/ai/reports/rules.js'
 
 /**
  * How a report reaches the deployment: `notice`, a notice anyone may send

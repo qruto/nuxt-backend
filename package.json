@@ -50,80 +50,80 @@
       "default": "./dist/module.js"
     },
     "./auth": {
-      "types": "./dist/convex/client/index.d.ts",
-      "default": "./dist/convex/client/index.js"
+      "types": "./dist/convex/auth/index.d.ts",
+      "default": "./dist/convex/auth/index.js"
     },
     "./http": {
-      "types": "./dist/convex/integrations/http.d.ts",
-      "default": "./dist/convex/integrations/http.js"
+      "types": "./dist/convex/http.d.ts",
+      "default": "./dist/convex/http.js"
     },
     "./functions": {
-      "types": "./dist/convex/integrations/functions.d.ts",
-      "default": "./dist/convex/integrations/functions.js"
+      "types": "./dist/convex/core/functions.d.ts",
+      "default": "./dist/convex/core/functions.js"
     },
     "./app": {
       "types": "./dist/convex/app.d.ts",
       "default": "./dist/convex/app.js"
     },
     "./billing": {
-      "types": "./dist/convex/integrations/billing.d.ts",
-      "default": "./dist/convex/integrations/billing.js"
+      "types": "./dist/convex/billing/index.d.ts",
+      "default": "./dist/convex/billing/index.js"
     },
     "./email": {
-      "types": "./dist/convex/integrations/email.d.ts",
-      "default": "./dist/convex/integrations/email.js"
+      "types": "./dist/convex/email/index.d.ts",
+      "default": "./dist/convex/email/index.js"
     },
     "./presence": {
-      "types": "./dist/convex/integrations/presence.d.ts",
-      "default": "./dist/convex/integrations/presence.js"
+      "types": "./dist/convex/data/presence.d.ts",
+      "default": "./dist/convex/data/presence.js"
     },
     "./rate-limit": {
-      "types": "./dist/convex/integrations/rate-limit.d.ts",
-      "default": "./dist/convex/integrations/rate-limit.js"
+      "types": "./dist/convex/core/rate-limit.d.ts",
+      "default": "./dist/convex/core/rate-limit.js"
     },
     "./search": {
-      "types": "./dist/convex/integrations/search.d.ts",
-      "default": "./dist/convex/integrations/search.js"
+      "types": "./dist/convex/data/search.d.ts",
+      "default": "./dist/convex/data/search.js"
     },
     "./audit": {
-      "types": "./dist/convex/integrations/audit.d.ts",
-      "default": "./dist/convex/integrations/audit.js"
+      "types": "./dist/convex/events/index.d.ts",
+      "default": "./dist/convex/events/index.js"
     },
     "./access": {
-      "types": "./dist/convex/integrations/launch.d.ts",
-      "default": "./dist/convex/integrations/launch.js"
+      "types": "./dist/convex/access/index.d.ts",
+      "default": "./dist/convex/access/index.js"
     },
     "./account": {
-      "types": "./dist/convex/integrations/account.d.ts",
-      "default": "./dist/convex/integrations/account.js"
+      "types": "./dist/convex/auth/account/index.d.ts",
+      "default": "./dist/convex/auth/account/index.js"
     },
     "./admin": {
-      "types": "./dist/convex/integrations/admin.d.ts",
-      "default": "./dist/convex/integrations/admin.js"
+      "types": "./dist/convex/auth/admin/index.d.ts",
+      "default": "./dist/convex/auth/admin/index.js"
     },
     "./flags": {
-      "types": "./dist/convex/integrations/flags.d.ts",
-      "default": "./dist/convex/integrations/flags.js"
+      "types": "./dist/convex/flags/index.d.ts",
+      "default": "./dist/convex/flags/index.js"
     },
     "./workflows": {
-      "types": "./dist/convex/integrations/workflows.d.ts",
-      "default": "./dist/convex/integrations/workflows.js"
+      "types": "./dist/convex/data/workflows.d.ts",
+      "default": "./dist/convex/data/workflows.js"
     },
     "./ai": {
-      "types": "./dist/convex/integrations/ai.d.ts",
-      "default": "./dist/convex/integrations/ai.js"
+      "types": "./dist/convex/ai/index.d.ts",
+      "default": "./dist/convex/ai/index.js"
     },
     "./storage": {
-      "types": "./dist/convex/integrations/storage.d.ts",
-      "default": "./dist/convex/integrations/storage.js"
+      "types": "./dist/convex/data/storage.d.ts",
+      "default": "./dist/convex/data/storage.js"
     },
     "./notifications": {
-      "types": "./dist/convex/integrations/notifications.d.ts",
-      "default": "./dist/convex/integrations/notifications.js"
+      "types": "./dist/convex/email/notifications/index.d.ts",
+      "default": "./dist/convex/email/notifications/index.js"
     },
     "./monitoring": {
-      "types": "./dist/convex/integrations/monitoring.d.ts",
-      "default": "./dist/convex/integrations/monitoring.js"
+      "types": "./dist/convex/core/monitoring/index.d.ts",
+      "default": "./dist/convex/core/monitoring/index.js"
     },
     "./convex.config": {
       "types": "./dist/convex/components/backend/convex.config.d.ts",

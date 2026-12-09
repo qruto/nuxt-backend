@@ -1,7 +1,7 @@
 import type { FunctionReference } from 'convex/server'
 import { computed, type ComputedRef, type MaybeRefOrGetter, toValue } from 'vue'
 import { useMutation } from 'nuxt-convex-module/client'
-import type { ActivationTaskView, ActivationView } from '../../../convex/activation-rules.js'
+import type { ActivationTaskView, ActivationView } from '../../../convex/events/activation.js'
 import { useActionState } from '../utils/action-state'
 import { useAuthSession } from '../utils/auth-session'
 import type { BackendError } from '../utils/backend-error'
@@ -9,7 +9,7 @@ import { absentQuery, useLiveQuery } from '../utils/live-query'
 import { useApiNamespace } from '../utils/namespace'
 import { type LabelGroupOverrides, useLabels, type UseLabelsReturn } from './use-labels'
 
-export type { ActivationTaskView, ActivationView } from '../../../convex/activation-rules.js'
+export type { ActivationTaskView, ActivationView } from '../../../convex/events/activation.js'
 
 /** The functions of `audit.api` the checklist reads. */
 export interface ActivationApi {

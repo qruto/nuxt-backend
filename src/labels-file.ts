@@ -15,7 +15,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { APP_CONFIG_FILES, brandSourceDirs, exportedObject, literal, property, quoted } from './brand-file'
-import type { LabelTree } from './convex/label-format'
+import type { LabelTree } from './convex/labels/format'
 import { type Magicast, type Node, parse } from './source-text'
 
 /** The generated file's name, in the functions directory. */

@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { extname, resolve } from 'node:path'
 import { addPlugin, hasNuxtModule, type Resolver } from '@nuxt/kit'
 import type { Nuxt } from '@nuxt/schema'
-import { TRANSLATED_LOCALES } from '../convex/label-format'
+import { TRANSLATED_LOCALES } from '../convex/labels/format'
 import { logger } from './logger'
 
 // The bridge to @nuxtjs/i18n, which is optional: the package's messages for

@@ -6,7 +6,7 @@ import { useLegalTable } from './legal'
 /**
  * The processors an app on the package hands personal data to, as a
  * table: who, what each handles, where, and its agreement. The ones of the
- * capabilities the app uses come from src/convex/legal.ts, each where
+ * capabilities the app uses come from src/convex/core/legal.ts, each where
  * `appConfig.backend.legal.locations` says, then the app's own
  * (`appConfig.backend.legal.processors`). The privacy and subprocessors
  * pages show it; a Content page of your own does too, globally registered

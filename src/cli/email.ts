@@ -22,13 +22,13 @@
 import { resolve } from 'node:path'
 import { defineCommand } from 'citty'
 import { runConvex } from '../convex-cli'
-import type { EmailSyncReport } from '../convex/integrations/email-sync'
-import type { InboundSyncReport } from '../convex/integrations/inbound'
+import type { EmailSyncReport } from '../convex/email/sync'
+import type { InboundSyncReport } from '../convex/email/inbound/index'
 import { deployKeyType, deploymentFlags, executeEnvPush, readEnvFiles } from '../env-push'
 import { finding, type PreflightFinding } from '../findings'
 import { finish, progress, withContract } from './contract'
 
-export type { EmailSyncReport } from '../convex/integrations/email-sync'
+export type { EmailSyncReport } from '../convex/email/sync'
 
 /** What `email sync --json` prints: the report, without the webhook's secret. */
 export interface EmailSyncOutput {

@@ -1,12 +1,12 @@
 // What an error report says about a failed backend call, on the Nuxt side:
-// the same tags the backend's own reports carry (src/convex/monitoring.ts),
+// the same tags the backend's own reports carry (src/convex/core/monitoring/envelope.ts),
 // read off what the call threw. Service-neutral: the SDK's plugins (./sdk/)
 // and the dev server's local error log both use it.
-import { getBackendError } from '../../convex/errors.js'
-import { backendCallOf, isReportable, monitoringTags } from '../../convex/monitoring.js'
+import { getBackendError } from '../../convex/core/errors.js'
+import { backendCallOf, isReportable, monitoringTags } from '../../convex/core/monitoring/envelope.js'
 
 export { isReportable, monitoringTags }
-export { LOCAL_LOG_ROUTE } from '../../convex/constants.js'
+export { LOCAL_LOG_ROUTE } from '../../convex/core/constants.js'
 
 /** How many entries the local error log keeps, the oldest dropped first. */
 export const LOCAL_LOG_LIMIT = 200

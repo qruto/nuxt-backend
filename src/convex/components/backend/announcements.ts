@@ -1,5 +1,5 @@
 import { v } from 'convex/values'
-import { vAnnouncementInput, vAnnouncementLink as vLink, vBroadcastDraft, vBroadcastState } from '../../announcements.js'
+import { vAnnouncementInput, vAnnouncementLink as vLink, vBroadcastDraft, vBroadcastState } from '../../email/announcements/rules.js'
 import type { Doc, Id } from './_generated/dataModel.js'
 import { mutation, type MutationCtx, query } from './_generated/server.js'
 

@@ -12,7 +12,7 @@ import {
   readProviderOrganization,
   type ProviderChange,
 } from './billing/settings'
-import type { InboundSyncReport } from '../convex/integrations/inbound'
+import type { InboundSyncReport } from '../convex/email/inbound/index'
 import { emailSyncLines, emailSyncRefusal, inboundSyncLines, runEmailSync, runEmailSyncCommand, runInboundSync, type EmailSyncReport } from './email'
 
 /**

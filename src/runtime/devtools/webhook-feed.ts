@@ -1,4 +1,4 @@
-import { FREE_PLAN_NOTE } from '../../convex/integrations/billing/events.js'
+import { FREE_PLAN_NOTE } from '../../convex/billing/events.js'
 import type { BackendDevtoolsBridgeHost, DevtoolsWebhookDeliverySnapshot } from './types'
 
 /**

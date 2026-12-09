@@ -1,6 +1,6 @@
 import type { EnvDefinition } from 'convex/server'
 import { v } from 'convex/values'
-import { type BackendEnvironment, parseBackendEnvironment } from './environment.js'
+import { type BackendEnvironment, parseBackendEnvironment } from './core/environment.js'
 
 // This module imports NOTHING from any `convex.config` — no component
 // definitions, no app helper. Convex discovers its component tree by
@@ -27,7 +27,7 @@ import { type BackendEnvironment, parseBackendEnvironment } from './environment.
  * - `BACKEND_ENVIRONMENT` — the kind of deployment: `development`,
  *   `preview`, `sandbox` or `production`. `env push` derives it from the
  *   deployment; `sandbox` is the one value set by hand. Every mode follows
- *   from it (see `src/convex/environment.ts`): email test mode and the
+ *   from it (see `src/convex/core/environment.ts`): email test mode and the
  *   billing sandbox everywhere but `production`, the local origins trusted
  *   and the sign-in codes logged on `development` alone, and the name the
  *   backend's reports carry. Unset, every provider stays in its test mode and
@@ -130,7 +130,7 @@ export const backendEnv = {
 /** The env declaration the scaffolded `convex.config.ts` passes to `defineApp`. */
 export type BackendEnv = typeof backendEnv
 
-export type { BackendEnvironment } from './environment.js'
+export type { BackendEnvironment } from './core/environment.js'
 
 /**
  * The kind of deployment your functions run on, as its `BACKEND_ENVIRONMENT`

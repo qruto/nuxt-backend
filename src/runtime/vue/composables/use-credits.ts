@@ -1,6 +1,6 @@
 import { computed, type ComputedRef, inject, type MaybeRefOrGetter, toValue } from 'vue'
 import { ConvexAuthStateKey, useAction } from 'nuxt-convex-module/client'
-import type { MeterUnit } from '../../../convex/catalog.js'
+import type { MeterUnit } from '../../../convex/billing/catalog.js'
 import { useActionState } from '../utils/action-state'
 import type { BackendError } from '../utils/backend-error'
 import { absentQuery, useLiveQuery, warnCallShape } from '../utils/live-query'

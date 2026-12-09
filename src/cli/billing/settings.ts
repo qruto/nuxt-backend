@@ -3,9 +3,9 @@ import { organizationsListOrganizations } from '@polar-sh/sdk/funcs/organization
 import { organizationsUpdate } from '@polar-sh/sdk/funcs/organizationsUpdate.js'
 import { webhooksListWebhookEndpoints } from '@polar-sh/sdk/funcs/webhooksListWebhookEndpoints.js'
 import { webhooksUpdateWebhookEndpoint } from '@polar-sh/sdk/funcs/webhooksUpdateWebhookEndpoint.js'
-import { BILLING_WEBHOOK_PROVISION_EVENTS, type BillingCatalog } from '../../convex/catalog'
-import { billingEnvironment, parseBackendEnvironment } from '../../convex/environment'
-import { providerClientOptions } from '../../convex/integrations/billing/provider-client'
+import { BILLING_WEBHOOK_PROVISION_EVENTS, type BillingCatalog } from '../../convex/billing/catalog'
+import { billingEnvironment, parseBackendEnvironment } from '../../convex/core/environment'
+import { providerClientOptions } from '../../convex/billing/provider-client'
 import { finding, type FindingId, type PreflightFinding } from '../../findings'
 import { listAllPages, type Environment } from './provider'
 

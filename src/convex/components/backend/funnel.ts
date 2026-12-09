@@ -6,7 +6,7 @@ import type { Doc, Id } from './_generated/dataModel.js'
 import { mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
 import { onLifecycleSignal } from './lifecycle.js'
 import { vCampaignTouch, vSourceView as vSource } from './schema.js'
-import { logBackend } from '../../log.js'
+import { logBackend } from '../../core/log.js'
 import {
   campaignOf,
   FIRST_TOUCH_WINDOW_MS,
@@ -25,7 +25,7 @@ import {
   SOURCE_DETAIL_MAX,
   WEEK_MS,
   weekOf,
-} from '../../funnel-rules.js'
+} from '../../events/funnel.js'
 
 /**
  * The growth funnel and the experiments' results: the component's half.

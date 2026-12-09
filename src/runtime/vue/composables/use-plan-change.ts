@@ -1,6 +1,6 @@
 import { computed, ref, toValue, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
-import { CATALOG_INTERVALS } from '../../../convex/catalog.js'
-import type { PricedPlan, PricedPlanPrice } from '../../../convex/integrations/billing/types/records.js'
+import { CATALOG_INTERVALS } from '../../../convex/billing/catalog.js'
+import type { PricedPlan, PricedPlanPrice } from '../../../convex/billing/types/records.js'
 import { useActionState } from '../utils/action-state'
 import type { BackendError } from '../utils/backend-error'
 import { CONFIRMED_PRORATION, planChangeWhen } from '../utils/plan-change-confirm'

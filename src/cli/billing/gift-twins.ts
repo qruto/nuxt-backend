@@ -1,7 +1,7 @@
 import type { Polar } from '@polar-sh/sdk'
 import { productsUpdate } from '@polar-sh/sdk/funcs/productsUpdate.js'
 import { productsUpdateBenefits } from '@polar-sh/sdk/funcs/productsUpdateBenefits.js'
-import type { BillingCatalog } from '../../convex/catalog'
+import type { BillingCatalog } from '../../convex/billing/catalog'
 import { missingCurrencyPrices } from './objects'
 import { isManaged, type CatalogIds, type SyncLogEntry } from './provider'
 

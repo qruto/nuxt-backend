@@ -1,7 +1,7 @@
 import type { Polar } from '@polar-sh/sdk'
 import type { productsCreate } from '@polar-sh/sdk/funcs/productsCreate.js'
 import type { Product } from '@polar-sh/sdk/models/components/product.js'
-import { type BillingCatalog, type CatalogCreditGrant, type CatalogInterval, type CatalogPlan, freePlanOf, PASS_LENGTHS, planCreditUnits, planPricesByCurrency, TRIAL_PASS_MAX_DAYS, trialPassDays } from '../../convex/catalog'
+import { type BillingCatalog, type CatalogCreditGrant, type CatalogInterval, type CatalogPlan, freePlanOf, PASS_LENGTHS, planCreditUnits, planPricesByCurrency, TRIAL_PASS_MAX_DAYS, trialPassDays } from '../../convex/billing/catalog'
 import { isManaged, MANAGED_BY, type CatalogIds, type SyncLogEntry } from './provider'
 import { zeroPrices } from './plans'
 import { attachPlanQuotas, planQuotasBenefits } from './quotas'

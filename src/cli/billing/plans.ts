@@ -1,6 +1,6 @@
 import type { Polar } from '@polar-sh/sdk'
 import { productsUpdate } from '@polar-sh/sdk/funcs/productsUpdate.js'
-import { type BillingCatalog, CATALOG_INTERVALS, type CatalogInterval, type CatalogPlan, isFreePlan, packPricesByCurrency, planPricesByCurrency, planProductKey, pricedIntervals } from '../../convex/catalog'
+import { type BillingCatalog, CATALOG_INTERVALS, type CatalogInterval, type CatalogPlan, isFreePlan, packPricesByCurrency, planPricesByCurrency, planProductKey, pricedIntervals } from '../../convex/billing/catalog'
 import { MANAGED_BY, type CatalogIds, type SyncLogEntry } from './provider'
 
 // A plan's products in `billing sync`: one per priced interval, found by the

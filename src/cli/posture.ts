@@ -1,7 +1,7 @@
 import { runConvex } from '../convex-cli'
-import type { EmailPosture, EmailProviderReadout } from '../convex/email-posture'
-import { isLoopbackUrl } from '../convex/loopback'
-import type { BackendEnvironment } from '../convex/environment'
+import type { EmailPosture, EmailProviderReadout } from '../convex/email/posture'
+import { isLoopbackUrl } from '../convex/core/loopback'
+import type { BackendEnvironment } from '../convex/core/environment'
 import { deploymentBackendEnvironment, deploymentFlags, deploymentSiteOrigin } from '../env-push'
 import { finding, type FindingGroup, type PreflightFinding } from '../findings'
 

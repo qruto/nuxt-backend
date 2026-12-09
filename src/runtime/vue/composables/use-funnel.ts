@@ -1,12 +1,12 @@
 import type { FunctionReference } from 'convex/server'
 import { computed, type ComputedRef, inject, ref, type Ref } from 'vue'
 import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
-import { type FunnelReport, weekOf } from '../../../convex/funnel-rules'
+import { type FunnelReport, weekOf } from '../../../convex/events/funnel'
 import type { BackendError } from '../utils/backend-error'
 import { absentQuery, useLiveQuery } from '../utils/live-query'
 import { useBackendNamespace } from '../utils/namespace'
 
-export type { FunnelReport } from '../../../convex/funnel-rules'
+export type { FunnelReport } from '../../../convex/events/funnel'
 
 /** The windows the Growth view offers, in weeks; the second is the default. */
 export const FUNNEL_WINDOWS = [4, 12, 26] as const

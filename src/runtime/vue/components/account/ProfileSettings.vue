@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, useId, watch } from 'vue'
-import { matchLocale, normalizeLocale } from '../../../../convex/locale.js'
+import { matchLocale, normalizeLocale } from '../../../../convex/core/locale.js'
 import { useAccount } from '../../composables/use-account'
 import { useEmailChange } from '../../composables/use-email-change'
 import { useEmailPreferences } from '../../composables/use-email-preferences'

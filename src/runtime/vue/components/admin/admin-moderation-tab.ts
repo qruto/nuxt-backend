@@ -1,6 +1,6 @@
 import type { FunctionReference } from 'convex/server'
 import { computed, ref, useId } from 'vue'
-import type { ModerationFlag } from '../../../../convex/integrations/ai/moderation'
+import type { ModerationFlag } from '../../../../convex/ai/moderation'
 import { formatBillingDate } from '../../composables/billing-format'
 import { useLabels } from '../../composables/use-labels'
 import { useCursorPages } from '../../utils/cursor-pages'

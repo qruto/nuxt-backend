@@ -1,8 +1,8 @@
 import { tryOnMounted } from '@vueuse/core'
 import type { Ref } from 'vue'
 import { tryUseNuxtApp, useState } from '#imports'
-import { CATALOG_INTERVALS } from '../../../convex/catalog.js'
-import type { PricedPlan, PricedPromotion } from '../../../convex/integrations/billing/types/records.js'
+import { CATALOG_INTERVALS } from '../../../convex/billing/catalog.js'
+import type { PricedPlan, PricedPromotion } from '../../../convex/billing/types/records.js'
 import { busyAttributes } from '../a11y'
 
 /** An interval a plan is priced at. */

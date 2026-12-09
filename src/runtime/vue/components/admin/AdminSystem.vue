@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { HEALTH_ROUTE } from '../../../../convex/constants'
+import { HEALTH_ROUTE } from '../../../../convex/core/constants'
 import { busyAttributes } from '../../a11y'
 import { useLabels, valueLabel } from '../../composables/use-labels'
 

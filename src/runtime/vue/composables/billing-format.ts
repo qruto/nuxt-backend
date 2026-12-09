@@ -1,7 +1,7 @@
 // Billing values as the provider sends them, made displayable: timestamps
 // that arrive as ISO strings or epoch numbers, and minor-unit money.
 
-import { minorUnitDigits } from '../../../convex/money.js'
+import { minorUnitDigits } from '../../../convex/core/money.js'
 import { activeIntlLocale } from '../utils/active-locale'
 import { inLocale } from '../utils/intl'
 

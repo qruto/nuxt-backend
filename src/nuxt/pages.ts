@@ -1,7 +1,7 @@
 import { extendPages, extendRouteRules, hasNuxtModule, type Resolver } from '@nuxt/kit'
 import type { Nuxt, NuxtPage } from '@nuxt/schema'
 import { defu } from 'defu'
-import { DEFAULT_AUTH_ROUTE } from '../convex/constants'
+import { DEFAULT_AUTH_ROUTE } from '../convex/core/constants'
 import { adoptChildPages, BACKEND_PAGE_DEFS, cachingRulesOver, collectExistingPagePaths, isPageOff, pagePathShape, pageRouteRules, privatePagePaths, publishedBackendPages, resolvedBackendPages, type BackendPageDef } from '../pages'
 import { computeDevtoolsPages } from '../devtools/info'
 import type { DevtoolsPageInfo } from '../devtools/rpc-types'

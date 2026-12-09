@@ -1,6 +1,6 @@
 import { v } from 'convex/values'
-import { PAUSE_FLAGS } from '../../flags.js'
-import { logBackend } from '../../log.js'
+import { PAUSE_FLAGS } from '../../flags/rules.js'
+import { logBackend } from '../../core/log.js'
 import { internal } from './_generated/api.js'
 import type { Doc } from './_generated/dataModel.js'
 import { internalMutation, internalQuery, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'

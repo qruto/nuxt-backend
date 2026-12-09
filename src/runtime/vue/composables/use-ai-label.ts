@@ -1,8 +1,8 @@
 import { computed, toValue, useId, type ComputedRef, type MaybeRefOrGetter } from 'vue'
-import type { JobProvenance } from '../../../convex/integrations/ai/provenance'
+import type { JobProvenance } from '../../../convex/ai/provenance/index'
 import { useLabels, type LabelGroupOverrides, type UseLabelsReturn } from './use-labels'
 
-export type { JobProvenance } from '../../../convex/integrations/ai/provenance'
+export type { JobProvenance } from '../../../convex/ai/provenance/index'
 
 /** Where a person checks a file's content credentials: the Content Authenticity Initiative's verifier. */
 export const CONTENT_CREDENTIALS_VERIFIER = 'https://verify.contentauthenticity.org/'

@@ -1,6 +1,6 @@
 import { runConvex } from '../convex-cli'
-import { forceColorScheme } from '../convex/email-scheme'
-import { normalizeLocale } from '../convex/locale'
+import { forceColorScheme } from '../convex/email/scheme'
+import { normalizeLocale } from '../convex/core/locale'
 import { configuredDeployment, isDevDeployment } from '../env-push'
 import type { DevtoolsEmailPreview, DevtoolsEmailPreviews, DevtoolsEmailPreviewSend } from './rpc-types'
 

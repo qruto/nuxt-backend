@@ -1,5 +1,5 @@
 import type { Ref } from 'vue'
-import { backendError } from '../../../convex/errors.js'
+import { backendError } from '../../../convex/core/errors.js'
 import { quietly } from './action-state'
 import { type BackendError, failureOf } from './backend-error'
 

@@ -2,11 +2,11 @@ import { type FunctionHandle, paginationOptsValidator, paginationResultValidator
 import { v } from 'convex/values'
 import type { Doc } from './_generated/dataModel.js'
 import { mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
-import { normalizeLocale } from '../../locale.js'
+import { normalizeLocale } from '../../core/locale.js'
 import { administratorActs, nameReader, partyOf, vPartyKind } from './parties.js'
 import { vEventData } from './schema.js'
-import { type EventRow, isBackendEventType } from '../../events.js'
-import { logBackend } from '../../log.js'
+import { type EventRow, isBackendEventType } from '../../events/catalog.js'
+import { logBackend } from '../../core/log.js'
 import {
   type ChannelGate,
   type ChannelHandler,
@@ -22,13 +22,13 @@ import {
   notificationChannels,
   UNREAD_COUNT_MAX,
   type vScheduledDelivery,
-} from '../../notifications.js'
+} from '../../email/notifications/rules.js'
 
 /**
  * Notifications: the component's half of `setupNotifications`. Recording an
  * event on the audit trail (`audit.record`) calls {@link notifyEvent} in the
  * same transaction: it decides who the event is for, which channels its kind
- * may use (the matrix in `notifications.ts` of the package's source), asks
+ * may use (the matrix in `email/notifications/rules.ts` of the package's source), asks
  * the person's choices ({@link CHANNEL_GATES}) and hands the notification to
  * each channel: the inbox writes its row here, and email and push are each
  * a scheduled run of the app's `deliverNotification` action (a function

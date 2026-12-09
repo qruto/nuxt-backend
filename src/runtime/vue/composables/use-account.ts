@@ -1,14 +1,14 @@
 import type { FunctionReference } from 'convex/server'
 import { computed, inject, type ComputedRef } from 'vue'
 import { ConvexAuthStateKey, useAction, useMutation } from 'nuxt-convex-module/client'
-import type { AccountDeletion, AccountExport, AccountExportStatus } from '../../../convex/integrations/account'
+import type { AccountDeletion, AccountExport, AccountExportStatus } from '../../../convex/auth/account/index'
 import { useActionState } from '../utils/action-state'
 import type { BackendError } from '../utils/backend-error'
 import { absentQuery, useLiveQuery } from '../utils/live-query'
 import { useBackendNamespace } from '../utils/namespace'
 import { useAuthSession } from '../utils/auth-session'
 
-export type { AccountDeletion, AccountExport, AccountExportStatus } from '../../../convex/integrations/account'
+export type { AccountDeletion, AccountExport, AccountExportStatus } from '../../../convex/auth/account/index'
 
 /** The export functions re-exported from your `backend/account.ts`. */
 export interface AccountApi {

@@ -9,7 +9,7 @@
  * @internal
  */
 import { computed } from 'vue'
-import type { ReportAppeal } from '../../../../convex/integrations/reports'
+import type { ReportAppeal } from '../../../../convex/ai/reports/index'
 import type { ReportsTab } from './admin-reports-tab'
 
 const props = defineProps<{ tab: ReportsTab, appeal: ReportAppeal }>()

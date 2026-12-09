@@ -1,5 +1,5 @@
 import { defineNuxtPlugin } from '#imports'
-import { normalizeLocale } from '../../../convex/locale.js'
+import { normalizeLocale } from '../../../convex/core/locale.js'
 
 /**
  * Keeps the account's language (`user.locale`, which every email the

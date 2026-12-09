@@ -1,13 +1,13 @@
 import type { FunctionReference } from 'convex/server'
 import { computed, inject, ref, toValue, watch, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
 import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
-import type { MintedShareLink, ShareLinkState } from '../../../convex/integrations/storage'
+import type { MintedShareLink, ShareLinkState } from '../../../convex/data/storage'
 import { useActionState } from '../utils/action-state'
 import type { BackendError } from '../utils/backend-error'
 import { absentQuery, useLiveQuery } from '../utils/live-query'
 import { useBackendNamespace } from '../utils/namespace'
 
-export type { MintedShareLink, ShareLinkState } from '../../../convex/integrations/storage'
+export type { MintedShareLink, ShareLinkState } from '../../../convex/data/storage'
 
 /** The share-link functions re-exported from your `backend/storage.ts`. */
 export interface ShareLinkApiRefs {

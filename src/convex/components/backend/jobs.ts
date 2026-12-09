@@ -1,6 +1,6 @@
 import { type FunctionHandle, paginationOptsValidator } from 'convex/server'
 import { v } from 'convex/values'
-import { featureKeyOf } from '../../catalog.js'
+import { featureKeyOf } from '../../billing/catalog.js'
 import {
   DEFAULT_MODEL_LIMIT,
   dedicatedInEffect,
@@ -20,7 +20,7 @@ import {
   succeeded,
   throttled,
   tierFor,
-} from '../../jobs-policy.js'
+} from '../../ai/jobs-policy.js'
 import type { Doc, Id } from './_generated/dataModel.js'
 import { internalMutation, type MutationCtx, mutation, type QueryCtx, query } from './_generated/server.js'
 import { addAiCost } from './costs.js'

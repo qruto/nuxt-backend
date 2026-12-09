@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, posix, relative, resolve } from 'node:path'
 import { defineCommand } from 'citty'
-import { emailTemplateFile, PACKAGED_EMAIL_TEMPLATES, type EmailTemplateName } from '../convex/email-templates'
+import { emailTemplateFile, PACKAGED_EMAIL_TEMPLATES, type EmailTemplateName } from '../convex/email/templates'
 import { packageDir } from '../dirs'
 import { BACKEND_PAGE_DEFS } from '../pages'
 import { REGISTERED_UI, uiEntry, uiPath } from '../ui/registry'
@@ -59,7 +59,7 @@ export function ejectables(rootDir: string): Ejectable[] {
   const emails = (Object.keys(PACKAGED_EMAIL_TEMPLATES) as EmailTemplateName[]).map((name): Ejectable => ({
     target: `email:${name}`,
     kind: 'email',
-    files: [{ source: `src/convex/emails/${emailTemplateFile(name)}`, destination: posix.join(resolveFunctionsDir(rootDir), 'emails', emailTemplateFile(name)) }],
+    files: [{ source: `src/convex/email/emails/${emailTemplateFile(name)}`, destination: posix.join(resolveFunctionsDir(rootDir), 'emails', emailTemplateFile(name)) }],
   }))
   return [...components, ...pages, ...emails]
 }
@@ -112,12 +112,12 @@ function pageMeta(key: string): string | null {
 }
 
 /**
- * A packaged email's copy: its own source (src/convex/emails/), the blocks
+ * A packaged email's copy: its own source (src/convex/email/emails/), the blocks
  * and words as the package writes them, stamped, its imports on
  * `nuxt-backend/email`, which exports every type and helper it reads.
  */
 function emailCopy(name: EmailTemplateName, text: string, stamp: string): string {
-  const source = text.replace(/from '\.\.\/email-(?:templates|helpers)\.js'/g, 'from \'nuxt-backend/email\'')
+  const source = text.replace(/from '\.\.\/(?:templates|helpers)\.js'/g, 'from \'nuxt-backend/email\'')
   return [
     `// ${stamp}`,
     `// Sent in place of the packaged \`${name}\` email: ../email.ts lists it in \`setupEmail\`'s \`templates\`.`,

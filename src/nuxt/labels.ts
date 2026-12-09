@@ -56,7 +56,7 @@ export function registerLabelGroups(code: string, files: ReadonlyMap<string, str
   return `${code}\n${lines.join('\n')}\n`
 }
 
-/** Every label group's module, by group: `label-groups/<group>.ts` from source, `.js` once built. */
+/** Every label group's module, by group: `labels/groups/<group>.ts` from source, `.js` once built. */
 export function labelGroupFiles(dir: string): Map<string, string> {
   return new Map(readdirSync(dir)
     .filter(file => /\.(?:ts|js)$/.test(file) && !file.endsWith('.d.ts'))
@@ -72,7 +72,7 @@ const bare = (id: string) => id.replace(/\?.*$/, '').replace(/\.(?:ts|js|mjs)$/,
  * ships the groups it does not name.
  */
 export function registerLabels(resolver: Resolver): void {
-  const files = labelGroupFiles(resolver.resolve('./convex/label-groups'))
+  const files = labelGroupFiles(resolver.resolve('./convex/labels/groups'))
   const registry = resolver.resolve('./runtime/vue/utils/label-registry')
   const fallback = resolver.resolve('./runtime/vue/utils/label-fallback')
   // Before Vite's own loading, so the stub replaces the file.
@@ -89,7 +89,7 @@ export function registerLabels(resolver: Resolver): void {
     enforce: 'post',
     transform(code, id) {
       if (id.includes('/node_modules/') && !id.includes('/nuxt-backend/')) return
-      if (id.includes('/label-groups/') || bare(id) === registry) return
+      if (id.includes('/labels/groups/') || bare(id) === registry) return
       const registered = registerLabelGroups(code, files, registry)
       return registered === null ? undefined : { code: registered, map: null }
     },

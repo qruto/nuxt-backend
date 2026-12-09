@@ -2,7 +2,7 @@ import type { Polar } from '@polar-sh/sdk'
 import type { customFieldsCreate } from '@polar-sh/sdk/funcs/customFieldsCreate.js'
 import { organizationsListOrganizations } from '@polar-sh/sdk/funcs/organizationsListOrganizations.js'
 import type { productsCreate } from '@polar-sh/sdk/funcs/productsCreate.js'
-import type { BillingCatalog, CatalogCustomField } from '../../convex/catalog'
+import type { BillingCatalog, CatalogCustomField } from '../../convex/billing/catalog'
 import { MANAGED_BY, type SyncLogEntry } from './provider'
 
 // A catalog entry against its provider object, for `billing sync`: the

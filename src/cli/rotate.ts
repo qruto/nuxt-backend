@@ -5,7 +5,7 @@
  * retires. Values are read through `convex env get` and written on
  * `convex env set`'s stdin; none is ever printed.
  *
- * - `AUTH_SECRET` is versioned (src/convex/auth-secrets.ts): the new value
+ * - `AUTH_SECRET` is versioned (src/convex/core/secrets.ts): the new value
  *   signs from now on, the old one verifies for 30 days, and the session
  *   signing keys rotate with it (`keys:rotate`). A later run retires the
  *   old one once the window passed; `--retire` retires it at once.
@@ -19,8 +19,8 @@ import { resolve } from 'node:path'
 import { defineCommand } from 'citty'
 import { webhooksResetWebhookEndpointSecret } from '@polar-sh/sdk/funcs/webhooksResetWebhookEndpointSecret.js'
 import { runConvex } from '../convex-cli'
-import { AUTH_SECRET_WINDOW_MS, formatAuthSecret, parseAuthSecret, retirementDue, type AuthSecretEntry, type AuthSecrets } from '../convex/auth-secrets'
-import { parseSecretList } from '../convex/integrations/webhook-guard'
+import { AUTH_SECRET_WINDOW_MS, formatAuthSecret, parseAuthSecret, retirementDue, type AuthSecretEntry, type AuthSecrets } from '../convex/core/secrets'
+import { parseSecretList } from '../convex/core/webhook-guard'
 import { deploymentFlags, generateAuthSecret, readEnvFiles, setDeploymentEnv } from '../env-push'
 import { readSyncDeployment, planWebhook } from './billing/deployment'
 import { billingProviderTarget, providerClient, readProviderEndpoint } from './billing/settings'

@@ -1,6 +1,6 @@
 /**
  * `nuxt-backend upgrade`'s data half: the package's own data migrations
- * (src/convex/package-migrations.ts), run on the selected deployment through
+ * (src/convex/core/package-migrations.ts), run on the selected deployment through
  * the `backend` component's `migrations:status` and `migrations:run`, with
  * `convex run --component backend`. A deployment runs the code it was last
  * pushed, so one that predates them has neither function yet: the new
@@ -8,7 +8,7 @@
  */
 import { setTimeout as sleep } from 'node:timers/promises'
 import { ConvexCliError, runConvex } from '../../convex-cli'
-import { PACKAGE_MIGRATIONS, type PackageMigrationStatus } from '../../convex/package-migrations'
+import { PACKAGE_MIGRATIONS, type PackageMigrationStatus } from '../../convex/core/package-migrations'
 import { configuredDeployment, deployKeyType, deploymentFlags, readEnvFiles } from '../../env-push'
 import { backfillPools, type PoolsReport } from './pools'
 

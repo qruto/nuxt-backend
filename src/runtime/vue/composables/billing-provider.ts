@@ -1,6 +1,6 @@
 import { computed, getCurrentInstance, onMounted, ref, toValue, watch, type Ref } from 'vue'
 import { useAction } from 'nuxt-convex-module/client'
-import { VISITOR_IP_ROUTE } from '../../../convex/constants.js'
+import { VISITOR_IP_ROUTE } from '../../../convex/core/constants.js'
 import { openProviderUrl } from '../utils/open-url'
 import { usePageOrigin } from '../utils/page-origin'
 import { type BackendError, failureOf } from '../utils/backend-error'

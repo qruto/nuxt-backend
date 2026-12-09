@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useId } from 'vue'
-import { isTargeted, MAINTENANCE_MESSAGE_MAX } from '../../../../convex/flags'
+import { isTargeted, MAINTENANCE_MESSAGE_MAX } from '../../../../convex/flags/rules'
 import { formatBillingDate } from '../../composables/billing-format'
 import { type AdminFlag, type FlagOverride, useFlagAdmin } from '../../composables/use-flags'
 import { useLabels, type BackendLabels, type LabelKey } from '../../composables/use-labels'

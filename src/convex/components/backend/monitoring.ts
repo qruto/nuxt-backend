@@ -1,9 +1,9 @@
 import { v } from 'convex/values'
 import { internal } from './_generated/api.js'
 import { env, internalAction, type MutationCtx } from './_generated/server.js'
-import { logBackend } from '../../log.js'
-import { checkInEnvelope, parseMonitoringDsn, postEnvelope, reportingDeployment } from '../../monitoring.js'
-import type { BackendCronSchedule } from '../../monitoring.js'
+import { logBackend } from '../../core/log.js'
+import { checkInEnvelope, parseMonitoringDsn, postEnvelope, reportingDeployment } from '../../core/monitoring/envelope.js'
+import type { BackendCronSchedule } from '../../core/monitoring/envelope.js'
 
 /**
  * The component's cron check-ins. Each of its scheduled jobs checks in to a

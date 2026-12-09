@@ -1,6 +1,6 @@
 import { computed, useId } from 'vue'
-import { minorUnitDigits, toMajorUnits } from '../../../../convex/money.js'
-import { REVENUE_INTERVALS, type RevenueMetric, type RevenueReport } from '../../../../convex/integrations/billing/types/revenue'
+import { minorUnitDigits, toMajorUnits } from '../../../../convex/core/money.js'
+import { REVENUE_INTERVALS, type RevenueMetric, type RevenueReport } from '../../../../convex/billing/types/revenue'
 import { REVENUE_WINDOWS, useRevenue } from '../../composables/use-revenue'
 import { useLabels } from '../../composables/use-labels'
 

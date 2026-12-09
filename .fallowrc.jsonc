@@ -206,7 +206,7 @@
     // instead (vGift, vAiRequest, vRenewalConsent, vConsent).
     "ignoredClones": [
       "dup:9a635424:2", // components/backend/inbound.ts storeContact ↔ the contactMessages table
-      "dup:1c763bfa:2", // the public contact form's args ↔ joinWaitlist's (integrations/inbound.ts, waitlist.ts)
+      "dup:1c763bfa:2", // the public contact form's args ↔ joinWaitlist's (email/inbound/index.ts, access/waitlist/index.ts)
       "dup:0277f76a:2", // notifications.ts: the event a scheduled delivery carries ↔ the notifications table
       "dup:32eeccaa:2", // components/backend/waitlist.ts staging a join ↔ the waitlistJoins table
       "dup:1713db46:2", // components/backend/access.ts admit ↔ the accessAdmissions table
@@ -265,7 +265,7 @@
         "reason": "The billing half of `doctor`: one finding per catalog entity state, each with its own fix hint."
       },
       {
-        "files": ["src/convex/client/better-auth-options.ts"],
+        "files": ["src/convex/auth/better-auth-options.ts"],
         "functions": ["buildAuthOptions"],
         "maxCyclomatic": 60,
         "maxCognitive": 56,
@@ -294,10 +294,10 @@
       },
       {
         "files": [
-          "src/convex/integrations/ai/metering.ts",
-          "src/convex/integrations/billing/gifts.ts",
-          "src/convex/integrations/billing/webhooks.ts",
-          "src/convex/integrations/email.ts"
+          "src/convex/ai/metering.ts",
+          "src/convex/billing/gifts.ts",
+          "src/convex/billing/webhooks.ts",
+          "src/convex/email/index.ts"
         ],
         "functions": ["prepare", "handleGiftOrderPaid", "webhookHandler"],
         "maxCyclomatic": 22,

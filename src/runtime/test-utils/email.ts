@@ -4,7 +4,7 @@ import {
   type EmailRenderOptions,
   type EmailTemplateData,
   type EmailTemplateName,
-} from '../../convex/email-templates.js'
+} from '../../convex/email/templates.js'
 
 /** What {@link renderEmail} renders with: `setupEmail`'s rendering options, and the deployment's settings it would read. */
 export interface RenderEmailOptions extends EmailRenderOptions {

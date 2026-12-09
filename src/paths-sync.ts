@@ -9,7 +9,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { readTextIfPresent } from './source-text'
 import { join } from 'node:path'
-import { BACKEND_PATH_KEYS, DEFAULT_BACKEND_PATHS, type BackendPaths } from './convex/paths'
+import { BACKEND_PATH_KEYS, DEFAULT_BACKEND_PATHS, type BackendPaths } from './convex/core/paths'
 import { finding, type PreflightFinding } from './findings'
 import { backendPathsOf, parsePathsFile, pathOption, PATHS_FILE, renderPathsFile, type PathsSource } from './paths-file'
 import { resolveFunctionsDir } from './scaffold'

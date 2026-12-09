@@ -3,8 +3,8 @@ import { computed, inject, watch, type ComputedRef } from 'vue'
 import { tryUseNuxtApp } from '#imports'
 import { useBetterAuth } from 'nuxt-convex-module/better-auth/client'
 import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
-import { AGE_KIND, encodeStorage, STORAGE_PURPOSES, type StorageChoice, type StoragePurpose } from '../../../convex/consent-rules.js'
-import type { ConsentsView, ConsentTerms } from '../../../convex/integrations/account'
+import { AGE_KIND, encodeStorage, STORAGE_PURPOSES, type StorageChoice, type StoragePurpose } from '../../../convex/auth/account/consent.js'
+import type { ConsentsView, ConsentTerms } from '../../../convex/auth/account/index'
 import { useActionState } from '../utils/action-state'
 import type { BackendError } from '../utils/backend-error'
 import { absentQuery, useLiveQuery } from '../utils/live-query'
@@ -14,8 +14,8 @@ import { allowedBy, useStorageChoice, writeStorageChoice } from '../utils/storag
 import { useBackendConfig } from './use-backend-config'
 import { useLabels } from './use-labels'
 
-export type { ConsentsView, ConsentTerms } from '../../../convex/integrations/account'
-export type { StorageChoice } from '../../../convex/consent-rules'
+export type { ConsentsView, ConsentTerms } from '../../../convex/auth/account/index'
+export type { StorageChoice } from '../../../convex/auth/account/consent'
 
 /** The consent functions re-exported from your `backend/account.ts`. */
 export interface ConsentsApi {

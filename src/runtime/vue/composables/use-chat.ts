@@ -1,11 +1,11 @@
 import type { FunctionReference } from 'convex/server'
 import { computed, inject, ref, shallowRef, toValue, watch, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
 import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
-import type { ChatMessage, ChatThread } from '../../../convex/integrations/ai/chat'
+import type { ChatMessage, ChatThread } from '../../../convex/ai/chat'
 import { type BackendError, getBackendError } from '../utils/backend-error'
 import { useLiveQuery } from '../utils/live-query'
 
-export type { ChatMessage, ChatThread } from '../../../convex/integrations/ai/chat'
+export type { ChatMessage, ChatThread } from '../../../convex/ai/chat'
 
 /** How many messages load first, and how many more each `loadMore` asks for. */
 const PAGE = 20

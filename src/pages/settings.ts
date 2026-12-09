@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS_PATH } from '../convex/constants'
+import { DEFAULT_SETTINGS_PATH } from '../convex/core/constants'
 import { definePage } from './define'
 
 /** Workspace, plan and credit settings, and the workspace's activity for its owners and admins (private). Default `/settings`. */

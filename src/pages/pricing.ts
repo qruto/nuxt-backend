@@ -1,4 +1,4 @@
-import { DEFAULT_PRICING_PATH } from '../convex/constants'
+import { DEFAULT_PRICING_PATH } from '../convex/core/constants'
 import { definePage } from './define'
 
 /** The pricing page (public). Default `/pricing`. */

@@ -1,14 +1,14 @@
 import { computed, toValue, type ComputedRef, type MaybeRefOrGetter, type VNodeChild } from 'vue'
 import { tryUseNuxtApp } from '#imports'
-import { findLabel, formatLabel, type LabelParams, type LabelTree } from '../../../convex/label-format.js'
-import type { BackendLabels, LabelGroup, LabelGroupOverrides, LabelKey } from '../../../convex/labels.js'
-import { translateBackendError } from '../../../convex/errors.js'
+import { findLabel, formatLabel, type LabelParams, type LabelTree } from '../../../convex/labels/format.js'
+import type { BackendLabels, LabelGroup, LabelGroupOverrides, LabelKey } from '../../../convex/labels/index.js'
+import { translateBackendError } from '../../../convex/core/errors.js'
 import { intlLocaleOf } from '../utils/active-locale'
 import { failureOf, getBackendError, refusalMessage } from '../utils/backend-error'
 import { englishLabels } from '../utils/label-registry'
 import { useBackendConfig } from './use-backend-config'
 
-export type { BackendLabels, LabelGroup, LabelGroupOverrides, LabelKey, LabelOverrides, LabelParams } from '../../../convex/labels.js'
+export type { BackendLabels, LabelGroup, LabelGroupOverrides, LabelKey, LabelOverrides, LabelParams } from '../../../convex/labels/index.js'
 
 /** What a rich label fills in: text, or a node of its own (a link, a `<strong>`). */
 export type RichLabelParams = Record<string, string | number | VNodeChild>

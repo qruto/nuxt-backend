@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { appealTokenOf } from '../../../convex/report-rules'
+import { appealTokenOf } from '../../../convex/ai/reports/rules'
 import PageFrame from '../components/shell/PageFrame.vue'
 import ReportAppeal from '../components/shell/ReportAppeal.vue'
 import ReportNotice from '../components/shell/ReportNotice.vue'

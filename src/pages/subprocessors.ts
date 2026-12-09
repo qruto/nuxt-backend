@@ -1,4 +1,4 @@
-import { DEFAULT_SUBPROCESSORS_PATH } from '../convex/constants'
+import { DEFAULT_SUBPROCESSORS_PATH } from '../convex/core/constants'
 import { definePage } from './define'
 
 /** The subprocessor list (public): each service that processes personal data for the capabilities the app uses, what it handles, where, and its agreement; marked "not legal advice". Default `/legal/subprocessors`. */

@@ -1,8 +1,8 @@
 import { v } from 'convex/values'
 import type { Doc } from './_generated/dataModel.js'
 import { mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
-import type { ConsentDecision } from '../../consent-rules.js'
-import { addressDigest } from '../../waitlist-rules.js'
+import type { ConsentDecision } from '../../auth/account/consent.js'
+import { addressDigest } from '../../access/waitlist/rules.js'
 import { vConsent } from './schema.js'
 
 /**

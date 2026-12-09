@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import type { BillingCatalog } from '../convex/catalog'
+import type { BillingCatalog } from '../convex/billing/catalog'
 import { resolveFunctionsDir } from '../scaffold'
 import type { DevtoolsCatalogSummary } from './rpc-types'
 

@@ -2,8 +2,8 @@ import { v } from 'convex/values'
 import { Resend } from 'resend'
 import { internal } from './_generated/api.js'
 import { type ActionCtx, env, internalAction, internalMutation } from './_generated/server.js'
-import { logBackend } from '../../log.js'
-import { alertEvent, type BackendAlertKind, eventEnvelope, parseMonitoringDsn, postEnvelope, reportingDeployment } from '../../monitoring.js'
+import { logBackend } from '../../core/log.js'
+import { alertEvent, type BackendAlertKind, eventEnvelope, parseMonitoringDsn, postEnvelope, reportingDeployment } from '../../core/monitoring/envelope.js'
 import { DAY_MS, dayOf } from './costs.js'
 
 /**

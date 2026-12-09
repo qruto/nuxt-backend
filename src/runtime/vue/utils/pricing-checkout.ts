@@ -1,4 +1,4 @@
-import type { PricedPromotion } from '../../../convex/integrations/billing/types/records.js'
+import type { PricedPromotion } from '../../../convex/billing/types/records.js'
 import type { CheckoutOptions } from '../composables/use-billing'
 import type { UseCampaignReturn } from '../composables/use-campaign'
 import { getBackendError } from './backend-error'

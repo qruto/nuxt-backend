@@ -1,5 +1,5 @@
 import { ConvexError } from 'convex/values'
-import { backendError } from '../../../convex/errors.js'
+import { backendError } from '../../../convex/core/errors.js'
 
 // A photo made ready in the browser before it leaves the device: decoded
 // (HEIC included), turned upright by its EXIF orientation, scaled down to a

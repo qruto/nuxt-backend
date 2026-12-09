@@ -1,12 +1,12 @@
 import { computed, type ComputedRef } from 'vue'
-import { grantsFeature } from '../../../convex/catalog.js'
-import type { QuotaUsage } from '../../../convex/integrations/billing/types/records.js'
+import { grantsFeature } from '../../../convex/billing/catalog.js'
+import type { QuotaUsage } from '../../../convex/billing/types/records.js'
 import type { BackendError } from '../utils/backend-error'
 import { absentQuery, useLiveQuery } from '../utils/live-query'
 import { useBackendNamespace } from '../utils/namespace'
 import type { BillingApi, EntitlementBenefit, Features } from './use-billing'
 
-export type { QuotaUsage } from '../../../convex/integrations/billing/types/records.js'
+export type { QuotaUsage } from '../../../convex/billing/types/records.js'
 
 export interface UseFeaturesOptions {
   /** Override the injected `api.billing` namespace (or the `getFeatures` ref). */

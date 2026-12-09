@@ -48,7 +48,7 @@ website/content/docs/05.ship/6.releases/2.stability.md linguist-generated
 *.generated.ts linguist-generated
 src/pages/registry.ts linguist-generated
 src/runtime/locales/en.json linguist-generated
-src/convex/label-translations.ts linguist-generated
+src/convex/labels/translations.ts linguist-generated
 skills/*/references/api.md linguist-generated
 skills/nuxt-backend/references/surface.json linguist-generated
 skills/nuxt-backend/references/renames.json linguist-generated

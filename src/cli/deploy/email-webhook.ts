@@ -9,7 +9,7 @@ type WebhookEvent = Parameters<Resend['webhooks']['create']>[0]['events'][number
 
 /**
  * Every event the provider sends, the same catalog the backend's webhook
- * route accepts (`ALL_EMAIL_EVENTS`, src/convex/integrations/email.ts; a
+ * route accepts (`ALL_EMAIL_EVENTS`, src/convex/email/index.ts; a
  * test holds the two equal).
  */
 export const EMAIL_WEBHOOK_EVENTS = [

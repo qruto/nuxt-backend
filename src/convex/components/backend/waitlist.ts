@@ -2,10 +2,10 @@ import { DirectAggregate } from '@convex-dev/aggregate'
 import { vOnCompleteArgs, Workpool } from '@convex-dev/workpool'
 import { v } from 'convex/values'
 import { Resend } from 'resend'
-import { undeliverableReason } from '../../delivery.js'
-import { backendError } from '../../errors.js'
-import { LAUNCH_NEWS_KIND, LAUNCH_NEWS_VERSION } from '../../consent-rules.js'
-import { logBackend } from '../../log.js'
+import { undeliverableReason } from '../../core/delivery.js'
+import { backendError } from '../../core/errors.js'
+import { LAUNCH_NEWS_KIND, LAUNCH_NEWS_VERSION } from '../../auth/account/consent.js'
+import { logBackend } from '../../core/log.js'
 import {
   domainOf,
   friendsShortOf,
@@ -20,7 +20,7 @@ import {
   WAITLIST_WAVE_PLAN_MAX,
   type WaitlistStatus,
   waitlistEmail,
-} from '../../waitlist-rules.js'
+} from '../../access/waitlist/rules.js'
 import { components, internal } from './_generated/api.js'
 import type { Doc } from './_generated/dataModel.js'
 import { recordForAddress } from './consents.js'

@@ -1,5 +1,5 @@
 import { computed, ref, useId } from 'vue'
-import { FUNNEL_DIMENSIONS, FUNNEL_DIRECT, FUNNEL_OTHER, FUNNEL_STEPS, type FunnelDimension, PERSON_STEPS } from '../../../../convex/funnel-rules'
+import { FUNNEL_DIMENSIONS, FUNNEL_DIRECT, FUNNEL_OTHER, FUNNEL_STEPS, type FunnelDimension, PERSON_STEPS } from '../../../../convex/events/funnel'
 import { FUNNEL_WINDOWS, useFunnel } from '../../composables/use-funnel'
 import { useLabels } from '../../composables/use-labels'
 

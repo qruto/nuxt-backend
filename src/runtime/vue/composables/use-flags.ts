@@ -2,15 +2,15 @@ import type { FunctionReference } from 'convex/server'
 import { computed, inject, toValue, type ComputedRef, type MaybeRefOrGetter } from 'vue'
 import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
 import { useAsyncQuery } from 'nuxt-convex-module/app'
-import type { AdminFlag, FlagValues } from '../../../convex/integrations/flags'
-import type { FlagOverride } from '../../../convex/flags'
+import type { AdminFlag, FlagValues } from '../../../convex/flags/index'
+import type { FlagOverride } from '../../../convex/flags/rules'
 import { useActionState } from '../utils/action-state'
 import { type BackendError, failureOf } from '../utils/backend-error'
 import { absentQuery, diagnostics, useLiveQuery } from '../utils/live-query'
 import { useApiNamespace, useBackendNamespace } from '../utils/namespace'
 
-export type { AdminFlag, FlagValues } from '../../../convex/integrations/flags'
-export type { FlagOverride } from '../../../convex/flags'
+export type { AdminFlag, FlagValues } from '../../../convex/flags/index'
+export type { FlagOverride } from '../../../convex/flags/rules'
 
 /** The functions re-exported from your `backend/flags.ts`. */
 export interface FlagsApiRefs {

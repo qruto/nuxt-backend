@@ -1,6 +1,6 @@
 import { type Infer, v } from 'convex/values'
 import { type MutationCtx, mutation, query, type QueryCtx } from './_generated/server.js'
-import { PENDING_CREDIT_TTL_MS } from '../../constants.js'
+import { PENDING_CREDIT_TTL_MS } from '../../core/constants.js'
 import { retierOwner } from './jobs.js'
 import type { vPendingCredit } from './schema.js'
 import { vEntitlementBenefit, vEntitlementMeter } from './schema.js'
@@ -74,7 +74,7 @@ function assertAmount(value: number, label: string, { orZero = false } = {}): vo
  * (the `billingEntitlements` table lives in this component's schema). Consumers
  * get feature-gating + credit balances out of the box without adding anything to
  * their own schema — the app-level `setupBilling` (see
- * `src/convex/integrations/billing.ts`) syncs Polar's customer state into this
+ * `src/convex/billing/index.ts`) syncs Polar's customer state into this
  * cache and reads it back reactively.
  *
  * These are `public` component functions so the parent app can call them via
@@ -297,7 +297,7 @@ async function closeReservation(
  * and the remainder goes back to the balance in the same transaction.
  *
  * Returns nothing: this is the shape the app-side `settleSpend` calls, and its
- * declared reference (see `BillingComponents` in `integrations/billing.ts`)
+ * declared reference (see `BillingComponents` in `billing/index.ts`)
  * types the return as `null`. {@link finalize} is the same operation for
  * callers that need the numbers back.
  */

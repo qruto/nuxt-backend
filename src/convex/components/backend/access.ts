@@ -1,7 +1,7 @@
 import { v } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel.js'
 import { internalQuery, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
-import type { AccessTicket, InviteStatus } from '../../access-tickets.js'
+import type { AccessTicket, InviteStatus } from '../../access/tickets.js'
 import { accountExists, forgetWaitlist, markJoined } from './waitlist.js'
 
 /**
@@ -15,7 +15,7 @@ import { accountExists, forgetWaitlist, markJoined } from './waitlist.js'
  * code's last use cannot both have it.
  *
  * Reachable only through the app (`setupAccess` and `setupAuth` in
- * `src/convex/integrations/launch.ts` and `src/convex/client/`).
+ * `src/convex/access/index.ts` and `src/convex/auth/`).
  */
 
 /** The most rows a console list returns: the newest first. */

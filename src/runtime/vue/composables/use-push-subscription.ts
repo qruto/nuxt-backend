@@ -1,7 +1,7 @@
 import type { FunctionReference } from 'convex/server'
 import { computed, getCurrentInstance, inject, onMounted, ref, watch, type ComputedRef } from 'vue'
 import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
-import type { PushConfig } from '../../../convex/integrations/notifications'
+import type { PushConfig } from '../../../convex/email/notifications/index'
 import { useActionState } from '../utils/action-state'
 import { isAppleMobile, isInstalled } from '../utils/display-mode'
 import type { BackendError } from '../utils/backend-error'
@@ -9,7 +9,7 @@ import { absentQuery, useLiveQuery } from '../utils/live-query'
 import { useBackendNamespace } from '../utils/namespace'
 import { devicePushManager, type PushDevice, pushDevice, PUSH_WORKER_SCOPE, PUSH_WORKER_URL, subscriptionFor, watchDevicePushSignOut } from '../utils/push-device'
 
-export type { PushConfig } from '../../../convex/integrations/notifications'
+export type { PushConfig } from '../../../convex/email/notifications/index'
 
 /** The push functions re-exported from your `backend/notifications.ts` (`notifications.api`). */
 export interface PushSubscriptionApiRefs {

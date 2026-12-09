@@ -1,6 +1,6 @@
 import { ref, type Ref } from 'vue'
 import { tryUseNuxtApp, useCookie, useState } from '#imports'
-import { LAST_SIGN_IN_COOKIE } from '../../../convex/constants.js'
+import { LAST_SIGN_IN_COOKIE } from '../../../convex/core/constants.js'
 import type { SignInMethod } from './auth-session'
 
 // How this browser last signed in, for `useLoginFlow().lastMethod`: the

@@ -6,10 +6,10 @@ import type { BackendError } from '../utils/backend-error'
 import { absentQuery, diagnostics, useLiveQuery } from '../utils/live-query'
 import { useBackendNamespace } from '../utils/namespace'
 import type { WaitlistApiRefs, WaitlistCaps, WaitlistConsole } from './use-waitlist'
-import type { WaitlistStatus } from '../../../convex/waitlist-rules'
+import type { WaitlistStatus } from '../../../convex/access/waitlist/rules'
 
 export type { WaitlistCaps, WaitlistConsole, WaitlistEntryRow } from './use-waitlist'
-export type { WaitlistStatus } from '../../../convex/waitlist-rules'
+export type { WaitlistStatus } from '../../../convex/access/waitlist/rules'
 
 /** What the Waitlist tab narrows its list by; an empty field narrows nothing. */
 export interface WaitlistFilter {

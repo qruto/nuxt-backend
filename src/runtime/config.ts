@@ -1,6 +1,6 @@
-import type { StoragePurpose } from '../convex/consent-rules.js'
-import type { SubprocessorKey } from '../convex/legal.js'
-import type { AppLabels } from '../convex/labels.js'
+import type { StoragePurpose } from '../convex/auth/account/consent.js'
+import type { SubprocessorKey } from '../convex/core/legal.js'
+import type { AppLabels } from '../convex/labels/index.js'
 
 /**
  * The `appConfig.backend` content layer — everything a designer edits without

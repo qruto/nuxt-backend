@@ -1,4 +1,4 @@
-import { siteFromCloudUrl } from '../../convex/urls.js'
+import { siteFromCloudUrl } from '../../convex/core/urls.js'
 
 /**
  * The deployment's URLs at runtime. The package names the client URL

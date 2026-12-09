@@ -1,6 +1,6 @@
 import { computed, type ComputedRef, inject, ref, toValue, watch, type MaybeRefOrGetter } from 'vue'
 import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
-import type { AccountDeletion } from '../../../convex/integrations/account'
+import type { AccountDeletion } from '../../../convex/auth/account/index'
 import { useActionState } from '../utils/action-state'
 import { absentQuery, useLiveQuery } from '../utils/live-query'
 import { useApiNamespace } from '../utils/namespace'

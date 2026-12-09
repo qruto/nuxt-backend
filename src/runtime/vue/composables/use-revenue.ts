@@ -2,7 +2,7 @@ import type { FunctionReference } from 'convex/server'
 import { computed, type ComputedRef, inject, ref, type Ref, watch } from 'vue'
 import { useAsyncState } from '@vueuse/core'
 import { ConvexAuthStateKey, useConvex } from 'nuxt-convex-module/client'
-import type { RevenueInterval, RevenueReport } from '../../../convex/integrations/billing/types/revenue'
+import type { RevenueInterval, RevenueReport } from '../../../convex/billing/types/revenue'
 import { type BackendError, failureOf } from '../utils/backend-error'
 import { useBackendNamespace } from '../utils/namespace'
 

@@ -1,7 +1,7 @@
 import { tryOnMounted } from '@vueuse/core'
 import { computed, ref, type ComputedRef } from 'vue'
 import { tryUseNuxtApp } from '#imports'
-import { DELIVER_AHEAD_DAYS } from '../../../convex/integrations/billing/gift-rules.js'
+import { DELIVER_AHEAD_DAYS } from '../../../convex/billing/gift-rules.js'
 import { usePageClock } from './pricing-bindings'
 
 // The days a gift may go out on, as a new gift (`useGiftForm`) and a

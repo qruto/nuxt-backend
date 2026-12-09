@@ -1,7 +1,7 @@
 import type { FunctionReference } from 'convex/server'
 import { computed, type ComputedRef, type MaybeRefOrGetter, ref, toValue, watch } from 'vue'
 import { useMutation } from 'nuxt-convex-module/client'
-import type { OnboardingState } from '../../../convex/integrations/account'
+import type { OnboardingState } from '../../../convex/auth/account/index'
 import { useActionState } from '../utils/action-state'
 import { useAuthSession } from '../utils/auth-session'
 import type { BackendError } from '../utils/backend-error'
@@ -9,7 +9,7 @@ import { absentQuery, useLiveQuery } from '../utils/live-query'
 import { useApiNamespace } from '../utils/namespace'
 import { type LabelGroupOverrides, useLabels, type UseLabelsReturn } from './use-labels'
 
-export type { OnboardingState } from '../../../convex/integrations/account'
+export type { OnboardingState } from '../../../convex/auth/account/index'
 
 /** The steps the package renders, in the order a new account sees them. */
 export const ONBOARDING_STEPS = ['profile', 'workspace', 'teammates', 'plan'] as const

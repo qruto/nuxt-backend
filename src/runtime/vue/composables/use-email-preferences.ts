@@ -1,17 +1,17 @@
 import type { FunctionReference } from 'convex/server'
 import { computed, inject, type ComputedRef } from 'vue'
 import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
-import type { EmailTopicPreference } from '../../../convex/integrations/email-preferences'
-import type { NotificationKindChoice } from '../../../convex/integrations/notifications'
-import type { NotificationChannel } from '../../../convex/notifications'
-import type { TopicState } from '../../../convex/email-preferences'
+import type { EmailTopicPreference } from '../../../convex/email/preferences/index'
+import type { NotificationKindChoice } from '../../../convex/email/notifications/index'
+import type { NotificationChannel } from '../../../convex/email/notifications/rules'
+import type { TopicState } from '../../../convex/email/preferences/rules'
 import { useActionState } from '../utils/action-state'
 import type { BackendError } from '../utils/backend-error'
 import { absentQuery, useLiveQuery } from '../utils/live-query'
 import { useApiNamespace, useBackendNamespace } from '../utils/namespace'
 
-export type { EmailTopicPreference } from '../../../convex/integrations/email-preferences'
-export type { NotificationKindChoice } from '../../../convex/integrations/notifications'
+export type { EmailTopicPreference } from '../../../convex/email/preferences/index'
+export type { NotificationKindChoice } from '../../../convex/email/notifications/index'
 
 /** The channels functions re-exported from your `backend/notifications.ts` (`notifications.api`). */
 export interface NotificationChannelsApiRefs {

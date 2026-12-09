@@ -1,4 +1,4 @@
-import { DEFAULT_ADMIN_PATH } from '../convex/constants'
+import { DEFAULT_ADMIN_PATH } from '../convex/core/constants'
 import { definePage } from './define'
 
 /** The admin console: accounts, workspaces, the activity trail and the app's health (private and hidden: it answers 404 to anyone without the `admin` role). Default `/admin`. */

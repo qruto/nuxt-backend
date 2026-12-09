@@ -1,14 +1,14 @@
 import type { FunctionReference } from 'convex/server'
 import { computed, inject, toValue, type ComputedRef, type MaybeRefOrGetter } from 'vue'
 import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
-import type { JobProgress, JobView } from '../../../convex/integrations/ai/jobs'
-import type { JobProvenance } from '../../../convex/integrations/ai/provenance'
+import type { JobProgress, JobView } from '../../../convex/ai/jobs'
+import type { JobProvenance } from '../../../convex/ai/provenance/index'
 import { type BackendError, getBackendError } from '../utils/backend-error'
 import { absentQuery, useLiveQuery } from '../utils/live-query'
 import { useBackendNamespace } from '../utils/namespace'
 
-export type { JobProgress, JobView } from '../../../convex/integrations/ai/jobs'
-export type { JobProvenance } from '../../../convex/integrations/ai/provenance'
+export type { JobProgress, JobView } from '../../../convex/ai/jobs'
+export type { JobProvenance } from '../../../convex/ai/provenance/index'
 
 /** The job functions re-exported from your `backend/jobs.ts`. */
 export interface JobApiRefs {
