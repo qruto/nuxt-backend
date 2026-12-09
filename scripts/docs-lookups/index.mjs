@@ -22,6 +22,9 @@ import { writeRegion } from './regions.mjs'
 import { sectionsOf } from './sections.mjs'
 import { sensitiveActionsTable } from './sensitive-actions.mjs'
 import { root } from './source.mjs'
+import { invariantsTable, surfaceNextTable } from './spec.mjs'
+import { isAheadOfCode } from '../../website/shared/planned.ts'
+import { frontmatter } from '../lib/frontmatter.mjs'
 import { whatYouGet } from './what-you-get.mjs'
 import { DOCS_VERSION } from '../../website/shared/docs-version.ts'
 
@@ -35,10 +38,11 @@ const CLI = `${REFERENCE}/09.cli`
 export const WHAT_YOU_GET_FILE = 'website/shared/what-you-get.json'
 
 /**
- * `{ file, region, source, render }`: `render()` returns the region's body
- * (or, with no `region`, the whole file).
+ * `{ file, region, source, render, next? }`: `render()` returns the region's
+ * body (or, with no `region`, the whole file). `next` marks a lookup that
+ * renders the next release's spec rather than today's code.
  */
-export const LOOKUPS = [
+const ALL = [
   // The release line the docs describe, where the Start tab says it
   { file: 'website/content/docs/01.start/index.md', region: 'docs-line', source: 'website/shared/docs-version.ts', render: () => `These docs describe the \`${DOCS_VERSION.line}\` line.` },
   // Configuration
@@ -57,6 +61,7 @@ export const LOOKUPS = [
   { file: `${REFERENCE}/02.cheat-sheet.md`, region: 'cheat-sheet', source: 'the registries', render: cheatSheet },
   { file: `${REFERENCE}/04.entrypoints.md`, region: 'import-tree', source: 'package.json and src/nuxt/registry/', render: importTree },
   { file: `${REFERENCE}/04.entrypoints.md`, region: 'entrypoints', source: 'package.json', render: entrypointsTable },
+  { file: `${REFERENCE}/04.entrypoints.md`, region: 'entrypoints-next', source: 'test/fixtures/upgrade/0.7.0/surface.next.json', render: surfaceNextTable, next: true },
   { file: `${REFERENCE}/06.nuxt/1.composables.md`, region: 'composables', source: 'src/nuxt/registry/', render: composablesTable },
   { file: `${REFERENCE}/06.nuxt/1.composables.md`, region: 'base-composables', source: 'nuxt-convex-module', render: baseComposablesList },
   { file: `${REFERENCE}/06.nuxt/2.conventions.md`, region: 'conventions', source: 'the composables\' return types', render: conventionsTable },
@@ -83,6 +88,7 @@ export const LOOKUPS = [
   { file: `${BACKEND}/7.limits.md`, region: 'rate-limits', source: 'src/convex/integrations/rate-limit.ts', render: limitsTable },
   { file: `${BACKEND}/7.limits.md`, region: 'retention', source: 'the constants it names', render: retentionTable },
   // Ship
+  { file: 'website/content/docs/05.ship/3.security/6.invariants.md', region: 'invariants', source: 'test/security/invariants.ts', render: invariantsTable, next: true },
   { file: 'website/content/docs/05.ship/4.compliance/1.privacy.md', region: 'data-inventory', source: 'src/convex/account-data.ts', render: dataInventoryTable },
   { file: 'website/content/docs/05.ship/4.compliance/1.privacy.md', region: 'no-personal-data', source: 'src/convex/account-data.ts', render: noPersonalDataTable },
   { file: 'website/content/docs/05.ship/4.compliance/1.privacy.md', region: 'subprocessors', source: 'src/convex/legal.ts', render: subprocessorsTable },
@@ -103,6 +109,14 @@ export const LOOKUPS = [
   { file: 'README.md', region: 'readme-composables', source: 'src/nuxt/registry/', render: readmeComposables },
   { file: 'README.md', region: 'readme-components', source: 'src/nuxt/registry/', render: readmeComponents },
 ]
+
+/**
+ * The lookups that run: a page ahead of the code (`status: planned` or
+ * `changing`, website/shared/planned.ts) describes names the code does not
+ * have yet, so it holds only the lookups marked `next`; today's code
+ * renders into it again once its unit lands and drops the status.
+ */
+export const LOOKUPS = ALL.filter(lookup => lookup.next || !lookup.file.startsWith('website/content/') || !isAheadOfCode(frontmatter(currentText(lookup.file))))
 
 /** The site route of a content file: numeric prefixes and `.md` dropped, `index` folded into its folder. */
 const routeOf = file => `/${file.slice('website/content/'.length).replace(/\.md$/, '').split('/').map(segment => segment.replace(/^\d+\./, '')).filter(segment => segment !== 'index').join('/')}`

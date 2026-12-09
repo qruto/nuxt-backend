@@ -75,5 +75,5 @@ name there before writing it.
 
 <!-- generated:tasks -->
 - [Verify a release](https://nuxt-backend.dev/docs/ship/releases/verify): Before you upgrade, check that the nuxt-backend tarball npm serves was built by this repository's release workflow from a tagged commit: npm's provenance, the GitHub attestation of the tarball and its SBOM, and the immutable GitHub Release.
-- [Upgrade to a new version](https://nuxt-backend.dev/docs/ship/releases/upgrade): Move your app to a new release: install it, let `nuxt-backend upgrade` repair the scaffold and run the package's data migrations, then read the changelog. 0.2.0 is the first release, so no codemod rewrites your code.
+- [Upgrade to a new version](https://nuxt-backend.dev/docs/ship/releases/upgrade): Move your app to a new release: install it, let `nuxt-backend upgrade` repair the scaffold, make the mechanical edits and run the package's data migrations, and make the edits its sections list. The move to 0.7.0 is a numbered procedure, with a worklist from upgrade --dry-run.
 <!-- /generated:tasks -->

@@ -168,7 +168,6 @@ export const DOCS_FRAGMENT_MOVES: Record<string, string> = {
   // Docs v3: Reference › Layers became Capabilities, its generated section with it.
   '/docs/reference/capabilities#every-layer': '/docs/reference/capabilities#every-capability',
   // 0.7 drops the refusal of the options 0.2.0 removed; 0.2.0 to 0.6 still link the section from its error.
-  '/docs/reference/configuration/module-options#removed-options': '/docs/reference/configuration/module-options',
 
   // Docs v3 writer lanes: each lane adds its fragment moves between its own two lines only.
   // lane 1: start

@@ -40,6 +40,8 @@ const UNITS = new Set([
   'JOBS', 'AI', 'NOTIFY', 'PREFS', 'SHELL', 'THEME', 'ADMINX', 'INBOUND', 'OPS2', 'DEVMCP', 'PROD', 'SEC2',
   'ANALYZE', 'I18N',
   'SETUP', 'UIKIT', 'AUTHSEC', 'LIFECYCLE', 'PROVENANCE', 'LEGAL', 'OBSERVE', 'PLAYDEMO',
+  // The 0.7.0 plan's code lanes the spec pages wait on: billing, server, client, CLI and the security tests.
+  'A3', 'B1', 'B2', 'C1', 'C3', 'D1', 'D4', 'S1',
 ])
 
 const DOCS = 'website/content/docs'
