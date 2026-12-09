@@ -1,43 +1,28 @@
 import { existsSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_RETRY_BEHAVIOR } from '@convex-dev/workpool'
-import { BACKEND_PAGE_DEFS } from '../../src/pages'
-import { isSeatLikeQuota, SEAT_WORDS } from '#hub/catalog'
+import { BACKEND_PAGE_DEFS } from '../../../src/pages'
 import { DEFAULT_LIMITS } from 'nuxt-backend/rate-limit'
-import { DEFAULT_HEALTH_PATH, HEALTH_ROUTE, IMPERSONATION_SESSION_SECONDS } from '#hub/constants'
-import { REQUIRED_FUNCTION_EXPORTS } from '../../src/contract'
-import { BACKEND_FILE_TEMPLATES } from '../../src/templates'
-import { LABELS } from '#hub/labels'
-import { SENSITIVE_ACTIONS } from '../../src/convex/sensitive-actions'
-import { ADMIN_TABS } from '../../src/runtime/vue/components/admin/admin-tabs'
-import { BACKEND_FLAG_KEYS, FLAG_TARGETS_MAX, PAUSE_FLAGS, ROLLOUT_BUCKETS } from '../../src/convex/flags'
-import { MAINTENANCE_INTERVAL_MS, MAINTENANCE_JOB } from '../../src/convex/components/backend/maintenance'
-import { ALERT_TAG, MONITORING_TAGS, monitorSlug, REPORT_TIMEOUT_MS } from '../../src/convex/monitoring'
-import { AI_SPEND_BASELINE_DAYS, AI_SPEND_FACTOR, AI_SPEND_FLOOR_USD, ALERTS_JOB, EMAIL_QUOTA_THRESHOLDS } from '../../src/convex/components/backend/alerts'
-import { AI_COST_RETENTION_MS } from '../../src/convex/components/backend/costs'
-import { LOG_LEVELS, REPLAY, tracesSampleRate } from '../../src/runtime/monitoring/sdk/preset'
-import { LOCAL_LOG_LIMIT } from '../../src/runtime/monitoring/report'
-import { PACKAGE_MIGRATIONS } from '../../src/convex/package-migrations'
-import { EMAIL_LIMITS, RATE_VOLUME } from '../../src/cli/posture'
-import { HSTS_MIN_AGE } from '../../src/cli/probes'
-import { FINDING_DOCS } from '../../scripts/docs-lookups/index.mjs'
-import { repositoryFiles } from '../helpers/repository-files'
-import { aheadOfCode, at, contentFile, documentedKeys, GENERATED_REFERENCE, interfaceKeys, read, walk } from './helpers'
+import { DEFAULT_HEALTH_PATH, HEALTH_ROUTE } from '#hub/constants'
+import { MAINTENANCE_INTERVAL_MS, MAINTENANCE_JOB } from '../../../src/convex/components/backend/maintenance'
+import { ALERT_TAG, MONITORING_TAGS, monitorSlug, REPORT_TIMEOUT_MS } from '../../../src/convex/monitoring'
+import { AI_SPEND_BASELINE_DAYS, AI_SPEND_FACTOR, AI_SPEND_FLOOR_USD, ALERTS_JOB, EMAIL_QUOTA_THRESHOLDS } from '../../../src/convex/components/backend/alerts'
+import { AI_COST_RETENTION_MS } from '../../../src/convex/components/backend/costs'
+import { LOG_LEVELS, REPLAY, tracesSampleRate } from '../../../src/runtime/monitoring/sdk/preset'
+import { LOCAL_LOG_LIMIT } from '../../../src/runtime/monitoring/report'
+import { repositoryFiles } from '../../helpers/repository-files'
+import { aheadOfCode, at, contentFile, documentedKeys, interfaceKeys, read, walk } from '../helpers'
+import { handWritten, prose } from './shared'
 
-// The hand-written docs against the code, in both directions: every module
-// option is documented where the docs list options, every registry name the
-// docs cite exists, README links resolve from npm, the contributor docs name
-// real CI jobs, and nothing describes the repository as it no longer is.
-// Runs in CI's `static` job, which every pull request gets — the `test` job
-// is skipped for docs-only changes. test/nuxt/public-surface.test.ts covers
-// the package exports and the auto-import registry.
+// The docs contract (shared.ts says what it holds) for the platform: module
+// options, the errors reference, stability, the README and the contributor
+// docs, links, templates, DevTools, monitoring, the ecosystem page, and
+// nothing that describes the repository as it no longer is or names what 0.2
+// removed.
 
 const README = read('README.md')
 const STABILITY = read('STABILITY.md')
 const CONTRIBUTING = read('CONTRIBUTING.md')
 const manifest = JSON.parse(read('package.json')) as { engines: { node: string }, peerDependencies: Record<string, string> }
-const handWritten = walk('website/content', ['.md'], path => `${path}/`.includes(GENERATED_REFERENCE))
-const prose = [at('README.md'), ...handWritten]
 
 /** The anchors a page's headings get, the way the site writes them. */
 const anchors = (markdown: string) => [...markdown.matchAll(/^#{1,6} (.+)$/gm)].map(([, text]) => text!
@@ -93,162 +78,6 @@ describe('module options', () => {
   })
 })
 
-/** The skills users' agents load, their generated references included: they ship with the package. */
-const skillDocs = walk('skills', ['.md'])
-
-/** The text between the bracket at `open` and the one that closes it. */
-function balanced(text: string, open: number): string {
-  let depth = 0
-  for (let index = open; index < text.length; index++) {
-    if ('{[('.includes(text[index]!)) depth++
-    else if ('}])'.includes(text[index]!) && --depth === 0) return text.slice(open + 1, index)
-  }
-  return text.slice(open + 1)
-}
-
-/** An object literal's entries at its own level, each trimmed: `a: 1, b: { c }` → `['a: 1', 'b: { c }']`. */
-function entries(body: string): string[] {
-  const items: string[] = []
-  let depth = 0
-  let item = ''
-  for (const character of body) {
-    if ('{[('.includes(character)) depth++
-    else if ('}])'.includes(character)) depth--
-    if (depth === 0 && character === ',') {
-      items.push(item.trim())
-      item = ''
-    }
-    else item += character
-  }
-  return [...items, item.trim()].filter(Boolean)
-}
-
-/** The keys of every `auth` rules object a `definePageMeta({ … })` in a text writes, shorthand included. */
-function pageRuleKeys(text: string): string[] {
-  return [...text.matchAll(/definePageMeta\(\s*\{/g)].flatMap((call) => {
-    const auth = entries(balanced(text, call.index + call[0].length - 1)).find(entry => /^auth\s*:\s*\{/.test(entry))
-    if (!auth) return []
-    return entries(balanced(auth, auth.indexOf('{'))).flatMap(entry => entry.match(/^(\w+)/)?.[1] ?? [])
-  })
-}
-
-describe('route middleware', () => {
-  // The package names no route middleware: `definePageMeta({ auth })` is the
-  // one page guard, and the base module's `convex-auth` is hidden, so a page
-  // naming either fails to resolve its middleware. The two show only in
-  // rename rows, each to `auth: true`. The skills ship to users' agents, so
-  // they are read too. Convex Auth mode is the exception: there the base
-  // module's `convex-auth` is the page guard, and its page names it.
-  it.each([...prose, ...skillDocs])('%s names no package middleware, outside a rename row', (file) => {
-    const convexAuthMode = file.endsWith('/04.build/1.auth/7.convex-auth.md')
-    for (const line of read(file).split('\n')) {
-      for (const [, name] of line.matchAll(/middleware:\s*'([^']+)'/g)) {
-        if (line.includes('auth: true') || (convexAuthMode && name === 'convex-auth')) continue
-        expect(name, `${file} uses middleware '${name}': ${line.trim()}`).not.toMatch(/^(?:auth|convex-auth)$/)
-      }
-    }
-  })
-})
-
-describe('page guard', () => {
-  // A page ahead of the code (`status: planned` or `changing`,
-  // website/shared/planned.ts) shows the rules as its unit leaves them, so it
-  // may write a rule the guard reads only once that unit lands, and Protect
-  // pages, when it is ahead, keeps a row for each rule and reason that stays.
-  const source = at('src/runtime/vue/utils/access-rules.ts')
-  const rules = interfaceKeys(source, 'PageAccessRules')
-  const reasons = [...(read(source).match(/ACCESS_DENIED_REASONS\b[^=]*=\s*\[([^\]]*)\]/)?.[1] ?? '').matchAll(/'(\w+)'/g)].map(([, reason]) => reason!)
-  const file = contentFile('/docs/build/auth/access/pages')
-  const page = read(file)
-  /** The first cells of a page's table rows: `| \`role\` | … |` → `role`. */
-  const rowKeys = [...page.matchAll(/^\| `([^`]+)` \|/gm)].map(([, key]) => key!)
-  const described = (names: string[]) => aheadOfCode(file) ? names.filter(name => rowKeys.includes(name)) : names
-
-  it('reads the rules and the reasons', () => {
-    expect(rules).toEqual(expect.arrayContaining(['role', 'workspace', 'feature', 'hidden']))
-    expect(reasons).toEqual(expect.arrayContaining(['role', 'workspace', 'feature', 'banned']))
-    expect(described(rules)).toContain('role')
-  })
-
-  it.each(described(rules))('the rule `%s` has a row on Protect pages', (rule) => {
-    expect(rowKeys).toContain(rule)
-  })
-
-  it.each(described(reasons))('the 403\'s reason `%s` has a row on Protect pages', (reason) => {
-    expect(rowKeys).toContain(reason)
-  })
-
-  it.each([...prose, ...skillDocs].filter(file => !aheadOfCode(file)))('%s writes only rules the guard reads in `definePageMeta({ auth })`', (file) => {
-    for (const key of pageRuleKeys(read(file))) {
-      expect(rules, `${file} writes the page rule \`${key}\``).toContain(key)
-    }
-  })
-
-  it('reads the keys of a page\'s rules, nested values and shorthand included', () => {
-    expect(pageRuleKeys('definePageMeta({ layout: \'x\', auth: { role: [\'a\', \'b\'], permission: { user: [\'ban\'] } } })')).toEqual(['role', 'permission'])
-    expect(pageRuleKeys('`definePageMeta({ auth: { role, workspaceRole } })` and `auth: { title }`')).toEqual(['role', 'workspaceRole'])
-    expect(pageRuleKeys('definePageMeta({ middleware: \'auth\' })')).toEqual([])
-  })
-})
-
-describe('the billing section of /settings', () => {
-  // The Manage subscriptions page lists the panel's states, the provider's
-  // cancellation reasons and the neutral benefit kinds by hand: each list is
-  // held to the code it describes, in order where the order means something.
-  const page = read('website/content/docs/04.build/2.billing/5.subscriptions/index.md')
-  const start = page.indexOf('## The billing section of /settings')
-  const section = page.slice(start, page.indexOf('\n## ', start))
-  /** The members of a string-literal union, read off its declaration. */
-  const unionMembers = (file: string, name: string): string[] => {
-    const source = read(file)
-    const start = source.indexOf(`export type ${name}`)
-    expect(start, `${file} declares ${name}`).toBeGreaterThan(-1)
-    return [...source.slice(start, source.indexOf('\n\n', start)).matchAll(/'([^']+)'/g)].map(match => match[1]!)
-  }
-
-  it('lists the plan states in the order the section tries them', () => {
-    const order = read('src/runtime/vue/composables/use-billing-section.ts').match(/export const PLAN_STATES = \[([^\]]+)\] as const/)?.[1]
-    expect(order).toBeTruthy()
-    const states = [...order!.matchAll(/'([a-z_]+)'/g)].map(match => match[1]!)
-    const rows = [...section.matchAll(/^\| [^|]*\(`([a-z_]+)`\) \|/gm)].map(match => match[1]!)
-    expect(rows).toEqual(states)
-  })
-
-  it('names every cancellation reason the provider takes', () => {
-    const listed = section.match(/cancellation's reason \(([^)]+)\)/)?.[1] ?? ''
-    expect([...listed.matchAll(/`([a-z_]+)`/g)].map(match => match[1]!).sort())
-      .toEqual(unionMembers('src/runtime/vue/composables/use-billing.ts', 'CancellationReason').sort())
-  })
-
-  it('lists every benefit kind, and only those', () => {
-    const table = section.slice(section.indexOf('### What the plan includes'))
-    // The rows under the header, whose first cell names the `kind` column.
-    const kinds = [...table.slice(table.indexOf('|---')).matchAll(/^\| `([a-z_]+)` \|/gm)].map(match => match[1]!)
-    expect(kinds).toEqual(unionMembers('src/runtime/vue/composables/use-billing.ts', 'BenefitKind'))
-    // The component's record type says the same.
-    expect(unionMembers('src/convex/integrations/billing/types/records.ts', 'BenefitKind')).toEqual(kinds)
-  })
-})
-
-describe('plan quotas never count people', () => {
-  // Every page that says which quotas the sync refuses lists the words the
-  // check refuses, all of them, in the order the code keeps them.
-  const listed = `quota on ${SEAT_WORDS.slice(0, -1).join(', ')} or ${SEAT_WORDS.at(-1)}`
-
-  it.each([
-    'website/content/docs/04.build/2.billing/5.subscriptions/3.quotas.md',
-    'website/content/docs/04.build/2.billing/3.catalog.md',
-    'skills/nuxt-backend-billing/SKILL.md',
-    'SECURITY.md',
-  ])('%s lists the people the check refuses', (file) => {
-    expect(read(file).replace(/\s+/g, ' ')).toContain(listed)
-  })
-
-  it('refuses every word listed', () => {
-    for (const word of SEAT_WORDS) expect(isSeatLikeQuota(word), word).toBe(true)
-  })
-})
-
 describe('the errors reference', () => {
   // A 429 from a package limit names it in `limit`; the reference lists the
   // names a refusal can carry. The agent endpoint's `mcp` limit answers in
@@ -257,104 +86,6 @@ describe('the errors reference', () => {
     const page = read('website/content/docs/10.reference/08.backend/5.errors.md')
     const list = page.slice(page.indexOf('A `rate_limited` from a package limit')).split('\n\n')[0]!
     for (const name of Object.keys(DEFAULT_LIMITS).filter(name => name !== 'mcp')) expect(list, name).toContain(`\`${name}\``)
-  })
-})
-
-describe('CLI', () => {
-  const commands = [...read('src/cli/main.ts').matchAll(/subCommands: \{([^}]+)\}/g)].flatMap(m => m[1]!.split(',').map(s => s.trim().split(':')[0]!.trim()).filter(Boolean))
-  const page = read(contentFile('/docs/reference/cli'))
-
-  it('reads the commands', () => {
-    expect(commands).toEqual(expect.arrayContaining(['init', 'doctor', 'env', 'billing']))
-  })
-
-  it.each(commands.filter(c => !['env', 'billing', 'access', 'email', 'push', 'rotate'].includes(c)))('`%s` has a section on the CLI page', (command) => {
-    expect(page).toContain(`## \`${command}\``)
-  })
-
-  it('documents the nested commands', () => {
-    expect(page).toContain('## `env push`')
-    expect(page).toContain('## `env rotate`')
-    expect(page).toContain('## `billing sync`')
-    expect(page).toContain('## `billing resync`')
-    expect(page).toContain('## `access admit`')
-  })
-
-  it('has no section for a simulator: `simulate` is not a command', () => {
-    expect(commands).not.toContain('simulate')
-    expect(page).not.toMatch(/^## `simulate/m)
-  })
-
-  it('documents the agent files init writes, and how to skip them', () => {
-    const init = page.slice(page.indexOf('## `init`'), page.indexOf('## `dev`'))
-    expect(init).toContain('--no-agents')
-    expect(init).toContain('AGENTS.md')
-    expect(init).toContain('.mcp.json')
-  })
-})
-
-describe('doctor --prod\'s thresholds', () => {
-  /** A rate as the docs write it: `4%`, `0.08%`. */
-  const percent = (rate: number) => `${Number((rate * 100).toPrecision(6))}%`
-  const bounce = percent(EMAIL_LIMITS.bounce)
-  const complaint = percent(EMAIL_LIMITS.complaint)
-
-  it('states the provider\'s bounce and complaint limits as the check applies them', () => {
-    const pages = ['website/content/docs/04.build/3.email/3.delivery/1.deliverability.md', 'website/content/docs/05.ship/2.checklist.md']
-    for (const text of [...pages.map(read), FINDING_DOCS['email-reputation']!.checks]) {
-      expect(text).toContain(bounce)
-      expect(text).toContain(complaint)
-    }
-  })
-
-  it('states the volume below which a rate above its limit only warns', () => {
-    expect(read('website/content/docs/05.ship/2.checklist.md')).toContain(`on ${RATE_VOLUME} sends or more`)
-    expect(FINDING_DOCS['email-reputation']!.checks).toContain(`once ${RATE_VOLUME} or more were sent`)
-    expect(FINDING_DOCS['email-reputation']!.prodFails).toContain(`${RATE_VOLUME} sends or more`)
-  })
-
-  it('states the least HSTS lifetime as a day', () => {
-    expect(HSTS_MIN_AGE).toBe(24 * 60 * 60)
-    expect(FINDING_DOCS['site-https']!.checks).toContain('for a day or more')
-  })
-})
-
-describe('nuxt-backend upgrade', () => {
-  const cli = read(contentFile('/docs/reference/cli'))
-  const section = cli.slice(cli.indexOf('## `upgrade`'), cli.indexOf('\n## ', cli.indexOf('## `upgrade`') + 1))
-
-  /** The rows of the table whose first column is headed `heading`. */
-  const tableRows = (heading: string) => {
-    const table = section.slice(section.indexOf(`| \`${heading}\` |`)).split('\n\n')[0]!
-    return [...table.matchAll(/^\| `([a-z-]+)` \| /gm)].map(match => match[1]!)
-  }
-
-  it('names every state of the data step, and only those', () => {
-    const source = read('src/cli/upgrade/data.ts')
-    const union = source.slice(source.indexOf('export type DataState'), source.indexOf('\n', source.indexOf('export type DataState')))
-    const states = [...union.matchAll(/'([a-z-]+)'/g)].map(match => match[1]!)
-    expect(states.length).toBeGreaterThan(5)
-    expect(tableRows('data.state')).toEqual(states)
-  })
-
-  it('names every state of the workpool step, and only those', () => {
-    const source = read('src/cli/upgrade/pools.ts')
-    const line = source.slice(source.indexOf('  state: \'started\''), source.indexOf('\n', source.indexOf('  state: \'started\'')))
-    const states = [...line.matchAll(/'([a-z-]+)'/g)].map(match => match[1]!)
-    expect(states).toEqual(['started', 'none', 'pending', 'skipped', 'failed'])
-    expect(tableRows('pools.state')).toEqual(states)
-  })
-
-  it('lists every package migration, with its release, where the migrations page lists them', () => {
-    const page = read(contentFile('/docs/build/data/jobs/migrations'))
-    const table = page.slice(page.indexOf('## The package\'s own migrations'))
-    const rows = [...table.matchAll(/^\| `(\w+)` \| ([\d.]+) \|/gm)].map(([, name, since]) => ({ name, since }))
-    expect(rows).toEqual(PACKAGE_MIGRATIONS.map(({ name, since }) => ({ name, since })))
-  })
-
-  it('is what the Upgrade page starts with', () => {
-    const upgrade = read(contentFile('/docs/ship/releases/upgrade'))
-    expect(upgrade.slice(0, upgrade.indexOf('\n## '))).toContain('npx nuxt-backend upgrade --dry-run')
   })
 })
 
@@ -598,38 +329,6 @@ describe('nothing names what 0.2 removed', () => {
   })
 })
 
-describe('composable actions are never unwrapped again', () => {
-  // useAuth, useWorkspace and usePasskeys resolve with their data and
-  // reject on failure. `unwrapAuth(await …)` stays only for a raw client call
-  // (`client.…`), whose `{ data, error }` answer still needs it: around a
-  // composable's action it reads a field of the data as if it were the
-  // answer, and quietly gets `undefined`.
-  const built = (path: string) => /\/(?:node_modules|\.nuxt|\.output|\.data|_generated)(?:\/|$)/.test(path)
-  const files = [
-    ...prose,
-    ...walk('src', ['.ts', '.vue']),
-    ...walk('skills', ['.md']),
-    ...['website/pages', 'website/components', 'website/layouts', 'website/utils', 'examples', 'templates']
-      .flatMap(dir => walk(dir, ['.vue', '.ts', '.md'], built)),
-  ]
-  /** What each `unwrapAuth(await X)` awaits, where X is not a raw client call. */
-  const unwrappedActions = (text: string) => [...text.matchAll(/\bunwrapAuth\s*(?:<(?:[^<>]|<[^<>]*>)*>)?\(\s*await\s+([^\n]{0,60})/g)]
-    .map(([, awaited]) => awaited!.trim())
-    .filter(awaited => !/^\(?\s*(?:client|authClient|auth\.client|useAuth\(\)\.client)\b/.test(awaited))
-
-  it('reads what an unwrap awaits', () => {
-    expect(unwrappedActions('unwrapAuth(await auth.deleteAccount())')).toEqual(['auth.deleteAccount())'])
-    expect(unwrappedActions('const w = unwrapAuth<Workspace>(await workspace.create({ name }))')).toEqual(['workspace.create({ name }))'])
-    expect(unwrappedActions('unwrapAuth<{ users: Row[] }>(await (client as never).admin.listUsers())')).toEqual([])
-    expect(unwrappedActions('unwrapAuth(await client.signOut())')).toEqual([])
-  })
-
-  it('no file unwraps a composable\'s action', () => {
-    const offenders = files.flatMap(file => unwrappedActions(read(file)).map(awaited => `${file.replace(`${process.cwd()}/`, '')}: unwrapAuth(await ${awaited}`))
-    expect(offenders).toEqual([])
-  })
-})
-
 describe('the docs links the module prints', () => {
   // An error or a warning links its docs section by URL: each one lands on a
   // page that exists, at a heading it has.
@@ -732,91 +431,6 @@ describe('DevTools panel', () => {
 describe('hand-written pages', () => {
   it('exist', () => {
     expect(handWritten.length).toBeGreaterThan(40)
-  })
-})
-
-describe('the flags page', () => {
-  // The how-to restates the package's own flags, what a target list holds and
-  // how fine a rollout is cut, and the refusal of a paused call: each is held
-  // to the code that decides it.
-  const page = read(contentFile('/docs/ship/operate/flags'))
-  const kills = page.slice(page.indexOf('| Flag | While it is on |')).split('\n\n')[0]!.split('\n').slice(2)
-
-  it('lists the package\'s own flags in their order', () => {
-    expect(kills.map(row => row.match(/^\| `(\w+)` \|/)?.[1])).toEqual(BACKEND_FLAG_KEYS)
-  })
-
-  it('names each paused service and its reason as the refusal carries them', () => {
-    expect(page).toContain(`(${Object.keys(PAUSE_FLAGS).map(service => `\`${service}\``).join(', ').replace(/, (?=[^,]*$)/, ' or ')})`)
-    expect(page).toContain('the reason `<service>_paused`')
-  })
-
-  it('states the limits the code holds a target list and a rollout to', () => {
-    expect(page).toContain(`Each list holds at most ${FLAG_TARGETS_MAX} entries`)
-    expect(page).toContain(`from 0 to ${(ROLLOUT_BUCKETS - 1).toLocaleString('en-US')}`)
-  })
-
-  it('pins the scaffold\'s exports it names to the contract', () => {
-    const line = page.match(/^export const \{ ([^}]+) \} = flags\.api$/m)?.[1]?.split(', ') ?? []
-    expect(line).toEqual(expect.arrayContaining([...REQUIRED_FUNCTION_EXPORTS.flags]))
-    expect(BACKEND_FILE_TEMPLATES['flags.ts']).toContain(`export const { ${line.join(', ')} } = flags.api`)
-    expect(SENSITIVE_ACTIONS['flags:setFlag']?.recentSignIn).not.toBeNull()
-  })
-})
-
-describe('the admin console pages', () => {
-  // The how-to restates the console's tabs, the admin routes' rows of the
-  // sensitive-action table and setupAdmin's reads; the impersonation page
-  // states how long a visit lasts. Each is held to the code that decides it.
-  const howTo = read(contentFile('/docs/build/auth/admin'))
-  const impersonation = read(contentFile('/docs/build/auth/admin/impersonation'))
-  /** The body rows of the first table after a heading row that starts with `header`, as cells. */
-  const tableAfter = (page: string, header: string) => {
-    const table = page.slice(page.indexOf(header)).split('\n\n')[0]!
-    return table.split('\n').slice(2).map(row => row.split('|').slice(1, -1).map(cell => cell.trim()))
-  }
-
-  it('lists the console\'s tabs in their order, by their labels', () => {
-    expect(tableAfter(howTo, '| Tab |').map(([tab]) => tab)).toEqual(ADMIN_TABS.map(tab => LABELS.admin.tabs[tab.key as keyof typeof LABELS.admin.tabs]))
-  })
-
-  it('says which admin routes ask for a recent sign-in, and that each spends the admin limit', () => {
-    const rows = tableAfter(howTo, '| Action | Route |')
-    expect(rows.length).toBeGreaterThan(0)
-    for (const [, routes, recent] of rows) {
-      for (const [, route] of routes!.matchAll(/`(\/admin\/[a-z-]+)`/g)) {
-        const row = SENSITIVE_ACTIONS[route!]
-        expect(row, route).toBeDefined()
-        expect(recent!.startsWith('yes'), route).toBe(row!.recentSignIn !== null)
-        expect(row!.limit, route).toMatchObject({ caller: 'admin' })
-      }
-    }
-  })
-
-  it('names setupAdmin\'s reads, and only those', () => {
-    const fields = [...howTo.matchAll(/:::field\{name="(\w+)" type="query"\}/g)].map(match => match[1])
-    expect(fields).toEqual([...REQUIRED_FUNCTION_EXPORTS.admin])
-  })
-
-  it('states how long a visit lasts', () => {
-    const word = ({ 10: 'ten', 15: 'fifteen', 20: 'twenty', 30: 'thirty' } as Record<number, string>)[IMPERSONATION_SESSION_SECONDS / 60]
-    expect(word, 'the window, in a word the pages use').toBeDefined()
-    expect(impersonation).toContain(`**${word![0]!.toUpperCase()}${word!.slice(1)} minutes at most.**`)
-  })
-})
-
-describe('the defaults the background-work pages state', () => {
-  // The workpool page states the component's own defaults: an app imports
-  // it directly, so a change upstream fails here until the page says the same.
-  const workpool = read(contentFile('/docs/build/data/jobs/workpool'))
-  const count = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
-
-  it('states the parallelism and retry behaviour the workpool falls back to', () => {
-    const parallelism = read('node_modules/@convex-dev/workpool/dist/component/shared.js').match(/DEFAULT_MAX_PARALLELISM = (\d+)/)?.[1]
-    expect(parallelism, 'the component names its default parallelism').toBeDefined()
-    expect(workpool).toContain(`| \`maxParallelism\` | \`${parallelism}\` |`)
-    const { maxAttempts, initialBackoffMs, base } = DEFAULT_RETRY_BEHAVIOR
-    expect(workpool).toContain(`| \`defaultRetryBehavior\` | \`{ maxAttempts: ${maxAttempts}, initialBackoffMs: ${initialBackoffMs}, base: ${base} }\` | How an action that asks for retries is retried: ${count[maxAttempts]} attempts in all, ${initialBackoffMs} ms before the second`)
   })
 })
 

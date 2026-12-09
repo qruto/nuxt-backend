@@ -129,11 +129,11 @@ reviews:
 
     - path: 'website/content/**'
       instructions: >-
-        The docs site. test/docs/docs-contract.test.ts already keeps it honest
+        The docs site. The docs contract (test/docs/contract/) already keeps it honest
         in both directions — every `ModuleOptions` key in the API reference,
         the configuration page and STABILITY.md; a section per CLI command; a
         `definePageMeta` naming only a registered middleware; nothing
-        describing the repository as it no longer is — so review what the test
+        describing the repository as it no longer is — so review what it
         cannot read. A code sample must work on a deployment with the shipped
         defaults: passwordless OTP (email-and-password is off), workspaces
         on. An `npx convex run <module>:<fn>` the reader is told to type must

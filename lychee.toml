@@ -68,7 +68,7 @@ exclude = [
   "^https?://github\\.com/.*/settings(/|$)",
   # This repository's own files on main: the docs' links to the policy
   # files and the examples. Each names a path in the very checkout this job
-  # runs on, and test/docs/docs-contract.test.ts fails on a path that does
+  # runs on, and test/docs/contract/platform.test.ts fails on a path that does
   # not exist. Asking github.com for them all in one run is what got answered
   # with 503s (issue #96), back when the API reference linked each symbol's
   # source as well.
