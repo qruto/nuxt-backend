@@ -321,7 +321,10 @@ A notification is written in the transaction that records its event (`audit.reco
    ```bash
    pnpm lint && pnpm test:types:lib && pnpm test && pnpm pack && pnpm check:tarball
    ```
-5. Open a pull request against `main`. A change too large for one review can go up as a stack of
+5. Open a pull request against the branch it belongs to. `main` holds the released version and
+   takes fixes for it; anything for the next release goes to that release's line, the newest
+   `release/<line>` branch (now `release/0.7`; [RELEASE.md](RELEASE.md#release-lines)). Branch
+   from the one you target. A change too large for one review can go up as a stack of
    pull requests instead, each based on the one below it ([`gh stack`](https://github.com/github/gh-stack)
    keeps the branches rebased and links them on GitHub). CI checks every layer, and the layers
    merge in order from the bottom.

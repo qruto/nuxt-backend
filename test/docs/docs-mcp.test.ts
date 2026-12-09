@@ -13,6 +13,7 @@ import { lookUp, lookupNames, normalizeName, suggest, upgradeGuide } from '../..
 import { queryTerms, rankSections, SEARCH_LIMIT, type SearchSection } from '../../website/server/docs-mcp/search'
 import { DOCS_MCP_MAX_BODY, DOCS_MCP_NAME, DOCS_MCP_PAGE, DOCS_MCP_PATH, DOCS_MCP_RATE_LIMIT, DOCS_MCP_ROUTE, DOCS_MCP_TOOLS, DOCS_MCP_URL, docsMcpHost, docsMcpUrl, isDocsMcpHost, MCP_SERVER_CARD_PATH, siteHostOf } from '../../website/shared/docs-mcp'
 import { GENERATED_SECTIONS, REFERENCE_ROUTE } from '../../website/shared/docs-routes'
+import { DOCS_VERSION } from '../../website/shared/docs-version'
 import { SITE } from '../../website/shared/site'
 import { contentFile, read } from './helpers'
 
@@ -50,7 +51,7 @@ vi.mock('#agent-discovery', () => ({
     { route: DOCS_MCP_PAGE, title: 'Docs MCP', description: 'These docs as an MCP server.', url: `${SITE_URL}${DOCS_MCP_PAGE}` },
   ],
   getAgentDocument: async (_event: unknown, path: string) => path === DOCS_MCP_PAGE
-    ? { title: 'Docs MCP', description: 'These docs as an MCP server.', markdown: '# Docs MCP\n\nVersion: nuxt-backend 0.6.x', canonicalUrl: `${SITE_URL}${DOCS_MCP_PAGE}` }
+    ? { title: 'Docs MCP', description: 'These docs as an MCP server.', markdown: '# Docs MCP\n\nVersion: nuxt-backend 0.7.x', canonicalUrl: `${SITE_URL}${DOCS_MCP_PAGE}` }
     : null,
 }))
 
@@ -298,7 +299,7 @@ describe('the server', () => {
     const { response, body } = await call('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '0' } })
     expect(response.status).toBe(200)
     expect(response.headers.get('mcp-session-id')).toBeNull()
-    expect(body.result?.serverInfo).toMatchObject({ name: DOCS_MCP_NAME, version: '0.6.x' })
+    expect(body.result?.serverInfo).toMatchObject({ name: DOCS_MCP_NAME, version: DOCS_VERSION.line })
     for (const name of toolNames.filter(name => name !== 'get-page' && name !== 'list-pages')) expect(body.result?.instructions, name).toContain(`\`${name}\``)
   })
 

@@ -46,14 +46,23 @@ The steps live in `vercel-build.sh`, which `vercel.json` runs: Vercel caps `buil
 characters, and `vercel.json` allows no comments — its schema rejects unknown properties,
 including `$comment`. That's what this file and the script's comments are for.
 
-## Only `main` deploys
+## What deploys
 
-`vercel.json` turns deployments off for every branch but `main` (`git.deploymentEnabled`), as
-`nuxt-convex-module` does. CI's `website` job already type-checks and builds the site on every
-pull request that changes it, and a preview could only show the playground offline, so a preview deployment
-repeated that work on every push to a pull request. Keeping the rule in `vercel.json` rather
-than in the dashboard's Ignored Build Step keeps it reviewed with the code; leave that dashboard
-setting on Automatic.
+`main` holds the released version, so it is the production branch: every merge to it deploys
+nuxt-backend.dev. The next release is built on its own line, `release/<line>` (RELEASE.md), and
+that branch deploys as a preview, so its docs can be read before they ship:
+
+- Its `vercel.json` adds the line (`"release/0.7": true`), so the entry arrives on `main` with the
+  release and the next line adds its own.
+- Its pages tell search engines to skip them (`site.indexable` in `nuxt.config.ts`), its build
+  pushes nothing to Convex (the `VERCEL_ENV` check above), and the playground shows its offline
+  state unless the Preview environment names a deployment of its own.
+
+Every other branch is off (`git.deploymentEnabled`), as in `nuxt-convex-module`. CI's `website`
+job already type-checks and builds the site on every pull request that changes it, and a preview
+could only show the playground offline, so a preview deployment repeated that work on every push
+to a pull request. Keeping the rule in `vercel.json` rather than in the dashboard's Ignored Build
+Step keeps it reviewed with the code; leave that dashboard setting on Automatic.
 
 A push to `main` that changes nothing the site is built from doesn't deploy either.
 `vercel.json`'s `ignoreCommand` runs `vercel-ignore.sh`, which compares the push with the last
@@ -73,11 +82,12 @@ Dependabot bump of a workflow no longer rebuilds the site.
 | Include source files outside the Root Directory | **on** | The package is built from the repo root |
 | Node.js version | 24.x | `engines.node` |
 | Build machine | **Standard**, fixed (Settings → Build and Deployment → Build Machine), not Elastic | Build minutes are billed per vCPU. Elastic moved the project to the 8-vCPU Enhanced machine for its long builds, doubling the price of every minute, while the build averages about one busy core (prerendering, the Nitro bundle and `tsc` are mostly single-threaded) and peaks near 5 GB, within Standard's 8 GB |
-| Preview deployments | **off** (Settings → Git → disable preview deployments) | The same rule as `git.deploymentEnabled` above, held by the project too, so a branch push never builds even if `vercel.json` changes |
+| Production Branch | `main` | `main` holds the released version (*What deploys* above) |
+| Preview deployments | **on** (Settings → Git) | The release line builds as a preview. Which branches build is `git.deploymentEnabled`'s call alone, so a change to that list in `vercel.json` is a change to what builds |
 | `ENABLE_EXPERIMENTAL_COREPACK` | `1` | Uses the `packageManager` pin instead of Vercel's own pnpm |
 | `VERCEL_FORCE_NO_BUILD_CACHE` | `1` | No restored `node_modules`: with the hoisted linker, a cached tree plus a changed lockfile fails `pnpm install` with `ERR_PNPM_EEXIST` on the nested `node_modules` it tries to rename. The install costs a minute more and is deterministic. Vercel still packs a cache after each build, so `vercel-build.sh` deletes `node_modules` first (above) |
 | Production env | `CONVEX_DEPLOY_KEY` (the playground's production deployment — the Convex integration sets it), `NUXT_SITE_URL=https://nuxt-backend.dev` | The live playground's Convex project and the canonical origin. `NUXT_PUBLIC_BACKEND_URL` is not set here: the build injects the deployment's URL (the `.convex.site` twin is derived from it — `NUXT_PUBLIC_CONVEX_SITE_URL` only for a custom domain) |
-| Preview and Development env | **nothing Convex-related** — remove the `CONVEX_DEPLOY_KEY` the integration adds to them | Nothing but `main` builds, and the build command ignores a key outside production anyway; removing it keeps the production key where it is needed |
+| Preview and Development env | **nothing Convex-related** — remove the `CONVEX_DEPLOY_KEY` the integration adds to them | The build command ignores a key outside production, so a preview of the release line pushes nothing; removing it keeps the production key where it is needed |
 | Analytics, Speed Insights | **on** (each tab → Enable) | The site loads their scripts from `/_vercel/…` in a Vercel build (`shared/vercel.ts`); until each is on, its script answers 404 |
 | Security → OIDC federation | **on** (the default), and the team can use the AI Gateway | The docs assistant reaches its model with the deployment's OIDC token: no `AI_GATEWAY_API_KEY` on the project. Without a token at build time the assistant is left out |
 | Firewall rules | `docs-assistant`, `docs-mcp` (below) | The edge rate limits `server/middleware/0.firewall.ts` checks; an id with no rule lets every request through |
