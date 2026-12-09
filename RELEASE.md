@@ -12,7 +12,9 @@ environment can do.
 **Before you start.**
 
 - **Production is what you release.** `main` deploys nuxt-backend.dev on every merge: check the
-  playground there before cutting the release.
+  playground there before cutting the release. While `main` carries an unreleased line, the live
+  site stays on the release branch and `main` is a preview
+  ([website/README.md](./website/README.md#only-main-deploys)): check the preview instead.
 - **Run CI on `main` if nothing merged for a while** — Actions → CI → Run workflow. Its `pack`
   job installs the packed module into the starter and both examples with the newest Nuxt and
   Convex, builds each and requests a page from the built server, so a breaking upstream release
@@ -389,6 +391,13 @@ the June test publish satisfies that, so nothing has to be published by hand.
 
 ## After a release
 
+- **The live site back on `main`**, when the site was frozen on a release branch, once npm shows
+  the version: Vercel's Production Branch back to `main` and preview deployments off again
+  ([website/README.md](./website/README.md#settings-that-live-in-vercel-not-here)); then, in one
+  pull request, the `ref` removed from `weekly.yml`'s `agents` job and the release branch's entry
+  removed from `website/vercel.json`. Merging the release pull request built `main` only as a
+  preview, which pushes nothing to Convex: redeploy `main` with the production environment, so its
+  build also pushes the playground's backend, before the checks below.
 - **The docs site.** nuxt-backend.dev deploys from this repository (Vercel, root `website`), so the
   release commit is also a site deploy. Check that production redeployed on that commit, that the
   API reference it serves is the one `pnpm docs:reference` generated for the tag (the `API reference

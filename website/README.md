@@ -48,8 +48,22 @@ including `$comment`. That's what this file and the script's comments are for.
 
 ## Only `main` deploys
 
-`vercel.json` turns deployments off for every branch but `main` (`git.deploymentEnabled`), as
-`nuxt-convex-module` does. CI's `website` job already type-checks and builds the site on every
+`vercel.json` turns deployments off for every branch but `main` and the current release branch
+(`git.deploymentEnabled`), as `nuxt-convex-module` does.
+
+**While `main` carries an unreleased line** (`shared/docs-version.ts` has `released: false`), the
+live site stays on the last release:
+
+- Vercel's Production Branch is `release/<line>`, here `release/0.6`, cut from the commit
+  production served when the freeze began. A fix for the live docs or a 0.6.x patch lands there,
+  and a push to it deploys nuxt-backend.dev and the playground's backend.
+- `main` deploys as a preview. Its pages tell search engines to skip them (`site.indexable` in
+  `nuxt.config.ts`), its build pushes nothing to Convex (the `VERCEL_ENV` check above), and the
+  playground shows its offline state unless the Preview environment names a deployment of its own.
+- `weekly.yml`'s `agents` job probes nuxt-backend.dev, so it checks out the release branch too.
+
+At the release, all of that goes back: the Production Branch to `main`, the `agents` job's `ref`
+removed, and the release branch's entry here removed (RELEASE.md, *After a release*). CI's `website` job already type-checks and builds the site on every
 pull request that changes it, and a preview could only show the playground offline, so a preview deployment
 repeated that work on every push to a pull request. Keeping the rule in `vercel.json` rather
 than in the dashboard's Ignored Build Step keeps it reviewed with the code; leave that dashboard
@@ -73,7 +87,8 @@ Dependabot bump of a workflow no longer rebuilds the site.
 | Include source files outside the Root Directory | **on** | The package is built from the repo root |
 | Node.js version | 24.x | `engines.node` |
 | Build machine | **Standard**, fixed (Settings → Build and Deployment → Build Machine), not Elastic | Build minutes are billed per vCPU. Elastic moved the project to the 8-vCPU Enhanced machine for its long builds, doubling the price of every minute, while the build averages about one busy core (prerendering, the Nitro bundle and `tsc` are mostly single-threaded) and peaks near 5 GB, within Standard's 8 GB |
-| Preview deployments | **off** (Settings → Git → disable preview deployments) | The same rule as `git.deploymentEnabled` above, held by the project too, so a branch push never builds even if `vercel.json` changes |
+| Production Branch | `main`; `release/<line>` while `main` carries an unreleased line | See *Only `main` deploys* above |
+| Preview deployments | **off** (Settings → Git → disable preview deployments); **on** while the Production Branch is a release branch, so `main` still builds | The same rule as `git.deploymentEnabled` above, held by the project too, so a branch push never builds even if `vercel.json` changes |
 | `ENABLE_EXPERIMENTAL_COREPACK` | `1` | Uses the `packageManager` pin instead of Vercel's own pnpm |
 | `VERCEL_FORCE_NO_BUILD_CACHE` | `1` | No restored `node_modules`: with the hoisted linker, a cached tree plus a changed lockfile fails `pnpm install` with `ERR_PNPM_EEXIST` on the nested `node_modules` it tries to rename. The install costs a minute more and is deterministic. Vercel still packs a cache after each build, so `vercel-build.sh` deletes `node_modules` first (above) |
 | Production env | `CONVEX_DEPLOY_KEY` (the playground's production deployment — the Convex integration sets it), `NUXT_SITE_URL=https://nuxt-backend.dev` | The live playground's Convex project and the canonical origin. `NUXT_PUBLIC_BACKEND_URL` is not set here: the build injects the deployment's URL (the `.convex.site` twin is derived from it — `NUXT_PUBLIC_CONVEX_SITE_URL` only for a custom domain) |
