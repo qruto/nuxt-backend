@@ -12,9 +12,13 @@ name: CI
 # The pnpm version, the Node runtime and their action pins are defined once, in
 # .github/actions/setup.
 on:
+  # main, and the next release's line (`release/0.7`; not Release Prepare's
+  # `release/vX.Y.Z`): a push run gives the line's pull requests a base to
+  # compare coverage with.
   push:
     branches:
       - main
+      - 'release/[0-9]*'
   # Every pull request, whatever its base: a stacked pull request targets the
   # branch below it, and each layer is checked on its own before it reaches
   # main. The steps that compare against a base read the pull request's own.

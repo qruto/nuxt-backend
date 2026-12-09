@@ -7,14 +7,32 @@ Everything happens in CI. There is no release script to run locally and no npm t
 anywhere — publishing signs in with OIDC, which only a job running from `main` in the `Release`
 environment can do.
 
+## Release lines
+
+`main` holds the released version and nothing else: nuxt-backend.dev builds from it, and `Release`
+publishes only from it. The next release is built on its own line, `release/<line>` (now
+`release/0.7`), cut from `main`:
+
+- Every pull request for the next release targets the line, or a pull request stacked on one. CI
+  and the pkg.pr.new preview run on its pushes as on `main`'s, Vercel builds it as a preview that
+  search engines skip ([website/README.md](./website/README.md#what-deploys)), and the
+  `release-line-gate` ruleset gates its merges as `main-pr-gate` gates `main`'s
+  ([.github/rulesets](./.github/rulesets/README.md)).
+- A fix for the released version goes to `main`, ships as a patch if it must, and reaches the line
+  through a pull request from `main` into it.
+- Accepting the release is one pull request from the line into `main`, squash-merged like any
+  other; the line's own pull requests keep their commits on GitHub. That merge changes
+  nuxt-backend.dev, so make it on the day you cut the release.
+- The line is not Release Prepare's branch: that one is `release/vX.Y.Z`, made from `main` for the
+  release commit alone.
+
 ## Cut a release
 
 **Before you start.**
 
+- **The line is in `main`.** Merge the release line into `main` first (*Release lines* above).
 - **Production is what you release.** `main` deploys nuxt-backend.dev on every merge: check the
-  playground there before cutting the release. While `main` carries an unreleased line, the live
-  site stays on the release branch and `main` is a preview
-  ([website/README.md](./website/README.md#only-main-deploys)): check the preview instead.
+  playground there before cutting the release.
 - **Run CI on `main` if nothing merged for a while** — Actions → CI → Run workflow. Its `pack`
   job installs the packed module into the starter and both examples with the newest Nuxt and
   Convex, builds each and requests a page from the built server, so a breaking upstream release
@@ -391,13 +409,10 @@ the June test publish satisfies that, so nothing has to be published by hand.
 
 ## After a release
 
-- **The live site back on `main`**, when the site was frozen on a release branch, once npm shows
-  the version: Vercel's Production Branch back to `main` and preview deployments off again
-  ([website/README.md](./website/README.md#settings-that-live-in-vercel-not-here)); then, in one
-  pull request, the `ref` removed from `weekly.yml`'s `agents` job and the release branch's entry
-  removed from `website/vercel.json`. Merging the release pull request built `main` only as a
-  preview, which pushes nothing to Convex: redeploy `main` with the production environment, so its
-  build also pushes the playground's backend, before the checks below.
+- **The next line.** Cut `release/<next>` from the release commit
+  (`gh api repos/qruto/nuxt-backend/git/refs -f ref=refs/heads/release/0.8 -f sha=<sha>`). Its first
+  pull request adds the line to `git.deploymentEnabled` in `website/vercel.json`. The finished line
+  can go once its pull request into `main` has merged.
 - **The docs site.** nuxt-backend.dev deploys from this repository (Vercel, root `website`), so the
   release commit is also a site deploy. Check that production redeployed on that commit, that the
   API reference it serves is the one `pnpm docs:reference` generated for the tag (the `API reference

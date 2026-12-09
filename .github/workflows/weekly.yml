@@ -137,11 +137,6 @@ jobs:
   # answers. CI runs the same check against
   # every build; this catches what changes after one: the deploy, its edge
   # rules, Docus's modules.
-  #
-  # The live site is built from the release branch while main carries an
-  # unreleased line (website/shared/docs-version.ts), so the probe and the
-  # content it compares against come from that branch. Back to main when the
-  # release ships (RELEASE.md).
   agents:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -150,7 +145,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: release/0.6
           persist-credentials: false
 
       - uses: ./.github/actions/setup

@@ -123,10 +123,10 @@ export default defineNuxtConfig({
     url: siteUrl,
     name: 'Nuxt backend',
     description: siteDescription,
-    // A Vercel preview (main, while nuxt-backend.dev serves the last release
-    // from its release branch) asks search engines to skip it: robots.txt
-    // disallows everything and every page carries a noindex tag. Production,
-    // CI and local builds stay indexable.
+    // A Vercel preview (the next release's `release/<line>` branch) asks search
+    // engines to skip it: robots.txt disallows everything and every page
+    // carries a noindex tag. Production (main), CI and local builds stay
+    // indexable.
     indexable: process.env.VERCEL_ENV !== 'preview',
   },
   // The visitor's colour mode, under a key of this site's own: another
