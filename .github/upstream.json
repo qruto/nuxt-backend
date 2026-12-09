@@ -98,7 +98,7 @@
     {
       "ask": "A webhook handler factory with per-event hooks: an exported (ctx, request) => Response, not only registerRoutes",
       "owner": "get-convex/polar",
-      "blocks": "C6 (one webhook edge); dropping the _handler capture in src/convex/integrations/billing/webhooks.ts",
+      "blocks": "C6 (one webhook edge); dropping the _handler capture in src/convex/billing/webhooks.ts",
       "fallback": "Capture the registered handlers through a shim router, pinned by test/unit/billing-webhook-edge.test.ts"
     },
     {
@@ -213,25 +213,25 @@
       "ask": "/passkey/verify-authentication checks the user id the challenge stored: a challenge asked for by a signed-in session answers only for that session's account",
       "owner": "better-auth/better-auth",
       "blocks": "A3 (re-authentication tied to the session it replaces)",
-      "fallback": "A re-authentication carries the x-backend-reauthenticate header; the request guard records the session it replaces, and the session-create hook refuses another account's sign-in before it is written (reauthenticatedWorkspace in src/convex/client/guards.ts)"
+      "fallback": "A re-authentication carries the x-backend-reauthenticate header; the request guard records the session it replaces, and the session-create hook refuses another account's sign-in before it is written (reauthenticatedWorkspace in src/convex/auth/guards.ts)"
     },
     {
       "ask": "A freshness option (freshSessionMiddleware) for the admin and organization plugins' write routes",
       "owner": "better-auth/better-auth",
       "blocks": "A3 (a recent sign-in for administrator and workspace-role writes)",
-      "fallback": "The request guard enforces the sensitive-action table's recentSignIn on those routes (assertSessionMay in src/convex/client/guards.ts)"
+      "fallback": "The request guard enforces the sensitive-action table's recentSignIn on those routes (assertSessionMay in src/convex/auth/guards.ts)"
     },
     {
       "ask": "Hand the session a route's own middleware read to the request after-hooks (ctx.context.session), as the before-hooks and the database hooks see it",
       "owner": "better-auth/better-auth",
       "blocks": "F4a (who acted on an audit event of a workspace or administrator route)",
-      "fallback": "The request guard's before-hook reads the caller as the route will and keeps it for the after-hook (noteRouteBefore in src/convex/client/audit.ts)"
+      "fallback": "The request guard's before-hook reads the caller as the route will and keeps it for the after-hook (noteRouteBefore in src/convex/auth/audit.ts)"
     },
     {
       "ask": "Run the database after-hooks of a route before its request after-hooks, or document the order they run in",
       "owner": "better-auth/better-auth",
       "blocks": "F4a (a re-authentication's new session recorded as one, not as a sign-in)",
-      "fallback": "revokeSuperseded in src/convex/client/guards.ts marks the replaced session revoked instead of dropping it, so the new session's database hook still reads it as a re-authentication"
+      "fallback": "revokeSuperseded in src/convex/auth/guards.ts marks the replaced session revoked instead of dropping it, so the new session's database hook still reads it as a re-authentication"
     },
     {
       "ask": "A route that revokes a connected agent (its consent and its tokens), in the mcp plugin or the OAuth provider that replaces it",
@@ -297,7 +297,7 @@
       "ask": "Support Better Auth's `listUsers` paging on the Convex adapter: `/admin/list-users` passes an `offset`, which the adapter refuses (\"offset not supported\"), so only its first page can be read",
       "owner": "get-convex/better-auth",
       "blocks": "F7 (the admin console's user list through Better Auth's own admin route)",
-      "fallback": "setupAdmin (src/convex/integrations/admin.ts) reads accounts and workspaces through the component adapter's `findMany` by cursor, and the console's writes stay Better Auth's admin routes"
+      "fallback": "setupAdmin (src/convex/auth/admin/index.ts) reads accounts and workspaces through the component adapter's `findMany` by cursor, and the console's writes stay Better Auth's admin routes"
     },
     {
       "ask": "Delete a customer and its subscriptions: a mutation that removes the synced rows of one user id, for an account erasure",

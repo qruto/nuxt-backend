@@ -1146,7 +1146,7 @@ what was decided:
   `personas:*` functions and its review-notes endpoint; 2026-10-19). A `development`
   `BACKEND_ENVIRONMENT`, which `env push` sets on a dev deployment only, now trusts any `.localhost` name over `https` (`https://nuxt-backend.localhost`, what a
   local HTTPS proxy serves) beside loopback on any port, for auth and for billing's return URLs,
-  through one check (`src/convex/local-origins.ts`). Current browsers resolve a `.localhost` name
+  through one check (`src/convex/core/local-origins.ts`). Current browsers resolve a `.localhost` name
   to the loopback address without asking DNS, but RFC 6761 makes that a SHOULD, so a name under
   `localhost` is trusted over `https` only: a host a hostile resolver pointed it at would also need
   a certificate for the name from the local proxy's own authority. Plain `http` stays trusted for

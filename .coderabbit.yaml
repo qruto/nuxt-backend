@@ -38,8 +38,9 @@ reviews:
     - path: 'src/convex/**'
       instructions: >-
         The Convex half of the package: the all-in-one `backend` component
-        (`components/backend`), the app-side integrations (`integrations/*`,
-        the `nuxt-backend/<name>` subpaths) and the auth client. This code
+        (`components/backend`), the app-side integrations (one folder per domain: `auth/`,
+        `billing/`, `email/`, `ai/`, `data/`, `access/`, `flags/`, `events/`,
+        behind the `nuxt-backend/<name>` subpaths) over the shared `core/`. This code
         runs inside the Convex runtime, so review it as server code with a
         transaction boundary: every public function needs an args validator
         and an explicit identity/ownership check; a query must never trust a
@@ -48,7 +49,7 @@ reviews:
 
         The public API is brand-neutral by design — `billing`, `email`,
         `credits`, `webhooks`, never the provider's name — and the providers
-        behind it (Polar, Resend, Better Auth) are wired in `integrations/*`.
+        behind it (Polar, Resend, Better Auth) are wired in the domain folders.
         Flag a provider name leaking into an exported symbol, an option key,
         an env var name, or a doc comment on the public surface.
 
