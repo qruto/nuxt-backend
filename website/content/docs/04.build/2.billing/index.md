@@ -4,7 +4,7 @@ description: "Charge for your product on Polar's own billing: plans, a free plan
 kind: landing
 playground: /playground/pricing
 api: /docs/reference/api/billing
-source: src/convex/integrations/billing.ts
+source: src/convex/billing/index.ts
 navigation:
   title: Overview
   icon: i-lucide-compass

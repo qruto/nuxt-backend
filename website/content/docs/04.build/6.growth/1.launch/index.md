@@ -3,7 +3,7 @@ title: Launch in phases
 description: "Open your app in three phases, early access with a waitlist, then invite only, then public: setupAccess, the tickets that admit a new address, useAccessPhase on your pages, and a phase you change from the admin console with no deploy."
 kind: how-to
 capability: auth
-source: src/convex/integrations/launch.ts
+source: src/convex/access/index.ts
 navigation:
   title: Launch phases
   icon: i-lucide-door-open

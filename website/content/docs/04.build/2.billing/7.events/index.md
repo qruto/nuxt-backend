@@ -4,7 +4,7 @@ description: "Run your own code when the billing provider reports an order, a su
 kind: how-to
 capability: billing
 api: /docs/reference/api/billing
-source: src/convex/integrations/billing/webhooks.ts
+source: src/convex/billing/webhooks.ts
 navigation:
   icon: i-lucide-zap
 ---

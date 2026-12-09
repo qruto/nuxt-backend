@@ -6,7 +6,7 @@ capability: ai
 status: experimental
 playground: /playground/strips
 api: /docs/reference/api/ai
-source: src/convex/integrations/ai.ts
+source: src/convex/ai/index.ts
 navigation:
   title: Overview
   icon: i-lucide-compass

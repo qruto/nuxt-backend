@@ -4,7 +4,7 @@ description: "Who a person is and what they may do: sign-in with sign-in codes a
 kind: landing
 playground: /login
 api: /docs/reference/api/auth
-source: src/convex/client/index.ts
+source: src/convex/auth/index.ts
 navigation:
   title: Overview
   icon: i-lucide-compass
