@@ -9,7 +9,7 @@ import { syncDiscounts } from '../../src/cli/billing/discounts'
 import { missingProductionIds } from '../../src/cli/billing/doctor'
 import { createPolarFake, type PolarFake } from '../fixtures/polar-fake/server'
 import { stableId } from '../fixtures/polar-fake/state'
-import { type BillingCatalog, type CatalogDiscount, discountProductKeys } from '../../src/convex/catalog'
+import { type BillingCatalog, type CatalogDiscount, discountProductKeys } from '#hub/catalog'
 
 // Promotions in the catalog: `billing sync` pushes each discount as the
 // provider's own, finds it again by its key, keeps it in line in place

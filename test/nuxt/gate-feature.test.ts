@@ -18,7 +18,7 @@ await registerComponents('Gate')
 // test/app/gate-feature.test.ts covers every state over the backend mock.
 
 // Someone signed in: a gate with a check asks for a sign-in first.
-vi.mock('../../src/runtime/vue/utils/auth-session', async () => {
+vi.mock('#hub/auth-session', async () => {
   const { computed } = await import('vue')
   return { useAuthSession: () => ({ isLoading: computed(() => false), isAuthenticated: computed(() => true), banned: computed(() => false), hasRole: () => true }) }
 })

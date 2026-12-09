@@ -13,8 +13,8 @@ const fixture = vi.hoisted(() => ({
   ids: { 'pro': 'pdt_pro_month', 'pro:year': 'pdt_pro_year', 'credits100': 'pdt_pack_100' },
 }))
 
-vi.mock('nuxt-backend/billing', async () => {
-  const source = await import('../../src/convex/integrations/billing')
+vi.mock('#dist/billing', async () => {
+  const source = await import('nuxt-backend/billing')
   const { CATALOG } = await import('./commerce-suite')
   const setupBilling: typeof source.setupBilling = (components, config) => {
     fixture.billing = source.setupBilling(components, { ...config, catalog: undefined, lifecycle: { ...config.lifecycle, withdrawal: true }, commerce: { definition: CATALOG, products: { sandbox: fixture.ids } } })

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { collectBillingFindings, productionCatalogFindings, providerSdkFindings, type BillingOrganizationState } from '../../src/cli/billing/doctor'
-import type { BillingCatalog } from '../../src/convex/catalog'
+import type { BillingCatalog } from '#hub/catalog'
 
 // Three of `doctor`'s billing findings, from what a person reads in them:
 // the gift pass products the provider holds, the provider SDK the billing

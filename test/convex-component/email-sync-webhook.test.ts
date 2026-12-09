@@ -2,9 +2,9 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { actionGeneric, componentsGeneric, defineSchema, makeFunctionReference } from 'convex/server'
 import { v } from 'convex/values'
-import { defineBackendTestApp } from '../../src/convex/test'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import { setupEmail } from '../../src/convex/integrations/email'
+import { defineBackendTestApp } from 'nuxt-backend/test'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { setupEmail } from 'nuxt-backend/email'
 import { dmarcPolicy, type EmailSyncReport, REQUIRED_EMAIL_WEBHOOK_EVENTS } from '../../src/convex/integrations/email-sync'
 
 // `email sync`, `doctor --fix` and `env rotate EMAIL_WEBHOOK_SECRET` at the

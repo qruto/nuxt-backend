@@ -2,9 +2,9 @@
 
 import { beforeEach, describe, expect, test } from 'vitest'
 import { convexTest } from 'convex-test'
-import component from '../../src/convex/test'
-import schema from '../../src/convex/components/backend/schema'
-import { internal } from '../../src/convex/components/backend/_generated/api'
+import component from 'nuxt-backend/test'
+import schema from '#hub/component-schema'
+import { internal } from '#hub/component-api'
 
 // `keys:rotate` and `keys:retire`, the session signing keys' half of
 // `nuxt-backend env rotate AUTH_SECRET`: rotating expires the keys that

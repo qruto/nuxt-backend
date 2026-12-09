@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { main } from '../../src/cli/main'
 import type { StatusReport } from '../../src/cli/status'
 import type { EmailPosture } from '../../src/convex/email-posture'
-import { runConvex } from '../../src/convex-cli'
+import { runConvex } from '#hub/convex-cli'
 
 // `doctor --prod` reads what production's env names alone cannot say: the
 // two switches' values and SITE_URL's origin (`convex env get`), and the
@@ -24,7 +24,7 @@ const deployed = vi.hoisted(() => ({
   posture: null as unknown,
 }))
 
-vi.mock('../../src/convex-cli', () => ({
+vi.mock('#hub/convex-cli', () => ({
   runConvex: vi.fn(async (_rootDir: string, args: string[]) => {
     if (args[0] === 'env' && args[1] === 'get') return { stdout: `${deployed.values[args.at(-1)!] ?? ''}\n`, stderr: '' }
     if (args[0] === 'env') return { stdout: `${deployed.names.join('\n')}\n`, stderr: '' }

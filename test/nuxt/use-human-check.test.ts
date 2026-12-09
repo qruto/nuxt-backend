@@ -3,7 +3,7 @@ import { useNuxtApp, useRuntimeConfig } from '#imports'
 import plugin from '../../src/runtime/vue/plugins/protection.client'
 import { useHumanCheck } from '../../src/runtime/vue/composables/use-human-check'
 import { configureProtection, protectedRequests, protectionClient } from '../../src/runtime/vue/protection/state'
-import { getBackendError } from '../../src/convex/errors'
+import { getBackendError } from '#hub/errors'
 
 // The browser's half of bot protection, on the test's own Nuxt app: the
 // plugin reads the runtime config, starts BotID's client on a Vercel build,

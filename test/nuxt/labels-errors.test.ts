@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, type PropType } from 'vue'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
-import { backendError } from '../../src/convex/errors'
-import { LABELS } from '../../src/convex/labels'
+import { backendError } from '#hub/errors'
+import { LABELS } from '#hub/labels'
 
 // A refusal's sentence in an app without @nuxtjs/i18n, its `errors` labels
 // overridden in app config: the app's labels are searched first, from the

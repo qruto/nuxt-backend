@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { adapterBillingFindings, adapterIdFindings, adapterProductKeys, adapterProviderOf } from '../../src/cli/billing/adapter-doctor'
 import { productionBillingLaunch } from '../../src/cli/billing/launch'
 import { runDoctorChecks } from '../../src/doctor'
-import type { BillingCatalog } from '../../src/convex/catalog'
+import type { BillingCatalog } from '#hub/catalog'
 
 // Doctor on Stripe, Dodo and Creem: the catalog against billing.products.ts,
 // the key against the environment billed, and the catalog's promotions,

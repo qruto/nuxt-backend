@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h, nextTick, ref } from 'vue'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import { backendError, getBackendError } from '../../src/convex/errors'
+import { backendError, getBackendError } from '#hub/errors'
 
 // "Confirm it's you": useReauthentication over a stand-in auth client and
 // live connection, and the dialog that drives it. A refused sensitive action

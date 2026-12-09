@@ -2,7 +2,7 @@ import convexPlugin from '@convex-dev/eslint-plugin'
 import { Linter } from 'eslint'
 import { describe, expect, it } from 'vitest'
 import rootConfig from '../../eslint.config.js'
-import { BACKEND_ESLINT_RULES, backendEslint } from '../../src/eslint'
+import { BACKEND_ESLINT_RULES, backendEslint } from 'nuxt-backend/eslint'
 import { BACKEND_FILE_TEMPLATES } from '../../src/templates'
 
 const PREFIX = '@convex-dev/'

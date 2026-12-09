@@ -1,7 +1,7 @@
 import { createSSRApp, ssrContextKey, type Component } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { useNuxtApp } from '#app'
-import { backendMockProvides } from '../../src/runtime/test-utils'
+import { backendMockProvides } from 'nuxt-backend/test-utils'
 
 /**
  * `component` rendered the way a server renders it, over the backend mock

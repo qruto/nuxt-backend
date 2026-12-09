@@ -2,15 +2,15 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { actionGeneric, componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import { asUser, defineBackendTestApp, seedWorkspace } from '../../src/convex/test'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import { RECENT_SIGN_IN_SECONDS } from '../../src/convex/constants'
+import { asUser, defineBackendTestApp, seedWorkspace } from 'nuxt-backend/test'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { RECENT_SIGN_IN_SECONDS } from '#hub/constants'
 import { FLAG_ROWS_MAX } from '../../src/convex/flags'
-import { getBackendError } from '../../src/convex/errors'
-import { setupAi } from '../../src/convex/integrations/ai'
-import { type AuditPage, setupAudit } from '../../src/convex/integrations/audit'
-import { setupBilling } from '../../src/convex/integrations/billing'
-import { type AdminFlag, defineFlags, type FlagOverride, type FlagValues, flagBucket, setupFlags } from '../../src/convex/integrations/flags'
+import { getBackendError } from '#hub/errors'
+import { setupAi } from 'nuxt-backend/ai'
+import { type AuditPage, setupAudit } from 'nuxt-backend/audit'
+import { setupBilling } from 'nuxt-backend/billing'
+import { type AdminFlag, defineFlags, type FlagOverride, type FlagValues, flagBucket, setupFlags } from 'nuxt-backend/flags'
 
 // Feature flags over the mounted component: the app's own instance (as
 // `backend/flags.ts` builds it) evaluated inside queries and mutations for

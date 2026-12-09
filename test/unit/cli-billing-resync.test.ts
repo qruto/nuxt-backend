@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runCommand } from 'citty'
 import { main } from '../../src/cli/main'
 import type { BillingResyncReport } from '../../src/cli/billing/resync'
-import { ConvexCliError, runConvex } from '../../src/convex-cli'
+import { ConvexCliError, runConvex } from '#hub/convex-cli'
 
 // `nuxt-backend billing resync`: the CLI half. It queues the deployment's
 // `billing:resyncEntitlements` and says what the first page queued; the
@@ -14,7 +14,7 @@ import { ConvexCliError, runConvex } from '../../src/convex-cli'
 // test/convex-component/billing-accounts.test.ts. The deployment is a stub
 // of `convex run`.
 
-vi.mock('../../src/convex-cli', async importOriginal => ({ ...await importOriginal<typeof import('../../src/convex-cli')>(), runConvex: vi.fn() }))
+vi.mock('#hub/convex-cli', async importOriginal => ({ ...await importOriginal<typeof import('#hub/convex-cli')>(), runConvex: vi.fn() }))
 
 let dir: string
 let stdout: string[]

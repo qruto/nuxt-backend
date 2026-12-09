@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
-import { createBackendMock } from '../../src/runtime/test-utils'
+import { createBackendMock } from 'nuxt-backend/test-utils'
 import { usePushSubscription } from '../../src/runtime/vue/composables/use-push-subscription'
 
 // usePushSubscription on the backend mock, with the browser's push and

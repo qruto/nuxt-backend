@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
 import { makeFunctionReference, type FunctionReference } from 'convex/server'
-import { asUser, defineBackendTestApp } from '../../src/convex/test'
+import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import schema from '../../templates/panels/backend/schema'
 
 // templates/panels/backend on another merchant of record: the template's own

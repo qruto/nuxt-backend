@@ -4,9 +4,9 @@ import { convexTest, type TestConvex } from 'convex-test'
 import { componentsGeneric, defineSchema, defineTable, makeFunctionReference, mutationGeneric, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
 import workflowComponent from '@convex-dev/workflow/test'
-import component from '../../src/convex/test'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import { defineEmailSequence, setupWorkflows } from '../../src/convex/integrations/workflows'
+import component from 'nuxt-backend/test'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { defineEmailSequence, setupWorkflows } from 'nuxt-backend/workflows'
 
 // `defineEmailSequence` with a `userId`, run end to end on a sequence shaped
 // like the scaffold's onboarding drip: it reads the account through the real

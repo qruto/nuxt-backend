@@ -15,10 +15,10 @@ import { discountsList } from '@polar-sh/sdk/funcs/discountsList.js'
 import { discountsUpdate } from '@polar-sh/sdk/funcs/discountsUpdate.js'
 import { ordersList } from '@polar-sh/sdk/funcs/ordersList.js'
 import { refundsCreate } from '@polar-sh/sdk/funcs/refundsCreate.js'
-import { type Billing, setupBilling } from '../../src/convex/integrations/billing'
+import { type Billing, setupBilling } from 'nuxt-backend/billing'
 import { giftSenderName } from '../../src/convex/integrations/billing/gifts'
-import { setupEmail } from '../../src/convex/integrations/email'
-import { backendError } from '../../src/convex/errors'
+import { setupEmail } from 'nuxt-backend/email'
+import { backendError } from '#hub/errors'
 
 // Credit-pack gifts as the provider runs them: the purchaser buys the pack's
 // private gift product on their own billing entity, the paid order mints a

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { featureKeyOf, grantsFeature } from '../../src/convex/catalog'
+import { featureKeyOf, grantsFeature } from '#hub/catalog'
 import { buildPricing, type PricingSources } from '../../src/convex/integrations/billing/pricing'
 
 // `getPricing`'s reading of the products table, as a pure function: plans

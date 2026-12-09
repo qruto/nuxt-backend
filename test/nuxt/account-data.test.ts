@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h, nextTick, ref, toValue, type MaybeRefOrGetter } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { ConvexError } from 'convex/values'
-import type { AccountDeletion, AccountExportStatus } from '../../src/convex/integrations/account'
+import type { AccountDeletion, AccountExportStatus } from 'nuxt-backend/account'
 
 // useAccount and <AccountData> over a stand-in for `backend/account.ts`:
 // the export status and the scheduled deletion as live reads, the export as
@@ -21,7 +21,7 @@ const runExport = vi.fn(async () => ({ url: 'https://files.example.com/export.js
 const deleteAccount = vi.fn(async (_confirmation: string) => {})
 const withReauthentication = vi.fn(async <T>(action: () => Promise<T>) => action())
 
-vi.mock('../../src/runtime/vue/utils/auth-session', () => ({ useAuthSession: () => ({
+vi.mock('#hub/auth-session', () => ({ useAuthSession: () => ({
   user: computed(() => (authenticated.value ? { id: 'u_ada', email: 'Ada@Example.com' } : null)),
   isImpersonating: computed(() => impersonating.value),
   deleteAccount,

@@ -7,10 +7,10 @@ import { customersGet } from '@polar-sh/sdk/funcs/customersGet.js'
 import { convexTest, type TestConvex } from 'convex-test'
 import type { FunctionReference } from 'convex/server'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import component from '../../src/convex/test'
-import schema from '../../src/convex/components/backend/schema'
-import { api } from '../../src/convex/components/backend/_generated/api'
-import { setupBilling, type SetupBillingConfig } from '../../src/convex/integrations/billing'
+import component from 'nuxt-backend/test'
+import schema from '#hub/component-schema'
+import { api } from '#hub/component-api'
+import { setupBilling, type SetupBillingConfig } from 'nuxt-backend/billing'
 
 // The checkout's discount-code limit end to end: the billing integration's
 // checkout against the real component (run as the root app, see

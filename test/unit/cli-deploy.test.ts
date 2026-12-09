@@ -10,7 +10,7 @@ import { packageManagerOf, type PackageManager } from '../../src/cli/deploy/pack
 import { migrationsOutcome, productionOrigin, runDeploy, type DeployDeps, type DeployReport } from '../../src/cli/deploy/run'
 import type { DeploymentMigrations } from '../../src/cli/upgrade/data'
 import { PACKAGE_MIGRATIONS, type PackageMigrationStatus } from '../../src/convex/package-migrations'
-import { ALL_EMAIL_EVENTS } from '../../src/convex/integrations/email'
+import { ALL_EMAIL_EVENTS } from 'nuxt-backend/email'
 import type { BackendEnvironment } from '../../src/convex/environment'
 import { finding } from '../../src/findings'
 

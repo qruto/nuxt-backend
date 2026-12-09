@@ -3,10 +3,10 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { ref } from 'vue'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
-import { createBackendMock } from '../../src/runtime/test-utils'
-import { backendError } from '../../src/convex/errors'
+import { createBackendMock } from 'nuxt-backend/test-utils'
+import { backendError } from '#hub/errors'
 import NotificationInbox from '../../src/runtime/vue/components/shell/NotificationInbox.vue'
-import type { NotificationEntry } from '../../src/convex/integrations/notifications'
+import type { NotificationEntry } from 'nuxt-backend/notifications'
 import { registerComponents } from '../helpers/register-components'
 
 await registerComponents('NotificationInbox')

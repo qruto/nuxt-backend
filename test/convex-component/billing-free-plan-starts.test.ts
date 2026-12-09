@@ -5,12 +5,12 @@ import { subscriptionsUpdate } from '@polar-sh/sdk/funcs/subscriptionsUpdate.js'
 import { componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric, type FunctionReference } from 'convex/server'
 import { v } from 'convex/values'
 import type { TestConvex } from 'convex-test'
-import { syncBillingCatalog } from '../../src/cli/billing/sync'
+import { syncBillingCatalog } from '#hub/billing-sync'
 import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-fake/server'
-import type { BillingCatalog } from '../../src/convex/catalog'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
+import type { BillingCatalog } from '#hub/catalog'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import type { Billing } from '../../src/convex/integrations/billing/types/surface'
-import { asUser, defineBackendTestApp, seedWorkspace } from '../../src/convex/test'
+import { asUser, defineBackendTestApp, seedWorkspace } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
 
 // The free plan's start from the package's sources, where an app is set up
@@ -38,8 +38,8 @@ const built = vi.hoisted(() => ({ instances: {} as Record<'billing' | 'noFree' |
 // sources' here, so every line this suite runs counts against src/. Beside
 // the scaffold's own billing, its setupBilling builds one whose catalog has
 // no free plan, one with no access token, and one passed no workpool.
-vi.mock('nuxt-backend/billing', async () => {
-  const source = await import('../../src/convex/integrations/billing')
+vi.mock('#dist/billing', async () => {
+  const source = await import('nuxt-backend/billing')
   const setupBilling: typeof source.setupBilling = (components, config) => {
     const { free: _free, ...noFree } = config.catalog!.sandbox!
     // The generic components resolve any name, the workpool's included: an app without it passes only these.

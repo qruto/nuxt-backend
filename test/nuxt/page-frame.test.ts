@@ -27,7 +27,7 @@ vi.mock('../../src/runtime/vue/composables/use-flags', async importOriginal => (
   ...await importOriginal<Record<string, unknown>>(),
   useMaintenanceNotice: () => computed(() => maintenance.value),
 }))
-vi.mock('../../src/runtime/vue/utils/auth-session', () => ({ useAuthSession: () => ({
+vi.mock('#hub/auth-session', () => ({ useAuthSession: () => ({
   isAuthenticated: computed(() => false),
   isLoading: computed(() => true),
   isImpersonating: computed(() => impersonating.value),

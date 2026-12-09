@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h, nextTick, reactive, ref, toValue, type MaybeRefOrGetter } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
-import type { AuditEntry, AuditPage } from '../../src/convex/integrations/audit'
+import type { AuditEntry, AuditPage } from 'nuxt-backend/audit'
 
 // useAuditLog and <AuditLog> over a stand-in for the three reads of
 // `backend/audit.ts`: pages by cursor, each scope its own query, a scope

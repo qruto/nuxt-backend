@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { LABELS } from '../../src/convex/labels'
+import { LABELS } from '#hub/labels'
 import { BACKEND_PAGE_DEFS } from '../../src/pages/registry'
 import { BACKEND_FILE_TEMPLATES } from '../../src/templates'
 import { AGENT_PROMPT } from '../../website/shared/agent-prompt'

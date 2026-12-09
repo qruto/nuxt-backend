@@ -47,7 +47,7 @@ import { applyProviderChanges, planSettingChanges, providerClient, readProviderE
 import { webhooksResetWebhookEndpointSecret } from '@polar-sh/sdk/funcs/webhooksResetWebhookEndpointSecret.js'
 import { createPolarFake, type PolarFake } from '../fixtures/polar-fake/server'
 import { newWebhookSecret, stableId } from '../fixtures/polar-fake/state'
-import type { BillingCatalog } from '../../src/convex/catalog'
+import type { BillingCatalog } from '#hub/catalog'
 import { parseBillingEvent } from '../../src/convex/integrations/billing/provider-events'
 import { verifyWebhookSignature } from '../../src/convex/webhook-signatures'
 

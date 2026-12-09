@@ -24,8 +24,8 @@ const deployment = vi.hoisted(() => ({
   env: new Map<string, string>(),
   functions: [] as string[],
 }))
-vi.mock('../../src/convex-cli', async importOriginal => ({
-  ...await importOriginal<typeof import('../../src/convex-cli')>(),
+vi.mock('#hub/convex-cli', async importOriginal => ({
+  ...await importOriginal<typeof import('#hub/convex-cli')>(),
   runConvex: vi.fn(async (_rootDir: string, args: string[]) => {
     if (!deployment.reachable) throw new Error(`convex ${args[0]} exited with code 1: no deployment`)
     const words = args.filter(arg => arg !== '--prod')

@@ -2,8 +2,8 @@ import { Polar } from '@convex-dev/polar'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { customersGet } from '@polar-sh/sdk/funcs/customersGet.js'
 import { eventsIngest } from '@polar-sh/sdk/funcs/eventsIngest.js'
-import { setupBilling, type SetupBillingConfig } from '../../src/convex/integrations/billing'
-import { getBackendError } from '../../src/convex/errors'
+import { setupBilling, type SetupBillingConfig } from 'nuxt-backend/billing'
+import { getBackendError } from '#hub/errors'
 
 // The server gates and the credit calls at their edges, against a mocked
 // provider and component (as billing-integration.test.ts runs them): an app

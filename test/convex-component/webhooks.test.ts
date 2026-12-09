@@ -4,10 +4,10 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { convexTest } from 'convex-test'
 import type { FunctionArgs } from 'convex/server'
 import { Webhook } from 'standardwebhooks'
-import component from '../../src/convex/test'
-import schema from '../../src/convex/components/backend/schema'
+import component from 'nuxt-backend/test'
+import schema from '#hub/component-schema'
 import { record as recordFunction } from '../../src/convex/components/backend/webhooks'
-import { api, internal } from '../../src/convex/components/backend/_generated/api'
+import { api, internal } from '#hub/component-api'
 
 let t: ReturnType<typeof convexTest>
 

@@ -13,7 +13,7 @@ const deployment = vi.hoisted(() => ({
   admitted: 'null',
   calls: [] as string[][],
 }))
-vi.mock('../../src/convex-cli', () => ({
+vi.mock('#hub/convex-cli', () => ({
   runConvex: vi.fn(async (_rootDir: string, args: string[]) => {
     deployment.calls.push(args)
     if (!deployment.reachable) throw new Error('convex run exited with code 1: no deployment')

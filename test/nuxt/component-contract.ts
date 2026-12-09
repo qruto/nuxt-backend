@@ -1,4 +1,4 @@
-import type { LabelGroup } from '../../src/convex/labels'
+import type { LabelGroup } from '#hub/labels'
 
 // The component contract: one row per component the module registers from
 // its own runtime, saying what a person and an app can rely on. The checks

@@ -67,7 +67,7 @@ vi.mock('nuxt-convex-module/better-auth/client', () => ({
   }),
 }))
 
-const { useAuthSession: useAuth } = await import('../../src/runtime/vue/utils/auth-session')
+const { useAuthSession: useAuth } = await import('#hub/auth-session')
 const { useEmailChange } = await import('../../src/runtime/vue/composables/use-email-change')
 const { usePasskeys } = await import('../../src/runtime/vue/composables/use-passkeys')
 const { useTwoFactor } = await import('../../src/runtime/vue/composables/use-two-factor')

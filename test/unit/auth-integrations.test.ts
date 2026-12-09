@@ -4,7 +4,7 @@ import { buildAuthOptions } from '../../src/convex/client/better-auth-options'
 import { replaceEarlierCodes } from '../../src/convex/client/codes'
 import { disabledRoutes } from '../../src/convex/client/guards'
 import type { EmailMessage } from '../../src/convex/email-templates'
-import { setupEmail } from '../../src/convex/integrations/email'
+import { setupEmail } from 'nuxt-backend/email'
 
 const fakeDb = {} as never
 

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { auditDatabaseHooks, noteRouteBefore, recordRouteEvent } from '../../src/convex/client/audit'
-import { REAUTHENTICATE_HEADER } from '../../src/convex/constants'
+import { REAUTHENTICATE_HEADER } from '#hub/constants'
 import { authFlow, ORIGIN } from '../helpers/auth-flow'
 
 // The auth layer's write points on the shared event path, against real

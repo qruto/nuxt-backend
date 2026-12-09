@@ -3,14 +3,14 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi 
 import { convexTest } from 'convex-test'
 import { componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import component, { asUser, defineBackendTestApp, seedWorkspace } from '../../src/convex/test'
-import { api } from '../../src/convex/components/backend/_generated/api'
-import schema from '../../src/convex/components/backend/schema'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
+import component, { asUser, defineBackendTestApp, seedWorkspace } from 'nuxt-backend/test'
+import { api } from '#hub/component-api'
+import schema from '#hub/component-schema'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { CHANNEL_GATES, CHANNELS } from '../../src/convex/components/backend/notifications'
-import { getBackendError } from '../../src/convex/errors'
-import { setupAudit } from '../../src/convex/integrations/audit'
-import { type NotificationEntry, type NotificationsPage, setupNotifications, type UnreadCount } from '../../src/convex/integrations/notifications'
+import { getBackendError } from '#hub/errors'
+import { setupAudit } from 'nuxt-backend/audit'
+import { type NotificationEntry, type NotificationsPage, setupNotifications, type UnreadCount } from 'nuxt-backend/notifications'
 
 // The in-app inbox end to end: the app's audit instance (as `backend/audit.ts`
 // builds it, with the notifications instance beside it) records into the

@@ -46,7 +46,7 @@ vi.mock('nuxt-convex-module/client', () => ({
   useConvex: () => ({ action: vi.fn() }),
 }))
 vi.mock('../../src/runtime/vue/utils/namespace', () => ({ useApiNamespace: (name: string) => namespaces.get(name) }))
-vi.mock('../../src/runtime/vue/utils/auth-session', () => ({
+vi.mock('#hub/auth-session', () => ({
   useAuthSession: () => {
     // What the base module's session composable throws before its client exists.
     if (!ready.auth) throw new Error('No Convex client: no deployment URL yet.')

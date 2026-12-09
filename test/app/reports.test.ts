@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h, ref } from 'vue'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
-import { backendError } from '../../src/convex/errors'
-import { createBackendMock, resetBackendMock } from '../../src/runtime/test-utils'
+import { backendError } from '#hub/errors'
+import { createBackendMock, resetBackendMock } from 'nuxt-backend/test-utils'
 import { registerComponents } from '../helpers/register-components'
 
 // The app's proof route is the server's; here the deployment checks nobody.

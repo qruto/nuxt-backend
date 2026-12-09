@@ -3,9 +3,9 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { convexTest } from 'convex-test'
 import resendComponent from '@convex-dev/resend/test'
-import component from '../../src/convex/test'
-import schema from '../../src/convex/components/backend/schema'
-import { api, internal } from '../../src/convex/components/backend/_generated/api'
+import component from 'nuxt-backend/test'
+import schema from '#hub/component-schema'
+import { api, internal } from '#hub/component-api'
 import { DAY_MS } from '../../src/convex/components/backend/costs'
 import { costRecorder } from '../../src/convex/integrations/ai/costs'
 

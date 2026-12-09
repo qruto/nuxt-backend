@@ -15,9 +15,9 @@ import { productsUpdateBenefits } from '@polar-sh/sdk/funcs/productsUpdateBenefi
 import { webhooksCreateWebhookEndpoint } from '@polar-sh/sdk/funcs/webhooksCreateWebhookEndpoint.js'
 import { webhooksListWebhookEndpoints } from '@polar-sh/sdk/funcs/webhooksListWebhookEndpoints.js'
 import { collectBillingFindings, readBillingOrganizationState, syncBillingCatalog, type BillingOrganizationState } from '../../src/cli/billing'
-import { BILLING_WEBHOOK_PROVISION_EVENTS } from '../../src/convex/catalog'
+import { BILLING_WEBHOOK_PROVISION_EVENTS } from '#hub/catalog'
 import { REFRESH_EVENTS } from '../../src/convex/integrations/billing/events'
-import type { BillingCatalog } from '../../src/convex/catalog'
+import type { BillingCatalog } from '#hub/catalog'
 
 vi.mock('@polar-sh/sdk/funcs/membersListMembers.js', () => ({ membersListMembers: vi.fn() }))
 vi.mock('@polar-sh/sdk/funcs/metersCreate.js', () => ({ metersCreate: vi.fn() }))

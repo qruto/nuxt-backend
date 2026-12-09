@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createFunctions } from '../../src/convex/integrations/functions'
-import { backendError, getBackendError } from '../../src/convex/errors'
+import { createFunctions } from 'nuxt-backend/functions'
+import { backendError, getBackendError } from '#hub/errors'
 
 const component = { backend: { adapter: { findOne: {} as never, updateOne: {} as never } } }
 const components = component

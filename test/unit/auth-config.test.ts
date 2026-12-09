@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { defineBackendAuthConfig } from '../../src/convex/auth.config'
+import { defineBackendAuthConfig } from 'nuxt-backend/auth.config'
 
 const originalConvexSiteUrl = process.env.CONVEX_SITE_URL
 

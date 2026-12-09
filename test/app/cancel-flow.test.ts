@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { enableAutoUnmount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
-import { backendError } from '../../src/convex/errors'
+import { backendError } from '#hub/errors'
 import type { SaveOffer } from '../../src/convex/integrations/billing/types/lifecycle'
-import { createBackendMock, resetBackendMock, type BackendMock } from '../../src/runtime/test-utils'
+import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
 import { registerComponents } from '../helpers/register-components'
 
 await registerComponents('CancelFlow')

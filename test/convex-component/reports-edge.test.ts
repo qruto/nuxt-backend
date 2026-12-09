@@ -2,12 +2,12 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, defineTable, makeFunctionReference, mutationGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import { asUser, defineBackendTestApp } from '../../src/convex/test'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import { getBackendError } from '../../src/convex/errors'
+import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { getBackendError } from '#hub/errors'
 import { EVENT_VALUE_MAX } from '../../src/convex/events'
-import { type AppealView, type ReportsConsole, type ReportsOptions, setupAdmin } from '../../src/convex/integrations/admin'
-import { setupAudit } from '../../src/convex/integrations/audit'
+import { type AppealView, type ReportsConsole, type ReportsOptions, setupAdmin } from 'nuxt-backend/admin'
+import { setupAudit } from 'nuxt-backend/audit'
 
 // The content duties past the paths reports.test.ts walks: the checks the
 // form and the tab make on what a person typed, which account may report,

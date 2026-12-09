@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 import { Webhook } from 'standardwebhooks'
-import { setupEmail, type Email, type EmailComponents, type EmailWebhookEvent } from '../../src/convex/integrations/email'
+import { setupEmail, type Email, type EmailComponents, type EmailWebhookEvent } from 'nuxt-backend/email'
 import { fakeCredential, signingSecret } from '../helpers/secrets'
 import { verifyWebhookSignature } from '../../src/convex/webhook-signatures'
 import {

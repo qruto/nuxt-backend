@@ -2,10 +2,10 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { actionGeneric, componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import { asUser, defineBackendTestApp } from '../../src/convex/test'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import { getBackendError } from '../../src/convex/errors'
-import { setupEmail } from '../../src/convex/integrations/email'
+import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { getBackendError } from '#hub/errors'
+import { setupEmail } from 'nuxt-backend/email'
 import type { EmailSyncReport } from '../../src/convex/integrations/email-sync'
 
 // The ready-made lifecycle flows and the provider's automations, as the app

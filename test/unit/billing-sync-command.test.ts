@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { billingSync, runBillingSync, type BillingSyncDeps } from '../../src/cli/billing'
 import type { SyncDeployment } from '../../src/cli/billing/deployment'
 import type { BackendEnvironment } from '../../src/convex/environment'
-import type { BillingSyncOptions, BillingSyncResult } from '../../src/cli/billing/sync'
+import type { BillingSyncOptions, BillingSyncResult } from '#hub/billing-sync'
 import { COMMAND_CONTRACTS } from '../../src/cli/contract'
 import { signingSecret } from '../helpers/secrets'
 

@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
-import { backendError } from '../../src/convex/errors'
-import type { AccessConsole } from '../../src/convex/integrations/launch'
-import { createBackendMock, resetBackendMock, type BackendMock } from '../../src/runtime/test-utils'
+import { backendError } from '#hub/errors'
+import type { AccessConsole } from 'nuxt-backend/access'
+import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
 import { registerComponents } from '../helpers/register-components'
 
 await registerComponents('AdminAccess')

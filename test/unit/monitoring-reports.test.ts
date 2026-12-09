@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { backendError } from '../../src/convex/errors'
-import { createFunctions } from '../../src/convex/integrations/functions'
+import { backendError } from '#hub/errors'
+import { createFunctions } from 'nuxt-backend/functions'
 import { stringifyQuery } from 'vue-router'
 import { DATA_COLLECTION, SCRUBBING, scrubbingIntegration } from '../../src/runtime/monitoring/sdk/preset'
-import { checkIn, checkingIn, reportError, reportingErrors } from '../../src/convex/integrations/monitoring'
+import { checkIn, checkingIn, reportError, reportingErrors } from 'nuxt-backend/monitoring'
 import { alertEvent, backendCallOf, checkInEnvelope, envelopeUrl, errorEvent, eventEnvelope, isReportable, monitoringTags, monitorSlug, parseMonitoringDsn, postEnvelope, REPORT_TIMEOUT_MS, reportingDeployment, scrubEvent, scrubText, stackFrames } from '../../src/convex/monitoring'
 
 // Error reports and cron check-ins as the backend posts them: straight to

@@ -2,11 +2,11 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, defineTable, makeFunctionReference, mutationGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import { asUser, defineBackendTestApp } from '../../src/convex/test'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import { getBackendError } from '../../src/convex/errors'
-import { type AppealView, type ReportsConsole, setupAdmin } from '../../src/convex/integrations/admin'
-import { setupStorage } from '../../src/convex/integrations/storage'
+import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { getBackendError } from '#hub/errors'
+import { type AppealView, type ReportsConsole, setupAdmin } from 'nuxt-backend/admin'
+import { setupStorage } from 'nuxt-backend/storage'
 import { REPORTS_CONSOLE_ROWS } from '../../src/convex/components/backend/reports'
 
 // Content duties the way backend/admin.ts turns them on: a signed-in

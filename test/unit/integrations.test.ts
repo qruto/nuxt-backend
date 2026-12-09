@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_LIMITS, setupRateLimiter } from '../../src/convex/integrations/rate-limit'
-import { setupWorkflows } from '../../src/convex/integrations/workflows'
-import { setupBilling } from '../../src/convex/integrations/billing'
-import { setupEmail } from '../../src/convex/integrations/email'
-import { search } from '../../src/convex/integrations/search'
+import { DEFAULT_LIMITS, setupRateLimiter } from 'nuxt-backend/rate-limit'
+import { setupWorkflows } from 'nuxt-backend/workflows'
+import { setupBilling } from 'nuxt-backend/billing'
+import { setupEmail } from 'nuxt-backend/email'
+import { search } from 'nuxt-backend/search'
 
 // Every setup* accepts the whole generated `components` object and picks its
 // keys structurally — this fixture stands in for it.

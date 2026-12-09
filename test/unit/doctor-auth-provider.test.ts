@@ -7,7 +7,7 @@ import { runDoctorChecks } from '../../src/doctor'
 // `auth-provider`: doctor says once that a Convex Auth app is sign-in only,
 // and that the checks of Better Auth's env and pages do not apply to it.
 
-vi.mock('../../src/convex-cli', () => ({
+vi.mock('#hub/convex-cli', () => ({
   runConvex: vi.fn(async (_rootDir: string, args: string[]) => {
     if (args[0] === 'env') return { stdout: '', stderr: '' }
     if (args[0] === 'function-spec') return { stdout: JSON.stringify({ functions: [] }), stderr: '' }

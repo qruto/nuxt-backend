@@ -17,7 +17,7 @@ import {
 } from '../../src/convex/notifications'
 import { TRANSLATED_LOCALES } from '../../src/convex/label-format'
 import { LABEL_TRANSLATIONS } from '../../src/convex/label-translations'
-import { LABELS } from '../../src/convex/labels'
+import { LABELS } from '#hub/labels'
 
 // The notification policy against the event catalog: every kind that may
 // notify in the app has a row, a billing, gift, referral or bounce kind never

@@ -5,12 +5,12 @@ import { customersCreate } from '@polar-sh/sdk/funcs/customersCreate.js'
 import { componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric, queryGeneric, type FunctionReference } from 'convex/server'
 import { v } from 'convex/values'
 import type { TestConvex } from 'convex-test'
-import { syncBillingCatalog } from '../../src/cli/billing/sync'
+import { syncBillingCatalog } from '#hub/billing-sync'
 import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-fake/server'
-import type { BillingCatalog } from '../../src/convex/catalog'
-import { getBackendError } from '../../src/convex/errors'
+import type { BillingCatalog } from '#hub/catalog'
+import { getBackendError } from '#hub/errors'
 import type { Billing } from '../../src/convex/integrations/billing/types/surface'
-import { asUser, defineBackendTestApp } from '../../src/convex/test'
+import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
 
 // Billing per account (`billTo: 'user'`) from the package's sources, on the
@@ -39,8 +39,8 @@ const built = vi.hoisted(() => ({ billing: null as unknown }))
 // The scaffold's `nuxt-backend/billing` (the built package) is the
 // sources' here, so every line this suite runs counts against src/, and
 // its billing is per account.
-vi.mock('nuxt-backend/billing', async () => {
-  const source = await import('../../src/convex/integrations/billing')
+vi.mock('#dist/billing', async () => {
+  const source = await import('nuxt-backend/billing')
   const setupBilling: typeof source.setupBilling = (components, config) => {
     const billing = source.setupBilling(components, { ...config, billTo: 'user' })
     built.billing = billing

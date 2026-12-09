@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { defineNuxtModule, loadNuxt } from '@nuxt/kit'
 import type { Nuxt } from '@nuxt/schema'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { LOCAL_LOG_ROUTE } from '../../src/convex/constants'
+import { LOCAL_LOG_ROUTE } from '#hub/constants'
 
 // What the module does on a real `nuxt dev` boot, and on a Vercel build that
 // reports errors: the paths registration.test.ts leaves out, since its dev

@@ -6,7 +6,7 @@ import { customersGetStateExternal } from '@polar-sh/sdk/funcs/customersGetState
 import { syncBillingCatalog } from '../../src/cli/billing'
 import { createPolarFake, type PolarFake } from '../fixtures/polar-fake/server'
 import { newWebhookSecret, stableId } from '../fixtures/polar-fake/state'
-import { type BillingCatalog, grantedQuotas, isSeatLikeQuota, planQuotasKey, SEAT_WORDS } from '../../src/convex/catalog'
+import { type BillingCatalog, grantedQuotas, isSeatLikeQuota, planQuotasKey, SEAT_WORDS } from '#hub/catalog'
 
 // Plan quotas in `billing sync`, on the fake provider through the
 // provider SDK: refused before anything is written when they count people

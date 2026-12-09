@@ -54,7 +54,7 @@ vi.mock('nuxt-convex-module/client', () => ({
 vi.mock('../../src/runtime/vue/utils/namespace', () => ({
   useApiNamespace: (name: string) => namespaces.get(name),
 }))
-vi.mock('../../src/runtime/vue/utils/auth-session', () => ({ useAuthSession: () => auth }))
+vi.mock('#hub/auth-session', () => ({ useAuthSession: () => auth }))
 vi.mock('../../src/runtime/vue/composables/use-billing', () => ({ useBilling: () => billing }))
 vi.mock('../../src/runtime/vue/composables/use-features', () => ({ useFeatures: () => features }))
 vi.mock('../../src/runtime/vue/composables/use-workspace', () => ({ useWorkspace: () => organization }))

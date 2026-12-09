@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, test } from 'vitest'
 import { componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric } from 'convex/server'
 import { v } from 'convex/values'
 import presenceTest from '@convex-dev/presence/test'
-import { asUser, defineBackendTestApp } from '../../src/convex/test'
-import { setupPresence } from '../../src/convex/integrations/presence'
+import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import { setupPresence } from 'nuxt-backend/presence'
 
 // Who is here, behind the backend's sign-in: a heartbeat counts the signed-in
 // account, the room may refuse it, and the room lists its people by name.

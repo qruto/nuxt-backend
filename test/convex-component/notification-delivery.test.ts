@@ -2,11 +2,11 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import { asUser, defineBackendTestApp } from '../../src/convex/test'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import { setupAudit } from '../../src/convex/integrations/audit'
-import { type NotificationEmailData, setupEmail } from '../../src/convex/integrations/email'
-import { type NotificationKindChoice, setupNotifications } from '../../src/convex/integrations/notifications'
+import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { setupAudit } from 'nuxt-backend/audit'
+import { type NotificationEmailData, setupEmail } from 'nuxt-backend/email'
+import { type NotificationKindChoice, setupNotifications } from 'nuxt-backend/notifications'
 import { base64urlEncode, generatePushKeys } from '../../src/convex/web-push'
 
 // Email and push notifications end to end: the event is recorded, the

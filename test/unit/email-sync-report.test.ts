@@ -28,8 +28,8 @@ const deployment = vi.hoisted(() => ({
   env: new Map<string, string>(),
   calls: [] as Array<{ args: string[], input?: string }>,
 }))
-vi.mock('../../src/convex-cli', async importOriginal => ({
-  ...await importOriginal<typeof import('../../src/convex-cli')>(),
+vi.mock('#hub/convex-cli', async importOriginal => ({
+  ...await importOriginal<typeof import('#hub/convex-cli')>(),
   runConvex: vi.fn(async (_rootDir: string, args: string[], options: { input?: string } = {}) => {
     deployment.calls.push({ args, ...(options.input === undefined ? {} : { input: options.input }) })
     if (args[0] === 'env' && args[1] === 'set') {

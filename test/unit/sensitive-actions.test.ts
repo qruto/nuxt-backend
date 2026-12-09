@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { RECENT_SIGN_IN_SECONDS, REAUTHENTICATE_HEADER } from '../../src/convex/constants'
+import { RECENT_SIGN_IN_SECONDS, REAUTHENTICATE_HEADER } from '#hub/constants'
 import { sessionClaims } from '../../src/convex/client/better-auth-options'
 import { assertReauthentication, disabledRoutes, reauthenticatedWorkspace, revokeSuperseded } from '../../src/convex/client/guards'
-import { getBackendError } from '../../src/convex/errors'
-import { DEFAULT_LIMITS } from '../../src/convex/integrations/rate-limit'
+import { getBackendError } from '#hub/errors'
+import { DEFAULT_LIMITS } from 'nuxt-backend/rate-limit'
 import { SENSITIVE_ACTIONS, type SensitiveAction } from '../../src/convex/sensitive-actions'
 import { authFlow, memoryLimiter, ORIGIN } from '../helpers/auth-flow'
 

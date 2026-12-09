@@ -4,13 +4,13 @@ import { PolarCore } from '@polar-sh/sdk/core.js'
 import { subscriptionsUpdate } from '@polar-sh/sdk/funcs/subscriptionsUpdate.js'
 import { componentsGeneric, defineSchema, makeFunctionReference, type FunctionReference } from 'convex/server'
 import type { TestConvex } from 'convex-test'
-import { syncBillingCatalog } from '../../src/cli/billing/sync'
+import { syncBillingCatalog } from '#hub/billing-sync'
 import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-fake/server'
-import type { BillingCatalog } from '../../src/convex/catalog'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import { getBackendError } from '../../src/convex/errors'
+import type { BillingCatalog } from '#hub/catalog'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { getBackendError } from '#hub/errors'
 import { addMonths } from '../../src/convex/integrations/billing/passes'
-import { asUser, defineBackendTestApp, seedWorkspace } from '../../src/convex/test'
+import { asUser, defineBackendTestApp, seedWorkspace } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
 
 // Plan passes from the package's sources, on the fake provider: the claims a
@@ -54,8 +54,8 @@ const built = vi.hoisted(() => ({
 // catalog with the plan's pass as a reverse trial and one with no free plan
 // (what `trial:` and `noFree:` below run on), and an email that records
 // what it is asked to send.
-vi.mock('nuxt-backend/billing', async () => {
-  const source = await import('../../src/convex/integrations/billing')
+vi.mock('#dist/billing', async () => {
+  const source = await import('nuxt-backend/billing')
   // Only `sendTemplate` is what billing calls; the rest of an email instance it never reads.
   const email = {
     sendTemplate: async (_ctx: unknown, name: string, data: Record<string, unknown>, options?: { senderId?: string, idempotencyKey?: string }) => {

@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 // another organization (#173).
 
 const deployment = vi.hoisted(() => ({ customers: '[]' as string, calls: [] as string[][] }))
-vi.mock('../../src/convex-cli', () => ({
+vi.mock('#hub/convex-cli', () => ({
   runConvex: vi.fn(async (_rootDir: string, args: string[]) => {
     deployment.calls.push(args)
     if (args[0] === 'env') return { stdout: 'AUTH_SECRET\nSITE_URL\nBILLING_ACCESS_TOKEN\n', stderr: '' }

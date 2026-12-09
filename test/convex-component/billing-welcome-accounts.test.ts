@@ -2,9 +2,9 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
 import { defineSchema, type FunctionReference, makeFunctionReference } from 'convex/server'
 import type { TestConvex } from 'convex-test'
-import { syncBillingCatalog } from '../../src/cli/billing/sync'
-import type { BillingCatalog } from '../../src/convex/catalog'
-import { asUser, defineBackendTestApp } from '../../src/convex/test'
+import { syncBillingCatalog } from '#hub/billing-sync'
+import type { BillingCatalog } from '#hub/catalog'
+import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import { applyPendingEvents } from '../fixtures/polar-fake/ledger'
 import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-fake/server'
 import { signingSecret } from '../helpers/secrets'
@@ -30,8 +30,8 @@ const CATALOG: BillingCatalog = {
 }
 
 // The scaffold's `nuxt-backend/billing` is the sources', billing per account.
-vi.mock('nuxt-backend/billing', async () => {
-  const source = await import('../../src/convex/integrations/billing')
+vi.mock('#dist/billing', async () => {
+  const source = await import('nuxt-backend/billing')
   const setupBilling: typeof source.setupBilling = (components, config) => source.setupBilling(components, { ...config, billTo: 'user' })
   return { ...source, setupBilling }
 })

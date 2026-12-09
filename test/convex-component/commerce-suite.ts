@@ -2,11 +2,11 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, makeFunctionReference, type FunctionReference } from 'convex/server'
 import type { TestConvex } from 'convex-test'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import type { BillingCatalog } from '../../src/convex/catalog'
-import { getBackendError } from '../../src/convex/errors'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import type { BillingCatalog } from '#hub/catalog'
+import { getBackendError } from '#hub/errors'
 import type { Billing } from '../../src/convex/integrations/billing/types/surface'
-import { asUser, defineBackendTestApp } from '../../src/convex/test'
+import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 
 // The flows every adapter provider must carry the same way, run against a
 // fake of one provider's API and its signed webhooks: the free plan, a

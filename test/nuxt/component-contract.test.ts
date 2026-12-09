@@ -3,9 +3,9 @@ import { computed, h, nextTick, reactive, ref, watch, type Component } from 'vue
 import { config as testUtils, flushPromises, mount, RouterLinkStub, type VueWrapper } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import type { StorageId, UploadQueueItem, UseUploadQueueOptions } from 'nuxt-convex-module/client'
-import type { PricedPack, PricedPlan, PricedPromotion } from '../../src/convex/integrations/billing/types/records'
+import type { PricedPack, PricedPlan, PricedPromotion } from '#hub/billing-records'
 import { COMPONENT_CONTRACT, type ContractState, type ContractedComponent } from './component-contract'
-import { backendError } from '../../src/convex/errors'
+import { backendError } from '#hub/errors'
 
 // The component contract (component-contract.ts), held against every
 // component of the package's own: each is rendered in every state its row
@@ -747,7 +747,7 @@ vi.mock('../../src/runtime/vue/composables/use-credits', () => ({ useCredits: ()
 vi.mock('../../src/runtime/vue/composables/use-pricing', () => ({ usePricing: () => pricing }))
 // The pricing table's sign-in link and campaign read the address.
 mockNuxtImport('useRoute', () => () => ({ fullPath: '/pricing', path: '/pricing', query: world.routeQuery.value }))
-vi.mock('../../src/runtime/vue/utils/auth-session', () => ({ useAuthSession: () => auth }))
+vi.mock('#hub/auth-session', () => ({ useAuthSession: () => auth }))
 // The auth client a passkey form loads before the tap: nothing to load here.
 vi.mock('../../src/runtime/vue/utils/passkey-prompt', () => ({ preparePasskeyPrompt: () => {} }))
 vi.mock('../../src/runtime/vue/composables/use-workspace', () => ({ useWorkspace: () => organization }))

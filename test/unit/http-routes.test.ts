@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { registerBackendRoutes } from '../../src/convex/integrations/http'
+import { registerBackendRoutes } from 'nuxt-backend/http'
 
 function makeHttp() {
   return { route: vi.fn() } as never

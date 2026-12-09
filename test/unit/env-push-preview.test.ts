@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runCommand } from 'citty'
 import { main } from '../../src/cli/main'
-import { resolveConvexCli } from '../../src/convex-cli'
+import { resolveConvexCli } from '#hub/convex-cli'
 import { fakeCredential } from '../helpers/secrets'
 
 // `env push --preview` and `env push --defaults`, run as a coding agent or a

@@ -20,8 +20,8 @@ import { ordersList } from '@polar-sh/sdk/funcs/ordersList.js'
 import { refundsCreate } from '@polar-sh/sdk/funcs/refundsCreate.js'
 import { subscriptionsCreate } from '@polar-sh/sdk/funcs/subscriptionsCreate.js'
 import { subscriptionsUpdate } from '@polar-sh/sdk/funcs/subscriptionsUpdate.js'
-import { type Billing, setupBilling, type SetupBillingConfig } from '../../src/convex/integrations/billing'
-import { getBackendError } from '../../src/convex/errors'
+import { type Billing, setupBilling, type SetupBillingConfig } from 'nuxt-backend/billing'
+import { getBackendError } from '#hub/errors'
 import { CANCELLATION_COMMENT_MAX } from '../../src/convex/integrations/billing/subscriptions'
 
 /**

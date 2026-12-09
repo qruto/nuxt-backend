@@ -8,7 +8,7 @@ import { main } from '../../src/cli/main'
 import { PRODUCTION_DEPLOY, type UpgradeReport } from '../../src/cli/upgrade'
 import { migrateData } from '../../src/cli/upgrade/data'
 import { backfillPools, POOL_BACKFILL } from '../../src/cli/upgrade/pools'
-import { ConvexCliError, runConvex } from '../../src/convex-cli'
+import { ConvexCliError, runConvex } from '#hub/convex-cli'
 import { PACKAGE_MIGRATIONS, type PackageMigrationStatus } from '../../src/convex/package-migrations'
 import { checkoutBaseStarter, checkoutDriftedStarter, CUSTOM, customizeStarter, DRIFT, removeFixture } from '../helpers/upgrade-fixture'
 
@@ -22,7 +22,7 @@ import { checkoutBaseStarter, checkoutDriftedStarter, CUSTOM, customizeStarter, 
 // is a stub of `convex run`; the migrations themselves run in
 // test/convex-component/package-migrations.test.ts.
 
-vi.mock('../../src/convex-cli', async importOriginal => ({ ...await importOriginal<typeof import('../../src/convex-cli')>(), runConvex: vi.fn() }))
+vi.mock('#hub/convex-cli', async importOriginal => ({ ...await importOriginal<typeof import('#hub/convex-cli')>(), runConvex: vi.fn() }))
 
 const parent = join(tmpdir(), 'nuxt-backend-cli-upgrade')
 let dir: string

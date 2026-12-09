@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { resolveIntegrations } from '../../src/convex/client/component'
-import { RECENT_SIGN_IN_SECONDS } from '../../src/convex/constants'
+import { RECENT_SIGN_IN_SECONDS } from '#hub/constants'
 import { authFlow } from '../helpers/auth-flow'
 
 // An account's own deletion on real Better Auth routes: immediate, once the

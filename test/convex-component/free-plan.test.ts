@@ -3,15 +3,15 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi 
 import { componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric, queryGeneric, type FunctionReference } from 'convex/server'
 import { v } from 'convex/values'
 import type { TestConvex } from 'convex-test'
-import { syncBillingCatalog } from '../../src/cli/billing/sync'
+import { syncBillingCatalog } from '#hub/billing-sync'
 import { signDelivery } from '../fixtures/polar-fake/deliver'
 import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-fake/server'
-import type { BillingCatalog } from '../../src/convex/catalog'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import { getBackendError } from '../../src/convex/errors'
-import type { Pricing } from '../../src/convex/integrations/billing/types/records'
+import type { BillingCatalog } from '#hub/catalog'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { getBackendError } from '#hub/errors'
+import type { Pricing } from '#hub/billing-records'
 import type { Billing } from '../../src/convex/integrations/billing/types/surface'
-import { asUser, defineBackendTestApp, seedWorkspace } from '../../src/convex/test'
+import { asUser, defineBackendTestApp, seedWorkspace } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
 
 // The free plan as a real subscription, and prices in two currencies, end to
@@ -69,7 +69,7 @@ const testApp = defineBackendTestApp(defineSchema({}), {
   [`${SCAFFOLD}_generated/api.js`]: () => Promise.resolve({}),
   // A workspace the app made itself, queued for the free plan as registerBackendRoutes queues each new one.
   [`${SCAFFOLD}workspaces.ts`]: async () => {
-    // The fixture is typed from the built package, whose `Billing` leaves out the @internal members.
+    // The fixture runs the build; its `billing` is typed as the sources' `Billing`, as every `nuxt-backend/*` import is here.
     const { billing } = await import('../fixtures/registration/backend/billing') as unknown as { billing: Billing }
     return {
       created: mutationGeneric({ args: { entityId: v.string(), kind: v.optional(v.union(v.literal('workspace'), v.literal('user'))) }, handler: async (ctx, { entityId, kind }) => {

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { type BillingComponents, setupBilling, type SetupBillingConfig } from '../../src/convex/integrations/billing'
+import { type BillingComponents, setupBilling, type SetupBillingConfig } from 'nuxt-backend/billing'
 
 // `getBillingConsole` serves every billing entity's save offers, withdrawals
 // and renewal consent proofs, so it sits behind `refundOrder`'s admin gate,

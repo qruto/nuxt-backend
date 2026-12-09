@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { inboundSyncLines, runEmailSyncCommand, runInboundSync } from '../../src/cli/email'
-import { runConvex } from '../../src/convex-cli'
+import { runConvex } from '#hub/convex-cli'
 import type { EmailSyncReport } from '../../src/convex/integrations/email-sync'
 import type { InboundSyncReport } from '../../src/convex/integrations/inbound'
 
@@ -13,7 +13,7 @@ import type { InboundSyncReport } from '../../src/convex/integrations/inbound'
 // one line, and the rest of the sync stands.
 
 const deployment = vi.hoisted(() => ({ functions: {} as Record<string, unknown> }))
-vi.mock('../../src/convex-cli', () => ({
+vi.mock('#hub/convex-cli', () => ({
   runConvex: vi.fn(async (_rootDir: string, args: string[]) => {
     const name = args.find(arg => arg.startsWith('email:'))!
     if (!(name in deployment.functions)) throw new Error(`Could not find function for '${name}'`)
@@ -102,7 +102,7 @@ describe('email sync', () => {
 describe('a deployment without the support inbox', () => {
   it('reads as one, though the error quotes only the list of functions it has', async () => {
     const { runInboundSync } = await import('../../src/cli/email')
-    const { ConvexCliError } = await vi.importActual<typeof import('../../src/convex-cli')>('../../src/convex-cli')
+    const { ConvexCliError } = await vi.importActual<typeof import('#hub/convex-cli')>('#hub/convex-cli')
     // What `convex run` prints for a function it has not: the reason first, then the list, whose tail the message quotes.
     const missing = new ConvexCliError('convex run exited with code 1: • strips:writeCaptions • webhooks:replayWebhookDelivery', { code: 1, signal: null, timedOut: false, stderrTail: '• strips:writeCaptions • webhooks:replayWebhookDelivery', missingFunction: true })
     const throwing = (error: Error) => (async () => {

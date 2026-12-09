@@ -14,7 +14,7 @@ import { usesProvenance } from '../../src/named-models'
 // the deployment; doctor warns while it is missing, and `--prod` fails.
 
 const deployed = vi.hoisted(() => ({ names: 'AUTH_SECRET\nSITE_URL\n' }))
-vi.mock('../../src/convex-cli', () => ({
+vi.mock('#hub/convex-cli', () => ({
   runConvex: vi.fn(async (_rootDir: string, args: string[]) => {
     if (args[0] === 'env' && args[1] === 'default') return { stdout: 'AUTH_SECRET\nSITE_URL\n', stderr: '' }
     if (args[0] === 'env') return { stdout: deployed.names, stderr: '' }

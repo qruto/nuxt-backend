@@ -33,13 +33,13 @@ import { BACKEND_ESLINT_RULES, backendEslint } from 'nuxt-backend/eslint'
 import { backendMockProvides, backendTestAliases, type BackendMock, type BackendMockUser, createBackendMock, resetBackendMock } from 'nuxt-backend/test-utils'
 import type { Linter } from 'eslint'
 import { useCredits } from '../../src/runtime/vue/composables/use-credits'
-// The ComponentApi has no typed subpath of its own (Convex codegen output, see
-// `Untyped`), so it is read from the committed source.
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
+// The ComponentApi's subpath is Convex codegen output (see `Untyped`): read
+// here for its type only, from the committed source like every subpath.
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
 
-// The typed subpaths are the product. Every runtime test imports a source file
-// by path; nothing else imports `nuxt-backend/<subpath>` the way a consumer
-// does and asserts what comes back. These assertions are the compile: vitest
+// The typed subpaths are the product. The runtime tests import the same
+// sources by the same names (test/aliases.ts) to run them; only this file
+// asserts what a consumer's `nuxt-backend/<subpath>` gives back. These assertions are the compile: vitest
 // hands this file to tsc (the `types` project) and maps each type error to the
 // `test` it sits in, so a failure names the subpath. A few load-bearing shapes
 // per entry, not the whole surface — the export names are frozen in

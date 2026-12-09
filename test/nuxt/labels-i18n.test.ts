@@ -6,7 +6,7 @@ import { ConvexError } from 'convex/values'
 import { createI18n } from 'vue-i18n'
 import { useNuxtApp } from '#imports'
 import english from '../../src/runtime/locales/en.json'
-import { backendError } from '../../src/convex/errors'
+import { backendError } from '#hub/errors'
 
 // Labels in an app with @nuxtjs/i18n: a real vue-i18n instance stands where
 // the module puts its global composer (`$i18n`), with `localePath` beside it.

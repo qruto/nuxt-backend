@@ -1,9 +1,9 @@
 /// <reference types="vite/client" />
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, makeFunctionReference } from 'convex/server'
-import { asUser, defineBackendTestApp, seedWorkspace } from '../../src/convex/test'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import { type AdminUserDetail, type AdminUserPage, type AdminWorkspaceDetail, type AdminWorkspacePage, setupAdmin } from '../../src/convex/integrations/admin'
+import { asUser, defineBackendTestApp, seedWorkspace } from 'nuxt-backend/test'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { type AdminUserDetail, type AdminUserPage, type AdminWorkspaceDetail, type AdminWorkspacePage, setupAdmin } from 'nuxt-backend/admin'
 
 // The admin console's reads over the mounted component: every account and
 // every workspace for an administrator whose role is read fresh, and `null`

@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { BACKEND_EVENTS, deriveDeliveries, EVENT_LIST_MAX, eventProblem, eventReaders, eventRole, IN_APP_ONLY_AREAS, isBackendEventType } from '../../src/convex/events'
-import { findLabel, LABELS } from '../../src/convex/labels'
+import { findLabel, LABELS } from '#hub/labels'
 
 // The event catalog (src/convex/events.ts), held to its rules: every kind
 // named `<area>.<what happened>`, with fields a row may keep (no address, no

@@ -4,7 +4,7 @@ import { syncBillingCatalog } from '../../src/cli/billing'
 import { collectBillingFindings, readBillingOrganizationState } from '../../src/cli/billing/doctor'
 import { createPolarFake, type PolarFake } from '../fixtures/polar-fake/server'
 import { stableId } from '../fixtures/polar-fake/state'
-import type { BillingCatalog } from '../../src/convex/catalog'
+import type { BillingCatalog } from '#hub/catalog'
 
 // `billing sync` against what the organization already holds, on the fake
 // provider through the provider SDK: a plan product found by its key gets

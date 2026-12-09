@@ -1,11 +1,11 @@
 /// <reference types="vite/client" />
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, makeFunctionReference, queryGeneric } from 'convex/server'
-import { defineBackendTestApp } from '../../src/convex/test'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import { setupAuth } from '../../src/convex/client'
-import { setupEmail } from '../../src/convex/integrations/email'
-import { getBackendError } from '../../src/convex/errors'
+import { defineBackendTestApp } from 'nuxt-backend/test'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { setupAuth } from 'nuxt-backend/auth'
+import { setupEmail } from 'nuxt-backend/email'
+import { getBackendError } from '#hub/errors'
 
 // The device-session functions, end to end: the app's `listSessions` and
 // `revokeSession` (as `backend/auth.ts` re-exports them) over the mounted

@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { useNuxtApp } from '#imports'
-import { backendError } from '../../src/convex/errors'
-import { createBackendMock, resetBackendMock, type BackendMock } from '../../src/runtime/test-utils'
+import { backendError } from '#hub/errors'
+import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
 
 // The growth funnel's first-touch plugin on the test's own Nuxt app, over
 // the backend mock: on an address with `utm_*` parameters, a signed-in

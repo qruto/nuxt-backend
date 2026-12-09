@@ -2,14 +2,14 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import { asUser, defineBackendTestApp } from '../../src/convex/test'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import { getBackendError } from '../../src/convex/errors'
-import { setupAudit } from '../../src/convex/integrations/audit'
-import { setupEmail } from '../../src/convex/integrations/email'
+import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { getBackendError } from '#hub/errors'
+import { setupAudit } from 'nuxt-backend/audit'
+import { setupEmail } from 'nuxt-backend/email'
 import { followSuppressionEvent, type Suppression, type SuppressionsPage } from '../../src/convex/integrations/email-suppressions'
 import { setupWebhooks } from '../../src/convex/integrations/webhooks'
-import { RECENT_SIGN_IN_SECONDS } from '../../src/convex/constants'
+import { RECENT_SIGN_IN_SECONDS } from '#hub/constants'
 import { NEW_DEVICE_EMAIL_INTERVAL_MS } from '../../src/convex/components/backend/devices'
 
 // The component's two copies OPS1 adds, through the functions the app
@@ -45,7 +45,7 @@ const testApp = defineBackendTestApp(defineSchema({}), {
   './email.js': () => Promise.resolve({ ...email.api }),
   './audit.js': () => Promise.resolve(audit.api),
   './auth.js': async () => {
-    const { setupAuth } = await import('../../src/convex/client/index')
+    const { setupAuth } = await import('nuxt-backend/auth')
     const { listSignInAlerts } = setupAuth(components as never, queryGeneric as never, { email } as never)
     return { listSignInAlerts }
   },

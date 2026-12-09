@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { LABELS } from '../../src/convex/labels'
+import { LABELS } from '#hub/labels'
 import { labelGroupFiles, labelGroupsIn, registerLabelGroups } from '../../src/nuxt/labels'
 import { englishLabels, registerLabels } from '../../src/runtime/vue/utils/label-registry'
 

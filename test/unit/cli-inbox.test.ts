@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runCommand } from 'citty'
 import { main } from '../../src/cli/main'
-import { runConvex } from '../../src/convex-cli'
+import { runConvex } from '#hub/convex-cli'
 
 // `nuxt-backend inbox`: a coding agent's way to read a sign-in code on a dev
 // deployment. It reads the dev inbox (the provider's log of sent email, read by
@@ -13,7 +13,7 @@ import { runConvex } from '../../src/convex-cli'
 // is not a test one, before the CLI is ever started.
 
 const inbox = vi.hoisted(() => ({ messages: [] as unknown[] }))
-vi.mock('../../src/convex-cli', () => ({
+vi.mock('#hub/convex-cli', () => ({
   runConvex: vi.fn(async () => ({ stdout: JSON.stringify(inbox.messages), stderr: '' })),
 }))
 

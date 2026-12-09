@@ -2,13 +2,13 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import { asUser, defineBackendTestApp } from '../../src/convex/test'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import { getBackendError } from '../../src/convex/errors'
-import { setupAudit } from '../../src/convex/integrations/audit'
+import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { getBackendError } from '#hub/errors'
+import { setupAudit } from 'nuxt-backend/audit'
 import type { AnnouncementsConsole, LiveAnnouncement } from '../../src/convex/integrations/announcements'
-import { setupEmail } from '../../src/convex/integrations/email'
-import { RECENT_SIGN_IN_SECONDS } from '../../src/convex/constants'
+import { setupEmail } from 'nuxt-backend/email'
+import { RECENT_SIGN_IN_SECONDS } from '#hub/constants'
 
 // Announcements end to end: an administrator publishes a notice from the
 // admin console's Announcements tab, every signed-in person sees it live

@@ -12,7 +12,7 @@ import { aiFeatures, mountsComponent } from '../../src/named-models'
 // sandbox demo that publishes the dev inbox needs its opt-in.
 
 const deployed = vi.hoisted(() => ({ names: 'AUTH_SECRET\nSITE_URL\n' }))
-vi.mock('../../src/convex-cli', () => ({
+vi.mock('#hub/convex-cli', () => ({
   runConvex: vi.fn(async (_rootDir: string, args: string[]) => {
     if (args[0] === 'env' && args[1] === 'default') return { stdout: 'AUTH_SECRET\nSITE_URL\n', stderr: '' }
     if (args[0] === 'env') return { stdout: deployed.names, stderr: '' }
