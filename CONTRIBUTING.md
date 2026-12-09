@@ -361,18 +361,26 @@ reference (`pnpm docs:reference:check`) must produce no diff — and the package
 [arethetypeswrong](https://arethetypeswrong.github.io), the content rules and the
 phantom-dependency walk in `scripts/check-tarball.mjs`), and the size budgets below.
 
+`pnpm gate` runs the local set in one go, in the order a pull request needs it: `pnpm generate`,
+lint, the test suite, both type checks, the two drift checks and both fallow runs. It stops at the
+first failure and prints each step's time at the end.
+
 `pnpm lint` runs one worker and keeps a cache in `node_modules/.cache/eslint/`. ESLint builds a type-aware TypeScript program of the whole repository per worker, so a run with one worker per core took 16 to 20 GB, and two at once filled a laptop's swap. The cache is keyed on each file's own content: when only a file it imports changed, a type-aware result can be stale. CI runs `pnpm lint:ci`, uncached, with a worker per core.
 
 ## Budgets
 
-[`budgets.json`](./budgets.json) holds three size budgets, each with what it measured when it
-was last set and a ceiling 5% above it (rounded up to three significant figures):
+[`budgets.json`](./budgets.json) holds six budgets, each with what it measured when it was last
+set and a ceiling 5% above it (bytes and words rounded up to three significant figures, files and
+pages to a whole one), except the suppressions', whose ceiling is their count:
 
 | Budget | What it measures | Checked by | Over it |
 |---|---|---|---|
 | `tarball` | Every file the packed tarball carries, in bytes and files | `pnpm check:tarball` | fails |
 | `install` | What installing the tarball adds to an empty project, in bytes and files: the package and every dependency it brings, peers left out | `pnpm check:budgets` | warns on a pull request, fails on `main` and in the weekly run |
 | `starter` | The JavaScript every page of `templates/starter` loads before it runs (the client entry and the chunks it imports statically), gzipped bytes, built against the tarball | `pnpm check:budgets` | as `install` |
+| `website` | The docs site's heaviest initial JavaScript per page type (the home page, a docs page, a docs page with a demo) and what a demo loads once it starts, gzipped bytes, in the shape nuxt-backend.dev serves | `scripts/check-website-bundle.mjs`, after `nuxt build website` (CI's `website` job) | fails |
+| `docs` | Pages and words per docs tab, the reference included | `test/docs/budgets.test.ts` (the docs contract) | fails |
+| `security-sink` | The `fallow-ignore-… security-sink` suppressions in the code: a ceiling at the count, so it only goes down | `test/docs/budgets.test.ts` | fails, and fails too when the count drops below the ceiling, until `budgets:update` lowers it |
 
 CI's `pack` job runs both checks on the tarball it packs; `check:budgets` reads the starter the
 consumer smoke test built there (`--starter <dir>`), and builds one of its own when run by hand.
@@ -386,6 +394,8 @@ names none), and says in its description why — or, when a release upstream gre
 
 ```bash
 pnpm pack && pnpm budgets:update tarball install starter
+pnpm budgets:update docs security-sink
+pnpm budgets:update website    # after a build in the production shape: CI's website job lists its environment
 ```
 
 Only `budgets:update` writes `budgets.json`: `test/unit/budgets.test.ts` fails on a ceiling that
@@ -483,12 +493,15 @@ They mirror CI, split by how often each check can afford to run:
 |---|---|---|---|
 | [`pre-commit`](./.githooks/pre-commit) | `fallow audit` on the branch's changed files, ESLint on the staged files, Panels drift, the skills mirror | `static` | ~8s |
 | [`commit-msg`](./.githooks/commit-msg) | `commitlint` | `static` (commit messages) | instant |
-| [`pre-push`](./.githooks/pre-push) | `test:quality`, `test:security`, `check:manifest`, `test:types:lib`, `pnpm test`, `docs:reference` drift | `static` (quality, security, manifest, type checks, API reference), `test` | ~1 min |
+| [`pre-push`](./.githooks/pre-push) | `test:quality`, `test:security`, `check:manifest`, `pnpm generate` drift, `test:docs` | `static` (quality, security, manifest, generated files, docs contract) | ~1 min |
 
 `pre-commit` stays cheap enough to run on every commit: fallow looks only at what the branch
-changed, ESLint only at what the commit stages, and the Panels copy is a file comparison. `pre-push` runs once per push and can afford the whole-project runs, both type checks and
-the whole test suite (`unit`, `convex-component`, `nuxt`, `module` — the `e2e` project stays in
-CI). A delete-only push skips it.
+changed, ESLint only at what the commit stages, and the Panels copy is a file comparison.
+`pre-push` runs once per push: the whole-project checks a scoped commit hook cannot see, the
+generated files (compared with the tree as it was, so uncommitted work of your own does not fail
+it) and the docs contract. The test suite and the type checks stay in CI, which runs them on every
+push; `pnpm gate` runs them locally, with the rest of the gate, before you open a pull request. A
+delete-only push skips the hook.
 
 Every tool runs through `pnpm exec` / `pnpm run`, because each CLI is a devDependency and is on
 `PATH` only inside a pnpm script. Bypass once with `git commit --no-verify` or
@@ -499,8 +512,9 @@ Both gates are skipped when `CI` is set: every check here already runs as its ow
 No CI job runs `git commit` at all — the release commit is made through GitHub's API, and hooks
 never see it.
 
-**What the hooks cannot cover.** These stay CI's alone, so a green push is not a promise of a
-green pipeline: `e2e`, the end-to-end tests (they build the example apps and drive them with
+**What the hooks leave to CI.** A green push is not a promise of a green pipeline. The `test`
+job and the type checks run in CI only (`pnpm gate` runs them locally), and these need CI itself:
+`e2e`, the end-to-end tests (they build the example apps and drive them with
 Playwright, minutes, and upload a screenshot of every module page as the
 `module-page-screenshots` artifact; `pnpm qa:screenshots` takes the same set locally into
 `.qa/module-pages/`), the run of it and of the Linux leg of `test` on the Node floor `engines`
@@ -645,8 +659,9 @@ route table, so its old route keeps answering.
 **Generated reference.** `website/content/docs/10.reference/10.api/` is TypeDoc output, served at
 `/docs/reference/api`.
 `pnpm run docs:reference` regenerates it from the doc comments in `src/`, and nothing under it is
-edited by hand: fix the doc comment, regenerate, commit both. CI's `API reference drift` step
-(`pnpm run docs:reference:check`) fails on a diff, and the `pre-push` hook runs the same check.
+edited by hand: fix the doc comment, regenerate, commit both. CI's `Generated files drift` step
+runs `pnpm generate`, which regenerates it, and fails on a diff; the `pre-push` hook runs the same
+check, and `pnpm run docs:reference:check` runs it for the reference alone.
 
 **Generated lookups.** The reference's tables (the environment variables, labels, entrypoints,
 components, setup helpers, routes, events, errors, limits, the CLI's contract lines, Diagnostics,

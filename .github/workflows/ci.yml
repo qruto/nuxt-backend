@@ -227,19 +227,22 @@ jobs:
         if: ${{ !cancelled() }}
         run: pnpm run check:manifest
 
-      # The site serves the Panels template under /playground, copied by
-      # scripts/sync-panels.mjs; a template change that was not synced into
-      # website/ fails here.
-      - name: Panels drift
+      # Everything `pnpm generate` writes is committed: the TypeDoc reference,
+      # the docs' generated regions and includes, the Panels copy the site
+      # serves under /playground, the pages registry, the label messages, the
+      # design tables and the agent skills' name lists. Regenerating must leave
+      # no diff and no new file; one means the source and what is committed
+      # disagree. Run `pnpm generate` and commit the result.
+      - name: Generated files drift
         if: ${{ !cancelled() }}
-        run: node scripts/sync-panels.mjs --check
-
-      # Regenerating the TypeDoc reference must produce no diff (and leave no
-      # untracked file under the reference tree). A diff means the doc comments
-      # in the source and the published reference disagree.
-      - name: API reference drift
-        if: ${{ !cancelled() }}
-        run: pnpm run docs:reference:check
+        run: |
+          pnpm run generate
+          git diff --exit-code
+          untracked=$(git ls-files --others --exclude-standard)
+          if [ -n "$untracked" ]; then
+            printf 'pnpm generate wrote files that are not committed:\n%s\n' "$untracked"
+            exit 1
+          fi
 
       # The hand-written docs against the code: every module option documented
       # where options are listed, every middleware name a docs page uses
