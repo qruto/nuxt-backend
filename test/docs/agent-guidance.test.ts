@@ -126,17 +126,19 @@ describe('the public-surface manifest', () => {
 })
 
 describe('the rename map', () => {
-  // The page's sections down to "Before 0.2.0": the headings under it only keep
-  // the anchors 0.2.1 links (test/docs/docs-structure.test.ts), and their
-  // names are in the rename map as 0.2.1 published it.
+  // The page's sections down to the first "Before" ("Before 0.7.0", then
+  // "Before 0.2.0"): the headings under those only keep the anchors an
+  // earlier release links (test/docs/docs-structure.test.ts), and their names
+  // are in the rename map as that release published it, 0.6.0's and 0.2.1's.
   const whole = read(contentFile('/docs/ship/releases/upgrade'))
-  const page = whole.includes('\n## Before 0.2.0\n') ? whole.slice(0, whole.indexOf('\n## Before 0.2.0\n')) : whole
+  const archives = whole.search(/^## Before \d/m)
+  const page = archives === -1 ? whole : whole.slice(0, archives)
   const sections = new Map(page.split(/^## /m).slice(1).map(chunk => [chunk.slice(0, chunk.indexOf('\n')), chunk]))
 
   it('has an entry for every section of the Upgrade page, as every breaking change adds one', () => {
     const covered = new Set(RENAMES.map(entry => entry.section))
     for (const heading of sections.keys()) {
-      expect(covered.has(heading), `"## ${heading}" on the Upgrade page has no entry in src/guidance/renames.ts`).toBe(true)
+      expect(covered.has(heading), `"## ${heading}" on the Upgrade page has no entry in src/guidance/renames/`).toBe(true)
     }
   })
 
@@ -182,7 +184,7 @@ describe('the rename map', () => {
   })
 
   it.each(gone)('carries `%s`, which a Gone column lists', (name) => {
-    expect(RENAMES.some(entry => entry.from.includes(name) || entry.from.includes(bareName(name))), `add ${name} to src/guidance/renames.ts`).toBe(true)
+    expect(RENAMES.some(entry => entry.from.includes(name) || entry.from.includes(bareName(name))), `add ${name} to src/guidance/renames/`).toBe(true)
   })
 
   it('links a section by the anchor the site gives its heading', () => {
@@ -193,7 +195,7 @@ describe('the rename map', () => {
   })
 
   it('is the rule CONTRIBUTING.md gives a breaking change', () => {
-    expect(read('CONTRIBUTING.md')).toContain('src/guidance/renames.ts')
+    expect(read('CONTRIBUTING.md')).toContain('src/guidance/renames/')
   })
 })
 

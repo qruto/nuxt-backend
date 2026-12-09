@@ -15,6 +15,22 @@ describe('the rename map', () => {
     if (entry.to !== null) expect(entry.to.trim()).not.toBe('')
   })
 
+  it.each(RENAMES.map(entry => [entry.from, entry] as const))('`%s` gives the fields it carries their shape', (_from, entry) => {
+    if (entry.release !== undefined) expect(entry.release).toMatch(/^\d+\.\d+\.\d+$/)
+    if (entry.scope !== undefined) {
+      expect(entry.scope.length).toBeGreaterThan(0)
+      // Globs from the app's root.
+      for (const glob of entry.scope) expect(/^\.?\//.test(glob), glob).toBe(false)
+    }
+    if (entry.match !== undefined) expect(() => new RegExp(entry.match!)).not.toThrow()
+    // A mechanical edit has a name to write, and a pattern and files to find the old one in.
+    if (entry.auto) {
+      expect(entry.to).not.toBeNull()
+      expect(entry.match).toBeDefined()
+      expect(entry.scope).toBeDefined()
+    }
+  })
+
   it('keeps one entry per old name in a section', () => {
     const keys = RENAMES.map(entry => `${entry.section}\n${entry.from}`)
     expect(new Set(keys).size).toBe(keys.length)

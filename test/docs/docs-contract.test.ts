@@ -485,16 +485,16 @@ describe('nothing names what 0.2 removed', () => {
   // The changelog records each removal, and the Upgrade page as 0.2.1
   // published it says what to do instead; nothing else may still offer it.
   // A later removal is on the Upgrade page and in the rename map
-  // (src/guidance/renames.ts, and upgrade.md and the wrong-name list of the
+  // (src/guidance/renames/, and upgrade.md and the wrong-name list of the
   // skill, generated from it), held to the page by
   // test/docs/agent-guidance.test.ts.
-  const record = [contentFile('/docs/ship/releases/upgrade'), contentFile('/docs/ship/releases/changelog'), 'src/guidance/renames.ts', 'skills/nuxt-backend-upgrade/references/upgrade.md']
+  const record = [contentFile('/docs/ship/releases/upgrade'), contentFile('/docs/ship/releases/changelog'), 'src/guidance/renames/', 'skills/nuxt-backend-upgrade/references/upgrade.md']
   const offered = (file: string) => read(file).replace(/<!-- generated:wrong-names -->[\s\S]*?<!-- \/generated:wrong-names -->/, '')
   // The playground's app code too: it is what a reader copies from.
   const built = (path: string) => /\/(?:node_modules|\.nuxt|\.output|\.data|_generated)(?:\/|$)/.test(path)
   const playground = [...walk('website/pages', ['.vue', '.ts'], built), ...walk('website/components', ['.vue', '.ts'], built), ...walk('website/layouts', ['.vue'], built), ...walk('website/backend', ['.ts'], built), ...walk('templates/panels', ['.vue', '.ts'], built)]
   const files = [...prose, at('AGENTS.md'), at('CONTRIBUTING.md'), at('STABILITY.md'), ...walk('src', ['.ts', '.vue']), ...walk('skills', ['.md']), ...playground]
-    .filter(file => !record.some(page => file.endsWith(page)))
+    .filter(file => !record.some(page => page.endsWith('/') ? file.includes(page) : file.endsWith(page)))
   // Where a removed name is someone else's to keep, needle by needle: a
   // directory that speaks a provider's own names, never the package's.
   const owners: Record<string, string[]> = {}

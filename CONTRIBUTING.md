@@ -735,14 +735,14 @@ on a public name, command, doctor finding or how-to page no skill covers. Agents
 
 **The rename map is reference data for the names a release renamed.** While a section of the
 [Upgrade page](./website/content/docs/05.ship/6.releases/4.upgrade.md) lists the names it renamed,
-reshaped or removed, [`src/guidance/renames.ts`](./src/guidance/renames.ts) has an entry for each,
-naming the section; `pnpm generate` writes the entries to `renames.json` and `upgrade.md`. The test
-fails while a section of the page has no entry, while an entry names something its section does
-not, and while a Gone column lists a removed composable, component, factory, type or constant that
-no entry carries. `nuxt-backend upgrade` reads none of it: it rewrites no code, so a breaking change
+reshaped or removed, [`src/guidance/renames/`](./src/guidance/renames/index.ts) has an entry for each,
+naming the section, in the fragment of its release and domain (`0.7/billing.ts`, `0.7/auth.ts`,
+…); `pnpm generate` writes the entries to `renames.json` and `upgrade.md`. The test fails while a
+section of the page has no entry, while an entry names something its section does not, and while a
+Gone column lists a removed composable, component, factory, type or constant that no entry carries. `nuxt-backend upgrade` reads none of it: it rewrites no code, so a breaking change
 goes in the changelog and on the Upgrade page, with the edit to make, and not in a codemod. The
 entries of the previews before 0.2.0 left with their sections: the Upgrade page at the `v0.2.1` tag
-keeps them.
+keeps them, and the one at the `v0.6.0` tag keeps those of 0.3.0 to 0.6.0.
 
 A change that needs the data an earlier release wrote changed
 adds a package migration: an entry in

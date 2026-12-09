@@ -1,4 +1,4 @@
-import type { Rename as SourceRename } from '../../../src/guidance/renames'
+import { ARCHIVED_UPGRADE_PAGE, type Rename as SourceRename } from '../../../src/guidance/renames'
 import RENAME_MAP from '../../../skills/nuxt-backend/references/renames.json'
 import LOOKUPS from './lookups.generated.json'
 
@@ -146,7 +146,7 @@ export function upgradeGuide(raw: string | undefined, site: string, renames: rea
     guide,
     name,
     renames: [],
-    message: `No release renamed, reshaped or removed "${name}": it is either current or never was a nuxt-backend name. Check it against ${absolute(site, '/.well-known/skills/nuxt-backend/references/surface.json')}.`,
+    message: `No release since 0.7.0 renamed, reshaped or removed "${name}": it is current, never was a nuxt-backend name, or changed in 0.6.0 or earlier, on the Upgrade page as 0.6.0 published it (${ARCHIVED_UPGRADE_PAGE}). Check it against ${absolute(site, '/.well-known/skills/nuxt-backend/references/surface.json')}.`,
     suggestions: suggest([...new Set(renames.map(rename => rename.from))], name),
   }
 }

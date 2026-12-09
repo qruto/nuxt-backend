@@ -9,9 +9,10 @@ import {
   docsTwinRedirects,
 } from '../../website/shared/docs-routes'
 import { DOCS_FRAGMENT_MOVES } from '../../website/shared/docs-fragment-moves'
-import { PREVIEW_UPGRADE_PAGE } from '../../src/guidance/renames'
+import { ARCHIVED_UPGRADE_PAGE, PREVIEW_UPGRADE_PAGE } from '../../src/guidance/renames'
 import { contentRoute, read, walk } from './helpers'
 import published from './links-0.2.1.json'
+import archived from './upgrade-links-0.6.0.json'
 import snapshot from './routes-0.1.json'
 
 // The docs' structure against its route table (website/shared/docs-routes.ts):
@@ -93,6 +94,15 @@ describe('the route table', () => {
     const anchors = published.links.filter(link => link.startsWith('/docs/ship/releases/upgrade#')).map(link => link.split('#')[1]!)
     expect(anchors.length).toBeGreaterThan(30)
     expect(anchors.filter(anchor => !upgrade.includes(`](${PREVIEW_UPGRADE_PAGE}#${anchor})`))).toEqual([])
+  })
+
+  it('keeps each Upgrade section 0.3.0 to 0.6.0 link, and opens it on the page as 0.6.0 published it', () => {
+    // The page keeps a heading for each, under "Before 0.7.0", with its link.
+    const upgrade = read(pages.get('/docs/ship/releases/upgrade')!)
+    expect(archived.links.length).toBeGreaterThan(20)
+    expect(archived.links.filter(link => !resolves(link))).toEqual([])
+    const anchors = archived.links.map(link => link.split('#')[1]!)
+    expect(anchors.filter(anchor => !upgrade.includes(`](${ARCHIVED_UPGRADE_PAGE}#${anchor})`))).toEqual([])
   })
 
   it('points every redirect, alias and short link at a page and a heading that exist', () => {
