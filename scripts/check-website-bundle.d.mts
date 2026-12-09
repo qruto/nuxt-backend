@@ -1,8 +1,14 @@
 /** Code a page must not load before it is asked for, by a string its chunk always carries. */
 export declare const DEFERRED: ReadonlyArray<{ what: string, marker: string }>
 
-/** The most initial JavaScript, gzipped, any page may ship. */
-export declare const CEILING: number
+/** The kinds of page, each held to its own ceiling: the home page, a docs page, a docs page with a live demo. */
+export declare const PAGE_TYPES: ReadonlyArray<'home' | 'docs' | 'demo'>
+
+/** A checked page's type. */
+export declare function pageType(result: { route: string, live: boolean }): 'home' | 'docs' | 'demo'
+
+/** The most initial JavaScript, gzipped, a page of each type may ship (budgets.json's `website` budget). */
+export declare const CEILINGS: Record<'home' | 'docs' | 'demo', number>
 
 /** The most JavaScript, gzipped, a demo page may load once its block starts. */
 export declare const DEMO_CEILING: number
@@ -75,12 +81,15 @@ export type PageResult = ReturnType<typeof checkPage>
 /**
  * Every prerendered page under `dir` (a built site's public folder) that
  * defers the backend client, checked: the home page and the docs, with the
- * heaviest page up front, the heaviest demo, and every failure, the
- * ceilings' included.
+ * heaviest page of each type up front, the heaviest demo, and every failure,
+ * the ceilings' included.
  */
 export declare function checkSite(dir: string): {
   results: PageResult[]
-  heaviest: { route: string, bytes: number }
+  heaviest: Record<'home' | 'docs' | 'demo', { route: string, bytes: number }>
   demoHeaviest: { route: string, demoBytes: number }
   failures: PageFailure[]
 }
+
+/** What budgets.json's `website` budget measures: each page type's heaviest initial JavaScript, and the heaviest demo once it starts, gzipped. */
+export declare function siteBytes(results: PageResult[]): Record<'home' | 'docs' | 'demo' | 'demo-start', { bytes: number }>

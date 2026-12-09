@@ -26,5 +26,97 @@
     "ceiling": {
       "bytes": 115000
     }
+  },
+  "website": {
+    "measured": {
+      "home": {
+        "bytes": 288213
+      },
+      "docs": {
+        "bytes": 338378
+      },
+      "demo": {
+        "bytes": 332457
+      },
+      "demo-start": {
+        "bytes": 57576
+      }
+    },
+    "ceiling": {
+      "home": {
+        "bytes": 303000
+      },
+      "docs": {
+        "bytes": 356000
+      },
+      "demo": {
+        "bytes": 350000
+      },
+      "demo-start": {
+        "bytes": 60500
+      }
+    }
+  },
+  "docs": {
+    "measured": {
+      "start": {
+        "pages": 22,
+        "words": 42845
+      },
+      "services": {
+        "pages": 9,
+        "words": 15520
+      },
+      "develop": {
+        "pages": 22,
+        "words": 21916
+      },
+      "build": {
+        "pages": 126,
+        "words": 210593
+      },
+      "ship": {
+        "pages": 37,
+        "words": 85968
+      },
+      "reference": {
+        "pages": 95,
+        "words": 353161
+      }
+    },
+    "ceiling": {
+      "start": {
+        "pages": 24,
+        "words": 45000
+      },
+      "services": {
+        "pages": 10,
+        "words": 16300
+      },
+      "develop": {
+        "pages": 24,
+        "words": 23100
+      },
+      "build": {
+        "pages": 133,
+        "words": 222000
+      },
+      "ship": {
+        "pages": 39,
+        "words": 90300
+      },
+      "reference": {
+        "pages": 100,
+        "words": 371000
+      }
+    }
+  },
+  "security-sink": {
+    "measured": {
+      "suppressions": 46
+    },
+    "ceiling": {
+      "suppressions": 46
+    }
   }
 }
