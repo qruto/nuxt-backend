@@ -1,0 +1,25 @@
+{
+  "entry": "./test",
+  "source": "src/convex/test.ts",
+  "kind": "raw",
+  "exports": [
+    "TEST_FAINT",
+    "TEST_KNOWN_ABUSE",
+    "TEST_PNG",
+    "TEST_STORAGE_URL",
+    "TEST_UNSAFE",
+    "TEST_UNSAFE_CODE",
+    "asUser",
+    "default",
+    "defineBackendTestApp",
+    "drain",
+    "fileExists",
+    "register",
+    "seedBilling",
+    "seedCredits",
+    "seedWorkspace",
+    "stubBillingProvider",
+    "stubStorageFetch",
+    "upload"
+  ]
+}

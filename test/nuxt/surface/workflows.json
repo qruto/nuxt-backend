@@ -1,0 +1,9 @@
+{
+  "entry": "./workflows",
+  "source": "src/convex/integrations/workflows.ts",
+  "kind": "convex",
+  "exports": [
+    "defineEmailSequence",
+    "setupWorkflows"
+  ]
+}

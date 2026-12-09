@@ -1,0 +1,16 @@
+{
+  "entry": "./email",
+  "source": "src/convex/integrations/email.ts",
+  "kind": "convex",
+  "exports": [
+    "ALL_EMAIL_EVENTS",
+    "describeOrigin",
+    "escapeHtml",
+    "forceColorScheme",
+    "html",
+    "linkBlocks",
+    "plainName",
+    "setupEmail",
+    "trustedHtml"
+  ]
+}

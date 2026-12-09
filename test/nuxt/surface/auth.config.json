@@ -1,0 +1,9 @@
+{
+  "entry": "./auth.config",
+  "source": "src/convex/auth.config.ts",
+  "kind": "convex",
+  "exports": [
+    "default",
+    "defineBackendAuthConfig"
+  ]
+}

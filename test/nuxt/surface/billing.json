@@ -1,0 +1,24 @@
+{
+  "entry": "./billing",
+  "source": "src/convex/integrations/billing.ts",
+  "kind": "convex",
+  "exports": [
+    "ALL_BILLING_EVENTS",
+    "DIGITAL_CONTENT_CONSENT_TEXT",
+    "DIGITAL_CONTENT_CONSENT_VERSION",
+    "PROVIDER_CAPABILITIES",
+    "ProviderHttpError",
+    "ProviderUnsupportedError",
+    "billingProviderName",
+    "commerceProviderFromEnv",
+    "consentFromMetadata",
+    "consentMetadata",
+    "createCommerceProvider",
+    "createCommerceWebhookHandler",
+    "defineBillingCatalog",
+    "recordDigitalContentConsent",
+    "setupBilling",
+    "setupReferrals",
+    "webhookSecretsFromEnv"
+  ]
+}

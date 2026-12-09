@@ -1,0 +1,8 @@
+{
+  "entry": "./convex.config",
+  "source": "src/convex/components/backend/convex.config.ts",
+  "kind": "convex",
+  "exports": [
+    "default"
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "entry": "./storage",
+  "source": "src/convex/integrations/storage.ts",
+  "kind": "convex",
+  "exports": [
+    "DEFAULT_ACCEPTED_TYPES",
+    "DEFAULT_MAX_FILE_SIZE",
+    "SIGNED_URL_TTL_MAX_MS",
+    "SIGNED_URL_TTL_MS",
+    "setupStorage",
+    "sniffContentType",
+    "stripImageMetadata"
+  ]
+}

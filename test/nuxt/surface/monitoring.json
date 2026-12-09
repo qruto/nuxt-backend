@@ -1,0 +1,13 @@
+{
+  "entry": "./monitoring",
+  "source": "src/convex/integrations/monitoring.ts",
+  "kind": "convex",
+  "exports": [
+    "MONITORING_TAGS",
+    "checkIn",
+    "checkingIn",
+    "isReportable",
+    "reportError",
+    "reportingErrors"
+  ]
+}

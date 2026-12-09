@@ -1,0 +1,9 @@
+{
+  "entry": "./eslint",
+  "source": "src/eslint.ts",
+  "kind": "entry",
+  "exports": [
+    "BACKEND_ESLINT_RULES",
+    "backendEslint"
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "entry": "./http",
+  "source": "src/convex/integrations/http.ts",
+  "kind": "convex",
+  "exports": [
+    "registerBackendRoutes"
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "entry": "./ai",
+  "source": "src/convex/integrations/ai.ts",
+  "kind": "convex",
+  "exports": [
+    "DEFAULT_THRESHOLDS",
+    "MODERATION_CATEGORIES",
+    "arachnidShield",
+    "azureContentSafety",
+    "defineJobQueue",
+    "openaiModeration",
+    "priceTokens",
+    "retryable",
+    "setupAi",
+    "vJobEnd",
+    "vOwedCharge"
+  ]
+}
