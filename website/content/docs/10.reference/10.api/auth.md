@@ -226,7 +226,7 @@ with a message the form shows and the setting to change in the logs (a
 
 | Type Parameter | Default type |
 | ------ | ------ |
-| <a id="type-parameter-dm-3"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
+| <a id="type-parameter-dm-4"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
 
 #### Properties
 
@@ -308,7 +308,7 @@ roles are the built-in `owner`, `admin` and `member`.
 
 | Type Parameter | Default type |
 | ------ | ------ |
-| <a id="type-parameter-dm-5"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
+| <a id="type-parameter-dm-6"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
 
 #### Properties
 
@@ -335,7 +335,7 @@ plugins' options, and the cross-component wiring of [AuthIntegrations](#authinte
 
 | Type Parameter | Default type |
 | ------ | ------ |
-| <a id="type-parameter-dm-6"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
+| <a id="type-parameter-dm-7"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
 
 #### Properties
 
@@ -521,7 +521,7 @@ runs an after-hook a second time when it throws, so make it safe to repeat.
 
 | Type Parameter | Default type |
 | ------ | ------ |
-| <a id="type-parameter-dm"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
+| <a id="type-parameter-dm-1"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
 
 #### Parameters
 
@@ -553,7 +553,7 @@ also runs for a deletion from server code. Runs after a consumer-supplied
 
 | Type Parameter | Default type |
 | ------ | ------ |
-| <a id="type-parameter-dm-1"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
+| <a id="type-parameter-dm-2"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
 
 #### Parameters
 
@@ -630,7 +630,7 @@ reads that refusal.
 
 | Type Parameter | Default type |
 | ------ | ------ |
-| <a id="type-parameter-dm-2"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
+| <a id="type-parameter-dm-3"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
 
 #### Parameters
 
@@ -678,7 +678,7 @@ A workspace hook: the request's Convex ctx (a mutation or action ctx), and the e
 | Type Parameter | Default type |
 | ------ | ------ |
 | <a id="type-parameter-e"></a> `E` | - |
-| <a id="type-parameter-dm-4"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
+| <a id="type-parameter-dm-5"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
 
 #### Parameters
 
@@ -1325,7 +1325,7 @@ out through the `email` instance, with the templates it holds.
 
 | Type Parameter |
 | ------ |
-| <a id="type-parameter-dm-7"></a> `DM` *extends* `GenericDataModel` |
+| <a id="type-parameter-dm"></a> `DM` *extends* `GenericDataModel` |
 
 #### Parameters
 

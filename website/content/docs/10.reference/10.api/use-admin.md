@@ -20,7 +20,7 @@ The reads re-exported from your `backend/admin.ts`.
 
 | Property | Type |
 | ------ | ------ |
-| <a id="listusers"></a> `listUsers?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, [`AdminPageArgs`](#adminpageargs), \| [`AdminUserPage`](/docs/reference/api/admin#adminuserpage) \| `null`\> |
+| <a id="listusers"></a> `listUsers?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, [`AdminPageArgs`](#adminpageargs), [`AdminUserPage`](/docs/reference/api/admin#adminuserpage) \| `null`\> |
 | <a id="getuser"></a> `getUser?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, \{ `userId`: `string`; \}, \| [`AdminUserDetail`](/docs/reference/api/admin#adminuserdetail) \| `null`\> |
 | <a id="listworkspaces"></a> `listWorkspaces?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, [`AdminPageArgs`](#adminpageargs), \| [`AdminWorkspacePage`](/docs/reference/api/admin#adminworkspacepage) \| `null`\> |
 | <a id="getworkspace"></a> `getWorkspace?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, \{ `workspaceId`: `string`; \}, \| [`AdminWorkspaceDetail`](/docs/reference/api/admin#adminworkspacedetail) \| `null`\> |
@@ -61,7 +61,7 @@ How long a ban lasts, and why.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="users"></a> `users` | `ComputedRef`\< \| [`AdminUser`](/docs/reference/api/admin#adminuser)[] \| `undefined`\> | The page of accounts in view, newest first, live; `[]` for a caller who is no administrator, `undefined` while it is read or while the list is `workspaces`. |
+| <a id="users"></a> `users` | `ComputedRef`\<[`AdminUser`](/docs/reference/api/admin#adminuser)[] \| `undefined`\> | The page of accounts in view, newest first, live; `[]` for a caller who is no administrator, `undefined` while it is read or while the list is `workspaces`. |
 | <a id="workspaces"></a> `workspaces` | `ComputedRef`\< \| [`AdminWorkspace`](/docs/reference/api/admin#adminworkspace)[] \| `undefined`\> | The page of workspaces in view, newest first, live; `[]` for a caller who is no administrator, `undefined` while it is read or while the list is `users`. |
 | <a id="page"></a> `page` | `ComputedRef`\<`number`\> | The page in view, from 1. |
 | <a id="hasmore"></a> `hasMore` | `ComputedRef`\<`boolean`\> | Whether a later page exists. |
@@ -71,7 +71,7 @@ How long a ban lasts, and why.
 | <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` while the page in view, or a detail asked for, is being read. |
 | <a id="isrefused"></a> `isRefused` | `ComputedRef`\<`boolean`\> | `true` once the list answered that this caller is no administrator. |
 | <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while an action runs. |
-| <a id="error"></a> `error` | `ComputedRef`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last action failed, else why a read failed, else `null`. Reads never reject. |
+| <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last action failed, else why a read failed, else `null`. Reads never reject. |
 | <a id="next"></a> `next` | () => `Promise`\<`void`\> | Show the next page once it is read (no-op on the last). |
 | <a id="previous"></a> `previous` | () => `Promise`\<`void`\> | Show the previous page once it is read (no-op on the first). |
 | <a id="reset"></a> `reset` | () => `void` | Back to the first page. |

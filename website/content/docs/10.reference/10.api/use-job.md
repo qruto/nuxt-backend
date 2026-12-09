@@ -104,7 +104,7 @@ The job functions re-exported from your `backend/jobs.ts`.
 | <a id="progress-1"></a> `progress` | `ComputedRef`\<[`JobProgress`](#jobprogress) \| `undefined`\> | What the job last reported with `job.progress`. |
 | <a id="result-1"></a> `result` | `ComputedRef`\<`unknown`\> | What its handler returned, once it is `done`. |
 | <a id="provenance-1"></a> `provenance` | `ComputedRef`\<[`JobProvenance`](#jobprovenance) \| `undefined`\> | What made the result, once it is `done` and `setupAi({ provenance })` is on: the models its steps called, when it finished, and the ids of its inputs. `<AiLabel :provenance>` shows it. |
-| <a id="error-1"></a> `error` | `ComputedRef`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why it failed, as a catalog error whose message is safe to show; `null` otherwise. |
+| <a id="error-1"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why it failed, as a catalog error whose message is safe to show; `null` otherwise. |
 | <a id="cancancel-1"></a> `canCancel` | `ComputedRef`\<`boolean`\> | Whether the caller may cancel it now. |
 | <a id="cancel"></a> `cancel` | () => `Promise`\<`void`\> | Take it out of line and release its hold; a running job stops after its current step, and stays charged. |
 

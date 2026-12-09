@@ -46,7 +46,7 @@ What [renderEmail](#renderemail) renders with: `setupEmail`'s rendering options,
 | <a id="defaultlocale"></a> `defaultLocale?` | `string` | **`Experimental`** The language for a recipient whose own has no messages, and for one nobody knows. Default `'en'`. | `EmailRenderOptions.defaultLocale` |
 | <a id="locales"></a> `locales?` | readonly `string`[] | **`Experimental`** The languages the app serves, as its `@nuxtjs/i18n` `locales` codes. An email is written, and its links prefixed, only in one of these or `defaultLocale`. Default: the languages `messages` carries; without `messages`, the package's own translations, unless `localePaths` prefixes the links. | `EmailRenderOptions.locales` |
 | <a id="localepaths"></a> `localePaths?` | [`EmailLocalePaths`](/docs/reference/api/email#emaillocalepaths) | **`Experimental`** Whether email links carry the language in their path; see [EmailLocalePaths](/docs/reference/api/email#emaillocalepaths). | `EmailRenderOptions.localePaths` |
-| <a id="brand"></a> `brand?` | \{ `name?`: `string`; `logo?`: `string`; \} | **`Experimental`** The app's name and logo; see [EmailBrand](/docs/reference/api/email#emailbrand). | `EmailRenderOptions.brand` |
+| <a id="brand"></a> `brand?` | \{ `name?`: `string`; `logo?`: `string`; \} | **`Experimental`** The app's name and logo; see [EmailBrand](/docs/reference/api/email#emailbrand-1). | `EmailRenderOptions.brand` |
 | `brand.name?` | `string` | - | - |
 | `brand.logo?` | `string` | - | - |
 | <a id="theme"></a> `theme?` | [`EmailTheme`](/docs/reference/api/email#emailtheme) | **`Experimental`** The layout's colors in each scheme and its fonts; see [EmailTheme](/docs/reference/api/email#emailtheme). Every key is optional. | `EmailRenderOptions.theme` |

@@ -44,13 +44,13 @@ The reads re-exported from your `backend/audit.ts`.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="events"></a> `events` | `ComputedRef`\< \| [`AuditEntry`](/docs/reference/api/audit#auditentry)[] \| `undefined`\> | The page in view, newest first, live: an event recorded while the first page is in view appears at its top. `[]` when signed out, when the caller may not read this scope, and when nothing was recorded; `undefined` while the session or the page is still being read. |
+| <a id="events"></a> `events` | `ComputedRef`\<[`AuditEntry`](/docs/reference/api/audit#auditentry)[] \| `undefined`\> | The page in view, newest first, live: an event recorded while the first page is in view appears at its top. `[]` when signed out, when the caller may not read this scope, and when nothing was recorded; `undefined` while the session or the page is still being read. |
 | <a id="page"></a> `page` | `ComputedRef`\<`number`\> | The page in view, from 1. |
 | <a id="hasmore"></a> `hasMore` | `ComputedRef`\<`boolean`\> | Whether an older page exists. |
 | <a id="hasprevious"></a> `hasPrevious` | `ComputedRef`\<`boolean`\> | Whether a newer page exists. |
 | <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` while the page in view is being read. |
 | <a id="isrefused"></a> `isRefused` | `ComputedRef`\<`boolean`\> | `true` once the read answered that this caller may not read the scope: a member who manages nothing, or someone who is no administrator. |
-| <a id="error"></a> `error` | `ComputedRef`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the page could not be read, else `null`. Reads never reject. |
+| <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the page could not be read, else `null`. Reads never reject. |
 | <a id="next"></a> `next` | () => `Promise`\<`void`\> | Show the next, older page once it is read (no-op on the last). |
 | <a id="previous"></a> `previous` | () => `Promise`\<`void`\> | Show the previous, newer page once it is read (no-op on the first). |
 | <a id="reset"></a> `reset` | () => `void` | Back to the first page, the newest events. |

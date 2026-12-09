@@ -20,7 +20,7 @@ navigation:
 | ------ | ------ | ------ |
 | <a id="mode"></a> `mode` | `ComputedRef`\<[`HumanCheckMode`](#humancheckmode)\> | How this browser proves it is a person: `challenge` (a widget that asks for a click only when it must, wherever the app has a site key; on Vercel BotID checks too), `detection` (BotID's invisible check alone, on Vercel), or `off`. |
 | <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while a token is on its way. |
-| <a id="error"></a> `error` | `Ref`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last token was refused (`forbidden`, reason `bot_check`), or `null`. |
+| <a id="error"></a> `error` | `Ref`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last token was refused (`forbidden`, reason `bot_check`), or `null`. |
 | <a id="token"></a> `token` | (`action`, `subject?`) => `Promise`\<`string` \| `null`\> | A token for one call of `action` (up to 32 letters, digits, `_` and `-`), for `verifyHuman(ctx, token, { action, subject })` on the deployment: a proof the app's server signs once its bot check passed (on Vercel), bound to `subject` when one is named (the address a waitlist join gives, say: up to 320 characters, read without case), or else to this browser (an HttpOnly visitor cookie the route sets, which `jobs.enqueue` counts a signed-out visitor's guest jobs by), or a challenge answer. Resolves `null` when the app checks nobody: the deployment then takes the call without one. Rejects when the check fails. |
 
 ## Type Aliases
