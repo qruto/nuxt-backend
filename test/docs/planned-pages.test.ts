@@ -69,6 +69,15 @@ describe('pages ahead of the code', () => {
     expect(keyed.map(page => page.route)).toEqual([])
   })
 
+  it('are never changing once the line these docs describe is released', () => {
+    // `released` flips in the release pull request (website/shared/docs-version.ts),
+    // when every reshaped API has landed: a page still `changing` then
+    // describes an API the release does not ship. It drops the marker with
+    // the code that lands it.
+    const changing = DOCS_VERSION.released ? marked.filter(page => page.meta.status === CHANGING).map(page => page.route) : []
+    expect(changing, 'drop `status: changing` and `changedBy` from each, or hold `released` until its code lands').toEqual([])
+  })
+
   it('arrive in the next minor once the line these docs describe is released, else in its first release', () => {
     const [major, minor] = DOCS_VERSION.line.split('.').map(Number) as [number, number]
     expect(PLANNED_RELEASE).toBe(DOCS_VERSION.released ? `${major}.${minor + 1}.0` : `${major}.${minor}.0`)
