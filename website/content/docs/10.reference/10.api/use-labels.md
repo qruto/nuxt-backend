@@ -14,8 +14,6 @@ navigation:
 
 ### UseLabelsReturn
 
-Defined in: [src/runtime/vue/composables/use-labels.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-labels.ts)
-
 What `useLabels(group)` returns.
 
 #### Type Parameters
@@ -26,13 +24,13 @@ What `useLabels(group)` returns.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="t"></a> `t` | (`key`, `params?`) => `string` | The label at `key` in the group, filled in: `{name}` takes `params.name`, and `params.count` picks the plural form. The first source that has the key wins: the component's `labels` prop, `appConfig.backend.labels`, the `backend.<group>.<key>` message of `@nuxtjs/i18n`, then English. Reactive: read it in a render function or a `computed`, and it follows a locale switch. | [src/runtime/vue/composables/use-labels.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-labels.ts) |
-| <a id="rich"></a> `rich` | (`key`, `params?`) => `VNodeChild`[] | The same label as a list of children, with a node where a param is one: `rich('invited', { inviter: h('strong', email) })`. A translation moves the node where its language puts the placeholder. | [src/runtime/vue/composables/use-labels.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-labels.ts) |
-| <a id="errormessage"></a> `errorMessage` | (`error`) => `string` | The sentence to show for a failure, in the active language: a composable's `error`, or anything a call threw, read the way a composable reads it. A catalog refusal reads through the `errors` group; a sentence written for the person stays as written; a failure without a code reads as `errors.unavailable_unexpected`. | [src/runtime/vue/composables/use-labels.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-labels.ts) |
-| <a id="lookup"></a> `lookup` | (`key`, `params?`) => `string` \| `null` | The label at `group.key` of any group, or `null` when no source has it (not the component's `labels`, not `appConfig.backend.labels`, not a `backend.<group>.<key>` message, not the package's English): for a key your own data names, such as a task's `label`, which is plain text when it is not a key. | [src/runtime/vue/composables/use-labels.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-labels.ts) |
-| <a id="locale"></a> `locale` | `ComputedRef`\<`string` \| `undefined`\> | The active `@nuxtjs/i18n` locale, or `undefined` without it: for `Intl` dates and numbers. | [src/runtime/vue/composables/use-labels.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-labels.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="t"></a> `t` | (`key`, `params?`) => `string` | The label at `key` in the group, filled in: `{name}` takes `params.name`, and `params.count` picks the plural form. The first source that has the key wins: the component's `labels` prop, `appConfig.backend.labels`, the `backend.<group>.<key>` message of `@nuxtjs/i18n`, then English. Reactive: read it in a render function or a `computed`, and it follows a locale switch. |
+| <a id="rich"></a> `rich` | (`key`, `params?`) => `VNodeChild`[] | The same label as a list of children, with a node where a param is one: `rich('invited', { inviter: h('strong', email) })`. A translation moves the node where its language puts the placeholder. |
+| <a id="errormessage"></a> `errorMessage` | (`error`) => `string` | The sentence to show for a failure, in the active language: a composable's `error`, or anything a call threw, read the way a composable reads it. A catalog refusal reads through the `errors` group; a sentence written for the person stays as written; a failure without a code reads as `errors.unavailable_unexpected`. |
+| <a id="lookup"></a> `lookup` | (`key`, `params?`) => `string` \| `null` | The label at `group.key` of any group, or `null` when no source has it (not the component's `labels`, not `appConfig.backend.labels`, not a `backend.<group>.<key>` message, not the package's English): for a key your own data names, such as a task's `label`, which is plain text when it is not a key. |
+| <a id="locale"></a> `locale` | `ComputedRef`\<`string` \| `undefined`\> | The active `@nuxtjs/i18n` locale, or `undefined` without it: for `Intl` dates and numbers. |
 
 ## Type Aliases
 
@@ -41,8 +39,6 @@ What `useLabels(group)` returns.
 ```ts
 type LabelParams = Record<string, string | number>;
 ```
-
-Defined in: [src/convex/label-format.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/label-format.ts)
 
 Values a label interpolates. `count` also picks the plural form.
 
@@ -54,8 +50,6 @@ Values a label interpolates. `count` also picks the plural form.
 type BackendLabels = typeof LABELS;
 ```
 
-Defined in: [src/convex/labels.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/labels.ts)
-
 The English defaults' shape: every group and key the package renders.
 
 ***
@@ -66,8 +60,6 @@ The English defaults' shape: every group and key the package renders.
 type LabelGroup = keyof BackendLabels;
 ```
 
-Defined in: [src/convex/labels.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/labels.ts)
-
 One label group: a packaged component's, or `errors` or `email`.
 
 ***
@@ -77,8 +69,6 @@ One label group: a packaged component's, or `errors` or `email`.
 ```ts
 type LabelOverrides<T> = { [K in keyof T]?: T[K] extends string ? string : LabelOverrides<T[K]> };
 ```
-
-Defined in: [src/convex/labels.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/labels.ts)
 
 A label tree with every key optional, as an app writes its overrides.
 
@@ -96,8 +86,6 @@ A label tree with every key optional, as an app writes its overrides.
 type LabelGroupOverrides<G> = LabelOverrides<BackendLabels[G]>;
 ```
 
-Defined in: [src/convex/labels.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/labels.ts)
-
 One group's overrides, as a component's `labels` prop or `appConfig.backend.labels.<group>` takes them.
 
 #### Type Parameters
@@ -113,8 +101,6 @@ One group's overrides, as a component's `labels` prop or `appConfig.backend.labe
 ```ts
 type LabelKey<T> = { [K in keyof T & string]: T[K] extends string ? K : `${K}.${LabelKey<T[K]>}` }[keyof T & string];
 ```
-
-Defined in: [src/convex/labels.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/labels.ts)
 
 The dotted keys of a label tree: `passkeySignIn`, `trial.day`.
 
@@ -132,8 +118,6 @@ The dotted keys of a label tree: `passkeySignIn`, `trial.day`.
 type RichLabelParams = Record<string, string | number | VNodeChild>;
 ```
 
-Defined in: [src/runtime/vue/composables/use-labels.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-labels.ts)
-
 What a rich label fills in: text, or a node of its own (a link, a `<strong>`).
 
 ## Functions
@@ -143,8 +127,6 @@ What a rich label fills in: text, or a node of its own (a link, a `<strong>`).
 ```ts
 function useLabels<G>(group, overrides?): UseLabelsReturn<G>;
 ```
-
-Defined in: [src/runtime/vue/composables/use-labels.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-labels.ts)
 
 The labels of one packaged component's group, resolved for the person
 reading them. Every word a packaged component or page renders comes

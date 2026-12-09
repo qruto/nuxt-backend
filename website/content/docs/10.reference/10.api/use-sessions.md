@@ -14,67 +14,59 @@ navigation:
 
 ### SessionInfo
 
-Defined in: [src/runtime/vue/composables/use-sessions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-sessions.ts)
-
 One of the signed-in user's device sessions (mirrors the `listSessions` query).
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="id"></a> `id` | `string` | - | [src/runtime/vue/composables/use-sessions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-sessions.ts) |
-| <a id="useragent"></a> `userAgent` | `string` \| `null` | - | [src/runtime/vue/composables/use-sessions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-sessions.ts) |
-| <a id="createdat"></a> `createdAt` | `number` | When the device signed in, as epoch ms. | [src/runtime/vue/composables/use-sessions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-sessions.ts) |
-| <a id="updatedat"></a> `updatedAt` | `number` | When the session was last extended, as epoch ms. | [src/runtime/vue/composables/use-sessions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-sessions.ts) |
-| <a id="expiresat"></a> `expiresAt` | `number` | When the session stops signing anyone in, as epoch ms. | [src/runtime/vue/composables/use-sessions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-sessions.ts) |
-| <a id="current"></a> `current` | `boolean` | Whether this is the session this browser is signed in with. | [src/runtime/vue/composables/use-sessions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-sessions.ts) |
-| <a id="device"></a> `device` | `string` \| `null` | A short label for the device, `Chrome · macOS` style, read from its user agent; `null` when nothing in it is recognisable, so the page shows its own wording for an unknown device. | [src/runtime/vue/composables/use-sessions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-sessions.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="id"></a> `id` | `string` | - |
+| <a id="useragent"></a> `userAgent` | `string` \| `null` | - |
+| <a id="createdat"></a> `createdAt` | `number` | When the device signed in, as epoch ms. |
+| <a id="updatedat"></a> `updatedAt` | `number` | When the session was last extended, as epoch ms. |
+| <a id="expiresat"></a> `expiresAt` | `number` | When the session stops signing anyone in, as epoch ms. |
+| <a id="current"></a> `current` | `boolean` | Whether this is the session this browser is signed in with. |
+| <a id="device"></a> `device` | `string` \| `null` | A short label for the device, `Chrome · macOS` style, read from its user agent; `null` when nothing in it is recognisable, so the page shows its own wording for an unknown device. |
 
 ***
 
 ### SessionsApi
 
-Defined in: [src/runtime/vue/composables/use-sessions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-sessions.ts)
-
 The session functions re-exported from your `backend/auth.ts`.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="listsessions"></a> `listSessions?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, `Record`\<`string`, `never`\>, [`SessionRow`](#sessionrow)[] \| `null`\> | [src/runtime/vue/composables/use-sessions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-sessions.ts) |
-| <a id="revokesession"></a> `revokeSession?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"public"`, \{ `sessionId`: `string`; \}, `null`\> | [src/runtime/vue/composables/use-sessions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-sessions.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="listsessions"></a> `listSessions?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, `Record`\<`string`, `never`\>, [`SessionRow`](#sessionrow)[] \| `null`\> |
+| <a id="revokesession"></a> `revokeSession?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"public"`, \{ `sessionId`: `string`; \}, `null`\> |
 
 ***
 
 ### UseSessionsOptions
 
-Defined in: [src/runtime/vue/composables/use-sessions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-sessions.ts)
-
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="api"></a> `api?` | [`SessionsApi`](#sessionsapi) | Override the injected `api.auth` namespace. | [src/runtime/vue/composables/use-sessions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-sessions.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="api"></a> `api?` | [`SessionsApi`](#sessionsapi) | Override the injected `api.auth` namespace. |
 
 ***
 
 ### UseSessionsReturn
 
-Defined in: [src/runtime/vue/composables/use-sessions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-sessions.ts)
-
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="sessions"></a> `sessions` | `ComputedRef`\<[`SessionInfo`](#sessioninfo)[] \| `undefined`\> | Active sessions, live: `[]` when signed out, `undefined` while the session is still being read (during SSR too), until the first read lands and after a failed read. | [src/runtime/vue/composables/use-sessions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-sessions.ts) |
-| <a id="current-1"></a> `current` | `ComputedRef`\<[`SessionInfo`](#sessioninfo) \| `undefined`\> | The session belonging to this browser, once the list is loaded. | [src/runtime/vue/composables/use-sessions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-sessions.ts) |
-| <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` while the session is still being read and until the first read lands (always `false` when signed out). | [src/runtime/vue/composables/use-sessions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-sessions.ts) |
-| <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while `revoke` or `revokeOthers` runs. | [src/runtime/vue/composables/use-sessions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-sessions.ts) |
-| <a id="error"></a> `error` | `ComputedRef`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last action failed, else why the list could not be read, else `null`. An action clears its own failure when the next one starts, and signing out clears it. | [src/runtime/vue/composables/use-sessions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-sessions.ts) |
-| <a id="listerror"></a> `listError` | `ComputedRef`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the list could not be read, else `null`: the read's own failure, never an action's, for a list that shows why it is empty. | [src/runtime/vue/composables/use-sessions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-sessions.ts) |
-| <a id="revoke"></a> `revoke` | (`id`) => `Promise`\<`void`\> | Sign a session out by id. The list updates on its own. Rejects with the failure, which `error` also holds. | [src/runtime/vue/composables/use-sessions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-sessions.ts) |
-| <a id="revokeothers"></a> `revokeOthers` | () => `Promise`\<`void`\> | Sign out every session except this one. The list updates on its own. Rejects with the failure, which `error` also holds. | [src/runtime/vue/composables/use-sessions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-sessions.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="sessions"></a> `sessions` | `ComputedRef`\<[`SessionInfo`](#sessioninfo)[] \| `undefined`\> | Active sessions, live: `[]` when signed out, `undefined` while the session is still being read (during SSR too), until the first read lands and after a failed read. |
+| <a id="current-1"></a> `current` | `ComputedRef`\<[`SessionInfo`](#sessioninfo) \| `undefined`\> | The session belonging to this browser, once the list is loaded. |
+| <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` while the session is still being read and until the first read lands (always `false` when signed out). |
+| <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while `revoke` or `revokeOthers` runs. |
+| <a id="error"></a> `error` | `ComputedRef`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last action failed, else why the list could not be read, else `null`. An action clears its own failure when the next one starts, and signing out clears it. |
+| <a id="listerror"></a> `listError` | `ComputedRef`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the list could not be read, else `null`: the read's own failure, never an action's, for a list that shows why it is empty. |
+| <a id="revoke"></a> `revoke` | (`id`) => `Promise`\<`void`\> | Sign a session out by id. The list updates on its own. Rejects with the failure, which `error` also holds. |
+| <a id="revokeothers"></a> `revokeOthers` | () => `Promise`\<`void`\> | Sign out every session except this one. The list updates on its own. Rejects with the failure, which `error` also holds. |
 
 ## Type Aliases
 
@@ -83,8 +75,6 @@ Defined in: [src/runtime/vue/composables/use-sessions.ts](https://github.com/qru
 ```ts
 type SessionRow = Omit<SessionInfo, "device">;
 ```
-
-Defined in: [src/runtime/vue/composables/use-sessions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-sessions.ts)
 
 A session as `listSessions` answers it: everything but the `device` label, which the browser reads.
 
@@ -95,8 +85,6 @@ A session as `listSessions` answers it: everything but the `device` label, which
 ```ts
 function useSessions(options?): UseSessionsReturn;
 ```
-
-Defined in: [src/runtime/vue/composables/use-sessions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-sessions.ts)
 
 Device-session management: list, revoke one, revoke the rest. The list is
 a live query over `listSessions` from `backend/auth.ts`, so a session

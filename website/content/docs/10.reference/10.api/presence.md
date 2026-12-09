@@ -24,26 +24,22 @@ entry's shape may change in a minor release.
 
 ### PresenceComponents
 
-Defined in: [src/convex/integrations/presence.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/presence.ts)
-
 **`Experimental`**
 
 The component handles `setupPresence` reads: pass the whole generated `components` object.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="presence"></a> `presence` | `ComponentApi` | **`Experimental`** | [src/convex/integrations/presence.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/presence.ts) |
-| <a id="backend"></a> `backend` | \{ `adapter`: \{ `findOne`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`\>; \}; \} | **`Experimental`** | [src/convex/integrations/presence.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/presence.ts) |
-| `backend.adapter` | \{ `findOne`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`\>; \} | - | [src/convex/integrations/presence.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/presence.ts) |
-| `backend.adapter.findOne` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`\> | - | [src/convex/integrations/presence.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/presence.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="presence"></a> `presence` | `ComponentApi` | **`Experimental`** |
+| <a id="backend"></a> `backend` | \{ `adapter`: \{ `findOne`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`\>; \}; \} | **`Experimental`** |
+| `backend.adapter` | \{ `findOne`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`\>; \} | - |
+| `backend.adapter.findOne` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`\> | - |
 
 ***
 
 ### PresenceRoomCheck
-
-Defined in: [src/convex/integrations/presence.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/presence.ts)
 
 **`Experimental`**
 
@@ -51,17 +47,15 @@ Who a room may let in, asked on every heartbeat.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="roomid"></a> `roomId` | `string` | **`Experimental`** The room the browser names, as `useRoomPresence` was given it. | [src/convex/integrations/presence.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/presence.ts) |
-| <a id="userid"></a> `userId` | `string` | **`Experimental`** The signed-in account. | [src/convex/integrations/presence.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/presence.ts) |
-| <a id="claims"></a> `claims` | `Record`\<`string`, `unknown`\> | **`Experimental`** Its identity claims: its role, its active workspace (`activeOrganizationId`) and the rest. | [src/convex/integrations/presence.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/presence.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="roomid"></a> `roomId` | `string` | **`Experimental`** The room the browser names, as `useRoomPresence` was given it. |
+| <a id="userid"></a> `userId` | `string` | **`Experimental`** The signed-in account. |
+| <a id="claims"></a> `claims` | `Record`\<`string`, `unknown`\> | **`Experimental`** Its identity claims: its role, its active workspace (`activeOrganizationId`) and the rest. |
 
 ***
 
 ### SetupPresenceOptions
-
-Defined in: [src/convex/integrations/presence.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/presence.ts)
 
 **`Experimental`**
 
@@ -69,16 +63,14 @@ Options for [setupPresence](#setuppresence).
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="canjoin"></a> `canJoin?` | (`room`, `ctx`) => `boolean` \| `Promise`\<`boolean`\> | **`Experimental`** Whether a signed-in account may join a room, with the mutation's `ctx` to read your tables by. Unset, every signed-in account may join any room; refuse one by returning `false`, and the heartbeat answers `forbidden`. Rooms are the app's own strings: a document's id, `workspace:<id>`. It runs on heartbeats only, so it lets people in but never takes anyone out: the mutation that takes access away (a member removed from a workspace) also calls `presence.removeRoomUser`. **Example** `canJoin: ({ roomId, claims }) => !roomId.startsWith('workspace:') \|\| roomId === `workspace:${claims.activeOrganizationId}`` | [src/convex/integrations/presence.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/presence.ts) |
-| <a id="limit"></a> `limit?` | `number` | **`Experimental`** How many people a room lists at most. Default 50. | [src/convex/integrations/presence.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/presence.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="canjoin"></a> `canJoin?` | (`room`, `ctx`) => `boolean` \| `Promise`\<`boolean`\> | **`Experimental`** Whether a signed-in account may join a room, with the mutation's `ctx` to read your tables by. Unset, every signed-in account may join any room; refuse one by returning `false`, and the heartbeat answers `forbidden`. Rooms are the app's own strings: a document's id, `workspace:<id>`. It runs on heartbeats only, so it lets people in but never takes anyone out: the mutation that takes access away (a member removed from a workspace) also calls `presence.removeRoomUser`. **Example** `canJoin: ({ roomId, claims }) => !roomId.startsWith('workspace:') \|\| roomId === `workspace:${claims.activeOrganizationId}`` |
+| <a id="limit"></a> `limit?` | `number` | **`Experimental`** How many people a room lists at most. Default 50. |
 
 ***
 
 ### RoomMember
-
-Defined in: [src/convex/integrations/presence.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/presence.ts)
 
 **`Experimental`**
 
@@ -86,19 +78,17 @@ One person in a room, as `useRoomPresence` and the base module's `<FacePile>` re
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="userid-1"></a> `userId` | `string` | **`Experimental`** | [src/convex/integrations/presence.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/presence.ts) |
-| <a id="online"></a> `online` | `boolean` | **`Experimental`** | [src/convex/integrations/presence.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/presence.ts) |
-| <a id="lastdisconnected"></a> `lastDisconnected` | `number` | **`Experimental`** | [src/convex/integrations/presence.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/presence.ts) |
-| <a id="name"></a> `name?` | `string` | **`Experimental`** Their name, when the account has one. | [src/convex/integrations/presence.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/presence.ts) |
-| <a id="image"></a> `image?` | `string` | **`Experimental`** Their picture, when the account has one. | [src/convex/integrations/presence.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/presence.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="userid-1"></a> `userId` | `string` | **`Experimental`** |
+| <a id="online"></a> `online` | `boolean` | **`Experimental`** |
+| <a id="lastdisconnected"></a> `lastDisconnected` | `number` | **`Experimental`** |
+| <a id="name"></a> `name?` | `string` | **`Experimental`** Their name, when the account has one. |
+| <a id="image"></a> `image?` | `string` | **`Experimental`** Their picture, when the account has one. |
 
 ***
 
 ### PresenceSetup
-
-Defined in: [src/convex/integrations/presence.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/presence.ts)
 
 **`Experimental`**
 
@@ -106,12 +96,12 @@ What [setupPresence](#setuppresence) returns: the three functions `backend/prese
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="list"></a> `list` | `RegisteredQuery`\<`"public"`, \{ `roomToken`: `string`; \}, `Promise`\<[`RoomMember`](#roommember)[]\>\> | **`Experimental`** The room's people, by the room token a heartbeat handed back: who is online first, as the component orders them. Signed out, as an administrator acting as someone, or once `removeRoomUser` took the caller out of the room, it lists nobody and refuses. | [src/convex/integrations/presence.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/presence.ts) |
-| <a id="heartbeat"></a> `heartbeat` | `RegisteredMutation`\<`"public"`, \{ `roomId`: `string`; `userId`: `string`; `sessionId`: `string`; `interval`: `number`; \}, `Promise`\<\{ `roomToken`: `string`; `sessionToken`: `string`; \}\>\> | **`Experimental`** Keep the signed-in account in a room. The browser's `userId` is checked against the account, never trusted. | [src/convex/integrations/presence.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/presence.ts) |
-| <a id="disconnect"></a> `disconnect` | `RegisteredMutation`\<`"public"`, \{ `sessionToken`: `string`; \}, `Promise`\<`null`\>\> | **`Experimental`** Leave the room the session token names, as a tab closes. | [src/convex/integrations/presence.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/presence.ts) |
-| <a id="presence-1"></a> `presence` | `Presence` | **`Experimental`** The component's client, for a room of your own (`listRoom`, `removeRoomUser`, `removeRoom`), which checks no sign-in. A refused heartbeat leaves the person in the room, with a room token that still lists it: `removeRoomUser`, called from the mutation that takes their access away, takes them out, and `list` then refuses them. | [src/convex/integrations/presence.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/presence.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="list"></a> `list` | `RegisteredQuery`\<`"public"`, \{ `roomToken`: `string`; \}, `Promise`\<[`RoomMember`](#roommember)[]\>\> | **`Experimental`** The room's people, by the room token a heartbeat handed back: who is online first, as the component orders them. Signed out, as an administrator acting as someone, or once `removeRoomUser` took the caller out of the room, it lists nobody and refuses. |
+| <a id="heartbeat"></a> `heartbeat` | `RegisteredMutation`\<`"public"`, \{ `roomId`: `string`; `userId`: `string`; `sessionId`: `string`; `interval`: `number`; \}, `Promise`\<\{ `roomToken`: `string`; `sessionToken`: `string`; \}\>\> | **`Experimental`** Keep the signed-in account in a room. The browser's `userId` is checked against the account, never trusted. |
+| <a id="disconnect"></a> `disconnect` | `RegisteredMutation`\<`"public"`, \{ `sessionToken`: `string`; \}, `Promise`\<`null`\>\> | **`Experimental`** Leave the room the session token names, as a tab closes. |
+| <a id="presence-1"></a> `presence` | `Presence` | **`Experimental`** The component's client, for a room of your own (`listRoom`, `removeRoomUser`, `removeRoom`), which checks no sign-in. A refused heartbeat leaves the person in the room, with a room token that still lists it: `removeRoomUser`, called from the mutation that takes their access away, takes them out, and `list` then refuses them. |
 
 ## Functions
 
@@ -120,8 +110,6 @@ What [setupPresence](#setuppresence) returns: the three functions `backend/prese
 ```ts
 function setupPresence(components, options?): PresenceSetup;
 ```
-
-Defined in: [src/convex/integrations/presence.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/presence.ts)
 
 **`Experimental`**
 

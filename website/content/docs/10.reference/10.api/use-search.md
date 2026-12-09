@@ -14,8 +14,6 @@ navigation:
 
 ### UseSearchOptions
 
-Defined in: [src/runtime/vue/composables/use-search.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-search.ts)
-
 #### Type Parameters
 
 | Type Parameter |
@@ -24,17 +22,15 @@ Defined in: [src/runtime/vue/composables/use-search.ts](https://github.com/qruto
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="term"></a> `term` | `MaybeRefOrGetter`\<`string` \| `null` \| `undefined`\> | The search term (a value, ref or getter). A blank, whitespace-only, `null` or `undefined` term skips the query. | [src/runtime/vue/composables/use-search.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-search.ts) |
-| <a id="debounce"></a> `debounce?` | `MaybeRefOrGetter`\<`number` \| `undefined`\> | Debounce, in milliseconds, before the term is sent to the server (a value, ref or getter; default 200). | [src/runtime/vue/composables/use-search.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-search.ts) |
-| <a id="args"></a> `args?` | `MaybeRefOrGetter`\<`Omit`\<`FunctionArgs`\<`Query`\>, `"query"`\>\> | Extra arguments merged with `{ query }` (e.g. `{ limit }` or filter fields). | [src/runtime/vue/composables/use-search.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-search.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="term"></a> `term` | `MaybeRefOrGetter`\<`string` \| `null` \| `undefined`\> | The search term (a value, ref or getter). A blank, whitespace-only, `null` or `undefined` term skips the query. |
+| <a id="debounce"></a> `debounce?` | `MaybeRefOrGetter`\<`number` \| `undefined`\> | Debounce, in milliseconds, before the term is sent to the server (a value, ref or getter; default 200). |
+| <a id="args"></a> `args?` | `MaybeRefOrGetter`\<`Omit`\<`FunctionArgs`\<`Query`\>, `"query"`\>\> | Extra arguments merged with `{ query }` (e.g. `{ limit }` or filter fields). |
 
 ***
 
 ### UseSearchReturn
-
-Defined in: [src/runtime/vue/composables/use-search.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-search.ts)
 
 #### Type Parameters
 
@@ -44,12 +40,12 @@ Defined in: [src/runtime/vue/composables/use-search.ts](https://github.com/qruto
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="results"></a> `results` | `ComputedRef`\<`FunctionReturnType`\<`Query`\>\> | The matching documents: an empty array while loading, while the term is blank, and after a failed read. | [src/runtime/vue/composables/use-search.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-search.ts) |
-| <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | True while a non-empty term is in flight and no result has arrived yet. | [src/runtime/vue/composables/use-search.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-search.ts) |
-| <a id="error"></a> `error` | `ComputedRef`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the search failed, or `null`. Clears once a later term reads. | [src/runtime/vue/composables/use-search.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-search.ts) |
-| <a id="term-1"></a> `term` | `ComputedRef`\<`string`\> | The debounced term currently driving the query. | [src/runtime/vue/composables/use-search.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-search.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="results"></a> `results` | `ComputedRef`\<`FunctionReturnType`\<`Query`\>\> | The matching documents: an empty array while loading, while the term is blank, and after a failed read. |
+| <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | True while a non-empty term is in flight and no result has arrived yet. |
+| <a id="error"></a> `error` | `ComputedRef`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the search failed, or `null`. Clears once a later term reads. |
+| <a id="term-1"></a> `term` | `ComputedRef`\<`string`\> | The debounced term currently driving the query. |
 
 ## Functions
 
@@ -58,8 +54,6 @@ Defined in: [src/runtime/vue/composables/use-search.ts](https://github.com/qruto
 ```ts
 function useSearch<Query>(query, options): UseSearchReturn<Query>;
 ```
-
-Defined in: [src/runtime/vue/composables/use-search.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-search.ts)
 
 Reactive, debounced full-text search. Pairs with a query created by
 `defineSearch` (or any query taking `{ query: string }`): as the term

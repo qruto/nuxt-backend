@@ -14,6 +14,15 @@
  *   gzipped, built against the tarball (bytes only: how many chunks Vite
  *   splits it into is its business). What the package's plugins, the auth
  *   client and anything else imported eagerly cost every app.
+ * - `website`: the docs site's heaviest initial JavaScript per page type,
+ *   gzipped (the home page, a docs page, a docs page with a live demo), and
+ *   what a demo loads once it starts. check-website-bundle.mjs reads it,
+ *   after `nuxt build website`.
+ * - `docs`: pages and words per docs tab, the reference included. The docs
+ *   contract (test/docs/budgets.test.ts) reads it.
+ * - `security-sink`: the `fallow-ignore-… security-sink` suppressions in the
+ *   code. Its ceiling is the count itself, so it only goes down; the docs
+ *   contract reads it too.
  *
  * `--check` measures `install` and `starter` against their ceilings (CI's
  * pack job runs it as `pnpm check:budgets`). Both install from the registry
@@ -26,10 +35,13 @@
  * change that grows or shrinks the package on purpose,
  *
  *   pnpm pack && pnpm budgets:update [tarball] [install] [starter]
+ *   pnpm budgets:update docs security-sink
+ *   nuxt build website && pnpm budgets:update website
  *
  * measures the named budgets (the tarball's alone when none is named)
- * against the tarball beside package.json and rewrites them in
- * budgets.json. Say in the change why it grew.
+ * and rewrites them in budgets.json: the first three against the tarball
+ * beside package.json, `website` against the built site. Say in the change
+ * why it grew.
  *
  * Either mode takes `--starter <dir>`, a templates/starter copy already
  * built against the tarball (the pack job's smoke test leaves one), instead
@@ -38,7 +50,7 @@
  * or more ago.
  */
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -49,10 +61,18 @@ const root = join(fileURLToPath(new URL('.', import.meta.url)), '..')
 const BUDGETS = join(root, 'budgets.json')
 /** How far above the last measurement a ceiling sits. */
 const HEADROOM = 1.05
+/** The built docs site check-website-bundle.mjs reads. */
+const SITE = join(root, 'website/.output/public')
+/** The docs content tree, one folder per tab. */
+const DOCS = join(root, 'website/content/docs')
+/** A suppression of a fallow security candidate, in a comment of either syntax. */
+const SECURITY_SINK = /fallow-ignore-(?:next-line|file)\s[^\n]*?\bsecurity-sink\b/g
 /** The npm a new user's install is measured with: the pack job's pin (see its smoke test for why). */
 const NPM = ['--yes', 'npm@11.17.0']
 /** Every budget, in the order budgets.json lists them. */
-const NAMES = ['tarball', 'install', 'starter']
+const NAMES = ['tarball', 'install', 'starter', 'website', 'docs', 'security-sink']
+/** The budgets measured against the packed tarball. */
+const PACKED = new Set(['tarball', 'install', 'starter'])
 
 /** budgets.json, parsed. */
 export function readBudgets() {
@@ -71,24 +91,68 @@ export function measure(dir) {
   return { bytes, files }
 }
 
-/**
- * The ceiling for a measurement: bytes rounded up to three significant
- * figures (10 kB on a 4 MB tarball, 1 kB on a 100 kB entry), files, when
- * it counts them, up to a whole file.
- */
-export function ceilingFor({ bytes, files }) {
-  const raw = bytes * HEADROOM
+/** Rounded up to three significant figures: 10 kB on a 4 MB tarball, 1 kB on a 100 kB entry. */
+function threeFigures(raw) {
   const step = 10 ** Math.max(0, Math.floor(Math.log10(raw)) - 2)
-  const ceiling = { bytes: Math.ceil(raw / step) * step }
-  return files === undefined ? ceiling : { ...ceiling, files: Math.ceil(files * HEADROOM) }
+  return Math.ceil(raw / step) * step
 }
 
-/** One message per limit a measurement goes over; empty when it fits the ceiling. */
-export function overBudget(measured, ceiling) {
-  const over = []
-  if (measured.bytes > ceiling.bytes) over.push(`${measured.bytes.toLocaleString('en')} bytes, ceiling ${ceiling.bytes.toLocaleString('en')}`)
-  if (ceiling.files !== undefined && measured.files > ceiling.files) over.push(`${measured.files} files, ceiling ${ceiling.files}`)
-  return over
+/** Each quantity's ceiling from its measurement. */
+const LIMITS = {
+  bytes: value => threeFigures(value * HEADROOM),
+  words: value => threeFigures(value * HEADROOM),
+  files: value => Math.ceil(value * HEADROOM),
+  pages: value => Math.ceil(value * HEADROOM),
+  // No headroom: a new suppression moves the ceiling in a reviewed diff.
+  suppressions: value => value,
+}
+
+/**
+ * The ceiling for a measurement: bytes and words 5% up, rounded up to three
+ * significant figures, files and pages 5% up to a whole one, suppressions
+ * where they are. A group (a docs tab, a page type) gets one per member.
+ */
+export function ceilingFor(measured) {
+  return Object.fromEntries(Object.entries(measured).map(([key, value]) =>
+    [key, typeof value === 'object' ? ceilingFor(value) : LIMITS[key](value)]))
+}
+
+/** One message per limit a measurement goes over, or has none; empty when it fits the ceiling. */
+export function overBudget(measured, ceiling, at = '') {
+  return Object.entries(measured).flatMap(([key, value]) => {
+    const limit = ceiling?.[key]
+    if (limit === undefined) return [`${at}${key} has no ceiling`]
+    if (typeof value === 'object') return overBudget(value, limit, `${at}${key}: `)
+    return value > limit ? [`${at}${value.toLocaleString('en')} ${key}, ceiling ${limit.toLocaleString('en')}`] : []
+  })
+}
+
+/** Pages and words per docs tab (`04.build` is `build`), each page's words after its frontmatter. */
+export function measureDocs(dir = DOCS) {
+  const tabs = readdirSync(dir, { withFileTypes: true }).filter(entry => entry.isDirectory()).sort((a, b) => a.name.localeCompare(b.name, 'en'))
+  return Object.fromEntries(tabs.map((tab) => {
+    let pages = 0
+    let words = 0
+    for (const entry of readdirSync(join(dir, tab.name), { recursive: true, withFileTypes: true })) {
+      if (!entry.isFile() || !entry.name.endsWith('.md')) continue
+      pages += 1
+      const body = readFileSync(join(entry.parentPath, entry.name), 'utf8').replace(/^---\n[\s\S]*?\n---\n/, '')
+      words += body.split(/\s+/).filter(Boolean).length
+    }
+    return [tab.name.replace(/^\d+\./, ''), { pages, words }]
+  }))
+}
+
+/**
+ * The security-sink suppressions in the files git tracks: Markdown, the
+ * vendored skills (which spell the syntax out) and links left out.
+ */
+export function countSuppressions() {
+  const files = execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' }).split('\0')
+    .filter(file => file && !file.startsWith('.agents/') && !file.endsWith('.md') && lstatSync(join(root, file), { throwIfNoEntry: false })?.isFile())
+  let suppressions = 0
+  for (const file of files) suppressions += readFileSync(join(root, file), 'utf8').match(SECURITY_SINK)?.length ?? 0
+  return { suppressions }
 }
 
 /**
@@ -202,12 +266,10 @@ async function measureStarter(tarball, built) {
   }
 }
 
-/** A measurement as the log reads it. */
-const described = (name, { bytes, files }) =>
-  name === 'starter' ? `starter entry: ${bytes.toLocaleString('en')} bytes gzipped` : `${name}: ${bytes.toLocaleString('en')} bytes in ${files} files`
-
-/** A ceiling as the log reads it. */
-const limit = ({ bytes, files }) => (files === undefined ? bytes.toLocaleString('en') : `${bytes.toLocaleString('en')} / ${files}`)
+/** A measurement or a ceiling as the log reads it. */
+const described = measured => Object.entries(measured)
+  .map(([key, value]) => typeof value === 'object' ? `${key} (${described(value)})` : `${value.toLocaleString('en')} ${key}`)
+  .join(', ')
 
 /** The tarball's measurement: every file it carries, unpacked. */
 function measureTarball(tarball) {
@@ -221,11 +283,24 @@ function measureTarball(tarball) {
   }
 }
 
-/** Measure one budget against the packed tarball. */
+/** The built site's heaviest JavaScript per page type (check-website-bundle.mjs says how it is read). */
+async function measureSite() {
+  if (!existsSync(join(SITE, '_nuxt'))) {
+    console.error(`budgets: no built site at ${SITE}: run \`nuxt build website\` first (CI's website job says with which environment).`)
+    process.exit(1)
+  }
+  const { checkSite, siteBytes } = await import('./check-website-bundle.mjs')
+  return siteBytes(checkSite(SITE).results)
+}
+
+/** Measure one budget: the first three against the packed tarball. */
 async function measureBudget(name, tarball, starter) {
   if (name === 'tarball') return measureTarball(tarball)
   if (name === 'install') return measureInstall(tarball)
-  return measureStarter(tarball, starter)
+  if (name === 'starter') return measureStarter(tarball, starter)
+  if (name === 'website') return measureSite()
+  if (name === 'docs') return measureDocs()
+  return countSuppressions()
 }
 
 /**
@@ -243,7 +318,7 @@ async function check(tarball, starter) {
     const { ceiling } = budgets[name]
     const over = overBudget(size, ceiling)
     if (over.length === 0) {
-      console.log(`  ✓ ${described(name, size)} (ceiling ${limit(ceiling)})`)
+      console.log(`  ✓ ${name}: ${described(size)} (ceiling ${described(ceiling)})`)
       continue
     }
     const message = `over the ${name} budget: ${over.join('; ')}. If the growth is intended, run \`pnpm budgets:update ${name}\` and say why in the change.`
@@ -257,19 +332,19 @@ async function check(tarball, starter) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: { check: { type: 'boolean' }, starter: { type: 'string' } } })
-  const tarball = packedTarball()
-  if (values.check) process.exit((await check(tarball, values.starter)) ? 0 : 1)
+  if (values.check) process.exit((await check(packedTarball(), values.starter)) ? 0 : 1)
   const names = positionals.length > 0 ? positionals : ['tarball']
   const unknown = names.filter(name => !NAMES.includes(name))
   if (unknown.length > 0) {
     console.error(`budgets: no budget named ${unknown.join(', ')}; the budgets are ${NAMES.join(', ')}`)
     process.exit(1)
   }
+  const tarball = names.some(name => PACKED.has(name)) ? packedTarball() : undefined
   const budgets = readBudgets()
   for (const name of names) {
     const measured = await measureBudget(name, tarball, values.starter)
     budgets[name] = { measured, ceiling: ceilingFor(measured) }
-    console.log(`budgets: ${described(name, measured)}, ceiling ${limit(budgets[name].ceiling)}`)
+    console.log(`budgets: ${name}: ${described(measured)}; ceiling ${described(budgets[name].ceiling)}`)
   }
   writeFileSync(BUDGETS, `${JSON.stringify(Object.fromEntries(NAMES.filter(name => budgets[name]).map(name => [name, budgets[name]])), null, 2)}\n`)
 }

@@ -215,7 +215,9 @@ const lookupSignal = computed<Signal>(() => {
           <span class="op50">subject</span>
           <span class="font-mono">{{ preview.subject }}</span>
         </div>
-        <!-- sandbox with no allowances: the email's HTML renders, its scripts never run -->
+        <!-- sandbox with no allowances: the email's HTML renders, its scripts never run. The markup is the
+             app's own email template, rendered by its dev deployment; verified 2026-12-09 -->
+        <!-- fallow-ignore-next-line security-sink -->
         <iframe
           class="block border border-base rounded"
           :class="width === 'narrow' ? 'w-[375px]' : 'w-full'"

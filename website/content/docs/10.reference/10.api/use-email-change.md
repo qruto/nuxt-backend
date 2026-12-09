@@ -14,36 +14,32 @@ navigation:
 
 ### UseEmailChangeOptions
 
-Defined in: [src/runtime/vue/composables/use-email-change.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-email-change.ts)
-
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="validateemail"></a> `validateEmail?` | (`email`) => `string` \| `boolean` | Gate the new address before any code is sent. Return `true` to accept, `false` for the default message, or a string for a custom one. Default: a basic shape check. | [src/runtime/vue/composables/use-email-change.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-email-change.ts) |
-| <a id="onchanged"></a> `onChanged?` | (`newEmail`) => `unknown` | Called once the account has moved to the new address. | [src/runtime/vue/composables/use-email-change.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-email-change.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="validateemail"></a> `validateEmail?` | (`email`) => `string` \| `boolean` | Gate the new address before any code is sent. Return `true` to accept, `false` for the default message, or a string for a custom one. Default: a basic shape check. |
+| <a id="onchanged"></a> `onChanged?` | (`newEmail`) => `unknown` | Called once the account has moved to the new address. |
 
 ***
 
 ### UseEmailChangeReturn
 
-Defined in: [src/runtime/vue/composables/use-email-change.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-email-change.ts)
-
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="step"></a> `step` | `Ref`\<[`EmailChangeStep`](#emailchangestep)\> | - | [src/runtime/vue/composables/use-email-change.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-email-change.ts) |
-| <a id="newemail"></a> `newEmail` | `Ref`\<`string`\> | The address the account moves to. | [src/runtime/vue/composables/use-email-change.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-email-change.ts) |
-| <a id="otp"></a> `otp` | `Ref`\<`string`\> | The code of the current step. | [src/runtime/vue/composables/use-email-change.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-email-change.ts) |
-| <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while a step's call runs. | [src/runtime/vue/composables/use-email-change.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-email-change.ts) |
-| <a id="error"></a> `error` | `Ref`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last step failed, or `null`: `invalid_input` on `email` for an address that does not pass, `rate_limited`, … Set it to `null` to clear it. | [src/runtime/vue/composables/use-email-change.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-email-change.ts) |
-| <a id="retryafter"></a> `retryAfter` | `Ref`\<`number` \| `null`\> | Seconds until a rate-limited step can be retried; `null` otherwise. | [src/runtime/vue/composables/use-email-change.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-email-change.ts) |
-| <a id="emailvalid"></a> `emailValid` | `ComputedRef`\<`boolean`\> | Whether `newEmail` passes `validateEmail` and differs from the current address. | [src/runtime/vue/composables/use-email-change.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-email-change.ts) |
-| <a id="start"></a> `start` | () => `Promise`\<`void`\> | Email a code to the current address → `confirm-current`. | [src/runtime/vue/composables/use-email-change.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-email-change.ts) |
-| <a id="confirmcurrent"></a> `confirmCurrent` | () => `Promise`\<`void`\> | Check the current address's code, then email a code to the new one → `verify-new`. | [src/runtime/vue/composables/use-email-change.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-email-change.ts) |
-| <a id="verifynew"></a> `verifyNew` | () => `Promise`\<`void`\> | Check the new address's code: the account moves to it → `done`. | [src/runtime/vue/composables/use-email-change.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-email-change.ts) |
-| <a id="reset"></a> `reset` | () => `void` | Back to `enter-email`, everything cleared. | [src/runtime/vue/composables/use-email-change.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-email-change.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="step"></a> `step` | `Ref`\<[`EmailChangeStep`](#emailchangestep)\> | - |
+| <a id="newemail"></a> `newEmail` | `Ref`\<`string`\> | The address the account moves to. |
+| <a id="otp"></a> `otp` | `Ref`\<`string`\> | The code of the current step. |
+| <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while a step's call runs. |
+| <a id="error"></a> `error` | `Ref`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last step failed, or `null`: `invalid_input` on `email` for an address that does not pass, `rate_limited`, … Set it to `null` to clear it. |
+| <a id="retryafter"></a> `retryAfter` | `Ref`\<`number` \| `null`\> | Seconds until a rate-limited step can be retried; `null` otherwise. |
+| <a id="emailvalid"></a> `emailValid` | `ComputedRef`\<`boolean`\> | Whether `newEmail` passes `validateEmail` and differs from the current address. |
+| <a id="start"></a> `start` | () => `Promise`\<`void`\> | Email a code to the current address → `confirm-current`. |
+| <a id="confirmcurrent"></a> `confirmCurrent` | () => `Promise`\<`void`\> | Check the current address's code, then email a code to the new one → `verify-new`. |
+| <a id="verifynew"></a> `verifyNew` | () => `Promise`\<`void`\> | Check the new address's code: the account moves to it → `done`. |
+| <a id="reset"></a> `reset` | () => `void` | Back to `enter-email`, everything cleared. |
 
 ## Type Aliases
 
@@ -52,8 +48,6 @@ Defined in: [src/runtime/vue/composables/use-email-change.ts](https://github.com
 ```ts
 type EmailChangeStep = "enter-email" | "confirm-current" | "verify-new" | "done";
 ```
-
-Defined in: [src/runtime/vue/composables/use-email-change.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-email-change.ts)
 
 The email change, by code at both addresses:
 `enter-email` → `start` emails a code to the current address →
@@ -68,8 +62,6 @@ address → `verify-new` → `verifyNew` checks that one and moves the account �
 ```ts
 function useEmailChange(options?): UseEmailChangeReturn;
 ```
-
-Defined in: [src/runtime/vue/composables/use-email-change.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-email-change.ts)
 
 The headless email change behind `<ProfileSettings>`: a code from the
 current address proves the person asking still holds it, a code from the

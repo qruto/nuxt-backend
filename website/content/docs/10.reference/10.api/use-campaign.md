@@ -14,17 +14,15 @@ navigation:
 
 ### UseCampaignReturn
 
-Defined in: [src/runtime/vue/composables/use-campaign.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-campaign.ts)
-
 What [useCampaign](#usecampaign) returns.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="discountcode"></a> `discountCode` | `ComputedRef`\<`string` \| `undefined`\> | The discount code the address carries (`?discount=` or the provider's own `?discount_code=`), when it could be a code at all. The checkout applies it; a page never repeats it, and whether it is valid is the provider's to say, at checkout. | [src/runtime/vue/composables/use-campaign.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-campaign.ts) |
-| <a id="attribution"></a> `attribution` | `ComputedRef`\<[`CampaignAttribution`](/docs/reference/api/use-billing#campaignattribution) \| `undefined`\> | The address's `utm_*` parameters, trimmed, or `undefined` without any. | [src/runtime/vue/composables/use-campaign.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-campaign.ts) |
-| <a id="checkoutoptions"></a> `checkoutOptions` | `ComputedRef`\<`Pick`\<[`CheckoutOptions`](/docs/reference/api/use-billing#checkoutoptions), `"discountCode"` \| `"utm"`\>\> | Both, as checkout options: spread them into `checkout` or `topUp`. | [src/runtime/vue/composables/use-campaign.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-campaign.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="discountcode"></a> `discountCode` | `ComputedRef`\<`string` \| `undefined`\> | The discount code the address carries (`?discount=` or the provider's own `?discount_code=`), when it could be a code at all. The checkout applies it; a page never repeats it, and whether it is valid is the provider's to say, at checkout. |
+| <a id="attribution"></a> `attribution` | `ComputedRef`\<[`CampaignAttribution`](/docs/reference/api/use-billing#campaignattribution) \| `undefined`\> | The address's `utm_*` parameters, trimmed, or `undefined` without any. |
+| <a id="checkoutoptions"></a> `checkoutOptions` | `ComputedRef`\<`Pick`\<[`CheckoutOptions`](/docs/reference/api/use-billing#checkoutoptions), `"discountCode"` \| `"utm"`\>\> | Both, as checkout options: spread them into `checkout` or `topUp`. |
 
 ## Functions
 
@@ -33,8 +31,6 @@ What [useCampaign](#usecampaign) returns.
 ```ts
 function useCampaign(): UseCampaignReturn;
 ```
-
-Defined in: [src/runtime/vue/composables/use-campaign.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-campaign.ts)
 
 The campaign a visitor arrived with, read from the address: a campaign
 link's discount code and its UTM attribution, ready for checkout. Read

@@ -8,11 +8,11 @@ import { ceilingFor, measureClientEntry, measureInstalled, overBudget, readBudge
 // budgets.json moves only through `pnpm budgets:update`, so every ceiling is
 // the one its measurement implies: a hand-raised ceiling fails here.
 describe('budgets.json', () => {
-  it('holds the tarball, install and starter budgets', () => {
-    expect(Object.keys(readBudgets()).sort()).toEqual(['install', 'starter', 'tarball'])
+  it('holds the package, website, docs and suppression budgets', () => {
+    expect(Object.keys(readBudgets())).toEqual(['tarball', 'install', 'starter', 'website', 'docs', 'security-sink'])
   })
 
-  it.each(Object.entries(readBudgets()))('%s sits 5%% above its measurement', (_name, budget) => {
+  it.each(Object.entries(readBudgets()))('%s sits at the ceiling its measurement implies', (_name, budget) => {
     expect(budget.ceiling).toEqual(ceilingFor(budget.measured))
   })
 
@@ -22,11 +22,18 @@ describe('budgets.json', () => {
     expect(ceilingFor({ bytes: 104_833 })).toEqual({ bytes: 111_000 })
   })
 
+  it('gives each member of a group its own ceiling, and suppressions none above their count', () => {
+    expect(ceilingFor({ start: { pages: 22, words: 42_845 }, home: { bytes: 301_234 } })).toEqual({ start: { pages: 24, words: 45_000 }, home: { bytes: 317_000 } })
+    expect(ceilingFor({ suppressions: 46 })).toEqual({ suppressions: 46 })
+  })
+
   it('reports each limit a measurement goes over', () => {
     const ceiling = { bytes: 1000, files: 10 }
     expect(overBudget({ bytes: 1000, files: 10 }, ceiling)).toEqual([])
     expect(overBudget({ bytes: 1001, files: 11 }, ceiling)).toEqual(['1,001 bytes, ceiling 1,000', '11 files, ceiling 10'])
     expect(overBudget({ bytes: 1000 }, { bytes: 1000 })).toEqual([])
+    expect(overBudget({ start: { pages: 25, words: 1 }, new: { pages: 1, words: 1 } }, { start: { pages: 24, words: 45_000 } }))
+      .toEqual(['start: 25 pages, ceiling 24', 'new has no ceiling'])
   })
 })
 

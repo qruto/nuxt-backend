@@ -14,8 +14,6 @@ navigation:
 
 ### WaitlistStatusView
 
-Defined in: [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts)
-
 One person's standing, as their status page reads it.
 
 #### Extended by
@@ -24,25 +22,23 @@ One person's standing, as their status page reads it.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="status"></a> `status` | [`WaitlistStatus`](#waitliststatus) | - | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="position"></a> `position` | `number` \| `null` | The place among the people waiting, 1-based; `null` once the person is no longer waiting, and always where rank is private (`place: { rank: false }`). | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="total"></a> `total` | `number` | How many people wait; 0 where rank is private. | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="joinedat"></a> `joinedAt` | `number` | When the code proved the address, epoch ms: the date the line goes by. Friends never move it; they move the place. 0 on `useWaitlist`'s stand-in before the live status answers. | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="friends"></a> `friends` | `number` | The friends who joined through their link and count. | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="cap"></a> `cap` | `number` \| `null` | The most friends that count for one person; `null` for no limit, 0 when sharing is off. | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="credit"></a> `credit` | `number` | How far up the line friends (and a friend's welcome) moved them, in ms; 0 once they stop waiting. | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="perfriend"></a> `perFriend` | `number` | How far each friend moves them, in ms; 0 when sharing is off. | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="wave"></a> `wave` | \| [`WaitlistWaveStanding`](/docs/reference/api/access#waitlistwavestanding) \| `null` | Where they stand against the planned wave; `null` when none is planned or they no longer wait. | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="sharecode"></a> `shareCode` | `string` | The code of their share link: `?ref=<shareCode>` on the page that holds the form. | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="launchnews"></a> `launchNews` | `boolean` | Whether they asked for launch news. | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="status"></a> `status` | [`WaitlistStatus`](#waitliststatus) | - |
+| <a id="position"></a> `position` | `number` \| `null` | The place among the people waiting, 1-based; `null` once the person is no longer waiting, and always where rank is private (`place: { rank: false }`). |
+| <a id="total"></a> `total` | `number` | How many people wait; 0 where rank is private. |
+| <a id="joinedat"></a> `joinedAt` | `number` | When the code proved the address, epoch ms: the date the line goes by. Friends never move it; they move the place. 0 on `useWaitlist`'s stand-in before the live status answers. |
+| <a id="friends"></a> `friends` | `number` | The friends who joined through their link and count. |
+| <a id="cap"></a> `cap` | `number` \| `null` | The most friends that count for one person; `null` for no limit, 0 when sharing is off. |
+| <a id="credit"></a> `credit` | `number` | How far up the line friends (and a friend's welcome) moved them, in ms; 0 once they stop waiting. |
+| <a id="perfriend"></a> `perFriend` | `number` | How far each friend moves them, in ms; 0 when sharing is off. |
+| <a id="wave"></a> `wave` | \| [`WaitlistWaveStanding`](/docs/reference/api/access#waitlistwavestanding) \| `null` | Where they stand against the planned wave; `null` when none is planned or they no longer wait. |
+| <a id="sharecode"></a> `shareCode` | `string` | The code of their share link: `?ref=<shareCode>` on the page that holds the form. |
+| <a id="launchnews"></a> `launchNews` | `boolean` | Whether they asked for launch news. |
 
 ***
 
 ### WaitlistPlace
-
-Defined in: [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts)
 
 What a join leaves behind in `useWaitlist` and the form's `joined` event: the place a verified address holds.
 
@@ -52,191 +48,177 @@ What a join leaves behind in `useWaitlist` and the form's `joined` event: the pl
 
 #### Properties
 
-| Property | Type | Description | Inherited from | Defined in |
-| ------ | ------ | ------ | ------ | ------ |
-| <a id="status-1"></a> `status` | [`WaitlistStatus`](#waitliststatus) | - | [`WaitlistStatusView`](#waitliststatusview).[`status`](#status) | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="position-1"></a> `position` | `number` \| `null` | The place among the people waiting, 1-based; `null` once the person is no longer waiting, and always where rank is private (`place: { rank: false }`). | [`WaitlistStatusView`](#waitliststatusview).[`position`](#position) | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="total-1"></a> `total` | `number` | How many people wait; 0 where rank is private. | [`WaitlistStatusView`](#waitliststatusview).[`total`](#total) | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="joinedat-1"></a> `joinedAt` | `number` | When the code proved the address, epoch ms: the date the line goes by. Friends never move it; they move the place. 0 on `useWaitlist`'s stand-in before the live status answers. | [`WaitlistStatusView`](#waitliststatusview).[`joinedAt`](#joinedat) | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="friends-1"></a> `friends` | `number` | The friends who joined through their link and count. | [`WaitlistStatusView`](#waitliststatusview).[`friends`](#friends) | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="cap-1"></a> `cap` | `number` \| `null` | The most friends that count for one person; `null` for no limit, 0 when sharing is off. | [`WaitlistStatusView`](#waitliststatusview).[`cap`](#cap) | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="credit-1"></a> `credit` | `number` | How far up the line friends (and a friend's welcome) moved them, in ms; 0 once they stop waiting. | [`WaitlistStatusView`](#waitliststatusview).[`credit`](#credit) | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="perfriend-1"></a> `perFriend` | `number` | How far each friend moves them, in ms; 0 when sharing is off. | [`WaitlistStatusView`](#waitliststatusview).[`perFriend`](#perfriend) | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="wave-1"></a> `wave` | \| [`WaitlistWaveStanding`](/docs/reference/api/access#waitlistwavestanding) \| `null` | Where they stand against the planned wave; `null` when none is planned or they no longer wait. | [`WaitlistStatusView`](#waitliststatusview).[`wave`](#wave) | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="sharecode-1"></a> `shareCode` | `string` | The code of their share link: `?ref=<shareCode>` on the page that holds the form. | [`WaitlistStatusView`](#waitliststatusview).[`shareCode`](#sharecode) | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="launchnews-1"></a> `launchNews` | `boolean` | Whether they asked for launch news. | [`WaitlistStatusView`](#waitliststatusview).[`launchNews`](#launchnews) | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="token"></a> `token` | `string` | The signed token of the status link, `/waitlist#<token>`. | - | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
+| Property | Type | Description | Inherited from |
+| ------ | ------ | ------ | ------ |
+| <a id="status-1"></a> `status` | [`WaitlistStatus`](#waitliststatus) | - | [`WaitlistStatusView`](#waitliststatusview).[`status`](#status) |
+| <a id="position-1"></a> `position` | `number` \| `null` | The place among the people waiting, 1-based; `null` once the person is no longer waiting, and always where rank is private (`place: { rank: false }`). | [`WaitlistStatusView`](#waitliststatusview).[`position`](#position) |
+| <a id="total-1"></a> `total` | `number` | How many people wait; 0 where rank is private. | [`WaitlistStatusView`](#waitliststatusview).[`total`](#total) |
+| <a id="joinedat-1"></a> `joinedAt` | `number` | When the code proved the address, epoch ms: the date the line goes by. Friends never move it; they move the place. 0 on `useWaitlist`'s stand-in before the live status answers. | [`WaitlistStatusView`](#waitliststatusview).[`joinedAt`](#joinedat) |
+| <a id="friends-1"></a> `friends` | `number` | The friends who joined through their link and count. | [`WaitlistStatusView`](#waitliststatusview).[`friends`](#friends) |
+| <a id="cap-1"></a> `cap` | `number` \| `null` | The most friends that count for one person; `null` for no limit, 0 when sharing is off. | [`WaitlistStatusView`](#waitliststatusview).[`cap`](#cap) |
+| <a id="credit-1"></a> `credit` | `number` | How far up the line friends (and a friend's welcome) moved them, in ms; 0 once they stop waiting. | [`WaitlistStatusView`](#waitliststatusview).[`credit`](#credit) |
+| <a id="perfriend-1"></a> `perFriend` | `number` | How far each friend moves them, in ms; 0 when sharing is off. | [`WaitlistStatusView`](#waitliststatusview).[`perFriend`](#perfriend) |
+| <a id="wave-1"></a> `wave` | \| [`WaitlistWaveStanding`](/docs/reference/api/access#waitlistwavestanding) \| `null` | Where they stand against the planned wave; `null` when none is planned or they no longer wait. | [`WaitlistStatusView`](#waitliststatusview).[`wave`](#wave) |
+| <a id="sharecode-1"></a> `shareCode` | `string` | The code of their share link: `?ref=<shareCode>` on the page that holds the form. | [`WaitlistStatusView`](#waitliststatusview).[`shareCode`](#sharecode) |
+| <a id="launchnews-1"></a> `launchNews` | `boolean` | Whether they asked for launch news. | [`WaitlistStatusView`](#waitliststatusview).[`launchNews`](#launchnews) |
+| <a id="token"></a> `token` | `string` | The signed token of the status link, `/waitlist#<token>`. | - |
 
 ***
 
 ### WaitlistEntryRow
 
-Defined in: [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts)
-
 One entry as the Waitlist tab lists it.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="id"></a> `id` | `string` | - | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="email"></a> `email` | `string` | - | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="status-2"></a> `status` | [`WaitlistStatus`](#waitliststatus) | - | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="source"></a> `source` | `string` | - | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="answers"></a> `answers` | `Record`\<`string`, `string`\> | - | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="locale"></a> `locale` | `string` \| `null` | - | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="note"></a> `note` | `string` \| `null` | - | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="verifiedat"></a> `verifiedAt` | `number` | When the code proved the address, epoch ms. | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="boost"></a> `boost` | `number` | The friends who joined through its link. | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="launchnews-2"></a> `launchNews` | `boolean` | Whether it asked for launch news. | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="mirror"></a> `mirror` | `string` \| `null` | The state of its contact at the email provider: `pending`, `synced`, `drift` or `skipped`; `null` without launch news. | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="declinedfor"></a> `declinedFor` | `string` \| `null` | `abuse` for an entry removed as abuse. | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="id"></a> `id` | `string` | - |
+| <a id="email"></a> `email` | `string` | - |
+| <a id="status-2"></a> `status` | [`WaitlistStatus`](#waitliststatus) | - |
+| <a id="source"></a> `source` | `string` | - |
+| <a id="answers"></a> `answers` | `Record`\<`string`, `string`\> | - |
+| <a id="locale"></a> `locale` | `string` \| `null` | - |
+| <a id="note"></a> `note` | `string` \| `null` | - |
+| <a id="verifiedat"></a> `verifiedAt` | `number` | When the code proved the address, epoch ms. |
+| <a id="boost"></a> `boost` | `number` | The friends who joined through its link. |
+| <a id="launchnews-2"></a> `launchNews` | `boolean` | Whether it asked for launch news. |
+| <a id="mirror"></a> `mirror` | `string` \| `null` | The state of its contact at the email provider: `pending`, `synced`, `drift` or `skipped`; `null` without launch news. |
+| <a id="declinedfor"></a> `declinedFor` | `string` \| `null` | `abuse` for an entry removed as abuse. |
 
 ***
 
 ### WaitlistConsole
 
-Defined in: [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts)
-
 Everything the Waitlist tab shows.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="counts"></a> `counts` | `Record`\<[`WaitlistStatus`](#waitliststatus), `number`\> | - | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="mirror-1"></a> `mirror` | \{ `pending`: `number`; `drift`: `number`; \} | The contacts waiting to be written to the email provider, and those that drifted from their entries. | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| `mirror.pending` | `number` | - | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| `mirror.drift` | `number` | - | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="entries"></a> `entries` | [`WaitlistEntryRow`](#waitlistentryrow)[] | The oldest entries of the chosen status (waiting by default), at most 200. | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="questions"></a> `questions` | [`WaitlistQuestions`](/docs/reference/api/access#waitlistquestions-1) | The questions the app asks, with their choices: the filter's. | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="wave-2"></a> `wave` | \| \{ `size`: `number`; `opensAt`: `number` \| `null`; \} \| `null` | The next wave as planned: how many from the front of the line, and when it opens; `null` when none is planned. | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="counts"></a> `counts` | `Record`\<[`WaitlistStatus`](#waitliststatus), `number`\> | - |
+| <a id="mirror-1"></a> `mirror` | \{ `pending`: `number`; `drift`: `number`; \} | The contacts waiting to be written to the email provider, and those that drifted from their entries. |
+| `mirror.pending` | `number` | - |
+| `mirror.drift` | `number` | - |
+| <a id="entries"></a> `entries` | [`WaitlistEntryRow`](#waitlistentryrow)[] | The oldest entries of the chosen status (waiting by default), at most 200. |
+| <a id="questions"></a> `questions` | [`WaitlistQuestions`](/docs/reference/api/access#waitlistquestions-1) | The questions the app asks, with their choices: the filter's. |
+| <a id="wave-2"></a> `wave` | \| \{ `size`: `number`; `opensAt`: `number` \| `null`; \} \| `null` | The next wave as planned: how many from the front of the line, and when it opens; `null` when none is planned. |
 
 ***
 
 ### WaitlistCaps
 
-Defined in: [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts)
-
 The room a wave has, read from the services that bound it.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="codes"></a> `codes` | \| \{ `left`: `number`; `limit`: `number`; \} \| `null` | The sign-in codes new addresses may still ask for this hour; `null` when no rate limiter is mounted. | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="emails"></a> `emails` | \| \{ `used`: `number`; `limit`: `number` \| `null`; \} \| `null` | The email plan's quota for today; `null` when the provider's usage could not be read. | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="codes"></a> `codes` | \| \{ `left`: `number`; `limit`: `number`; \} \| `null` | The sign-in codes new addresses may still ask for this hour; `null` when no rate limiter is mounted. |
+| <a id="emails"></a> `emails` | \| \{ `used`: `number`; `limit`: `number` \| `null`; \} \| `null` | The email plan's quota for today; `null` when the provider's usage could not be read. |
 
 ***
 
 ### WaitlistApiRefs
 
-Defined in: [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts)
-
 The functions re-exported from your `backend/waitlist.ts`.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="getwaitlistquestions"></a> `getWaitlistQuestions?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, `Record`\<`string`, `never`\>, `Readonly`\<`Record`\<`string`, readonly `string`[]\>\>\> | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| <a id="joinwaitlist"></a> `joinWaitlist?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `email`: `string`; `answers?`: `Record`\<`string`, `string`\>; `launchNews?`: `boolean`; `launchNewsText?`: `string`; `source?`: `string`; `ref?`: `string`; `locale?`: `string`; `human?`: `string` \| `null`; \}, \| \{ `join`: `string`; \} \| `null`\> | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| <a id="waitliststatus-1"></a> `waitlistStatus?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, \{ `token`: `string`; \}, [`WaitlistStatusView`](#waitliststatusview) \| `null`\> | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| <a id="leavewaitlist"></a> `leaveWaitlist?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"public"`, \{ `token`: `string`; \}, `null`\> | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| <a id="getwaitlistconsole"></a> `getWaitlistConsole?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, \{ `status?`: [`WaitlistStatus`](#waitliststatus); `domain?`: `string`; `source?`: `string`; `question?`: `string`; `answer?`: `string`; \}, [`WaitlistConsole`](#waitlistconsole) \| `null`\> | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| <a id="admitwaitlist"></a> `admitWaitlist?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"public"`, \{ `ids?`: `string`[]; `next?`: `number`; \}, \{ `admitted`: `number`; \}\> | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| <a id="declinewaitlist"></a> `declineWaitlist?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"public"`, \{ `ids`: `string`[]; `abuse?`: `boolean`; \}, \{ `declined`: `number`; \}\> | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| <a id="notewaitlist"></a> `noteWaitlist?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"public"`, \{ `id`: `string`; `note`: `string`; \}, `null`\> | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| <a id="getwaitlistcaps"></a> `getWaitlistCaps?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, `Record`\<`string`, `never`\>, [`WaitlistCaps`](#waitlistcaps) \| `null`\> | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| <a id="planwaitlistwave"></a> `planWaitlistWave?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"public"`, \{ `size`: `number` \| `null`; `opensAt?`: `number` \| `null`; \}, `null`\> | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="getwaitlistquestions"></a> `getWaitlistQuestions?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, `Record`\<`string`, `never`\>, `Readonly`\<`Record`\<`string`, readonly `string`[]\>\>\> |
+| <a id="joinwaitlist"></a> `joinWaitlist?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `email`: `string`; `answers?`: `Record`\<`string`, `string`\>; `launchNews?`: `boolean`; `launchNewsText?`: `string`; `source?`: `string`; `ref?`: `string`; `locale?`: `string`; `human?`: `string` \| `null`; \}, \| \{ `join`: `string`; \} \| `null`\> |
+| <a id="waitliststatus-1"></a> `waitlistStatus?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, \{ `token`: `string`; \}, [`WaitlistStatusView`](#waitliststatusview) \| `null`\> |
+| <a id="leavewaitlist"></a> `leaveWaitlist?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"public"`, \{ `token`: `string`; \}, `null`\> |
+| <a id="getwaitlistconsole"></a> `getWaitlistConsole?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, \{ `status?`: [`WaitlistStatus`](#waitliststatus); `domain?`: `string`; `source?`: `string`; `question?`: `string`; `answer?`: `string`; \}, [`WaitlistConsole`](#waitlistconsole) \| `null`\> |
+| <a id="admitwaitlist"></a> `admitWaitlist?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"public"`, \{ `ids?`: `string`[]; `next?`: `number`; \}, \{ `admitted`: `number`; \}\> |
+| <a id="declinewaitlist"></a> `declineWaitlist?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"public"`, \{ `ids`: `string`[]; `abuse?`: `boolean`; \}, \{ `declined`: `number`; \}\> |
+| <a id="notewaitlist"></a> `noteWaitlist?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"public"`, \{ `id`: `string`; `note`: `string`; \}, `null`\> |
+| <a id="getwaitlistcaps"></a> `getWaitlistCaps?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, `Record`\<`string`, `never`\>, [`WaitlistCaps`](#waitlistcaps) \| `null`\> |
+| <a id="planwaitlistwave"></a> `planWaitlistWave?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"public"`, \{ `size`: `number` \| `null`; `opensAt?`: `number` \| `null`; \}, `null`\> |
 
 ***
 
 ### UseWaitlistOptions
 
-Defined in: [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts)
-
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="api"></a> `api?` | [`WaitlistApiRefs`](#waitlistapirefs) | Override the injected `api.waitlist` namespace. | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| <a id="source-1"></a> `source?` | `string` | Where this form is, for the Source column of the Waitlist tab (letters, digits and `. : / - _`, up to 64). Default `form`. | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| <a id="campaign"></a> `campaign?` | `boolean` | Record the campaign the visitor came with beside `source` (default `true`): the page address's `utm_source` and `utm_campaign`, as `form:newsletter/launch`, read as the person joins. `false` records `source` alone. | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| <a id="ref"></a> `ref?` | `string` \| `null` | The share code of the friend whose link the visitor came through. Default: the page address's `?ref=`, read once and never stored on the device. `null` asks for none. | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| <a id="validateemail"></a> `validateEmail?` | (`email`) => `string` \| `boolean` | Validate the address before sending a code (as `useLoginFlow` does). Default: a basic shape check. | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| <a id="shareto"></a> `shareTo?` | `MaybeRefOrGetter`\<`string` \| `undefined`\> | The page a friend's link opens, for `shareLink`: the one with the join form, as a path on this site. Default: the page this runs on. | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| <a id="statuslink"></a> `statusLink?` | `boolean` | Open the status link the page was reached by (default `false`), for the page a status email links to: `/waitlist`, or an app's own page there. Once the page mounts, the token leaves the address's fragment (`#<token>`) and the tab keeps it, as it keeps a join's and one passed to `status`, so a reload shows the place again while the address, a bookmark or a copied link never holds it. `leave` drops it. The server cannot read the fragment: `linkChecked` says when the page has. | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="api"></a> `api?` | [`WaitlistApiRefs`](#waitlistapirefs) | Override the injected `api.waitlist` namespace. |
+| <a id="source-1"></a> `source?` | `string` | Where this form is, for the Source column of the Waitlist tab (letters, digits and `. : / - _`, up to 64). Default `form`. |
+| <a id="campaign"></a> `campaign?` | `boolean` | Record the campaign the visitor came with beside `source` (default `true`): the page address's `utm_source` and `utm_campaign`, as `form:newsletter/launch`, read as the person joins. `false` records `source` alone. |
+| <a id="ref"></a> `ref?` | `string` \| `null` | The share code of the friend whose link the visitor came through. Default: the page address's `?ref=`, read once and never stored on the device. `null` asks for none. |
+| <a id="validateemail"></a> `validateEmail?` | (`email`) => `string` \| `boolean` | Validate the address before sending a code (as `useLoginFlow` does). Default: a basic shape check. |
+| <a id="shareto"></a> `shareTo?` | `MaybeRefOrGetter`\<`string` \| `undefined`\> | The page a friend's link opens, for `shareLink`: the one with the join form, as a path on this site. Default: the page this runs on. |
+| <a id="statuslink"></a> `statusLink?` | `boolean` | Open the status link the page was reached by (default `false`), for the page a status email links to: `/waitlist`, or an app's own page there. Once the page mounts, the token leaves the address's fragment (`#<token>`) and the tab keeps it, as it keeps a join's and one passed to `status`, so a reload shows the place again while the address, a bookmark or a copied link never holds it. `leave` drops it. The server cannot read the fragment: `linkChecked` says when the page has. |
 
 ***
 
 ### WaitlistBindings
 
-Defined in: [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts)
-
 The attributes and handlers custom markup spreads on its elements.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="emailinput"></a> `emailInput` | \{ `type`: `"email"`; `name`: `"email"`; `autocomplete`: `"email"`; `required`: `true`; `"aria-invalid"`: `true` \| `undefined`; `value`: `string`; `onInput`: (`event`) => `void`; \} | The address field. | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| `emailInput.type` | `"email"` | - | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| `emailInput.name` | `"email"` | - | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| `emailInput.autocomplete` | `"email"` | - | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| `emailInput.required` | `true` | - | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| `emailInput.aria-invalid` | `true` \| `undefined` | - | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| `emailInput.value` | `string` | - | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| `emailInput.onInput` | (`event`) => `void` | - | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| <a id="codeinput"></a> `codeInput` | \{ `type`: `"text"`; `name`: `"otp"`; `inputmode`: `"numeric"`; `autocomplete`: `"one-time-code"`; `required`: `true`; `"aria-invalid"`: `true` \| `undefined`; `value`: `string`; `onInput`: (`event`) => `void`; \} | The code field. | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| `codeInput.type` | `"text"` | - | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| `codeInput.name` | `"otp"` | - | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| `codeInput.inputmode` | `"numeric"` | - | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| `codeInput.autocomplete` | `"one-time-code"` | - | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| `codeInput.required` | `true` | - | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| `codeInput.aria-invalid` | `true` \| `undefined` | - | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| `codeInput.value` | `string` | - | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| `codeInput.onInput` | (`event`) => `void` | - | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| <a id="launchnewsinput"></a> `launchNewsInput` | \{ `type`: `"checkbox"`; `name`: `"launchNews"`; `checked`: `boolean`; `onChange`: (`event`) => `void`; \} | The launch-news box, unticked until the person ticks it. | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| `launchNewsInput.type` | `"checkbox"` | - | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| `launchNewsInput.name` | `"launchNews"` | - | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| `launchNewsInput.checked` | `boolean` | - | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| `launchNewsInput.onChange` | (`event`) => `void` | - | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| <a id="answerinput"></a> `answerInput` | (`key`) => \{ `name`: `string`; `value`: `string`; `"aria-invalid"`: `true` \| `undefined`; `onChange`: (`event`) => `void`; \} | One question's field, by its key. | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="emailinput"></a> `emailInput` | \{ `type`: `"email"`; `name`: `"email"`; `autocomplete`: `"email"`; `required`: `true`; `"aria-invalid"`: `true` \| `undefined`; `value`: `string`; `onInput`: (`event`) => `void`; \} | The address field. |
+| `emailInput.type` | `"email"` | - |
+| `emailInput.name` | `"email"` | - |
+| `emailInput.autocomplete` | `"email"` | - |
+| `emailInput.required` | `true` | - |
+| `emailInput.aria-invalid` | `true` \| `undefined` | - |
+| `emailInput.value` | `string` | - |
+| `emailInput.onInput` | (`event`) => `void` | - |
+| <a id="codeinput"></a> `codeInput` | \{ `type`: `"text"`; `name`: `"otp"`; `inputmode`: `"numeric"`; `autocomplete`: `"one-time-code"`; `required`: `true`; `"aria-invalid"`: `true` \| `undefined`; `value`: `string`; `onInput`: (`event`) => `void`; \} | The code field. |
+| `codeInput.type` | `"text"` | - |
+| `codeInput.name` | `"otp"` | - |
+| `codeInput.inputmode` | `"numeric"` | - |
+| `codeInput.autocomplete` | `"one-time-code"` | - |
+| `codeInput.required` | `true` | - |
+| `codeInput.aria-invalid` | `true` \| `undefined` | - |
+| `codeInput.value` | `string` | - |
+| `codeInput.onInput` | (`event`) => `void` | - |
+| <a id="launchnewsinput"></a> `launchNewsInput` | \{ `type`: `"checkbox"`; `name`: `"launchNews"`; `checked`: `boolean`; `onChange`: (`event`) => `void`; \} | The launch-news box, unticked until the person ticks it. |
+| `launchNewsInput.type` | `"checkbox"` | - |
+| `launchNewsInput.name` | `"launchNews"` | - |
+| `launchNewsInput.checked` | `boolean` | - |
+| `launchNewsInput.onChange` | (`event`) => `void` | - |
+| <a id="answerinput"></a> `answerInput` | (`key`) => \{ `name`: `string`; `value`: `string`; `"aria-invalid"`: `true` \| `undefined`; `onChange`: (`event`) => `void`; \} | One question's field, by its key. |
 
 ***
 
 ### UseWaitlistReturn
 
-Defined in: [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts)
-
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="step"></a> `step` | `Ref`\<[`WaitlistStep`](#waitliststep)\> | `join` → `verify` → `status`. | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| <a id="questions-1"></a> `questions` | `ComputedRef`\<`Readonly`\<`Record`\<`string`, readonly `string`[]\>\>\> | The questions your backend asks beside the address, with their choices; empty while they load or when there are none. | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| <a id="email-1"></a> `email` | `Ref`\<`string`\> | - | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| <a id="answers-1"></a> `answers` | `Record`\<`string`, `string`\> | The answers to your questions, by question. | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| <a id="launchnews-3"></a> `launchNews` | `Ref`\<`boolean`\> | Whether the launch-news box is ticked. | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| <a id="code"></a> `code` | `Ref`\<`string`\> | The sign-in code the person types. | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| <a id="ref-1"></a> `ref` | `Ref`\<`string` \| `null`\> | The friend's share code the visitor came through, shown so they can drop it. | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| <a id="dropreferral"></a> `dropReferral` | () => `void` | Forget the friend's share code: the join is then made without it. | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| <a id="place"></a> `place` | `ComputedRef`\< \| [`WaitlistStatusView`](#waitliststatusview) \| [`WaitlistPlace`](#waitlistplace) \| `undefined`\> | The person's standing once their code checked (or a status link was opened), live: `undefined` before that. | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| <a id="sharelink"></a> `shareLink` | `ComputedRef`\<`string` \| `null`\> | The link a waiting person shares: `shareTo` on the page's own origin (on the server, the request's own host, never a forwarded one), with their code as `?ref=<shareCode>`, which a join there carries. `null` until the place is a waiting one with a code. | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` while a status token's place is first read. | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| <a id="linkchecked"></a> `linkChecked` | `Readonly`\<`Ref`\<`boolean`\>\> | `true` once the page has looked for a status link: on mount with `statusLink`, as only the browser reads the fragment, so the server renders a wait; from the start without it. | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| <a id="left"></a> `left` | `Readonly`\<`Ref`\<`boolean`\>\> | `true` once `leave` took the person off the list, until a code checks or a status link is read again. | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| <a id="signedin"></a> `signedIn` | `Ref`\<`boolean`\> | `true` once the code signed the person in instead: they hold a ticket, or the app is no longer in early access. | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| <a id="join"></a> `join` | () => `Promise`\<`void`\> | Ask for a code: the answers are checked and kept, the bot check passes, and a code goes to the address → `verify`. Never rejects: a failure is in `error`. | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| <a id="verify"></a> `verify` | () => `Promise`\<[`WaitlistPlace`](#waitlistplace) \| `null`\> | Check the code → `status` with the person's place (the address is on the list now). Resolves with the place, or `null` when the code failed (see `error`, `invalid_input` on `otp` for a wrong or expired code) or signed the person in. Never rejects. | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| <a id="status-3"></a> `status` | (`token`) => `void` | Read the place behind a status link's token (the `/waitlist` page's fragment) → `status`. Live: it follows the list. | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| <a id="leave"></a> `leave` | () => `Promise`\<`void`\> | Leave the list: the entry and the launch-news contact are removed → `join`. Never rejects. | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| <a id="back"></a> `back` | () => `void` | Back from `verify` to `join`. | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while a step's call runs. | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| <a id="error"></a> `error` | `Ref`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last step failed, or `null`. | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| <a id="retryafter"></a> `retryAfter` | `Ref`\<`number` \| `null`\> | Seconds until a rate-limited step can be retried; `null` for any other failure. | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
-| <a id="bind"></a> `bind` | [`WaitlistBindings`](#waitlistbindings) | The attributes and handlers for markup of your own. | [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="step"></a> `step` | `Ref`\<[`WaitlistStep`](#waitliststep)\> | `join` → `verify` → `status`. |
+| <a id="questions-1"></a> `questions` | `ComputedRef`\<`Readonly`\<`Record`\<`string`, readonly `string`[]\>\>\> | The questions your backend asks beside the address, with their choices; empty while they load or when there are none. |
+| <a id="email-1"></a> `email` | `Ref`\<`string`\> | - |
+| <a id="answers-1"></a> `answers` | `Record`\<`string`, `string`\> | The answers to your questions, by question. |
+| <a id="launchnews-3"></a> `launchNews` | `Ref`\<`boolean`\> | Whether the launch-news box is ticked. |
+| <a id="code"></a> `code` | `Ref`\<`string`\> | The sign-in code the person types. |
+| <a id="ref-1"></a> `ref` | `Ref`\<`string` \| `null`\> | The friend's share code the visitor came through, shown so they can drop it. |
+| <a id="dropreferral"></a> `dropReferral` | () => `void` | Forget the friend's share code: the join is then made without it. |
+| <a id="place"></a> `place` | `ComputedRef`\< \| [`WaitlistStatusView`](#waitliststatusview) \| [`WaitlistPlace`](#waitlistplace) \| `undefined`\> | The person's standing once their code checked (or a status link was opened), live: `undefined` before that. |
+| <a id="sharelink"></a> `shareLink` | `ComputedRef`\<`string` \| `null`\> | The link a waiting person shares: `shareTo` on the page's own origin (on the server, the request's own host, never a forwarded one), with their code as `?ref=<shareCode>`, which a join there carries. `null` until the place is a waiting one with a code. |
+| <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` while a status token's place is first read. |
+| <a id="linkchecked"></a> `linkChecked` | `Readonly`\<`Ref`\<`boolean`\>\> | `true` once the page has looked for a status link: on mount with `statusLink`, as only the browser reads the fragment, so the server renders a wait; from the start without it. |
+| <a id="left"></a> `left` | `Readonly`\<`Ref`\<`boolean`\>\> | `true` once `leave` took the person off the list, until a code checks or a status link is read again. |
+| <a id="signedin"></a> `signedIn` | `Ref`\<`boolean`\> | `true` once the code signed the person in instead: they hold a ticket, or the app is no longer in early access. |
+| <a id="join"></a> `join` | () => `Promise`\<`void`\> | Ask for a code: the answers are checked and kept, the bot check passes, and a code goes to the address → `verify`. Never rejects: a failure is in `error`. |
+| <a id="verify"></a> `verify` | () => `Promise`\<[`WaitlistPlace`](#waitlistplace) \| `null`\> | Check the code → `status` with the person's place (the address is on the list now). Resolves with the place, or `null` when the code failed (see `error`, `invalid_input` on `otp` for a wrong or expired code) or signed the person in. Never rejects. |
+| <a id="status-3"></a> `status` | (`token`) => `void` | Read the place behind a status link's token (the `/waitlist` page's fragment) → `status`. Live: it follows the list. |
+| <a id="leave"></a> `leave` | () => `Promise`\<`void`\> | Leave the list: the entry and the launch-news contact are removed → `join`. Never rejects. |
+| <a id="back"></a> `back` | () => `void` | Back from `verify` to `join`. |
+| <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while a step's call runs. |
+| <a id="error"></a> `error` | `Ref`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last step failed, or `null`. |
+| <a id="retryafter"></a> `retryAfter` | `Ref`\<`number` \| `null`\> | Seconds until a rate-limited step can be retried; `null` for any other failure. |
+| <a id="bind"></a> `bind` | [`WaitlistBindings`](#waitlistbindings) | The attributes and handlers for markup of your own. |
 
 ## Type Aliases
 
@@ -245,8 +227,6 @@ Defined in: [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qru
 ```ts
 type WaitlistStatus = "waiting" | "admitted" | "declined" | "joined";
 ```
-
-Defined in: [src/convex/waitlist-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/waitlist-rules.ts)
 
 Where an entry stands: waiting for a wave, admitted (it holds a ticket), declined, or joined (it became an account).
 
@@ -258,8 +238,6 @@ Where an entry stands: waiting for a wave, admitted (it holds a ticket), decline
 type WaitlistStep = "join" | "verify" | "status";
 ```
 
-Defined in: [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts)
-
 Where a person is in joining: asking for the code, entering it, or reading their place.
 
 ## Functions
@@ -269,8 +247,6 @@ Where a person is in joining: asking for the code, entering it, or reading their
 ```ts
 function useWaitlist(options?): UseWaitlistReturn;
 ```
-
-Defined in: [src/runtime/vue/composables/use-waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist.ts)
 
 Join the waitlist, and read a place in it, on markup of your own: the
 steps `<WaitlistForm>` runs. `join` checks your questions' answers and the

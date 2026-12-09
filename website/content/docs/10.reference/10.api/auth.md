@@ -14,8 +14,6 @@ navigation:
 
 ### APIError
 
-Defined in: node\_modules/@better-auth/core/dist/error/index.d.mts:10
-
 The auth layer's request error, re-exported so an app needs no direct
 dependency on the auth library. Throw it from a hook `setupAuth` passes
 through (`authOptions.databaseHooks`, `authOptions.hooks`) to
@@ -37,8 +35,6 @@ reads it with `getBackendError` like the package's own refusals.
 new APIError(...args): APIError;
 ```
 
-Defined in: node\_modules/@better-auth/core/dist/error/index.d.mts:17
-
 ###### Parameters
 
 | Parameter | Type |
@@ -55,17 +51,17 @@ Defined in: node\_modules/@better-auth/core/dist/error/index.d.mts:17
 
 #### Properties
 
-| Property | Type | Overrides | Inherited from | Defined in |
-| ------ | ------ | ------ | ------ | ------ |
-| <a id="status"></a> `status` | \| `Status` \| `"OK"` \| `"CREATED"` \| `"ACCEPTED"` \| `"NO_CONTENT"` \| `"MULTIPLE_CHOICES"` \| `"MOVED_PERMANENTLY"` \| `"FOUND"` \| `"SEE_OTHER"` \| `"NOT_MODIFIED"` \| `"TEMPORARY_REDIRECT"` \| `"BAD_REQUEST"` \| `"UNAUTHORIZED"` \| `"PAYMENT_REQUIRED"` \| `"FORBIDDEN"` \| `"NOT_FOUND"` \| `"METHOD_NOT_ALLOWED"` \| `"NOT_ACCEPTABLE"` \| `"PROXY_AUTHENTICATION_REQUIRED"` \| `"REQUEST_TIMEOUT"` \| `"CONFLICT"` \| `"GONE"` \| `"LENGTH_REQUIRED"` \| `"PRECONDITION_FAILED"` \| `"PAYLOAD_TOO_LARGE"` \| `"URI_TOO_LONG"` \| `"UNSUPPORTED_MEDIA_TYPE"` \| `"RANGE_NOT_SATISFIABLE"` \| `"EXPECTATION_FAILED"` \| `"I'M_A_TEAPOT"` \| `"MISDIRECTED_REQUEST"` \| `"UNPROCESSABLE_ENTITY"` \| `"LOCKED"` \| `"FAILED_DEPENDENCY"` \| `"TOO_EARLY"` \| `"UPGRADE_REQUIRED"` \| `"PRECONDITION_REQUIRED"` \| `"TOO_MANY_REQUESTS"` \| `"REQUEST_HEADER_FIELDS_TOO_LARGE"` \| `"UNAVAILABLE_FOR_LEGAL_REASONS"` \| `"INTERNAL_SERVER_ERROR"` \| `"NOT_IMPLEMENTED"` \| `"BAD_GATEWAY"` \| `"SERVICE_UNAVAILABLE"` \| `"GATEWAY_TIMEOUT"` \| `"HTTP_VERSION_NOT_SUPPORTED"` \| `"VARIANT_ALSO_NEGOTIATES"` \| `"INSUFFICIENT_STORAGE"` \| `"LOOP_DETECTED"` \| `"NOT_EXTENDED"` \| `"NETWORK_AUTHENTICATION_REQUIRED"` | `APIError$1.status` | - | node\_modules/@better-auth/core/dist/error/index.d.mts:11 |
-| <a id="body"></a> `body` | \| \{ `message?`: `string`; `code?`: `string`; `cause?`: `unknown`; \} & `Record`\<`string`, `any`\> \| `undefined` | `APIError$1.body` | - | node\_modules/@better-auth/core/dist/error/index.d.mts:12 |
-| <a id="headers"></a> `headers` | `HeadersInit` | `APIError$1.headers` | - | node\_modules/@better-auth/core/dist/error/index.d.mts:13 |
-| <a id="statuscode"></a> `statusCode` | `number` | `APIError$1.statusCode` | - | node\_modules/@better-auth/core/dist/error/index.d.mts:14 |
-| <a id="message"></a> `message` | `string` | `APIError$1.message` | - | node\_modules/@better-auth/core/dist/error/index.d.mts:15 |
-| <a id="errorstack"></a> `errorStack` | `string` \| `undefined` | `APIError$1.errorStack` | - | node\_modules/@better-auth/core/dist/error/index.d.mts:16 |
-| <a id="cause"></a> `cause?` | `unknown` | - | `APIError$1.cause` | node\_modules/typescript/lib/lib.es2022.error.d.ts:24 |
-| <a id="name"></a> `name` | `string` | - | `APIError$1.name` | node\_modules/typescript/lib/lib.es5.d.ts:1074 |
-| <a id="stack"></a> `stack?` | `string` | - | `APIError$1.stack` | node\_modules/typescript/lib/lib.es5.d.ts:1076 |
+| Property | Type | Overrides | Inherited from |
+| ------ | ------ | ------ | ------ |
+| <a id="status"></a> `status` | \| `Status` \| `"OK"` \| `"CREATED"` \| `"ACCEPTED"` \| `"NO_CONTENT"` \| `"MULTIPLE_CHOICES"` \| `"MOVED_PERMANENTLY"` \| `"FOUND"` \| `"SEE_OTHER"` \| `"NOT_MODIFIED"` \| `"TEMPORARY_REDIRECT"` \| `"BAD_REQUEST"` \| `"UNAUTHORIZED"` \| `"PAYMENT_REQUIRED"` \| `"FORBIDDEN"` \| `"NOT_FOUND"` \| `"METHOD_NOT_ALLOWED"` \| `"NOT_ACCEPTABLE"` \| `"PROXY_AUTHENTICATION_REQUIRED"` \| `"REQUEST_TIMEOUT"` \| `"CONFLICT"` \| `"GONE"` \| `"LENGTH_REQUIRED"` \| `"PRECONDITION_FAILED"` \| `"PAYLOAD_TOO_LARGE"` \| `"URI_TOO_LONG"` \| `"UNSUPPORTED_MEDIA_TYPE"` \| `"RANGE_NOT_SATISFIABLE"` \| `"EXPECTATION_FAILED"` \| `"I'M_A_TEAPOT"` \| `"MISDIRECTED_REQUEST"` \| `"UNPROCESSABLE_ENTITY"` \| `"LOCKED"` \| `"FAILED_DEPENDENCY"` \| `"TOO_EARLY"` \| `"UPGRADE_REQUIRED"` \| `"PRECONDITION_REQUIRED"` \| `"TOO_MANY_REQUESTS"` \| `"REQUEST_HEADER_FIELDS_TOO_LARGE"` \| `"UNAVAILABLE_FOR_LEGAL_REASONS"` \| `"INTERNAL_SERVER_ERROR"` \| `"NOT_IMPLEMENTED"` \| `"BAD_GATEWAY"` \| `"SERVICE_UNAVAILABLE"` \| `"GATEWAY_TIMEOUT"` \| `"HTTP_VERSION_NOT_SUPPORTED"` \| `"VARIANT_ALSO_NEGOTIATES"` \| `"INSUFFICIENT_STORAGE"` \| `"LOOP_DETECTED"` \| `"NOT_EXTENDED"` \| `"NETWORK_AUTHENTICATION_REQUIRED"` | `APIError$1.status` | - |
+| <a id="body"></a> `body` | \| \{ `message?`: `string`; `code?`: `string`; `cause?`: `unknown`; \} & `Record`\<`string`, `any`\> \| `undefined` | `APIError$1.body` | - |
+| <a id="headers"></a> `headers` | `HeadersInit` | `APIError$1.headers` | - |
+| <a id="statuscode"></a> `statusCode` | `number` | `APIError$1.statusCode` | - |
+| <a id="message"></a> `message` | `string` | `APIError$1.message` | - |
+| <a id="errorstack"></a> `errorStack` | `string` \| `undefined` | `APIError$1.errorStack` | - |
+| <a id="cause"></a> `cause?` | `unknown` | - | `APIError$1.cause` |
+| <a id="name"></a> `name` | `string` | - | `APIError$1.name` |
+| <a id="stack"></a> `stack?` | `string` | - | `APIError$1.stack` |
 
 #### Methods
 
@@ -74,8 +70,6 @@ Defined in: node\_modules/@better-auth/core/dist/error/index.d.mts:17
 ```ts
 static fromStatus(status, body?): APIError;
 ```
-
-Defined in: node\_modules/@better-auth/core/dist/error/index.d.mts:18
 
 ###### Parameters
 
@@ -98,8 +92,6 @@ static from(
 ): APIError;
 ```
 
-Defined in: node\_modules/@better-auth/core/dist/error/index.d.mts:19
-
 ###### Parameters
 
 | Parameter | Type |
@@ -116,8 +108,6 @@ Defined in: node\_modules/@better-auth/core/dist/error/index.d.mts:19
 
 ### AuthMutationCtx
 
-Defined in: [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts)
-
 A DataModel-independent Convex context that can run mutations / queries and
 schedule work — what the auth email / rate-limit / lifecycle integrations
 receive. Auth email flows execute inside a mutation/action, so the request
@@ -126,17 +116,15 @@ ctx is narrowed to one of these. Kept structural (rather than
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="runmutation"></a> `runMutation` | \<`Mutation`\>(`mutation`, ...`args`) => `Promise`\<`FunctionReturnType`\<`Mutation`\>\> | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
-| <a id="runquery"></a> `runQuery` | \<`Query`\>(`query`, ...`args`) => `Promise`\<`FunctionReturnType`\<`Query`\>\> | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
-| <a id="scheduler"></a> `scheduler` | `Scheduler` | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="runmutation"></a> `runMutation` | \<`Mutation`\>(`mutation`, ...`args`) => `Promise`\<`FunctionReturnType`\<`Mutation`\>\> |
+| <a id="runquery"></a> `runQuery` | \<`Query`\>(`query`, ...`args`) => `Promise`\<`FunctionReturnType`\<`Query`\>\> |
+| <a id="scheduler"></a> `scheduler` | `Scheduler` |
 
 ***
 
 ### AuthRateLimiter
-
-Defined in: [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts)
 
 Guards auth-sensitive flows. Satisfied by `setupRateLimiter(...)` from
 `nuxt-backend/rate-limit` (which seeds these named limits).
@@ -155,8 +143,6 @@ limit(
   retryAfter?: number;
 }>;
 ```
-
-Defined in: [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts)
 
 ###### Parameters
 
@@ -179,56 +165,48 @@ Defined in: [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-back
 
 ### AuthCreatedUser
 
-Defined in: [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts)
-
 The newly-created user passed to [AuthIntegrations.onUserCreated](#onusercreated-1).
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="id"></a> `id` | `string` | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
-| <a id="email"></a> `email` | `string` | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
-| <a id="name-1"></a> `name` | `string` | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="id"></a> `id` | `string` |
+| <a id="email"></a> `email` | `string` |
+| <a id="name-1"></a> `name` | `string` |
 
 ***
 
 ### AuthDeletedUser
 
-Defined in: [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts)
-
 The user just deleted, passed to [AuthIntegrations.onUserDeleted](#onuserdeleted-1).
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="id-1"></a> `id` | `string` | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
-| <a id="email-1"></a> `email` | `string` | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
-| <a id="name-2"></a> `name` | `string` | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="id-1"></a> `id` | `string` |
+| <a id="email-1"></a> `email` | `string` |
+| <a id="name-2"></a> `name` | `string` |
 
 ***
 
 ### CanSignInInput
 
-Defined in: [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts)
-
 What [CanSignIn](#cansignin) is asked about.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="email-2"></a> `email` | `string` | The address, as Better Auth holds it (lower-cased). | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
-| <a id="isnewuser"></a> `isNewUser` | `boolean` | `true` when no account exists for the address yet. | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
-| <a id="purpose"></a> `purpose` | [`CanSignInPurpose`](#cansigninpurpose) | - | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
-| <a id="ticket"></a> `ticket` | [`AccessTicket`](/docs/reference/api/access#accessticket) \| `null` | At `user-create`, the ticket that admits the address while the app is closed (`setupAuth({ access })`): `invite-code`, `access-link`, `invitation`, `waitlist`, `workspace-invitation`, `gift`, `domain` or `administrator`. `null` in an open phase, without `access`, for an existing account and at the other purposes. | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="email-2"></a> `email` | `string` | The address, as Better Auth holds it (lower-cased). |
+| <a id="isnewuser"></a> `isNewUser` | `boolean` | `true` when no account exists for the address yet. |
+| <a id="purpose"></a> `purpose` | [`CanSignInPurpose`](#cansigninpurpose) | - |
+| <a id="ticket"></a> `ticket` | [`AccessTicket`](/docs/reference/api/access#accessticket) \| `null` | At `user-create`, the ticket that admits the address while the app is closed (`setupAuth({ access })`): `invite-code`, `access-link`, `invitation`, `waitlist`, `workspace-invitation`, `gift`, `domain` or `administrator`. `null` in an open phase, without `access`, for an existing account and at the other purposes. |
 
 ***
 
 ### AuthIntegrations
-
-Defined in: [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts)
 
 The cross-component part of [SetupAuthOptions](#setupauthoptions): the `email`
 instance every auth email goes out through (required), a `rateLimiter` to
@@ -252,85 +230,75 @@ with a message the form shows and the setting to change in the logs (a
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="email-3"></a> `email` | [`AuthEmail`](#authemail) | The app's `setupEmail` instance: the sign-in codes and every other auth email go out through it. | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
-| <a id="ratelimiter"></a> `rateLimiter?` | [`AuthRateLimiter`](#authratelimiter) | - | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
-| <a id="onusercreated-1"></a> `onUserCreated?` | [`OnUserCreated`](#onusercreated)\<`DM`\> | Fired after an account is created, after its welcome email. See [OnUserCreated](#onusercreated). **Guarantee** - Runs: in the auth request that created the account (a mutation or action ctx), after its welcome email - Delivery: once, or twice when it throws: Better Auth runs a failed after-hook a second time - Order: after the account is created - When it throws: run again once; a second throw fails the sign-up request, and the account stays created - Idempotency: key what it starts on `user.id`, since it can run twice | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
-| <a id="cansignin-1"></a> `canSignIn?` | [`CanSignIn`](#cansignin)\<`DM`\> | Gate sign-in / sign-up (invite-only, allow-list, closed beta). See [CanSignIn](#cansignin). **Guarantee** - Runs: in the auth request (a mutation or action ctx), before the write it guards - Delivery: every time the gate is asked: a code request, an account creation, each new session, and twice for an email change - Order: before any write, so a refusal leaves nothing behind - When it throws: the error propagates as thrown and fails the request; return `{ allowed: false }` to refuse with `forbidden`, reason `sign_in_refused` - Idempotency: a read only: it runs several times for one sign-in | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
-| <a id="onuserdeleted-1"></a> `onUserDeleted?` | [`OnUserDeleted`](#onuserdeleted)\<`DM`\> | Fired after an account is deleted, after any consumer `afterDelete`. See [OnUserDeleted](#onuserdeleted). **Guarantee** - Runs: in the deletion request (a mutation or action ctx), after the app's own `user.deleteUser.afterDelete` - Delivery: once per deletion - Order: after the account is deleted - When it throws: the deletion request fails; the account is already deleted - Idempotency: make the erasure safe to run again, by `user.id` | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
-| <a id="audit"></a> `audit?` | [`AuthAudit`](#authaudit) | The app's `setupAudit` instance (`backend/audit.ts`): the auth layer records its events through it, so they reach its `onEvent` action. Every event is recorded without it too, through the component, and never reaches `onEvent`. | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
-| <a id="account"></a> `account?` | [`AuthAccount`](#authaccount) | The app's `setupAccount` instance (`backend/account.ts`): an account's deletion (`/delete-user`, `/admin/remove-user`) erases everything of it through it, the providers' records and the app's own sources included, and is refused while it is the only owner of a workspace others belong to. Without it, the component's own tables are erased and the refusal holds; the providers' records and the app's tables are left. | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="email-3"></a> `email` | [`AuthEmail`](#authemail) | The app's `setupEmail` instance: the sign-in codes and every other auth email go out through it. |
+| <a id="ratelimiter"></a> `rateLimiter?` | [`AuthRateLimiter`](#authratelimiter) | - |
+| <a id="onusercreated-1"></a> `onUserCreated?` | [`OnUserCreated`](#onusercreated)\<`DM`\> | Fired after an account is created, after its welcome email. See [OnUserCreated](#onusercreated). **Guarantee** - Runs: in the auth request that created the account (a mutation or action ctx), after its welcome email - Delivery: once, or twice when it throws: Better Auth runs a failed after-hook a second time - Order: after the account is created - When it throws: run again once; a second throw fails the sign-up request, and the account stays created - Idempotency: key what it starts on `user.id`, since it can run twice |
+| <a id="cansignin-1"></a> `canSignIn?` | [`CanSignIn`](#cansignin)\<`DM`\> | Gate sign-in / sign-up (invite-only, allow-list, closed beta). See [CanSignIn](#cansignin). **Guarantee** - Runs: in the auth request (a mutation or action ctx), before the write it guards - Delivery: every time the gate is asked: a code request, an account creation, each new session, and twice for an email change - Order: before any write, so a refusal leaves nothing behind - When it throws: the error propagates as thrown and fails the request; return `{ allowed: false }` to refuse with `forbidden`, reason `sign_in_refused` - Idempotency: a read only: it runs several times for one sign-in |
+| <a id="onuserdeleted-1"></a> `onUserDeleted?` | [`OnUserDeleted`](#onuserdeleted)\<`DM`\> | Fired after an account is deleted, after any consumer `afterDelete`. See [OnUserDeleted](#onuserdeleted). **Guarantee** - Runs: in the deletion request (a mutation or action ctx), after the app's own `user.deleteUser.afterDelete` - Delivery: once per deletion - Order: after the account is deleted - When it throws: the deletion request fails; the account is already deleted - Idempotency: make the erasure safe to run again, by `user.id` |
+| <a id="audit"></a> `audit?` | [`AuthAudit`](#authaudit) | The app's `setupAudit` instance (`backend/audit.ts`): the auth layer records its events through it, so they reach its `onEvent` action. Every event is recorded without it too, through the component, and never reaches `onEvent`. |
+| <a id="account"></a> `account?` | [`AuthAccount`](#authaccount) | The app's `setupAccount` instance (`backend/account.ts`): an account's deletion (`/delete-user`, `/admin/remove-user`) erases everything of it through it, the providers' records and the app's own sources included, and is refused while it is the only owner of a workspace others belong to. Without it, the component's own tables are erased and the refusal holds; the providers' records and the app's tables are left. |
 
 ***
 
 ### WorkspaceHookWorkspace
 
-Defined in: [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts)
-
 A workspace as the workspace hooks receive it.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="id-2"></a> `id` | `string` | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
-| <a id="name-3"></a> `name` | `string` | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
-| <a id="slug"></a> `slug` | `string` | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="id-2"></a> `id` | `string` |
+| <a id="name-3"></a> `name` | `string` |
+| <a id="slug"></a> `slug` | `string` |
 
 ***
 
 ### WorkspaceCreatedEvent
 
-Defined in: [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts)
-
 What [WorkspaceOptions.onCreate](#oncreate) receives: the new workspace and the account that made it, its first owner.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="workspace"></a> `workspace` | [`WorkspaceHookWorkspace`](#workspacehookworkspace) | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
-| <a id="userid"></a> `userId` | `string` | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="workspace"></a> `workspace` | [`WorkspaceHookWorkspace`](#workspacehookworkspace) |
+| <a id="userid"></a> `userId` | `string` |
 
 ***
 
 ### WorkspaceMemberEvent
 
-Defined in: [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts)
-
 What [WorkspaceOptions.onMemberAdded](#onmemberadded) and [WorkspaceOptions.onMemberRemoved](#onmemberremoved) receive.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="workspace-1"></a> `workspace` | [`WorkspaceHookWorkspace`](#workspacehookworkspace) | - | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
-| <a id="userid-1"></a> `userId` | `string` | - | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
-| <a id="role"></a> `role` | `string` | The member's role: `owner`, `admin` or `member`. | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="workspace-1"></a> `workspace` | [`WorkspaceHookWorkspace`](#workspacehookworkspace) | - |
+| <a id="userid-1"></a> `userId` | `string` | - |
+| <a id="role"></a> `role` | `string` | The member's role: `owner`, `admin` or `member`. |
 
 ***
 
 ### WorkspaceInviteInput
 
-Defined in: [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts)
-
 What [WorkspaceOptions.canInvite](#caninvite) is asked about.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="email-4"></a> `email` | `string` | The address invited, lower-cased. | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
-| <a id="role-1"></a> `role` | `string` | - | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
-| <a id="workspaceid"></a> `workspaceId` | `string` | - | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
-| <a id="inviterid"></a> `inviterId` | `string` | The account that invites. | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="email-4"></a> `email` | `string` | The address invited, lower-cased. |
+| <a id="role-1"></a> `role` | `string` | - |
+| <a id="workspaceid"></a> `workspaceId` | `string` | - |
+| <a id="inviterid"></a> `inviterId` | `string` | The account that invites. |
 
 ***
 
 ### WorkspaceOptions
-
-Defined in: [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts)
 
 Workspace options. Every account gets a personal workspace on its first
 sign-in, set active, so a session always has an active workspace. The
@@ -344,19 +312,17 @@ roles are the built-in `owner`, `admin` and `member`.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="invitationexpiresin"></a> `invitationExpiresIn?` | `number` | How long an invitation can be accepted, in seconds. Default 48 hours. | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
-| <a id="caninvite"></a> `canInvite?` | (`ctx`, `input`) => `Promise`\<[`CanSignInVerdict`](#cansigninverdict)\> | Refuse an invitation before it is stored or emailed: `true` to allow, or `{ allowed: false, message? }`, refused as `forbidden` with reason `invitation_refused`, carrying your message. | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
-| <a id="oncreate"></a> `onCreate?` | [`WorkspaceHook`](#workspacehook)\<[`WorkspaceCreatedEvent`](#workspacecreatedevent), `DM`\> | After a workspace is created, a personal one included. Runs again when it throws, like every after-hook: make it safe to repeat. | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
-| <a id="onmemberadded"></a> `onMemberAdded?` | [`WorkspaceHook`](#workspacehook)\<[`WorkspaceMemberEvent`](#workspacememberevent), `DM`\> | After an account joins a workspace: its creator, an accepted invitation, an owner or admin adding it. | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
-| <a id="onmemberremoved"></a> `onMemberRemoved?` | [`WorkspaceHook`](#workspacehook)\<[`WorkspaceMemberEvent`](#workspacememberevent), `DM`\> | After a member is removed from a workspace. | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="invitationexpiresin"></a> `invitationExpiresIn?` | `number` | How long an invitation can be accepted, in seconds. Default 48 hours. |
+| <a id="caninvite"></a> `canInvite?` | (`ctx`, `input`) => `Promise`\<[`CanSignInVerdict`](#cansigninverdict)\> | Refuse an invitation before it is stored or emailed: `true` to allow, or `{ allowed: false, message? }`, refused as `forbidden` with reason `invitation_refused`, carrying your message. |
+| <a id="oncreate"></a> `onCreate?` | [`WorkspaceHook`](#workspacehook)\<[`WorkspaceCreatedEvent`](#workspacecreatedevent), `DM`\> | After a workspace is created, a personal one included. Runs again when it throws, like every after-hook: make it safe to repeat. |
+| <a id="onmemberadded"></a> `onMemberAdded?` | [`WorkspaceHook`](#workspacehook)\<[`WorkspaceMemberEvent`](#workspacememberevent), `DM`\> | After an account joins a workspace: its creator, an accepted invitation, an owner or admin adding it. |
+| <a id="onmemberremoved"></a> `onMemberRemoved?` | [`WorkspaceHook`](#workspacehook)\<[`WorkspaceMemberEvent`](#workspacememberevent), `DM`\> | After a member is removed from a workspace. |
 
 ***
 
 ### SetupAuthOptions
-
-Defined in: [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts)
 
 Everything `setupAuth` takes: the auth library's own options, the bundled
 plugins' options, and the cross-component wiring of [AuthIntegrations](#authintegrations).
@@ -373,27 +339,25 @@ plugins' options, and the cross-component wiring of [AuthIntegrations](#authinte
 
 #### Properties
 
-| Property | Type | Description | Inherited from | Defined in |
-| ------ | ------ | ------ | ------ | ------ |
-| <a id="email-5"></a> `email` | [`AuthEmail`](#authemail) | The app's `setupEmail` instance: the sign-in codes and every other auth email go out through it. | [`AuthIntegrations`](#authintegrations).[`email`](#email-3) | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
-| <a id="ratelimiter-1"></a> `rateLimiter?` | [`AuthRateLimiter`](#authratelimiter) | - | [`AuthIntegrations`](#authintegrations).[`rateLimiter`](#ratelimiter) | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
-| <a id="onusercreated-2"></a> `onUserCreated?` | [`OnUserCreated`](#onusercreated)\<`DM`\> | Fired after an account is created, after its welcome email. See [OnUserCreated](#onusercreated). **Guarantee** - Runs: in the auth request that created the account (a mutation or action ctx), after its welcome email - Delivery: once, or twice when it throws: Better Auth runs a failed after-hook a second time - Order: after the account is created - When it throws: run again once; a second throw fails the sign-up request, and the account stays created - Idempotency: key what it starts on `user.id`, since it can run twice | [`AuthIntegrations`](#authintegrations).[`onUserCreated`](#onusercreated-1) | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
-| <a id="cansignin-2"></a> `canSignIn?` | [`CanSignIn`](#cansignin)\<`DM`\> | Gate sign-in / sign-up (invite-only, allow-list, closed beta). See [CanSignIn](#cansignin). **Guarantee** - Runs: in the auth request (a mutation or action ctx), before the write it guards - Delivery: every time the gate is asked: a code request, an account creation, each new session, and twice for an email change - Order: before any write, so a refusal leaves nothing behind - When it throws: the error propagates as thrown and fails the request; return `{ allowed: false }` to refuse with `forbidden`, reason `sign_in_refused` - Idempotency: a read only: it runs several times for one sign-in | [`AuthIntegrations`](#authintegrations).[`canSignIn`](#cansignin-1) | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
-| <a id="onuserdeleted-2"></a> `onUserDeleted?` | [`OnUserDeleted`](#onuserdeleted)\<`DM`\> | Fired after an account is deleted, after any consumer `afterDelete`. See [OnUserDeleted](#onuserdeleted). **Guarantee** - Runs: in the deletion request (a mutation or action ctx), after the app's own `user.deleteUser.afterDelete` - Delivery: once per deletion - Order: after the account is deleted - When it throws: the deletion request fails; the account is already deleted - Idempotency: make the erasure safe to run again, by `user.id` | [`AuthIntegrations`](#authintegrations).[`onUserDeleted`](#onuserdeleted-1) | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
-| <a id="audit-1"></a> `audit?` | [`AuthAudit`](#authaudit) | The app's `setupAudit` instance (`backend/audit.ts`): the auth layer records its events through it, so they reach its `onEvent` action. Every event is recorded without it too, through the component, and never reaches `onEvent`. | [`AuthIntegrations`](#authintegrations).[`audit`](#audit) | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
-| <a id="account-1"></a> `account?` | [`AuthAccount`](#authaccount) | The app's `setupAccount` instance (`backend/account.ts`): an account's deletion (`/delete-user`, `/admin/remove-user`) erases everything of it through it, the providers' records and the app's own sources included, and is refused while it is the only owner of a workspace others belong to. Without it, the component's own tables are erased and the refusal holds; the providers' records and the app's tables are left. | [`AuthIntegrations`](#authintegrations).[`account`](#account) | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
-| <a id="authconfig"></a> `authConfig?` | `AuthConfig` | Override the default auth config (e.g. to add custom providers) | - | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
-| <a id="authoptions"></a> `authOptions?` | `BetterAuthOptions` | Override Better Auth options (merged with defaults) | - | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
-| <a id="paths"></a> `paths?` | `Partial`\<[`BackendPaths`](#backendpaths)\> | The app's paths, from the `paths.generated.ts` the Nuxt module writes from nuxt.config (`backend.authRoute`, `backend.pages`): the auth routes' base path, and the pages the auth emails link to (an invitation, a recovered passkey-only account, a waitlist place). A key left out takes its page's default path. | - | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
-| <a id="admin"></a> `admin?` | `AdminOptions` | Admin plugin options: roles via `adminRoles`/`ac`, ban, impersonation. | - | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
-| <a id="workspaces"></a> `workspaces?` | [`WorkspaceOptions`](#workspaceoptions)\<`DM`\> | Workspace options: where invitation emails link, how long an invitation lasts, and the workspace hooks. | - | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
-| <a id="access"></a> `access?` | [`AuthAccess`](#authaccess) | The app's `setupAccess` instance (`backend/access.ts`): the launch phase and the tickets that admit a new address. Existing accounts always sign in; `canSignIn` still runs after it, as your own veto. | - | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
+| Property | Type | Description | Inherited from |
+| ------ | ------ | ------ | ------ |
+| <a id="email-5"></a> `email` | [`AuthEmail`](#authemail) | The app's `setupEmail` instance: the sign-in codes and every other auth email go out through it. | [`AuthIntegrations`](#authintegrations).[`email`](#email-3) |
+| <a id="ratelimiter-1"></a> `rateLimiter?` | [`AuthRateLimiter`](#authratelimiter) | - | [`AuthIntegrations`](#authintegrations).[`rateLimiter`](#ratelimiter) |
+| <a id="onusercreated-2"></a> `onUserCreated?` | [`OnUserCreated`](#onusercreated)\<`DM`\> | Fired after an account is created, after its welcome email. See [OnUserCreated](#onusercreated). **Guarantee** - Runs: in the auth request that created the account (a mutation or action ctx), after its welcome email - Delivery: once, or twice when it throws: Better Auth runs a failed after-hook a second time - Order: after the account is created - When it throws: run again once; a second throw fails the sign-up request, and the account stays created - Idempotency: key what it starts on `user.id`, since it can run twice | [`AuthIntegrations`](#authintegrations).[`onUserCreated`](#onusercreated-1) |
+| <a id="cansignin-2"></a> `canSignIn?` | [`CanSignIn`](#cansignin)\<`DM`\> | Gate sign-in / sign-up (invite-only, allow-list, closed beta). See [CanSignIn](#cansignin). **Guarantee** - Runs: in the auth request (a mutation or action ctx), before the write it guards - Delivery: every time the gate is asked: a code request, an account creation, each new session, and twice for an email change - Order: before any write, so a refusal leaves nothing behind - When it throws: the error propagates as thrown and fails the request; return `{ allowed: false }` to refuse with `forbidden`, reason `sign_in_refused` - Idempotency: a read only: it runs several times for one sign-in | [`AuthIntegrations`](#authintegrations).[`canSignIn`](#cansignin-1) |
+| <a id="onuserdeleted-2"></a> `onUserDeleted?` | [`OnUserDeleted`](#onuserdeleted)\<`DM`\> | Fired after an account is deleted, after any consumer `afterDelete`. See [OnUserDeleted](#onuserdeleted). **Guarantee** - Runs: in the deletion request (a mutation or action ctx), after the app's own `user.deleteUser.afterDelete` - Delivery: once per deletion - Order: after the account is deleted - When it throws: the deletion request fails; the account is already deleted - Idempotency: make the erasure safe to run again, by `user.id` | [`AuthIntegrations`](#authintegrations).[`onUserDeleted`](#onuserdeleted-1) |
+| <a id="audit-1"></a> `audit?` | [`AuthAudit`](#authaudit) | The app's `setupAudit` instance (`backend/audit.ts`): the auth layer records its events through it, so they reach its `onEvent` action. Every event is recorded without it too, through the component, and never reaches `onEvent`. | [`AuthIntegrations`](#authintegrations).[`audit`](#audit) |
+| <a id="account-1"></a> `account?` | [`AuthAccount`](#authaccount) | The app's `setupAccount` instance (`backend/account.ts`): an account's deletion (`/delete-user`, `/admin/remove-user`) erases everything of it through it, the providers' records and the app's own sources included, and is refused while it is the only owner of a workspace others belong to. Without it, the component's own tables are erased and the refusal holds; the providers' records and the app's tables are left. | [`AuthIntegrations`](#authintegrations).[`account`](#account) |
+| <a id="authconfig"></a> `authConfig?` | `AuthConfig` | Override the default auth config (e.g. to add custom providers) | - |
+| <a id="authoptions"></a> `authOptions?` | `BetterAuthOptions` | Override Better Auth options (merged with defaults) | - |
+| <a id="paths"></a> `paths?` | `Partial`\<[`BackendPaths`](#backendpaths)\> | The app's paths, from the `paths.generated.ts` the Nuxt module writes from nuxt.config (`backend.authRoute`, `backend.pages`): the auth routes' base path, and the pages the auth emails link to (an invitation, a recovered passkey-only account, a waitlist place). A key left out takes its page's default path. | - |
+| <a id="admin"></a> `admin?` | `AdminOptions` | Admin plugin options: roles via `adminRoles`/`ac`, ban, impersonation. | - |
+| <a id="workspaces"></a> `workspaces?` | [`WorkspaceOptions`](#workspaceoptions)\<`DM`\> | Workspace options: where invitation emails link, how long an invitation lasts, and the workspace hooks. | - |
+| <a id="access"></a> `access?` | [`AuthAccess`](#authaccess) | The app's `setupAccess` instance (`backend/access.ts`): the launch phase and the tickets that admit a new address. Existing accounts always sign in; `canSignIn` still runs after it, as your own veto. | - |
 
 ***
 
 ### AuthSetupComponents
-
-Defined in: [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts)
 
 The component handles the auth setup reads from your generated `components`
 object. Pass the whole object — the `backend` key is picked structurally.
@@ -404,52 +368,46 @@ Better Auth CRUD surface. Auth email goes out through the `email` option
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="backend"></a> `backend` | `PublicAuthComponentRef` | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="backend"></a> `backend` | `PublicAuthComponentRef` |
 
 ***
 
 ### SignInAlert
 
-Defined in: [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts)
-
 One of the caller's latest sign-ins from a new device, as `listSignInAlerts` returns it.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="at"></a> `at` | `number` | When the device signed in, epoch ms. | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
-| <a id="browser"></a> `browser?` | `string` | The browser and the system, when the user agent named them. | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
-| <a id="os"></a> `os?` | `string` | - | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
-| <a id="recovery"></a> `recovery` | `boolean` | It signed in with the account's recovery code, which always counts as a new device. | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
-| <a id="sessionid"></a> `sessionId?` | `string` | The session it opened: compare with `listSessions` to sign it out while it lasts. | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="at"></a> `at` | `number` | When the device signed in, epoch ms. |
+| <a id="browser"></a> `browser?` | `string` | The browser and the system, when the user agent named them. |
+| <a id="os"></a> `os?` | `string` | - |
+| <a id="recovery"></a> `recovery` | `boolean` | It signed in with the account's recovery code, which always counts as a new device. |
+| <a id="sessionid"></a> `sessionId?` | `string` | The session it opened: compare with `listSessions` to sign it out while it lasts. |
 
 ***
 
 ### DeviceSession
 
-Defined in: [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts)
-
 One of the caller's device sessions, as `listSessions` returns it.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="id-3"></a> `id` | `string` | - | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
-| <a id="useragent"></a> `userAgent` | `string` \| `null` | - | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
-| <a id="createdat"></a> `createdAt` | `number` | - | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
-| <a id="updatedat"></a> `updatedAt` | `number` | - | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
-| <a id="expiresat"></a> `expiresAt` | `number` | Epoch ms; a session past it no longer signs anyone in. | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
-| <a id="current"></a> `current` | `boolean` | Whether this is the session the caller is signed in with. | [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="id-3"></a> `id` | `string` | - |
+| <a id="useragent"></a> `userAgent` | `string` \| `null` | - |
+| <a id="createdat"></a> `createdAt` | `number` | - |
+| <a id="updatedat"></a> `updatedAt` | `number` | - |
+| <a id="expiresat"></a> `expiresAt` | `number` | Epoch ms; a session past it no longer signs anyone in. |
+| <a id="current"></a> `current` | `boolean` | Whether this is the session the caller is signed in with. |
 
 ***
 
 ### BackendPaths
-
-Defined in: [src/convex/paths.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/paths.ts)
 
 The app paths the backend links to or serves on, as nuxt.config declares
 them (`backend.authRoute` and `backend.pages`). The Nuxt module writes them
@@ -460,18 +418,18 @@ nuxt.config stays the one place an app writes a path.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="authroute"></a> `authRoute` | `string` | The auth routes' base path: the same-origin proxy (`backend.authRoute`), Better Auth's `basePath` and the Convex auth config's JWKS route. | [src/convex/paths.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/paths.ts) |
-| <a id="acceptinvitation"></a> `acceptInvitation` | `string` | The page a workspace invitation email links to (`pages.acceptInvitation`): `{SITE_URL}{path}?id=<invitationId>`. | [src/convex/paths.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/paths.ts) |
-| <a id="keepaccount"></a> `keepAccount` | `string` | The page the "keep my account" link of a scheduled deletion opens (`pages.keepAccount`): `{SITE_URL}{path}?token=…`. | [src/convex/paths.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/paths.ts) |
-| <a id="security"></a> `security` | `string` | The page the `passkeyRecovered` email links to (`pages.security`). | [src/convex/paths.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/paths.ts) |
-| <a id="waitlist"></a> `waitlist` | `string` | The page a waitlist confirmation's status link opens (`pages.waitlist`): `{SITE_URL}{path}#<token>`. | [src/convex/paths.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/paths.ts) |
-| <a id="login"></a> `login` | `string` | The sign-in page (`pages.login`): where the waitlist's "You're in" email sends an admitted person. | [src/convex/paths.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/paths.ts) |
-| <a id="unsubscribe"></a> `unsubscribe` | `string` | The page a topic email's unsubscribe link and a double opt-in's confirmation link open (`pages.unsubscribe`). | [src/convex/paths.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/paths.ts) |
-| <a id="report"></a> `report` | `string` | The public notice form (`pages.report`): where a statement of reasons' appeal link lands, `{SITE_URL}{path}#appeal=<token>`. | [src/convex/paths.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/paths.ts) |
-| <a id="settings"></a> `settings` | `string` | The workspace, plan and credit settings (`pages.settings`): where the billing emails' manage links open. | [src/convex/paths.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/paths.ts) |
-| <a id="privacy"></a> `privacy` | `string` | The privacy policy (`pages.privacy`, the packaged legal page): where an access invitation email ("Email them") links. | [src/convex/paths.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/paths.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="authroute"></a> `authRoute` | `string` | The auth routes' base path: the same-origin proxy (`backend.authRoute`), Better Auth's `basePath` and the Convex auth config's JWKS route. |
+| <a id="acceptinvitation"></a> `acceptInvitation` | `string` | The page a workspace invitation email links to (`pages.acceptInvitation`): `{SITE_URL}{path}?id=<invitationId>`. |
+| <a id="keepaccount"></a> `keepAccount` | `string` | The page the "keep my account" link of a scheduled deletion opens (`pages.keepAccount`): `{SITE_URL}{path}?token=…`. |
+| <a id="security"></a> `security` | `string` | The page the `passkeyRecovered` email links to (`pages.security`). |
+| <a id="waitlist"></a> `waitlist` | `string` | The page a waitlist confirmation's status link opens (`pages.waitlist`): `{SITE_URL}{path}#<token>`. |
+| <a id="login"></a> `login` | `string` | The sign-in page (`pages.login`): where the waitlist's "You're in" email sends an admitted person. |
+| <a id="unsubscribe"></a> `unsubscribe` | `string` | The page a topic email's unsubscribe link and a double opt-in's confirmation link open (`pages.unsubscribe`). |
+| <a id="report"></a> `report` | `string` | The public notice form (`pages.report`): where a statement of reasons' appeal link lands, `{SITE_URL}{path}#appeal=<token>`. |
+| <a id="settings"></a> `settings` | `string` | The workspace, plan and credit settings (`pages.settings`): where the billing emails' manage links open. |
+| <a id="privacy"></a> `privacy` | `string` | The privacy policy (`pages.privacy`, the packaged legal page): where an access invitation email ("Email them") links. |
 
 ## Type Aliases
 
@@ -480,8 +438,6 @@ nuxt.config stays the one place an app writes a path.
 ```ts
 type AuthEmail = Pick<Email, "sendTemplate"> & Partial<Pick<Email, "lifecycle">>;
 ```
-
-Defined in: [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts)
 
 What the auth flows send their email through: the app's `setupEmail`
 instance, which holds the templates and sends through the package's own
@@ -497,8 +453,6 @@ with `setupEmail(components, { templates })`.
 type AuthAudit = Pick<Audit, "recordBackendEvent">;
 ```
 
-Defined in: [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts)
-
 Where the auth layer records its events (sign-ins, passkeys, workspace
 invitations and roles, impersonations): the app's
 `setupAudit` instance, from `nuxt-backend/audit`.
@@ -510,8 +464,6 @@ invitations and roles, impersonations): the app's
 ```ts
 type AuthAccount = Pick<Account, "forget" | "soleOwnerships"> & Partial<Pick<Account, "gate" | "scheduleDeletion" | "keepPath">>;
 ```
-
-Defined in: [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts)
 
 What erases an account once it is deleted, and says whose deletion would
 leave a workspace without an owner: the app's `setupAccount` instance,
@@ -537,8 +489,6 @@ type AuthRateLimitName =
   | "passkeySignInGlobal";
 ```
 
-Defined in: [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts)
-
 The named rate limits the auth flows consult (a subset of the defaults):
 code sends — per email (`emailOtp`, keyed by a SHA-256 of the address) and
 deployment-wide (`emailOtpGlobal`, the backstop against mass probing;
@@ -561,8 +511,6 @@ challenge, per client address (`passkeySignIn`) and deployment-wide
 ```ts
 type OnUserCreated<DM> = (ctx, user) => Promise<void>;
 ```
-
-Defined in: [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts)
 
 Fired after a user is created — e.g. to kick off a welcome workflow.
 Receives the full request ctx (a mutation or action ctx for your data model),
@@ -593,8 +541,6 @@ runs an after-hook a second time when it throws, so make it safe to repeat.
 ```ts
 type OnUserDeleted<DM> = (ctx, user) => Promise<void>;
 ```
-
-Defined in: [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts)
 
 Fired once after a user account is deleted (`/delete-user`, immediate
 after a recent sign-in and the account's address typed to confirm) — a
@@ -628,8 +574,6 @@ also runs for a deletion from server code. Runs after a consumer-supplied
 type CanSignInPurpose = "sign-in" | "user-create" | "session" | "email-change";
 ```
 
-Defined in: [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts)
-
 Where a [CanSignIn](#cansignin) verdict is being asked for:
 
 - `'sign-in'` — an OTP sign-in code was requested for the address, before
@@ -655,8 +599,6 @@ type CanSignInVerdict =
 };
 ```
 
-Defined in: [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts)
-
 A [CanSignIn](#cansignin) verdict: `true` to allow, or a refusal with an optional
 message shown to the user as written. Without one, the person reads the
 `errors.forbidden_sign_in_refused` label, in their language (in English,
@@ -669,8 +611,6 @@ message shown to the user as written. Without one, the person reads the
 ```ts
 type CanSignIn<DM> = (ctx, input) => Promise<CanSignInVerdict>;
 ```
-
-Defined in: [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts)
 
 Gate sign-in and account creation — e.g. an invite-only launch, an
 allow-list, or a closed beta. Consulted (with the full request ctx, so it
@@ -711,8 +651,6 @@ reads that refusal.
 type AuthAccess = Pick<Access, "gate">;
 ```
 
-Defined in: [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts)
-
 What `setupAuth` reads of the `setupAccess` instance.
 
 ***
@@ -723,8 +661,6 @@ What `setupAuth` reads of the `setupAccess` instance.
 type AdminPluginOptions = Parameters<typeof admin>[0];
 ```
 
-Defined in: [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts)
-
 Options for the bundled admin plugin (roles, permissions, ban, impersonation).
 
 ***
@@ -734,8 +670,6 @@ Options for the bundled admin plugin (roles, permissions, ban, impersonation).
 ```ts
 type WorkspaceHook<E, DM> = (ctx, event) => Promise<void>;
 ```
-
-Defined in: [src/convex/client/auth-types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/auth-types.ts)
 
 A workspace hook: the request's Convex ctx (a mutation or action ctx), and the event.
 
@@ -1383,8 +1317,6 @@ function setupAuth<DM>(
 };
 ```
 
-Defined in: [src/convex/client/index.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/index.ts)
-
 The app's auth, from one call: the auth instance factory, the functions the
 scaffold re-exports. Every auth email goes
 out through the `email` instance, with the templates it holds.
@@ -2023,27 +1955,27 @@ out through the `email` instance, with the templates it holds.
 }
 ```
 
-| Name | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| `getAuthUser` | `RegisteredQuery`\<`"public"`, \{ \}, `Promise`\<\{ `_creationTime`: `number`; `_id`: `Id`\<`"user"`\>; `role?`: `string` \| `null`; `twoFactorEnabled?`: `boolean` \| `null`; `passkeyOnly?`: `boolean` \| `null`; `banned?`: `boolean` \| `null`; `banReason?`: `string` \| `null`; `image?`: `string` \| `null`; `banExpires?`: `number` \| `null`; `lastLoginMethod?`: `string` \| `null`; `locale?`: `string` \| `null`; `onboardedAt?`: `number` \| `null`; `activationDismissedAt?`: `number` \| `null`; `userId?`: `string` \| `null`; `name`: `string`; `email`: `string`; `emailVerified`: `boolean`; `createdAt`: `number`; `updatedAt`: `number`; \}\>\> | - | [src/convex/client/index.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/index.ts) |
-| `authConfig` | `RegisteredQuery`\<`"public"`, \{ \}, `Promise`\<\{ `paths`: [`BackendPaths`](#backendpaths); \}\>\> | - | [src/convex/client/index.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/index.ts) |
-| `updateProfile` | `RegisteredMutation`\<`"public"`, \{ `name`: `string`; \}, `Promise`\<`null`\>\> | - | [src/convex/client/index.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/index.ts) |
-| `listSessions` | `RegisteredQuery`\<`"public"`, \{ \}, `Promise`\<[`DeviceSession`](#devicesession)[] \| `null`\>\> | - | [src/convex/client/index.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/index.ts) |
-| `revokeSession` | `RegisteredMutation`\<`"public"`, \{ `sessionId`: `string`; \}, `Promise`\<`null`\>\> | - | [src/convex/client/index.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/index.ts) |
-| `listSignInAlerts` | `RegisteredQuery`\<`"public"`, \{ \}, `Promise`\<[`SignInAlert`](#signinalert)[] \| `null`\>\> | - | [src/convex/client/index.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/index.ts) |
-| `authComponent` | \{ `adapter`: (`ctx`) => `AdapterFactory`\<`BetterAuthOptions`\>; `getAnyUserById`: (`ctx`, `id`) => `Promise`\< \| \{ `_creationTime`: `number`; `_id`: `Id`\<`"user"`\>; `role?`: `string` \| `null`; `twoFactorEnabled?`: `boolean` \| `null`; `passkeyOnly?`: `boolean` \| `null`; `banned?`: `boolean` \| `null`; `banReason?`: `string` \| `null`; `image?`: `string` \| `null`; `banExpires?`: `number` \| `null`; `lastLoginMethod?`: `string` \| `null`; `locale?`: `string` \| `null`; `recoveryCodeHash?`: `string` \| `null`; `onboardedAt?`: `number` \| `null`; `activationDismissedAt?`: `number` \| `null`; `userId?`: `string` \| `null`; `name`: `string`; `email`: `string`; `emailVerified`: `boolean`; `createdAt`: `number`; `updatedAt`: `number`; \} \| `null`\>; `setUserId`: (`ctx`, `authId`, `userId`) => `Promise`\<`void`\>; `triggersApi`: () => \{ `onCreate`: `RegisteredMutation`\<`"internal"`, \{ `model`: `string`; `doc`: `any`; \}, `Promise`\<`void`\>\>; `onUpdate`: `RegisteredMutation`\<`"internal"`, \{ `model`: `string`; `oldDoc`: `any`; `newDoc`: `any`; \}, `Promise`\<`void`\>\>; `onDelete`: `RegisteredMutation`\<`"internal"`, \{ `model`: `string`; `doc`: `any`; \}, `Promise`\<`void`\>\>; \}; `registerRoutes`: (`http`, `createAuth`, `opts?`) => `void`; `registerRoutesLazy`: \<`T`\>(`http`, `createAuth`, `opts?`) => `void`; `safeGetAuthUser`: (`ctx`) => `Promise`\< \| \{ `_creationTime`: `number`; `_id`: `Id`\<`"user"`\>; `role?`: `string` \| `null`; `twoFactorEnabled?`: `boolean` \| `null`; `passkeyOnly?`: `boolean` \| `null`; `banned?`: `boolean` \| `null`; `banReason?`: `string` \| `null`; `image?`: `string` \| `null`; `banExpires?`: `number` \| `null`; `lastLoginMethod?`: `string` \| `null`; `locale?`: `string` \| `null`; `recoveryCodeHash?`: `string` \| `null`; `onboardedAt?`: `number` \| `null`; `activationDismissedAt?`: `number` \| `null`; `userId?`: `string` \| `null`; `name`: `string`; `email`: `string`; `emailVerified`: `boolean`; `createdAt`: `number`; `updatedAt`: `number`; \} \| `undefined`\>; `getAuthUser`: (`ctx`) => `Promise`\<\{ `_creationTime`: `number`; `_id`: `Id`\<`"user"`\>; `role?`: `string` \| `null`; `twoFactorEnabled?`: `boolean` \| `null`; `passkeyOnly?`: `boolean` \| `null`; `banned?`: `boolean` \| `null`; `banReason?`: `string` \| `null`; `image?`: `string` \| `null`; `banExpires?`: `number` \| `null`; `lastLoginMethod?`: `string` \| `null`; `locale?`: `string` \| `null`; `recoveryCodeHash?`: `string` \| `null`; `onboardedAt?`: `number` \| `null`; `activationDismissedAt?`: `number` \| `null`; `userId?`: `string` \| `null`; `name`: `string`; `email`: `string`; `emailVerified`: `boolean`; `createdAt`: `number`; `updatedAt`: `number`; \}\>; `getHeaders`: (`ctx`) => `Promise`\<`Headers`\>; `getAuth`: \<`T`\>(`createAuth`, `ctx`) => `Promise`\<\{ `auth`: `ReturnType`\<`T`\>; `headers`: `Headers`; \}\>; `clientApi`: () => \{ `getAuthUser`: `RegisteredQuery`\<`"public"`, \{ \}, `Promise`\<\{ `_creationTime`: `number`; `_id`: `Id`\<`"user"`\>; `role?`: `string` \| `null`; `twoFactorEnabled?`: `boolean` \| `null`; `passkeyOnly?`: `boolean` \| `null`; `banned?`: `boolean` \| `null`; `banReason?`: `string` \| `null`; `image?`: `string` \| `null`; `banExpires?`: `number` \| `null`; `lastLoginMethod?`: `string` \| `null`; `locale?`: `string` \| `null`; `recoveryCodeHash?`: `string` \| `null`; `onboardedAt?`: `number` \| `null`; `activationDismissedAt?`: `number` \| `null`; `userId?`: `string` \| `null`; `name`: `string`; `email`: `string`; `emailVerified`: `boolean`; `createdAt`: `number`; `updatedAt`: `number`; \}\>\>; \}; \} | - | [src/convex/client/index.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/index.ts) |
-| `authComponent.adapter()` | (`ctx`) => `AdapterFactory`\<`BetterAuthOptions`\> | Returns the Convex database adapter for use in Better Auth options. | node\_modules/@convex-dev/better-auth/dist/client/create-client.d.ts:95 |
-| `authComponent.getAnyUserById()` | (`ctx`, `id`) => `Promise`\< \| \{ `_creationTime`: `number`; `_id`: `Id`\<`"user"`\>; `role?`: `string` \| `null`; `twoFactorEnabled?`: `boolean` \| `null`; `passkeyOnly?`: `boolean` \| `null`; `banned?`: `boolean` \| `null`; `banReason?`: `string` \| `null`; `image?`: `string` \| `null`; `banExpires?`: `number` \| `null`; `lastLoginMethod?`: `string` \| `null`; `locale?`: `string` \| `null`; `recoveryCodeHash?`: `string` \| `null`; `onboardedAt?`: `number` \| `null`; `activationDismissedAt?`: `number` \| `null`; `userId?`: `string` \| `null`; `name`: `string`; `email`: `string`; `emailVerified`: `boolean`; `createdAt`: `number`; `updatedAt`: `number`; \} \| `null`\> | Returns a user by their Better Auth user id. | node\_modules/@convex-dev/better-auth/dist/client/create-client.d.ts:140 |
-| `authComponent.setUserId()` | (`ctx`, `authId`, `userId`) => `Promise`\<`void`\> | Replaces 0.7 behavior of returning a new user id from onCreateUser **Deprecated** in 0.9 | node\_modules/@convex-dev/better-auth/dist/client/create-client.d.ts:149 |
-| `authComponent.triggersApi()` | () => \{ `onCreate`: `RegisteredMutation`\<`"internal"`, \{ `model`: `string`; `doc`: `any`; \}, `Promise`\<`void`\>\>; `onUpdate`: `RegisteredMutation`\<`"internal"`, \{ `model`: `string`; `oldDoc`: `any`; `newDoc`: `any`; \}, `Promise`\<`void`\>\>; `onDelete`: `RegisteredMutation`\<`"internal"`, \{ `model`: `string`; `doc`: `any`; \}, `Promise`\<`void`\>\>; \} | Exposes functions for executing trigger callbacks in the app context. Callbacks are defined in the `triggers` option to the component client config. See [createClient](https://labs.convex.dev/better-auth) for more information. | node\_modules/@convex-dev/better-auth/dist/client/create-client.d.ts:176 |
-| `authComponent.registerRoutes()` | (`http`, `createAuth`, `opts?`) => `void` | - | node\_modules/@convex-dev/better-auth/dist/client/create-client.d.ts:191 |
-| `authComponent.registerRoutesLazy()` | \<`T`\>(`http`, `createAuth`, `opts?`) => `void` | - | node\_modules/@convex-dev/better-auth/dist/client/create-client.d.ts:198 |
-| `authComponent.safeGetAuthUser()` | (`ctx`) => `Promise`\< \| \{ `_creationTime`: `number`; `_id`: `Id`\<`"user"`\>; `role?`: `string` \| `null`; `twoFactorEnabled?`: `boolean` \| `null`; `passkeyOnly?`: `boolean` \| `null`; `banned?`: `boolean` \| `null`; `banReason?`: `string` \| `null`; `image?`: `string` \| `null`; `banExpires?`: `number` \| `null`; `lastLoginMethod?`: `string` \| `null`; `locale?`: `string` \| `null`; `recoveryCodeHash?`: `string` \| `null`; `onboardedAt?`: `number` \| `null`; `activationDismissedAt?`: `number` \| `null`; `userId?`: `string` \| `null`; `name`: `string`; `email`: `string`; `emailVerified`: `boolean`; `createdAt`: `number`; `updatedAt`: `number`; \} \| `undefined`\> | - | [src/convex/client/component.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/component.ts) |
-| `authComponent.getAuthUser()` | (`ctx`) => `Promise`\<\{ `_creationTime`: `number`; `_id`: `Id`\<`"user"`\>; `role?`: `string` \| `null`; `twoFactorEnabled?`: `boolean` \| `null`; `passkeyOnly?`: `boolean` \| `null`; `banned?`: `boolean` \| `null`; `banReason?`: `string` \| `null`; `image?`: `string` \| `null`; `banExpires?`: `number` \| `null`; `lastLoginMethod?`: `string` \| `null`; `locale?`: `string` \| `null`; `recoveryCodeHash?`: `string` \| `null`; `onboardedAt?`: `number` \| `null`; `activationDismissedAt?`: `number` \| `null`; `userId?`: `string` \| `null`; `name`: `string`; `email`: `string`; `emailVerified`: `boolean`; `createdAt`: `number`; `updatedAt`: `number`; \}\> | - | [src/convex/client/component.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/component.ts) |
-| `authComponent.getHeaders()` | (`ctx`) => `Promise`\<`Headers`\> | - | [src/convex/client/component.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/component.ts) |
-| `authComponent.getAuth()` | \<`T`\>(`createAuth`, `ctx`) => `Promise`\<\{ `auth`: `ReturnType`\<`T`\>; `headers`: `Headers`; \}\> | - | [src/convex/client/component.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/component.ts) |
-| `authComponent.clientApi()` | () => \{ `getAuthUser`: `RegisteredQuery`\<`"public"`, \{ \}, `Promise`\<\{ `_creationTime`: `number`; `_id`: `Id`\<`"user"`\>; `role?`: `string` \| `null`; `twoFactorEnabled?`: `boolean` \| `null`; `passkeyOnly?`: `boolean` \| `null`; `banned?`: `boolean` \| `null`; `banReason?`: `string` \| `null`; `image?`: `string` \| `null`; `banExpires?`: `number` \| `null`; `lastLoginMethod?`: `string` \| `null`; `locale?`: `string` \| `null`; `recoveryCodeHash?`: `string` \| `null`; `onboardedAt?`: `number` \| `null`; `activationDismissedAt?`: `number` \| `null`; `userId?`: `string` \| `null`; `name`: `string`; `email`: `string`; `emailVerified`: `boolean`; `createdAt`: `number`; `updatedAt`: `number`; \}\>\>; \} | - | [src/convex/client/component.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/component.ts) |
-| `createAuth()` | (`ctx`) => `Auth`\<\{ `appName?`: `string`; `baseURL?`: `BaseURLConfig`; `secret?`: `string`; `secrets?`: \{ `version`: `number`; `value`: `string`; \}[]; `secondaryStorage?`: `SecondaryStorage`; `emailVerification?`: \{ `sendVerificationEmail?`: (`data`, `request?`) => `Promise`\<`void`\>; `sendOnSignUp?`: `boolean`; `sendOnSignIn?`: `boolean`; `autoSignInAfterVerification?`: `boolean`; `expiresIn?`: `number`; `beforeEmailVerification?`: (`user`, `request?`) => `Promise`\<`void`\>; `afterEmailVerification?`: (`user`, `request?`) => `Promise`\<`void`\>; \}; `socialProviders?`: `SocialProviders`; `account?`: `BetterAuthDBOptions`\<`"account"`, \| `"id"` \| `"createdAt"` \| `"updatedAt"` \| `"userId"` \| `"accountId"` \| `"providerId"` \| `"accessToken"` \| `"refreshToken"` \| `"idToken"` \| `"accessTokenExpiresAt"` \| `"refreshTokenExpiresAt"` \| `"scope"` \| `"password"`\> & \{ `updateAccountOnSignIn?`: `boolean`; `accountLinking?`: \{ `enabled?`: `boolean`; `disableImplicitLinking?`: `boolean`; `requireLocalEmailVerified?`: `boolean`; `trustedProviders?`: ...[] \| ((`request?`) => ...); `allowDifferentEmails?`: `boolean`; `allowUnlinkingAll?`: `boolean`; `updateUserInfoOnLink?`: `boolean`; \}; `encryptOAuthTokens?`: `boolean`; `skipStateCookieCheck?`: `boolean`; `storeStateStrategy?`: `"cookie"` \| `"database"`; `storeAccountCookie?`: `boolean`; \}; `verification?`: `BetterAuthDBOptions`\<`"verification"`, `"value"` \| `"id"` \| `"expiresAt"` \| `"createdAt"` \| `"updatedAt"` \| `"identifier"`\> & \{ `disableCleanup?`: `boolean`; `storeIdentifier?`: \| `StoreIdentifierOption` \| \{ `default`: `StoreIdentifierOption`; `overrides?`: `Record`\<..., ...\>; \}; `storeInDatabase?`: `boolean`; \}; `trustedOrigins?`: \| `string`[] \| ((`request?`) => `Awaitable`\<(`string` \| `null` \| `undefined`)[]\>); `logger?`: `Logger`; `databaseHooks?`: \{ `user?`: \{ `create?`: \{ `before?`: ... \| ...; `after?`: ... \| ...; \}; `update?`: \{ `before?`: ... \| ...; `after?`: ... \| ...; \}; `delete?`: \{ `before?`: ... \| ...; `after?`: ... \| ...; \}; \}; `session?`: \{ `create?`: \{ `before?`: ... \| ...; `after?`: ... \| ...; \}; `update?`: \{ `before?`: ... \| ...; `after?`: ... \| ...; \}; `delete?`: \{ `before?`: ... \| ...; `after?`: ... \| ...; \}; \}; `account?`: \{ `create?`: \{ `before?`: ... \| ...; `after?`: ... \| ...; \}; `update?`: \{ `before?`: ... \| ...; `after?`: ... \| ...; \}; `delete?`: \{ `before?`: ... \| ...; `after?`: ... \| ...; \}; \}; `verification?`: \{ `create?`: \{ `before?`: ... \| ...; `after?`: ... \| ...; \}; `update?`: \{ `before?`: ... \| ...; `after?`: ... \| ...; \}; `delete?`: \{ `before?`: ... \| ...; `after?`: ... \| ...; \}; \}; \}; `onAPIError?`: \{ `throw?`: `boolean`; `onError?`: (`error`, `ctx`) => `void` \| `Promise`\<`void`\>; `errorURL?`: `string`; `customizeDefaultErrorPage?`: \{ `colors?`: \{ `background?`: ... \| ...; `foreground?`: ... \| ...; `primary?`: ... \| ...; `primaryForeground?`: ... \| ...; `mutedForeground?`: ... \| ...; `border?`: ... \| ...; `destructive?`: ... \| ...; `titleBorder?`: ... \| ...; `titleColor?`: ... \| ...; `gridColor?`: ... \| ...; `cardBackground?`: ... \| ...; `cornerBorder?`: ... \| ...; \}; `size?`: \{ `radiusSm?`: ... \| ...; `radiusMd?`: ... \| ...; `radiusLg?`: ... \| ...; `textSm?`: ... \| ...; `text2xl?`: ... \| ...; `text4xl?`: ... \| ...; `text6xl?`: ... \| ...; \}; `font?`: \{ `defaultFamily?`: ... \| ...; `monoFamily?`: ... \| ...; \}; `disableTitleBorder?`: `boolean`; `disableCornerDecorations?`: `boolean`; `disableBackgroundGrid?`: `boolean`; \}; \}; `telemetry?`: \{ `enabled?`: `boolean`; `debug?`: `boolean`; \}; `experimental?`: \{ `instrumentation?`: \{ `enabled?`: `boolean`; \}; \}; `basePath`: `string`; `database`: `AdapterFactory`\<`BetterAuthOptions`\>; `disabledPaths`: `string`[]; `emailAndPassword`: \{ `disableSignUp?`: `boolean`; `requireEmailVerification?`: `boolean`; `maxPasswordLength?`: `number`; `minPasswordLength?`: `number`; `sendResetPassword?`: (`data`, `request?`) => `Promise`\<`void`\>; `resetPasswordTokenExpiresIn?`: `number`; `onPasswordReset?`: (`data`, `request?`) => `Promise`\<`void`\>; `password?`: \{ `hash?`: (`password`) => `Promise`\<`string`\>; `verify?`: (`data`) => `Promise`\<`boolean`\>; \}; `autoSignIn?`: `boolean`; `revokeSessionsOnPasswordReset?`: `boolean`; `onExistingUserSignUp?`: (`data`, `request?`) => `Promise`\<`void`\>; `customSyntheticUser?`: (`params`) => `Record`\<`string`, `unknown`\>; `enabled`: `boolean`; \}; `user`: \{ `modelName?`: `"user"` \| `LiteralString`; `fields?`: `Partial`\<`Record`\<`"name"` \| `"email"` \| `"emailVerified"` \| `"image"` \| `"createdAt"` \| `"updatedAt"`, `string`\>\>; `validateUserInfo?`: (`data`, `context`) => `Awaitable`\<`void` \| `ValidateUserInfoResult`\>; `changeEmail?`: \{ `enabled`: `boolean`; `sendChangeEmailConfirmation?`: (`data`, `request?`) => `Promise`\<`void`\>; `updateEmailWithoutVerification?`: `boolean`; \}; `additionalFields`: \{ `locale`: \{ `type`: `"string"`; `required`: `false`; `input`: `true`; `validator`: \{ `input`: \{ `"~standard"`: \{ `version`: `1`; `vendor`: `string`; `validate`: (`value`) => ...; \}; \}; \}; \}; `onboardedAt`: \{ `type`: `"number"`; `required`: `false`; `input`: `false`; `returned`: `false`; \}; `activationDismissedAt`: \{ `type`: `"number"`; `required`: `false`; `input`: `false`; `returned`: `false`; \}; \}; `deleteUser`: \{ `sendDeleteAccountVerification?`: (`data`, `request?`) => `Promise`\<`void`\>; `beforeDelete?`: (`user`, `request?`) => `Promise`\<`void`\>; `afterDelete?`: (`user`, `request?`) => `Promise`\<`void`\>; `deleteTokenExpiresIn?`: `number`; `enabled`: `boolean`; \}; \}; `session`: \{ `modelName?`: `"session"` \| `LiteralString`; `fields?`: `Partial`\<`Record`\< \| `"token"` \| `"expiresAt"` \| `"userAgent"` \| `"createdAt"` \| `"updatedAt"` \| `"userId"` \| `"ipAddress"`, `string`\>\>; `expiresIn?`: `number`; `updateAge?`: `number`; `disableSessionRefresh?`: `boolean`; `deferSessionRefresh?`: `boolean`; `storeSessionInDatabase?`: `boolean`; `preserveSessionInDatabase?`: `boolean`; `cookieCache?`: \{ `maxAge?`: `number`; `enabled?`: `boolean`; `strategy?`: `"compact"` \| `"jwt"` \| `"jwe"`; `refreshCache?`: \| `boolean` \| \{ `updateAge?`: `number`; \}; `version?`: \| `string` \| ((`session`, `user`) => `string`) \| ((`session`, `user`) => `Promise`\<`string`\>); \}; `additionalFields`: \{ `signInMethod`: \{ `type`: `"string"`; `required`: `false`; `input`: `false`; \}; \}; `freshAge`: `number`; \}; `rateLimit`: \{ `window?`: `number`; `max?`: `number`; `modelName?`: `"rateLimit"` \| `LiteralString`; `fields?`: `Partial`\<`Record`\<`"key"` \| `"count"` \| `"lastRequest"`, `string`\>\>; `customRules?`: \{ \[`key`: `string`\]: \| `false` \| `BetterAuthRateLimitRule` \| ((`request`, `currentRule`) => `Awaitable`\<... \| ...\>); \}; `storage?`: `"memory"` \| `"database"` \| `"secondary-storage"`; `customStorage?`: `BetterAuthRateLimitStorage`; `enabled`: `boolean`; \}; `advanced`: \{ `useSecureCookies?`: `boolean`; `disableCSRFCheck?`: `boolean`; `disableOriginCheck?`: `boolean`; `crossSubDomainCookies?`: \{ `enabled`: `boolean`; `additionalCookies?`: `string`[]; `domain?`: `string`; \}; `cookies?`: \{ \[`key`: `string`\]: \{ `name?`: `string`; `attributes?`: `CookieOptions`; \}; \}; `defaultCookieAttributes?`: `CookieOptions`; `cookiePrefix?`: `string`; `database?`: \{ `defaultFindManyLimit?`: `number`; `generateId?`: `false` \| `GenerateIdFn` \| `"serial"` \| `"uuid"`; `joins?`: `boolean`; `validateSchema?`: `boolean`; \}; `trustedProxyHeaders?`: `boolean`; `backgroundTasks?`: \{ `handler`: (`promise`) => `void`; \}; `skipTrailingSlashes?`: `boolean`; `ipAddress`: \{ `disableIpTracking?`: `boolean`; `ipv6Subnet?`: `number`; `trustedProxies?`: `string`[]; `ipAddressHeaders`: `string`[]; \}; \}; `hooks`: \| \{ `before?`: `MiddlewareHandler`; `after?`: `MiddlewareHandler`; \} \| `undefined`; `plugins`: \[`BetterAuthPlugin`, \{ `id`: `"convex"`; `init`: (`ctx`) => `void`; `hooks`: \{ `before`: ( \| \{ `matcher`(`context`): `boolean`; `handler`: `Middleware`\<..., ...\>; \} \| \{ `matcher`: (`ctx`) => ...; `handler`: `Middleware`\<..., ...\>; \})[]; `after`: \{ `matcher`: (`ctx`) => `boolean`; `handler`: `Middleware`\<`MiddlewareOptions`, (`inputContext`) => ...\>; \}[]; \}; `endpoints`: \{ `getConvexOpenIdConfig`: `StrictEndpoint`\<`"/convex/.well-known/openid-configuration"`, \{ `method`: `"GET"`; `metadata`: \{ `isAction`: `false`; \}; \}, \{ `issuer`: `string`; `jwks_uri`: `string`; `response_types_supported`: `string`[]; `subject_types_supported`: `string`[]; `id_token_signing_alg_values_supported`: (... \| ... \| ...)[]; `claims_supported`: `string`[]; \}\>; `getConvexJwks`: `StrictEndpoint`\<`"/convex/jwks"`, \{ `method`: `"GET"`; `metadata`: \{ `openapi`: \{ `description`: ...; `responses`: ...; \}; \}; \}, \{ `keys`: `JWK`[]; \}\>; `getLatestJwks`: `StrictEndpoint`\<`"/convex/latest-jwks"`, \{ `isAction`: `boolean`; `method`: `"POST"`; `metadata`: \{ `SERVER_ONLY`: `true`; `openapi`: \{ `description`: ...; \}; \}; \}, \{ `alg`: ... \| ... \| ...; `id`: `string`; `publicKey`: `string`; `privateKey`: `string`; `createdAt`: `Date`; `expiresAt?`: ... \| ...; `crv?`: ... \| ... \| ... \| ...; \}[]\>; `rotateKeys`: `StrictEndpoint`\<`"/convex/rotate-keys"`, \{ `isAction`: `boolean`; `method`: `"POST"`; `metadata`: \{ `SERVER_ONLY`: `true`; `openapi`: \{ `description`: ...; \}; \}; \}, \{ `alg`: ... \| ... \| ...; `id`: `string`; `publicKey`: `string`; `privateKey`: `string`; `createdAt`: `Date`; `expiresAt?`: ... \| ...; `crv?`: ... \| ... \| ... \| ...; \}[]\>; `getConvexToken`: `StrictEndpoint`\<`"/convex/token"`, \{ `method`: `"GET"`; `requireHeaders`: `true`; `use`: `Middleware`\<..., ...\>[]; `metadata`: \{ `openapi`: \{ `description`: ...; `responses`: ...; \}; \}; \}, \{ `token`: `string`; \}\>; \}; `schema`: \{ `jwks`: \{ `fields`: \{ `publicKey`: \{ `type`: `"string"`; `required`: `true`; \}; `privateKey`: \{ `type`: `"string"`; `required`: `true`; \}; `createdAt`: \{ `type`: `"date"`; `required`: `true`; \}; `expiresAt`: \{ `type`: `"date"`; `required`: `false`; \}; `alg`: \{ `type`: `"string"`; `required`: `false`; \}; `crv`: \{ `type`: `"string"`; `required`: `false`; \}; \}; \}; `user`: \{ `fields`: \{ `userId`: \{ `type`: `"string"`; `required`: `false`; `input`: `false`; \}; \}; \}; \}; \}, ...(BetterAuthPlugin \| \{ id: "email-otp"; version: string; init: any; endpoints: \{ sendVerificationOTP: StrictEndpoint\<"/email-otp/send-verification-otp", \{ method: "POST"; use: (...)\[\]; body: ZodObject\<(...), (...)\>; metadata: \{ openapi: ... \} \}, \{ success: boolean \}\>; createVerificationOTP: StrictEndpoint\<string, \{ method: "POST"; body: ZodObject\<(...), (...)\>; metadata: \{ openapi: ... \} \}, string\>; getVerificationOTP: StrictEndpoint\<string, \{ method: "GET"; query: ZodObject\<(...), (...)\>; metadata: \{ openapi: ... \} \}, \{ otp: ... \} \| \{ otp: ... \}\>; checkVerificationOTP: StrictEndpoint\<"/email-otp/check-verification-otp", \{ method: "POST"; body: ZodObject\<(...), (...)\>; metadata: \{ openapi: ... \} \}, \{ success: boolean \}\>; verifyEmailOTP: StrictEndpoint\<"/email-otp/verify-email", \{ method: "POST"; body: ZodObject\<(...), (...)\>; metadata: \{ openapi: ... \} \}, \{ status: ...; token: ...; user: ... \} \| \{ status: ...; token: ...; user: ... \}\>; signInEmailOTP: StrictEndpoint\<"/sign-in/email-otp", \{ method: "POST"; body: ZodIntersection\<(...), (...)\>; metadata: \{ openapi: ... \} \}, \{ token: string; user: \{ id: ...; createdAt: ...; updatedAt: ...; email: ...; emailVerified: ...; name: ...; image?: ... \} \}\>; requestPasswordResetEmailOTP: StrictEndpoint\<"/email-otp/request-password-reset", \{ method: "POST"; body: ZodObject\<(...), (...)\>; metadata: \{ openapi: ... \} \}, \{ success: boolean \}\>; forgetPasswordEmailOTP: StrictEndpoint\<"/forget-password/email-otp", \{ method: "POST"; body: ZodObject\<(...), (...)\>; metadata: \{ openapi: ... \} \}, \{ success: boolean \}\>; resetPasswordEmailOTP: StrictEndpoint\<"/email-otp/reset-password", \{ method: "POST"; body: ZodObject\<(...), (...)\>; metadata: \{ openapi: ... \} \}, \{ success: boolean \}\>; requestEmailChangeEmailOTP: StrictEndpoint\<"/email-otp/request-email-change", \{ method: "POST"; body: ZodObject\<(...), (...)\>; use: (...)\[\]; metadata: \{ openapi: ... \} \}, \{ success: boolean \}\>; changeEmailEmailOTP: StrictEndpoint\<"/email-otp/change-email", \{ method: "POST"; body: ZodObject\<(...), (...)\>; use: (...)\[\]; metadata: \{ openapi: ... \} \}, \{ success: boolean \}\> \}; hooks: \{ after: \{ matcher: any; handler: Middleware\<(...), (...)\> \}\[\] \}; rateLimit: (\{ pathMatcher: any; window: number; max: number \} \| \{ pathMatcher: any; window: number; max: number \} \| \{ pathMatcher: any; window: number; max: number \} \| \{ pathMatcher: any; window: number; max: number \} \| \{ pathMatcher: any; window: number; max: number \} \| \{ pathMatcher: any; window: number; max: number \} \| \{ pathMatcher: any; window: number; max: number \} \| \{ pathMatcher: any; window: number; max: number \} \| \{ pathMatcher: any; window: number; max: number \})\[\]; options: EmailOTPOptions; $ERROR\_CODES: \{ OTP\_EXPIRED: RawError\<"OTP\_EXPIRED"\>; INVALID\_OTP: RawError\<"INVALID\_OTP"\>; TOO\_MANY\_ATTEMPTS: RawError\<"TOO\_MANY\_ATTEMPTS"\> \} \} \| \{ id: "passkey"; version: string; init: any; endpoints: \{ generatePasskeyRegistrationOptions: StrictEndpoint\<"/passkey/generate-register-options", \{ method: "GET"; use: (...)\[\]; query: ZodOptional\<(...)\>; metadata: \{ openapi: ... \} \}, PublicKeyCredentialCreationOptionsJSON\>; generatePasskeyAuthenticationOptions: StrictEndpoint\<"/passkey/generate-authenticate-options", \{ method: "GET"; metadata: \{ openapi: ... \} \}, PublicKeyCredentialRequestOptionsJSON\>; verifyPasskeyRegistration: StrictEndpoint\<"/passkey/verify-registration", \{ method: "POST"; body: ZodObject\<(...), (...)\>; use: (...)\[\]; metadata: \{ openapi: ... \} \}, Passkey\>; verifyPasskeyAuthentication: StrictEndpoint\<"/passkey/verify-authentication", \{ method: "POST"; body: ZodObject\<(...), (...)\>; metadata: \{ openapi: ...; $Infer: ... \} \}, \{ session: \{ id: ...; createdAt: ...; updatedAt: ...; userId: ...; expiresAt: ...; token: ...; ipAddress?: ...; userAgent?: ... \}; user: \{ id: ...; createdAt: ...; updatedAt: ...; email: ...; emailVerified: ...; name: ...; image?: ... \} \}\>; listPasskeys: StrictEndpoint\<"/passkey/list-user-passkeys", \{ method: "GET"; use: (...)\[\]; metadata: \{ openapi: ... \} \}, Passkey\[\]\>; deletePasskey: StrictEndpoint\<"/passkey/delete-passkey", \{ method: "POST"; body: ZodObject\<(...), (...)\>; use: (...)\[\]; metadata: \{ openapi: ... \} \}, \{ status: boolean \}\>; updatePasskey: StrictEndpoint\<"/passkey/update-passkey", \{ method: "POST"; body: ZodObject\<(...), (...)\>; use: (...)\[\]; metadata: \{ openapi: ... \} \}, \{ passkey: Passkey \}\> \}; schema: \{ passkey: \{ fields: \{ name: \{ type: ...; required: ... \}; publicKey: \{ type: ...; required: ... \}; userId: \{ type: ...; references: ...; required: ...; index: ... \}; credentialID: \{ type: ...; required: ...; index: ... \}; counter: \{ type: ...; required: ... \}; deviceType: \{ type: ...; required: ... \}; backedUp: \{ type: ...; required: ... \}; transports: \{ type: ...; required: ... \}; createdAt: \{ type: ...; required: ... \}; aaguid: \{ type: ...; required: ... \} \} \} \}; $ERROR\_CODES: \{ ORIGIN\_NOT\_CONFIGURED: RawError\<"ORIGIN\_NOT\_CONFIGURED"\>; CHALLENGE\_NOT\_FOUND: RawError\<"CHALLENGE\_NOT\_FOUND"\>; YOU\_ARE\_NOT\_ALLOWED\_TO\_REGISTER\_THIS\_PASSKEY: RawError\<"YOU\_ARE\_NOT\_ALLOWED\_TO\_REGISTER\_THIS\_PASSKEY"\>; FAILED\_TO\_VERIFY\_REGISTRATION: RawError\<"FAILED\_TO\_VERIFY\_REGISTRATION"\>; PASSKEY\_NOT\_FOUND: RawError\<"PASSKEY\_NOT\_FOUND"\>; AUTHENTICATION\_FAILED: RawError\<"AUTHENTICATION\_FAILED"\>; UNABLE\_TO\_CREATE\_SESSION: RawError\<"UNABLE\_TO\_CREATE\_SESSION"\>; USER\_NOT\_FOUND: RawError\<"USER\_NOT\_FOUND"\>; FAILED\_TO\_UPDATE\_PASSKEY: RawError\<"FAILED\_TO\_UPDATE\_PASSKEY"\>; PREVIOUSLY\_REGISTERED: RawError\<"PREVIOUSLY\_REGISTERED"\>; REGISTRATION\_CANCELLED: RawError\<"REGISTRATION\_CANCELLED"\>; AUTH\_CANCELLED: RawError\<"AUTH\_CANCELLED"\>; UNKNOWN\_ERROR: RawError\<"UNKNOWN\_ERROR"\>; SESSION\_REQUIRED: RawError\<"SESSION\_REQUIRED"\>; RESOLVE\_USER\_REQUIRED: RawError\<"RESOLVE\_USER\_REQUIRED"\>; RESOLVED\_USER\_INVALID: RawError\<"RESOLVED\_USER\_INVALID"\> \}; options: PasskeyOptions \| undefined \} \| \{ id: "last-login-method"; version: string; init: any; hooks: \{ after: \{ matcher: any; handler: Middleware\<(...), (...)\> \}\[\] \}; schema: \{ user: \{ fields: \{ lastLoginMethod: \{ type: ...; required: ...; input: ... \} \} \} \}; options: NoInfer\<\{ storeInDatabase: true; cookieName: string; beforeStoreCookie: (ctx: GenericEndpointContext) =\> boolean \}\> \} \| \{ id: "admin"; version: string; init: any; hooks: \{ after: \{ matcher: any; handler: Middleware\<(...), (...)\> \}\[\] \}; endpoints: \{ setRole: StrictEndpoint\<"/admin/set-role", \{ method: "POST"; body: ZodObject\<(...), (...)\>; requireHeaders: true; use: (...)\[\]; metadata: \{ openapi: ...; $Infer: ... \} \}, \{ user: UserWithRole \}\>; getUser: StrictEndpoint\<"/admin/get-user", \{ method: "GET"; query: ZodObject\<(...), (...)\>; use: (...)\[\]; metadata: \{ openapi: ... \} \}, UserWithRole\>; createUser: StrictEndpoint\<"/admin/create-user", \{ method: "POST"; body: ZodObject\<(...), (...)\>; metadata: \{ openapi: ...; $Infer: ... \} \}, \{ user: UserWithRole \}\>; adminUpdateUser: StrictEndpoint\<"/admin/update-user", \{ method: "POST"; body: ZodObject\<(...), (...)\>; use: (...)\[\]; metadata: \{ openapi: ... \} \}, UserWithRole\>; listUsers: StrictEndpoint\<"/admin/list-users", \{ method: "GET"; use: (...)\[\]; query: ZodObject\<(...), (...)\>; metadata: \{ openapi: ... \} \}, \{ users: (...)\[\]; total: number \}\>; listUserSessions: StrictEndpoint\<"/admin/list-user-sessions", \{ method: "POST"; use: (...)\[\]; body: ZodObject\<(...), (...)\>; metadata: \{ openapi: ... \} \}, \{ sessions: (...)\[\] \}\>; unbanUser: StrictEndpoint\<"/admin/unban-user", \{ method: "POST"; body: ZodObject\<(...), (...)\>; use: (...)\[\]; metadata: \{ openapi: ... \} \}, \{ user: UserWithRole \}\>; banUser: StrictEndpoint\<"/admin/ban-user", \{ method: "POST"; body: ZodObject\<(...), (...)\>; use: (...)\[\]; metadata: \{ openapi: ... \} \}, \{ user: UserWithRole \}\>; impersonateUser: StrictEndpoint\<"/admin/impersonate-user", \{ method: "POST"; body: ZodObject\<(...), (...)\>; use: (...)\[\]; metadata: \{ openapi: ... \} \}, \{ session: \{ id: ...; createdAt: ...; updatedAt: ...; userId: ...; expiresAt: ...; token: ...; ipAddress?: ...; userAgent?: ... \}; user: UserWithRole \}\>; stopImpersonating: StrictEndpoint\<"/admin/stop-impersonating", \{ method: "POST"; requireHeaders: true \}, \{ session: (...) & (...); user: (...) & (...) \}\>; revokeUserSession: StrictEndpoint\<"/admin/revoke-user-session", \{ method: "POST"; body: ZodObject\<(...), (...)\>; use: (...)\[\]; metadata: \{ openapi: ... \} \}, \{ success: boolean \}\>; revokeUserSessions: StrictEndpoint\<"/admin/revoke-user-sessions", \{ method: "POST"; body: ZodObject\<(...), (...)\>; use: (...)\[\]; metadata: \{ openapi: ... \} \}, \{ success: boolean \}\>; removeUser: StrictEndpoint\<"/admin/remove-user", \{ method: "POST"; body: ZodObject\<(...), (...)\>; use: (...)\[\]; metadata: \{ openapi: ... \} \}, \{ success: boolean \}\>; setUserPassword: StrictEndpoint\<"/admin/set-user-password", \{ method: "POST"; body: ZodObject\<(...), (...)\>; use: (...)\[\]; metadata: \{ openapi: ... \} \}, \{ status: boolean \}\>; userHasPermission: StrictEndpoint\<"/admin/has-permission", \{ method: "POST"; body: ZodIntersection\<(...), (...)\>; metadata: \{ openapi: ...; $Infer: ... \} \}, \{ error: null; success: boolean \}\> \}; $ERROR\_CODES: \{ USER\_ALREADY\_EXISTS\_USE\_ANOTHER\_EMAIL: RawError\<"USER\_ALREADY\_EXISTS\_USE\_ANOTHER\_EMAIL"\>; FAILED\_TO\_CREATE\_USER: RawError\<"FAILED\_TO\_CREATE\_USER"\>; USER\_ALREADY\_EXISTS: RawError\<"USER\_ALREADY\_EXISTS"\>; YOU\_CANNOT\_BAN\_YOURSELF: RawError\<"YOU\_CANNOT\_BAN\_YOURSELF"\>; YOU\_ARE\_NOT\_ALLOWED\_TO\_CHANGE\_USERS\_ROLE: RawError\<"YOU\_ARE\_NOT\_ALLOWED\_TO\_CHANGE\_USERS\_ROLE"\>; YOU\_ARE\_NOT\_ALLOWED\_TO\_CREATE\_USERS: RawError\<"YOU\_ARE\_NOT\_ALLOWED\_TO\_CREATE\_USERS"\>; YOU\_ARE\_NOT\_ALLOWED\_TO\_LIST\_USERS: RawError\<"YOU\_ARE\_NOT\_ALLOWED\_TO\_LIST\_USERS"\>; YOU\_ARE\_NOT\_ALLOWED\_TO\_LIST\_USERS\_SESSIONS: RawError\<"YOU\_ARE\_NOT\_ALLOWED\_TO\_LIST\_USERS\_SESSIONS"\>; YOU\_ARE\_NOT\_ALLOWED\_TO\_BAN\_USERS: RawError\<"YOU\_ARE\_NOT\_ALLOWED\_TO\_BAN\_USERS"\>; YOU\_ARE\_NOT\_ALLOWED\_TO\_IMPERSONATE\_USERS: RawError\<"YOU\_ARE\_NOT\_ALLOWED\_TO\_IMPERSONATE\_USERS"\>; YOU\_ARE\_NOT\_ALLOWED\_TO\_REVOKE\_USERS\_SESSIONS: RawError\<"YOU\_ARE\_NOT\_ALLOWED\_TO\_REVOKE\_USERS\_SESSIONS"\>; YOU\_ARE\_NOT\_ALLOWED\_TO\_DELETE\_USERS: RawError\<"YOU\_ARE\_NOT\_ALLOWED\_TO\_DELETE\_USERS"\>; YOU\_ARE\_NOT\_ALLOWED\_TO\_SET\_USERS\_PASSWORD: RawError\<"YOU\_ARE\_NOT\_ALLOWED\_TO\_SET\_USERS\_PASSWORD"\>; BANNED\_USER: RawError\<"BANNED\_USER"\>; YOU\_ARE\_NOT\_ALLOWED\_TO\_GET\_USER: RawError\<"YOU\_ARE\_NOT\_ALLOWED\_TO\_GET\_USER"\>; NO\_DATA\_TO\_UPDATE: RawError\<"NO\_DATA\_TO\_UPDATE"\>; YOU\_ARE\_NOT\_ALLOWED\_TO\_UPDATE\_USERS: RawError\<"YOU\_ARE\_NOT\_ALLOWED\_TO\_UPDATE\_USERS"\>; YOU\_CANNOT\_REMOVE\_YOURSELF: RawError\<"YOU\_CANNOT\_REMOVE\_YOURSELF"\>; YOU\_ARE\_NOT\_ALLOWED\_TO\_SET\_NON\_EXISTENT\_VALUE: RawError\<"YOU\_ARE\_NOT\_ALLOWED\_TO\_SET\_NON\_EXISTENT\_VALUE"\>; YOU\_CANNOT\_IMPERSONATE\_ADMINS: RawError\<"YOU\_CANNOT\_IMPERSONATE\_ADMINS"\>; INVALID\_ROLE\_TYPE: RawError\<"INVALID\_ROLE\_TYPE"\>; YOU\_ARE\_NOT\_ALLOWED\_TO\_SET\_USERS\_EMAIL: RawError\<"YOU\_ARE\_NOT\_ALLOWED\_TO\_SET\_USERS\_EMAIL"\>; YOU\_ARE\_NOT\_ALLOWED\_TO\_SET\_USERS\_PHONE\_NUMBER: RawError\<"YOU\_ARE\_NOT\_ALLOWED\_TO\_SET\_USERS\_PHONE\_NUMBER"\>; PASSWORD\_CANNOT\_BE\_UPDATED\_VIA\_UPDATE\_USER: RawError\<"PASSWORD\_CANNOT\_BE\_UPDATED\_VIA\_UPDATE\_USER"\>; USER\_ID\_CANNOT\_BE\_UPDATED: RawError\<"USER\_ID\_CANNOT\_BE\_UPDATED"\> \}; schema: \{ user: \{ fields: \{ role: \{ type: ...; required: ...; input: ... \}; banned: \{ type: ...; defaultValue: ...; required: ...; input: ... \}; banReason: \{ type: ...; required: ...; input: ... \}; banExpires: \{ type: ...; required: ...; input: ... \} \} \}; session: \{ fields: \{ impersonatedBy: \{ type: ...; required: ...; input: ... \} \} \} \}; options: NoInfer\<\{ defaultRole?: string; adminRoles?: string \| (...)\[\]; defaultBanReason?: string; defaultBanExpiresIn?: number; schema?: \{ user?: ...; session?: ... \}; ac?: AccessControl; roles?: \{ \[key: ...\]: ... \}; adminUserIds?: (...)\[\]; allowImpersonatingAdmins?: boolean; bannedUserMessage: string \| ((user: ...) =\> ...); impersonationSessionDuration: number \}\> \} \| DefaultOrganizationPlugin\<OrganizationOptions\>)\[\]\]; \}\> | - | [src/convex/client/index.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/index.ts) |
+| Name | Type | Description |
+| ------ | ------ | ------ |
+| `getAuthUser` | `RegisteredQuery`\<`"public"`, \{ \}, `Promise`\<\{ `_creationTime`: `number`; `_id`: `Id`\<`"user"`\>; `role?`: `string` \| `null`; `twoFactorEnabled?`: `boolean` \| `null`; `passkeyOnly?`: `boolean` \| `null`; `banned?`: `boolean` \| `null`; `banReason?`: `string` \| `null`; `image?`: `string` \| `null`; `banExpires?`: `number` \| `null`; `lastLoginMethod?`: `string` \| `null`; `locale?`: `string` \| `null`; `onboardedAt?`: `number` \| `null`; `activationDismissedAt?`: `number` \| `null`; `userId?`: `string` \| `null`; `name`: `string`; `email`: `string`; `emailVerified`: `boolean`; `createdAt`: `number`; `updatedAt`: `number`; \}\>\> | - |
+| `authConfig` | `RegisteredQuery`\<`"public"`, \{ \}, `Promise`\<\{ `paths`: [`BackendPaths`](#backendpaths); \}\>\> | - |
+| `updateProfile` | `RegisteredMutation`\<`"public"`, \{ `name`: `string`; \}, `Promise`\<`null`\>\> | - |
+| `listSessions` | `RegisteredQuery`\<`"public"`, \{ \}, `Promise`\<[`DeviceSession`](#devicesession)[] \| `null`\>\> | - |
+| `revokeSession` | `RegisteredMutation`\<`"public"`, \{ `sessionId`: `string`; \}, `Promise`\<`null`\>\> | - |
+| `listSignInAlerts` | `RegisteredQuery`\<`"public"`, \{ \}, `Promise`\<[`SignInAlert`](#signinalert)[] \| `null`\>\> | - |
+| `authComponent` | \{ `adapter`: (`ctx`) => `AdapterFactory`\<`BetterAuthOptions`\>; `getAnyUserById`: (`ctx`, `id`) => `Promise`\< \| \{ `_creationTime`: `number`; `_id`: `Id`\<`"user"`\>; `role?`: `string` \| `null`; `twoFactorEnabled?`: `boolean` \| `null`; `passkeyOnly?`: `boolean` \| `null`; `banned?`: `boolean` \| `null`; `banReason?`: `string` \| `null`; `image?`: `string` \| `null`; `banExpires?`: `number` \| `null`; `lastLoginMethod?`: `string` \| `null`; `locale?`: `string` \| `null`; `recoveryCodeHash?`: `string` \| `null`; `onboardedAt?`: `number` \| `null`; `activationDismissedAt?`: `number` \| `null`; `userId?`: `string` \| `null`; `name`: `string`; `email`: `string`; `emailVerified`: `boolean`; `createdAt`: `number`; `updatedAt`: `number`; \} \| `null`\>; `setUserId`: (`ctx`, `authId`, `userId`) => `Promise`\<`void`\>; `triggersApi`: () => \{ `onCreate`: `RegisteredMutation`\<`"internal"`, \{ `model`: `string`; `doc`: `any`; \}, `Promise`\<`void`\>\>; `onUpdate`: `RegisteredMutation`\<`"internal"`, \{ `model`: `string`; `oldDoc`: `any`; `newDoc`: `any`; \}, `Promise`\<`void`\>\>; `onDelete`: `RegisteredMutation`\<`"internal"`, \{ `model`: `string`; `doc`: `any`; \}, `Promise`\<`void`\>\>; \}; `registerRoutes`: (`http`, `createAuth`, `opts?`) => `void`; `registerRoutesLazy`: \<`T`\>(`http`, `createAuth`, `opts?`) => `void`; `safeGetAuthUser`: (`ctx`) => `Promise`\< \| \{ `_creationTime`: `number`; `_id`: `Id`\<`"user"`\>; `role?`: `string` \| `null`; `twoFactorEnabled?`: `boolean` \| `null`; `passkeyOnly?`: `boolean` \| `null`; `banned?`: `boolean` \| `null`; `banReason?`: `string` \| `null`; `image?`: `string` \| `null`; `banExpires?`: `number` \| `null`; `lastLoginMethod?`: `string` \| `null`; `locale?`: `string` \| `null`; `recoveryCodeHash?`: `string` \| `null`; `onboardedAt?`: `number` \| `null`; `activationDismissedAt?`: `number` \| `null`; `userId?`: `string` \| `null`; `name`: `string`; `email`: `string`; `emailVerified`: `boolean`; `createdAt`: `number`; `updatedAt`: `number`; \} \| `undefined`\>; `getAuthUser`: (`ctx`) => `Promise`\<\{ `_creationTime`: `number`; `_id`: `Id`\<`"user"`\>; `role?`: `string` \| `null`; `twoFactorEnabled?`: `boolean` \| `null`; `passkeyOnly?`: `boolean` \| `null`; `banned?`: `boolean` \| `null`; `banReason?`: `string` \| `null`; `image?`: `string` \| `null`; `banExpires?`: `number` \| `null`; `lastLoginMethod?`: `string` \| `null`; `locale?`: `string` \| `null`; `recoveryCodeHash?`: `string` \| `null`; `onboardedAt?`: `number` \| `null`; `activationDismissedAt?`: `number` \| `null`; `userId?`: `string` \| `null`; `name`: `string`; `email`: `string`; `emailVerified`: `boolean`; `createdAt`: `number`; `updatedAt`: `number`; \}\>; `getHeaders`: (`ctx`) => `Promise`\<`Headers`\>; `getAuth`: \<`T`\>(`createAuth`, `ctx`) => `Promise`\<\{ `auth`: `ReturnType`\<`T`\>; `headers`: `Headers`; \}\>; `clientApi`: () => \{ `getAuthUser`: `RegisteredQuery`\<`"public"`, \{ \}, `Promise`\<\{ `_creationTime`: `number`; `_id`: `Id`\<`"user"`\>; `role?`: `string` \| `null`; `twoFactorEnabled?`: `boolean` \| `null`; `passkeyOnly?`: `boolean` \| `null`; `banned?`: `boolean` \| `null`; `banReason?`: `string` \| `null`; `image?`: `string` \| `null`; `banExpires?`: `number` \| `null`; `lastLoginMethod?`: `string` \| `null`; `locale?`: `string` \| `null`; `recoveryCodeHash?`: `string` \| `null`; `onboardedAt?`: `number` \| `null`; `activationDismissedAt?`: `number` \| `null`; `userId?`: `string` \| `null`; `name`: `string`; `email`: `string`; `emailVerified`: `boolean`; `createdAt`: `number`; `updatedAt`: `number`; \}\>\>; \}; \} | - |
+| `authComponent.adapter()` | (`ctx`) => `AdapterFactory`\<`BetterAuthOptions`\> | Returns the Convex database adapter for use in Better Auth options. |
+| `authComponent.getAnyUserById()` | (`ctx`, `id`) => `Promise`\< \| \{ `_creationTime`: `number`; `_id`: `Id`\<`"user"`\>; `role?`: `string` \| `null`; `twoFactorEnabled?`: `boolean` \| `null`; `passkeyOnly?`: `boolean` \| `null`; `banned?`: `boolean` \| `null`; `banReason?`: `string` \| `null`; `image?`: `string` \| `null`; `banExpires?`: `number` \| `null`; `lastLoginMethod?`: `string` \| `null`; `locale?`: `string` \| `null`; `recoveryCodeHash?`: `string` \| `null`; `onboardedAt?`: `number` \| `null`; `activationDismissedAt?`: `number` \| `null`; `userId?`: `string` \| `null`; `name`: `string`; `email`: `string`; `emailVerified`: `boolean`; `createdAt`: `number`; `updatedAt`: `number`; \} \| `null`\> | Returns a user by their Better Auth user id. |
+| `authComponent.setUserId()` | (`ctx`, `authId`, `userId`) => `Promise`\<`void`\> | Replaces 0.7 behavior of returning a new user id from onCreateUser **Deprecated** in 0.9 |
+| `authComponent.triggersApi()` | () => \{ `onCreate`: `RegisteredMutation`\<`"internal"`, \{ `model`: `string`; `doc`: `any`; \}, `Promise`\<`void`\>\>; `onUpdate`: `RegisteredMutation`\<`"internal"`, \{ `model`: `string`; `oldDoc`: `any`; `newDoc`: `any`; \}, `Promise`\<`void`\>\>; `onDelete`: `RegisteredMutation`\<`"internal"`, \{ `model`: `string`; `doc`: `any`; \}, `Promise`\<`void`\>\>; \} | Exposes functions for executing trigger callbacks in the app context. Callbacks are defined in the `triggers` option to the component client config. See [createClient](https://labs.convex.dev/better-auth) for more information. |
+| `authComponent.registerRoutes()` | (`http`, `createAuth`, `opts?`) => `void` | - |
+| `authComponent.registerRoutesLazy()` | \<`T`\>(`http`, `createAuth`, `opts?`) => `void` | - |
+| `authComponent.safeGetAuthUser()` | (`ctx`) => `Promise`\< \| \{ `_creationTime`: `number`; `_id`: `Id`\<`"user"`\>; `role?`: `string` \| `null`; `twoFactorEnabled?`: `boolean` \| `null`; `passkeyOnly?`: `boolean` \| `null`; `banned?`: `boolean` \| `null`; `banReason?`: `string` \| `null`; `image?`: `string` \| `null`; `banExpires?`: `number` \| `null`; `lastLoginMethod?`: `string` \| `null`; `locale?`: `string` \| `null`; `recoveryCodeHash?`: `string` \| `null`; `onboardedAt?`: `number` \| `null`; `activationDismissedAt?`: `number` \| `null`; `userId?`: `string` \| `null`; `name`: `string`; `email`: `string`; `emailVerified`: `boolean`; `createdAt`: `number`; `updatedAt`: `number`; \} \| `undefined`\> | - |
+| `authComponent.getAuthUser()` | (`ctx`) => `Promise`\<\{ `_creationTime`: `number`; `_id`: `Id`\<`"user"`\>; `role?`: `string` \| `null`; `twoFactorEnabled?`: `boolean` \| `null`; `passkeyOnly?`: `boolean` \| `null`; `banned?`: `boolean` \| `null`; `banReason?`: `string` \| `null`; `image?`: `string` \| `null`; `banExpires?`: `number` \| `null`; `lastLoginMethod?`: `string` \| `null`; `locale?`: `string` \| `null`; `recoveryCodeHash?`: `string` \| `null`; `onboardedAt?`: `number` \| `null`; `activationDismissedAt?`: `number` \| `null`; `userId?`: `string` \| `null`; `name`: `string`; `email`: `string`; `emailVerified`: `boolean`; `createdAt`: `number`; `updatedAt`: `number`; \}\> | - |
+| `authComponent.getHeaders()` | (`ctx`) => `Promise`\<`Headers`\> | - |
+| `authComponent.getAuth()` | \<`T`\>(`createAuth`, `ctx`) => `Promise`\<\{ `auth`: `ReturnType`\<`T`\>; `headers`: `Headers`; \}\> | - |
+| `authComponent.clientApi()` | () => \{ `getAuthUser`: `RegisteredQuery`\<`"public"`, \{ \}, `Promise`\<\{ `_creationTime`: `number`; `_id`: `Id`\<`"user"`\>; `role?`: `string` \| `null`; `twoFactorEnabled?`: `boolean` \| `null`; `passkeyOnly?`: `boolean` \| `null`; `banned?`: `boolean` \| `null`; `banReason?`: `string` \| `null`; `image?`: `string` \| `null`; `banExpires?`: `number` \| `null`; `lastLoginMethod?`: `string` \| `null`; `locale?`: `string` \| `null`; `recoveryCodeHash?`: `string` \| `null`; `onboardedAt?`: `number` \| `null`; `activationDismissedAt?`: `number` \| `null`; `userId?`: `string` \| `null`; `name`: `string`; `email`: `string`; `emailVerified`: `boolean`; `createdAt`: `number`; `updatedAt`: `number`; \}\>\>; \} | - |
+| `createAuth()` | (`ctx`) => `Auth`\<\{ `appName?`: `string`; `baseURL?`: `BaseURLConfig`; `secret?`: `string`; `secrets?`: \{ `version`: `number`; `value`: `string`; \}[]; `secondaryStorage?`: `SecondaryStorage`; `emailVerification?`: \{ `sendVerificationEmail?`: (`data`, `request?`) => `Promise`\<`void`\>; `sendOnSignUp?`: `boolean`; `sendOnSignIn?`: `boolean`; `autoSignInAfterVerification?`: `boolean`; `expiresIn?`: `number`; `beforeEmailVerification?`: (`user`, `request?`) => `Promise`\<`void`\>; `afterEmailVerification?`: (`user`, `request?`) => `Promise`\<`void`\>; \}; `socialProviders?`: `SocialProviders`; `account?`: `BetterAuthDBOptions`\<`"account"`, \| `"id"` \| `"createdAt"` \| `"updatedAt"` \| `"userId"` \| `"accountId"` \| `"providerId"` \| `"accessToken"` \| `"refreshToken"` \| `"idToken"` \| `"accessTokenExpiresAt"` \| `"refreshTokenExpiresAt"` \| `"scope"` \| `"password"`\> & \{ `updateAccountOnSignIn?`: `boolean`; `accountLinking?`: \{ `enabled?`: `boolean`; `disableImplicitLinking?`: `boolean`; `requireLocalEmailVerified?`: `boolean`; `trustedProviders?`: ...[] \| ((`request?`) => ...); `allowDifferentEmails?`: `boolean`; `allowUnlinkingAll?`: `boolean`; `updateUserInfoOnLink?`: `boolean`; \}; `encryptOAuthTokens?`: `boolean`; `skipStateCookieCheck?`: `boolean`; `storeStateStrategy?`: `"cookie"` \| `"database"`; `storeAccountCookie?`: `boolean`; \}; `verification?`: `BetterAuthDBOptions`\<`"verification"`, `"value"` \| `"id"` \| `"expiresAt"` \| `"createdAt"` \| `"updatedAt"` \| `"identifier"`\> & \{ `disableCleanup?`: `boolean`; `storeIdentifier?`: \| `StoreIdentifierOption` \| \{ `default`: `StoreIdentifierOption`; `overrides?`: `Record`\<..., ...\>; \}; `storeInDatabase?`: `boolean`; \}; `trustedOrigins?`: \| `string`[] \| ((`request?`) => `Awaitable`\<(`string` \| `null` \| `undefined`)[]\>); `logger?`: `Logger`; `databaseHooks?`: \{ `user?`: \{ `create?`: \{ `before?`: ... \| ...; `after?`: ... \| ...; \}; `update?`: \{ `before?`: ... \| ...; `after?`: ... \| ...; \}; `delete?`: \{ `before?`: ... \| ...; `after?`: ... \| ...; \}; \}; `session?`: \{ `create?`: \{ `before?`: ... \| ...; `after?`: ... \| ...; \}; `update?`: \{ `before?`: ... \| ...; `after?`: ... \| ...; \}; `delete?`: \{ `before?`: ... \| ...; `after?`: ... \| ...; \}; \}; `account?`: \{ `create?`: \{ `before?`: ... \| ...; `after?`: ... \| ...; \}; `update?`: \{ `before?`: ... \| ...; `after?`: ... \| ...; \}; `delete?`: \{ `before?`: ... \| ...; `after?`: ... \| ...; \}; \}; `verification?`: \{ `create?`: \{ `before?`: ... \| ...; `after?`: ... \| ...; \}; `update?`: \{ `before?`: ... \| ...; `after?`: ... \| ...; \}; `delete?`: \{ `before?`: ... \| ...; `after?`: ... \| ...; \}; \}; \}; `onAPIError?`: \{ `throw?`: `boolean`; `onError?`: (`error`, `ctx`) => `void` \| `Promise`\<`void`\>; `errorURL?`: `string`; `customizeDefaultErrorPage?`: \{ `colors?`: \{ `background?`: ... \| ...; `foreground?`: ... \| ...; `primary?`: ... \| ...; `primaryForeground?`: ... \| ...; `mutedForeground?`: ... \| ...; `border?`: ... \| ...; `destructive?`: ... \| ...; `titleBorder?`: ... \| ...; `titleColor?`: ... \| ...; `gridColor?`: ... \| ...; `cardBackground?`: ... \| ...; `cornerBorder?`: ... \| ...; \}; `size?`: \{ `radiusSm?`: ... \| ...; `radiusMd?`: ... \| ...; `radiusLg?`: ... \| ...; `textSm?`: ... \| ...; `text2xl?`: ... \| ...; `text4xl?`: ... \| ...; `text6xl?`: ... \| ...; \}; `font?`: \{ `defaultFamily?`: ... \| ...; `monoFamily?`: ... \| ...; \}; `disableTitleBorder?`: `boolean`; `disableCornerDecorations?`: `boolean`; `disableBackgroundGrid?`: `boolean`; \}; \}; `telemetry?`: \{ `enabled?`: `boolean`; `debug?`: `boolean`; \}; `experimental?`: \{ `instrumentation?`: \{ `enabled?`: `boolean`; \}; \}; `basePath`: `string`; `database`: `AdapterFactory`\<`BetterAuthOptions`\>; `disabledPaths`: `string`[]; `emailAndPassword`: \{ `disableSignUp?`: `boolean`; `requireEmailVerification?`: `boolean`; `maxPasswordLength?`: `number`; `minPasswordLength?`: `number`; `sendResetPassword?`: (`data`, `request?`) => `Promise`\<`void`\>; `resetPasswordTokenExpiresIn?`: `number`; `onPasswordReset?`: (`data`, `request?`) => `Promise`\<`void`\>; `password?`: \{ `hash?`: (`password`) => `Promise`\<`string`\>; `verify?`: (`data`) => `Promise`\<`boolean`\>; \}; `autoSignIn?`: `boolean`; `revokeSessionsOnPasswordReset?`: `boolean`; `onExistingUserSignUp?`: (`data`, `request?`) => `Promise`\<`void`\>; `customSyntheticUser?`: (`params`) => `Record`\<`string`, `unknown`\>; `enabled`: `boolean`; \}; `user`: \{ `modelName?`: `"user"` \| `LiteralString`; `fields?`: `Partial`\<`Record`\<`"name"` \| `"email"` \| `"emailVerified"` \| `"image"` \| `"createdAt"` \| `"updatedAt"`, `string`\>\>; `validateUserInfo?`: (`data`, `context`) => `Awaitable`\<`void` \| `ValidateUserInfoResult`\>; `changeEmail?`: \{ `enabled`: `boolean`; `sendChangeEmailConfirmation?`: (`data`, `request?`) => `Promise`\<`void`\>; `updateEmailWithoutVerification?`: `boolean`; \}; `additionalFields`: \{ `locale`: \{ `type`: `"string"`; `required`: `false`; `input`: `true`; `validator`: \{ `input`: \{ `"~standard"`: \{ `version`: `1`; `vendor`: `string`; `validate`: (`value`) => ...; \}; \}; \}; \}; `onboardedAt`: \{ `type`: `"number"`; `required`: `false`; `input`: `false`; `returned`: `false`; \}; `activationDismissedAt`: \{ `type`: `"number"`; `required`: `false`; `input`: `false`; `returned`: `false`; \}; \}; `deleteUser`: \{ `sendDeleteAccountVerification?`: (`data`, `request?`) => `Promise`\<`void`\>; `beforeDelete?`: (`user`, `request?`) => `Promise`\<`void`\>; `afterDelete?`: (`user`, `request?`) => `Promise`\<`void`\>; `deleteTokenExpiresIn?`: `number`; `enabled`: `boolean`; \}; \}; `session`: \{ `modelName?`: `"session"` \| `LiteralString`; `fields?`: `Partial`\<`Record`\< \| `"token"` \| `"expiresAt"` \| `"userAgent"` \| `"createdAt"` \| `"updatedAt"` \| `"userId"` \| `"ipAddress"`, `string`\>\>; `expiresIn?`: `number`; `updateAge?`: `number`; `disableSessionRefresh?`: `boolean`; `deferSessionRefresh?`: `boolean`; `storeSessionInDatabase?`: `boolean`; `preserveSessionInDatabase?`: `boolean`; `cookieCache?`: \{ `maxAge?`: `number`; `enabled?`: `boolean`; `strategy?`: `"compact"` \| `"jwt"` \| `"jwe"`; `refreshCache?`: \| `boolean` \| \{ `updateAge?`: `number`; \}; `version?`: \| `string` \| ((`session`, `user`) => `string`) \| ((`session`, `user`) => `Promise`\<`string`\>); \}; `additionalFields`: \{ `signInMethod`: \{ `type`: `"string"`; `required`: `false`; `input`: `false`; \}; \}; `freshAge`: `number`; \}; `rateLimit`: \{ `window?`: `number`; `max?`: `number`; `modelName?`: `"rateLimit"` \| `LiteralString`; `fields?`: `Partial`\<`Record`\<`"key"` \| `"count"` \| `"lastRequest"`, `string`\>\>; `customRules?`: \{ \[`key`: `string`\]: \| `false` \| `BetterAuthRateLimitRule` \| ((`request`, `currentRule`) => `Awaitable`\<... \| ...\>); \}; `storage?`: `"memory"` \| `"database"` \| `"secondary-storage"`; `customStorage?`: `BetterAuthRateLimitStorage`; `enabled`: `boolean`; \}; `advanced`: \{ `useSecureCookies?`: `boolean`; `disableCSRFCheck?`: `boolean`; `disableOriginCheck?`: `boolean`; `crossSubDomainCookies?`: \{ `enabled`: `boolean`; `additionalCookies?`: `string`[]; `domain?`: `string`; \}; `cookies?`: \{ \[`key`: `string`\]: \{ `name?`: `string`; `attributes?`: `CookieOptions`; \}; \}; `defaultCookieAttributes?`: `CookieOptions`; `cookiePrefix?`: `string`; `database?`: \{ `defaultFindManyLimit?`: `number`; `generateId?`: `false` \| `GenerateIdFn` \| `"serial"` \| `"uuid"`; `joins?`: `boolean`; `validateSchema?`: `boolean`; \}; `trustedProxyHeaders?`: `boolean`; `backgroundTasks?`: \{ `handler`: (`promise`) => `void`; \}; `skipTrailingSlashes?`: `boolean`; `ipAddress`: \{ `disableIpTracking?`: `boolean`; `ipv6Subnet?`: `number`; `trustedProxies?`: `string`[]; `ipAddressHeaders`: `string`[]; \}; \}; `hooks`: \| \{ `before?`: `MiddlewareHandler`; `after?`: `MiddlewareHandler`; \} \| `undefined`; `plugins`: \[`BetterAuthPlugin`, \{ `id`: `"convex"`; `init`: (`ctx`) => `void`; `hooks`: \{ `before`: ( \| \{ `matcher`(`context`): `boolean`; `handler`: `Middleware`\<..., ...\>; \} \| \{ `matcher`: (`ctx`) => ...; `handler`: `Middleware`\<..., ...\>; \})[]; `after`: \{ `matcher`: (`ctx`) => `boolean`; `handler`: `Middleware`\<`MiddlewareOptions`, (`inputContext`) => ...\>; \}[]; \}; `endpoints`: \{ `getConvexOpenIdConfig`: `StrictEndpoint`\<`"/convex/.well-known/openid-configuration"`, \{ `method`: `"GET"`; `metadata`: \{ `isAction`: `false`; \}; \}, \{ `issuer`: `string`; `jwks_uri`: `string`; `response_types_supported`: `string`[]; `subject_types_supported`: `string`[]; `id_token_signing_alg_values_supported`: (... \| ... \| ...)[]; `claims_supported`: `string`[]; \}\>; `getConvexJwks`: `StrictEndpoint`\<`"/convex/jwks"`, \{ `method`: `"GET"`; `metadata`: \{ `openapi`: \{ `description`: ...; `responses`: ...; \}; \}; \}, \{ `keys`: `JWK`[]; \}\>; `getLatestJwks`: `StrictEndpoint`\<`"/convex/latest-jwks"`, \{ `isAction`: `boolean`; `method`: `"POST"`; `metadata`: \{ `SERVER_ONLY`: `true`; `openapi`: \{ `description`: ...; \}; \}; \}, \{ `alg`: ... \| ... \| ...; `id`: `string`; `publicKey`: `string`; `privateKey`: `string`; `createdAt`: `Date`; `expiresAt?`: ... \| ...; `crv?`: ... \| ... \| ... \| ...; \}[]\>; `rotateKeys`: `StrictEndpoint`\<`"/convex/rotate-keys"`, \{ `isAction`: `boolean`; `method`: `"POST"`; `metadata`: \{ `SERVER_ONLY`: `true`; `openapi`: \{ `description`: ...; \}; \}; \}, \{ `alg`: ... \| ... \| ...; `id`: `string`; `publicKey`: `string`; `privateKey`: `string`; `createdAt`: `Date`; `expiresAt?`: ... \| ...; `crv?`: ... \| ... \| ... \| ...; \}[]\>; `getConvexToken`: `StrictEndpoint`\<`"/convex/token"`, \{ `method`: `"GET"`; `requireHeaders`: `true`; `use`: `Middleware`\<..., ...\>[]; `metadata`: \{ `openapi`: \{ `description`: ...; `responses`: ...; \}; \}; \}, \{ `token`: `string`; \}\>; \}; `schema`: \{ `jwks`: \{ `fields`: \{ `publicKey`: \{ `type`: `"string"`; `required`: `true`; \}; `privateKey`: \{ `type`: `"string"`; `required`: `true`; \}; `createdAt`: \{ `type`: `"date"`; `required`: `true`; \}; `expiresAt`: \{ `type`: `"date"`; `required`: `false`; \}; `alg`: \{ `type`: `"string"`; `required`: `false`; \}; `crv`: \{ `type`: `"string"`; `required`: `false`; \}; \}; \}; `user`: \{ `fields`: \{ `userId`: \{ `type`: `"string"`; `required`: `false`; `input`: `false`; \}; \}; \}; \}; \}, ...(BetterAuthPlugin \| \{ id: "email-otp"; version: string; init: any; endpoints: \{ sendVerificationOTP: StrictEndpoint\<"/email-otp/send-verification-otp", \{ method: "POST"; use: (...)\[\]; body: ZodObject\<(...), (...)\>; metadata: \{ openapi: ... \} \}, \{ success: boolean \}\>; createVerificationOTP: StrictEndpoint\<string, \{ method: "POST"; body: ZodObject\<(...), (...)\>; metadata: \{ openapi: ... \} \}, string\>; getVerificationOTP: StrictEndpoint\<string, \{ method: "GET"; query: ZodObject\<(...), (...)\>; metadata: \{ openapi: ... \} \}, \{ otp: ... \} \| \{ otp: ... \}\>; checkVerificationOTP: StrictEndpoint\<"/email-otp/check-verification-otp", \{ method: "POST"; body: ZodObject\<(...), (...)\>; metadata: \{ openapi: ... \} \}, \{ success: boolean \}\>; verifyEmailOTP: StrictEndpoint\<"/email-otp/verify-email", \{ method: "POST"; body: ZodObject\<(...), (...)\>; metadata: \{ openapi: ... \} \}, \{ status: ...; token: ...; user: ... \} \| \{ status: ...; token: ...; user: ... \}\>; signInEmailOTP: StrictEndpoint\<"/sign-in/email-otp", \{ method: "POST"; body: ZodIntersection\<(...), (...)\>; metadata: \{ openapi: ... \} \}, \{ token: string; user: \{ id: ...; createdAt: ...; updatedAt: ...; email: ...; emailVerified: ...; name: ...; image?: ... \} \}\>; requestPasswordResetEmailOTP: StrictEndpoint\<"/email-otp/request-password-reset", \{ method: "POST"; body: ZodObject\<(...), (...)\>; metadata: \{ openapi: ... \} \}, \{ success: boolean \}\>; forgetPasswordEmailOTP: StrictEndpoint\<"/forget-password/email-otp", \{ method: "POST"; body: ZodObject\<(...), (...)\>; metadata: \{ openapi: ... \} \}, \{ success: boolean \}\>; resetPasswordEmailOTP: StrictEndpoint\<"/email-otp/reset-password", \{ method: "POST"; body: ZodObject\<(...), (...)\>; metadata: \{ openapi: ... \} \}, \{ success: boolean \}\>; requestEmailChangeEmailOTP: StrictEndpoint\<"/email-otp/request-email-change", \{ method: "POST"; body: ZodObject\<(...), (...)\>; use: (...)\[\]; metadata: \{ openapi: ... \} \}, \{ success: boolean \}\>; changeEmailEmailOTP: StrictEndpoint\<"/email-otp/change-email", \{ method: "POST"; body: ZodObject\<(...), (...)\>; use: (...)\[\]; metadata: \{ openapi: ... \} \}, \{ success: boolean \}\> \}; hooks: \{ after: \{ matcher: any; handler: Middleware\<(...), (...)\> \}\[\] \}; rateLimit: (\{ pathMatcher: any; window: number; max: number \} \| \{ pathMatcher: any; window: number; max: number \} \| \{ pathMatcher: any; window: number; max: number \} \| \{ pathMatcher: any; window: number; max: number \} \| \{ pathMatcher: any; window: number; max: number \} \| \{ pathMatcher: any; window: number; max: number \} \| \{ pathMatcher: any; window: number; max: number \} \| \{ pathMatcher: any; window: number; max: number \} \| \{ pathMatcher: any; window: number; max: number \})\[\]; options: EmailOTPOptions; $ERROR\_CODES: \{ OTP\_EXPIRED: RawError\<"OTP\_EXPIRED"\>; INVALID\_OTP: RawError\<"INVALID\_OTP"\>; TOO\_MANY\_ATTEMPTS: RawError\<"TOO\_MANY\_ATTEMPTS"\> \} \} \| \{ id: "passkey"; version: string; init: any; endpoints: \{ generatePasskeyRegistrationOptions: StrictEndpoint\<"/passkey/generate-register-options", \{ method: "GET"; use: (...)\[\]; query: ZodOptional\<(...)\>; metadata: \{ openapi: ... \} \}, PublicKeyCredentialCreationOptionsJSON\>; generatePasskeyAuthenticationOptions: StrictEndpoint\<"/passkey/generate-authenticate-options", \{ method: "GET"; metadata: \{ openapi: ... \} \}, PublicKeyCredentialRequestOptionsJSON\>; verifyPasskeyRegistration: StrictEndpoint\<"/passkey/verify-registration", \{ method: "POST"; body: ZodObject\<(...), (...)\>; use: (...)\[\]; metadata: \{ openapi: ... \} \}, Passkey\>; verifyPasskeyAuthentication: StrictEndpoint\<"/passkey/verify-authentication", \{ method: "POST"; body: ZodObject\<(...), (...)\>; metadata: \{ openapi: ...; $Infer: ... \} \}, \{ session: \{ id: ...; createdAt: ...; updatedAt: ...; userId: ...; expiresAt: ...; token: ...; ipAddress?: ...; userAgent?: ... \}; user: \{ id: ...; createdAt: ...; updatedAt: ...; email: ...; emailVerified: ...; name: ...; image?: ... \} \}\>; listPasskeys: StrictEndpoint\<"/passkey/list-user-passkeys", \{ method: "GET"; use: (...)\[\]; metadata: \{ openapi: ... \} \}, Passkey\[\]\>; deletePasskey: StrictEndpoint\<"/passkey/delete-passkey", \{ method: "POST"; body: ZodObject\<(...), (...)\>; use: (...)\[\]; metadata: \{ openapi: ... \} \}, \{ status: boolean \}\>; updatePasskey: StrictEndpoint\<"/passkey/update-passkey", \{ method: "POST"; body: ZodObject\<(...), (...)\>; use: (...)\[\]; metadata: \{ openapi: ... \} \}, \{ passkey: Passkey \}\> \}; schema: \{ passkey: \{ fields: \{ name: \{ type: ...; required: ... \}; publicKey: \{ type: ...; required: ... \}; userId: \{ type: ...; references: ...; required: ...; index: ... \}; credentialID: \{ type: ...; required: ...; index: ... \}; counter: \{ type: ...; required: ... \}; deviceType: \{ type: ...; required: ... \}; backedUp: \{ type: ...; required: ... \}; transports: \{ type: ...; required: ... \}; createdAt: \{ type: ...; required: ... \}; aaguid: \{ type: ...; required: ... \} \} \} \}; $ERROR\_CODES: \{ ORIGIN\_NOT\_CONFIGURED: RawError\<"ORIGIN\_NOT\_CONFIGURED"\>; CHALLENGE\_NOT\_FOUND: RawError\<"CHALLENGE\_NOT\_FOUND"\>; YOU\_ARE\_NOT\_ALLOWED\_TO\_REGISTER\_THIS\_PASSKEY: RawError\<"YOU\_ARE\_NOT\_ALLOWED\_TO\_REGISTER\_THIS\_PASSKEY"\>; FAILED\_TO\_VERIFY\_REGISTRATION: RawError\<"FAILED\_TO\_VERIFY\_REGISTRATION"\>; PASSKEY\_NOT\_FOUND: RawError\<"PASSKEY\_NOT\_FOUND"\>; AUTHENTICATION\_FAILED: RawError\<"AUTHENTICATION\_FAILED"\>; UNABLE\_TO\_CREATE\_SESSION: RawError\<"UNABLE\_TO\_CREATE\_SESSION"\>; USER\_NOT\_FOUND: RawError\<"USER\_NOT\_FOUND"\>; FAILED\_TO\_UPDATE\_PASSKEY: RawError\<"FAILED\_TO\_UPDATE\_PASSKEY"\>; PREVIOUSLY\_REGISTERED: RawError\<"PREVIOUSLY\_REGISTERED"\>; REGISTRATION\_CANCELLED: RawError\<"REGISTRATION\_CANCELLED"\>; AUTH\_CANCELLED: RawError\<"AUTH\_CANCELLED"\>; UNKNOWN\_ERROR: RawError\<"UNKNOWN\_ERROR"\>; SESSION\_REQUIRED: RawError\<"SESSION\_REQUIRED"\>; RESOLVE\_USER\_REQUIRED: RawError\<"RESOLVE\_USER\_REQUIRED"\>; RESOLVED\_USER\_INVALID: RawError\<"RESOLVED\_USER\_INVALID"\> \}; options: PasskeyOptions \| undefined \} \| \{ id: "last-login-method"; version: string; init: any; hooks: \{ after: \{ matcher: any; handler: Middleware\<(...), (...)\> \}\[\] \}; schema: \{ user: \{ fields: \{ lastLoginMethod: \{ type: ...; required: ...; input: ... \} \} \} \}; options: NoInfer\<\{ storeInDatabase: true; cookieName: string; beforeStoreCookie: (ctx: GenericEndpointContext) =\> boolean \}\> \} \| \{ id: "admin"; version: string; init: any; hooks: \{ after: \{ matcher: any; handler: Middleware\<(...), (...)\> \}\[\] \}; endpoints: \{ setRole: StrictEndpoint\<"/admin/set-role", \{ method: "POST"; body: ZodObject\<(...), (...)\>; requireHeaders: true; use: (...)\[\]; metadata: \{ openapi: ...; $Infer: ... \} \}, \{ user: UserWithRole \}\>; getUser: StrictEndpoint\<"/admin/get-user", \{ method: "GET"; query: ZodObject\<(...), (...)\>; use: (...)\[\]; metadata: \{ openapi: ... \} \}, UserWithRole\>; createUser: StrictEndpoint\<"/admin/create-user", \{ method: "POST"; body: ZodObject\<(...), (...)\>; metadata: \{ openapi: ...; $Infer: ... \} \}, \{ user: UserWithRole \}\>; adminUpdateUser: StrictEndpoint\<"/admin/update-user", \{ method: "POST"; body: ZodObject\<(...), (...)\>; use: (...)\[\]; metadata: \{ openapi: ... \} \}, UserWithRole\>; listUsers: StrictEndpoint\<"/admin/list-users", \{ method: "GET"; use: (...)\[\]; query: ZodObject\<(...), (...)\>; metadata: \{ openapi: ... \} \}, \{ users: (...)\[\]; total: number \}\>; listUserSessions: StrictEndpoint\<"/admin/list-user-sessions", \{ method: "POST"; use: (...)\[\]; body: ZodObject\<(...), (...)\>; metadata: \{ openapi: ... \} \}, \{ sessions: (...)\[\] \}\>; unbanUser: StrictEndpoint\<"/admin/unban-user", \{ method: "POST"; body: ZodObject\<(...), (...)\>; use: (...)\[\]; metadata: \{ openapi: ... \} \}, \{ user: UserWithRole \}\>; banUser: StrictEndpoint\<"/admin/ban-user", \{ method: "POST"; body: ZodObject\<(...), (...)\>; use: (...)\[\]; metadata: \{ openapi: ... \} \}, \{ user: UserWithRole \}\>; impersonateUser: StrictEndpoint\<"/admin/impersonate-user", \{ method: "POST"; body: ZodObject\<(...), (...)\>; use: (...)\[\]; metadata: \{ openapi: ... \} \}, \{ session: \{ id: ...; createdAt: ...; updatedAt: ...; userId: ...; expiresAt: ...; token: ...; ipAddress?: ...; userAgent?: ... \}; user: UserWithRole \}\>; stopImpersonating: StrictEndpoint\<"/admin/stop-impersonating", \{ method: "POST"; requireHeaders: true \}, \{ session: (...) & (...); user: (...) & (...) \}\>; revokeUserSession: StrictEndpoint\<"/admin/revoke-user-session", \{ method: "POST"; body: ZodObject\<(...), (...)\>; use: (...)\[\]; metadata: \{ openapi: ... \} \}, \{ success: boolean \}\>; revokeUserSessions: StrictEndpoint\<"/admin/revoke-user-sessions", \{ method: "POST"; body: ZodObject\<(...), (...)\>; use: (...)\[\]; metadata: \{ openapi: ... \} \}, \{ success: boolean \}\>; removeUser: StrictEndpoint\<"/admin/remove-user", \{ method: "POST"; body: ZodObject\<(...), (...)\>; use: (...)\[\]; metadata: \{ openapi: ... \} \}, \{ success: boolean \}\>; setUserPassword: StrictEndpoint\<"/admin/set-user-password", \{ method: "POST"; body: ZodObject\<(...), (...)\>; use: (...)\[\]; metadata: \{ openapi: ... \} \}, \{ status: boolean \}\>; userHasPermission: StrictEndpoint\<"/admin/has-permission", \{ method: "POST"; body: ZodIntersection\<(...), (...)\>; metadata: \{ openapi: ...; $Infer: ... \} \}, \{ error: null; success: boolean \}\> \}; $ERROR\_CODES: \{ USER\_ALREADY\_EXISTS\_USE\_ANOTHER\_EMAIL: RawError\<"USER\_ALREADY\_EXISTS\_USE\_ANOTHER\_EMAIL"\>; FAILED\_TO\_CREATE\_USER: RawError\<"FAILED\_TO\_CREATE\_USER"\>; USER\_ALREADY\_EXISTS: RawError\<"USER\_ALREADY\_EXISTS"\>; YOU\_CANNOT\_BAN\_YOURSELF: RawError\<"YOU\_CANNOT\_BAN\_YOURSELF"\>; YOU\_ARE\_NOT\_ALLOWED\_TO\_CHANGE\_USERS\_ROLE: RawError\<"YOU\_ARE\_NOT\_ALLOWED\_TO\_CHANGE\_USERS\_ROLE"\>; YOU\_ARE\_NOT\_ALLOWED\_TO\_CREATE\_USERS: RawError\<"YOU\_ARE\_NOT\_ALLOWED\_TO\_CREATE\_USERS"\>; YOU\_ARE\_NOT\_ALLOWED\_TO\_LIST\_USERS: RawError\<"YOU\_ARE\_NOT\_ALLOWED\_TO\_LIST\_USERS"\>; YOU\_ARE\_NOT\_ALLOWED\_TO\_LIST\_USERS\_SESSIONS: RawError\<"YOU\_ARE\_NOT\_ALLOWED\_TO\_LIST\_USERS\_SESSIONS"\>; YOU\_ARE\_NOT\_ALLOWED\_TO\_BAN\_USERS: RawError\<"YOU\_ARE\_NOT\_ALLOWED\_TO\_BAN\_USERS"\>; YOU\_ARE\_NOT\_ALLOWED\_TO\_IMPERSONATE\_USERS: RawError\<"YOU\_ARE\_NOT\_ALLOWED\_TO\_IMPERSONATE\_USERS"\>; YOU\_ARE\_NOT\_ALLOWED\_TO\_REVOKE\_USERS\_SESSIONS: RawError\<"YOU\_ARE\_NOT\_ALLOWED\_TO\_REVOKE\_USERS\_SESSIONS"\>; YOU\_ARE\_NOT\_ALLOWED\_TO\_DELETE\_USERS: RawError\<"YOU\_ARE\_NOT\_ALLOWED\_TO\_DELETE\_USERS"\>; YOU\_ARE\_NOT\_ALLOWED\_TO\_SET\_USERS\_PASSWORD: RawError\<"YOU\_ARE\_NOT\_ALLOWED\_TO\_SET\_USERS\_PASSWORD"\>; BANNED\_USER: RawError\<"BANNED\_USER"\>; YOU\_ARE\_NOT\_ALLOWED\_TO\_GET\_USER: RawError\<"YOU\_ARE\_NOT\_ALLOWED\_TO\_GET\_USER"\>; NO\_DATA\_TO\_UPDATE: RawError\<"NO\_DATA\_TO\_UPDATE"\>; YOU\_ARE\_NOT\_ALLOWED\_TO\_UPDATE\_USERS: RawError\<"YOU\_ARE\_NOT\_ALLOWED\_TO\_UPDATE\_USERS"\>; YOU\_CANNOT\_REMOVE\_YOURSELF: RawError\<"YOU\_CANNOT\_REMOVE\_YOURSELF"\>; YOU\_ARE\_NOT\_ALLOWED\_TO\_SET\_NON\_EXISTENT\_VALUE: RawError\<"YOU\_ARE\_NOT\_ALLOWED\_TO\_SET\_NON\_EXISTENT\_VALUE"\>; YOU\_CANNOT\_IMPERSONATE\_ADMINS: RawError\<"YOU\_CANNOT\_IMPERSONATE\_ADMINS"\>; INVALID\_ROLE\_TYPE: RawError\<"INVALID\_ROLE\_TYPE"\>; YOU\_ARE\_NOT\_ALLOWED\_TO\_SET\_USERS\_EMAIL: RawError\<"YOU\_ARE\_NOT\_ALLOWED\_TO\_SET\_USERS\_EMAIL"\>; YOU\_ARE\_NOT\_ALLOWED\_TO\_SET\_USERS\_PHONE\_NUMBER: RawError\<"YOU\_ARE\_NOT\_ALLOWED\_TO\_SET\_USERS\_PHONE\_NUMBER"\>; PASSWORD\_CANNOT\_BE\_UPDATED\_VIA\_UPDATE\_USER: RawError\<"PASSWORD\_CANNOT\_BE\_UPDATED\_VIA\_UPDATE\_USER"\>; USER\_ID\_CANNOT\_BE\_UPDATED: RawError\<"USER\_ID\_CANNOT\_BE\_UPDATED"\> \}; schema: \{ user: \{ fields: \{ role: \{ type: ...; required: ...; input: ... \}; banned: \{ type: ...; defaultValue: ...; required: ...; input: ... \}; banReason: \{ type: ...; required: ...; input: ... \}; banExpires: \{ type: ...; required: ...; input: ... \} \} \}; session: \{ fields: \{ impersonatedBy: \{ type: ...; required: ...; input: ... \} \} \} \}; options: NoInfer\<\{ defaultRole?: string; adminRoles?: string \| (...)\[\]; defaultBanReason?: string; defaultBanExpiresIn?: number; schema?: \{ user?: ...; session?: ... \}; ac?: AccessControl; roles?: \{ \[key: ...\]: ... \}; adminUserIds?: (...)\[\]; allowImpersonatingAdmins?: boolean; bannedUserMessage: string \| ((user: ...) =\> ...); impersonationSessionDuration: number \}\> \} \| DefaultOrganizationPlugin\<OrganizationOptions\>)\[\]\]; \}\> | - |
 
 #### Example
 
@@ -2066,8 +1998,6 @@ export const { authComponent, createAuth, getAuthUser } = setupAuth(components, 
 ```ts
 function resolveSignInMethod(ctx): string | null;
 ```
-
-Defined in: [src/convex/client/plugins.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/plugins.ts)
 
 Names a code sign-in (`/sign-in/email-otp`, which also signs a new
 account up) `email-otp`, and nothing else.
@@ -2097,8 +2027,6 @@ working until it is removed in a later minor release.
 ```ts
 function storesLastSignInCookie(ctx): boolean;
 ```
-
-Defined in: [src/convex/client/plugins.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/client/plugins.ts)
 
 Whether the browser that signs in allowed the `preferences` purpose of
 optional storage: its choice rides in a first-party cookie of the consent

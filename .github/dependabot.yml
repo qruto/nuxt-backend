@@ -66,15 +66,6 @@ updates:
     # `no-misused-promises` (`tsutils.unionConstituents is not a function`).
     # Drop the entry when the plugin takes the @typescript-eslint line the
     # repository runs.
-    #
-    # fallow 3.34 finds 29 clone groups in src/convex that 3.33 did not, mostly
-    # validators restated between the backend component's schema and its
-    # functions, and the quality gate refuses them. A dupes baseline keys each
-    # group by line numbers, so it breaks on the next schema edit. The
-    # advisories against 3.33 (GHSA-h4fr-cmh5-qr62, GHSA-jfwm-3p3c-6hx5) need an
-    # analyzed repository to be hostile; fallow only reads this one. fallow is
-    # ignored outright, so drop the entry in the pull request that removes the
-    # clones and moves to the current fallow.
     ignore:
       - dependency-name: '@convex-dev/eslint-plugin'
         versions: ['>=5.0.1']
@@ -93,7 +84,6 @@ updates:
       - dependency-name: '@nuxt/fonts'
         update-types: ['version-update:semver-major']
       - dependency-name: '@vercel/firewall'
-      - dependency-name: fallow
     # Groups apply only to the kind of update named in `applies-to`, which
     # defaults to version updates. Without the second group every CVE fix
     # opens a pull request of its own.

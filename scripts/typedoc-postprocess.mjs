@@ -23,36 +23,6 @@ const ROOT = new URL(`../website/content/${REFERENCE_DIR}/`, import.meta.url).pa
 // pure anchors (`#`), and protocol-ish (`mailto:`) links.
 const LINK = /\]\((?!https?:\/\/|\/|#|mailto:)([^)]+)\)/g
 
-// `Defined in:` paths for symbols re-exported from dependencies (convex, the TS
-// lib) are emitted as the on-disk location, which under pnpm's default isolated
-// linker is the store path: `node_modules/.pnpm/convex@1.42.3_react@19.2.8/
-// node_modules/convex/...`. That embeds both the node_modules layout and the
-// exact resolved version, so the committed reference drifts — and the ci drift
-// gate fails — whenever the linker or any dependency version changes. Collapse
-// the store segment back to the plain `node_modules/<pkg>/...` form, which is
-// what the path means and is stable across both. Underscores arrive
-// markdown-escaped (`node\_modules`), so match either spelling.
-const PNPM_STORE = /node(\\?)_modules\/\.pnpm\/[^/]+\/node\\?_modules\//g
-
-// typedoc.json spells the source link as a template rooted at `src/` (git
-// detection is off, so the output is the same from a worktree). A symbol that
-// lives in a dependency then gets a link that climbs out of that root —
-// `blob/main/src/../node_modules/…` — which points at nothing on GitHub. Keep
-// the path text, drop the link. Runs before the two rewrites below, which only
-// touch the text.
-const DEPENDENCY_SOURCE_LINK = /\[([^\]]+)\]\(https:\/\/github\.com\/[^)]*\/blob\/main\/src\/\.\.\/[^)]*\)/g
-
-// Members inherited from the base module are located inside its installed
-// declarations: `node_modules/nuxt-convex-module/dist/…/use-auth.d.ts:71` —
-// and the line moves with every base-module release. Collapse to the module
-// path (no dist segment, extension, or line), the part that means something
-// and is stable across bumps. Underscores may arrive markdown-escaped here too.
-const BASE_MODULE_SOURCE = /nuxt-convex-module\/(?:dist|src)\/([\w\\./-]+?)(?:\.d)?\.(?:m?ts|js):\d+/g
-
-// `[src/convex/app.ts:42](…)`: the line moves with every edit above it, so the
-// link text keeps the file only (the template in typedoc.json has no `#L`).
-const SOURCE_LINE = /(\[src\/[^\]]+?\.(?:m?ts|vue)):\d+\]/g
-
 // The one frontmatter TypeDoc writes (`frontmatterGlobals` in typedoc.json).
 // Everything Nuxt Content needs beyond it is derived below.
 const TYPEDOC_FRONTMATTER = /^---\nnavigation: true\n---/
@@ -188,10 +158,6 @@ for (const page of pages) {
   const linkBase = relDir === '.' ? REFERENCE_ROUTE : posix.join(REFERENCE_ROUTE, relDir)
 
   let out = page.src
-    .replace(DEPENDENCY_SOURCE_LINK, '$1')
-    .replace(PNPM_STORE, 'node$1_modules/')
-    .replace(BASE_MODULE_SOURCE, 'nuxt-convex-module/$1')
-    .replace(SOURCE_LINE, '$1]')
     .replace(LINK, (_match, target) => {
       const hash = target.indexOf('#')
       const path = hash === -1 ? target : target.slice(0, hash)

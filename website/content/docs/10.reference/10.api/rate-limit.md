@@ -14,16 +14,14 @@ navigation:
 
 ### RateLimiterComponents
 
-Defined in: [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts)
-
 The component handle `setupRateLimiter` reads from your generated
 `components` object (the key is picked structurally — pass the whole object).
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="ratelimiter"></a> `rateLimiter` | `ComponentApi` | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="ratelimiter"></a> `rateLimiter` | `ComponentApi` |
 
 ## Type Aliases
 
@@ -37,8 +35,6 @@ type RateLimitConfig =
   | FixedWindowConfig & AsyncConfig;
 ```
 
-Defined in: node\_modules/@convex-dev/rate-limiter/dist/shared.d.ts:116
-
 One of the supported rate limits.
 See [tokenBucketValidator](https://github.com/convex/rate-limiter#define-your-rate-limits) and [fixedWindowValidator](https://github.com/convex/rate-limiter#define-your-rate-limits) for more
 information.
@@ -51,8 +47,6 @@ information.
 const SECOND: 1000 = 1000;
 ```
 
-Defined in: node\_modules/@convex-dev/rate-limiter/dist/client/index.d.ts:6
-
 ***
 
 ### MINUTE
@@ -60,8 +54,6 @@ Defined in: node\_modules/@convex-dev/rate-limiter/dist/client/index.d.ts:6
 ```ts
 const MINUTE: number;
 ```
-
-Defined in: node\_modules/@convex-dev/rate-limiter/dist/client/index.d.ts:7
 
 ***
 
@@ -71,8 +63,6 @@ Defined in: node\_modules/@convex-dev/rate-limiter/dist/client/index.d.ts:7
 const HOUR: number;
 ```
 
-Defined in: node\_modules/@convex-dev/rate-limiter/dist/client/index.d.ts:8
-
 ***
 
 ### DAY
@@ -80,8 +70,6 @@ Defined in: node\_modules/@convex-dev/rate-limiter/dist/client/index.d.ts:8
 ```ts
 const DAY: number;
 ```
-
-Defined in: node\_modules/@convex-dev/rate-limiter/dist/client/index.d.ts:9
 
 ***
 
@@ -251,8 +239,6 @@ const DEFAULT_LIMITS: {
 };
 ```
 
-Defined in: [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts)
-
 The package's default rate limits — `emailOtp`, `emailOtpGlobal`,
 `emailOtpAttempt`, `emailChange`, `billingSync`, `ai`, `aiBudget`, `aiGlobal`,
 `admin`, `invitation`, `invitationGlobal`, `workspaceCreate`, `accountDelete`,
@@ -319,139 +305,139 @@ count per identity and are enforced before the route runs.
 
 #### Type Declaration
 
-| Name | Type | Default value | Description | Defined in |
-| ------ | ------ | ------ | ------ | ------ |
-| <a id="property-emailotp"></a> `emailOtp` | \{ `kind`: `"token bucket"`; `rate`: `5`; `period`: `number`; `capacity`: `5`; \} | - | Email OTP / verification sends — 5 per minute per address, small burst allowance. | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `emailOtp.kind` | `"token bucket"` | `'token bucket'` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `emailOtp.rate` | `5` | `5` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `emailOtp.period` | `number` | `MINUTE` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `emailOtp.capacity` | `5` | `5` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| <a id="property-emailotpglobal"></a> `emailOtpGlobal` | \{ `kind`: `"fixed window"`; `rate`: `300`; `period`: `number`; `applyUpdates`: `"asynchronously"`; \} | - | Email OTP sends across the whole deployment — 300 per hour, a fixed window. The backstop the per-address limit cannot be: an attacker rotating addresses to probe an invite gate or run up the email bill hits this ceiling. Raise it when a launch legitimately signs in more than that. | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `emailOtpGlobal.kind` | `"fixed window"` | `'fixed window'` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `emailOtpGlobal.rate` | `300` | `300` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `emailOtpGlobal.period` | `number` | `HOUR` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `emailOtpGlobal.applyUpdates` | `"asynchronously"` | `'asynchronously'` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| <a id="property-emailotpattempt"></a> `emailOtpAttempt` | \{ `kind`: `"token bucket"`; `rate`: `10`; `period`: `number`; `capacity`: `10`; \} | - | Code checks — 10 per hour per address, burst 10. Every route that checks a code (sign-in, verification, both steps of an email change, a password reset when the app has passwords) spends one while a code is waiting, right or wrong, keyed by a SHA-256 of the address the code went to. Better Auth refuses a code after three wrong guesses, but `emailOtp` lets five new codes out a minute: without this limit, a guess loop that keeps requesting codes would get fifteen guesses a minute at one address, for as long as it ran. Here it gets ten an hour. Like every limit keyed by an address, someone who spends it can keep that address from signing in with a code for the hour — never without codes going to it, since a check with no code waiting spends nothing — and a passkey still signs it in. | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `emailOtpAttempt.kind` | `"token bucket"` | `'token bucket'` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `emailOtpAttempt.rate` | `10` | `10` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `emailOtpAttempt.period` | `number` | `HOUR` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `emailOtpAttempt.capacity` | `10` | `10` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| <a id="property-emailchange"></a> `emailChange` | \{ `kind`: `"token bucket"`; `rate`: `5`; `period`: `number`; `capacity`: `5`; \} | - | Email changes — 5 per hour per account. The code an email change sends to the new address goes where the caller chose, so it is bounded per account and then by `emailOtpGlobal`, like every other code. | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `emailChange.kind` | `"token bucket"` | `'token bucket'` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `emailChange.rate` | `5` | `5` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `emailChange.period` | `number` | `HOUR` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `emailChange.capacity` | `5` | `5` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| <a id="property-billingsync"></a> `billingSync` | \{ `kind`: `"token bucket"`; `rate`: `10`; `period`: `number`; `capacity`: `5`; \} | - | Entitlement syncs — 10 per minute per billing entity, small burst for the back-to-back syncs after checkout / top-up. Guards the live provider fan-out `syncEntitlements` performs (see `setupBilling`'s `rateLimiter`). | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `billingSync.kind` | `"token bucket"` | `'token bucket'` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `billingSync.rate` | `10` | `10` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `billingSync.period` | `number` | `MINUTE` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `billingSync.capacity` | `5` | `5` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| <a id="property-ai"></a> `ai` | \{ `kind`: `"token bucket"`; `rate`: `30`; `period`: `number`; `capacity`: `10`; \} | - | Metered AI calls (`setupAi`'s default limit) — 30 per minute per billing entity with a burst of 10. Reference by name (`limit: 'ai'`) or declare your own per-feature limits and name them in `meteredAction`. | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `ai.kind` | `"token bucket"` | `'token bucket'` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `ai.rate` | `30` | `30` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `ai.period` | `number` | `MINUTE` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `ai.capacity` | `10` | `10` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| <a id="property-aibudget"></a> `aiBudget` | \{ `kind`: `"fixed window"`; `rate`: `10000`; `period`: `number`; \} | - | Per-entity credit budget for metered AI (`setupAi({ budget })`) — a fixed window counting **credits**, not calls: each spend consumes its cost in tokens, so the window is "credits per period per billing entity". A fixed window (not a bucket) because a budget is a period allowance that resets, not a smoothed rate. The default is a generous ceiling — `setupAi({ budget: { units, period } })` passes the app's own numbers inline and overrides it. It exists so the name resolves even when a caller names the limit without configuring one. | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `aiBudget.kind` | `"fixed window"` | `'fixed window'` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `aiBudget.rate` | `10000` | `10_000` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `aiBudget.period` | `number` | `DAY` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| <a id="property-aiglobal"></a> `aiGlobal` | \{ `kind`: `"fixed window"`; `rate`: `300`; `period`: `number`; `applyUpdates`: `"asynchronously"`; \} | - | What the app pays for itself, across the whole deployment — 300 per hour, a fixed window, unkeyed. Every job a signed-out visitor starts (`defineJobQueue({ guest })`) spends one: no credits pay for those, so this window is what bounds the gateway bill a flood of visitors could run up. Over it, a guest job is refused with `rate_limited`. Raise it when a launch legitimately lets more visitors try than that. | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `aiGlobal.kind` | `"fixed window"` | `'fixed window'` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `aiGlobal.rate` | `300` | `300` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `aiGlobal.period` | `number` | `HOUR` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `aiGlobal.applyUpdates` | `"asynchronously"` | `'asynchronously'` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| <a id="property-admin"></a> `admin` | \{ `kind`: `"token bucket"`; `rate`: `30`; `period`: `number`; `capacity`: `10`; \} | - | Administrator actions — 30 per minute per administrator, burst 10. Covers every `/admin/*` route that acts on somebody else (list, create, update, ban/unban, set role, impersonate, revoke sessions, remove user): each is one privileged call against another person's account, so the ceiling is "a human working fast", not a script. `/admin/stop-impersonating` and `/admin/has-permission` are deliberately exempt — the first is how an administrator leaves an impersonated session and must never be throttled, the second is a read-only check the console calls on render. | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `admin.kind` | `"token bucket"` | `'token bucket'` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `admin.rate` | `30` | `30` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `admin.period` | `number` | `MINUTE` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `admin.capacity` | `10` | `10` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| <a id="property-invitation"></a> `invitation` | \{ `kind`: `"token bucket"`; `rate`: `30`; `period`: `number`; `capacity`: `10`; \} | - | Workspace invitations — 30 per hour per inviter, burst 10. An hour window (not a minute) because what matters is the volume one account can send, not its per-second rate. Per **inviter**: it bounds one account, not a workspace and not the deployment — [DEFAULT\_LIMITS.invitationGlobal](#property-invitationglobal) is the ceiling that does. | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `invitation.kind` | `"token bucket"` | `'token bucket'` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `invitation.rate` | `30` | `30` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `invitation.period` | `number` | `HOUR` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `invitation.capacity` | `10` | `10` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| <a id="property-invitationglobal"></a> `invitationGlobal` | \{ `kind`: `"fixed window"`; `rate`: `200`; `period`: `number`; \} | - | Invitations across the whole deployment — 200 per hour, a fixed window. The backstop the per-inviter limit cannot be, and the counterpart of `emailOtpGlobal` on the package's other outbound-email path: a workspace with many members, or many accounts acting together, would otherwise put 30 invitation emails per member per hour on your sending domain. Only requests that already cleared `invitation` consume this, so one account's refused excess never eats the shared ceiling. Raise it when a launch legitimately invites more than that. | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `invitationGlobal.kind` | `"fixed window"` | `'fixed window'` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `invitationGlobal.rate` | `200` | `200` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `invitationGlobal.period` | `number` | `HOUR` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| <a id="property-workspacecreate"></a> `workspaceCreate` | \{ `kind`: `"token bucket"`; `rate`: `10`; `period`: `number`; `capacity`: `5`; \} | - | Workspaces made — 10 per hour per member, burst 5. Every new workspace is a billing entity: with a free plan in the catalog it becomes a provider customer and gets the plan's credits, so one account must not mint them in a loop. Per **member**, like `invitation`; the sign-in limits bound how many accounts one person holds. | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `workspaceCreate.kind` | `"token bucket"` | `'token bucket'` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `workspaceCreate.rate` | `10` | `10` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `workspaceCreate.period` | `number` | `HOUR` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `workspaceCreate.capacity` | `5` | `5` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| <a id="property-accountdelete"></a> `accountDelete` | \{ `kind`: `"token bucket"`; `rate`: `3`; `period`: `number`; `capacity`: `3`; \} | - | An account's own deletion — 3 per hour per account, burst 3. Deleting is final and starts an erasure across every participant, the providers included: a person deletes once, so the bucket only stops a script that keeps asking with a session it holds. | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `accountDelete.kind` | `"token bucket"` | `'token bucket'` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `accountDelete.rate` | `3` | `3` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `accountDelete.period` | `number` | `HOUR` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `accountDelete.capacity` | `3` | `3` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| <a id="property-passkeysignin"></a> `passkeySignIn` | \{ `kind`: `"token bucket"`; `rate`: `30`; `period`: `number`; `capacity`: `30`; \} | - | Passkey sign-in challenges — 30 per minute per client address, burst 30. Every passkey sign-in starts with a challenge the server stores (`/passkey/generate-authenticate-options`, which needs no session): a tap on "Sign in with passkey", and each sign-in page that offers passkeys in the browser's autofill, again every four and a half minutes while it stays open in view, a challenge lasting five. Keyed by an HMAC, under the auth secret, of the client's address: the one the app's server signed under `PROTECTION_PROOF_SECRET` for a request through its auth proxy (clientAddressPlugin), else the one Convex wrote into `x-forwarded-for`, the address that connected. Without the secret every visitor through the app's server shares that server's address, so [DEFAULT\_LIMITS.passkeySignInGlobal](#property-passkeysigninglobal) is the ceiling behind it. | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `passkeySignIn.kind` | `"token bucket"` | `'token bucket'` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `passkeySignIn.rate` | `30` | `30` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `passkeySignIn.period` | `number` | `MINUTE` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `passkeySignIn.capacity` | `30` | `30` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| <a id="property-passkeysigninglobal"></a> `passkeySignInGlobal` | \{ `kind`: `"fixed window"`; `rate`: `3000`; `period`: `number`; `applyUpdates`: `"asynchronously"`; \} | - | Passkey sign-in challenges across the whole deployment — 3000 per hour, a fixed window, spent after [DEFAULT\_LIMITS.passkeySignIn](#property-passkeysignin) allowed the request. The ceiling a caller who rotates its address meets: it bounds how fast anyone can fill the verification table. At the ceiling, a passkey prompt answers 429 and autofill offers no passkey; email codes still sign people in. Raise it when more sign-in pages than that open in an hour (a page left open in view spends about thirteen). | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `passkeySignInGlobal.kind` | `"fixed window"` | `'fixed window'` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `passkeySignInGlobal.rate` | `3000` | `3000` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `passkeySignInGlobal.period` | `number` | `HOUR` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `passkeySignInGlobal.applyUpdates` | `"asynchronously"` | `'asynchronously'` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| <a id="property-signupotpglobal"></a> `signUpOtpGlobal` | \{ `kind`: `"fixed window"`; `rate`: `200`; `period`: `number`; \} | - | Sign-in codes to addresses with no account yet — 200 per hour across the deployment, a fixed window. Spent in place of `emailOtpGlobal` by a code that would create an account while `setupAccess` is wired, so a rush of joins on a launch day never holds up existing people's codes. Raise it for a launch that signs up more than that in an hour. | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `signUpOtpGlobal.kind` | `"fixed window"` | `'fixed window'` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `signUpOtpGlobal.rate` | `200` | `200` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `signUpOtpGlobal.period` | `number` | `HOUR` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| <a id="property-invitecheck"></a> `inviteCheck` | \{ `kind`: `"token bucket"`; `rate`: `10`; `period`: `number`; `capacity`: `10`; \} | - | Invite checks (`checkInvite`, behind `useInvite().check` and the `/invite` page) — 10 per minute per signed-in caller, burst 10. A code has 50 bits, so guessing one is out of reach anyway; the limit keeps a script from turning the check into a lookup. | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `inviteCheck.kind` | `"token bucket"` | `'token bucket'` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `inviteCheck.rate` | `10` | `10` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `inviteCheck.period` | `number` | `MINUTE` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `inviteCheck.capacity` | `10` | `10` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| <a id="property-invitecheckglobal"></a> `inviteCheckGlobal` | \{ `kind`: `"fixed window"`; `rate`: `1000`; `period`: `number`; \} | - | Invite checks across the deployment — 1000 per hour, a fixed window: the ceiling a caller without a session meets, and the backstop behind [DEFAULT\_LIMITS.inviteCheck](#property-invitecheck). | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `inviteCheckGlobal.kind` | `"fixed window"` | `'fixed window'` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `inviteCheckGlobal.rate` | `1000` | `1000` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `inviteCheckGlobal.period` | `number` | `HOUR` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| <a id="property-waitlistjoin"></a> `waitlistJoin` | \{ `kind`: `"token bucket"`; `rate`: `5`; `period`: `number`; `capacity`: `3`; \} | - | Waitlist joins (`joinWaitlist`, behind `useWaitlist().join` and `<WaitlistForm>`) — 5 per hour per address, burst 3, so a script cannot use the form to ask for one mailbox's codes in a loop. | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `waitlistJoin.kind` | `"token bucket"` | `'token bucket'` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `waitlistJoin.rate` | `5` | `5` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `waitlistJoin.period` | `number` | `HOUR` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `waitlistJoin.capacity` | `3` | `3` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| <a id="property-waitlistjoinglobal"></a> `waitlistJoinGlobal` | \{ `kind`: `"fixed window"`; `rate`: `1000`; `period`: `number`; \} | - | Waitlist joins across the deployment — 1000 per hour, a fixed window: the ceiling on the form, behind [DEFAULT\_LIMITS.waitlistJoin](#property-waitlistjoin). The codes a join asks for spend `signUpOtpGlobal` besides. | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `waitlistJoinGlobal.kind` | `"fixed window"` | `'fixed window'` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `waitlistJoinGlobal.rate` | `1000` | `1000` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `waitlistJoinGlobal.period` | `number` | `HOUR` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| <a id="property-contact"></a> `contact` | \{ `kind`: `"token bucket"`; `rate`: `5`; `period`: `number`; `capacity`: `3`; \} | - | Contact and feedback messages (`submitContactMessage`, `<ContactForm>`) — 5 per hour per sender, burst 3. The sender is the signed-in account, else a hash of the address typed, never the address itself, so one person cannot flood the team's inbox. | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `contact.kind` | `"token bucket"` | `'token bucket'` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `contact.rate` | `5` | `5` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `contact.period` | `number` | `HOUR` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `contact.capacity` | `3` | `3` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| <a id="property-contactglobal"></a> `contactGlobal` | \{ `kind`: `"fixed window"`; `rate`: `500`; `period`: `number`; \} | - | Contact and feedback messages across the deployment — 500 per hour, a fixed window: the ceiling on the form, behind [DEFAULT\_LIMITS.contact](#property-contact). | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `contactGlobal.kind` | `"fixed window"` | `'fixed window'` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `contactGlobal.rate` | `500` | `500` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `contactGlobal.period` | `number` | `HOUR` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| <a id="property-inboundmail"></a> `inboundMail` | \{ `kind`: `"token bucket"`; `rate`: `30`; `period`: `number`; `capacity`: `10`; \} | - | Inbound mail (`setupEmail({ inbound })`) — 30 per hour per sender, burst 10, keyed by a hash of the sender's address. Mail past it is dropped and logged (`email.inbound_rejected`, reason `rate_limited`), never answered. | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `inboundMail.kind` | `"token bucket"` | `'token bucket'` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `inboundMail.rate` | `30` | `30` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `inboundMail.period` | `number` | `HOUR` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `inboundMail.capacity` | `10` | `10` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| <a id="property-inboundmailglobal"></a> `inboundMailGlobal` | \{ `kind`: `"fixed window"`; `rate`: `3000`; `period`: `number`; \} | - | Inbound mail across the deployment — 3000 per hour, a fixed window, behind [DEFAULT\_LIMITS.inboundMail](#property-inboundmail). | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `inboundMailGlobal.kind` | `"fixed window"` | `'fixed window'` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `inboundMailGlobal.rate` | `3000` | `3000` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `inboundMailGlobal.period` | `number` | `HOUR` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| <a id="property-report"></a> `report` | \{ `kind`: `"fixed window"`; `rate`: `10`; `period`: `number`; \} | - | Content reports (`reportContent`, and each mailbox that sends notices through the `report` page, `me+1@` counted as `me@`) — 10 per hour per person, so nobody floods the Reports tab. | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `report.kind` | `"fixed window"` | `'fixed window'` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `report.rate` | `10` | `10` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `report.period` | `number` | `HOUR` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| <a id="property-reportglobal"></a> `reportGlobal` | \{ `kind`: `"fixed window"`; `rate`: `500`; `period`: `number`; \} | - | Notices through the public `report` page across the deployment — 500 per hour: the ceiling behind [DEFAULT\_LIMITS.report](#property-report), and with the bot check the only limit on a notice without an address, so no shared bucket can shut the anonymous channel for child sexual abuse material. | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `reportGlobal.kind` | `"fixed window"` | `'fixed window'` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `reportGlobal.rate` | `500` | `500` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `reportGlobal.period` | `number` | `HOUR` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| <a id="property-write"></a> `write` | \{ `kind`: `"token bucket"`; `rate`: `120`; `period`: `number`; `capacity`: `60`; \} | - | Writes of your own signed-in functions — 120 per minute per account, burst 60. The scaffold's `createFunctions(…, { limits: { authed: 'write', workspace: 'write' } })` spends one on every `authed`, `withRole`, `workspace` and `withFeature` mutation and action, keyed by the account, so one session cannot write in a loop. Override it here, or name another limit per tier. | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `write.kind` | `"token bucket"` | `'token bucket'` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `write.rate` | `120` | `120` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `write.period` | `number` | `MINUTE` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `write.capacity` | `60` | `60` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| <a id="property-upload"></a> `upload` | \{ `kind`: `"token bucket"`; `rate`: `100`; `period`: `number`; `capacity`: `20`; \} | - | Upload URLs — 100 per hour per account, burst 20. An upload URL takes a file of any size and the size is checked only once it has arrived, so this rate is what bounds the bytes one account can push into storage before `storage.claim` refuses them (`setupStorage`'s `generateUploadUrl`). The burst lets one batch of `useUploadQueue` through. | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `upload.kind` | `"token bucket"` | `'token bucket'` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `upload.rate` | `100` | `100` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `upload.period` | `number` | `HOUR` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
-| `upload.capacity` | `20` | `20` | - | [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts) |
+| Name | Type | Default value | Description |
+| ------ | ------ | ------ | ------ |
+| <a id="property-emailotp"></a> `emailOtp` | \{ `kind`: `"token bucket"`; `rate`: `5`; `period`: `number`; `capacity`: `5`; \} | - | Email OTP / verification sends — 5 per minute per address, small burst allowance. |
+| `emailOtp.kind` | `"token bucket"` | `'token bucket'` | - |
+| `emailOtp.rate` | `5` | `5` | - |
+| `emailOtp.period` | `number` | `MINUTE` | - |
+| `emailOtp.capacity` | `5` | `5` | - |
+| <a id="property-emailotpglobal"></a> `emailOtpGlobal` | \{ `kind`: `"fixed window"`; `rate`: `300`; `period`: `number`; `applyUpdates`: `"asynchronously"`; \} | - | Email OTP sends across the whole deployment — 300 per hour, a fixed window. The backstop the per-address limit cannot be: an attacker rotating addresses to probe an invite gate or run up the email bill hits this ceiling. Raise it when a launch legitimately signs in more than that. |
+| `emailOtpGlobal.kind` | `"fixed window"` | `'fixed window'` | - |
+| `emailOtpGlobal.rate` | `300` | `300` | - |
+| `emailOtpGlobal.period` | `number` | `HOUR` | - |
+| `emailOtpGlobal.applyUpdates` | `"asynchronously"` | `'asynchronously'` | - |
+| <a id="property-emailotpattempt"></a> `emailOtpAttempt` | \{ `kind`: `"token bucket"`; `rate`: `10`; `period`: `number`; `capacity`: `10`; \} | - | Code checks — 10 per hour per address, burst 10. Every route that checks a code (sign-in, verification, both steps of an email change, a password reset when the app has passwords) spends one while a code is waiting, right or wrong, keyed by a SHA-256 of the address the code went to. Better Auth refuses a code after three wrong guesses, but `emailOtp` lets five new codes out a minute: without this limit, a guess loop that keeps requesting codes would get fifteen guesses a minute at one address, for as long as it ran. Here it gets ten an hour. Like every limit keyed by an address, someone who spends it can keep that address from signing in with a code for the hour — never without codes going to it, since a check with no code waiting spends nothing — and a passkey still signs it in. |
+| `emailOtpAttempt.kind` | `"token bucket"` | `'token bucket'` | - |
+| `emailOtpAttempt.rate` | `10` | `10` | - |
+| `emailOtpAttempt.period` | `number` | `HOUR` | - |
+| `emailOtpAttempt.capacity` | `10` | `10` | - |
+| <a id="property-emailchange"></a> `emailChange` | \{ `kind`: `"token bucket"`; `rate`: `5`; `period`: `number`; `capacity`: `5`; \} | - | Email changes — 5 per hour per account. The code an email change sends to the new address goes where the caller chose, so it is bounded per account and then by `emailOtpGlobal`, like every other code. |
+| `emailChange.kind` | `"token bucket"` | `'token bucket'` | - |
+| `emailChange.rate` | `5` | `5` | - |
+| `emailChange.period` | `number` | `HOUR` | - |
+| `emailChange.capacity` | `5` | `5` | - |
+| <a id="property-billingsync"></a> `billingSync` | \{ `kind`: `"token bucket"`; `rate`: `10`; `period`: `number`; `capacity`: `5`; \} | - | Entitlement syncs — 10 per minute per billing entity, small burst for the back-to-back syncs after checkout / top-up. Guards the live provider fan-out `syncEntitlements` performs (see `setupBilling`'s `rateLimiter`). |
+| `billingSync.kind` | `"token bucket"` | `'token bucket'` | - |
+| `billingSync.rate` | `10` | `10` | - |
+| `billingSync.period` | `number` | `MINUTE` | - |
+| `billingSync.capacity` | `5` | `5` | - |
+| <a id="property-ai"></a> `ai` | \{ `kind`: `"token bucket"`; `rate`: `30`; `period`: `number`; `capacity`: `10`; \} | - | Metered AI calls (`setupAi`'s default limit) — 30 per minute per billing entity with a burst of 10. Reference by name (`limit: 'ai'`) or declare your own per-feature limits and name them in `meteredAction`. |
+| `ai.kind` | `"token bucket"` | `'token bucket'` | - |
+| `ai.rate` | `30` | `30` | - |
+| `ai.period` | `number` | `MINUTE` | - |
+| `ai.capacity` | `10` | `10` | - |
+| <a id="property-aibudget"></a> `aiBudget` | \{ `kind`: `"fixed window"`; `rate`: `10000`; `period`: `number`; \} | - | Per-entity credit budget for metered AI (`setupAi({ budget })`) — a fixed window counting **credits**, not calls: each spend consumes its cost in tokens, so the window is "credits per period per billing entity". A fixed window (not a bucket) because a budget is a period allowance that resets, not a smoothed rate. The default is a generous ceiling — `setupAi({ budget: { units, period } })` passes the app's own numbers inline and overrides it. It exists so the name resolves even when a caller names the limit without configuring one. |
+| `aiBudget.kind` | `"fixed window"` | `'fixed window'` | - |
+| `aiBudget.rate` | `10000` | `10_000` | - |
+| `aiBudget.period` | `number` | `DAY` | - |
+| <a id="property-aiglobal"></a> `aiGlobal` | \{ `kind`: `"fixed window"`; `rate`: `300`; `period`: `number`; `applyUpdates`: `"asynchronously"`; \} | - | What the app pays for itself, across the whole deployment — 300 per hour, a fixed window, unkeyed. Every job a signed-out visitor starts (`defineJobQueue({ guest })`) spends one: no credits pay for those, so this window is what bounds the gateway bill a flood of visitors could run up. Over it, a guest job is refused with `rate_limited`. Raise it when a launch legitimately lets more visitors try than that. |
+| `aiGlobal.kind` | `"fixed window"` | `'fixed window'` | - |
+| `aiGlobal.rate` | `300` | `300` | - |
+| `aiGlobal.period` | `number` | `HOUR` | - |
+| `aiGlobal.applyUpdates` | `"asynchronously"` | `'asynchronously'` | - |
+| <a id="property-admin"></a> `admin` | \{ `kind`: `"token bucket"`; `rate`: `30`; `period`: `number`; `capacity`: `10`; \} | - | Administrator actions — 30 per minute per administrator, burst 10. Covers every `/admin/*` route that acts on somebody else (list, create, update, ban/unban, set role, impersonate, revoke sessions, remove user): each is one privileged call against another person's account, so the ceiling is "a human working fast", not a script. `/admin/stop-impersonating` and `/admin/has-permission` are deliberately exempt — the first is how an administrator leaves an impersonated session and must never be throttled, the second is a read-only check the console calls on render. |
+| `admin.kind` | `"token bucket"` | `'token bucket'` | - |
+| `admin.rate` | `30` | `30` | - |
+| `admin.period` | `number` | `MINUTE` | - |
+| `admin.capacity` | `10` | `10` | - |
+| <a id="property-invitation"></a> `invitation` | \{ `kind`: `"token bucket"`; `rate`: `30`; `period`: `number`; `capacity`: `10`; \} | - | Workspace invitations — 30 per hour per inviter, burst 10. An hour window (not a minute) because what matters is the volume one account can send, not its per-second rate. Per **inviter**: it bounds one account, not a workspace and not the deployment — [DEFAULT\_LIMITS.invitationGlobal](#property-invitationglobal) is the ceiling that does. |
+| `invitation.kind` | `"token bucket"` | `'token bucket'` | - |
+| `invitation.rate` | `30` | `30` | - |
+| `invitation.period` | `number` | `HOUR` | - |
+| `invitation.capacity` | `10` | `10` | - |
+| <a id="property-invitationglobal"></a> `invitationGlobal` | \{ `kind`: `"fixed window"`; `rate`: `200`; `period`: `number`; \} | - | Invitations across the whole deployment — 200 per hour, a fixed window. The backstop the per-inviter limit cannot be, and the counterpart of `emailOtpGlobal` on the package's other outbound-email path: a workspace with many members, or many accounts acting together, would otherwise put 30 invitation emails per member per hour on your sending domain. Only requests that already cleared `invitation` consume this, so one account's refused excess never eats the shared ceiling. Raise it when a launch legitimately invites more than that. |
+| `invitationGlobal.kind` | `"fixed window"` | `'fixed window'` | - |
+| `invitationGlobal.rate` | `200` | `200` | - |
+| `invitationGlobal.period` | `number` | `HOUR` | - |
+| <a id="property-workspacecreate"></a> `workspaceCreate` | \{ `kind`: `"token bucket"`; `rate`: `10`; `period`: `number`; `capacity`: `5`; \} | - | Workspaces made — 10 per hour per member, burst 5. Every new workspace is a billing entity: with a free plan in the catalog it becomes a provider customer and gets the plan's credits, so one account must not mint them in a loop. Per **member**, like `invitation`; the sign-in limits bound how many accounts one person holds. |
+| `workspaceCreate.kind` | `"token bucket"` | `'token bucket'` | - |
+| `workspaceCreate.rate` | `10` | `10` | - |
+| `workspaceCreate.period` | `number` | `HOUR` | - |
+| `workspaceCreate.capacity` | `5` | `5` | - |
+| <a id="property-accountdelete"></a> `accountDelete` | \{ `kind`: `"token bucket"`; `rate`: `3`; `period`: `number`; `capacity`: `3`; \} | - | An account's own deletion — 3 per hour per account, burst 3. Deleting is final and starts an erasure across every participant, the providers included: a person deletes once, so the bucket only stops a script that keeps asking with a session it holds. |
+| `accountDelete.kind` | `"token bucket"` | `'token bucket'` | - |
+| `accountDelete.rate` | `3` | `3` | - |
+| `accountDelete.period` | `number` | `HOUR` | - |
+| `accountDelete.capacity` | `3` | `3` | - |
+| <a id="property-passkeysignin"></a> `passkeySignIn` | \{ `kind`: `"token bucket"`; `rate`: `30`; `period`: `number`; `capacity`: `30`; \} | - | Passkey sign-in challenges — 30 per minute per client address, burst 30. Every passkey sign-in starts with a challenge the server stores (`/passkey/generate-authenticate-options`, which needs no session): a tap on "Sign in with passkey", and each sign-in page that offers passkeys in the browser's autofill, again every four and a half minutes while it stays open in view, a challenge lasting five. Keyed by an HMAC, under the auth secret, of the client's address: the one the app's server signed under `PROTECTION_PROOF_SECRET` for a request through its auth proxy (clientAddressPlugin), else the one Convex wrote into `x-forwarded-for`, the address that connected. Without the secret every visitor through the app's server shares that server's address, so [DEFAULT\_LIMITS.passkeySignInGlobal](#property-passkeysigninglobal) is the ceiling behind it. |
+| `passkeySignIn.kind` | `"token bucket"` | `'token bucket'` | - |
+| `passkeySignIn.rate` | `30` | `30` | - |
+| `passkeySignIn.period` | `number` | `MINUTE` | - |
+| `passkeySignIn.capacity` | `30` | `30` | - |
+| <a id="property-passkeysigninglobal"></a> `passkeySignInGlobal` | \{ `kind`: `"fixed window"`; `rate`: `3000`; `period`: `number`; `applyUpdates`: `"asynchronously"`; \} | - | Passkey sign-in challenges across the whole deployment — 3000 per hour, a fixed window, spent after [DEFAULT\_LIMITS.passkeySignIn](#property-passkeysignin) allowed the request. The ceiling a caller who rotates its address meets: it bounds how fast anyone can fill the verification table. At the ceiling, a passkey prompt answers 429 and autofill offers no passkey; email codes still sign people in. Raise it when more sign-in pages than that open in an hour (a page left open in view spends about thirteen). |
+| `passkeySignInGlobal.kind` | `"fixed window"` | `'fixed window'` | - |
+| `passkeySignInGlobal.rate` | `3000` | `3000` | - |
+| `passkeySignInGlobal.period` | `number` | `HOUR` | - |
+| `passkeySignInGlobal.applyUpdates` | `"asynchronously"` | `'asynchronously'` | - |
+| <a id="property-signupotpglobal"></a> `signUpOtpGlobal` | \{ `kind`: `"fixed window"`; `rate`: `200`; `period`: `number`; \} | - | Sign-in codes to addresses with no account yet — 200 per hour across the deployment, a fixed window. Spent in place of `emailOtpGlobal` by a code that would create an account while `setupAccess` is wired, so a rush of joins on a launch day never holds up existing people's codes. Raise it for a launch that signs up more than that in an hour. |
+| `signUpOtpGlobal.kind` | `"fixed window"` | `'fixed window'` | - |
+| `signUpOtpGlobal.rate` | `200` | `200` | - |
+| `signUpOtpGlobal.period` | `number` | `HOUR` | - |
+| <a id="property-invitecheck"></a> `inviteCheck` | \{ `kind`: `"token bucket"`; `rate`: `10`; `period`: `number`; `capacity`: `10`; \} | - | Invite checks (`checkInvite`, behind `useInvite().check` and the `/invite` page) — 10 per minute per signed-in caller, burst 10. A code has 50 bits, so guessing one is out of reach anyway; the limit keeps a script from turning the check into a lookup. |
+| `inviteCheck.kind` | `"token bucket"` | `'token bucket'` | - |
+| `inviteCheck.rate` | `10` | `10` | - |
+| `inviteCheck.period` | `number` | `MINUTE` | - |
+| `inviteCheck.capacity` | `10` | `10` | - |
+| <a id="property-invitecheckglobal"></a> `inviteCheckGlobal` | \{ `kind`: `"fixed window"`; `rate`: `1000`; `period`: `number`; \} | - | Invite checks across the deployment — 1000 per hour, a fixed window: the ceiling a caller without a session meets, and the backstop behind [DEFAULT\_LIMITS.inviteCheck](#property-invitecheck). |
+| `inviteCheckGlobal.kind` | `"fixed window"` | `'fixed window'` | - |
+| `inviteCheckGlobal.rate` | `1000` | `1000` | - |
+| `inviteCheckGlobal.period` | `number` | `HOUR` | - |
+| <a id="property-waitlistjoin"></a> `waitlistJoin` | \{ `kind`: `"token bucket"`; `rate`: `5`; `period`: `number`; `capacity`: `3`; \} | - | Waitlist joins (`joinWaitlist`, behind `useWaitlist().join` and `<WaitlistForm>`) — 5 per hour per address, burst 3, so a script cannot use the form to ask for one mailbox's codes in a loop. |
+| `waitlistJoin.kind` | `"token bucket"` | `'token bucket'` | - |
+| `waitlistJoin.rate` | `5` | `5` | - |
+| `waitlistJoin.period` | `number` | `HOUR` | - |
+| `waitlistJoin.capacity` | `3` | `3` | - |
+| <a id="property-waitlistjoinglobal"></a> `waitlistJoinGlobal` | \{ `kind`: `"fixed window"`; `rate`: `1000`; `period`: `number`; \} | - | Waitlist joins across the deployment — 1000 per hour, a fixed window: the ceiling on the form, behind [DEFAULT\_LIMITS.waitlistJoin](#property-waitlistjoin). The codes a join asks for spend `signUpOtpGlobal` besides. |
+| `waitlistJoinGlobal.kind` | `"fixed window"` | `'fixed window'` | - |
+| `waitlistJoinGlobal.rate` | `1000` | `1000` | - |
+| `waitlistJoinGlobal.period` | `number` | `HOUR` | - |
+| <a id="property-contact"></a> `contact` | \{ `kind`: `"token bucket"`; `rate`: `5`; `period`: `number`; `capacity`: `3`; \} | - | Contact and feedback messages (`submitContactMessage`, `<ContactForm>`) — 5 per hour per sender, burst 3. The sender is the signed-in account, else a hash of the address typed, never the address itself, so one person cannot flood the team's inbox. |
+| `contact.kind` | `"token bucket"` | `'token bucket'` | - |
+| `contact.rate` | `5` | `5` | - |
+| `contact.period` | `number` | `HOUR` | - |
+| `contact.capacity` | `3` | `3` | - |
+| <a id="property-contactglobal"></a> `contactGlobal` | \{ `kind`: `"fixed window"`; `rate`: `500`; `period`: `number`; \} | - | Contact and feedback messages across the deployment — 500 per hour, a fixed window: the ceiling on the form, behind [DEFAULT\_LIMITS.contact](#property-contact). |
+| `contactGlobal.kind` | `"fixed window"` | `'fixed window'` | - |
+| `contactGlobal.rate` | `500` | `500` | - |
+| `contactGlobal.period` | `number` | `HOUR` | - |
+| <a id="property-inboundmail"></a> `inboundMail` | \{ `kind`: `"token bucket"`; `rate`: `30`; `period`: `number`; `capacity`: `10`; \} | - | Inbound mail (`setupEmail({ inbound })`) — 30 per hour per sender, burst 10, keyed by a hash of the sender's address. Mail past it is dropped and logged (`email.inbound_rejected`, reason `rate_limited`), never answered. |
+| `inboundMail.kind` | `"token bucket"` | `'token bucket'` | - |
+| `inboundMail.rate` | `30` | `30` | - |
+| `inboundMail.period` | `number` | `HOUR` | - |
+| `inboundMail.capacity` | `10` | `10` | - |
+| <a id="property-inboundmailglobal"></a> `inboundMailGlobal` | \{ `kind`: `"fixed window"`; `rate`: `3000`; `period`: `number`; \} | - | Inbound mail across the deployment — 3000 per hour, a fixed window, behind [DEFAULT\_LIMITS.inboundMail](#property-inboundmail). |
+| `inboundMailGlobal.kind` | `"fixed window"` | `'fixed window'` | - |
+| `inboundMailGlobal.rate` | `3000` | `3000` | - |
+| `inboundMailGlobal.period` | `number` | `HOUR` | - |
+| <a id="property-report"></a> `report` | \{ `kind`: `"fixed window"`; `rate`: `10`; `period`: `number`; \} | - | Content reports (`reportContent`, and each mailbox that sends notices through the `report` page, `me+1@` counted as `me@`) — 10 per hour per person, so nobody floods the Reports tab. |
+| `report.kind` | `"fixed window"` | `'fixed window'` | - |
+| `report.rate` | `10` | `10` | - |
+| `report.period` | `number` | `HOUR` | - |
+| <a id="property-reportglobal"></a> `reportGlobal` | \{ `kind`: `"fixed window"`; `rate`: `500`; `period`: `number`; \} | - | Notices through the public `report` page across the deployment — 500 per hour: the ceiling behind [DEFAULT\_LIMITS.report](#property-report), and with the bot check the only limit on a notice without an address, so no shared bucket can shut the anonymous channel for child sexual abuse material. |
+| `reportGlobal.kind` | `"fixed window"` | `'fixed window'` | - |
+| `reportGlobal.rate` | `500` | `500` | - |
+| `reportGlobal.period` | `number` | `HOUR` | - |
+| <a id="property-write"></a> `write` | \{ `kind`: `"token bucket"`; `rate`: `120`; `period`: `number`; `capacity`: `60`; \} | - | Writes of your own signed-in functions — 120 per minute per account, burst 60. The scaffold's `createFunctions(…, { limits: { authed: 'write', workspace: 'write' } })` spends one on every `authed`, `withRole`, `workspace` and `withFeature` mutation and action, keyed by the account, so one session cannot write in a loop. Override it here, or name another limit per tier. |
+| `write.kind` | `"token bucket"` | `'token bucket'` | - |
+| `write.rate` | `120` | `120` | - |
+| `write.period` | `number` | `MINUTE` | - |
+| `write.capacity` | `60` | `60` | - |
+| <a id="property-upload"></a> `upload` | \{ `kind`: `"token bucket"`; `rate`: `100`; `period`: `number`; `capacity`: `20`; \} | - | Upload URLs — 100 per hour per account, burst 20. An upload URL takes a file of any size and the size is checked only once it has arrived, so this rate is what bounds the bytes one account can push into storage before `storage.claim` refuses them (`setupStorage`'s `generateUploadUrl`). The burst lets one batch of `useUploadQueue` through. |
+| `upload.kind` | `"token bucket"` | `'token bucket'` | - |
+| `upload.rate` | `100` | `100` | - |
+| `upload.period` | `number` | `HOUR` | - |
+| `upload.capacity` | `20` | `20` | - |
 
 ## Functions
 
@@ -620,8 +606,6 @@ function setupRateLimiter<Limits>(components, limits?): RateLimiter<{
   };
 } & Limits>;
 ```
-
-Defined in: [src/convex/integrations/rate-limit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/rate-limit.ts)
 
 Configure the [Rate Limiter](https://www.convex.dev/components/rate-limiter) component, pre-seeded with [DEFAULT\_LIMITS](#default_limits). Pass extra
 named limits to cover your own application functions; they are merged with

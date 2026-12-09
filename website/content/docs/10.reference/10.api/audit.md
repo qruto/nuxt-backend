@@ -14,145 +14,127 @@ navigation:
 
 ### ActivationTask
 
-Defined in: [src/convex/activation-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/activation-rules.ts)
-
 One first task of the checklist.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="key"></a> `key` | `string` | The task's name: letters, digits, `-` and `_`, unique in the list. | [src/convex/activation-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/activation-rules.ts) |
-| <a id="label"></a> `label` | `string` | What the person reads: plain text, or a label key (`group.key`) that reads in their language, over `appConfig.backend.labels` and the `backend.<group>.<key>` messages of `@nuxtjs/i18n`. | [src/convex/activation-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/activation-rules.ts) |
-| <a id="done"></a> `done` | `string` | The event kind that ticks the task off: one of yours (`app.photo_uploaded`) or one the package records (`workspace.member_invited`). The task is done the first time that event is recorded for the person. | [src/convex/activation-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/activation-rules.ts) |
-| <a id="to"></a> `to?` | `string` | Where the task's link goes: a path of your app, or an `https:` address. | [src/convex/activation-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/activation-rules.ts) |
-| <a id="scope"></a> `scope?` | [`ActivationScope`](#activationscope) | `'workspace'`: the event may be any member's in the workspace the person is in. Default `'person'`. | [src/convex/activation-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/activation-rules.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="key"></a> `key` | `string` | The task's name: letters, digits, `-` and `_`, unique in the list. |
+| <a id="label"></a> `label` | `string` | What the person reads: plain text, or a label key (`group.key`) that reads in their language, over `appConfig.backend.labels` and the `backend.<group>.<key>` messages of `@nuxtjs/i18n`. |
+| <a id="done"></a> `done` | `string` | The event kind that ticks the task off: one of yours (`app.photo_uploaded`) or one the package records (`workspace.member_invited`). The task is done the first time that event is recorded for the person. |
+| <a id="to"></a> `to?` | `string` | Where the task's link goes: a path of your app, or an `https:` address. |
+| <a id="scope"></a> `scope?` | [`ActivationScope`](#activationscope) | `'workspace'`: the event may be any member's in the workspace the person is in. Default `'person'`. |
 
 ***
 
 ### Activation
 
-Defined in: [src/convex/activation-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/activation-rules.ts)
-
 The checklist from [defineActivation](#defineactivation): pass it to `setupAudit({ checklist })`.
 
 #### Properties
 
-| Property | Modifier | Type | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="tasks"></a> `tasks` | `readonly` | readonly `Readonly`\<[`ActivationTask`](#activationtask)\>[] | [src/convex/activation-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/activation-rules.ts) |
+| Property | Modifier | Type |
+| ------ | ------ | ------ |
+| <a id="tasks"></a> `tasks` | `readonly` | readonly `Readonly`\<[`ActivationTask`](#activationtask)\>[] |
 
 ***
 
 ### ActivationTaskView
 
-Defined in: [src/convex/activation-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/activation-rules.ts)
-
 One task as a reader gets it: the definition, and whether (and when) the event landed.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="key-1"></a> `key` | `string` | - | [src/convex/activation-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/activation-rules.ts) |
-| <a id="label-1"></a> `label` | `string` | - | [src/convex/activation-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/activation-rules.ts) |
-| <a id="to-1"></a> `to` | `string` \| `null` | - | [src/convex/activation-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/activation-rules.ts) |
-| <a id="scope-1"></a> `scope` | [`ActivationScope`](#activationscope) | - | [src/convex/activation-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/activation-rules.ts) |
-| <a id="done-1"></a> `done` | `boolean` | Whether the task's event was recorded. | [src/convex/activation-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/activation-rules.ts) |
-| <a id="doneat"></a> `doneAt` | `number` \| `null` | When it was first recorded, epoch ms; `null` while the task is open. | [src/convex/activation-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/activation-rules.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="key-1"></a> `key` | `string` | - |
+| <a id="label-1"></a> `label` | `string` | - |
+| <a id="to-1"></a> `to` | `string` \| `null` | - |
+| <a id="scope-1"></a> `scope` | [`ActivationScope`](#activationscope) | - |
+| <a id="done-1"></a> `done` | `boolean` | Whether the task's event was recorded. |
+| <a id="doneat"></a> `doneAt` | `number` \| `null` | When it was first recorded, epoch ms; `null` while the task is open. |
 
 ***
 
 ### ActivationView
 
-Defined in: [src/convex/activation-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/activation-rules.ts)
-
 The checklist as one person reads it.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="tasks-1"></a> `tasks` | [`ActivationTaskView`](#activationtaskview)[] | - | [src/convex/activation-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/activation-rules.ts) |
-| <a id="done-2"></a> `done` | `number` | How many tasks are done. | [src/convex/activation-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/activation-rules.ts) |
-| <a id="total"></a> `total` | `number` | How many tasks there are. | [src/convex/activation-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/activation-rules.ts) |
-| <a id="progress"></a> `progress` | `number` | The fraction done, 0 to 1. | [src/convex/activation-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/activation-rules.ts) |
-| <a id="iscomplete"></a> `isComplete` | `boolean` | Every task is done. | [src/convex/activation-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/activation-rules.ts) |
-| <a id="isdismissed"></a> `isDismissed` | `boolean` | The person dismissed the checklist. | [src/convex/activation-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/activation-rules.ts) |
-| <a id="readonly"></a> `readOnly` | `boolean` | An administrator is looking at the person's progress: dismissing is refused. | [src/convex/activation-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/activation-rules.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="tasks-1"></a> `tasks` | [`ActivationTaskView`](#activationtaskview)[] | - |
+| <a id="done-2"></a> `done` | `number` | How many tasks are done. |
+| <a id="total"></a> `total` | `number` | How many tasks there are. |
+| <a id="progress"></a> `progress` | `number` | The fraction done, 0 to 1. |
+| <a id="iscomplete"></a> `isComplete` | `boolean` | Every task is done. |
+| <a id="isdismissed"></a> `isDismissed` | `boolean` | The person dismissed the checklist. |
+| <a id="readonly"></a> `readOnly` | `boolean` | An administrator is looking at the person's progress: dismissing is refused. |
 
 ***
 
 ### BackendEventDefinition
 
-Defined in: [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts)
-
 One kind of event.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="scope-2"></a> `scope` | [`EventScope`](#eventscope) | Where it belongs: see [EventScope](#eventscope). | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="data"></a> `data` | `Readonly`\<`Record`\<`string`, [`EventFieldType`](#eventfieldtype)\>\> | The fields its `data` carries, by name. A field not listed here is refused. | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="channels"></a> `channels` | readonly [`EventChannel`](#eventchannel)[] | What it derives beside its row, before the channel matrix applies: `in-app` a notification in the app (they arrive with the notifications layer), `email` an email to the account it is about. Empty for the record alone. A billing, gift or referral kind never derives an email, whatever it declares. | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="description"></a> `description` | `string` | What happened, for the Events reference. | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="recordedby"></a> `recordedBy` | `string` | What records it: the route or the hook, for the Events reference. | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="hiddenfromownactivity"></a> `hiddenFromOwnActivity?` | `true` | Left out of the person's own activity view (`listActivity`), which would otherwise tell them something about themselves they should not learn there, such as an experiment's cohort. The workspace's and the administrators' views keep it, and so does the data export. | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="scope-2"></a> `scope` | [`EventScope`](#eventscope) | Where it belongs: see [EventScope](#eventscope). |
+| <a id="data"></a> `data` | `Readonly`\<`Record`\<`string`, [`EventFieldType`](#eventfieldtype)\>\> | The fields its `data` carries, by name. A field not listed here is refused. |
+| <a id="channels"></a> `channels` | readonly [`EventChannel`](#eventchannel)[] | What it derives beside its row, before the channel matrix applies: `in-app` a notification in the app (they arrive with the notifications layer), `email` an email to the account it is about. Empty for the record alone. A billing, gift or referral kind never derives an email, whatever it declares. |
+| <a id="description"></a> `description` | `string` | What happened, for the Events reference. |
+| <a id="recordedby"></a> `recordedBy` | `string` | What records it: the route or the hook, for the Events reference. |
+| <a id="hiddenfromownactivity"></a> `hiddenFromOwnActivity?` | `true` | Left out of the person's own activity view (`listActivity`), which would otherwise tell them something about themselves they should not learn there, such as an experiment's cohort. The workspace's and the administrators' views keep it, and so does the data export. |
 
 ***
 
 ### EventDeliveries
 
-Defined in: [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts)
-
 What an event derives beside its row.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="inapp"></a> `inApp` | `boolean` | A notification in the app (the notifications layer delivers it). | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="email"></a> `email` | `boolean` | An email to the account it is about (the email layer renders it). | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="inapp"></a> `inApp` | `boolean` | A notification in the app (the notifications layer delivers it). |
+| <a id="email"></a> `email` | `boolean` | An email to the account it is about (the email layer renders it). |
 
 ***
 
 ### CampaignTouch
 
-Defined in: [src/convex/funnel-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/funnel-rules.ts)
-
 The UTM parameters a campaign link carries, as `useCampaign` reads them.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="source"></a> `source?` | `string` | [src/convex/funnel-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/funnel-rules.ts) |
-| <a id="medium"></a> `medium?` | `string` | [src/convex/funnel-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/funnel-rules.ts) |
-| <a id="campaign"></a> `campaign?` | `string` | [src/convex/funnel-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/funnel-rules.ts) |
-| <a id="term"></a> `term?` | `string` | [src/convex/funnel-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/funnel-rules.ts) |
-| <a id="content"></a> `content?` | `string` | [src/convex/funnel-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/funnel-rules.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="source"></a> `source?` | `string` |
+| <a id="medium"></a> `medium?` | `string` |
+| <a id="campaign"></a> `campaign?` | `string` |
+| <a id="term"></a> `term?` | `string` |
+| <a id="content"></a> `content?` | `string` |
 
 ***
 
 ### BackendEventActor
 
-Defined in: [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts)
-
 Who acted, when the event says it rather than the caller's identity.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="userid"></a> `userId` | `string` | The account that acted. | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
-| <a id="impersonatorid"></a> `impersonatorId?` | `string` | The administrator behind an impersonated session, when one acted as `userId`. | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="userid"></a> `userId` | `string` | The account that acted. |
+| <a id="impersonatorid"></a> `impersonatorId?` | `string` | The administrator behind an impersonated session, when one acted as `userId`. |
 
 ***
 
 ### BackendEventInput
-
-Defined in: [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts)
 
 One event to record.
 
@@ -164,183 +146,163 @@ One event to record.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="type"></a> `type` | `T` | A kind of the catalog (`BACKEND_EVENTS`), or one of your own under `app.`: `app.project_archived`. | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
-| <a id="actor"></a> `actor?` | [`BackendEventActor`](#backendeventactor) \| `null` | Who acted. Left out, it is the caller's identity: the account, the administrator impersonating it, from the token's claims. `null` for the app itself (a webhook, a job). | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
-| <a id="subjectid"></a> `subjectId?` | `string` \| `null` | The account the event is about, whose own activity lists it. Left out, it is the actor's; `null` for none. | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
-| <a id="entityid"></a> `entityId?` | `string` | The workspace it happened in, whose activity lists it. A workspace kind requires it. | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
-| <a id="targetid"></a> `targetId?` | `string` | The thing acted on: a project's id, a passkey's, an invitation's. Never an address. | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
-| <a id="data-1"></a> `data?` | [`BackendEventData`](#backendeventdata)\<`T`\> | The kind's own fields (a package kind's are typed and checked); for a kind of your own, at most 16 flat values. Never an address, a name or a secret: rows are kept for a year. | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="type"></a> `type` | `T` | A kind of the catalog (`BACKEND_EVENTS`), or one of your own under `app.`: `app.project_archived`. |
+| <a id="actor"></a> `actor?` | [`BackendEventActor`](#backendeventactor) \| `null` | Who acted. Left out, it is the caller's identity: the account, the administrator impersonating it, from the token's claims. `null` for the app itself (a webhook, a job). |
+| <a id="subjectid"></a> `subjectId?` | `string` \| `null` | The account the event is about, whose own activity lists it. Left out, it is the actor's; `null` for none. |
+| <a id="entityid"></a> `entityId?` | `string` | The workspace it happened in, whose activity lists it. A workspace kind requires it. |
+| <a id="targetid"></a> `targetId?` | `string` | The thing acted on: a project's id, a passkey's, an invitation's. Never an address. |
+| <a id="data-1"></a> `data?` | [`BackendEventData`](#backendeventdata)\<`T`\> | The kind's own fields (a package kind's are typed and checked); for a kind of your own, at most 16 flat values. Never an address, a name or a secret: rows are kept for a year. |
 
 ***
 
 ### RecordedEventResult
 
-Defined in: [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts)
-
 What recording an event gives back: the row's id, and what the event derives by the channel matrix.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="id"></a> `id` | `string` | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
-| <a id="deliveries"></a> `deliveries` | [`EventDeliveries`](#eventdeliveries) | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="id"></a> `id` | `string` |
+| <a id="deliveries"></a> `deliveries` | [`EventDeliveries`](#eventdeliveries) |
 
 ***
 
 ### AuditParty
 
-Defined in: [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts)
-
 Someone an activity entry names, as its reader may know them.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="kind"></a> `kind` | `"user"` \| `"you"` \| `"administrator"` \| `"app"` \| `"erased"` | `you`: the reader. `user`: another account, by its name. `administrator`: an administrator, unnamed to the account they acted on. `app`: nobody signed in (a webhook, a job). `erased`: an account since erased. | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
-| <a id="id-1"></a> `id` | `string` \| `null` | - | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
-| <a id="name"></a> `name` | `string` \| `null` | - | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="kind"></a> `kind` | `"user"` \| `"you"` \| `"administrator"` \| `"app"` \| `"erased"` | `you`: the reader. `user`: another account, by its name. `administrator`: an administrator, unnamed to the account they acted on. `app`: nobody signed in (a webhook, a job). `erased`: an account since erased. |
+| <a id="id-1"></a> `id` | `string` \| `null` | - |
+| <a id="name"></a> `name` | `string` \| `null` | - |
 
 ***
 
 ### AuditEntry
 
-Defined in: [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts)
-
 One entry of a page of activity.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="id-2"></a> `id` | `string` | - | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
-| <a id="type-1"></a> `type` | `string` | - | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
-| <a id="at"></a> `at` | `number` | When it was recorded, epoch ms. | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
-| <a id="actor-1"></a> `actor` | [`AuditParty`](#auditparty) | Who acted. | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
-| <a id="subject"></a> `subject` | [`AuditParty`](#auditparty) \| `null` | The account it is about. | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
-| <a id="workspace"></a> `workspace` | \| \{ `id`: `string`; `name`: `string` \| `null`; \} \| `null` | The workspace it happened in, by its name now. | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
-| <a id="impersonated"></a> `impersonated` | `boolean` | An administrator acted for the account, in a session they opened as it. | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
-| <a id="targetid-1"></a> `targetId` | `string` \| `null` | The thing acted on. | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
-| <a id="data-2"></a> `data` | `Record`\<`string`, `string` \| `number` \| `boolean` \| `string`[]\> | The kind's own fields. | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="id-2"></a> `id` | `string` | - |
+| <a id="type-1"></a> `type` | `string` | - |
+| <a id="at"></a> `at` | `number` | When it was recorded, epoch ms. |
+| <a id="actor-1"></a> `actor` | [`AuditParty`](#auditparty) | Who acted. |
+| <a id="subject"></a> `subject` | [`AuditParty`](#auditparty) \| `null` | The account it is about. |
+| <a id="workspace"></a> `workspace` | \| \{ `id`: `string`; `name`: `string` \| `null`; \} \| `null` | The workspace it happened in, by its name now. |
+| <a id="impersonated"></a> `impersonated` | `boolean` | An administrator acted for the account, in a session they opened as it. |
+| <a id="targetid-1"></a> `targetId` | `string` \| `null` | The thing acted on. |
+| <a id="data-2"></a> `data` | `Record`\<`string`, `string` \| `number` \| `boolean` \| `string`[]\> | The kind's own fields. |
 
 ***
 
 ### AuditPage
 
-Defined in: [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts)
-
 A page of activity, newest first.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="page"></a> `page` | [`AuditEntry`](#auditentry)[] | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
-| <a id="isdone"></a> `isDone` | `boolean` | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
-| <a id="continuecursor"></a> `continueCursor` | `string` | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="page"></a> `page` | [`AuditEntry`](#auditentry)[] |
+| <a id="isdone"></a> `isDone` | `boolean` |
+| <a id="continuecursor"></a> `continueCursor` | `string` |
 
 ***
 
 ### AuditApi
 
-Defined in: [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts)
-
 The reads behind `useAuditLog`, re-exported by `backend/audit.ts`.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="listactivity"></a> `listActivity` | `RegisteredQuery`\<`"public"`, \{ `paginationOpts`: \{ `id?`: `number`; `endCursor?`: `string` \| `null`; `maximumRowsRead?`: `number`; `maximumBytesRead?`: `number`; `numItems`: `number`; `cursor`: `string` \| `null`; \}; \}, `Promise`\<[`AuditPage`](#auditpage) \| `null`\>\> | The caller's own activity: what happened to their account, and in it. `null` for a caller who has none to read (signed out). | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
-| <a id="listworkspaceactivity"></a> `listWorkspaceActivity` | `RegisteredQuery`\<`"public"`, \{ `paginationOpts`: \{ `id?`: `number`; `endCursor?`: `string` \| `null`; `maximumRowsRead?`: `number`; `maximumBytesRead?`: `number`; `numItems`: `number`; `cursor`: `string` \| `null`; \}; \}, `Promise`\<[`AuditPage`](#auditpage) \| `null`\>\> | The active workspace's activity, for its owners and admins (`workspaceRoles`). `null` for anyone else. | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
-| <a id="listallactivity"></a> `listAllActivity` | `RegisteredQuery`\<`"public"`, \{ `paginationOpts`: \{ `id?`: `number`; `endCursor?`: `string` \| `null`; `maximumRowsRead?`: `number`; `maximumBytesRead?`: `number`; `numItems`: `number`; `cursor`: `string` \| `null`; \}; \}, `Promise`\<[`AuditPage`](#auditpage) \| `null`\>\> | Every event, for the app's administrators (`adminRoles`). `null` for anyone else. | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
-| <a id="getactivation"></a> `getActivation` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`ActivationView`](#activationview) \| `null`\>\> | The activation checklist as the caller reads it: each task with whether its event landed, the progress and whether it was dismissed. `null` when nobody is signed in; with no `checklist` set up, a view with no tasks. While an administrator visits the account, the progress reads but `readOnly` is `true`. | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
-| <a id="dismissactivation"></a> `dismissActivation` | `RegisteredMutation`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<`null`\>\> | Dismiss the activation checklist for the caller. Refused as `forbidden` (reason `impersonating`) for an administrator's visit. | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
-| <a id="getsource"></a> `getSource` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`SourceView`](#sourceview) \| `null`\>\> | Whether the caller was asked how they heard about the app, with their answer and first campaign: what `<HowDidYouHear>` reads so nobody is asked twice. `null` when nobody is signed in. | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
-| <a id="recordsource"></a> `recordSource` | `RegisteredMutation`\<`"public"`, \{ `answer?`: `string` \| `null`; `detail?`: `string`; `touch?`: [`CampaignTouch`](#campaigntouch); \}, `Promise`\<[`SourceView`](#sourceview)\>\> | Record how the caller found the app: `answer` (an option's name, or `null` for "Skip", once), `detail` (an "Other" answer's own words) and `touch` (the UTM values of the campaign link they arrived through, kept as their first within a day of their sign-up). Refused as `unauthenticated` for nobody signed in, and as `forbidden` (`impersonating`) for an administrator's visit: it is the person's own. | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="listactivity"></a> `listActivity` | `RegisteredQuery`\<`"public"`, \{ `paginationOpts`: \{ `id?`: `number`; `endCursor?`: `string` \| `null`; `maximumRowsRead?`: `number`; `maximumBytesRead?`: `number`; `numItems`: `number`; `cursor`: `string` \| `null`; \}; \}, `Promise`\<[`AuditPage`](#auditpage) \| `null`\>\> | The caller's own activity: what happened to their account, and in it. `null` for a caller who has none to read (signed out). |
+| <a id="listworkspaceactivity"></a> `listWorkspaceActivity` | `RegisteredQuery`\<`"public"`, \{ `paginationOpts`: \{ `id?`: `number`; `endCursor?`: `string` \| `null`; `maximumRowsRead?`: `number`; `maximumBytesRead?`: `number`; `numItems`: `number`; `cursor`: `string` \| `null`; \}; \}, `Promise`\<[`AuditPage`](#auditpage) \| `null`\>\> | The active workspace's activity, for its owners and admins (`workspaceRoles`). `null` for anyone else. |
+| <a id="listallactivity"></a> `listAllActivity` | `RegisteredQuery`\<`"public"`, \{ `paginationOpts`: \{ `id?`: `number`; `endCursor?`: `string` \| `null`; `maximumRowsRead?`: `number`; `maximumBytesRead?`: `number`; `numItems`: `number`; `cursor`: `string` \| `null`; \}; \}, `Promise`\<[`AuditPage`](#auditpage) \| `null`\>\> | Every event, for the app's administrators (`adminRoles`). `null` for anyone else. |
+| <a id="getactivation"></a> `getActivation` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`ActivationView`](#activationview) \| `null`\>\> | The activation checklist as the caller reads it: each task with whether its event landed, the progress and whether it was dismissed. `null` when nobody is signed in; with no `checklist` set up, a view with no tasks. While an administrator visits the account, the progress reads but `readOnly` is `true`. |
+| <a id="dismissactivation"></a> `dismissActivation` | `RegisteredMutation`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<`null`\>\> | Dismiss the activation checklist for the caller. Refused as `forbidden` (reason `impersonating`) for an administrator's visit. |
+| <a id="getsource"></a> `getSource` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`SourceView`](#sourceview) \| `null`\>\> | Whether the caller was asked how they heard about the app, with their answer and first campaign: what `<HowDidYouHear>` reads so nobody is asked twice. `null` when nobody is signed in. |
+| <a id="recordsource"></a> `recordSource` | `RegisteredMutation`\<`"public"`, \{ `answer?`: `string` \| `null`; `detail?`: `string`; `touch?`: [`CampaignTouch`](#campaigntouch); \}, `Promise`\<[`SourceView`](#sourceview)\>\> | Record how the caller found the app: `answer` (an option's name, or `null` for "Skip", once), `detail` (an "Other" answer's own words) and `touch` (the UTM values of the campaign link they arrived through, kept as their first within a day of their sign-up). Refused as `unauthenticated` for nobody signed in, and as `forbidden` (`impersonating`) for an administrator's visit: it is the person's own. |
 
 ***
 
 ### SourceView
 
-Defined in: [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts)
-
 Where a person stands with "How did you hear about us?".
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="asked"></a> `asked` | `boolean` | They answered or skipped it: it is not asked again. | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
-| <a id="answer"></a> `answer` | `string` \| `null` | Their answer's name; `null` for none or a skip. | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
-| <a id="campaign-1"></a> `campaign` | `string` \| `null` | The first campaign they arrived through; `null` for none. | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="asked"></a> `asked` | `boolean` | They answered or skipped it: it is not asked again. |
+| <a id="answer"></a> `answer` | `string` \| `null` | Their answer's name; `null` for none or a skip. |
+| <a id="campaign-1"></a> `campaign` | `string` \| `null` | The first campaign they arrived through; `null` for none. |
 
 ***
 
 ### AuditCtx
 
-Defined in: [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts)
-
 What records an event: a mutation or an action ctx (an HTTP action's too).
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="runmutation"></a> `runMutation` | \<`Mutation`\>(`mutation`, ...`args`) => `Promise`\<`FunctionReturnType`\<`Mutation`\>\> | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
-| <a id="auth"></a> `auth` | `Auth` | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="runmutation"></a> `runMutation` | \<`Mutation`\>(`mutation`, ...`args`) => `Promise`\<`FunctionReturnType`\<`Mutation`\>\> |
+| <a id="auth"></a> `auth` | `Auth` |
 
 ***
 
 ### Audit
 
-Defined in: [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts)
-
 The shared event path for one app, from [setupAudit](#setupaudit).
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="recordbackendevent"></a> `recordBackendEvent` | \<`T`\>(`ctx`, `event`) => `Promise`\<[`RecordedEventResult`](#recordedeventresult)\> | Record one event on the audit trail, in the caller's transaction when the caller is a mutation: its row, one log line naming only its type and id, and `onEvent`, scheduled once it commits. Refuses an event the catalog does not allow (`invalid_input`, the field named). | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
-| <a id="forgetsubject"></a> `forgetSubject` | (`ctx`, `userId`) => `Promise`\<`void`\> | The audit trail's part of an account's erasure: the account's own record is removed (its personal workspace's with it), and its id becomes a pseudonym in the rows that stay: a workspace's trail, what it did to someone else, and every row an administrator took part in, which no deletion removes. The auth layer runs it when an account is deleted. | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
-| <a id="api"></a> `api` | [`AuditApi`](#auditapi) | The public reads `backend/audit.ts` re-exports. | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="recordbackendevent"></a> `recordBackendEvent` | \<`T`\>(`ctx`, `event`) => `Promise`\<[`RecordedEventResult`](#recordedeventresult)\> | Record one event on the audit trail, in the caller's transaction when the caller is a mutation: its row, one log line naming only its type and id, and `onEvent`, scheduled once it commits. Refuses an event the catalog does not allow (`invalid_input`, the field named). |
+| <a id="forgetsubject"></a> `forgetSubject` | (`ctx`, `userId`) => `Promise`\<`void`\> | The audit trail's part of an account's erasure: the account's own record is removed (its personal workspace's with it), and its id becomes a pseudonym in the rows that stay: a workspace's trail, what it did to someone else, and every row an administrator took part in, which no deletion removes. The auth layer runs it when an account is deleted. |
+| <a id="api"></a> `api` | [`AuditApi`](#auditapi) | The public reads `backend/audit.ts` re-exports. |
 
 ***
 
 ### SetupAuditOptions
 
-Defined in: [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts)
-
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="onevent"></a> `onEvent?` | [`OnBackendEvent`](#onbackendevent) | Hear of every event once it is recorded, the package's own and yours: an internal action of yours, by its reference, taking `{ event: vBackendEvent }`. Forward an event to a chat channel, an analytics pipeline, a SIEM. The auth layer's events reach it when `setupAuth` gets this instance as `audit`. **Guarantee** - Runs: in an action of its own, scheduled by the transaction that recorded the event, once it commits - Delivery: once per event, fire and forget: nothing retries a run that fails, and the event stays recorded - Order: scheduled in the order events are recorded; runs may overlap, so order across events is not kept - When it throws: the failure is the action's own, in the deployment's logs; the event and what recorded it stand - Idempotency: key what it writes on `event.id` | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
-| <a id="notifications"></a> `notifications?` | \{ `plan`: (`event`) => [`NotificationPlan`](/docs/reference/api/notifications#notificationplan) \| `null`; `deliver?`: () => `Promise`\<`string` \| `undefined`\>; \} | The inbox (`setupNotifications`), so an event of your own that its `notify` names reaches the people it is about as it is recorded, and email and push notifications go out through its `deliverNotification`. The package's own kinds reach the inbox without it. | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
-| `notifications.plan` | (`event`) => [`NotificationPlan`](/docs/reference/api/notifications#notificationplan) \| `null` | - | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
-| `notifications.deliver?` | () => `Promise`\<`string` \| `undefined`\> | - | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
-| <a id="workspaceroles"></a> `workspaceRoles?` | `string`[] | The workspace roles that read a workspace's activity (`listWorkspaceActivity`). Default `['owner', 'admin']`. | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
-| <a id="adminroles"></a> `adminRoles?` | `string`[] | The app-wide roles that read every event (`listAllActivity`), read fresh. Default `['admin']`. | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
-| <a id="checklist"></a> `checklist?` | [`Activation`](#activation) | The activation checklist `defineActivation` declares: three to seven first tasks, each done when its event is recorded for the person. `getActivation` serves it to `useActivation` and `<ActivationChecklist>`. | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
-| <a id="activation-1"></a> `activation?` | `string` | The event kind that says a person got value from the app: the growth funnel's activation step, recorded once per account as `account.activated`, which starts the `reviewAsk` lifecycle email. One of yours (`app.strip_published`) or one the package records. Default: the account's first event of the app's own (`app.*`). An event recorded while an administrator acts as the account never counts. | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="onevent"></a> `onEvent?` | [`OnBackendEvent`](#onbackendevent) | Hear of every event once it is recorded, the package's own and yours: an internal action of yours, by its reference, taking `{ event: vBackendEvent }`. Forward an event to a chat channel, an analytics pipeline, a SIEM. The auth layer's events reach it when `setupAuth` gets this instance as `audit`. **Guarantee** - Runs: in an action of its own, scheduled by the transaction that recorded the event, once it commits - Delivery: once per event, fire and forget: nothing retries a run that fails, and the event stays recorded - Order: scheduled in the order events are recorded; runs may overlap, so order across events is not kept - When it throws: the failure is the action's own, in the deployment's logs; the event and what recorded it stand - Idempotency: key what it writes on `event.id` |
+| <a id="notifications"></a> `notifications?` | \{ `plan`: (`event`) => [`NotificationPlan`](/docs/reference/api/notifications#notificationplan) \| `null`; `deliver?`: () => `Promise`\<`string` \| `undefined`\>; \} | The inbox (`setupNotifications`), so an event of your own that its `notify` names reaches the people it is about as it is recorded, and email and push notifications go out through its `deliverNotification`. The package's own kinds reach the inbox without it. |
+| `notifications.plan` | (`event`) => [`NotificationPlan`](/docs/reference/api/notifications#notificationplan) \| `null` | - |
+| `notifications.deliver?` | () => `Promise`\<`string` \| `undefined`\> | - |
+| <a id="workspaceroles"></a> `workspaceRoles?` | `string`[] | The workspace roles that read a workspace's activity (`listWorkspaceActivity`). Default `['owner', 'admin']`. |
+| <a id="adminroles"></a> `adminRoles?` | `string`[] | The app-wide roles that read every event (`listAllActivity`), read fresh. Default `['admin']`. |
+| <a id="checklist"></a> `checklist?` | [`Activation`](#activation) | The activation checklist `defineActivation` declares: three to seven first tasks, each done when its event is recorded for the person. `getActivation` serves it to `useActivation` and `<ActivationChecklist>`. |
+| <a id="activation-1"></a> `activation?` | `string` | The event kind that says a person got value from the app: the growth funnel's activation step, recorded once per account as `account.activated`, which starts the `reviewAsk` lifecycle email. One of yours (`app.strip_published`) or one the package records. Default: the account's first event of the app's own (`app.*`). An event recorded while an administrator acts as the account never counts. |
 
 ***
 
 ### AuditComponents
 
-Defined in: [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts)
-
 The `backend` component as the audit trail reads it.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="backend"></a> `backend` | `unknown` | [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="backend"></a> `backend` | `unknown` |
 
 ## Type Aliases
 
@@ -349,8 +311,6 @@ The `backend` component as the audit trail reads it.
 ```ts
 type ActivationScope = "person" | "workspace";
 ```
-
-Defined in: [src/convex/activation-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/activation-rules.ts)
 
 Whose events tick a task off: the person's own, or any member's in the workspace they are in.
 
@@ -370,8 +330,6 @@ type EventFieldType =
   | "number?";
 ```
 
-Defined in: [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts)
-
 The type of a field an event's `data` carries; `?` marks one it may leave out.
 
 ***
@@ -381,8 +339,6 @@ The type of a field an event's `data` carries; `?` marks one it may leave out.
 ```ts
 type EventScope = "account" | "workspace" | "entity";
 ```
-
-Defined in: [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts)
 
 Where an event belongs, which decides who reads it:
 - `account`: about one account (`subjectId`), read by that account and the
@@ -401,8 +357,6 @@ Where an event belongs, which decides who reads it:
 type EventReader = "subject" | "workspace" | "admin";
 ```
 
-Defined in: [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts)
-
 Who reads an event's row: the account it is about, the workspace's managers, the app's administrators.
 
 ***
@@ -412,8 +366,6 @@ Who reads an event's row: the account it is about, the workspace's managers, the
 ```ts
 type EventChannel = "in-app" | "email";
 ```
-
-Defined in: [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts)
 
 The channels an event derives a delivery on, beside its row.
 
@@ -425,8 +377,6 @@ The channels an event derives a delivery on, beside its row.
 type BackendEventType = keyof typeof BACKEND_EVENTS;
 ```
 
-Defined in: [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts)
-
 A kind the package records.
 
 ***
@@ -436,8 +386,6 @@ A kind the package records.
 ```ts
 type AppEventType = `app.${string}`;
 ```
-
-Defined in: [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts)
 
 A kind of an app's own: under `app.`, such as `app.project_archived`.
 
@@ -449,8 +397,6 @@ A kind of an app's own: under `app.`, such as `app.project_archived`.
 type EventDataValue = string | number | boolean | string[];
 ```
 
-Defined in: [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts)
-
 A value an app's own event may carry in its `data`.
 
 ***
@@ -460,8 +406,6 @@ A value an app's own event may carry in its `data`.
 ```ts
 type EventFieldValue<T> = T extends "string" | "string?" ? string : T extends "string[]" | "string[]?" ? string[] : T extends "boolean" | "boolean?" ? boolean : T extends "number" | "number?" ? number : never;
 ```
-
-Defined in: [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts)
 
 The value a field of one [EventFieldType](#eventfieldtype) holds.
 
@@ -479,8 +423,6 @@ The value a field of one [EventFieldType](#eventfieldtype) holds.
 type EventFieldsOf<F> = { [K in keyof F as F[K] extends `${string}?` ? never : K]: EventFieldValue<F[K]> } & { [K in keyof F as F[K] extends `${string}?` ? K : never]?: EventFieldValue<F[K]> };
 ```
 
-Defined in: [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts)
-
 The `data` a set of declared fields types: a field marked `?` may be left out.
 
 #### Type Parameters
@@ -496,8 +438,6 @@ The `data` a set of declared fields types: a field marked `?` may be left out.
 ```ts
 type BackendEventData<T> = T extends BackendEventType ? EventFieldsOf<typeof BACKEND_EVENTS[T]["data"]> : Record<string, EventDataValue>;
 ```
-
-Defined in: [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts)
 
 What an event's `data` carries: the kind's declared fields, or any flat values for an app's own kind.
 
@@ -515,8 +455,6 @@ What an event's `data` carries: the kind's declared fields, or any flat values f
 type RecordedBackendEvent = typeof vBackendEvent.type;
 ```
 
-Defined in: [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts)
-
 An event as `onEvent` receives it ([vBackendEvent](#vbackendevent)).
 
 ***
@@ -528,8 +466,6 @@ type OnBackendEvent = FunctionReference<"action", "internal", {
   event: RecordedBackendEvent;
 }>;
 ```
-
-Defined in: [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts)
 
 Your internal action that hears of every event once it is recorded: an
 `internalAction` taking `{ event: vBackendEvent }`, passed by its
@@ -1333,639 +1269,637 @@ const BACKEND_EVENTS: {
 };
 ```
 
-Defined in: [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts)
-
 The package's event kinds, by type. Each type is `<area>.<what
 happened>`, in the past tense: what it carries, who reads it, what it
 derives and what records it.
 
 #### Type Declaration
 
-| Name | Type | Default value | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="property-authsigned_in"></a> `auth.signed_in` | \{ `scope`: `"account"`; `data`: \{ `method`: `"string?"`; \}; `channels`: readonly \[\]; `description`: `` "A session was opened for the account: `method` is how it signed in (`email-otp`, `passkey`), read as the account's last sign-in method records it." ``; `recordedBy`: `"Every new session, by its database hook, except an administrator's impersonation and a re-authentication"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.signed_in.scope` | `"account"` | `'account'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.signed_in.data` | \{ `method`: `"string?"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.signed_in.data.method` | `"string?"` | `OPTIONAL_STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.signed_in.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.signed_in.description` | `` "A session was opened for the account: `method` is how it signed in (`email-otp`, `passkey`), read as the account's last sign-in method records it." `` | 'A session was opened for the account: \`method\` is how it signed in (\`email-otp\`, \`passkey\`), read as the account\\'s last sign-in method records it.' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.signed_in.recordedBy` | `"Every new session, by its database hook, except an administrator's impersonation and a re-authentication"` | 'Every new session, by its database hook, except an administrator\\'s impersonation and a re-authentication' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-authsigned_out"></a> `auth.signed_out` | \{ `scope`: `"account"`; `data`: \{ \}; `channels`: readonly \[\]; `description`: `"The account signed out of this browser."`; `recordedBy`: `` "`/sign-out`" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.signed_out.scope` | `"account"` | `'account'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.signed_out.data` | \{ \} | `{}` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.signed_out.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.signed_out.description` | `"The account signed out of this browser."` | `'The account signed out of this browser.'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.signed_out.recordedBy` | `` "`/sign-out`" `` | `` '`/sign-out`' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-authreauthenticated"></a> `auth.reauthenticated` | \{ `scope`: `"account"`; `data`: \{ `method`: `"string?"`; \}; `channels`: readonly \[\]; `description`: `"The person confirmed it was them, with a passkey or a code, before a sensitive action; the new session replaced the old one."`; `recordedBy`: `` "A sign-in marked as a re-authentication (`useReauthentication`)" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.reauthenticated.scope` | `"account"` | `'account'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.reauthenticated.data` | \{ `method`: `"string?"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.reauthenticated.data.method` | `"string?"` | `OPTIONAL_STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.reauthenticated.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.reauthenticated.description` | `"The person confirmed it was them, with a passkey or a code, before a sensitive action; the new session replaced the old one."` | `'The person confirmed it was them, with a passkey or a code, before a sensitive action; the new session replaced the old one.'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.reauthenticated.recordedBy` | `` "A sign-in marked as a re-authentication (`useReauthentication`)" `` | `` 'A sign-in marked as a re-authentication (`useReauthentication`)' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-authpasskey_added"></a> `auth.passkey_added` | \{ `scope`: `"account"`; `data`: \{ \}; `channels`: readonly \[`"in-app"`, `"email"`\]; `description`: `` "A passkey was saved to the account. `targetId` is the passkey." ``; `recordedBy`: `` "`/passkey/verify-registration`" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.passkey_added.scope` | `"account"` | `'account'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.passkey_added.data` | \{ \} | `{}` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.passkey_added.channels` | readonly \[`"in-app"`, `"email"`\] | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.passkey_added.description` | `` "A passkey was saved to the account. `targetId` is the passkey." `` | `` 'A passkey was saved to the account. `targetId` is the passkey.' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.passkey_added.recordedBy` | `` "`/passkey/verify-registration`" `` | `` '`/passkey/verify-registration`' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-authpasskey_removed"></a> `auth.passkey_removed` | \{ `scope`: `"account"`; `data`: \{ \}; `channels`: readonly \[`"in-app"`, `"email"`\]; `description`: `` "A passkey was removed from the account. `targetId` is the passkey." ``; `recordedBy`: `` "`/passkey/delete-passkey`" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.passkey_removed.scope` | `"account"` | `'account'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.passkey_removed.data` | \{ \} | `{}` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.passkey_removed.channels` | readonly \[`"in-app"`, `"email"`\] | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.passkey_removed.description` | `` "A passkey was removed from the account. `targetId` is the passkey." `` | `` 'A passkey was removed from the account. `targetId` is the passkey.' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.passkey_removed.recordedBy` | `` "`/passkey/delete-passkey`" `` | `` '`/passkey/delete-passkey`' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-authpasskey_only_changed"></a> `auth.passkey_only_changed` | \{ `scope`: `"account"`; `data`: \{ `enabled`: `"boolean"`; \}; `channels`: readonly \[`"in-app"`, `"email"`\]; `description`: `` "Sign-in codes were turned off for the account (`enabled: true`: it signs in with a passkey only) or back on, by the person, or by an administrator for someone who lost every passkey." ``; `recordedBy`: `` "`/passkey-only/set` and `/admin/disable-passkey-only`" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.passkey_only_changed.scope` | `"account"` | `'account'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.passkey_only_changed.data` | \{ `enabled`: `"boolean"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.passkey_only_changed.data.enabled` | `"boolean"` | `'boolean'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.passkey_only_changed.channels` | readonly \[`"in-app"`, `"email"`\] | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.passkey_only_changed.description` | `` "Sign-in codes were turned off for the account (`enabled: true`: it signs in with a passkey only) or back on, by the person, or by an administrator for someone who lost every passkey." `` | `` 'Sign-in codes were turned off for the account (`enabled: true`: it signs in with a passkey only) or back on, by the person, or by an administrator for someone who lost every passkey.' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.passkey_only_changed.recordedBy` | `` "`/passkey-only/set` and `/admin/disable-passkey-only`" `` | `` '`/passkey-only/set` and `/admin/disable-passkey-only`' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-authemail_changed"></a> `auth.email_changed` | \{ `scope`: `"account"`; `data`: \{ \}; `channels`: readonly \[`"in-app"`, `"email"`\]; `description`: `` "The account moved to a new address. Neither address is kept: the old one hears of it from the `emailChanged` notice." ``; `recordedBy`: `` "`/email-otp/change-email`" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.email_changed.scope` | `"account"` | `'account'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.email_changed.data` | \{ \} | `{}` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.email_changed.channels` | readonly \[`"in-app"`, `"email"`\] | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.email_changed.description` | `` "The account moved to a new address. Neither address is kept: the old one hears of it from the `emailChanged` notice." `` | `` 'The account moved to a new address. Neither address is kept: the old one hears of it from the `emailChanged` notice.' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.email_changed.recordedBy` | `` "`/email-otp/change-email`" `` | `` '`/email-otp/change-email`' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-authnew_device"></a> `auth.new_device` | \{ `scope`: `"account"`; `data`: \{ `browser`: `"string?"`; `os`: `"string?"`; `recovery`: `"boolean?"`; \}; `channels`: readonly \[`"in-app"`, `"email"`\]; `description`: `` "The account signed in from a device it has not used before (`browser` and `os` name it when known), or with its recovery code (`recovery`), which always counts as new. The account's first device records nothing. The email goes out from the sign-in itself, with the device, place and time; a recovery's is the `passkeyRecovered` email. `targetId` is the session." ``; `recordedBy`: `"Every new session, by its database hook, except an administrator's impersonation"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.new_device.scope` | `"account"` | `'account'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.new_device.data` | \{ `browser`: `"string?"`; `os`: `"string?"`; `recovery`: `"boolean?"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.new_device.data.browser` | `"string?"` | `OPTIONAL_STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.new_device.data.os` | `"string?"` | `OPTIONAL_STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.new_device.data.recovery` | `"boolean?"` | `'boolean?'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.new_device.channels` | readonly \[`"in-app"`, `"email"`\] | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.new_device.description` | `` "The account signed in from a device it has not used before (`browser` and `os` name it when known), or with its recovery code (`recovery`), which always counts as new. The account's first device records nothing. The email goes out from the sign-in itself, with the device, place and time; a recovery's is the `passkeyRecovered` email. `targetId` is the session." `` | 'The account signed in from a device it has not used before (\`browser\` and \`os\` name it when known), or with its recovery code (\`recovery\`), which always counts as new. The account\\'s first device records nothing. The email goes out from the sign-in itself, with the device, place and time; a recovery\\'s is the \`passkeyRecovered\` email. \`targetId\` is the session.' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.new_device.recordedBy` | `"Every new session, by its database hook, except an administrator's impersonation"` | 'Every new session, by its database hook, except an administrator\\'s impersonation' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-authsession_revoked"></a> `auth.session_revoked` | \{ `scope`: `"account"`; `data`: \{ \}; `channels`: readonly \[\]; `description`: `` "A session of the account was signed out from elsewhere: by its owner, or by an administrator. `targetId` is the session." ``; `recordedBy`: `` "`/revoke-session`, `/revoke-sessions`, `/revoke-other-sessions`, `/admin/revoke-user-session(s)` and `auth:revokeSession`" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.session_revoked.scope` | `"account"` | `'account'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.session_revoked.data` | \{ \} | `{}` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.session_revoked.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.session_revoked.description` | `` "A session of the account was signed out from elsewhere: by its owner, or by an administrator. `targetId` is the session." `` | `` 'A session of the account was signed out from elsewhere: by its owner, or by an administrator. `targetId` is the session.' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `auth.session_revoked.recordedBy` | `` "`/revoke-session`, `/revoke-sessions`, `/revoke-other-sessions`, `/admin/revoke-user-session(s)` and `auth:revokeSession`" `` | `` '`/revoke-session`, `/revoke-sessions`, `/revoke-other-sessions`, `/admin/revoke-user-session(s)` and `auth:revokeSession`' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-workspacecreated"></a> `workspace.created` | \{ `scope`: `"workspace"`; `data`: \{ \}; `channels`: readonly \[\]; `description`: `"A workspace was created; its creator is its owner."`; `recordedBy`: `` "`/organization/create`" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `workspace.created.scope` | `"workspace"` | `'workspace'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `workspace.created.data` | \{ \} | `{}` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `workspace.created.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `workspace.created.description` | `"A workspace was created; its creator is its owner."` | `'A workspace was created; its creator is its owner.'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `workspace.created.recordedBy` | `` "`/organization/create`" `` | `` '`/organization/create`' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-workspacemember_invited"></a> `workspace.member_invited` | \{ `scope`: `"workspace"`; `data`: \{ `role`: `"string"`; \}; `channels`: readonly \[\]; `description`: `` "Someone was invited to the workspace with `role`. `targetId` is the invitation; the address it went to is not kept." ``; `recordedBy`: `` "`/organization/invite-member`" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `workspace.member_invited.scope` | `"workspace"` | `'workspace'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `workspace.member_invited.data` | \{ `role`: `"string"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `workspace.member_invited.data.role` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `workspace.member_invited.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `workspace.member_invited.description` | `` "Someone was invited to the workspace with `role`. `targetId` is the invitation; the address it went to is not kept." `` | `` 'Someone was invited to the workspace with `role`. `targetId` is the invitation; the address it went to is not kept.' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `workspace.member_invited.recordedBy` | `` "`/organization/invite-member`" `` | `` '`/organization/invite-member`' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-workspaceinvitation_accepted"></a> `workspace.invitation_accepted` | \{ `scope`: `"workspace"`; `data`: \{ `role`: `"string"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "The account accepted an invitation and joined the workspace with `role`. `targetId` is the invitation." ``; `recordedBy`: `` "`/organization/accept-invitation`" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `workspace.invitation_accepted.scope` | `"workspace"` | `'workspace'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `workspace.invitation_accepted.data` | \{ `role`: `"string"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `workspace.invitation_accepted.data.role` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `workspace.invitation_accepted.channels` | readonly \[`"in-app"`\] | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `workspace.invitation_accepted.description` | `` "The account accepted an invitation and joined the workspace with `role`. `targetId` is the invitation." `` | `` 'The account accepted an invitation and joined the workspace with `role`. `targetId` is the invitation.' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `workspace.invitation_accepted.recordedBy` | `` "`/organization/accept-invitation`" `` | `` '`/organization/accept-invitation`' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-workspacemember_removed"></a> `workspace.member_removed` | \{ `scope`: `"workspace"`; `data`: \{ \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "The account was taken out of the workspace. `targetId` is the membership." ``; `recordedBy`: `` "`/organization/remove-member`" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `workspace.member_removed.scope` | `"workspace"` | `'workspace'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `workspace.member_removed.data` | \{ \} | `{}` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `workspace.member_removed.channels` | readonly \[`"in-app"`\] | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `workspace.member_removed.description` | `` "The account was taken out of the workspace. `targetId` is the membership." `` | `` 'The account was taken out of the workspace. `targetId` is the membership.' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `workspace.member_removed.recordedBy` | `` "`/organization/remove-member`" `` | `` '`/organization/remove-member`' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-workspacemember_role_changed"></a> `workspace.member_role_changed` | \{ `scope`: `"workspace"`; `data`: \{ `role`: `"string"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "The account's role in the workspace became `role`. A change to the role it already held records nothing." ``; `recordedBy`: `` "`/organization/update-member-role`" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `workspace.member_role_changed.scope` | `"workspace"` | `'workspace'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `workspace.member_role_changed.data` | \{ `role`: `"string"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `workspace.member_role_changed.data.role` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `workspace.member_role_changed.channels` | readonly \[`"in-app"`\] | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `workspace.member_role_changed.description` | `` "The account's role in the workspace became `role`. A change to the role it already held records nothing." `` | 'The account\\'s role in the workspace became \`role\`. A change to the role it already held records nothing.' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `workspace.member_role_changed.recordedBy` | `` "`/organization/update-member-role`" `` | `` '`/organization/update-member-role`' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-adminimpersonation_started"></a> `admin.impersonation_started` | \{ `scope`: `"account"`; `data`: \{ \}; `channels`: readonly \[\]; `description`: `` "An administrator (the actor) began acting as the account. `targetId` is the session they opened." ``; `recordedBy`: `` "The impersonation's session, by its database hook (`/admin/impersonate-user`)" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `admin.impersonation_started.scope` | `"account"` | `'account'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `admin.impersonation_started.data` | \{ \} | `{}` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `admin.impersonation_started.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `admin.impersonation_started.description` | `` "An administrator (the actor) began acting as the account. `targetId` is the session they opened." `` | `` 'An administrator (the actor) began acting as the account. `targetId` is the session they opened.' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `admin.impersonation_started.recordedBy` | `` "The impersonation's session, by its database hook (`/admin/impersonate-user`)" `` | 'The impersonation\\'s session, by its database hook (\`/admin/impersonate-user\`)' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-adminimpersonation_stopped"></a> `admin.impersonation_stopped` | \{ `scope`: `"account"`; `data`: \{ \}; `channels`: readonly \[\]; `description`: `` "The administrator stopped acting as the account. `targetId` is the session that ended." ``; `recordedBy`: `` "`/admin/stop-impersonating`, and signing the impersonated session out" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `admin.impersonation_stopped.scope` | `"account"` | `'account'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `admin.impersonation_stopped.data` | \{ \} | `{}` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `admin.impersonation_stopped.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `admin.impersonation_stopped.description` | `` "The administrator stopped acting as the account. `targetId` is the session that ended." `` | `` 'The administrator stopped acting as the account. `targetId` is the session that ended.' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `admin.impersonation_stopped.recordedBy` | `` "`/admin/stop-impersonating`, and signing the impersonated session out" `` | `` '`/admin/stop-impersonating`, and signing the impersonated session out' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-adminrole_changed"></a> `admin.role_changed` | \{ `scope`: `"account"`; `data`: \{ `role`: `"string"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "An administrator set the account's app-wide role to `role`. Setting the role it already held records nothing." ``; `recordedBy`: `` "`/admin/set-role`, and the `setUserRole` bootstrap (as the app)" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `admin.role_changed.scope` | `"account"` | `'account'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `admin.role_changed.data` | \{ `role`: `"string"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `admin.role_changed.data.role` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `admin.role_changed.channels` | readonly \[`"in-app"`\] | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `admin.role_changed.description` | `` "An administrator set the account's app-wide role to `role`. Setting the role it already held records nothing." `` | 'An administrator set the account\\'s app-wide role to \`role\`. Setting the role it already held records nothing.' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `admin.role_changed.recordedBy` | `` "`/admin/set-role`, and the `setUserRole` bootstrap (as the app)" `` | `` '`/admin/set-role`, and the `setUserRole` bootstrap (as the app)' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-adminuser_banned"></a> `admin.user_banned` | \{ `scope`: `"account"`; `data`: \{ `expiresIn`: `"number?"`; \}; `channels`: readonly \[\]; `description`: `` "An administrator banned the account: it cannot sign in, and every session it had was signed out. `expiresIn` is how many seconds the ban lasts; without it, until lifted. The reason given is not kept." ``; `recordedBy`: `` "`/admin/ban-user`" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `admin.user_banned.scope` | `"account"` | `'account'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `admin.user_banned.data` | \{ `expiresIn`: `"number?"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `admin.user_banned.data.expiresIn` | `"number?"` | `'number?'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `admin.user_banned.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `admin.user_banned.description` | `` "An administrator banned the account: it cannot sign in, and every session it had was signed out. `expiresIn` is how many seconds the ban lasts; without it, until lifted. The reason given is not kept." `` | `` 'An administrator banned the account: it cannot sign in, and every session it had was signed out. `expiresIn` is how many seconds the ban lasts; without it, until lifted. The reason given is not kept.' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `admin.user_banned.recordedBy` | `` "`/admin/ban-user`" `` | `` '`/admin/ban-user`' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-adminuser_unbanned"></a> `admin.user_unbanned` | \{ `scope`: `"account"`; `data`: \{ \}; `channels`: readonly \[\]; `description`: `"An administrator lifted the account's ban: it can sign in again."`; `recordedBy`: `` "`/admin/unban-user`" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `admin.user_unbanned.scope` | `"account"` | `'account'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `admin.user_unbanned.data` | \{ \} | `{}` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `admin.user_unbanned.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `admin.user_unbanned.description` | `"An administrator lifted the account's ban: it can sign in again."` | 'An administrator lifted the account\\'s ban: it can sign in again.' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `admin.user_unbanned.recordedBy` | `` "`/admin/unban-user`" `` | `` '`/admin/unban-user`' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-flagchanged"></a> `flag.changed` | \{ `scope`: `"account"`; `data`: \{ `flag`: `"string"`; `enabled`: `"boolean?"`; `rollout`: `"number?"`; `targets`: `"number?"`; `reset`: `"boolean?"`; `winner`: `"string?"`; \}; `channels`: readonly \[\]; `description`: `` "An administrator (the actor) changed a feature flag or a kill switch: `flag` is its key, `enabled` its value for everyone when the change sets one, `rollout` the percentage it rolls out to, `targets` how many accounts, workspaces and plans it names (never which), `winner` the variant an experiment's flag now shows everyone, and `reset` that its override was removed, so it holds its default from code." ``; `recordedBy`: `` "`flags:setFlag` (`setupFlags`), from the admin console's Flags tab and the Experiments view" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `flag.changed.scope` | `"account"` | `'account'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `flag.changed.data` | \{ `flag`: `"string"`; `enabled`: `"boolean?"`; `rollout`: `"number?"`; `targets`: `"number?"`; `reset`: `"boolean?"`; `winner`: `"string?"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `flag.changed.data.flag` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `flag.changed.data.enabled` | `"boolean?"` | `'boolean?'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `flag.changed.data.rollout` | `"number?"` | `'number?'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `flag.changed.data.targets` | `"number?"` | `'number?'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `flag.changed.data.reset` | `"boolean?"` | `'boolean?'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `flag.changed.data.winner` | `"string?"` | `OPTIONAL_STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `flag.changed.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `flag.changed.description` | `` "An administrator (the actor) changed a feature flag or a kill switch: `flag` is its key, `enabled` its value for everyone when the change sets one, `rollout` the percentage it rolls out to, `targets` how many accounts, workspaces and plans it names (never which), `winner` the variant an experiment's flag now shows everyone, and `reset` that its override was removed, so it holds its default from code." `` | 'An administrator (the actor) changed a feature flag or a kill switch: \`flag\` is its key, \`enabled\` its value for everyone when the change sets one, \`rollout\` the percentage it rolls out to, \`targets\` how many accounts, workspaces and plans it names (never which), \`winner\` the variant an experiment\\'s flag now shows everyone, and \`reset\` that its override was removed, so it holds its default from code.' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `flag.changed.recordedBy` | `` "`flags:setFlag` (`setupFlags`), from the admin console's Flags tab and the Experiments view" `` | '\`flags:setFlag\` (\`setupFlags\`), from the admin console\\'s Flags tab and the Experiments view' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-experimentexposed"></a> `experiment.exposed` | \{ `scope`: `"entity"`; `data`: \{ `experiment`: `"string"`; `variant`: `"string"`; \}; `channels`: readonly \[\]; `description`: `` "An account saw a variant of an experiment for the first time: `experiment` is the flag's key, `variant` the version it was given. For an experiment `by: 'workspace'`, `entityId` is the workspace the variant belongs to. Once per account (or workspace) and experiment; only exposed people count in its results. The person's own activity view leaves it out, so nobody is told which version they were given; the workspace's and the administrators' views show it." ``; `recordedBy`: `` "The first `useExperiment` (`flags:exposeExperiment`) or `flags.variant` read of a running experiment" ``; `hiddenFromOwnActivity`: `true`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `experiment.exposed.scope` | `"entity"` | `'entity'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `experiment.exposed.data` | \{ `experiment`: `"string"`; `variant`: `"string"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `experiment.exposed.data.experiment` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `experiment.exposed.data.variant` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `experiment.exposed.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `experiment.exposed.description` | `` "An account saw a variant of an experiment for the first time: `experiment` is the flag's key, `variant` the version it was given. For an experiment `by: 'workspace'`, `entityId` is the workspace the variant belongs to. Once per account (or workspace) and experiment; only exposed people count in its results. The person's own activity view leaves it out, so nobody is told which version they were given; the workspace's and the administrators' views show it." `` | 'An account saw a variant of an experiment for the first time: \`experiment\` is the flag\\'s key, \`variant\` the version it was given. For an experiment \`by: \\'workspace\\'\`, \`entityId\` is the workspace the variant belongs to. Once per account (or workspace) and experiment; only exposed people count in its results. The person\\'s own activity view leaves it out, so nobody is told which version they were given; the workspace\\'s and the administrators\\' views show it.' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `experiment.exposed.recordedBy` | `` "The first `useExperiment` (`flags:exposeExperiment`) or `flags.variant` read of a running experiment" `` | `` 'The first `useExperiment` (`flags:exposeExperiment`) or `flags.variant` read of a running experiment' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `experiment.exposed.hiddenFromOwnActivity` | `true` | `true` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-announcementpublished"></a> `announcement.published` | \{ `scope`: `"account"`; `data`: \{ `announcement`: `"string"`; `broadcast`: `"boolean"`; \}; `channels`: readonly \[\]; `description`: `` "An administrator (the actor) published an announcement: `announcement` is its id, and `broadcast` whether an email waits to go with it. Never its words." ``; `recordedBy`: `` "`email:publishAnnouncement` (`setupEmail`), from the admin console's Announcements tab" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `announcement.published.scope` | `"account"` | `'account'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `announcement.published.data` | \{ `announcement`: `"string"`; `broadcast`: `"boolean"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `announcement.published.data.announcement` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `announcement.published.data.broadcast` | `"boolean"` | `'boolean'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `announcement.published.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `announcement.published.description` | `` "An administrator (the actor) published an announcement: `announcement` is its id, and `broadcast` whether an email waits to go with it. Never its words." `` | `` 'An administrator (the actor) published an announcement: `announcement` is its id, and `broadcast` whether an email waits to go with it. Never its words.' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `announcement.published.recordedBy` | `` "`email:publishAnnouncement` (`setupEmail`), from the admin console's Announcements tab" `` | '\`email:publishAnnouncement\` (\`setupEmail\`), from the admin console\\'s Announcements tab' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-announcementended"></a> `announcement.ended` | \{ `scope`: `"account"`; `data`: \{ `announcement`: `"string"`; \}; `channels`: readonly \[\]; `description`: `"An administrator (the actor) took an announcement's notice down before it expired."`; `recordedBy`: `` "`email:endAnnouncement` (`setupEmail`), from the admin console's Announcements tab" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `announcement.ended.scope` | `"account"` | `'account'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `announcement.ended.data` | \{ `announcement`: `"string"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `announcement.ended.data.announcement` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `announcement.ended.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `announcement.ended.description` | `"An administrator (the actor) took an announcement's notice down before it expired."` | 'An administrator (the actor) took an announcement\\'s notice down before it expired.' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `announcement.ended.recordedBy` | `` "`email:endAnnouncement` (`setupEmail`), from the admin console's Announcements tab" `` | '\`email:endAnnouncement\` (\`setupEmail\`), from the admin console\\'s Announcements tab' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-announcementsent"></a> `announcement.sent` | \{ `scope`: `"account"`; `data`: \{ `announcement`: `"string"`; `audience`: `"string"`; `topic`: `"string?"`; `scheduled`: `"boolean"`; \}; `channels`: readonly \[\]; `description`: `` "An administrator (the actor) sent an announcement's broadcast: `audience` is `accounts` (under `topic`) or `waitlist`, and `scheduled` that it goes out later." ``; `recordedBy`: `` "`email:sendAnnouncement` (`setupEmail`), from the admin console's Announcements tab" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `announcement.sent.scope` | `"account"` | `'account'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `announcement.sent.data` | \{ `announcement`: `"string"`; `audience`: `"string"`; `topic`: `"string?"`; `scheduled`: `"boolean"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `announcement.sent.data.announcement` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `announcement.sent.data.audience` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `announcement.sent.data.topic` | `"string?"` | `'string?'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `announcement.sent.data.scheduled` | `"boolean"` | `'boolean'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `announcement.sent.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `announcement.sent.description` | `` "An administrator (the actor) sent an announcement's broadcast: `audience` is `accounts` (under `topic`) or `waitlist`, and `scheduled` that it goes out later." `` | 'An administrator (the actor) sent an announcement\\'s broadcast: \`audience\` is \`accounts\` (under \`topic\`) or \`waitlist\`, and \`scheduled\` that it goes out later.' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `announcement.sent.recordedBy` | `` "`email:sendAnnouncement` (`setupEmail`), from the admin console's Announcements tab" `` | '\`email:sendAnnouncement\` (\`setupEmail\`), from the admin console\\'s Announcements tab' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-announcementcancelled"></a> `announcement.cancelled` | \{ `scope`: `"account"`; `data`: \{ `announcement`: `"string"`; \}; `channels`: readonly \[\]; `description`: `"An administrator (the actor) cancelled an announcement's broadcast before it went out."`; `recordedBy`: `` "`email:cancelAnnouncement` (`setupEmail`), from the admin console's Announcements tab" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `announcement.cancelled.scope` | `"account"` | `'account'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `announcement.cancelled.data` | \{ `announcement`: `"string"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `announcement.cancelled.data.announcement` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `announcement.cancelled.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `announcement.cancelled.description` | `"An administrator (the actor) cancelled an announcement's broadcast before it went out."` | 'An administrator (the actor) cancelled an announcement\\'s broadcast before it went out.' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `announcement.cancelled.recordedBy` | `` "`email:cancelAnnouncement` (`setupEmail`), from the admin console's Announcements tab" `` | '\`email:cancelAnnouncement\` (\`setupEmail\`), from the admin console\\'s Announcements tab' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-accessphase_changed"></a> `access.phase_changed` | \{ `scope`: `"account"`; `data`: \{ `phase`: `"string"`; `from`: `"string"`; \}; `channels`: readonly \[\]; `description`: `` "An administrator (the actor) moved the app to another launch phase: `phase` is the new one, `from` the one before (`early-access`, `invite-only`, `public`)." ``; `recordedBy`: `` "`access:setAccessPhase` (`setupAccess`), from the admin console's Access tab" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `access.phase_changed.scope` | `"account"` | `'account'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `access.phase_changed.data` | \{ `phase`: `"string"`; `from`: `"string"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `access.phase_changed.data.phase` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `access.phase_changed.data.from` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `access.phase_changed.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `access.phase_changed.description` | `` "An administrator (the actor) moved the app to another launch phase: `phase` is the new one, `from` the one before (`early-access`, `invite-only`, `public`)." `` | `` 'An administrator (the actor) moved the app to another launch phase: `phase` is the new one, `from` the one before (`early-access`, `invite-only`, `public`).' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `access.phase_changed.recordedBy` | `` "`access:setAccessPhase` (`setupAccess`), from the admin console's Access tab" `` | '\`access:setAccessPhase\` (\`setupAccess\`), from the admin console\\'s Access tab' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-accessticket_used"></a> `access.ticket_used` | \{ `scope`: `"account"`; `data`: \{ `ticket`: `"string"`; `label`: `"string?"`; \}; `channels`: readonly \[\]; `description`: `` "A new account signed up with a ticket while the app was closed: `ticket` is its kind (`invite-code`, `access-link`, `member-ticket`, `invitation`, `waitlist`, `workspace-invitation`, `gift`, `domain`, `administrator`) and `label` the cohort of a code, a link or an invitation by address (`member:<userId>` for a member ticket). Never the code itself." ``; `recordedBy`: `` "The account's creation (`user.create`), once the account exists" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `access.ticket_used.scope` | `"account"` | `'account'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `access.ticket_used.data` | \{ `ticket`: `"string"`; `label`: `"string?"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `access.ticket_used.data.ticket` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `access.ticket_used.data.label` | `"string?"` | `OPTIONAL_STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `access.ticket_used.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `access.ticket_used.description` | `` "A new account signed up with a ticket while the app was closed: `ticket` is its kind (`invite-code`, `access-link`, `member-ticket`, `invitation`, `waitlist`, `workspace-invitation`, `gift`, `domain`, `administrator`) and `label` the cohort of a code, a link or an invitation by address (`member:<userId>` for a member ticket). Never the code itself." `` | `` 'A new account signed up with a ticket while the app was closed: `ticket` is its kind (`invite-code`, `access-link`, `member-ticket`, `invitation`, `waitlist`, `workspace-invitation`, `gift`, `domain`, `administrator`) and `label` the cohort of a code, a link or an invitation by address (`member:<userId>` for a member ticket). Never the code itself.' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `access.ticket_used.recordedBy` | `` "The account's creation (`user.create`), once the account exists" `` | 'The account\\'s creation (\`user.create\`), once the account exists' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-accessinvite_created"></a> `access.invite_created` | \{ `scope`: `"account"`; `data`: \{ `kind`: `"string"`; `label`: `"string"`; `maxUses`: `"number"`; \}; `channels`: readonly \[\]; `description`: `` "An administrator (the actor) or server code made an invite code (`kind` `code`) or an access link (`link`) for the cohort `label`, good for `maxUses` sign-ups, or a member (the actor) asked for their member ticket (`link`, label `member`). Never the code itself." ``; `recordedBy`: `` "`access:createInvite`, `access.invites.create` and `issueMemberTicket` (`access.memberTickets`)" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `access.invite_created.scope` | `"account"` | `'account'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `access.invite_created.data` | \{ `kind`: `"string"`; `label`: `"string"`; `maxUses`: `"number"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `access.invite_created.data.kind` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `access.invite_created.data.label` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `access.invite_created.data.maxUses` | `"number"` | `NUMBER` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `access.invite_created.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `access.invite_created.description` | `` "An administrator (the actor) or server code made an invite code (`kind` `code`) or an access link (`link`) for the cohort `label`, good for `maxUses` sign-ups, or a member (the actor) asked for their member ticket (`link`, label `member`). Never the code itself." `` | `` 'An administrator (the actor) or server code made an invite code (`kind` `code`) or an access link (`link`) for the cohort `label`, good for `maxUses` sign-ups, or a member (the actor) asked for their member ticket (`link`, label `member`). Never the code itself.' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `access.invite_created.recordedBy` | `` "`access:createInvite`, `access.invites.create` and `issueMemberTicket` (`access.memberTickets`)" `` | `` '`access:createInvite`, `access.invites.create` and `issueMemberTicket` (`access.memberTickets`)' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-accessinvite_revoked"></a> `access.invite_revoked` | \{ `scope`: `"account"`; `data`: \{ `kind`: `"string"`; \}; `channels`: readonly \[\]; `description`: `` "An administrator (the actor) closed a code or a link (`kind` `invite`), or deleted an unused invitation by address (`admission`)." ``; `recordedBy`: `` "`access:revokeInvite`" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `access.invite_revoked.scope` | `"account"` | `'account'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `access.invite_revoked.data` | \{ `kind`: `"string"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `access.invite_revoked.data.kind` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `access.invite_revoked.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `access.invite_revoked.description` | `` "An administrator (the actor) closed a code or a link (`kind` `invite`), or deleted an unused invitation by address (`admission`)." `` | `` 'An administrator (the actor) closed a code or a link (`kind` `invite`), or deleted an unused invitation by address (`admission`).' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `access.invite_revoked.recordedBy` | `` "`access:revokeInvite`" `` | `` '`access:revokeInvite`' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-accessadmitted"></a> `access.admitted` | \{ `scope`: `"account"`; `data`: \{ `count`: `"number"`; `label`: `"string?"`; \}; `channels`: readonly \[\]; `description`: `` "An administrator (the actor) or server code invited `count` addresses by address, for the cohort `label`. Never the addresses." ``; `recordedBy`: `` "`access:admitEmails` and `access.admit`" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `access.admitted.scope` | `"account"` | `'account'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `access.admitted.data` | \{ `count`: `"number"`; `label`: `"string?"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `access.admitted.data.count` | `"number"` | `NUMBER` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `access.admitted.data.label` | `"string?"` | `OPTIONAL_STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `access.admitted.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `access.admitted.description` | `` "An administrator (the actor) or server code invited `count` addresses by address, for the cohort `label`. Never the addresses." `` | `` 'An administrator (the actor) or server code invited `count` addresses by address, for the cohort `label`. Never the addresses.' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `access.admitted.recordedBy` | `` "`access:admitEmails` and `access.admit`" `` | `` '`access:admitEmails` and `access.admit`' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-waitlistjoined"></a> `waitlist.joined` | \{ `scope`: `"account"`; `data`: \{ `source`: `"string"`; `referred`: `"boolean"`; `news`: `"boolean"`; \}; `channels`: readonly \[\]; `description`: `` "An address's sign-in code checked while the app was in early access, so it is on the waitlist: `source` is where it joined (`sign-in`, or the form's source), `referred` that it came through a friend's link, `news` that it asked for launch news. Never the address. The person has no account, so there is no actor." ``; `recordedBy`: `` "The code check of a new address in early access (`setupAccess`'s sign-in hooks)" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `waitlist.joined.scope` | `"account"` | `'account'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `waitlist.joined.data` | \{ `source`: `"string"`; `referred`: `"boolean"`; `news`: `"boolean"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `waitlist.joined.data.source` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `waitlist.joined.data.referred` | `"boolean"` | `'boolean'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `waitlist.joined.data.news` | `"boolean"` | `'boolean'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `waitlist.joined.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `waitlist.joined.description` | `` "An address's sign-in code checked while the app was in early access, so it is on the waitlist: `source` is where it joined (`sign-in`, or the form's source), `referred` that it came through a friend's link, `news` that it asked for launch news. Never the address. The person has no account, so there is no actor." `` | 'An address\\'s sign-in code checked while the app was in early access, so it is on the waitlist: \`source\` is where it joined (\`sign-in\`, or the form\\'s source), \`referred\` that it came through a friend\\'s link, \`news\` that it asked for launch news. Never the address. The person has no account, so there is no actor.' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `waitlist.joined.recordedBy` | `` "The code check of a new address in early access (`setupAccess`'s sign-in hooks)" `` | 'The code check of a new address in early access (\`setupAccess\`\\'s sign-in hooks)' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-waitlistadmitted"></a> `waitlist.admitted` | \{ `scope`: `"account"`; `data`: \{ `count`: `"number"`; \}; `channels`: readonly \[\]; `description`: "An administrator (the actor) admitted \`count\` waitlist entries, each given a ticket and a \\"You're in\\" email. Never the addresses."; `recordedBy`: `` "`waitlist:admitWaitlist` (`setupWaitlist`), from the admin console's Waitlist tab" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `waitlist.admitted.scope` | `"account"` | `'account'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `waitlist.admitted.data` | \{ `count`: `"number"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `waitlist.admitted.data.count` | `"number"` | `NUMBER` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `waitlist.admitted.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `waitlist.admitted.description` | "An administrator (the actor) admitted \`count\` waitlist entries, each given a ticket and a \\"You're in\\" email. Never the addresses." | 'An administrator (the actor) admitted \`count\` waitlist entries, each given a ticket and a "You\\'re in" email. Never the addresses.' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `waitlist.admitted.recordedBy` | `` "`waitlist:admitWaitlist` (`setupWaitlist`), from the admin console's Waitlist tab" `` | '\`waitlist:admitWaitlist\` (\`setupWaitlist\`), from the admin console\\'s Waitlist tab' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-waitlistdeclined"></a> `waitlist.declined` | \{ `scope`: `"account"`; `data`: \{ `count`: `"number"`; `abuse`: `"boolean"`; \}; `channels`: readonly \[\]; `description`: `` "An administrator (the actor) declined `count` waitlist entries; `abuse` that they were removed as abuse, which takes back what each gave the friend who shared with it." ``; `recordedBy`: `` "`waitlist:declineWaitlist` (`setupWaitlist`), from the admin console's Waitlist tab" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `waitlist.declined.scope` | `"account"` | `'account'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `waitlist.declined.data` | \{ `count`: `"number"`; `abuse`: `"boolean"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `waitlist.declined.data.count` | `"number"` | `NUMBER` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `waitlist.declined.data.abuse` | `"boolean"` | `'boolean'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `waitlist.declined.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `waitlist.declined.description` | `` "An administrator (the actor) declined `count` waitlist entries; `abuse` that they were removed as abuse, which takes back what each gave the friend who shared with it." `` | `` 'An administrator (the actor) declined `count` waitlist entries; `abuse` that they were removed as abuse, which takes back what each gave the friend who shared with it.' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `waitlist.declined.recordedBy` | `` "`waitlist:declineWaitlist` (`setupWaitlist`), from the admin console's Waitlist tab" `` | '\`waitlist:declineWaitlist\` (\`setupWaitlist\`), from the admin console\\'s Waitlist tab' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-waitlistfriend_joined"></a> `waitlist.friend_joined` | \{ `scope`: `"account"`; `data`: \{ `friends`: `"number"`; \}; `channels`: readonly \[\]; `description`: `` "A new waitlist entry came through a waiting person's share link and moved them up the line: `friends` is how many friends count for that person now. Never either address. Neither has an account, so there is no actor." ``; `recordedBy`: `` "The code check of a new address in early access (`setupAccess`'s sign-in hooks)" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `waitlist.friend_joined.scope` | `"account"` | `'account'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `waitlist.friend_joined.data` | \{ `friends`: `"number"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `waitlist.friend_joined.data.friends` | `"number"` | `NUMBER` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `waitlist.friend_joined.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `waitlist.friend_joined.description` | `` "A new waitlist entry came through a waiting person's share link and moved them up the line: `friends` is how many friends count for that person now. Never either address. Neither has an account, so there is no actor." `` | 'A new waitlist entry came through a waiting person\\'s share link and moved them up the line: \`friends\` is how many friends count for that person now. Never either address. Neither has an account, so there is no actor.' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `waitlist.friend_joined.recordedBy` | `` "The code check of a new address in early access (`setupAccess`'s sign-in hooks)" `` | 'The code check of a new address in early access (\`setupAccess\`\\'s sign-in hooks)' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-waitlistwave_planned"></a> `waitlist.wave_planned` | \{ `scope`: `"account"`; `data`: \{ `size`: `"number?"`; `opensAt`: `"number?"`; \}; `channels`: readonly \[\]; `description`: `` "An administrator (the actor) planned the next wave: `size` people from the front of the line, opening at `opensAt` (epoch ms) when a date was set. No `size` means the plan was cleared." ``; `recordedBy`: `` "`waitlist:planWaitlistWave` (`setupWaitlist`), from the admin console's Waitlist tab" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `waitlist.wave_planned.scope` | `"account"` | `'account'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `waitlist.wave_planned.data` | \{ `size`: `"number?"`; `opensAt`: `"number?"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `waitlist.wave_planned.data.size` | `"number?"` | `OPTIONAL_NUMBER` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `waitlist.wave_planned.data.opensAt` | `"number?"` | `OPTIONAL_NUMBER` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `waitlist.wave_planned.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `waitlist.wave_planned.description` | `` "An administrator (the actor) planned the next wave: `size` people from the front of the line, opening at `opensAt` (epoch ms) when a date was set. No `size` means the plan was cleared." `` | `` 'An administrator (the actor) planned the next wave: `size` people from the front of the line, opening at `opensAt` (epoch ms) when a date was set. No `size` means the plan was cleared.' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `waitlist.wave_planned.recordedBy` | `` "`waitlist:planWaitlistWave` (`setupWaitlist`), from the admin console's Waitlist tab" `` | '\`waitlist:planWaitlistWave\` (\`setupWaitlist\`), from the admin console\\'s Waitlist tab' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-reportdecided"></a> `report.decided` | \{ `scope`: `"account"`; `data`: \{ `action`: `"string"`; `ground`: `"string"`; `reports`: `"number"`; `reason`: `"string"`; `table`: `"string?"`; \}; `channels`: readonly \[\]; `description`: `` "An administrator (the actor) decided reported content (`targetId`, a row of `table`): `action` is `hidden` or `dismissed`, `ground` `illegal` or `terms`, `reports` how many open reports and notices it closed, `reason` the start of the reason given. About its author, when `reports.describe` names one. Never who reported it." ``; `recordedBy`: `` "`admin:decideReport` (`setupAdmin({ reports })`), from the admin console's Reports tab" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `report.decided.scope` | `"account"` | `'account'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `report.decided.data` | \{ `action`: `"string"`; `ground`: `"string"`; `reports`: `"number"`; `reason`: `"string"`; `table`: `"string?"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `report.decided.data.action` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `report.decided.data.ground` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `report.decided.data.reports` | `"number"` | `NUMBER` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `report.decided.data.reason` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `report.decided.data.table` | `"string?"` | `OPTIONAL_STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `report.decided.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `report.decided.description` | `` "An administrator (the actor) decided reported content (`targetId`, a row of `table`): `action` is `hidden` or `dismissed`, `ground` `illegal` or `terms`, `reports` how many open reports and notices it closed, `reason` the start of the reason given. About its author, when `reports.describe` names one. Never who reported it." `` | `` 'An administrator (the actor) decided reported content (`targetId`, a row of `table`): `action` is `hidden` or `dismissed`, `ground` `illegal` or `terms`, `reports` how many open reports and notices it closed, `reason` the start of the reason given. About its author, when `reports.describe` names one. Never who reported it.' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `report.decided.recordedBy` | `` "`admin:decideReport` (`setupAdmin({ reports })`), from the admin console's Reports tab" `` | '\`admin:decideReport\` (\`setupAdmin(\{ reports \})\`), from the admin console\\'s Reports tab' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-reportcrime_flagged"></a> `report.crime_flagged` | \{ `scope`: `"account"`; `data`: \{ `table`: `"string?"`; \}; `channels`: readonly \[\]; `description`: `` "An administrator (the actor) flagged reported content (`targetId`) as a suspected crime that threatens someone's life or safety, to be told to the authorities (DSA Art. 18). The package tells no one." ``; `recordedBy`: `` "`admin:flagCrime` (`setupAdmin({ reports })`), from the admin console's Reports tab" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `report.crime_flagged.scope` | `"account"` | `'account'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `report.crime_flagged.data` | \{ `table`: `"string?"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `report.crime_flagged.data.table` | `"string?"` | `OPTIONAL_STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `report.crime_flagged.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `report.crime_flagged.description` | `` "An administrator (the actor) flagged reported content (`targetId`) as a suspected crime that threatens someone's life or safety, to be told to the authorities (DSA Art. 18). The package tells no one." `` | 'An administrator (the actor) flagged reported content (\`targetId\`) as a suspected crime that threatens someone\\'s life or safety, to be told to the authorities (DSA Art. 18). The package tells no one.' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `report.crime_flagged.recordedBy` | `` "`admin:flagCrime` (`setupAdmin({ reports })`), from the admin console's Reports tab" `` | '\`admin:flagCrime\` (\`setupAdmin(\{ reports \})\`), from the admin console\\'s Reports tab' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-reportappealed"></a> `report.appealed` | \{ `scope`: `"account"`; `data`: \{ \}; `channels`: readonly \[\]; `description`: `"The author of hidden content appealed the decision through the link in its statement of reasons. The appeal waits in the Reports tab."`; `recordedBy`: `` "`admin:appealDecision` (`setupAdmin({ reports })`), from the `report` page" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `report.appealed.scope` | `"account"` | `'account'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `report.appealed.data` | \{ \} | `{}` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `report.appealed.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `report.appealed.description` | `"The author of hidden content appealed the decision through the link in its statement of reasons. The appeal waits in the Reports tab."` | `'The author of hidden content appealed the decision through the link in its statement of reasons. The appeal waits in the Reports tab.'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `report.appealed.recordedBy` | `` "`admin:appealDecision` (`setupAdmin({ reports })`), from the `report` page" `` | `` '`admin:appealDecision` (`setupAdmin({ reports })`), from the `report` page' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-reportappeal_decided"></a> `report.appeal_decided` | \{ `scope`: `"account"`; `data`: \{ `outcome`: `"string"`; `reason`: `"string"`; \}; `channels`: readonly \[\]; `description`: `` "An administrator (the actor) decided an appeal about content (`targetId`): `outcome` is `upheld` or `reversed`, `reason` the start of the reason given. About the content's author." ``; `recordedBy`: `` "`admin:decideAppeal` (`setupAdmin({ reports })`), from the admin console's Reports tab" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `report.appeal_decided.scope` | `"account"` | `'account'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `report.appeal_decided.data` | \{ `outcome`: `"string"`; `reason`: `"string"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `report.appeal_decided.data.outcome` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `report.appeal_decided.data.reason` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `report.appeal_decided.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `report.appeal_decided.description` | `` "An administrator (the actor) decided an appeal about content (`targetId`): `outcome` is `upheld` or `reversed`, `reason` the start of the reason given. About the content's author." `` | 'An administrator (the actor) decided an appeal about content (\`targetId\`): \`outcome\` is \`upheld\` or \`reversed\`, \`reason\` the start of the reason given. About the content\\'s author.' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `report.appeal_decided.recordedBy` | `` "`admin:decideAppeal` (`setupAdmin({ reports })`), from the admin console's Reports tab" `` | '\`admin:decideAppeal\` (\`setupAdmin(\{ reports \})\`), from the admin console\\'s Reports tab' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-waitlistleft"></a> `waitlist.left` | \{ `scope`: `"account"`; `data`: \{ \}; `channels`: readonly \[\]; `description`: `"A person left the waitlist from their status page: their entry and contact were removed."`; `recordedBy`: `` "`waitlist:leaveWaitlist` (`setupWaitlist`)" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `waitlist.left.scope` | `"account"` | `'account'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `waitlist.left.data` | \{ \} | `{}` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `waitlist.left.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `waitlist.left.description` | `"A person left the waitlist from their status page: their entry and contact were removed."` | `'A person left the waitlist from their status page: their entry and contact were removed.'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `waitlist.left.recordedBy` | `` "`waitlist:leaveWaitlist` (`setupWaitlist`)" `` | `` '`waitlist:leaveWaitlist` (`setupWaitlist`)' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-jobqueue_changed"></a> `job.queue_changed` | \{ `scope`: `"account"`; `data`: \{ `change`: `"string"`; `tier`: `"string?"`; `model`: `"string?"`; \}; `channels`: readonly \[\]; `description`: `` "An administrator (the actor) changed the job queue: `change` is `paused`, `resumed`, `concurrency`, `tier` or `model`, with the `tier` or `model` it retuned." ``; `recordedBy`: `` "`jobs:setQueue` (`defineJobQueue`), from the admin console's Queue tab" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `job.queue_changed.scope` | `"account"` | `'account'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `job.queue_changed.data` | \{ `change`: `"string"`; `tier`: `"string?"`; `model`: `"string?"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `job.queue_changed.data.change` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `job.queue_changed.data.tier` | `"string?"` | `OPTIONAL_STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `job.queue_changed.data.model` | `"string?"` | `OPTIONAL_STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `job.queue_changed.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `job.queue_changed.description` | `` "An administrator (the actor) changed the job queue: `change` is `paused`, `resumed`, `concurrency`, `tier` or `model`, with the `tier` or `model` it retuned." `` | `` 'An administrator (the actor) changed the job queue: `change` is `paused`, `resumed`, `concurrency`, `tier` or `model`, with the `tier` or `model` it retuned.' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `job.queue_changed.recordedBy` | `` "`jobs:setQueue` (`defineJobQueue`), from the admin console's Queue tab" `` | '\`jobs:setQueue\` (\`defineJobQueue\`), from the admin console\\'s Queue tab' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-jobcanceled"></a> `job.canceled` | \{ `scope`: `"entity"`; `data`: \{ `kind`: `"string"`; `refunded`: `"boolean"`; `running`: `"boolean"`; \}; `channels`: readonly \[\]; `description`: `` "Someone (the actor) canceled a job of the billing entity: `kind` is its `jobs.define` export, `running` whether it had started, and `refunded` whether its credits went back." ``; `recordedBy`: `` "`jobs:cancelJob` (`defineJobQueue`), from `useJob().cancel()` or the admin console's Queue tab, and `jobs.cancel` from the app's own mutation" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `job.canceled.scope` | `"entity"` | `'entity'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `job.canceled.data` | \{ `kind`: `"string"`; `refunded`: `"boolean"`; `running`: `"boolean"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `job.canceled.data.kind` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `job.canceled.data.refunded` | `"boolean"` | `'boolean'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `job.canceled.data.running` | `"boolean"` | `'boolean'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `job.canceled.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `job.canceled.description` | `` "Someone (the actor) canceled a job of the billing entity: `kind` is its `jobs.define` export, `running` whether it had started, and `refunded` whether its credits went back." `` | `` 'Someone (the actor) canceled a job of the billing entity: `kind` is its `jobs.define` export, `running` whether it had started, and `refunded` whether its credits went back.' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `job.canceled.recordedBy` | `` "`jobs:cancelJob` (`defineJobQueue`), from `useJob().cancel()` or the admin console's Queue tab, and `jobs.cancel` from the app's own mutation" `` | '\`jobs:cancelJob\` (\`defineJobQueue\`), from \`useJob().cancel()\` or the admin console\\'s Queue tab, and \`jobs.cancel\` from the app\\'s own mutation' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-jobretried"></a> `job.retried` | \{ `scope`: `"entity"`; `data`: \{ `kind`: `"string"`; \}; `channels`: readonly \[\]; `description`: `"An administrator (the actor) put a failed job of the billing entity back in line, with a new hold on its credits."`; `recordedBy`: `` "`jobs:retryJob` (`defineJobQueue`), from the Queue tab's dead letters" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `job.retried.scope` | `"entity"` | `'entity'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `job.retried.data` | \{ `kind`: `"string"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `job.retried.data.kind` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `job.retried.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `job.retried.description` | `"An administrator (the actor) put a failed job of the billing entity back in line, with a new hold on its credits."` | `'An administrator (the actor) put a failed job of the billing entity back in line, with a new hold on its credits.'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `job.retried.recordedBy` | `` "`jobs:retryJob` (`defineJobQueue`), from the Queue tab's dead letters" `` | '\`jobs:retryJob\` (\`defineJobQueue\`), from the Queue tab\\'s dead letters' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-jobcharge_retried"></a> `job.charge_retried` | \{ `scope`: `"entity"`; `data`: \{ `kind`: `"string"`; `credits`: `"number"`; \}; `channels`: readonly \[\]; `description`: `` "An administrator (the actor) tried again the charge a job of the billing entity owed after its tries gave up: `kind` is its `jobs.define` export, and `credits` what it owes, held again while it is tried." ``; `recordedBy`: `` "`jobs:retryJob` (`defineJobQueue`), from the Queue tab's Retry the charge" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `job.charge_retried.scope` | `"entity"` | `'entity'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `job.charge_retried.data` | \{ `kind`: `"string"`; `credits`: `"number"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `job.charge_retried.data.kind` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `job.charge_retried.data.credits` | `"number"` | `NUMBER` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `job.charge_retried.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `job.charge_retried.description` | `` "An administrator (the actor) tried again the charge a job of the billing entity owed after its tries gave up: `kind` is its `jobs.define` export, and `credits` what it owes, held again while it is tried." `` | `` 'An administrator (the actor) tried again the charge a job of the billing entity owed after its tries gave up: `kind` is its `jobs.define` export, and `credits` what it owes, held again while it is tried.' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `job.charge_retried.recordedBy` | `` "`jobs:retryJob` (`defineJobQueue`), from the Queue tab's Retry the charge" `` | '\`jobs:retryJob\` (\`defineJobQueue\`), from the Queue tab\\'s Retry the charge' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-aispend_limit_reached"></a> `ai.spend_limit_reached` | \{ `scope`: `"account"`; `data`: \{ `usd`: `"number"`; `limit`: `"number"`; \}; `channels`: readonly \[\]; `description`: `` "What AI cost the whole app today (UTC), `usd`, reached the daily spend limit, `limit` (US dollars), so the app turned the `pause_ai` kill switch on until the next UTC day begins, when it lifts by itself. By the app: no one signed in acted, and the administrators' view shows it." ``; `recordedBy`: `` "The cost record that reached `setupAi({ spendLimit })` (`costs.checkSpendLimit` in the `backend` component)" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `ai.spend_limit_reached.scope` | `"account"` | `'account'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `ai.spend_limit_reached.data` | \{ `usd`: `"number"`; `limit`: `"number"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `ai.spend_limit_reached.data.usd` | `"number"` | `NUMBER` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `ai.spend_limit_reached.data.limit` | `"number"` | `NUMBER` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `ai.spend_limit_reached.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `ai.spend_limit_reached.description` | `` "What AI cost the whole app today (UTC), `usd`, reached the daily spend limit, `limit` (US dollars), so the app turned the `pause_ai` kill switch on until the next UTC day begins, when it lifts by itself. By the app: no one signed in acted, and the administrators' view shows it." `` | 'What AI cost the whole app today (UTC), \`usd\`, reached the daily spend limit, \`limit\` (US dollars), so the app turned the \`pause\_ai\` kill switch on until the next UTC day begins, when it lifts by itself. By the app: no one signed in acted, and the administrators\\' view shows it.' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `ai.spend_limit_reached.recordedBy` | `` "The cost record that reached `setupAi({ spendLimit })` (`costs.checkSpendLimit` in the `backend` component)" `` | `` 'The cost record that reached `setupAi({ spendLimit })` (`costs.checkSpendLimit` in the `backend` component)' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-billingcheckout_started"></a> `billing.checkout_started` | \{ `scope`: `"entity"`; `data`: \{ `productId`: `"string"`; \}; `channels`: readonly \[\]; `description`: `` "A billing manager opened a checkout for a plan or a pack: `productId` is the provider product. Paying for it records `billing.order_paid`." ``; `recordedBy`: `` "`billing:generateCheckoutLink` and `billing.checkout`" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.checkout_started.scope` | `"entity"` | `'entity'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.checkout_started.data` | \{ `productId`: `"string"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.checkout_started.data.productId` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.checkout_started.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.checkout_started.description` | `` "A billing manager opened a checkout for a plan or a pack: `productId` is the provider product. Paying for it records `billing.order_paid`." `` | `` 'A billing manager opened a checkout for a plan or a pack: `productId` is the provider product. Paying for it records `billing.order_paid`.' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.checkout_started.recordedBy` | `` "`billing:generateCheckoutLink` and `billing.checkout`" `` | `` '`billing:generateCheckoutLink` and `billing.checkout`' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-billingplan_changed"></a> `billing.plan_changed` | \{ `scope`: `"entity"`; `data`: \{ `change`: `"string"`; `productId`: `"string?"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "A billing manager changed the subscription: `change` is `plan` (to `productId`), `cancel`, `uncancel`, `cancel_pending`, `pause` or `resume`. `targetId` is the subscription." ``; `recordedBy`: `` "`billing:updateSubscription`, `cancelSubscription`, `uncancelSubscription`, `cancelPendingChange`, `pauseSubscription` and `resumeSubscription`" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.plan_changed.scope` | `"entity"` | `'entity'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.plan_changed.data` | \{ `change`: `"string"`; `productId`: `"string?"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.plan_changed.data.change` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.plan_changed.data.productId` | `"string?"` | `OPTIONAL_STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.plan_changed.channels` | readonly \[`"in-app"`\] | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.plan_changed.description` | `` "A billing manager changed the subscription: `change` is `plan` (to `productId`), `cancel`, `uncancel`, `cancel_pending`, `pause` or `resume`. `targetId` is the subscription." `` | `` 'A billing manager changed the subscription: `change` is `plan` (to `productId`), `cancel`, `uncancel`, `cancel_pending`, `pause` or `resume`. `targetId` is the subscription.' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.plan_changed.recordedBy` | `` "`billing:updateSubscription`, `cancelSubscription`, `uncancelSubscription`, `cancelPendingChange`, `pauseSubscription` and `resumeSubscription`" `` | `` '`billing:updateSubscription`, `cancelSubscription`, `uncancelSubscription`, `cancelPendingChange`, `pauseSubscription` and `resumeSubscription`' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-billingsubscription_created"></a> `billing.subscription_created` | \{ `scope`: `"entity"`; `data`: \{ `productId`: `"string"`; `interval`: `"string?"`; `trialEndsAt`: `"number?"`; `trialDays`: `"number?"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "A paid subscription started at the provider. `targetId` is the subscription; `interval` is its billing period (`month`, `year`), and a trial's end (`trialEndsAt`, epoch ms) and length in days (`trialDays`) when it starts with one." ``; `recordedBy`: `` "The billing webhook (`/billing/events`), for the entity the customer belongs to; a free plan's own events record nothing" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.subscription_created.scope` | `"entity"` | `'entity'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.subscription_created.data` | \{ `productId`: `"string"`; `interval`: `"string?"`; `trialEndsAt`: `"number?"`; `trialDays`: `"number?"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.subscription_created.data.productId` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.subscription_created.data.interval` | `"string?"` | `OPTIONAL_STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.subscription_created.data.trialEndsAt` | `"number?"` | `'number?'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.subscription_created.data.trialDays` | `"number?"` | `'number?'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.subscription_created.channels` | readonly \[`"in-app"`\] | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.subscription_created.description` | `` "A paid subscription started at the provider. `targetId` is the subscription; `interval` is its billing period (`month`, `year`), and a trial's end (`trialEndsAt`, epoch ms) and length in days (`trialDays`) when it starts with one." `` | 'A paid subscription started at the provider. \`targetId\` is the subscription; \`interval\` is its billing period (\`month\`, \`year\`), and a trial\\'s end (\`trialEndsAt\`, epoch ms) and length in days (\`trialDays\`) when it starts with one.' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.subscription_created.recordedBy` | `` "The billing webhook (`/billing/events`), for the entity the customer belongs to; a free plan's own events record nothing" `` | `BY_WEBHOOK` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-billingsubscription_updated"></a> `billing.subscription_updated` | \{ `scope`: `"entity"`; `data`: \{ `productId`: `"string"`; `status`: `"string"`; \}; `channels`: readonly \[\]; `description`: `` "A paid subscription changed at the provider: its plan, its status or its period. `targetId` is the subscription." ``; `recordedBy`: `` "The billing webhook (`/billing/events`), for the entity the customer belongs to; a free plan's own events record nothing" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.subscription_updated.scope` | `"entity"` | `'entity'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.subscription_updated.data` | \{ `productId`: `"string"`; `status`: `"string"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.subscription_updated.data.productId` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.subscription_updated.data.status` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.subscription_updated.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.subscription_updated.description` | `` "A paid subscription changed at the provider: its plan, its status or its period. `targetId` is the subscription." `` | `` 'A paid subscription changed at the provider: its plan, its status or its period. `targetId` is the subscription.' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.subscription_updated.recordedBy` | `` "The billing webhook (`/billing/events`), for the entity the customer belongs to; a free plan's own events record nothing" `` | `BY_WEBHOOK` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-billingsubscription_canceled"></a> `billing.subscription_canceled` | \{ `scope`: `"entity"`; `data`: \{ `productId`: `"string"`; `reason`: `"string?"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "A paid subscription was canceled: it ends with its period. `reason` is the customer's cancellation reason, when they gave one. `targetId` is the subscription." ``; `recordedBy`: `` "The billing webhook (`/billing/events`), for the entity the customer belongs to; a free plan's own events record nothing" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.subscription_canceled.scope` | `"entity"` | `'entity'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.subscription_canceled.data` | \{ `productId`: `"string"`; `reason`: `"string?"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.subscription_canceled.data.productId` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.subscription_canceled.data.reason` | `"string?"` | `OPTIONAL_STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.subscription_canceled.channels` | readonly \[`"in-app"`\] | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.subscription_canceled.description` | `` "A paid subscription was canceled: it ends with its period. `reason` is the customer's cancellation reason, when they gave one. `targetId` is the subscription." `` | 'A paid subscription was canceled: it ends with its period. \`reason\` is the customer\\'s cancellation reason, when they gave one. \`targetId\` is the subscription.' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.subscription_canceled.recordedBy` | `` "The billing webhook (`/billing/events`), for the entity the customer belongs to; a free plan's own events record nothing" `` | `BY_WEBHOOK` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-billingsubscription_revoked"></a> `billing.subscription_revoked` | \{ `scope`: `"entity"`; `data`: \{ `productId`: `"string"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "A paid subscription ended, and its benefits with it. `targetId` is the subscription." ``; `recordedBy`: `` "The billing webhook (`/billing/events`), for the entity the customer belongs to; a free plan's own events record nothing" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.subscription_revoked.scope` | `"entity"` | `'entity'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.subscription_revoked.data` | \{ `productId`: `"string"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.subscription_revoked.data.productId` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.subscription_revoked.channels` | readonly \[`"in-app"`\] | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.subscription_revoked.description` | `` "A paid subscription ended, and its benefits with it. `targetId` is the subscription." `` | `` 'A paid subscription ended, and its benefits with it. `targetId` is the subscription.' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.subscription_revoked.recordedBy` | `` "The billing webhook (`/billing/events`), for the entity the customer belongs to; a free plan's own events record nothing" `` | `BY_WEBHOOK` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-billingsubscription_past_due"></a> `billing.subscription_past_due` | \{ `scope`: `"entity"`; `data`: \{ `productId`: `"string"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "A renewal payment failed and the provider retries it: the `past-due` notice shows to the billing managers until it is paid. `targetId` is the subscription." ``; `recordedBy`: `` "The billing webhook (`/billing/events`), for the entity the customer belongs to; a free plan's own events record nothing" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.subscription_past_due.scope` | `"entity"` | `'entity'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.subscription_past_due.data` | \{ `productId`: `"string"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.subscription_past_due.data.productId` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.subscription_past_due.channels` | readonly \[`"in-app"`\] | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.subscription_past_due.description` | `` "A renewal payment failed and the provider retries it: the `past-due` notice shows to the billing managers until it is paid. `targetId` is the subscription." `` | `` 'A renewal payment failed and the provider retries it: the `past-due` notice shows to the billing managers until it is paid. `targetId` is the subscription.' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.subscription_past_due.recordedBy` | `` "The billing webhook (`/billing/events`), for the entity the customer belongs to; a free plan's own events record nothing" `` | `BY_WEBHOOK` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-billingorder_paid"></a> `billing.order_paid` | \{ `scope`: `"entity"`; `data`: \{ `amount`: `"number"`; `currency`: `"string"`; `interval`: `"string?"`; `promotion`: `"string?"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "An order was paid: `amount` in the currency's smallest unit, `interval` the billing period of the subscription it pays for (`month`, `year`), and `promotion` the catalog key of the discount it was bought with, when it was one of the catalog's. `targetId` is the order." ``; `recordedBy`: `` "The billing webhook (`/billing/events`), for the entity the customer belongs to; a free plan's own events record nothing" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.order_paid.scope` | `"entity"` | `'entity'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.order_paid.data` | \{ `amount`: `"number"`; `currency`: `"string"`; `interval`: `"string?"`; `promotion`: `"string?"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.order_paid.data.amount` | `"number"` | `NUMBER` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.order_paid.data.currency` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.order_paid.data.interval` | `"string?"` | `OPTIONAL_STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.order_paid.data.promotion` | `"string?"` | `OPTIONAL_STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.order_paid.channels` | readonly \[`"in-app"`\] | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.order_paid.description` | `` "An order was paid: `amount` in the currency's smallest unit, `interval` the billing period of the subscription it pays for (`month`, `year`), and `promotion` the catalog key of the discount it was bought with, when it was one of the catalog's. `targetId` is the order." `` | 'An order was paid: \`amount\` in the currency\\'s smallest unit, \`interval\` the billing period of the subscription it pays for (\`month\`, \`year\`), and \`promotion\` the catalog key of the discount it was bought with, when it was one of the catalog\\'s. \`targetId\` is the order.' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.order_paid.recordedBy` | `` "The billing webhook (`/billing/events`), for the entity the customer belongs to; a free plan's own events record nothing" `` | `BY_WEBHOOK` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-billingorder_refunded"></a> `billing.order_refunded` | \{ `scope`: `"entity"`; `data`: \{ `amount`: `"number"`; `currency`: `"string"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "An order was refunded at the provider: `amount` is what it refunded so far, in the currency's smallest unit. `targetId` is the order." ``; `recordedBy`: `` "The billing webhook (`/billing/events`), for the entity the customer belongs to; a free plan's own events record nothing" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.order_refunded.scope` | `"entity"` | `'entity'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.order_refunded.data` | \{ `amount`: `"number"`; `currency`: `"string"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.order_refunded.data.amount` | `"number"` | `NUMBER` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.order_refunded.data.currency` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.order_refunded.channels` | readonly \[`"in-app"`\] | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.order_refunded.description` | `` "An order was refunded at the provider: `amount` is what it refunded so far, in the currency's smallest unit. `targetId` is the order." `` | 'An order was refunded at the provider: \`amount\` is what it refunded so far, in the currency\\'s smallest unit. \`targetId\` is the order.' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.order_refunded.recordedBy` | `` "The billing webhook (`/billing/events`), for the entity the customer belongs to; a free plan's own events record nothing" `` | `BY_WEBHOOK` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-billingrefund_issued"></a> `billing.refund_issued` | \{ `scope`: `"entity"`; `data`: \{ `amount`: `"number?"`; `reason`: `"string"`; \}; `channels`: readonly \[\]; `description`: `` "An administrator (the actor) refunded an order: `amount` when it was a part of it, `reason` the provider's reason. `targetId` is the order." ``; `recordedBy`: `` "`billing:refundOrder`" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.refund_issued.scope` | `"entity"` | `'entity'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.refund_issued.data` | \{ `amount`: `"number?"`; `reason`: `"string"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.refund_issued.data.amount` | `"number?"` | `OPTIONAL_NUMBER` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.refund_issued.data.reason` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.refund_issued.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.refund_issued.description` | `` "An administrator (the actor) refunded an order: `amount` when it was a part of it, `reason` the provider's reason. `targetId` is the order." `` | 'An administrator (the actor) refunded an order: \`amount\` when it was a part of it, \`reason\` the provider\\'s reason. \`targetId\` is the order.' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.refund_issued.recordedBy` | `` "`billing:refundOrder`" `` | `` '`billing:refundOrder`' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-billingbenefit_granted"></a> `billing.benefit_granted` | \{ `scope`: `"entity"`; `data`: \{ `benefitType`: `"string"`; \}; `channels`: readonly \[\]; `description`: `` "The provider granted a benefit of a plan or a pack: features, credits, a license key. `targetId` is the benefit." ``; `recordedBy`: `` "The billing webhook (`/billing/events`), for the entity the customer belongs to; a free plan's own events record nothing" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.benefit_granted.scope` | `"entity"` | `'entity'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.benefit_granted.data` | \{ `benefitType`: `"string"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.benefit_granted.data.benefitType` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.benefit_granted.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.benefit_granted.description` | `` "The provider granted a benefit of a plan or a pack: features, credits, a license key. `targetId` is the benefit." `` | `` 'The provider granted a benefit of a plan or a pack: features, credits, a license key. `targetId` is the benefit.' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.benefit_granted.recordedBy` | `` "The billing webhook (`/billing/events`), for the entity the customer belongs to; a free plan's own events record nothing" `` | `BY_WEBHOOK` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-billingbenefit_revoked"></a> `billing.benefit_revoked` | \{ `scope`: `"entity"`; `data`: \{ `benefitType`: `"string"`; \}; `channels`: readonly \[\]; `description`: `` "The provider revoked a benefit. `targetId` is the benefit." ``; `recordedBy`: `` "The billing webhook (`/billing/events`), for the entity the customer belongs to; a free plan's own events record nothing" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.benefit_revoked.scope` | `"entity"` | `'entity'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.benefit_revoked.data` | \{ `benefitType`: `"string"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.benefit_revoked.data.benefitType` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.benefit_revoked.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.benefit_revoked.description` | `` "The provider revoked a benefit. `targetId` is the benefit." `` | `` 'The provider revoked a benefit. `targetId` is the benefit.' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.benefit_revoked.recordedBy` | `` "The billing webhook (`/billing/events`), for the entity the customer belongs to; a free plan's own events record nothing" `` | `BY_WEBHOOK` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-billingcredits_low"></a> `billing.credits_low` | \{ `scope`: `"entity"`; `data`: \{ `balance`: `"number"`; `threshold`: `"number"`; `meter`: `"string?"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "A spend took the credit balance to `threshold` or below (`setupAi({ credits: { lowBalanceThreshold } })`): once per crossing. The actor is the member whose spend crossed it." ``; `recordedBy`: `` "A metered AI call's settle (`setupAi`)" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.credits_low.scope` | `"entity"` | `'entity'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.credits_low.data` | \{ `balance`: `"number"`; `threshold`: `"number"`; `meter`: `"string?"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.credits_low.data.balance` | `"number"` | `NUMBER` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.credits_low.data.threshold` | `"number"` | `NUMBER` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.credits_low.data.meter` | `"string?"` | `OPTIONAL_STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.credits_low.channels` | readonly \[`"in-app"`\] | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.credits_low.description` | `` "A spend took the credit balance to `threshold` or below (`setupAi({ credits: { lowBalanceThreshold } })`): once per crossing. The actor is the member whose spend crossed it." `` | `` 'A spend took the credit balance to `threshold` or below (`setupAi({ credits: { lowBalanceThreshold } })`): once per crossing. The actor is the member whose spend crossed it.' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.credits_low.recordedBy` | `` "A metered AI call's settle (`setupAi`)" `` | 'A metered AI call\\'s settle (\`setupAi\`)' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-billingsave_offer_made"></a> `billing.save_offer_made` | \{ `scope`: `"entity"`; `data`: \{ `reason`: `"string"`; `offer`: `"string"`; \}; `channels`: readonly \[\]; `description`: `` "The cancel flow made a billing manager (the actor) a save offer instead of cancelling at once: `reason` is the cancellation reason, `offer` is `pause`, `downgrade` or `discount`. `targetId` is the subscription." ``; `recordedBy`: `` "`billing:cancelSubscription`, with `setupBilling({ lifecycle: { saveOffers } })`" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.save_offer_made.scope` | `"entity"` | `'entity'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.save_offer_made.data` | \{ `reason`: `"string"`; `offer`: `"string"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.save_offer_made.data.reason` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.save_offer_made.data.offer` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.save_offer_made.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.save_offer_made.description` | `` "The cancel flow made a billing manager (the actor) a save offer instead of cancelling at once: `reason` is the cancellation reason, `offer` is `pause`, `downgrade` or `discount`. `targetId` is the subscription." `` | `` 'The cancel flow made a billing manager (the actor) a save offer instead of cancelling at once: `reason` is the cancellation reason, `offer` is `pause`, `downgrade` or `discount`. `targetId` is the subscription.' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.save_offer_made.recordedBy` | `` "`billing:cancelSubscription`, with `setupBilling({ lifecycle: { saveOffers } })`" `` | `` '`billing:cancelSubscription`, with `setupBilling({ lifecycle: { saveOffers } })`' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-billingsave_offer_accepted"></a> `billing.save_offer_accepted` | \{ `scope`: `"entity"`; `data`: \{ `reason`: `"string"`; `offer`: `"string"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "A billing manager (the actor) accepted the cancel flow's save offer and kept the plan: `offer` is `pause`, `downgrade` or `discount`. `targetId` is the subscription." ``; `recordedBy`: `` "`billing:acceptSaveOffer`" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.save_offer_accepted.scope` | `"entity"` | `'entity'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.save_offer_accepted.data` | \{ `reason`: `"string"`; `offer`: `"string"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.save_offer_accepted.data.reason` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.save_offer_accepted.data.offer` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.save_offer_accepted.channels` | readonly \[`"in-app"`\] | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.save_offer_accepted.description` | `` "A billing manager (the actor) accepted the cancel flow's save offer and kept the plan: `offer` is `pause`, `downgrade` or `discount`. `targetId` is the subscription." `` | 'A billing manager (the actor) accepted the cancel flow\\'s save offer and kept the plan: \`offer\` is \`pause\`, \`downgrade\` or \`discount\`. \`targetId\` is the subscription.' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.save_offer_accepted.recordedBy` | `` "`billing:acceptSaveOffer`" `` | `` '`billing:acceptSaveOffer`' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-billingcheckout_abandoned"></a> `billing.checkout_abandoned` | \{ `scope`: `"entity"`; `data`: \{ `productId`: `"string"`; \}; `channels`: readonly \[\]; `description`: `` "A checkout expired unpaid, once per checkout: the actor is the person who opened it. The `checkoutAbandoned` lifecycle email starts from it. `targetId` is the checkout." ``; `recordedBy`: `` "The billing webhook's `checkout.expired`, with `setupBilling({ lifecycle: { abandonedCheckout: true } })`" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.checkout_abandoned.scope` | `"entity"` | `'entity'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.checkout_abandoned.data` | \{ `productId`: `"string"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.checkout_abandoned.data.productId` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.checkout_abandoned.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.checkout_abandoned.description` | `` "A checkout expired unpaid, once per checkout: the actor is the person who opened it. The `checkoutAbandoned` lifecycle email starts from it. `targetId` is the checkout." `` | `` 'A checkout expired unpaid, once per checkout: the actor is the person who opened it. The `checkoutAbandoned` lifecycle email starts from it. `targetId` is the checkout.' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.checkout_abandoned.recordedBy` | `` "The billing webhook's `checkout.expired`, with `setupBilling({ lifecycle: { abandonedCheckout: true } })`" `` | 'The billing webhook\\'s \`checkout.expired\`, with \`setupBilling(\{ lifecycle: \{ abandonedCheckout: true \} \})\`' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-billingcontract_withdrawn"></a> `billing.contract_withdrawn` | \{ `scope`: `"entity"`; `data`: \{ `productId`: `"string"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "A billing manager (the actor) withdrew from a purchase inside its 14 days with the withdrawal button: the subscription ended at once and a receipt went out. Refund what is due with `billing.refundOrder`. `targetId` is the subscription." ``; `recordedBy`: `` "`billing:withdraw`, with `setupBilling({ lifecycle: { withdrawal: true } })`" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.contract_withdrawn.scope` | `"entity"` | `'entity'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.contract_withdrawn.data` | \{ `productId`: `"string"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.contract_withdrawn.data.productId` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.contract_withdrawn.channels` | readonly \[`"in-app"`\] | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.contract_withdrawn.description` | `` "A billing manager (the actor) withdrew from a purchase inside its 14 days with the withdrawal button: the subscription ended at once and a receipt went out. Refund what is due with `billing.refundOrder`. `targetId` is the subscription." `` | `` 'A billing manager (the actor) withdrew from a purchase inside its 14 days with the withdrawal button: the subscription ended at once and a receipt went out. Refund what is due with `billing.refundOrder`. `targetId` is the subscription.' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.contract_withdrawn.recordedBy` | `` "`billing:withdraw`, with `setupBilling({ lifecycle: { withdrawal: true } })`" `` | `` '`billing:withdraw`, with `setupBilling({ lifecycle: { withdrawal: true } })`' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-billingtrial_pass_started"></a> `billing.trial_pass_started` | \{ `scope`: `"entity"`; `data`: \{ `plan`: `"string"`; `endsAt`: `"number"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "A new workspace started on a reverse trial: it holds `plan` as a pass, with no card, until `endsAt` (epoch milliseconds), then returns to the free plan. The actor is its owner. `targetId` is the subscription." ``; `recordedBy`: `` "The free plan's start, for a catalog plan with `trial: { pass: true }`" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.trial_pass_started.scope` | `"entity"` | `'entity'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.trial_pass_started.data` | \{ `plan`: `"string"`; `endsAt`: `"number"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.trial_pass_started.data.plan` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.trial_pass_started.data.endsAt` | `"number"` | `NUMBER` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.trial_pass_started.channels` | readonly \[`"in-app"`\] | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.trial_pass_started.description` | `` "A new workspace started on a reverse trial: it holds `plan` as a pass, with no card, until `endsAt` (epoch milliseconds), then returns to the free plan. The actor is its owner. `targetId` is the subscription." `` | `` 'A new workspace started on a reverse trial: it holds `plan` as a pass, with no card, until `endsAt` (epoch milliseconds), then returns to the free plan. The actor is its owner. `targetId` is the subscription.' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.trial_pass_started.recordedBy` | `` "The free plan's start, for a catalog plan with `trial: { pass: true }`" `` | 'The free plan\\'s start, for a catalog plan with \`trial: \{ pass: true \}\`' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-billingcredits_exhausted"></a> `billing.credits_exhausted` | \{ `scope`: `"entity"`; `data`: \{ `balance`: `"number"`; `meter`: `"string?"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `"A spend took the credit balance from above zero to zero or below: once per crossing. The actor is the member whose spend crossed it."`; `recordedBy`: `` "A metered AI call's settle (`setupAi`)" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.credits_exhausted.scope` | `"entity"` | `'entity'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.credits_exhausted.data` | \{ `balance`: `"number"`; `meter`: `"string?"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.credits_exhausted.data.balance` | `"number"` | `NUMBER` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.credits_exhausted.data.meter` | `"string?"` | `OPTIONAL_STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.credits_exhausted.channels` | readonly \[`"in-app"`\] | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.credits_exhausted.description` | `"A spend took the credit balance from above zero to zero or below: once per crossing. The actor is the member whose spend crossed it."` | `'A spend took the credit balance from above zero to zero or below: once per crossing. The actor is the member whose spend crossed it.'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `billing.credits_exhausted.recordedBy` | `` "A metered AI call's settle (`setupAi`)" `` | 'A metered AI call\\'s settle (\`setupAi\`)' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-giftpurchased"></a> `gift.purchased` | \{ `scope`: `"entity"`; `data`: \{ `amount`: `"number?"`; `currency`: `"string?"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "A gift was paid for; its recipient is told by email, from the gift's own template. `targetId` is the gift. Its recipient's address is not kept here." ``; `recordedBy`: `` "The billing webhook's `order.paid` for a gift" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `gift.purchased.scope` | `"entity"` | `'entity'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `gift.purchased.data` | \{ `amount`: `"number?"`; `currency`: `"string?"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `gift.purchased.data.amount` | `"number?"` | `OPTIONAL_NUMBER` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `gift.purchased.data.currency` | `"string?"` | `OPTIONAL_STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `gift.purchased.channels` | readonly \[`"in-app"`\] | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `gift.purchased.description` | `` "A gift was paid for; its recipient is told by email, from the gift's own template. `targetId` is the gift. Its recipient's address is not kept here." `` | 'A gift was paid for; its recipient is told by email, from the gift\\'s own template. \`targetId\` is the gift. Its recipient\\'s address is not kept here.' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `gift.purchased.recordedBy` | `` "The billing webhook's `order.paid` for a gift" `` | 'The billing webhook\\'s \`order.paid\` for a gift' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-giftclaimed"></a> `gift.claimed` | \{ `scope`: `"entity"`; `data`: \{ \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "The recipient claimed a gift: for the recipient's billing entity, its credits or its plan landed there; for the purchaser's, their gift was received. `targetId` is the gift." ``; `recordedBy`: `` "The billing webhook's `order.paid` for a gift's claim, or `claimGift` for a plan pass" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `gift.claimed.scope` | `"entity"` | `'entity'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `gift.claimed.data` | \{ \} | `{}` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `gift.claimed.channels` | readonly \[`"in-app"`\] | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `gift.claimed.description` | `` "The recipient claimed a gift: for the recipient's billing entity, its credits or its plan landed there; for the purchaser's, their gift was received. `targetId` is the gift." `` | 'The recipient claimed a gift: for the recipient\\'s billing entity, its credits or its plan landed there; for the purchaser\\'s, their gift was received. \`targetId\` is the gift.' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `gift.claimed.recordedBy` | `` "The billing webhook's `order.paid` for a gift's claim, or `claimGift` for a plan pass" `` | 'The billing webhook\\'s \`order.paid\` for a gift\\'s claim, or \`claimGift\` for a plan pass' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-giftpass_started"></a> `gift.pass_started` | \{ `scope`: `"entity"`; `data`: \{ `plan`: `"string"`; `months`: `"number"`; `endsAt`: `"number"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "A workspace claimed a plan pass: it holds `plan` until `endsAt` (epoch milliseconds), with no card and no renewal. `targetId` is the gift." ``; `recordedBy`: `` "`claimGift`, for a plan pass" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `gift.pass_started.scope` | `"entity"` | `'entity'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `gift.pass_started.data` | \{ `plan`: `"string"`; `months`: `"number"`; `endsAt`: `"number"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `gift.pass_started.data.plan` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `gift.pass_started.data.months` | `"number"` | `NUMBER` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `gift.pass_started.data.endsAt` | `"number"` | `NUMBER` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `gift.pass_started.channels` | readonly \[`"in-app"`\] | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `gift.pass_started.description` | `` "A workspace claimed a plan pass: it holds `plan` until `endsAt` (epoch milliseconds), with no card and no renewal. `targetId` is the gift." `` | `` 'A workspace claimed a plan pass: it holds `plan` until `endsAt` (epoch milliseconds), with no card and no renewal. `targetId` is the gift.' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `gift.pass_started.recordedBy` | `` "`claimGift`, for a plan pass" `` | `` '`claimGift`, for a plan pass' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-giftpass_ending"></a> `gift.pass_ending` | \{ `scope`: `"entity"`; `data`: \{ `plan`: `"string"`; `endsAt`: `"number"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "A workspace's plan pass ends in a week: its billing managers are offered to keep the plan, in the app and by email. `targetId` is the gift." ``; `recordedBy`: `"The gift sweep, seven days before the pass ends"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `gift.pass_ending.scope` | `"entity"` | `'entity'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `gift.pass_ending.data` | \{ `plan`: `"string"`; `endsAt`: `"number"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `gift.pass_ending.data.plan` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `gift.pass_ending.data.endsAt` | `"number"` | `NUMBER` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `gift.pass_ending.channels` | readonly \[`"in-app"`\] | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `gift.pass_ending.description` | `` "A workspace's plan pass ends in a week: its billing managers are offered to keep the plan, in the app and by email. `targetId` is the gift." `` | 'A workspace\\'s plan pass ends in a week: its billing managers are offered to keep the plan, in the app and by email. \`targetId\` is the gift.' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `gift.pass_ending.recordedBy` | `"The gift sweep, seven days before the pass ends"` | `'The gift sweep, seven days before the pass ends'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-giftpass_ended"></a> `gift.pass_ended` | \{ `scope`: `"entity"`; `data`: \{ `plan`: `"string"`; `outcome`: `"string"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "A workspace's plan pass is over: `outcome` is `returned` when it went back to the free plan and `kept` when the plan was paid for. `targetId` is the gift." ``; `recordedBy`: `"The gift sweep, or the billing webhook when the plan is kept"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `gift.pass_ended.scope` | `"entity"` | `'entity'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `gift.pass_ended.data` | \{ `plan`: `"string"`; `outcome`: `"string"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `gift.pass_ended.data.plan` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `gift.pass_ended.data.outcome` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `gift.pass_ended.channels` | readonly \[`"in-app"`\] | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `gift.pass_ended.description` | `` "A workspace's plan pass is over: `outcome` is `returned` when it went back to the free plan and `kept` when the plan was paid for. `targetId` is the gift." `` | 'A workspace\\'s plan pass is over: \`outcome\` is \`returned\` when it went back to the free plan and \`kept\` when the plan was paid for. \`targetId\` is the gift.' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `gift.pass_ended.recordedBy` | `"The gift sweep, or the billing webhook when the plan is kept"` | `'The gift sweep, or the billing webhook when the plan is kept'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-giftrefunded"></a> `gift.refunded` | \{ `scope`: `"entity"`; `data`: \{ \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "A gift's purchase was refunded before it was claimed. `targetId` is the gift." ``; `recordedBy`: `` "The billing webhook's `order.refunded` for a gift" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `gift.refunded.scope` | `"entity"` | `'entity'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `gift.refunded.data` | \{ \} | `{}` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `gift.refunded.channels` | readonly \[`"in-app"`\] | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `gift.refunded.description` | `` "A gift's purchase was refunded before it was claimed. `targetId` is the gift." `` | 'A gift\\'s purchase was refunded before it was claimed. \`targetId\` is the gift.' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `gift.refunded.recordedBy` | `` "The billing webhook's `order.refunded` for a gift" `` | 'The billing webhook\\'s \`order.refunded\` for a gift' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-referralclaimed"></a> `referral.claimed` | \{ `scope`: `"entity"`; `data`: \{ \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "Someone signed up through a referral link, on the referrer's billing entity, by the app: never who signed up. `targetId` is the referral." ``; `recordedBy`: `` "`referrals:claimReferral` (`setupReferrals`)" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `referral.claimed.scope` | `"entity"` | `'entity'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `referral.claimed.data` | \{ \} | `{}` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `referral.claimed.channels` | readonly \[`"in-app"`\] | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `referral.claimed.description` | `` "Someone signed up through a referral link, on the referrer's billing entity, by the app: never who signed up. `targetId` is the referral." `` | 'Someone signed up through a referral link, on the referrer\\'s billing entity, by the app: never who signed up. \`targetId\` is the referral.' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `referral.claimed.recordedBy` | `` "`referrals:claimReferral` (`setupReferrals`)" `` | `` '`referrals:claimReferral` (`setupReferrals`)' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-referralrewarded"></a> `referral.rewarded` | \{ `scope`: `"entity"`; `data`: \{ \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "A referral's reward was granted, once its hold passed. `targetId` is the referral." ``; `recordedBy`: `` "The referral sweep (`referrals:runReferralSweep`, `setupReferrals`), when a hold ends" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `referral.rewarded.scope` | `"entity"` | `'entity'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `referral.rewarded.data` | \{ \} | `{}` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `referral.rewarded.channels` | readonly \[`"in-app"`\] | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `referral.rewarded.description` | `` "A referral's reward was granted, once its hold passed. `targetId` is the referral." `` | 'A referral\\'s reward was granted, once its hold passed. \`targetId\` is the referral.' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `referral.rewarded.recordedBy` | `` "The referral sweep (`referrals:runReferralSweep`, `setupReferrals`), when a hold ends" `` | `` 'The referral sweep (`referrals:runReferralSweep`, `setupReferrals`), when a hold ends' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-emailbounced"></a> `email.bounced` | \{ `scope`: `"account"`; `data`: \{ \}; `channels`: readonly \[`"in-app"`\]; `description`: `"An email to the account's address bounced: the address may be wrong or closed. Neither the address nor the email is kept here."`; `recordedBy`: `` "The email webhook (`/email/events`), for an account whose address an `email.bounced` event names" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `email.bounced.scope` | `"account"` | `'account'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `email.bounced.data` | \{ \} | `{}` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `email.bounced.channels` | readonly \[`"in-app"`\] | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `email.bounced.description` | `"An email to the account's address bounced: the address may be wrong or closed. Neither the address nor the email is kept here."` | 'An email to the account\\'s address bounced: the address may be wrong or closed. Neither the address nor the email is kept here.' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `email.bounced.recordedBy` | `` "The email webhook (`/email/events`), for an account whose address an `email.bounced` event names" `` | `` 'The email webhook (`/email/events`), for an account whose address an `email.bounced` event names' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-emailsuppression_lifted"></a> `email.suppression_lifted` | \{ `scope`: `"account"`; `data`: \{ `origin`: `"string"`; \}; `channels`: readonly \[\]; `description`: `` "An administrator (the actor) lifted the email provider's suppression of an address, so mail reaches it again: `origin` is why it was suppressed (`bounce`, `complaint`, `manual`, `dropped`). The account that holds the address is the subject, when one does; the address is never kept here." ``; `recordedBy`: `` "`email:liftSuppression` (`setupEmail`), from the admin console's Suppressions tab" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `email.suppression_lifted.scope` | `"account"` | `'account'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `email.suppression_lifted.data` | \{ `origin`: `"string"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `email.suppression_lifted.data.origin` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `email.suppression_lifted.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `email.suppression_lifted.description` | `` "An administrator (the actor) lifted the email provider's suppression of an address, so mail reaches it again: `origin` is why it was suppressed (`bounce`, `complaint`, `manual`, `dropped`). The account that holds the address is the subject, when one does; the address is never kept here." `` | 'An administrator (the actor) lifted the email provider\\'s suppression of an address, so mail reaches it again: \`origin\` is why it was suppressed (\`bounce\`, \`complaint\`, \`manual\`, \`dropped\`). The account that holds the address is the subject, when one does; the address is never kept here.' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `email.suppression_lifted.recordedBy` | `` "`email:liftSuppression` (`setupEmail`), from the admin console's Suppressions tab" `` | '\`email:liftSuppression\` (\`setupEmail\`), from the admin console\\'s Suppressions tab' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-webhookreplayed"></a> `webhook.replayed` | \{ `scope`: `"account"`; `data`: \{ `service`: `"string"`; `delivery`: `"string"`; `type`: `"string?"`; \}; `channels`: readonly \[\]; `description`: `` "An administrator (the actor) asked a provider to send a webhook delivery again: `service` is `billing` or `email`, `delivery` the provider's delivery id and `type` its event type. The replay arrives at the route like any delivery." ``; `recordedBy`: `` "`webhooks:replayWebhookDelivery` (`setupWebhooks`), from the admin console's Webhooks tab or DevTools" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `webhook.replayed.scope` | `"account"` | `'account'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `webhook.replayed.data` | \{ `service`: `"string"`; `delivery`: `"string"`; `type`: `"string?"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `webhook.replayed.data.service` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `webhook.replayed.data.delivery` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `webhook.replayed.data.type` | `"string?"` | `OPTIONAL_STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `webhook.replayed.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `webhook.replayed.description` | `` "An administrator (the actor) asked a provider to send a webhook delivery again: `service` is `billing` or `email`, `delivery` the provider's delivery id and `type` its event type. The replay arrives at the route like any delivery." `` | 'An administrator (the actor) asked a provider to send a webhook delivery again: \`service\` is \`billing\` or \`email\`, \`delivery\` the provider\\'s delivery id and \`type\` its event type. The replay arrives at the route like any delivery.' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `webhook.replayed.recordedBy` | `` "`webhooks:replayWebhookDelivery` (`setupWebhooks`), from the admin console's Webhooks tab or DevTools" `` | '\`webhooks:replayWebhookDelivery\` (\`setupWebhooks\`), from the admin console\\'s Webhooks tab or DevTools' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-consentgranted"></a> `consent.granted` | \{ `scope`: `"account"`; `data`: \{ `kind`: `"string"`; `version`: `"string"`; `source`: `"string"`; \}; `channels`: readonly \[\]; `description`: `` "The account agreed to a document or an opt-in, chose optional storage, or passed the age check: the `kind`, the `version` it agreed to (for `storage`, the purposes it allowed; for `age`, the minimum it passed) and where it came from (`sign-up`, `prompt` or `settings`). Never the age typed." ``; `recordedBy`: `` "Account creation (`setupAccount`'s required consents), `account:grantConsent` and `account:chooseStorage`" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `consent.granted.scope` | `"account"` | `'account'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `consent.granted.data` | \{ `kind`: `"string"`; `version`: `"string"`; `source`: `"string"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `consent.granted.data.kind` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `consent.granted.data.version` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `consent.granted.data.source` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `consent.granted.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `consent.granted.description` | `` "The account agreed to a document or an opt-in, chose optional storage, or passed the age check: the `kind`, the `version` it agreed to (for `storage`, the purposes it allowed; for `age`, the minimum it passed) and where it came from (`sign-up`, `prompt` or `settings`). Never the age typed." `` | `` 'The account agreed to a document or an opt-in, chose optional storage, or passed the age check: the `kind`, the `version` it agreed to (for `storage`, the purposes it allowed; for `age`, the minimum it passed) and where it came from (`sign-up`, `prompt` or `settings`). Never the age typed.' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `consent.granted.recordedBy` | `` "Account creation (`setupAccount`'s required consents), `account:grantConsent` and `account:chooseStorage`" `` | 'Account creation (\`setupAccount\`\\'s required consents), \`account:grantConsent\` and \`account:chooseStorage\`' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-consentwithdrawn"></a> `consent.withdrawn` | \{ `scope`: `"account"`; `data`: \{ `kind`: `"string"`; `version`: `"string"`; `source`: `"string"`; \}; `channels`: readonly \[\]; `description`: `` "The account withdrew a consent, or chose to allow no optional storage: the `kind` and the `version` it had agreed to. A required consent can't be withdrawn." ``; `recordedBy`: `` "`account:withdrawConsent` and `account:chooseStorage`" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `consent.withdrawn.scope` | `"account"` | `'account'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `consent.withdrawn.data` | \{ `kind`: `"string"`; `version`: `"string"`; `source`: `"string"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `consent.withdrawn.data.kind` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `consent.withdrawn.data.version` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `consent.withdrawn.data.source` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `consent.withdrawn.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `consent.withdrawn.description` | `` "The account withdrew a consent, or chose to allow no optional storage: the `kind` and the `version` it had agreed to. A required consent can't be withdrawn." `` | 'The account withdrew a consent, or chose to allow no optional storage: the \`kind\` and the \`version\` it had agreed to. A required consent can\\'t be withdrawn.' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `consent.withdrawn.recordedBy` | `` "`account:withdrawConsent` and `account:chooseStorage`" `` | `` '`account:withdrawConsent` and `account:chooseStorage`' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-accountcreated"></a> `account.created` | \{ `scope`: `"account"`; `data`: \{ `invite`: `"string?"`; \}; `channels`: readonly \[\]; `description`: `` "An account was created: the growth funnel's sign-up. `invite` is the label of the invite code or access link that admitted it, or the kind of ticket that let it in (`invite-code`, `access-link`, `waitlist` and the rest `access.ticket_used` names) when it had no label; absent for an account no ticket admitted. Never the address." ``; `recordedBy`: `"The account's creation, by its database hook"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `account.created.scope` | `"account"` | `'account'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `account.created.data` | \{ `invite`: `"string?"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `account.created.data.invite` | `"string?"` | `OPTIONAL_STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `account.created.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `account.created.description` | `` "An account was created: the growth funnel's sign-up. `invite` is the label of the invite code or access link that admitted it, or the kind of ticket that let it in (`invite-code`, `access-link`, `waitlist` and the rest `access.ticket_used` names) when it had no label; absent for an account no ticket admitted. Never the address." `` | 'An account was created: the growth funnel\\'s sign-up. \`invite\` is the label of the invite code or access link that admitted it, or the kind of ticket that let it in (\`invite-code\`, \`access-link\`, \`waitlist\` and the rest \`access.ticket\_used\` names) when it had no label; absent for an account no ticket admitted. Never the address.' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `account.created.recordedBy` | `"The account's creation, by its database hook"` | 'The account\\'s creation, by its database hook' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-accountactivated"></a> `account.activated` | \{ `scope`: `"account"`; `data`: \{ `kind`: `"string"`; \}; `channels`: readonly \[\]; `description`: `` "The account reached activation, once: `kind` is the event that counted, the one `setupAudit({ activation })` names, or the account's first event of the app's own (`app.*`) when none is named. An event recorded while an administrator acted as the account never counts. The `reviewAsk` lifecycle email starts from it." ``; `recordedBy`: `"The event path itself, as it records the activation event"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `account.activated.scope` | `"account"` | `'account'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `account.activated.data` | \{ `kind`: `"string"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `account.activated.data.kind` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `account.activated.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `account.activated.description` | `` "The account reached activation, once: `kind` is the event that counted, the one `setupAudit({ activation })` names, or the account's first event of the app's own (`app.*`) when none is named. An event recorded while an administrator acted as the account never counts. The `reviewAsk` lifecycle email starts from it." `` | 'The account reached activation, once: \`kind\` is the event that counted, the one \`setupAudit(\{ activation \})\` names, or the account\\'s first event of the app\\'s own (\`app.\*\`) when none is named. An event recorded while an administrator acted as the account never counts. The \`reviewAsk\` lifecycle email starts from it.' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `account.activated.recordedBy` | `"The event path itself, as it records the activation event"` | `'The event path itself, as it records the activation event'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-accountdata_exported"></a> `account.data_exported` | \{ `scope`: `"account"`; `data`: \{ \}; `channels`: readonly \[\]; `description`: `"The account exported its data: a file behind a link that expires within the hour."`; `recordedBy`: `` "`account:exportAccountData`" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `account.data_exported.scope` | `"account"` | `'account'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `account.data_exported.data` | \{ \} | `{}` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `account.data_exported.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `account.data_exported.description` | `"The account exported its data: a file behind a link that expires within the hour."` | `'The account exported its data: a file behind a link that expires within the hour.'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `account.data_exported.recordedBy` | `` "`account:exportAccountData`" `` | `` '`account:exportAccountData`' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-accountdeletion_scheduled"></a> `account.deletion_scheduled` | \{ `scope`: `"account"`; `data`: \{ \}; `channels`: readonly \[\]; `description`: `"The account asked to be deleted: the deletion waits out its grace period, and the account can cancel it until then."`; `recordedBy`: `` "`/delete-user`, once `setupAccount` is the app's account instance" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `account.deletion_scheduled.scope` | `"account"` | `'account'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `account.deletion_scheduled.data` | \{ \} | `{}` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `account.deletion_scheduled.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `account.deletion_scheduled.description` | `"The account asked to be deleted: the deletion waits out its grace period, and the account can cancel it until then."` | `'The account asked to be deleted: the deletion waits out its grace period, and the account can cancel it until then.'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `account.deletion_scheduled.recordedBy` | `` "`/delete-user`, once `setupAccount` is the app's account instance" `` | '\`/delete-user\`, once \`setupAccount\` is the app\\'s account instance' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-accountdeletion_canceled"></a> `account.deletion_canceled` | \{ `scope`: `"account"`; `data`: \{ \}; `channels`: readonly \[\]; `description`: `"The account kept itself: it cancelled a scheduled deletion from the app, or with the link in the email."`; `recordedBy`: `` "`account:cancelAccountDeletion`" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `account.deletion_canceled.scope` | `"account"` | `'account'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `account.deletion_canceled.data` | \{ \} | `{}` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `account.deletion_canceled.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `account.deletion_canceled.description` | `"The account kept itself: it cancelled a scheduled deletion from the app, or with the link in the email."` | `'The account kept itself: it cancelled a scheduled deletion from the app, or with the link in the email.'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `account.deletion_canceled.recordedBy` | `` "`account:cancelAccountDeletion`" `` | `` '`account:cancelAccountDeletion`' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| <a id="property-accounterasure_failed"></a> `account.erasure_failed` | \{ `scope`: `"account"`; `data`: \{ `source`: `"string"`; `attempts`: `"number"`; \}; `channels`: readonly \[\]; `description`: `` "A participant of a deleted account's erasure gave up after `attempts` tries: `source` names it. The account is gone, so the row names none; administrators read it." ``; `recordedBy`: `` "An erasure (`account.forget`), once a participant used up its retries" ``; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `account.erasure_failed.scope` | `"account"` | `'account'` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `account.erasure_failed.data` | \{ `source`: `"string"`; `attempts`: `"number"`; \} | - | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `account.erasure_failed.data.source` | `"string"` | `STRING` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `account.erasure_failed.data.attempts` | `"number"` | `NUMBER` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `account.erasure_failed.channels` | readonly \[\] | `[]` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `account.erasure_failed.description` | `` "A participant of a deleted account's erasure gave up after `attempts` tries: `source` names it. The account is gone, so the row names none; administrators read it." `` | 'A participant of a deleted account\\'s erasure gave up after \`attempts\` tries: \`source\` names it. The account is gone, so the row names none; administrators read it.' | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
-| `account.erasure_failed.recordedBy` | `` "An erasure (`account.forget`), once a participant used up its retries" `` | `` 'An erasure (`account.forget`), once a participant used up its retries' `` | [src/convex/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/events.ts) |
+| Name | Type | Default value |
+| ------ | ------ | ------ |
+| <a id="property-authsigned_in"></a> `auth.signed_in` | \{ `scope`: `"account"`; `data`: \{ `method`: `"string?"`; \}; `channels`: readonly \[\]; `description`: `` "A session was opened for the account: `method` is how it signed in (`email-otp`, `passkey`), read as the account's last sign-in method records it." ``; `recordedBy`: `"Every new session, by its database hook, except an administrator's impersonation and a re-authentication"`; \} | - |
+| `auth.signed_in.scope` | `"account"` | `'account'` |
+| `auth.signed_in.data` | \{ `method`: `"string?"`; \} | - |
+| `auth.signed_in.data.method` | `"string?"` | `OPTIONAL_STRING` |
+| `auth.signed_in.channels` | readonly \[\] | `[]` |
+| `auth.signed_in.description` | `` "A session was opened for the account: `method` is how it signed in (`email-otp`, `passkey`), read as the account's last sign-in method records it." `` | 'A session was opened for the account: \`method\` is how it signed in (\`email-otp\`, \`passkey\`), read as the account\\'s last sign-in method records it.' |
+| `auth.signed_in.recordedBy` | `"Every new session, by its database hook, except an administrator's impersonation and a re-authentication"` | 'Every new session, by its database hook, except an administrator\\'s impersonation and a re-authentication' |
+| <a id="property-authsigned_out"></a> `auth.signed_out` | \{ `scope`: `"account"`; `data`: \{ \}; `channels`: readonly \[\]; `description`: `"The account signed out of this browser."`; `recordedBy`: `` "`/sign-out`" ``; \} | - |
+| `auth.signed_out.scope` | `"account"` | `'account'` |
+| `auth.signed_out.data` | \{ \} | `{}` |
+| `auth.signed_out.channels` | readonly \[\] | `[]` |
+| `auth.signed_out.description` | `"The account signed out of this browser."` | `'The account signed out of this browser.'` |
+| `auth.signed_out.recordedBy` | `` "`/sign-out`" `` | `` '`/sign-out`' `` |
+| <a id="property-authreauthenticated"></a> `auth.reauthenticated` | \{ `scope`: `"account"`; `data`: \{ `method`: `"string?"`; \}; `channels`: readonly \[\]; `description`: `"The person confirmed it was them, with a passkey or a code, before a sensitive action; the new session replaced the old one."`; `recordedBy`: `` "A sign-in marked as a re-authentication (`useReauthentication`)" ``; \} | - |
+| `auth.reauthenticated.scope` | `"account"` | `'account'` |
+| `auth.reauthenticated.data` | \{ `method`: `"string?"`; \} | - |
+| `auth.reauthenticated.data.method` | `"string?"` | `OPTIONAL_STRING` |
+| `auth.reauthenticated.channels` | readonly \[\] | `[]` |
+| `auth.reauthenticated.description` | `"The person confirmed it was them, with a passkey or a code, before a sensitive action; the new session replaced the old one."` | `'The person confirmed it was them, with a passkey or a code, before a sensitive action; the new session replaced the old one.'` |
+| `auth.reauthenticated.recordedBy` | `` "A sign-in marked as a re-authentication (`useReauthentication`)" `` | `` 'A sign-in marked as a re-authentication (`useReauthentication`)' `` |
+| <a id="property-authpasskey_added"></a> `auth.passkey_added` | \{ `scope`: `"account"`; `data`: \{ \}; `channels`: readonly \[`"in-app"`, `"email"`\]; `description`: `` "A passkey was saved to the account. `targetId` is the passkey." ``; `recordedBy`: `` "`/passkey/verify-registration`" ``; \} | - |
+| `auth.passkey_added.scope` | `"account"` | `'account'` |
+| `auth.passkey_added.data` | \{ \} | `{}` |
+| `auth.passkey_added.channels` | readonly \[`"in-app"`, `"email"`\] | - |
+| `auth.passkey_added.description` | `` "A passkey was saved to the account. `targetId` is the passkey." `` | `` 'A passkey was saved to the account. `targetId` is the passkey.' `` |
+| `auth.passkey_added.recordedBy` | `` "`/passkey/verify-registration`" `` | `` '`/passkey/verify-registration`' `` |
+| <a id="property-authpasskey_removed"></a> `auth.passkey_removed` | \{ `scope`: `"account"`; `data`: \{ \}; `channels`: readonly \[`"in-app"`, `"email"`\]; `description`: `` "A passkey was removed from the account. `targetId` is the passkey." ``; `recordedBy`: `` "`/passkey/delete-passkey`" ``; \} | - |
+| `auth.passkey_removed.scope` | `"account"` | `'account'` |
+| `auth.passkey_removed.data` | \{ \} | `{}` |
+| `auth.passkey_removed.channels` | readonly \[`"in-app"`, `"email"`\] | - |
+| `auth.passkey_removed.description` | `` "A passkey was removed from the account. `targetId` is the passkey." `` | `` 'A passkey was removed from the account. `targetId` is the passkey.' `` |
+| `auth.passkey_removed.recordedBy` | `` "`/passkey/delete-passkey`" `` | `` '`/passkey/delete-passkey`' `` |
+| <a id="property-authpasskey_only_changed"></a> `auth.passkey_only_changed` | \{ `scope`: `"account"`; `data`: \{ `enabled`: `"boolean"`; \}; `channels`: readonly \[`"in-app"`, `"email"`\]; `description`: `` "Sign-in codes were turned off for the account (`enabled: true`: it signs in with a passkey only) or back on, by the person, or by an administrator for someone who lost every passkey." ``; `recordedBy`: `` "`/passkey-only/set` and `/admin/disable-passkey-only`" ``; \} | - |
+| `auth.passkey_only_changed.scope` | `"account"` | `'account'` |
+| `auth.passkey_only_changed.data` | \{ `enabled`: `"boolean"`; \} | - |
+| `auth.passkey_only_changed.data.enabled` | `"boolean"` | `'boolean'` |
+| `auth.passkey_only_changed.channels` | readonly \[`"in-app"`, `"email"`\] | - |
+| `auth.passkey_only_changed.description` | `` "Sign-in codes were turned off for the account (`enabled: true`: it signs in with a passkey only) or back on, by the person, or by an administrator for someone who lost every passkey." `` | `` 'Sign-in codes were turned off for the account (`enabled: true`: it signs in with a passkey only) or back on, by the person, or by an administrator for someone who lost every passkey.' `` |
+| `auth.passkey_only_changed.recordedBy` | `` "`/passkey-only/set` and `/admin/disable-passkey-only`" `` | `` '`/passkey-only/set` and `/admin/disable-passkey-only`' `` |
+| <a id="property-authemail_changed"></a> `auth.email_changed` | \{ `scope`: `"account"`; `data`: \{ \}; `channels`: readonly \[`"in-app"`, `"email"`\]; `description`: `` "The account moved to a new address. Neither address is kept: the old one hears of it from the `emailChanged` notice." ``; `recordedBy`: `` "`/email-otp/change-email`" ``; \} | - |
+| `auth.email_changed.scope` | `"account"` | `'account'` |
+| `auth.email_changed.data` | \{ \} | `{}` |
+| `auth.email_changed.channels` | readonly \[`"in-app"`, `"email"`\] | - |
+| `auth.email_changed.description` | `` "The account moved to a new address. Neither address is kept: the old one hears of it from the `emailChanged` notice." `` | `` 'The account moved to a new address. Neither address is kept: the old one hears of it from the `emailChanged` notice.' `` |
+| `auth.email_changed.recordedBy` | `` "`/email-otp/change-email`" `` | `` '`/email-otp/change-email`' `` |
+| <a id="property-authnew_device"></a> `auth.new_device` | \{ `scope`: `"account"`; `data`: \{ `browser`: `"string?"`; `os`: `"string?"`; `recovery`: `"boolean?"`; \}; `channels`: readonly \[`"in-app"`, `"email"`\]; `description`: `` "The account signed in from a device it has not used before (`browser` and `os` name it when known), or with its recovery code (`recovery`), which always counts as new. The account's first device records nothing. The email goes out from the sign-in itself, with the device, place and time; a recovery's is the `passkeyRecovered` email. `targetId` is the session." ``; `recordedBy`: `"Every new session, by its database hook, except an administrator's impersonation"`; \} | - |
+| `auth.new_device.scope` | `"account"` | `'account'` |
+| `auth.new_device.data` | \{ `browser`: `"string?"`; `os`: `"string?"`; `recovery`: `"boolean?"`; \} | - |
+| `auth.new_device.data.browser` | `"string?"` | `OPTIONAL_STRING` |
+| `auth.new_device.data.os` | `"string?"` | `OPTIONAL_STRING` |
+| `auth.new_device.data.recovery` | `"boolean?"` | `'boolean?'` |
+| `auth.new_device.channels` | readonly \[`"in-app"`, `"email"`\] | - |
+| `auth.new_device.description` | `` "The account signed in from a device it has not used before (`browser` and `os` name it when known), or with its recovery code (`recovery`), which always counts as new. The account's first device records nothing. The email goes out from the sign-in itself, with the device, place and time; a recovery's is the `passkeyRecovered` email. `targetId` is the session." `` | 'The account signed in from a device it has not used before (\`browser\` and \`os\` name it when known), or with its recovery code (\`recovery\`), which always counts as new. The account\\'s first device records nothing. The email goes out from the sign-in itself, with the device, place and time; a recovery\\'s is the \`passkeyRecovered\` email. \`targetId\` is the session.' |
+| `auth.new_device.recordedBy` | `"Every new session, by its database hook, except an administrator's impersonation"` | 'Every new session, by its database hook, except an administrator\\'s impersonation' |
+| <a id="property-authsession_revoked"></a> `auth.session_revoked` | \{ `scope`: `"account"`; `data`: \{ \}; `channels`: readonly \[\]; `description`: `` "A session of the account was signed out from elsewhere: by its owner, or by an administrator. `targetId` is the session." ``; `recordedBy`: `` "`/revoke-session`, `/revoke-sessions`, `/revoke-other-sessions`, `/admin/revoke-user-session(s)` and `auth:revokeSession`" ``; \} | - |
+| `auth.session_revoked.scope` | `"account"` | `'account'` |
+| `auth.session_revoked.data` | \{ \} | `{}` |
+| `auth.session_revoked.channels` | readonly \[\] | `[]` |
+| `auth.session_revoked.description` | `` "A session of the account was signed out from elsewhere: by its owner, or by an administrator. `targetId` is the session." `` | `` 'A session of the account was signed out from elsewhere: by its owner, or by an administrator. `targetId` is the session.' `` |
+| `auth.session_revoked.recordedBy` | `` "`/revoke-session`, `/revoke-sessions`, `/revoke-other-sessions`, `/admin/revoke-user-session(s)` and `auth:revokeSession`" `` | `` '`/revoke-session`, `/revoke-sessions`, `/revoke-other-sessions`, `/admin/revoke-user-session(s)` and `auth:revokeSession`' `` |
+| <a id="property-workspacecreated"></a> `workspace.created` | \{ `scope`: `"workspace"`; `data`: \{ \}; `channels`: readonly \[\]; `description`: `"A workspace was created; its creator is its owner."`; `recordedBy`: `` "`/organization/create`" ``; \} | - |
+| `workspace.created.scope` | `"workspace"` | `'workspace'` |
+| `workspace.created.data` | \{ \} | `{}` |
+| `workspace.created.channels` | readonly \[\] | `[]` |
+| `workspace.created.description` | `"A workspace was created; its creator is its owner."` | `'A workspace was created; its creator is its owner.'` |
+| `workspace.created.recordedBy` | `` "`/organization/create`" `` | `` '`/organization/create`' `` |
+| <a id="property-workspacemember_invited"></a> `workspace.member_invited` | \{ `scope`: `"workspace"`; `data`: \{ `role`: `"string"`; \}; `channels`: readonly \[\]; `description`: `` "Someone was invited to the workspace with `role`. `targetId` is the invitation; the address it went to is not kept." ``; `recordedBy`: `` "`/organization/invite-member`" ``; \} | - |
+| `workspace.member_invited.scope` | `"workspace"` | `'workspace'` |
+| `workspace.member_invited.data` | \{ `role`: `"string"`; \} | - |
+| `workspace.member_invited.data.role` | `"string"` | `STRING` |
+| `workspace.member_invited.channels` | readonly \[\] | `[]` |
+| `workspace.member_invited.description` | `` "Someone was invited to the workspace with `role`. `targetId` is the invitation; the address it went to is not kept." `` | `` 'Someone was invited to the workspace with `role`. `targetId` is the invitation; the address it went to is not kept.' `` |
+| `workspace.member_invited.recordedBy` | `` "`/organization/invite-member`" `` | `` '`/organization/invite-member`' `` |
+| <a id="property-workspaceinvitation_accepted"></a> `workspace.invitation_accepted` | \{ `scope`: `"workspace"`; `data`: \{ `role`: `"string"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "The account accepted an invitation and joined the workspace with `role`. `targetId` is the invitation." ``; `recordedBy`: `` "`/organization/accept-invitation`" ``; \} | - |
+| `workspace.invitation_accepted.scope` | `"workspace"` | `'workspace'` |
+| `workspace.invitation_accepted.data` | \{ `role`: `"string"`; \} | - |
+| `workspace.invitation_accepted.data.role` | `"string"` | `STRING` |
+| `workspace.invitation_accepted.channels` | readonly \[`"in-app"`\] | - |
+| `workspace.invitation_accepted.description` | `` "The account accepted an invitation and joined the workspace with `role`. `targetId` is the invitation." `` | `` 'The account accepted an invitation and joined the workspace with `role`. `targetId` is the invitation.' `` |
+| `workspace.invitation_accepted.recordedBy` | `` "`/organization/accept-invitation`" `` | `` '`/organization/accept-invitation`' `` |
+| <a id="property-workspacemember_removed"></a> `workspace.member_removed` | \{ `scope`: `"workspace"`; `data`: \{ \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "The account was taken out of the workspace. `targetId` is the membership." ``; `recordedBy`: `` "`/organization/remove-member`" ``; \} | - |
+| `workspace.member_removed.scope` | `"workspace"` | `'workspace'` |
+| `workspace.member_removed.data` | \{ \} | `{}` |
+| `workspace.member_removed.channels` | readonly \[`"in-app"`\] | - |
+| `workspace.member_removed.description` | `` "The account was taken out of the workspace. `targetId` is the membership." `` | `` 'The account was taken out of the workspace. `targetId` is the membership.' `` |
+| `workspace.member_removed.recordedBy` | `` "`/organization/remove-member`" `` | `` '`/organization/remove-member`' `` |
+| <a id="property-workspacemember_role_changed"></a> `workspace.member_role_changed` | \{ `scope`: `"workspace"`; `data`: \{ `role`: `"string"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "The account's role in the workspace became `role`. A change to the role it already held records nothing." ``; `recordedBy`: `` "`/organization/update-member-role`" ``; \} | - |
+| `workspace.member_role_changed.scope` | `"workspace"` | `'workspace'` |
+| `workspace.member_role_changed.data` | \{ `role`: `"string"`; \} | - |
+| `workspace.member_role_changed.data.role` | `"string"` | `STRING` |
+| `workspace.member_role_changed.channels` | readonly \[`"in-app"`\] | - |
+| `workspace.member_role_changed.description` | `` "The account's role in the workspace became `role`. A change to the role it already held records nothing." `` | 'The account\\'s role in the workspace became \`role\`. A change to the role it already held records nothing.' |
+| `workspace.member_role_changed.recordedBy` | `` "`/organization/update-member-role`" `` | `` '`/organization/update-member-role`' `` |
+| <a id="property-adminimpersonation_started"></a> `admin.impersonation_started` | \{ `scope`: `"account"`; `data`: \{ \}; `channels`: readonly \[\]; `description`: `` "An administrator (the actor) began acting as the account. `targetId` is the session they opened." ``; `recordedBy`: `` "The impersonation's session, by its database hook (`/admin/impersonate-user`)" ``; \} | - |
+| `admin.impersonation_started.scope` | `"account"` | `'account'` |
+| `admin.impersonation_started.data` | \{ \} | `{}` |
+| `admin.impersonation_started.channels` | readonly \[\] | `[]` |
+| `admin.impersonation_started.description` | `` "An administrator (the actor) began acting as the account. `targetId` is the session they opened." `` | `` 'An administrator (the actor) began acting as the account. `targetId` is the session they opened.' `` |
+| `admin.impersonation_started.recordedBy` | `` "The impersonation's session, by its database hook (`/admin/impersonate-user`)" `` | 'The impersonation\\'s session, by its database hook (\`/admin/impersonate-user\`)' |
+| <a id="property-adminimpersonation_stopped"></a> `admin.impersonation_stopped` | \{ `scope`: `"account"`; `data`: \{ \}; `channels`: readonly \[\]; `description`: `` "The administrator stopped acting as the account. `targetId` is the session that ended." ``; `recordedBy`: `` "`/admin/stop-impersonating`, and signing the impersonated session out" ``; \} | - |
+| `admin.impersonation_stopped.scope` | `"account"` | `'account'` |
+| `admin.impersonation_stopped.data` | \{ \} | `{}` |
+| `admin.impersonation_stopped.channels` | readonly \[\] | `[]` |
+| `admin.impersonation_stopped.description` | `` "The administrator stopped acting as the account. `targetId` is the session that ended." `` | `` 'The administrator stopped acting as the account. `targetId` is the session that ended.' `` |
+| `admin.impersonation_stopped.recordedBy` | `` "`/admin/stop-impersonating`, and signing the impersonated session out" `` | `` '`/admin/stop-impersonating`, and signing the impersonated session out' `` |
+| <a id="property-adminrole_changed"></a> `admin.role_changed` | \{ `scope`: `"account"`; `data`: \{ `role`: `"string"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "An administrator set the account's app-wide role to `role`. Setting the role it already held records nothing." ``; `recordedBy`: `` "`/admin/set-role`, and the `setUserRole` bootstrap (as the app)" ``; \} | - |
+| `admin.role_changed.scope` | `"account"` | `'account'` |
+| `admin.role_changed.data` | \{ `role`: `"string"`; \} | - |
+| `admin.role_changed.data.role` | `"string"` | `STRING` |
+| `admin.role_changed.channels` | readonly \[`"in-app"`\] | - |
+| `admin.role_changed.description` | `` "An administrator set the account's app-wide role to `role`. Setting the role it already held records nothing." `` | 'An administrator set the account\\'s app-wide role to \`role\`. Setting the role it already held records nothing.' |
+| `admin.role_changed.recordedBy` | `` "`/admin/set-role`, and the `setUserRole` bootstrap (as the app)" `` | `` '`/admin/set-role`, and the `setUserRole` bootstrap (as the app)' `` |
+| <a id="property-adminuser_banned"></a> `admin.user_banned` | \{ `scope`: `"account"`; `data`: \{ `expiresIn`: `"number?"`; \}; `channels`: readonly \[\]; `description`: `` "An administrator banned the account: it cannot sign in, and every session it had was signed out. `expiresIn` is how many seconds the ban lasts; without it, until lifted. The reason given is not kept." ``; `recordedBy`: `` "`/admin/ban-user`" ``; \} | - |
+| `admin.user_banned.scope` | `"account"` | `'account'` |
+| `admin.user_banned.data` | \{ `expiresIn`: `"number?"`; \} | - |
+| `admin.user_banned.data.expiresIn` | `"number?"` | `'number?'` |
+| `admin.user_banned.channels` | readonly \[\] | `[]` |
+| `admin.user_banned.description` | `` "An administrator banned the account: it cannot sign in, and every session it had was signed out. `expiresIn` is how many seconds the ban lasts; without it, until lifted. The reason given is not kept." `` | `` 'An administrator banned the account: it cannot sign in, and every session it had was signed out. `expiresIn` is how many seconds the ban lasts; without it, until lifted. The reason given is not kept.' `` |
+| `admin.user_banned.recordedBy` | `` "`/admin/ban-user`" `` | `` '`/admin/ban-user`' `` |
+| <a id="property-adminuser_unbanned"></a> `admin.user_unbanned` | \{ `scope`: `"account"`; `data`: \{ \}; `channels`: readonly \[\]; `description`: `"An administrator lifted the account's ban: it can sign in again."`; `recordedBy`: `` "`/admin/unban-user`" ``; \} | - |
+| `admin.user_unbanned.scope` | `"account"` | `'account'` |
+| `admin.user_unbanned.data` | \{ \} | `{}` |
+| `admin.user_unbanned.channels` | readonly \[\] | `[]` |
+| `admin.user_unbanned.description` | `"An administrator lifted the account's ban: it can sign in again."` | 'An administrator lifted the account\\'s ban: it can sign in again.' |
+| `admin.user_unbanned.recordedBy` | `` "`/admin/unban-user`" `` | `` '`/admin/unban-user`' `` |
+| <a id="property-flagchanged"></a> `flag.changed` | \{ `scope`: `"account"`; `data`: \{ `flag`: `"string"`; `enabled`: `"boolean?"`; `rollout`: `"number?"`; `targets`: `"number?"`; `reset`: `"boolean?"`; `winner`: `"string?"`; \}; `channels`: readonly \[\]; `description`: `` "An administrator (the actor) changed a feature flag or a kill switch: `flag` is its key, `enabled` its value for everyone when the change sets one, `rollout` the percentage it rolls out to, `targets` how many accounts, workspaces and plans it names (never which), `winner` the variant an experiment's flag now shows everyone, and `reset` that its override was removed, so it holds its default from code." ``; `recordedBy`: `` "`flags:setFlag` (`setupFlags`), from the admin console's Flags tab and the Experiments view" ``; \} | - |
+| `flag.changed.scope` | `"account"` | `'account'` |
+| `flag.changed.data` | \{ `flag`: `"string"`; `enabled`: `"boolean?"`; `rollout`: `"number?"`; `targets`: `"number?"`; `reset`: `"boolean?"`; `winner`: `"string?"`; \} | - |
+| `flag.changed.data.flag` | `"string"` | `STRING` |
+| `flag.changed.data.enabled` | `"boolean?"` | `'boolean?'` |
+| `flag.changed.data.rollout` | `"number?"` | `'number?'` |
+| `flag.changed.data.targets` | `"number?"` | `'number?'` |
+| `flag.changed.data.reset` | `"boolean?"` | `'boolean?'` |
+| `flag.changed.data.winner` | `"string?"` | `OPTIONAL_STRING` |
+| `flag.changed.channels` | readonly \[\] | `[]` |
+| `flag.changed.description` | `` "An administrator (the actor) changed a feature flag or a kill switch: `flag` is its key, `enabled` its value for everyone when the change sets one, `rollout` the percentage it rolls out to, `targets` how many accounts, workspaces and plans it names (never which), `winner` the variant an experiment's flag now shows everyone, and `reset` that its override was removed, so it holds its default from code." `` | 'An administrator (the actor) changed a feature flag or a kill switch: \`flag\` is its key, \`enabled\` its value for everyone when the change sets one, \`rollout\` the percentage it rolls out to, \`targets\` how many accounts, workspaces and plans it names (never which), \`winner\` the variant an experiment\\'s flag now shows everyone, and \`reset\` that its override was removed, so it holds its default from code.' |
+| `flag.changed.recordedBy` | `` "`flags:setFlag` (`setupFlags`), from the admin console's Flags tab and the Experiments view" `` | '\`flags:setFlag\` (\`setupFlags\`), from the admin console\\'s Flags tab and the Experiments view' |
+| <a id="property-experimentexposed"></a> `experiment.exposed` | \{ `scope`: `"entity"`; `data`: \{ `experiment`: `"string"`; `variant`: `"string"`; \}; `channels`: readonly \[\]; `description`: `` "An account saw a variant of an experiment for the first time: `experiment` is the flag's key, `variant` the version it was given. For an experiment `by: 'workspace'`, `entityId` is the workspace the variant belongs to. Once per account (or workspace) and experiment; only exposed people count in its results. The person's own activity view leaves it out, so nobody is told which version they were given; the workspace's and the administrators' views show it." ``; `recordedBy`: `` "The first `useExperiment` (`flags:exposeExperiment`) or `flags.variant` read of a running experiment" ``; `hiddenFromOwnActivity`: `true`; \} | - |
+| `experiment.exposed.scope` | `"entity"` | `'entity'` |
+| `experiment.exposed.data` | \{ `experiment`: `"string"`; `variant`: `"string"`; \} | - |
+| `experiment.exposed.data.experiment` | `"string"` | `STRING` |
+| `experiment.exposed.data.variant` | `"string"` | `STRING` |
+| `experiment.exposed.channels` | readonly \[\] | `[]` |
+| `experiment.exposed.description` | `` "An account saw a variant of an experiment for the first time: `experiment` is the flag's key, `variant` the version it was given. For an experiment `by: 'workspace'`, `entityId` is the workspace the variant belongs to. Once per account (or workspace) and experiment; only exposed people count in its results. The person's own activity view leaves it out, so nobody is told which version they were given; the workspace's and the administrators' views show it." `` | 'An account saw a variant of an experiment for the first time: \`experiment\` is the flag\\'s key, \`variant\` the version it was given. For an experiment \`by: \\'workspace\\'\`, \`entityId\` is the workspace the variant belongs to. Once per account (or workspace) and experiment; only exposed people count in its results. The person\\'s own activity view leaves it out, so nobody is told which version they were given; the workspace\\'s and the administrators\\' views show it.' |
+| `experiment.exposed.recordedBy` | `` "The first `useExperiment` (`flags:exposeExperiment`) or `flags.variant` read of a running experiment" `` | `` 'The first `useExperiment` (`flags:exposeExperiment`) or `flags.variant` read of a running experiment' `` |
+| `experiment.exposed.hiddenFromOwnActivity` | `true` | `true` |
+| <a id="property-announcementpublished"></a> `announcement.published` | \{ `scope`: `"account"`; `data`: \{ `announcement`: `"string"`; `broadcast`: `"boolean"`; \}; `channels`: readonly \[\]; `description`: `` "An administrator (the actor) published an announcement: `announcement` is its id, and `broadcast` whether an email waits to go with it. Never its words." ``; `recordedBy`: `` "`email:publishAnnouncement` (`setupEmail`), from the admin console's Announcements tab" ``; \} | - |
+| `announcement.published.scope` | `"account"` | `'account'` |
+| `announcement.published.data` | \{ `announcement`: `"string"`; `broadcast`: `"boolean"`; \} | - |
+| `announcement.published.data.announcement` | `"string"` | `STRING` |
+| `announcement.published.data.broadcast` | `"boolean"` | `'boolean'` |
+| `announcement.published.channels` | readonly \[\] | `[]` |
+| `announcement.published.description` | `` "An administrator (the actor) published an announcement: `announcement` is its id, and `broadcast` whether an email waits to go with it. Never its words." `` | `` 'An administrator (the actor) published an announcement: `announcement` is its id, and `broadcast` whether an email waits to go with it. Never its words.' `` |
+| `announcement.published.recordedBy` | `` "`email:publishAnnouncement` (`setupEmail`), from the admin console's Announcements tab" `` | '\`email:publishAnnouncement\` (\`setupEmail\`), from the admin console\\'s Announcements tab' |
+| <a id="property-announcementended"></a> `announcement.ended` | \{ `scope`: `"account"`; `data`: \{ `announcement`: `"string"`; \}; `channels`: readonly \[\]; `description`: `"An administrator (the actor) took an announcement's notice down before it expired."`; `recordedBy`: `` "`email:endAnnouncement` (`setupEmail`), from the admin console's Announcements tab" ``; \} | - |
+| `announcement.ended.scope` | `"account"` | `'account'` |
+| `announcement.ended.data` | \{ `announcement`: `"string"`; \} | - |
+| `announcement.ended.data.announcement` | `"string"` | `STRING` |
+| `announcement.ended.channels` | readonly \[\] | `[]` |
+| `announcement.ended.description` | `"An administrator (the actor) took an announcement's notice down before it expired."` | 'An administrator (the actor) took an announcement\\'s notice down before it expired.' |
+| `announcement.ended.recordedBy` | `` "`email:endAnnouncement` (`setupEmail`), from the admin console's Announcements tab" `` | '\`email:endAnnouncement\` (\`setupEmail\`), from the admin console\\'s Announcements tab' |
+| <a id="property-announcementsent"></a> `announcement.sent` | \{ `scope`: `"account"`; `data`: \{ `announcement`: `"string"`; `audience`: `"string"`; `topic`: `"string?"`; `scheduled`: `"boolean"`; \}; `channels`: readonly \[\]; `description`: `` "An administrator (the actor) sent an announcement's broadcast: `audience` is `accounts` (under `topic`) or `waitlist`, and `scheduled` that it goes out later." ``; `recordedBy`: `` "`email:sendAnnouncement` (`setupEmail`), from the admin console's Announcements tab" ``; \} | - |
+| `announcement.sent.scope` | `"account"` | `'account'` |
+| `announcement.sent.data` | \{ `announcement`: `"string"`; `audience`: `"string"`; `topic`: `"string?"`; `scheduled`: `"boolean"`; \} | - |
+| `announcement.sent.data.announcement` | `"string"` | `STRING` |
+| `announcement.sent.data.audience` | `"string"` | `STRING` |
+| `announcement.sent.data.topic` | `"string?"` | `'string?'` |
+| `announcement.sent.data.scheduled` | `"boolean"` | `'boolean'` |
+| `announcement.sent.channels` | readonly \[\] | `[]` |
+| `announcement.sent.description` | `` "An administrator (the actor) sent an announcement's broadcast: `audience` is `accounts` (under `topic`) or `waitlist`, and `scheduled` that it goes out later." `` | 'An administrator (the actor) sent an announcement\\'s broadcast: \`audience\` is \`accounts\` (under \`topic\`) or \`waitlist\`, and \`scheduled\` that it goes out later.' |
+| `announcement.sent.recordedBy` | `` "`email:sendAnnouncement` (`setupEmail`), from the admin console's Announcements tab" `` | '\`email:sendAnnouncement\` (\`setupEmail\`), from the admin console\\'s Announcements tab' |
+| <a id="property-announcementcancelled"></a> `announcement.cancelled` | \{ `scope`: `"account"`; `data`: \{ `announcement`: `"string"`; \}; `channels`: readonly \[\]; `description`: `"An administrator (the actor) cancelled an announcement's broadcast before it went out."`; `recordedBy`: `` "`email:cancelAnnouncement` (`setupEmail`), from the admin console's Announcements tab" ``; \} | - |
+| `announcement.cancelled.scope` | `"account"` | `'account'` |
+| `announcement.cancelled.data` | \{ `announcement`: `"string"`; \} | - |
+| `announcement.cancelled.data.announcement` | `"string"` | `STRING` |
+| `announcement.cancelled.channels` | readonly \[\] | `[]` |
+| `announcement.cancelled.description` | `"An administrator (the actor) cancelled an announcement's broadcast before it went out."` | 'An administrator (the actor) cancelled an announcement\\'s broadcast before it went out.' |
+| `announcement.cancelled.recordedBy` | `` "`email:cancelAnnouncement` (`setupEmail`), from the admin console's Announcements tab" `` | '\`email:cancelAnnouncement\` (\`setupEmail\`), from the admin console\\'s Announcements tab' |
+| <a id="property-accessphase_changed"></a> `access.phase_changed` | \{ `scope`: `"account"`; `data`: \{ `phase`: `"string"`; `from`: `"string"`; \}; `channels`: readonly \[\]; `description`: `` "An administrator (the actor) moved the app to another launch phase: `phase` is the new one, `from` the one before (`early-access`, `invite-only`, `public`)." ``; `recordedBy`: `` "`access:setAccessPhase` (`setupAccess`), from the admin console's Access tab" ``; \} | - |
+| `access.phase_changed.scope` | `"account"` | `'account'` |
+| `access.phase_changed.data` | \{ `phase`: `"string"`; `from`: `"string"`; \} | - |
+| `access.phase_changed.data.phase` | `"string"` | `STRING` |
+| `access.phase_changed.data.from` | `"string"` | `STRING` |
+| `access.phase_changed.channels` | readonly \[\] | `[]` |
+| `access.phase_changed.description` | `` "An administrator (the actor) moved the app to another launch phase: `phase` is the new one, `from` the one before (`early-access`, `invite-only`, `public`)." `` | `` 'An administrator (the actor) moved the app to another launch phase: `phase` is the new one, `from` the one before (`early-access`, `invite-only`, `public`).' `` |
+| `access.phase_changed.recordedBy` | `` "`access:setAccessPhase` (`setupAccess`), from the admin console's Access tab" `` | '\`access:setAccessPhase\` (\`setupAccess\`), from the admin console\\'s Access tab' |
+| <a id="property-accessticket_used"></a> `access.ticket_used` | \{ `scope`: `"account"`; `data`: \{ `ticket`: `"string"`; `label`: `"string?"`; \}; `channels`: readonly \[\]; `description`: `` "A new account signed up with a ticket while the app was closed: `ticket` is its kind (`invite-code`, `access-link`, `member-ticket`, `invitation`, `waitlist`, `workspace-invitation`, `gift`, `domain`, `administrator`) and `label` the cohort of a code, a link or an invitation by address (`member:<userId>` for a member ticket). Never the code itself." ``; `recordedBy`: `` "The account's creation (`user.create`), once the account exists" ``; \} | - |
+| `access.ticket_used.scope` | `"account"` | `'account'` |
+| `access.ticket_used.data` | \{ `ticket`: `"string"`; `label`: `"string?"`; \} | - |
+| `access.ticket_used.data.ticket` | `"string"` | `STRING` |
+| `access.ticket_used.data.label` | `"string?"` | `OPTIONAL_STRING` |
+| `access.ticket_used.channels` | readonly \[\] | `[]` |
+| `access.ticket_used.description` | `` "A new account signed up with a ticket while the app was closed: `ticket` is its kind (`invite-code`, `access-link`, `member-ticket`, `invitation`, `waitlist`, `workspace-invitation`, `gift`, `domain`, `administrator`) and `label` the cohort of a code, a link or an invitation by address (`member:<userId>` for a member ticket). Never the code itself." `` | `` 'A new account signed up with a ticket while the app was closed: `ticket` is its kind (`invite-code`, `access-link`, `member-ticket`, `invitation`, `waitlist`, `workspace-invitation`, `gift`, `domain`, `administrator`) and `label` the cohort of a code, a link or an invitation by address (`member:<userId>` for a member ticket). Never the code itself.' `` |
+| `access.ticket_used.recordedBy` | `` "The account's creation (`user.create`), once the account exists" `` | 'The account\\'s creation (\`user.create\`), once the account exists' |
+| <a id="property-accessinvite_created"></a> `access.invite_created` | \{ `scope`: `"account"`; `data`: \{ `kind`: `"string"`; `label`: `"string"`; `maxUses`: `"number"`; \}; `channels`: readonly \[\]; `description`: `` "An administrator (the actor) or server code made an invite code (`kind` `code`) or an access link (`link`) for the cohort `label`, good for `maxUses` sign-ups, or a member (the actor) asked for their member ticket (`link`, label `member`). Never the code itself." ``; `recordedBy`: `` "`access:createInvite`, `access.invites.create` and `issueMemberTicket` (`access.memberTickets`)" ``; \} | - |
+| `access.invite_created.scope` | `"account"` | `'account'` |
+| `access.invite_created.data` | \{ `kind`: `"string"`; `label`: `"string"`; `maxUses`: `"number"`; \} | - |
+| `access.invite_created.data.kind` | `"string"` | `STRING` |
+| `access.invite_created.data.label` | `"string"` | `STRING` |
+| `access.invite_created.data.maxUses` | `"number"` | `NUMBER` |
+| `access.invite_created.channels` | readonly \[\] | `[]` |
+| `access.invite_created.description` | `` "An administrator (the actor) or server code made an invite code (`kind` `code`) or an access link (`link`) for the cohort `label`, good for `maxUses` sign-ups, or a member (the actor) asked for their member ticket (`link`, label `member`). Never the code itself." `` | `` 'An administrator (the actor) or server code made an invite code (`kind` `code`) or an access link (`link`) for the cohort `label`, good for `maxUses` sign-ups, or a member (the actor) asked for their member ticket (`link`, label `member`). Never the code itself.' `` |
+| `access.invite_created.recordedBy` | `` "`access:createInvite`, `access.invites.create` and `issueMemberTicket` (`access.memberTickets`)" `` | `` '`access:createInvite`, `access.invites.create` and `issueMemberTicket` (`access.memberTickets`)' `` |
+| <a id="property-accessinvite_revoked"></a> `access.invite_revoked` | \{ `scope`: `"account"`; `data`: \{ `kind`: `"string"`; \}; `channels`: readonly \[\]; `description`: `` "An administrator (the actor) closed a code or a link (`kind` `invite`), or deleted an unused invitation by address (`admission`)." ``; `recordedBy`: `` "`access:revokeInvite`" ``; \} | - |
+| `access.invite_revoked.scope` | `"account"` | `'account'` |
+| `access.invite_revoked.data` | \{ `kind`: `"string"`; \} | - |
+| `access.invite_revoked.data.kind` | `"string"` | `STRING` |
+| `access.invite_revoked.channels` | readonly \[\] | `[]` |
+| `access.invite_revoked.description` | `` "An administrator (the actor) closed a code or a link (`kind` `invite`), or deleted an unused invitation by address (`admission`)." `` | `` 'An administrator (the actor) closed a code or a link (`kind` `invite`), or deleted an unused invitation by address (`admission`).' `` |
+| `access.invite_revoked.recordedBy` | `` "`access:revokeInvite`" `` | `` '`access:revokeInvite`' `` |
+| <a id="property-accessadmitted"></a> `access.admitted` | \{ `scope`: `"account"`; `data`: \{ `count`: `"number"`; `label`: `"string?"`; \}; `channels`: readonly \[\]; `description`: `` "An administrator (the actor) or server code invited `count` addresses by address, for the cohort `label`. Never the addresses." ``; `recordedBy`: `` "`access:admitEmails` and `access.admit`" ``; \} | - |
+| `access.admitted.scope` | `"account"` | `'account'` |
+| `access.admitted.data` | \{ `count`: `"number"`; `label`: `"string?"`; \} | - |
+| `access.admitted.data.count` | `"number"` | `NUMBER` |
+| `access.admitted.data.label` | `"string?"` | `OPTIONAL_STRING` |
+| `access.admitted.channels` | readonly \[\] | `[]` |
+| `access.admitted.description` | `` "An administrator (the actor) or server code invited `count` addresses by address, for the cohort `label`. Never the addresses." `` | `` 'An administrator (the actor) or server code invited `count` addresses by address, for the cohort `label`. Never the addresses.' `` |
+| `access.admitted.recordedBy` | `` "`access:admitEmails` and `access.admit`" `` | `` '`access:admitEmails` and `access.admit`' `` |
+| <a id="property-waitlistjoined"></a> `waitlist.joined` | \{ `scope`: `"account"`; `data`: \{ `source`: `"string"`; `referred`: `"boolean"`; `news`: `"boolean"`; \}; `channels`: readonly \[\]; `description`: `` "An address's sign-in code checked while the app was in early access, so it is on the waitlist: `source` is where it joined (`sign-in`, or the form's source), `referred` that it came through a friend's link, `news` that it asked for launch news. Never the address. The person has no account, so there is no actor." ``; `recordedBy`: `` "The code check of a new address in early access (`setupAccess`'s sign-in hooks)" ``; \} | - |
+| `waitlist.joined.scope` | `"account"` | `'account'` |
+| `waitlist.joined.data` | \{ `source`: `"string"`; `referred`: `"boolean"`; `news`: `"boolean"`; \} | - |
+| `waitlist.joined.data.source` | `"string"` | `STRING` |
+| `waitlist.joined.data.referred` | `"boolean"` | `'boolean'` |
+| `waitlist.joined.data.news` | `"boolean"` | `'boolean'` |
+| `waitlist.joined.channels` | readonly \[\] | `[]` |
+| `waitlist.joined.description` | `` "An address's sign-in code checked while the app was in early access, so it is on the waitlist: `source` is where it joined (`sign-in`, or the form's source), `referred` that it came through a friend's link, `news` that it asked for launch news. Never the address. The person has no account, so there is no actor." `` | 'An address\\'s sign-in code checked while the app was in early access, so it is on the waitlist: \`source\` is where it joined (\`sign-in\`, or the form\\'s source), \`referred\` that it came through a friend\\'s link, \`news\` that it asked for launch news. Never the address. The person has no account, so there is no actor.' |
+| `waitlist.joined.recordedBy` | `` "The code check of a new address in early access (`setupAccess`'s sign-in hooks)" `` | 'The code check of a new address in early access (\`setupAccess\`\\'s sign-in hooks)' |
+| <a id="property-waitlistadmitted"></a> `waitlist.admitted` | \{ `scope`: `"account"`; `data`: \{ `count`: `"number"`; \}; `channels`: readonly \[\]; `description`: "An administrator (the actor) admitted \`count\` waitlist entries, each given a ticket and a \\"You're in\\" email. Never the addresses."; `recordedBy`: `` "`waitlist:admitWaitlist` (`setupWaitlist`), from the admin console's Waitlist tab" ``; \} | - |
+| `waitlist.admitted.scope` | `"account"` | `'account'` |
+| `waitlist.admitted.data` | \{ `count`: `"number"`; \} | - |
+| `waitlist.admitted.data.count` | `"number"` | `NUMBER` |
+| `waitlist.admitted.channels` | readonly \[\] | `[]` |
+| `waitlist.admitted.description` | "An administrator (the actor) admitted \`count\` waitlist entries, each given a ticket and a \\"You're in\\" email. Never the addresses." | 'An administrator (the actor) admitted \`count\` waitlist entries, each given a ticket and a "You\\'re in" email. Never the addresses.' |
+| `waitlist.admitted.recordedBy` | `` "`waitlist:admitWaitlist` (`setupWaitlist`), from the admin console's Waitlist tab" `` | '\`waitlist:admitWaitlist\` (\`setupWaitlist\`), from the admin console\\'s Waitlist tab' |
+| <a id="property-waitlistdeclined"></a> `waitlist.declined` | \{ `scope`: `"account"`; `data`: \{ `count`: `"number"`; `abuse`: `"boolean"`; \}; `channels`: readonly \[\]; `description`: `` "An administrator (the actor) declined `count` waitlist entries; `abuse` that they were removed as abuse, which takes back what each gave the friend who shared with it." ``; `recordedBy`: `` "`waitlist:declineWaitlist` (`setupWaitlist`), from the admin console's Waitlist tab" ``; \} | - |
+| `waitlist.declined.scope` | `"account"` | `'account'` |
+| `waitlist.declined.data` | \{ `count`: `"number"`; `abuse`: `"boolean"`; \} | - |
+| `waitlist.declined.data.count` | `"number"` | `NUMBER` |
+| `waitlist.declined.data.abuse` | `"boolean"` | `'boolean'` |
+| `waitlist.declined.channels` | readonly \[\] | `[]` |
+| `waitlist.declined.description` | `` "An administrator (the actor) declined `count` waitlist entries; `abuse` that they were removed as abuse, which takes back what each gave the friend who shared with it." `` | `` 'An administrator (the actor) declined `count` waitlist entries; `abuse` that they were removed as abuse, which takes back what each gave the friend who shared with it.' `` |
+| `waitlist.declined.recordedBy` | `` "`waitlist:declineWaitlist` (`setupWaitlist`), from the admin console's Waitlist tab" `` | '\`waitlist:declineWaitlist\` (\`setupWaitlist\`), from the admin console\\'s Waitlist tab' |
+| <a id="property-waitlistfriend_joined"></a> `waitlist.friend_joined` | \{ `scope`: `"account"`; `data`: \{ `friends`: `"number"`; \}; `channels`: readonly \[\]; `description`: `` "A new waitlist entry came through a waiting person's share link and moved them up the line: `friends` is how many friends count for that person now. Never either address. Neither has an account, so there is no actor." ``; `recordedBy`: `` "The code check of a new address in early access (`setupAccess`'s sign-in hooks)" ``; \} | - |
+| `waitlist.friend_joined.scope` | `"account"` | `'account'` |
+| `waitlist.friend_joined.data` | \{ `friends`: `"number"`; \} | - |
+| `waitlist.friend_joined.data.friends` | `"number"` | `NUMBER` |
+| `waitlist.friend_joined.channels` | readonly \[\] | `[]` |
+| `waitlist.friend_joined.description` | `` "A new waitlist entry came through a waiting person's share link and moved them up the line: `friends` is how many friends count for that person now. Never either address. Neither has an account, so there is no actor." `` | 'A new waitlist entry came through a waiting person\\'s share link and moved them up the line: \`friends\` is how many friends count for that person now. Never either address. Neither has an account, so there is no actor.' |
+| `waitlist.friend_joined.recordedBy` | `` "The code check of a new address in early access (`setupAccess`'s sign-in hooks)" `` | 'The code check of a new address in early access (\`setupAccess\`\\'s sign-in hooks)' |
+| <a id="property-waitlistwave_planned"></a> `waitlist.wave_planned` | \{ `scope`: `"account"`; `data`: \{ `size`: `"number?"`; `opensAt`: `"number?"`; \}; `channels`: readonly \[\]; `description`: `` "An administrator (the actor) planned the next wave: `size` people from the front of the line, opening at `opensAt` (epoch ms) when a date was set. No `size` means the plan was cleared." ``; `recordedBy`: `` "`waitlist:planWaitlistWave` (`setupWaitlist`), from the admin console's Waitlist tab" ``; \} | - |
+| `waitlist.wave_planned.scope` | `"account"` | `'account'` |
+| `waitlist.wave_planned.data` | \{ `size`: `"number?"`; `opensAt`: `"number?"`; \} | - |
+| `waitlist.wave_planned.data.size` | `"number?"` | `OPTIONAL_NUMBER` |
+| `waitlist.wave_planned.data.opensAt` | `"number?"` | `OPTIONAL_NUMBER` |
+| `waitlist.wave_planned.channels` | readonly \[\] | `[]` |
+| `waitlist.wave_planned.description` | `` "An administrator (the actor) planned the next wave: `size` people from the front of the line, opening at `opensAt` (epoch ms) when a date was set. No `size` means the plan was cleared." `` | `` 'An administrator (the actor) planned the next wave: `size` people from the front of the line, opening at `opensAt` (epoch ms) when a date was set. No `size` means the plan was cleared.' `` |
+| `waitlist.wave_planned.recordedBy` | `` "`waitlist:planWaitlistWave` (`setupWaitlist`), from the admin console's Waitlist tab" `` | '\`waitlist:planWaitlistWave\` (\`setupWaitlist\`), from the admin console\\'s Waitlist tab' |
+| <a id="property-reportdecided"></a> `report.decided` | \{ `scope`: `"account"`; `data`: \{ `action`: `"string"`; `ground`: `"string"`; `reports`: `"number"`; `reason`: `"string"`; `table`: `"string?"`; \}; `channels`: readonly \[\]; `description`: `` "An administrator (the actor) decided reported content (`targetId`, a row of `table`): `action` is `hidden` or `dismissed`, `ground` `illegal` or `terms`, `reports` how many open reports and notices it closed, `reason` the start of the reason given. About its author, when `reports.describe` names one. Never who reported it." ``; `recordedBy`: `` "`admin:decideReport` (`setupAdmin({ reports })`), from the admin console's Reports tab" ``; \} | - |
+| `report.decided.scope` | `"account"` | `'account'` |
+| `report.decided.data` | \{ `action`: `"string"`; `ground`: `"string"`; `reports`: `"number"`; `reason`: `"string"`; `table`: `"string?"`; \} | - |
+| `report.decided.data.action` | `"string"` | `STRING` |
+| `report.decided.data.ground` | `"string"` | `STRING` |
+| `report.decided.data.reports` | `"number"` | `NUMBER` |
+| `report.decided.data.reason` | `"string"` | `STRING` |
+| `report.decided.data.table` | `"string?"` | `OPTIONAL_STRING` |
+| `report.decided.channels` | readonly \[\] | `[]` |
+| `report.decided.description` | `` "An administrator (the actor) decided reported content (`targetId`, a row of `table`): `action` is `hidden` or `dismissed`, `ground` `illegal` or `terms`, `reports` how many open reports and notices it closed, `reason` the start of the reason given. About its author, when `reports.describe` names one. Never who reported it." `` | `` 'An administrator (the actor) decided reported content (`targetId`, a row of `table`): `action` is `hidden` or `dismissed`, `ground` `illegal` or `terms`, `reports` how many open reports and notices it closed, `reason` the start of the reason given. About its author, when `reports.describe` names one. Never who reported it.' `` |
+| `report.decided.recordedBy` | `` "`admin:decideReport` (`setupAdmin({ reports })`), from the admin console's Reports tab" `` | '\`admin:decideReport\` (\`setupAdmin(\{ reports \})\`), from the admin console\\'s Reports tab' |
+| <a id="property-reportcrime_flagged"></a> `report.crime_flagged` | \{ `scope`: `"account"`; `data`: \{ `table`: `"string?"`; \}; `channels`: readonly \[\]; `description`: `` "An administrator (the actor) flagged reported content (`targetId`) as a suspected crime that threatens someone's life or safety, to be told to the authorities (DSA Art. 18). The package tells no one." ``; `recordedBy`: `` "`admin:flagCrime` (`setupAdmin({ reports })`), from the admin console's Reports tab" ``; \} | - |
+| `report.crime_flagged.scope` | `"account"` | `'account'` |
+| `report.crime_flagged.data` | \{ `table`: `"string?"`; \} | - |
+| `report.crime_flagged.data.table` | `"string?"` | `OPTIONAL_STRING` |
+| `report.crime_flagged.channels` | readonly \[\] | `[]` |
+| `report.crime_flagged.description` | `` "An administrator (the actor) flagged reported content (`targetId`) as a suspected crime that threatens someone's life or safety, to be told to the authorities (DSA Art. 18). The package tells no one." `` | 'An administrator (the actor) flagged reported content (\`targetId\`) as a suspected crime that threatens someone\\'s life or safety, to be told to the authorities (DSA Art. 18). The package tells no one.' |
+| `report.crime_flagged.recordedBy` | `` "`admin:flagCrime` (`setupAdmin({ reports })`), from the admin console's Reports tab" `` | '\`admin:flagCrime\` (\`setupAdmin(\{ reports \})\`), from the admin console\\'s Reports tab' |
+| <a id="property-reportappealed"></a> `report.appealed` | \{ `scope`: `"account"`; `data`: \{ \}; `channels`: readonly \[\]; `description`: `"The author of hidden content appealed the decision through the link in its statement of reasons. The appeal waits in the Reports tab."`; `recordedBy`: `` "`admin:appealDecision` (`setupAdmin({ reports })`), from the `report` page" ``; \} | - |
+| `report.appealed.scope` | `"account"` | `'account'` |
+| `report.appealed.data` | \{ \} | `{}` |
+| `report.appealed.channels` | readonly \[\] | `[]` |
+| `report.appealed.description` | `"The author of hidden content appealed the decision through the link in its statement of reasons. The appeal waits in the Reports tab."` | `'The author of hidden content appealed the decision through the link in its statement of reasons. The appeal waits in the Reports tab.'` |
+| `report.appealed.recordedBy` | `` "`admin:appealDecision` (`setupAdmin({ reports })`), from the `report` page" `` | `` '`admin:appealDecision` (`setupAdmin({ reports })`), from the `report` page' `` |
+| <a id="property-reportappeal_decided"></a> `report.appeal_decided` | \{ `scope`: `"account"`; `data`: \{ `outcome`: `"string"`; `reason`: `"string"`; \}; `channels`: readonly \[\]; `description`: `` "An administrator (the actor) decided an appeal about content (`targetId`): `outcome` is `upheld` or `reversed`, `reason` the start of the reason given. About the content's author." ``; `recordedBy`: `` "`admin:decideAppeal` (`setupAdmin({ reports })`), from the admin console's Reports tab" ``; \} | - |
+| `report.appeal_decided.scope` | `"account"` | `'account'` |
+| `report.appeal_decided.data` | \{ `outcome`: `"string"`; `reason`: `"string"`; \} | - |
+| `report.appeal_decided.data.outcome` | `"string"` | `STRING` |
+| `report.appeal_decided.data.reason` | `"string"` | `STRING` |
+| `report.appeal_decided.channels` | readonly \[\] | `[]` |
+| `report.appeal_decided.description` | `` "An administrator (the actor) decided an appeal about content (`targetId`): `outcome` is `upheld` or `reversed`, `reason` the start of the reason given. About the content's author." `` | 'An administrator (the actor) decided an appeal about content (\`targetId\`): \`outcome\` is \`upheld\` or \`reversed\`, \`reason\` the start of the reason given. About the content\\'s author.' |
+| `report.appeal_decided.recordedBy` | `` "`admin:decideAppeal` (`setupAdmin({ reports })`), from the admin console's Reports tab" `` | '\`admin:decideAppeal\` (\`setupAdmin(\{ reports \})\`), from the admin console\\'s Reports tab' |
+| <a id="property-waitlistleft"></a> `waitlist.left` | \{ `scope`: `"account"`; `data`: \{ \}; `channels`: readonly \[\]; `description`: `"A person left the waitlist from their status page: their entry and contact were removed."`; `recordedBy`: `` "`waitlist:leaveWaitlist` (`setupWaitlist`)" ``; \} | - |
+| `waitlist.left.scope` | `"account"` | `'account'` |
+| `waitlist.left.data` | \{ \} | `{}` |
+| `waitlist.left.channels` | readonly \[\] | `[]` |
+| `waitlist.left.description` | `"A person left the waitlist from their status page: their entry and contact were removed."` | `'A person left the waitlist from their status page: their entry and contact were removed.'` |
+| `waitlist.left.recordedBy` | `` "`waitlist:leaveWaitlist` (`setupWaitlist`)" `` | `` '`waitlist:leaveWaitlist` (`setupWaitlist`)' `` |
+| <a id="property-jobqueue_changed"></a> `job.queue_changed` | \{ `scope`: `"account"`; `data`: \{ `change`: `"string"`; `tier`: `"string?"`; `model`: `"string?"`; \}; `channels`: readonly \[\]; `description`: `` "An administrator (the actor) changed the job queue: `change` is `paused`, `resumed`, `concurrency`, `tier` or `model`, with the `tier` or `model` it retuned." ``; `recordedBy`: `` "`jobs:setQueue` (`defineJobQueue`), from the admin console's Queue tab" ``; \} | - |
+| `job.queue_changed.scope` | `"account"` | `'account'` |
+| `job.queue_changed.data` | \{ `change`: `"string"`; `tier`: `"string?"`; `model`: `"string?"`; \} | - |
+| `job.queue_changed.data.change` | `"string"` | `STRING` |
+| `job.queue_changed.data.tier` | `"string?"` | `OPTIONAL_STRING` |
+| `job.queue_changed.data.model` | `"string?"` | `OPTIONAL_STRING` |
+| `job.queue_changed.channels` | readonly \[\] | `[]` |
+| `job.queue_changed.description` | `` "An administrator (the actor) changed the job queue: `change` is `paused`, `resumed`, `concurrency`, `tier` or `model`, with the `tier` or `model` it retuned." `` | `` 'An administrator (the actor) changed the job queue: `change` is `paused`, `resumed`, `concurrency`, `tier` or `model`, with the `tier` or `model` it retuned.' `` |
+| `job.queue_changed.recordedBy` | `` "`jobs:setQueue` (`defineJobQueue`), from the admin console's Queue tab" `` | '\`jobs:setQueue\` (\`defineJobQueue\`), from the admin console\\'s Queue tab' |
+| <a id="property-jobcanceled"></a> `job.canceled` | \{ `scope`: `"entity"`; `data`: \{ `kind`: `"string"`; `refunded`: `"boolean"`; `running`: `"boolean"`; \}; `channels`: readonly \[\]; `description`: `` "Someone (the actor) canceled a job of the billing entity: `kind` is its `jobs.define` export, `running` whether it had started, and `refunded` whether its credits went back." ``; `recordedBy`: `` "`jobs:cancelJob` (`defineJobQueue`), from `useJob().cancel()` or the admin console's Queue tab, and `jobs.cancel` from the app's own mutation" ``; \} | - |
+| `job.canceled.scope` | `"entity"` | `'entity'` |
+| `job.canceled.data` | \{ `kind`: `"string"`; `refunded`: `"boolean"`; `running`: `"boolean"`; \} | - |
+| `job.canceled.data.kind` | `"string"` | `STRING` |
+| `job.canceled.data.refunded` | `"boolean"` | `'boolean'` |
+| `job.canceled.data.running` | `"boolean"` | `'boolean'` |
+| `job.canceled.channels` | readonly \[\] | `[]` |
+| `job.canceled.description` | `` "Someone (the actor) canceled a job of the billing entity: `kind` is its `jobs.define` export, `running` whether it had started, and `refunded` whether its credits went back." `` | `` 'Someone (the actor) canceled a job of the billing entity: `kind` is its `jobs.define` export, `running` whether it had started, and `refunded` whether its credits went back.' `` |
+| `job.canceled.recordedBy` | `` "`jobs:cancelJob` (`defineJobQueue`), from `useJob().cancel()` or the admin console's Queue tab, and `jobs.cancel` from the app's own mutation" `` | '\`jobs:cancelJob\` (\`defineJobQueue\`), from \`useJob().cancel()\` or the admin console\\'s Queue tab, and \`jobs.cancel\` from the app\\'s own mutation' |
+| <a id="property-jobretried"></a> `job.retried` | \{ `scope`: `"entity"`; `data`: \{ `kind`: `"string"`; \}; `channels`: readonly \[\]; `description`: `"An administrator (the actor) put a failed job of the billing entity back in line, with a new hold on its credits."`; `recordedBy`: `` "`jobs:retryJob` (`defineJobQueue`), from the Queue tab's dead letters" ``; \} | - |
+| `job.retried.scope` | `"entity"` | `'entity'` |
+| `job.retried.data` | \{ `kind`: `"string"`; \} | - |
+| `job.retried.data.kind` | `"string"` | `STRING` |
+| `job.retried.channels` | readonly \[\] | `[]` |
+| `job.retried.description` | `"An administrator (the actor) put a failed job of the billing entity back in line, with a new hold on its credits."` | `'An administrator (the actor) put a failed job of the billing entity back in line, with a new hold on its credits.'` |
+| `job.retried.recordedBy` | `` "`jobs:retryJob` (`defineJobQueue`), from the Queue tab's dead letters" `` | '\`jobs:retryJob\` (\`defineJobQueue\`), from the Queue tab\\'s dead letters' |
+| <a id="property-jobcharge_retried"></a> `job.charge_retried` | \{ `scope`: `"entity"`; `data`: \{ `kind`: `"string"`; `credits`: `"number"`; \}; `channels`: readonly \[\]; `description`: `` "An administrator (the actor) tried again the charge a job of the billing entity owed after its tries gave up: `kind` is its `jobs.define` export, and `credits` what it owes, held again while it is tried." ``; `recordedBy`: `` "`jobs:retryJob` (`defineJobQueue`), from the Queue tab's Retry the charge" ``; \} | - |
+| `job.charge_retried.scope` | `"entity"` | `'entity'` |
+| `job.charge_retried.data` | \{ `kind`: `"string"`; `credits`: `"number"`; \} | - |
+| `job.charge_retried.data.kind` | `"string"` | `STRING` |
+| `job.charge_retried.data.credits` | `"number"` | `NUMBER` |
+| `job.charge_retried.channels` | readonly \[\] | `[]` |
+| `job.charge_retried.description` | `` "An administrator (the actor) tried again the charge a job of the billing entity owed after its tries gave up: `kind` is its `jobs.define` export, and `credits` what it owes, held again while it is tried." `` | `` 'An administrator (the actor) tried again the charge a job of the billing entity owed after its tries gave up: `kind` is its `jobs.define` export, and `credits` what it owes, held again while it is tried.' `` |
+| `job.charge_retried.recordedBy` | `` "`jobs:retryJob` (`defineJobQueue`), from the Queue tab's Retry the charge" `` | '\`jobs:retryJob\` (\`defineJobQueue\`), from the Queue tab\\'s Retry the charge' |
+| <a id="property-aispend_limit_reached"></a> `ai.spend_limit_reached` | \{ `scope`: `"account"`; `data`: \{ `usd`: `"number"`; `limit`: `"number"`; \}; `channels`: readonly \[\]; `description`: `` "What AI cost the whole app today (UTC), `usd`, reached the daily spend limit, `limit` (US dollars), so the app turned the `pause_ai` kill switch on until the next UTC day begins, when it lifts by itself. By the app: no one signed in acted, and the administrators' view shows it." ``; `recordedBy`: `` "The cost record that reached `setupAi({ spendLimit })` (`costs.checkSpendLimit` in the `backend` component)" ``; \} | - |
+| `ai.spend_limit_reached.scope` | `"account"` | `'account'` |
+| `ai.spend_limit_reached.data` | \{ `usd`: `"number"`; `limit`: `"number"`; \} | - |
+| `ai.spend_limit_reached.data.usd` | `"number"` | `NUMBER` |
+| `ai.spend_limit_reached.data.limit` | `"number"` | `NUMBER` |
+| `ai.spend_limit_reached.channels` | readonly \[\] | `[]` |
+| `ai.spend_limit_reached.description` | `` "What AI cost the whole app today (UTC), `usd`, reached the daily spend limit, `limit` (US dollars), so the app turned the `pause_ai` kill switch on until the next UTC day begins, when it lifts by itself. By the app: no one signed in acted, and the administrators' view shows it." `` | 'What AI cost the whole app today (UTC), \`usd\`, reached the daily spend limit, \`limit\` (US dollars), so the app turned the \`pause\_ai\` kill switch on until the next UTC day begins, when it lifts by itself. By the app: no one signed in acted, and the administrators\\' view shows it.' |
+| `ai.spend_limit_reached.recordedBy` | `` "The cost record that reached `setupAi({ spendLimit })` (`costs.checkSpendLimit` in the `backend` component)" `` | `` 'The cost record that reached `setupAi({ spendLimit })` (`costs.checkSpendLimit` in the `backend` component)' `` |
+| <a id="property-billingcheckout_started"></a> `billing.checkout_started` | \{ `scope`: `"entity"`; `data`: \{ `productId`: `"string"`; \}; `channels`: readonly \[\]; `description`: `` "A billing manager opened a checkout for a plan or a pack: `productId` is the provider product. Paying for it records `billing.order_paid`." ``; `recordedBy`: `` "`billing:generateCheckoutLink` and `billing.checkout`" ``; \} | - |
+| `billing.checkout_started.scope` | `"entity"` | `'entity'` |
+| `billing.checkout_started.data` | \{ `productId`: `"string"`; \} | - |
+| `billing.checkout_started.data.productId` | `"string"` | `STRING` |
+| `billing.checkout_started.channels` | readonly \[\] | `[]` |
+| `billing.checkout_started.description` | `` "A billing manager opened a checkout for a plan or a pack: `productId` is the provider product. Paying for it records `billing.order_paid`." `` | `` 'A billing manager opened a checkout for a plan or a pack: `productId` is the provider product. Paying for it records `billing.order_paid`.' `` |
+| `billing.checkout_started.recordedBy` | `` "`billing:generateCheckoutLink` and `billing.checkout`" `` | `` '`billing:generateCheckoutLink` and `billing.checkout`' `` |
+| <a id="property-billingplan_changed"></a> `billing.plan_changed` | \{ `scope`: `"entity"`; `data`: \{ `change`: `"string"`; `productId`: `"string?"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "A billing manager changed the subscription: `change` is `plan` (to `productId`), `cancel`, `uncancel`, `cancel_pending`, `pause` or `resume`. `targetId` is the subscription." ``; `recordedBy`: `` "`billing:updateSubscription`, `cancelSubscription`, `uncancelSubscription`, `cancelPendingChange`, `pauseSubscription` and `resumeSubscription`" ``; \} | - |
+| `billing.plan_changed.scope` | `"entity"` | `'entity'` |
+| `billing.plan_changed.data` | \{ `change`: `"string"`; `productId`: `"string?"`; \} | - |
+| `billing.plan_changed.data.change` | `"string"` | `STRING` |
+| `billing.plan_changed.data.productId` | `"string?"` | `OPTIONAL_STRING` |
+| `billing.plan_changed.channels` | readonly \[`"in-app"`\] | - |
+| `billing.plan_changed.description` | `` "A billing manager changed the subscription: `change` is `plan` (to `productId`), `cancel`, `uncancel`, `cancel_pending`, `pause` or `resume`. `targetId` is the subscription." `` | `` 'A billing manager changed the subscription: `change` is `plan` (to `productId`), `cancel`, `uncancel`, `cancel_pending`, `pause` or `resume`. `targetId` is the subscription.' `` |
+| `billing.plan_changed.recordedBy` | `` "`billing:updateSubscription`, `cancelSubscription`, `uncancelSubscription`, `cancelPendingChange`, `pauseSubscription` and `resumeSubscription`" `` | `` '`billing:updateSubscription`, `cancelSubscription`, `uncancelSubscription`, `cancelPendingChange`, `pauseSubscription` and `resumeSubscription`' `` |
+| <a id="property-billingsubscription_created"></a> `billing.subscription_created` | \{ `scope`: `"entity"`; `data`: \{ `productId`: `"string"`; `interval`: `"string?"`; `trialEndsAt`: `"number?"`; `trialDays`: `"number?"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "A paid subscription started at the provider. `targetId` is the subscription; `interval` is its billing period (`month`, `year`), and a trial's end (`trialEndsAt`, epoch ms) and length in days (`trialDays`) when it starts with one." ``; `recordedBy`: `` "The billing webhook (`/billing/events`), for the entity the customer belongs to; a free plan's own events record nothing" ``; \} | - |
+| `billing.subscription_created.scope` | `"entity"` | `'entity'` |
+| `billing.subscription_created.data` | \{ `productId`: `"string"`; `interval`: `"string?"`; `trialEndsAt`: `"number?"`; `trialDays`: `"number?"`; \} | - |
+| `billing.subscription_created.data.productId` | `"string"` | `STRING` |
+| `billing.subscription_created.data.interval` | `"string?"` | `OPTIONAL_STRING` |
+| `billing.subscription_created.data.trialEndsAt` | `"number?"` | `'number?'` |
+| `billing.subscription_created.data.trialDays` | `"number?"` | `'number?'` |
+| `billing.subscription_created.channels` | readonly \[`"in-app"`\] | - |
+| `billing.subscription_created.description` | `` "A paid subscription started at the provider. `targetId` is the subscription; `interval` is its billing period (`month`, `year`), and a trial's end (`trialEndsAt`, epoch ms) and length in days (`trialDays`) when it starts with one." `` | 'A paid subscription started at the provider. \`targetId\` is the subscription; \`interval\` is its billing period (\`month\`, \`year\`), and a trial\\'s end (\`trialEndsAt\`, epoch ms) and length in days (\`trialDays\`) when it starts with one.' |
+| `billing.subscription_created.recordedBy` | `` "The billing webhook (`/billing/events`), for the entity the customer belongs to; a free plan's own events record nothing" `` | `BY_WEBHOOK` |
+| <a id="property-billingsubscription_updated"></a> `billing.subscription_updated` | \{ `scope`: `"entity"`; `data`: \{ `productId`: `"string"`; `status`: `"string"`; \}; `channels`: readonly \[\]; `description`: `` "A paid subscription changed at the provider: its plan, its status or its period. `targetId` is the subscription." ``; `recordedBy`: `` "The billing webhook (`/billing/events`), for the entity the customer belongs to; a free plan's own events record nothing" ``; \} | - |
+| `billing.subscription_updated.scope` | `"entity"` | `'entity'` |
+| `billing.subscription_updated.data` | \{ `productId`: `"string"`; `status`: `"string"`; \} | - |
+| `billing.subscription_updated.data.productId` | `"string"` | `STRING` |
+| `billing.subscription_updated.data.status` | `"string"` | `STRING` |
+| `billing.subscription_updated.channels` | readonly \[\] | `[]` |
+| `billing.subscription_updated.description` | `` "A paid subscription changed at the provider: its plan, its status or its period. `targetId` is the subscription." `` | `` 'A paid subscription changed at the provider: its plan, its status or its period. `targetId` is the subscription.' `` |
+| `billing.subscription_updated.recordedBy` | `` "The billing webhook (`/billing/events`), for the entity the customer belongs to; a free plan's own events record nothing" `` | `BY_WEBHOOK` |
+| <a id="property-billingsubscription_canceled"></a> `billing.subscription_canceled` | \{ `scope`: `"entity"`; `data`: \{ `productId`: `"string"`; `reason`: `"string?"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "A paid subscription was canceled: it ends with its period. `reason` is the customer's cancellation reason, when they gave one. `targetId` is the subscription." ``; `recordedBy`: `` "The billing webhook (`/billing/events`), for the entity the customer belongs to; a free plan's own events record nothing" ``; \} | - |
+| `billing.subscription_canceled.scope` | `"entity"` | `'entity'` |
+| `billing.subscription_canceled.data` | \{ `productId`: `"string"`; `reason`: `"string?"`; \} | - |
+| `billing.subscription_canceled.data.productId` | `"string"` | `STRING` |
+| `billing.subscription_canceled.data.reason` | `"string?"` | `OPTIONAL_STRING` |
+| `billing.subscription_canceled.channels` | readonly \[`"in-app"`\] | - |
+| `billing.subscription_canceled.description` | `` "A paid subscription was canceled: it ends with its period. `reason` is the customer's cancellation reason, when they gave one. `targetId` is the subscription." `` | 'A paid subscription was canceled: it ends with its period. \`reason\` is the customer\\'s cancellation reason, when they gave one. \`targetId\` is the subscription.' |
+| `billing.subscription_canceled.recordedBy` | `` "The billing webhook (`/billing/events`), for the entity the customer belongs to; a free plan's own events record nothing" `` | `BY_WEBHOOK` |
+| <a id="property-billingsubscription_revoked"></a> `billing.subscription_revoked` | \{ `scope`: `"entity"`; `data`: \{ `productId`: `"string"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "A paid subscription ended, and its benefits with it. `targetId` is the subscription." ``; `recordedBy`: `` "The billing webhook (`/billing/events`), for the entity the customer belongs to; a free plan's own events record nothing" ``; \} | - |
+| `billing.subscription_revoked.scope` | `"entity"` | `'entity'` |
+| `billing.subscription_revoked.data` | \{ `productId`: `"string"`; \} | - |
+| `billing.subscription_revoked.data.productId` | `"string"` | `STRING` |
+| `billing.subscription_revoked.channels` | readonly \[`"in-app"`\] | - |
+| `billing.subscription_revoked.description` | `` "A paid subscription ended, and its benefits with it. `targetId` is the subscription." `` | `` 'A paid subscription ended, and its benefits with it. `targetId` is the subscription.' `` |
+| `billing.subscription_revoked.recordedBy` | `` "The billing webhook (`/billing/events`), for the entity the customer belongs to; a free plan's own events record nothing" `` | `BY_WEBHOOK` |
+| <a id="property-billingsubscription_past_due"></a> `billing.subscription_past_due` | \{ `scope`: `"entity"`; `data`: \{ `productId`: `"string"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "A renewal payment failed and the provider retries it: the `past-due` notice shows to the billing managers until it is paid. `targetId` is the subscription." ``; `recordedBy`: `` "The billing webhook (`/billing/events`), for the entity the customer belongs to; a free plan's own events record nothing" ``; \} | - |
+| `billing.subscription_past_due.scope` | `"entity"` | `'entity'` |
+| `billing.subscription_past_due.data` | \{ `productId`: `"string"`; \} | - |
+| `billing.subscription_past_due.data.productId` | `"string"` | `STRING` |
+| `billing.subscription_past_due.channels` | readonly \[`"in-app"`\] | - |
+| `billing.subscription_past_due.description` | `` "A renewal payment failed and the provider retries it: the `past-due` notice shows to the billing managers until it is paid. `targetId` is the subscription." `` | `` 'A renewal payment failed and the provider retries it: the `past-due` notice shows to the billing managers until it is paid. `targetId` is the subscription.' `` |
+| `billing.subscription_past_due.recordedBy` | `` "The billing webhook (`/billing/events`), for the entity the customer belongs to; a free plan's own events record nothing" `` | `BY_WEBHOOK` |
+| <a id="property-billingorder_paid"></a> `billing.order_paid` | \{ `scope`: `"entity"`; `data`: \{ `amount`: `"number"`; `currency`: `"string"`; `interval`: `"string?"`; `promotion`: `"string?"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "An order was paid: `amount` in the currency's smallest unit, `interval` the billing period of the subscription it pays for (`month`, `year`), and `promotion` the catalog key of the discount it was bought with, when it was one of the catalog's. `targetId` is the order." ``; `recordedBy`: `` "The billing webhook (`/billing/events`), for the entity the customer belongs to; a free plan's own events record nothing" ``; \} | - |
+| `billing.order_paid.scope` | `"entity"` | `'entity'` |
+| `billing.order_paid.data` | \{ `amount`: `"number"`; `currency`: `"string"`; `interval`: `"string?"`; `promotion`: `"string?"`; \} | - |
+| `billing.order_paid.data.amount` | `"number"` | `NUMBER` |
+| `billing.order_paid.data.currency` | `"string"` | `STRING` |
+| `billing.order_paid.data.interval` | `"string?"` | `OPTIONAL_STRING` |
+| `billing.order_paid.data.promotion` | `"string?"` | `OPTIONAL_STRING` |
+| `billing.order_paid.channels` | readonly \[`"in-app"`\] | - |
+| `billing.order_paid.description` | `` "An order was paid: `amount` in the currency's smallest unit, `interval` the billing period of the subscription it pays for (`month`, `year`), and `promotion` the catalog key of the discount it was bought with, when it was one of the catalog's. `targetId` is the order." `` | 'An order was paid: \`amount\` in the currency\\'s smallest unit, \`interval\` the billing period of the subscription it pays for (\`month\`, \`year\`), and \`promotion\` the catalog key of the discount it was bought with, when it was one of the catalog\\'s. \`targetId\` is the order.' |
+| `billing.order_paid.recordedBy` | `` "The billing webhook (`/billing/events`), for the entity the customer belongs to; a free plan's own events record nothing" `` | `BY_WEBHOOK` |
+| <a id="property-billingorder_refunded"></a> `billing.order_refunded` | \{ `scope`: `"entity"`; `data`: \{ `amount`: `"number"`; `currency`: `"string"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "An order was refunded at the provider: `amount` is what it refunded so far, in the currency's smallest unit. `targetId` is the order." ``; `recordedBy`: `` "The billing webhook (`/billing/events`), for the entity the customer belongs to; a free plan's own events record nothing" ``; \} | - |
+| `billing.order_refunded.scope` | `"entity"` | `'entity'` |
+| `billing.order_refunded.data` | \{ `amount`: `"number"`; `currency`: `"string"`; \} | - |
+| `billing.order_refunded.data.amount` | `"number"` | `NUMBER` |
+| `billing.order_refunded.data.currency` | `"string"` | `STRING` |
+| `billing.order_refunded.channels` | readonly \[`"in-app"`\] | - |
+| `billing.order_refunded.description` | `` "An order was refunded at the provider: `amount` is what it refunded so far, in the currency's smallest unit. `targetId` is the order." `` | 'An order was refunded at the provider: \`amount\` is what it refunded so far, in the currency\\'s smallest unit. \`targetId\` is the order.' |
+| `billing.order_refunded.recordedBy` | `` "The billing webhook (`/billing/events`), for the entity the customer belongs to; a free plan's own events record nothing" `` | `BY_WEBHOOK` |
+| <a id="property-billingrefund_issued"></a> `billing.refund_issued` | \{ `scope`: `"entity"`; `data`: \{ `amount`: `"number?"`; `reason`: `"string"`; \}; `channels`: readonly \[\]; `description`: `` "An administrator (the actor) refunded an order: `amount` when it was a part of it, `reason` the provider's reason. `targetId` is the order." ``; `recordedBy`: `` "`billing:refundOrder`" ``; \} | - |
+| `billing.refund_issued.scope` | `"entity"` | `'entity'` |
+| `billing.refund_issued.data` | \{ `amount`: `"number?"`; `reason`: `"string"`; \} | - |
+| `billing.refund_issued.data.amount` | `"number?"` | `OPTIONAL_NUMBER` |
+| `billing.refund_issued.data.reason` | `"string"` | `STRING` |
+| `billing.refund_issued.channels` | readonly \[\] | `[]` |
+| `billing.refund_issued.description` | `` "An administrator (the actor) refunded an order: `amount` when it was a part of it, `reason` the provider's reason. `targetId` is the order." `` | 'An administrator (the actor) refunded an order: \`amount\` when it was a part of it, \`reason\` the provider\\'s reason. \`targetId\` is the order.' |
+| `billing.refund_issued.recordedBy` | `` "`billing:refundOrder`" `` | `` '`billing:refundOrder`' `` |
+| <a id="property-billingbenefit_granted"></a> `billing.benefit_granted` | \{ `scope`: `"entity"`; `data`: \{ `benefitType`: `"string"`; \}; `channels`: readonly \[\]; `description`: `` "The provider granted a benefit of a plan or a pack: features, credits, a license key. `targetId` is the benefit." ``; `recordedBy`: `` "The billing webhook (`/billing/events`), for the entity the customer belongs to; a free plan's own events record nothing" ``; \} | - |
+| `billing.benefit_granted.scope` | `"entity"` | `'entity'` |
+| `billing.benefit_granted.data` | \{ `benefitType`: `"string"`; \} | - |
+| `billing.benefit_granted.data.benefitType` | `"string"` | `STRING` |
+| `billing.benefit_granted.channels` | readonly \[\] | `[]` |
+| `billing.benefit_granted.description` | `` "The provider granted a benefit of a plan or a pack: features, credits, a license key. `targetId` is the benefit." `` | `` 'The provider granted a benefit of a plan or a pack: features, credits, a license key. `targetId` is the benefit.' `` |
+| `billing.benefit_granted.recordedBy` | `` "The billing webhook (`/billing/events`), for the entity the customer belongs to; a free plan's own events record nothing" `` | `BY_WEBHOOK` |
+| <a id="property-billingbenefit_revoked"></a> `billing.benefit_revoked` | \{ `scope`: `"entity"`; `data`: \{ `benefitType`: `"string"`; \}; `channels`: readonly \[\]; `description`: `` "The provider revoked a benefit. `targetId` is the benefit." ``; `recordedBy`: `` "The billing webhook (`/billing/events`), for the entity the customer belongs to; a free plan's own events record nothing" ``; \} | - |
+| `billing.benefit_revoked.scope` | `"entity"` | `'entity'` |
+| `billing.benefit_revoked.data` | \{ `benefitType`: `"string"`; \} | - |
+| `billing.benefit_revoked.data.benefitType` | `"string"` | `STRING` |
+| `billing.benefit_revoked.channels` | readonly \[\] | `[]` |
+| `billing.benefit_revoked.description` | `` "The provider revoked a benefit. `targetId` is the benefit." `` | `` 'The provider revoked a benefit. `targetId` is the benefit.' `` |
+| `billing.benefit_revoked.recordedBy` | `` "The billing webhook (`/billing/events`), for the entity the customer belongs to; a free plan's own events record nothing" `` | `BY_WEBHOOK` |
+| <a id="property-billingcredits_low"></a> `billing.credits_low` | \{ `scope`: `"entity"`; `data`: \{ `balance`: `"number"`; `threshold`: `"number"`; `meter`: `"string?"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "A spend took the credit balance to `threshold` or below (`setupAi({ credits: { lowBalanceThreshold } })`): once per crossing. The actor is the member whose spend crossed it." ``; `recordedBy`: `` "A metered AI call's settle (`setupAi`)" ``; \} | - |
+| `billing.credits_low.scope` | `"entity"` | `'entity'` |
+| `billing.credits_low.data` | \{ `balance`: `"number"`; `threshold`: `"number"`; `meter`: `"string?"`; \} | - |
+| `billing.credits_low.data.balance` | `"number"` | `NUMBER` |
+| `billing.credits_low.data.threshold` | `"number"` | `NUMBER` |
+| `billing.credits_low.data.meter` | `"string?"` | `OPTIONAL_STRING` |
+| `billing.credits_low.channels` | readonly \[`"in-app"`\] | - |
+| `billing.credits_low.description` | `` "A spend took the credit balance to `threshold` or below (`setupAi({ credits: { lowBalanceThreshold } })`): once per crossing. The actor is the member whose spend crossed it." `` | `` 'A spend took the credit balance to `threshold` or below (`setupAi({ credits: { lowBalanceThreshold } })`): once per crossing. The actor is the member whose spend crossed it.' `` |
+| `billing.credits_low.recordedBy` | `` "A metered AI call's settle (`setupAi`)" `` | 'A metered AI call\\'s settle (\`setupAi\`)' |
+| <a id="property-billingsave_offer_made"></a> `billing.save_offer_made` | \{ `scope`: `"entity"`; `data`: \{ `reason`: `"string"`; `offer`: `"string"`; \}; `channels`: readonly \[\]; `description`: `` "The cancel flow made a billing manager (the actor) a save offer instead of cancelling at once: `reason` is the cancellation reason, `offer` is `pause`, `downgrade` or `discount`. `targetId` is the subscription." ``; `recordedBy`: `` "`billing:cancelSubscription`, with `setupBilling({ lifecycle: { saveOffers } })`" ``; \} | - |
+| `billing.save_offer_made.scope` | `"entity"` | `'entity'` |
+| `billing.save_offer_made.data` | \{ `reason`: `"string"`; `offer`: `"string"`; \} | - |
+| `billing.save_offer_made.data.reason` | `"string"` | `STRING` |
+| `billing.save_offer_made.data.offer` | `"string"` | `STRING` |
+| `billing.save_offer_made.channels` | readonly \[\] | `[]` |
+| `billing.save_offer_made.description` | `` "The cancel flow made a billing manager (the actor) a save offer instead of cancelling at once: `reason` is the cancellation reason, `offer` is `pause`, `downgrade` or `discount`. `targetId` is the subscription." `` | `` 'The cancel flow made a billing manager (the actor) a save offer instead of cancelling at once: `reason` is the cancellation reason, `offer` is `pause`, `downgrade` or `discount`. `targetId` is the subscription.' `` |
+| `billing.save_offer_made.recordedBy` | `` "`billing:cancelSubscription`, with `setupBilling({ lifecycle: { saveOffers } })`" `` | `` '`billing:cancelSubscription`, with `setupBilling({ lifecycle: { saveOffers } })`' `` |
+| <a id="property-billingsave_offer_accepted"></a> `billing.save_offer_accepted` | \{ `scope`: `"entity"`; `data`: \{ `reason`: `"string"`; `offer`: `"string"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "A billing manager (the actor) accepted the cancel flow's save offer and kept the plan: `offer` is `pause`, `downgrade` or `discount`. `targetId` is the subscription." ``; `recordedBy`: `` "`billing:acceptSaveOffer`" ``; \} | - |
+| `billing.save_offer_accepted.scope` | `"entity"` | `'entity'` |
+| `billing.save_offer_accepted.data` | \{ `reason`: `"string"`; `offer`: `"string"`; \} | - |
+| `billing.save_offer_accepted.data.reason` | `"string"` | `STRING` |
+| `billing.save_offer_accepted.data.offer` | `"string"` | `STRING` |
+| `billing.save_offer_accepted.channels` | readonly \[`"in-app"`\] | - |
+| `billing.save_offer_accepted.description` | `` "A billing manager (the actor) accepted the cancel flow's save offer and kept the plan: `offer` is `pause`, `downgrade` or `discount`. `targetId` is the subscription." `` | 'A billing manager (the actor) accepted the cancel flow\\'s save offer and kept the plan: \`offer\` is \`pause\`, \`downgrade\` or \`discount\`. \`targetId\` is the subscription.' |
+| `billing.save_offer_accepted.recordedBy` | `` "`billing:acceptSaveOffer`" `` | `` '`billing:acceptSaveOffer`' `` |
+| <a id="property-billingcheckout_abandoned"></a> `billing.checkout_abandoned` | \{ `scope`: `"entity"`; `data`: \{ `productId`: `"string"`; \}; `channels`: readonly \[\]; `description`: `` "A checkout expired unpaid, once per checkout: the actor is the person who opened it. The `checkoutAbandoned` lifecycle email starts from it. `targetId` is the checkout." ``; `recordedBy`: `` "The billing webhook's `checkout.expired`, with `setupBilling({ lifecycle: { abandonedCheckout: true } })`" ``; \} | - |
+| `billing.checkout_abandoned.scope` | `"entity"` | `'entity'` |
+| `billing.checkout_abandoned.data` | \{ `productId`: `"string"`; \} | - |
+| `billing.checkout_abandoned.data.productId` | `"string"` | `STRING` |
+| `billing.checkout_abandoned.channels` | readonly \[\] | `[]` |
+| `billing.checkout_abandoned.description` | `` "A checkout expired unpaid, once per checkout: the actor is the person who opened it. The `checkoutAbandoned` lifecycle email starts from it. `targetId` is the checkout." `` | `` 'A checkout expired unpaid, once per checkout: the actor is the person who opened it. The `checkoutAbandoned` lifecycle email starts from it. `targetId` is the checkout.' `` |
+| `billing.checkout_abandoned.recordedBy` | `` "The billing webhook's `checkout.expired`, with `setupBilling({ lifecycle: { abandonedCheckout: true } })`" `` | 'The billing webhook\\'s \`checkout.expired\`, with \`setupBilling(\{ lifecycle: \{ abandonedCheckout: true \} \})\`' |
+| <a id="property-billingcontract_withdrawn"></a> `billing.contract_withdrawn` | \{ `scope`: `"entity"`; `data`: \{ `productId`: `"string"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "A billing manager (the actor) withdrew from a purchase inside its 14 days with the withdrawal button: the subscription ended at once and a receipt went out. Refund what is due with `billing.refundOrder`. `targetId` is the subscription." ``; `recordedBy`: `` "`billing:withdraw`, with `setupBilling({ lifecycle: { withdrawal: true } })`" ``; \} | - |
+| `billing.contract_withdrawn.scope` | `"entity"` | `'entity'` |
+| `billing.contract_withdrawn.data` | \{ `productId`: `"string"`; \} | - |
+| `billing.contract_withdrawn.data.productId` | `"string"` | `STRING` |
+| `billing.contract_withdrawn.channels` | readonly \[`"in-app"`\] | - |
+| `billing.contract_withdrawn.description` | `` "A billing manager (the actor) withdrew from a purchase inside its 14 days with the withdrawal button: the subscription ended at once and a receipt went out. Refund what is due with `billing.refundOrder`. `targetId` is the subscription." `` | `` 'A billing manager (the actor) withdrew from a purchase inside its 14 days with the withdrawal button: the subscription ended at once and a receipt went out. Refund what is due with `billing.refundOrder`. `targetId` is the subscription.' `` |
+| `billing.contract_withdrawn.recordedBy` | `` "`billing:withdraw`, with `setupBilling({ lifecycle: { withdrawal: true } })`" `` | `` '`billing:withdraw`, with `setupBilling({ lifecycle: { withdrawal: true } })`' `` |
+| <a id="property-billingtrial_pass_started"></a> `billing.trial_pass_started` | \{ `scope`: `"entity"`; `data`: \{ `plan`: `"string"`; `endsAt`: `"number"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "A new workspace started on a reverse trial: it holds `plan` as a pass, with no card, until `endsAt` (epoch milliseconds), then returns to the free plan. The actor is its owner. `targetId` is the subscription." ``; `recordedBy`: `` "The free plan's start, for a catalog plan with `trial: { pass: true }`" ``; \} | - |
+| `billing.trial_pass_started.scope` | `"entity"` | `'entity'` |
+| `billing.trial_pass_started.data` | \{ `plan`: `"string"`; `endsAt`: `"number"`; \} | - |
+| `billing.trial_pass_started.data.plan` | `"string"` | `STRING` |
+| `billing.trial_pass_started.data.endsAt` | `"number"` | `NUMBER` |
+| `billing.trial_pass_started.channels` | readonly \[`"in-app"`\] | - |
+| `billing.trial_pass_started.description` | `` "A new workspace started on a reverse trial: it holds `plan` as a pass, with no card, until `endsAt` (epoch milliseconds), then returns to the free plan. The actor is its owner. `targetId` is the subscription." `` | `` 'A new workspace started on a reverse trial: it holds `plan` as a pass, with no card, until `endsAt` (epoch milliseconds), then returns to the free plan. The actor is its owner. `targetId` is the subscription.' `` |
+| `billing.trial_pass_started.recordedBy` | `` "The free plan's start, for a catalog plan with `trial: { pass: true }`" `` | 'The free plan\\'s start, for a catalog plan with \`trial: \{ pass: true \}\`' |
+| <a id="property-billingcredits_exhausted"></a> `billing.credits_exhausted` | \{ `scope`: `"entity"`; `data`: \{ `balance`: `"number"`; `meter`: `"string?"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `"A spend took the credit balance from above zero to zero or below: once per crossing. The actor is the member whose spend crossed it."`; `recordedBy`: `` "A metered AI call's settle (`setupAi`)" ``; \} | - |
+| `billing.credits_exhausted.scope` | `"entity"` | `'entity'` |
+| `billing.credits_exhausted.data` | \{ `balance`: `"number"`; `meter`: `"string?"`; \} | - |
+| `billing.credits_exhausted.data.balance` | `"number"` | `NUMBER` |
+| `billing.credits_exhausted.data.meter` | `"string?"` | `OPTIONAL_STRING` |
+| `billing.credits_exhausted.channels` | readonly \[`"in-app"`\] | - |
+| `billing.credits_exhausted.description` | `"A spend took the credit balance from above zero to zero or below: once per crossing. The actor is the member whose spend crossed it."` | `'A spend took the credit balance from above zero to zero or below: once per crossing. The actor is the member whose spend crossed it.'` |
+| `billing.credits_exhausted.recordedBy` | `` "A metered AI call's settle (`setupAi`)" `` | 'A metered AI call\\'s settle (\`setupAi\`)' |
+| <a id="property-giftpurchased"></a> `gift.purchased` | \{ `scope`: `"entity"`; `data`: \{ `amount`: `"number?"`; `currency`: `"string?"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "A gift was paid for; its recipient is told by email, from the gift's own template. `targetId` is the gift. Its recipient's address is not kept here." ``; `recordedBy`: `` "The billing webhook's `order.paid` for a gift" ``; \} | - |
+| `gift.purchased.scope` | `"entity"` | `'entity'` |
+| `gift.purchased.data` | \{ `amount`: `"number?"`; `currency`: `"string?"`; \} | - |
+| `gift.purchased.data.amount` | `"number?"` | `OPTIONAL_NUMBER` |
+| `gift.purchased.data.currency` | `"string?"` | `OPTIONAL_STRING` |
+| `gift.purchased.channels` | readonly \[`"in-app"`\] | - |
+| `gift.purchased.description` | `` "A gift was paid for; its recipient is told by email, from the gift's own template. `targetId` is the gift. Its recipient's address is not kept here." `` | 'A gift was paid for; its recipient is told by email, from the gift\\'s own template. \`targetId\` is the gift. Its recipient\\'s address is not kept here.' |
+| `gift.purchased.recordedBy` | `` "The billing webhook's `order.paid` for a gift" `` | 'The billing webhook\\'s \`order.paid\` for a gift' |
+| <a id="property-giftclaimed"></a> `gift.claimed` | \{ `scope`: `"entity"`; `data`: \{ \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "The recipient claimed a gift: for the recipient's billing entity, its credits or its plan landed there; for the purchaser's, their gift was received. `targetId` is the gift." ``; `recordedBy`: `` "The billing webhook's `order.paid` for a gift's claim, or `claimGift` for a plan pass" ``; \} | - |
+| `gift.claimed.scope` | `"entity"` | `'entity'` |
+| `gift.claimed.data` | \{ \} | `{}` |
+| `gift.claimed.channels` | readonly \[`"in-app"`\] | - |
+| `gift.claimed.description` | `` "The recipient claimed a gift: for the recipient's billing entity, its credits or its plan landed there; for the purchaser's, their gift was received. `targetId` is the gift." `` | 'The recipient claimed a gift: for the recipient\\'s billing entity, its credits or its plan landed there; for the purchaser\\'s, their gift was received. \`targetId\` is the gift.' |
+| `gift.claimed.recordedBy` | `` "The billing webhook's `order.paid` for a gift's claim, or `claimGift` for a plan pass" `` | 'The billing webhook\\'s \`order.paid\` for a gift\\'s claim, or \`claimGift\` for a plan pass' |
+| <a id="property-giftpass_started"></a> `gift.pass_started` | \{ `scope`: `"entity"`; `data`: \{ `plan`: `"string"`; `months`: `"number"`; `endsAt`: `"number"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "A workspace claimed a plan pass: it holds `plan` until `endsAt` (epoch milliseconds), with no card and no renewal. `targetId` is the gift." ``; `recordedBy`: `` "`claimGift`, for a plan pass" ``; \} | - |
+| `gift.pass_started.scope` | `"entity"` | `'entity'` |
+| `gift.pass_started.data` | \{ `plan`: `"string"`; `months`: `"number"`; `endsAt`: `"number"`; \} | - |
+| `gift.pass_started.data.plan` | `"string"` | `STRING` |
+| `gift.pass_started.data.months` | `"number"` | `NUMBER` |
+| `gift.pass_started.data.endsAt` | `"number"` | `NUMBER` |
+| `gift.pass_started.channels` | readonly \[`"in-app"`\] | - |
+| `gift.pass_started.description` | `` "A workspace claimed a plan pass: it holds `plan` until `endsAt` (epoch milliseconds), with no card and no renewal. `targetId` is the gift." `` | `` 'A workspace claimed a plan pass: it holds `plan` until `endsAt` (epoch milliseconds), with no card and no renewal. `targetId` is the gift.' `` |
+| `gift.pass_started.recordedBy` | `` "`claimGift`, for a plan pass" `` | `` '`claimGift`, for a plan pass' `` |
+| <a id="property-giftpass_ending"></a> `gift.pass_ending` | \{ `scope`: `"entity"`; `data`: \{ `plan`: `"string"`; `endsAt`: `"number"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "A workspace's plan pass ends in a week: its billing managers are offered to keep the plan, in the app and by email. `targetId` is the gift." ``; `recordedBy`: `"The gift sweep, seven days before the pass ends"`; \} | - |
+| `gift.pass_ending.scope` | `"entity"` | `'entity'` |
+| `gift.pass_ending.data` | \{ `plan`: `"string"`; `endsAt`: `"number"`; \} | - |
+| `gift.pass_ending.data.plan` | `"string"` | `STRING` |
+| `gift.pass_ending.data.endsAt` | `"number"` | `NUMBER` |
+| `gift.pass_ending.channels` | readonly \[`"in-app"`\] | - |
+| `gift.pass_ending.description` | `` "A workspace's plan pass ends in a week: its billing managers are offered to keep the plan, in the app and by email. `targetId` is the gift." `` | 'A workspace\\'s plan pass ends in a week: its billing managers are offered to keep the plan, in the app and by email. \`targetId\` is the gift.' |
+| `gift.pass_ending.recordedBy` | `"The gift sweep, seven days before the pass ends"` | `'The gift sweep, seven days before the pass ends'` |
+| <a id="property-giftpass_ended"></a> `gift.pass_ended` | \{ `scope`: `"entity"`; `data`: \{ `plan`: `"string"`; `outcome`: `"string"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "A workspace's plan pass is over: `outcome` is `returned` when it went back to the free plan and `kept` when the plan was paid for. `targetId` is the gift." ``; `recordedBy`: `"The gift sweep, or the billing webhook when the plan is kept"`; \} | - |
+| `gift.pass_ended.scope` | `"entity"` | `'entity'` |
+| `gift.pass_ended.data` | \{ `plan`: `"string"`; `outcome`: `"string"`; \} | - |
+| `gift.pass_ended.data.plan` | `"string"` | `STRING` |
+| `gift.pass_ended.data.outcome` | `"string"` | `STRING` |
+| `gift.pass_ended.channels` | readonly \[`"in-app"`\] | - |
+| `gift.pass_ended.description` | `` "A workspace's plan pass is over: `outcome` is `returned` when it went back to the free plan and `kept` when the plan was paid for. `targetId` is the gift." `` | 'A workspace\\'s plan pass is over: \`outcome\` is \`returned\` when it went back to the free plan and \`kept\` when the plan was paid for. \`targetId\` is the gift.' |
+| `gift.pass_ended.recordedBy` | `"The gift sweep, or the billing webhook when the plan is kept"` | `'The gift sweep, or the billing webhook when the plan is kept'` |
+| <a id="property-giftrefunded"></a> `gift.refunded` | \{ `scope`: `"entity"`; `data`: \{ \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "A gift's purchase was refunded before it was claimed. `targetId` is the gift." ``; `recordedBy`: `` "The billing webhook's `order.refunded` for a gift" ``; \} | - |
+| `gift.refunded.scope` | `"entity"` | `'entity'` |
+| `gift.refunded.data` | \{ \} | `{}` |
+| `gift.refunded.channels` | readonly \[`"in-app"`\] | - |
+| `gift.refunded.description` | `` "A gift's purchase was refunded before it was claimed. `targetId` is the gift." `` | 'A gift\\'s purchase was refunded before it was claimed. \`targetId\` is the gift.' |
+| `gift.refunded.recordedBy` | `` "The billing webhook's `order.refunded` for a gift" `` | 'The billing webhook\\'s \`order.refunded\` for a gift' |
+| <a id="property-referralclaimed"></a> `referral.claimed` | \{ `scope`: `"entity"`; `data`: \{ \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "Someone signed up through a referral link, on the referrer's billing entity, by the app: never who signed up. `targetId` is the referral." ``; `recordedBy`: `` "`referrals:claimReferral` (`setupReferrals`)" ``; \} | - |
+| `referral.claimed.scope` | `"entity"` | `'entity'` |
+| `referral.claimed.data` | \{ \} | `{}` |
+| `referral.claimed.channels` | readonly \[`"in-app"`\] | - |
+| `referral.claimed.description` | `` "Someone signed up through a referral link, on the referrer's billing entity, by the app: never who signed up. `targetId` is the referral." `` | 'Someone signed up through a referral link, on the referrer\\'s billing entity, by the app: never who signed up. \`targetId\` is the referral.' |
+| `referral.claimed.recordedBy` | `` "`referrals:claimReferral` (`setupReferrals`)" `` | `` '`referrals:claimReferral` (`setupReferrals`)' `` |
+| <a id="property-referralrewarded"></a> `referral.rewarded` | \{ `scope`: `"entity"`; `data`: \{ \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "A referral's reward was granted, once its hold passed. `targetId` is the referral." ``; `recordedBy`: `` "The referral sweep (`referrals:runReferralSweep`, `setupReferrals`), when a hold ends" ``; \} | - |
+| `referral.rewarded.scope` | `"entity"` | `'entity'` |
+| `referral.rewarded.data` | \{ \} | `{}` |
+| `referral.rewarded.channels` | readonly \[`"in-app"`\] | - |
+| `referral.rewarded.description` | `` "A referral's reward was granted, once its hold passed. `targetId` is the referral." `` | 'A referral\\'s reward was granted, once its hold passed. \`targetId\` is the referral.' |
+| `referral.rewarded.recordedBy` | `` "The referral sweep (`referrals:runReferralSweep`, `setupReferrals`), when a hold ends" `` | `` 'The referral sweep (`referrals:runReferralSweep`, `setupReferrals`), when a hold ends' `` |
+| <a id="property-emailbounced"></a> `email.bounced` | \{ `scope`: `"account"`; `data`: \{ \}; `channels`: readonly \[`"in-app"`\]; `description`: `"An email to the account's address bounced: the address may be wrong or closed. Neither the address nor the email is kept here."`; `recordedBy`: `` "The email webhook (`/email/events`), for an account whose address an `email.bounced` event names" ``; \} | - |
+| `email.bounced.scope` | `"account"` | `'account'` |
+| `email.bounced.data` | \{ \} | `{}` |
+| `email.bounced.channels` | readonly \[`"in-app"`\] | - |
+| `email.bounced.description` | `"An email to the account's address bounced: the address may be wrong or closed. Neither the address nor the email is kept here."` | 'An email to the account\\'s address bounced: the address may be wrong or closed. Neither the address nor the email is kept here.' |
+| `email.bounced.recordedBy` | `` "The email webhook (`/email/events`), for an account whose address an `email.bounced` event names" `` | `` 'The email webhook (`/email/events`), for an account whose address an `email.bounced` event names' `` |
+| <a id="property-emailsuppression_lifted"></a> `email.suppression_lifted` | \{ `scope`: `"account"`; `data`: \{ `origin`: `"string"`; \}; `channels`: readonly \[\]; `description`: `` "An administrator (the actor) lifted the email provider's suppression of an address, so mail reaches it again: `origin` is why it was suppressed (`bounce`, `complaint`, `manual`, `dropped`). The account that holds the address is the subject, when one does; the address is never kept here." ``; `recordedBy`: `` "`email:liftSuppression` (`setupEmail`), from the admin console's Suppressions tab" ``; \} | - |
+| `email.suppression_lifted.scope` | `"account"` | `'account'` |
+| `email.suppression_lifted.data` | \{ `origin`: `"string"`; \} | - |
+| `email.suppression_lifted.data.origin` | `"string"` | `STRING` |
+| `email.suppression_lifted.channels` | readonly \[\] | `[]` |
+| `email.suppression_lifted.description` | `` "An administrator (the actor) lifted the email provider's suppression of an address, so mail reaches it again: `origin` is why it was suppressed (`bounce`, `complaint`, `manual`, `dropped`). The account that holds the address is the subject, when one does; the address is never kept here." `` | 'An administrator (the actor) lifted the email provider\\'s suppression of an address, so mail reaches it again: \`origin\` is why it was suppressed (\`bounce\`, \`complaint\`, \`manual\`, \`dropped\`). The account that holds the address is the subject, when one does; the address is never kept here.' |
+| `email.suppression_lifted.recordedBy` | `` "`email:liftSuppression` (`setupEmail`), from the admin console's Suppressions tab" `` | '\`email:liftSuppression\` (\`setupEmail\`), from the admin console\\'s Suppressions tab' |
+| <a id="property-webhookreplayed"></a> `webhook.replayed` | \{ `scope`: `"account"`; `data`: \{ `service`: `"string"`; `delivery`: `"string"`; `type`: `"string?"`; \}; `channels`: readonly \[\]; `description`: `` "An administrator (the actor) asked a provider to send a webhook delivery again: `service` is `billing` or `email`, `delivery` the provider's delivery id and `type` its event type. The replay arrives at the route like any delivery." ``; `recordedBy`: `` "`webhooks:replayWebhookDelivery` (`setupWebhooks`), from the admin console's Webhooks tab or DevTools" ``; \} | - |
+| `webhook.replayed.scope` | `"account"` | `'account'` |
+| `webhook.replayed.data` | \{ `service`: `"string"`; `delivery`: `"string"`; `type`: `"string?"`; \} | - |
+| `webhook.replayed.data.service` | `"string"` | `STRING` |
+| `webhook.replayed.data.delivery` | `"string"` | `STRING` |
+| `webhook.replayed.data.type` | `"string?"` | `OPTIONAL_STRING` |
+| `webhook.replayed.channels` | readonly \[\] | `[]` |
+| `webhook.replayed.description` | `` "An administrator (the actor) asked a provider to send a webhook delivery again: `service` is `billing` or `email`, `delivery` the provider's delivery id and `type` its event type. The replay arrives at the route like any delivery." `` | 'An administrator (the actor) asked a provider to send a webhook delivery again: \`service\` is \`billing\` or \`email\`, \`delivery\` the provider\\'s delivery id and \`type\` its event type. The replay arrives at the route like any delivery.' |
+| `webhook.replayed.recordedBy` | `` "`webhooks:replayWebhookDelivery` (`setupWebhooks`), from the admin console's Webhooks tab or DevTools" `` | '\`webhooks:replayWebhookDelivery\` (\`setupWebhooks\`), from the admin console\\'s Webhooks tab or DevTools' |
+| <a id="property-consentgranted"></a> `consent.granted` | \{ `scope`: `"account"`; `data`: \{ `kind`: `"string"`; `version`: `"string"`; `source`: `"string"`; \}; `channels`: readonly \[\]; `description`: `` "The account agreed to a document or an opt-in, chose optional storage, or passed the age check: the `kind`, the `version` it agreed to (for `storage`, the purposes it allowed; for `age`, the minimum it passed) and where it came from (`sign-up`, `prompt` or `settings`). Never the age typed." ``; `recordedBy`: `` "Account creation (`setupAccount`'s required consents), `account:grantConsent` and `account:chooseStorage`" ``; \} | - |
+| `consent.granted.scope` | `"account"` | `'account'` |
+| `consent.granted.data` | \{ `kind`: `"string"`; `version`: `"string"`; `source`: `"string"`; \} | - |
+| `consent.granted.data.kind` | `"string"` | `STRING` |
+| `consent.granted.data.version` | `"string"` | `STRING` |
+| `consent.granted.data.source` | `"string"` | `STRING` |
+| `consent.granted.channels` | readonly \[\] | `[]` |
+| `consent.granted.description` | `` "The account agreed to a document or an opt-in, chose optional storage, or passed the age check: the `kind`, the `version` it agreed to (for `storage`, the purposes it allowed; for `age`, the minimum it passed) and where it came from (`sign-up`, `prompt` or `settings`). Never the age typed." `` | `` 'The account agreed to a document or an opt-in, chose optional storage, or passed the age check: the `kind`, the `version` it agreed to (for `storage`, the purposes it allowed; for `age`, the minimum it passed) and where it came from (`sign-up`, `prompt` or `settings`). Never the age typed.' `` |
+| `consent.granted.recordedBy` | `` "Account creation (`setupAccount`'s required consents), `account:grantConsent` and `account:chooseStorage`" `` | 'Account creation (\`setupAccount\`\\'s required consents), \`account:grantConsent\` and \`account:chooseStorage\`' |
+| <a id="property-consentwithdrawn"></a> `consent.withdrawn` | \{ `scope`: `"account"`; `data`: \{ `kind`: `"string"`; `version`: `"string"`; `source`: `"string"`; \}; `channels`: readonly \[\]; `description`: `` "The account withdrew a consent, or chose to allow no optional storage: the `kind` and the `version` it had agreed to. A required consent can't be withdrawn." ``; `recordedBy`: `` "`account:withdrawConsent` and `account:chooseStorage`" ``; \} | - |
+| `consent.withdrawn.scope` | `"account"` | `'account'` |
+| `consent.withdrawn.data` | \{ `kind`: `"string"`; `version`: `"string"`; `source`: `"string"`; \} | - |
+| `consent.withdrawn.data.kind` | `"string"` | `STRING` |
+| `consent.withdrawn.data.version` | `"string"` | `STRING` |
+| `consent.withdrawn.data.source` | `"string"` | `STRING` |
+| `consent.withdrawn.channels` | readonly \[\] | `[]` |
+| `consent.withdrawn.description` | `` "The account withdrew a consent, or chose to allow no optional storage: the `kind` and the `version` it had agreed to. A required consent can't be withdrawn." `` | 'The account withdrew a consent, or chose to allow no optional storage: the \`kind\` and the \`version\` it had agreed to. A required consent can\\'t be withdrawn.' |
+| `consent.withdrawn.recordedBy` | `` "`account:withdrawConsent` and `account:chooseStorage`" `` | `` '`account:withdrawConsent` and `account:chooseStorage`' `` |
+| <a id="property-accountcreated"></a> `account.created` | \{ `scope`: `"account"`; `data`: \{ `invite`: `"string?"`; \}; `channels`: readonly \[\]; `description`: `` "An account was created: the growth funnel's sign-up. `invite` is the label of the invite code or access link that admitted it, or the kind of ticket that let it in (`invite-code`, `access-link`, `waitlist` and the rest `access.ticket_used` names) when it had no label; absent for an account no ticket admitted. Never the address." ``; `recordedBy`: `"The account's creation, by its database hook"`; \} | - |
+| `account.created.scope` | `"account"` | `'account'` |
+| `account.created.data` | \{ `invite`: `"string?"`; \} | - |
+| `account.created.data.invite` | `"string?"` | `OPTIONAL_STRING` |
+| `account.created.channels` | readonly \[\] | `[]` |
+| `account.created.description` | `` "An account was created: the growth funnel's sign-up. `invite` is the label of the invite code or access link that admitted it, or the kind of ticket that let it in (`invite-code`, `access-link`, `waitlist` and the rest `access.ticket_used` names) when it had no label; absent for an account no ticket admitted. Never the address." `` | 'An account was created: the growth funnel\\'s sign-up. \`invite\` is the label of the invite code or access link that admitted it, or the kind of ticket that let it in (\`invite-code\`, \`access-link\`, \`waitlist\` and the rest \`access.ticket\_used\` names) when it had no label; absent for an account no ticket admitted. Never the address.' |
+| `account.created.recordedBy` | `"The account's creation, by its database hook"` | 'The account\\'s creation, by its database hook' |
+| <a id="property-accountactivated"></a> `account.activated` | \{ `scope`: `"account"`; `data`: \{ `kind`: `"string"`; \}; `channels`: readonly \[\]; `description`: `` "The account reached activation, once: `kind` is the event that counted, the one `setupAudit({ activation })` names, or the account's first event of the app's own (`app.*`) when none is named. An event recorded while an administrator acted as the account never counts. The `reviewAsk` lifecycle email starts from it." ``; `recordedBy`: `"The event path itself, as it records the activation event"`; \} | - |
+| `account.activated.scope` | `"account"` | `'account'` |
+| `account.activated.data` | \{ `kind`: `"string"`; \} | - |
+| `account.activated.data.kind` | `"string"` | `STRING` |
+| `account.activated.channels` | readonly \[\] | `[]` |
+| `account.activated.description` | `` "The account reached activation, once: `kind` is the event that counted, the one `setupAudit({ activation })` names, or the account's first event of the app's own (`app.*`) when none is named. An event recorded while an administrator acted as the account never counts. The `reviewAsk` lifecycle email starts from it." `` | 'The account reached activation, once: \`kind\` is the event that counted, the one \`setupAudit(\{ activation \})\` names, or the account\\'s first event of the app\\'s own (\`app.\*\`) when none is named. An event recorded while an administrator acted as the account never counts. The \`reviewAsk\` lifecycle email starts from it.' |
+| `account.activated.recordedBy` | `"The event path itself, as it records the activation event"` | `'The event path itself, as it records the activation event'` |
+| <a id="property-accountdata_exported"></a> `account.data_exported` | \{ `scope`: `"account"`; `data`: \{ \}; `channels`: readonly \[\]; `description`: `"The account exported its data: a file behind a link that expires within the hour."`; `recordedBy`: `` "`account:exportAccountData`" ``; \} | - |
+| `account.data_exported.scope` | `"account"` | `'account'` |
+| `account.data_exported.data` | \{ \} | `{}` |
+| `account.data_exported.channels` | readonly \[\] | `[]` |
+| `account.data_exported.description` | `"The account exported its data: a file behind a link that expires within the hour."` | `'The account exported its data: a file behind a link that expires within the hour.'` |
+| `account.data_exported.recordedBy` | `` "`account:exportAccountData`" `` | `` '`account:exportAccountData`' `` |
+| <a id="property-accountdeletion_scheduled"></a> `account.deletion_scheduled` | \{ `scope`: `"account"`; `data`: \{ \}; `channels`: readonly \[\]; `description`: `"The account asked to be deleted: the deletion waits out its grace period, and the account can cancel it until then."`; `recordedBy`: `` "`/delete-user`, once `setupAccount` is the app's account instance" ``; \} | - |
+| `account.deletion_scheduled.scope` | `"account"` | `'account'` |
+| `account.deletion_scheduled.data` | \{ \} | `{}` |
+| `account.deletion_scheduled.channels` | readonly \[\] | `[]` |
+| `account.deletion_scheduled.description` | `"The account asked to be deleted: the deletion waits out its grace period, and the account can cancel it until then."` | `'The account asked to be deleted: the deletion waits out its grace period, and the account can cancel it until then.'` |
+| `account.deletion_scheduled.recordedBy` | `` "`/delete-user`, once `setupAccount` is the app's account instance" `` | '\`/delete-user\`, once \`setupAccount\` is the app\\'s account instance' |
+| <a id="property-accountdeletion_canceled"></a> `account.deletion_canceled` | \{ `scope`: `"account"`; `data`: \{ \}; `channels`: readonly \[\]; `description`: `"The account kept itself: it cancelled a scheduled deletion from the app, or with the link in the email."`; `recordedBy`: `` "`account:cancelAccountDeletion`" ``; \} | - |
+| `account.deletion_canceled.scope` | `"account"` | `'account'` |
+| `account.deletion_canceled.data` | \{ \} | `{}` |
+| `account.deletion_canceled.channels` | readonly \[\] | `[]` |
+| `account.deletion_canceled.description` | `"The account kept itself: it cancelled a scheduled deletion from the app, or with the link in the email."` | `'The account kept itself: it cancelled a scheduled deletion from the app, or with the link in the email.'` |
+| `account.deletion_canceled.recordedBy` | `` "`account:cancelAccountDeletion`" `` | `` '`account:cancelAccountDeletion`' `` |
+| <a id="property-accounterasure_failed"></a> `account.erasure_failed` | \{ `scope`: `"account"`; `data`: \{ `source`: `"string"`; `attempts`: `"number"`; \}; `channels`: readonly \[\]; `description`: `` "A participant of a deleted account's erasure gave up after `attempts` tries: `source` names it. The account is gone, so the row names none; administrators read it." ``; `recordedBy`: `` "An erasure (`account.forget`), once a participant used up its retries" ``; \} | - |
+| `account.erasure_failed.scope` | `"account"` | `'account'` |
+| `account.erasure_failed.data` | \{ `source`: `"string"`; `attempts`: `"number"`; \} | - |
+| `account.erasure_failed.data.source` | `"string"` | `STRING` |
+| `account.erasure_failed.data.attempts` | `"number"` | `NUMBER` |
+| `account.erasure_failed.channels` | readonly \[\] | `[]` |
+| `account.erasure_failed.description` | `` "A participant of a deleted account's erasure gave up after `attempts` tries: `source` names it. The account is gone, so the row names none; administrators read it." `` | 'A participant of a deleted account\\'s erasure gave up after \`attempts\` tries: \`source\` names it. The account is gone, so the row names none; administrators read it.' |
+| `account.erasure_failed.recordedBy` | `` "An erasure (`account.forget`), once a participant used up its retries" `` | `` 'An erasure (`account.forget`), once a participant used up its retries' `` |
 
 ***
 
@@ -2007,8 +1941,6 @@ const vBackendEvent: VObject<{
   | `data.${string}`> = vRecordedEvent;
 ```
 
-Defined in: [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts)
-
 The event `onEvent` receives: the row as recorded, with its id and when it
 was recorded (epoch ms). Use it as your action's `args`:
 `internalAction({ args: { event: vBackendEvent }, handler })`.
@@ -2020,8 +1952,6 @@ was recorded (epoch ms). Use it as your action's `args`:
 ```ts
 function defineActivation(tasks): Activation;
 ```
-
-Defined in: [src/convex/activation-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/activation-rules.ts)
 
 The activation checklist: three to seven first tasks that lead to value,
 each done when one of your own events (or one the package records) is
@@ -2059,8 +1989,6 @@ export const activation = defineActivation([
 ```ts
 function setupAudit(components, options?): Audit;
 ```
-
-Defined in: [src/convex/integrations/audit.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/audit.ts)
 
 The shared event path: record an event of the package's catalog or of
 your own, read the activity trail back, and hear of every event.

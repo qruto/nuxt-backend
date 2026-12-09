@@ -14,8 +14,6 @@ navigation:
 
 ### SearchConfig
 
-Defined in: [src/convex/integrations/search.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/search.ts)
-
 #### Type Parameters
 
 | Type Parameter |
@@ -26,12 +24,12 @@ Defined in: [src/convex/integrations/search.ts](https://github.com/qruto/nuxt-ba
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="table"></a> `table` | `T` | The table to search. | [src/convex/integrations/search.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/search.ts) |
-| <a id="index"></a> `index` | `I` | The `searchIndex` name on that table. | [src/convex/integrations/search.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/search.ts) |
-| <a id="searchfield"></a> `searchField` | `NamedSearchIndex`\<`TableInfo`\<`DM`, `T`\>, `I`\>\[`"searchField"`\] | The search field declared on the index. | [src/convex/integrations/search.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/search.ts) |
-| <a id="defaultlimit"></a> `defaultLimit?` | `number` | Default number of results when the caller omits `limit` (default 20). | [src/convex/integrations/search.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/search.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="table"></a> `table` | `T` | The table to search. |
+| <a id="index"></a> `index` | `I` | The `searchIndex` name on that table. |
+| <a id="searchfield"></a> `searchField` | `NamedSearchIndex`\<`TableInfo`\<`DM`, `T`\>, `I`\>\[`"searchField"`\] | The search field declared on the index. |
+| <a id="defaultlimit"></a> `defaultLimit?` | `number` | Default number of results when the caller omits `limit` (default 20). |
 
 ## Functions
 
@@ -42,8 +40,6 @@ function search<DM, T>(ctx, table): {
   withSearchIndex<I>(index): SearchIndexBound<DM, T, I>;
 };
 ```
-
-Defined in: [src/convex/integrations/search.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/search.ts)
 
 A fluent, type-safe builder over Convex's native full-text search. Index
 names, search fields, and `eq` filter fields are all checked against your
@@ -66,9 +62,9 @@ schema's `searchIndex` definitions.
 
 #### Returns
 
-| Name | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| `withSearchIndex()` | (`index`) => `SearchIndexBound`\<`DM`, `T`, `I`\> | Pick the `searchIndex` (by name) to query. | [src/convex/integrations/search.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/search.ts) |
+| Name | Type | Description |
+| ------ | ------ | ------ |
+| `withSearchIndex()` | (`index`) => `SearchIndexBound`\<`DM`, `T`, `I`\> | Pick the `searchIndex` (by name) to query. |
 
 #### Example
 
@@ -90,8 +86,6 @@ function defineSearch<DM, T, I>(query, config): RegisteredQuery<"public", {
   limit?: number;
 }, Promise<Doc<DM, T>[]>>;
 ```
-
-Defined in: [src/convex/integrations/search.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/search.ts)
 
 Define a ready-to-call Convex search query from a search-index config. The
 generated query takes `{ query: string, limit?: number }` and returns the

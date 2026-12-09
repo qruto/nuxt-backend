@@ -14,39 +14,33 @@ navigation:
 
 ### FunnelBreakdownRow
 
-Defined in: [src/convex/funnel-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/funnel-rules.ts)
-
 One value of a dimension, with the people of each step counted under it.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="value"></a> `value` | `string` | The value: a campaign, an answer's name, an invite's label, a referral code, a promotion's key; `direct` for none, `other` past the values kept apart. | [src/convex/funnel-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/funnel-rules.ts) |
-| <a id="label"></a> `label?` | `string` | A referral code's owner, by name, while the account exists. | [src/convex/funnel-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/funnel-rules.ts) |
-| <a id="counts"></a> `counts` | `Record`\<[`PersonStep`](#personstep), `number`\> | The people of each step counted under it. | [src/convex/funnel-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/funnel-rules.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="value"></a> `value` | `string` | The value: a campaign, an answer's name, an invite's label, a referral code, a promotion's key; `direct` for none, `other` past the values kept apart. |
+| <a id="label"></a> `label?` | `string` | A referral code's owner, by name, while the account exists. |
+| <a id="counts"></a> `counts` | `Record`\<[`PersonStep`](#personstep), `number`\> | The people of each step counted under it. |
 
 ***
 
 ### FunnelCohort
 
-Defined in: [src/convex/funnel-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/funnel-rules.ts)
-
 One sign-up week's cohort.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="week"></a> `week` | `number` | The week's start (Monday, 00:00 UTC), epoch ms. | [src/convex/funnel-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/funnel-rules.ts) |
-| <a id="size"></a> `size` | `number` | The accounts that signed up in it. | [src/convex/funnel-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/funnel-rules.ts) |
-| <a id="active"></a> `active` | `number`[] | How many of them were active in each week from it on: the first is its own week. | [src/convex/funnel-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/funnel-rules.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="week"></a> `week` | `number` | The week's start (Monday, 00:00 UTC), epoch ms. |
+| <a id="size"></a> `size` | `number` | The accounts that signed up in it. |
+| <a id="active"></a> `active` | `number`[] | How many of them were active in each week from it on: the first is its own week. |
 
 ***
 
 ### FunnelReport
-
-Defined in: [src/convex/funnel-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/funnel-rules.ts)
 
 The growth funnel over a run of weeks, as `getFunnel` answers it.
 
@@ -56,229 +50,205 @@ The growth funnel over a run of weeks, as `getFunnel` answers it.
 
 #### Properties
 
-| Property | Type | Description | Inherited from | Defined in |
-| ------ | ------ | ------ | ------ | ------ |
-| <a id="waitlist"></a> `waitlist` | `number` | - | `Record.waitlist` |  |
-| <a id="trial"></a> `trial` | `number` | - | `Record.trial` |  |
-| <a id="paid"></a> `paid` | `number` | - | `Record.paid` |  |
-| <a id="admitted"></a> `admitted` | `number` | - | `Record.admitted` |  |
-| <a id="signup"></a> `signup` | `number` | - | `Record.signup` |  |
-| <a id="activation"></a> `activation` | `number` | - | `Record.activation` |  |
-| <a id="weeks"></a> `weeks` | `number` | How many weeks it covers. | - | [src/convex/funnel-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/funnel-rules.ts) |
-| <a id="since"></a> `since` | `number` | The first week's start, epoch ms. | - | [src/convex/funnel-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/funnel-rules.ts) |
-| <a id="until"></a> `until` | `number` | The last week's start, epoch ms. | - | [src/convex/funnel-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/funnel-rules.ts) |
-| <a id="breakdowns"></a> `breakdowns` | `Record`\<[`FunnelDimension`](#funneldimension), [`FunnelBreakdownRow`](#funnelbreakdownrow)[]\> | Each person step broken down by each dimension: the values with anyone in them. | - | [src/convex/funnel-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/funnel-rules.ts) |
-| <a id="cohorts"></a> `cohorts` | [`FunnelCohort`](#funnelcohort)[] | The sign-up weeks, oldest first, with their retention. | - | [src/convex/funnel-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/funnel-rules.ts) |
-| <a id="otheranswers"></a> `otherAnswers` | `string`[] | The latest "Other" answers' own words, newest first. | - | [src/convex/funnel-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/funnel-rules.ts) |
+| Property | Type | Description | Inherited from |
+| ------ | ------ | ------ | ------ |
+| <a id="waitlist"></a> `waitlist` | `number` | - | `Record.waitlist` |
+| <a id="trial"></a> `trial` | `number` | - | `Record.trial` |
+| <a id="paid"></a> `paid` | `number` | - | `Record.paid` |
+| <a id="admitted"></a> `admitted` | `number` | - | `Record.admitted` |
+| <a id="signup"></a> `signup` | `number` | - | `Record.signup` |
+| <a id="activation"></a> `activation` | `number` | - | `Record.activation` |
+| <a id="weeks"></a> `weeks` | `number` | How many weeks it covers. | - |
+| <a id="since"></a> `since` | `number` | The first week's start, epoch ms. | - |
+| <a id="until"></a> `until` | `number` | The last week's start, epoch ms. | - |
+| <a id="breakdowns"></a> `breakdowns` | `Record`\<[`FunnelDimension`](#funneldimension), [`FunnelBreakdownRow`](#funnelbreakdownrow)[]\> | Each person step broken down by each dimension: the values with anyone in them. | - |
+| <a id="cohorts"></a> `cohorts` | [`FunnelCohort`](#funnelcohort)[] | The sign-up weeks, oldest first, with their retention. | - |
+| <a id="otheranswers"></a> `otherAnswers` | `string`[] | The latest "Other" answers' own words, newest first. | - |
 
 ***
 
 ### AdminUser
 
-Defined in: [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts)
-
 One account, as the console lists it. Never a session token.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="id"></a> `id` | `string` | - | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="email"></a> `email` | `string` | - | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="name"></a> `name` | `string` | - | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="image"></a> `image` | `string` \| `null` | - | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="role"></a> `role` | `string` | The app-wide role (several comma-separated); `'user'` when unset. | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="administrator"></a> `administrator` | `boolean` | Whether it is an administrator (one of the admin roles, or named by id): such an account is never impersonated. | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="banned"></a> `banned` | `boolean` | - | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="banreason"></a> `banReason` | `string` \| `null` | Why it was banned, as the administrator wrote it; `null` when not banned or none was given. | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="banexpires"></a> `banExpires` | `number` \| `null` | When the ban lifts by itself, epoch ms; `null` for a ban until lifted. | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="emailverified"></a> `emailVerified` | `boolean` | - | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="lastsigninmethod"></a> `lastSignInMethod` | `string` \| `null` | How the account last signed in (`passkey`, `email-otp`), or `null`. | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="passkeyonly"></a> `passkeyOnly` | `boolean` | Whether the account signs in with passkeys only, refusing sign-in codes. | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="createdat"></a> `createdAt` | `number` | When the account was created, epoch ms. | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="id"></a> `id` | `string` | - |
+| <a id="email"></a> `email` | `string` | - |
+| <a id="name"></a> `name` | `string` | - |
+| <a id="image"></a> `image` | `string` \| `null` | - |
+| <a id="role"></a> `role` | `string` | The app-wide role (several comma-separated); `'user'` when unset. |
+| <a id="administrator"></a> `administrator` | `boolean` | Whether it is an administrator (one of the admin roles, or named by id): such an account is never impersonated. |
+| <a id="banned"></a> `banned` | `boolean` | - |
+| <a id="banreason"></a> `banReason` | `string` \| `null` | Why it was banned, as the administrator wrote it; `null` when not banned or none was given. |
+| <a id="banexpires"></a> `banExpires` | `number` \| `null` | When the ban lifts by itself, epoch ms; `null` for a ban until lifted. |
+| <a id="emailverified"></a> `emailVerified` | `boolean` | - |
+| <a id="lastsigninmethod"></a> `lastSignInMethod` | `string` \| `null` | How the account last signed in (`passkey`, `email-otp`), or `null`. |
+| <a id="passkeyonly"></a> `passkeyOnly` | `boolean` | Whether the account signs in with passkeys only, refusing sign-in codes. |
+| <a id="createdat"></a> `createdAt` | `number` | When the account was created, epoch ms. |
 
 ***
 
 ### AdminUserPage
 
-Defined in: [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts)
-
 A page of accounts, newest first.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="page"></a> `page` | [`AdminUser`](#adminuser)[] | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="isdone"></a> `isDone` | `boolean` | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="continuecursor"></a> `continueCursor` | `string` | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="page"></a> `page` | [`AdminUser`](#adminuser)[] |
+| <a id="isdone"></a> `isDone` | `boolean` |
+| <a id="continuecursor"></a> `continueCursor` | `string` |
 
 ***
 
 ### AdminMembership
 
-Defined in: [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts)
-
 One workspace an account belongs to.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="workspaceid"></a> `workspaceId` | `string` | - | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="name-1"></a> `name` | `string` | - | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="slug"></a> `slug` | `string` | - | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="role-1"></a> `role` | `string` | The account's role in the workspace. | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="joinedat"></a> `joinedAt` | `number` | When it joined, epoch ms. | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="workspaceid"></a> `workspaceId` | `string` | - |
+| <a id="name-1"></a> `name` | `string` | - |
+| <a id="slug"></a> `slug` | `string` | - |
+| <a id="role-1"></a> `role` | `string` | The account's role in the workspace. |
+| <a id="joinedat"></a> `joinedAt` | `number` | When it joined, epoch ms. |
 
 ***
 
 ### AdminSession
 
-Defined in: [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts)
-
 One device session of an account: its id and when it signs in until, never its token.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="id-1"></a> `id` | `string` | - | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="useragent"></a> `userAgent` | `string` \| `null` | - | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="createdat-1"></a> `createdAt` | `number` | When it signed in, epoch ms. | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="updatedat"></a> `updatedAt` | `number` | When it was last extended, epoch ms. | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="expiresat"></a> `expiresAt` | `number` | When it stops signing anyone in, epoch ms. Expired ones are listed until swept: compare with the clock. | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="impersonated"></a> `impersonated` | `boolean` | An administrator opened it by impersonating the account. | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="id-1"></a> `id` | `string` | - |
+| <a id="useragent"></a> `userAgent` | `string` \| `null` | - |
+| <a id="createdat-1"></a> `createdAt` | `number` | When it signed in, epoch ms. |
+| <a id="updatedat"></a> `updatedAt` | `number` | When it was last extended, epoch ms. |
+| <a id="expiresat"></a> `expiresAt` | `number` | When it stops signing anyone in, epoch ms. Expired ones are listed until swept: compare with the clock. |
+| <a id="impersonated"></a> `impersonated` | `boolean` | An administrator opened it by impersonating the account. |
 
 ***
 
 ### AdminUserDetail
 
-Defined in: [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts)
-
 An account in full, for the console's drawer.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="user"></a> `user` | [`AdminUser`](#adminuser) | - | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="workspaces"></a> `workspaces` | [`AdminMembership`](#adminmembership)[] | - | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="sessions"></a> `sessions` | [`AdminSession`](#adminsession)[] | Latest expiry first. | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="truncated"></a> `truncated` | `boolean` | Whether the account has more workspaces or sessions than the first 100 of each listed here. | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="ticket"></a> `ticket` | \| \{ `kind`: `string`; `label?`: `string`; \} \| `null` | The ticket that admitted the account while the app was closed (`setupAccess`): its kind (`invite-code`, `access-link`, `invitation`, …) and the cohort's label; `null` for an account that needed none. | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="user"></a> `user` | [`AdminUser`](#adminuser) | - |
+| <a id="workspaces"></a> `workspaces` | [`AdminMembership`](#adminmembership)[] | - |
+| <a id="sessions"></a> `sessions` | [`AdminSession`](#adminsession)[] | Latest expiry first. |
+| <a id="truncated"></a> `truncated` | `boolean` | Whether the account has more workspaces or sessions than the first 100 of each listed here. |
+| <a id="ticket"></a> `ticket` | \| \{ `kind`: `string`; `label?`: `string`; \} \| `null` | The ticket that admitted the account while the app was closed (`setupAccess`): its kind (`invite-code`, `access-link`, `invitation`, …) and the cohort's label; `null` for an account that needed none. |
 
 ***
 
 ### AdminWorkspace
 
-Defined in: [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts)
-
 One workspace, as the console lists it.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="id-2"></a> `id` | `string` | - | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="name-2"></a> `name` | `string` | - | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="slug-1"></a> `slug` | `string` | - | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="logo"></a> `logo` | `string` \| `null` | - | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="createdat-2"></a> `createdAt` | `number` | When it was created, epoch ms. | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="id-2"></a> `id` | `string` | - |
+| <a id="name-2"></a> `name` | `string` | - |
+| <a id="slug-1"></a> `slug` | `string` | - |
+| <a id="logo"></a> `logo` | `string` \| `null` | - |
+| <a id="createdat-2"></a> `createdAt` | `number` | When it was created, epoch ms. |
 
 ***
 
 ### AdminWorkspacePage
 
-Defined in: [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts)
-
 A page of workspaces, newest first.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="page-1"></a> `page` | [`AdminWorkspace`](#adminworkspace)[] | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="isdone-1"></a> `isDone` | `boolean` | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="continuecursor-1"></a> `continueCursor` | `string` | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="page-1"></a> `page` | [`AdminWorkspace`](#adminworkspace)[] |
+| <a id="isdone-1"></a> `isDone` | `boolean` |
+| <a id="continuecursor-1"></a> `continueCursor` | `string` |
 
 ***
 
 ### AdminWorkspaceMember
 
-Defined in: [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts)
-
 One member of a workspace, as the console shows it.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="userid"></a> `userId` | `string` | - | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="name-3"></a> `name` | `string` | - | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="email-1"></a> `email` | `string` | - | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="role-2"></a> `role` | `string` | The member's role in the workspace. | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="administrator-1"></a> `administrator` | `boolean` | The member's account is an administrator's (one of the admin roles, or named by id): it cannot be impersonated. | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="banned-1"></a> `banned` | `boolean` | - | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="joinedat-1"></a> `joinedAt` | `number` | When they joined, epoch ms. | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="userid"></a> `userId` | `string` | - |
+| <a id="name-3"></a> `name` | `string` | - |
+| <a id="email-1"></a> `email` | `string` | - |
+| <a id="role-2"></a> `role` | `string` | The member's role in the workspace. |
+| <a id="administrator-1"></a> `administrator` | `boolean` | The member's account is an administrator's (one of the admin roles, or named by id): it cannot be impersonated. |
+| <a id="banned-1"></a> `banned` | `boolean` | - |
+| <a id="joinedat-1"></a> `joinedAt` | `number` | When they joined, epoch ms. |
 
 ***
 
 ### AdminInvitation
 
-Defined in: [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts)
-
 An invitation to a workspace that nobody answered yet.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="id-3"></a> `id` | `string` | - | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="email-2"></a> `email` | `string` | - | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="role-3"></a> `role` | `string` | - | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="expiresat-1"></a> `expiresAt` | `number` | When it lapses, epoch ms. | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="id-3"></a> `id` | `string` | - |
+| <a id="email-2"></a> `email` | `string` | - |
+| <a id="role-3"></a> `role` | `string` | - |
+| <a id="expiresat-1"></a> `expiresAt` | `number` | When it lapses, epoch ms. |
 
 ***
 
 ### AdminWorkspaceDetail
 
-Defined in: [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts)
-
 A workspace in full, read-only.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="workspace"></a> `workspace` | [`AdminWorkspace`](#adminworkspace) | - | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="members"></a> `members` | [`AdminWorkspaceMember`](#adminworkspacemember)[] | - | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="invitations"></a> `invitations` | [`AdminInvitation`](#admininvitation)[] | - | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="truncated-1"></a> `truncated` | `boolean` | Whether the workspace has more members or invitations than the first 100 of each read here. | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="workspace"></a> `workspace` | [`AdminWorkspace`](#adminworkspace) | - |
+| <a id="members"></a> `members` | [`AdminWorkspaceMember`](#adminworkspacemember)[] | - |
+| <a id="invitations"></a> `invitations` | [`AdminInvitation`](#admininvitation)[] | - |
+| <a id="truncated-1"></a> `truncated` | `boolean` | Whether the workspace has more members or invitations than the first 100 of each read here. |
 
 ***
 
 ### AdminApi
 
-Defined in: [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts)
-
 The public reads `backend/admin.ts` re-exports, behind `useAdmin` and the admin console.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="listusers"></a> `listUsers` | `RegisteredQuery`\<`"public"`, \{ `search?`: `string`; `paginationOpts`: \{ `id?`: `number`; `endCursor?`: `string` \| `null`; `maximumRowsRead?`: `number`; `maximumBytesRead?`: `number`; `numItems`: `number`; `cursor`: `string` \| `null`; \}; \}, `Promise`\<[`AdminUserPage`](#adminuserpage) \| `null`\>\> | A page of accounts, newest first; `search` keeps those whose address contains it, in lower case. `null` for anyone who is not an administrator. | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="getuser"></a> `getUser` | `RegisteredQuery`\<`"public"`, \{ `userId`: `string`; \}, `Promise`\<[`AdminUserDetail`](#adminuserdetail) \| `null`\>\> | One account with its workspaces and device sessions. `null` for anyone who is not an administrator, and for an account that does not exist. | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="listworkspaces"></a> `listWorkspaces` | `RegisteredQuery`\<`"public"`, \{ `search?`: `string`; `paginationOpts`: \{ `id?`: `number`; `endCursor?`: `string` \| `null`; `maximumRowsRead?`: `number`; `maximumBytesRead?`: `number`; `numItems`: `number`; `cursor`: `string` \| `null`; \}; \}, `Promise`\<[`AdminWorkspacePage`](#adminworkspacepage) \| `null`\>\> | A page of workspaces, newest first; `search` keeps those whose name contains it, as typed. `null` for anyone who is not an administrator. | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="getworkspace"></a> `getWorkspace` | `RegisteredQuery`\<`"public"`, \{ `workspaceId`: `string`; \}, `Promise`\<[`AdminWorkspaceDetail`](#adminworkspacedetail) \| `null`\>\> | One workspace with its members and open invitations. `null` for anyone who is not an administrator, and for a workspace that does not exist. | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="getfunnel"></a> `getFunnel` | `RegisteredQuery`\<`"public"`, \{ `weeks`: `number`; `until?`: `number`; \}, `Promise`\<[`FunnelReport`](#funnelreport)\>\> | The growth funnel over the last `weeks` (1 to 26) up to the week `until` falls in (default: the newest week anything was counted in): each step's people, each person step broken down by invite, campaign, referral, promotion and answer, and each sign-up week's cohort with the people of it active in each week after. Counted inside the deployment from the event path. Refused as `forbidden` (`admin_only`) for anyone who is not an administrator, and (`impersonating`) during a visit. | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="listusers"></a> `listUsers` | `RegisteredQuery`\<`"public"`, \{ `search?`: `string`; `paginationOpts`: \{ `id?`: `number`; `endCursor?`: `string` \| `null`; `maximumRowsRead?`: `number`; `maximumBytesRead?`: `number`; `numItems`: `number`; `cursor`: `string` \| `null`; \}; \}, `Promise`\<[`AdminUserPage`](#adminuserpage) \| `null`\>\> | A page of accounts, newest first; `search` keeps those whose address contains it, in lower case. `null` for anyone who is not an administrator. |
+| <a id="getuser"></a> `getUser` | `RegisteredQuery`\<`"public"`, \{ `userId`: `string`; \}, `Promise`\<[`AdminUserDetail`](#adminuserdetail) \| `null`\>\> | One account with its workspaces and device sessions. `null` for anyone who is not an administrator, and for an account that does not exist. |
+| <a id="listworkspaces"></a> `listWorkspaces` | `RegisteredQuery`\<`"public"`, \{ `search?`: `string`; `paginationOpts`: \{ `id?`: `number`; `endCursor?`: `string` \| `null`; `maximumRowsRead?`: `number`; `maximumBytesRead?`: `number`; `numItems`: `number`; `cursor`: `string` \| `null`; \}; \}, `Promise`\<[`AdminWorkspacePage`](#adminworkspacepage) \| `null`\>\> | A page of workspaces, newest first; `search` keeps those whose name contains it, as typed. `null` for anyone who is not an administrator. |
+| <a id="getworkspace"></a> `getWorkspace` | `RegisteredQuery`\<`"public"`, \{ `workspaceId`: `string`; \}, `Promise`\<[`AdminWorkspaceDetail`](#adminworkspacedetail) \| `null`\>\> | One workspace with its members and open invitations. `null` for anyone who is not an administrator, and for a workspace that does not exist. |
+| <a id="getfunnel"></a> `getFunnel` | `RegisteredQuery`\<`"public"`, \{ `weeks`: `number`; `until?`: `number`; \}, `Promise`\<[`FunnelReport`](#funnelreport)\>\> | The growth funnel over the last `weeks` (1 to 26) up to the week `until` falls in (default: the newest week anything was counted in): each step's people, each person step broken down by invite, campaign, referral, promotion and answer, and each sign-up week's cohort with the people of it active in each week after. Counted inside the deployment from the event path. Refused as `forbidden` (`admin_only`) for anyone who is not an administrator, and (`impersonating`) during a visit. |
 
 ***
 
 ### Admin
-
-Defined in: [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts)
 
 The admin console's server half, from [setupAdmin](#setupadmin).
 
@@ -288,17 +258,15 @@ The admin console's server half, from [setupAdmin](#setupadmin).
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="api"></a> `api` | [`AdminApi`](#adminapi) | The public reads `backend/admin.ts` re-exports. | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="adminroles"></a> `adminRoles` | readonly `string`[] | The app-wide roles the reads let in. | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="adminuserids"></a> `adminUserIds` | readonly `string`[] | The accounts the reads let in by id, whatever their role. | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="api"></a> `api` | [`AdminApi`](#adminapi) | The public reads `backend/admin.ts` re-exports. |
+| <a id="adminroles"></a> `adminRoles` | readonly `string`[] | The app-wide roles the reads let in. |
+| <a id="adminuserids"></a> `adminUserIds` | readonly `string`[] | The accounts the reads let in by id, whatever their role. |
 
 ***
 
 ### SetupAdminOptions
-
-Defined in: [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts)
 
 #### Extended by
 
@@ -312,19 +280,17 @@ Defined in: [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-bac
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="adminroles-1"></a> `adminRoles?` | `string`[] | The app-wide roles that read the console, read fresh on every call. Default `['admin']`. Keep it equal to the admin plugin's `adminRoles` (`setupAuth({ admin })`), which decides who may use its routes. | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="adminuserids-1"></a> `adminUserIds?` | `string`[] | The accounts that read the console by id, whatever their role. Keep it equal to the admin plugin's `adminUserIds`: the console then marks them as administrators, whom no one impersonates. | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="reports"></a> `reports?` | [`ReportsOptions`](#reportsoptions)\<`DM`\> | Content duties: how the Reports tab shows a reported thing and hides it. Turns on `reportContent`, the public notice form (the `report` page), statements of reasons with an appeal, and the Art. 18 flag. Needs `email`. Pass the app's `DataModel` (`setupAdmin<DataModel>`) and `describe`, `hide` and `restore` read your tables typed. | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="email-3"></a> `email?` | `Pick`\<[`Email`](/docs/reference/api/email#email-25), `"sendTemplate"`\> | The app's `setupEmail` instance, which the report emails go through: required with `reports`. | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="paths"></a> `paths?` | `Partial`\<[`BackendPaths`](/docs/reference/api/auth#backendpaths)\> | The app's paths, from the `paths.generated.ts` the Nuxt module writes from nuxt.config: a statement of reasons links its appeal to `{SITE_URL}{paths.report}` (`pages.report`, `/report` by default). | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="adminroles-1"></a> `adminRoles?` | `string`[] | The app-wide roles that read the console, read fresh on every call. Default `['admin']`. Keep it equal to the admin plugin's `adminRoles` (`setupAuth({ admin })`), which decides who may use its routes. |
+| <a id="adminuserids-1"></a> `adminUserIds?` | `string`[] | The accounts that read the console by id, whatever their role. Keep it equal to the admin plugin's `adminUserIds`: the console then marks them as administrators, whom no one impersonates. |
+| <a id="reports"></a> `reports?` | [`ReportsOptions`](#reportsoptions)\<`DM`\> | Content duties: how the Reports tab shows a reported thing and hides it. Turns on `reportContent`, the public notice form (the `report` page), statements of reasons with an appeal, and the Art. 18 flag. Needs `email`. Pass the app's `DataModel` (`setupAdmin<DataModel>`) and `describe`, `hide` and `restore` read your tables typed. |
+| <a id="email-3"></a> `email?` | `Pick`\<[`Email`](/docs/reference/api/email#email-25), `"sendTemplate"`\> | The app's `setupEmail` instance, which the report emails go through: required with `reports`. |
+| <a id="paths"></a> `paths?` | `Partial`\<[`BackendPaths`](/docs/reference/api/auth#backendpaths)\> | The app's paths, from the `paths.generated.ts` the Nuxt module writes from nuxt.config: a statement of reasons links its appeal to `{SITE_URL}{paths.report}` (`pages.report`, `/report` by default). |
 
 ***
 
 ### SetupAdminReportsOptions
-
-Defined in: [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts)
 
 [SetupAdminOptions](#setupadminoptions) with content duties on.
 
@@ -340,19 +306,17 @@ Defined in: [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-bac
 
 #### Properties
 
-| Property | Type | Description | Overrides | Inherited from | Defined in |
-| ------ | ------ | ------ | ------ | ------ | ------ |
-| <a id="adminroles-2"></a> `adminRoles?` | `string`[] | The app-wide roles that read the console, read fresh on every call. Default `['admin']`. Keep it equal to the admin plugin's `adminRoles` (`setupAuth({ admin })`), which decides who may use its routes. | - | [`SetupAdminOptions`](#setupadminoptions).[`adminRoles`](#adminroles-1) | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="adminuserids-2"></a> `adminUserIds?` | `string`[] | The accounts that read the console by id, whatever their role. Keep it equal to the admin plugin's `adminUserIds`: the console then marks them as administrators, whom no one impersonates. | - | [`SetupAdminOptions`](#setupadminoptions).[`adminUserIds`](#adminuserids-1) | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="paths-1"></a> `paths?` | `Partial`\<[`BackendPaths`](/docs/reference/api/auth#backendpaths)\> | The app's paths, from the `paths.generated.ts` the Nuxt module writes from nuxt.config: a statement of reasons links its appeal to `{SITE_URL}{paths.report}` (`pages.report`, `/report` by default). | - | [`SetupAdminOptions`](#setupadminoptions).[`paths`](#paths) | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="reports-1"></a> `reports` | [`ReportsOptions`](#reportsoptions)\<`DM`\> | Content duties: how the Reports tab shows a reported thing and hides it. Turns on `reportContent`, the public notice form (the `report` page), statements of reasons with an appeal, and the Art. 18 flag. Needs `email`. Pass the app's `DataModel` (`setupAdmin<DataModel>`) and `describe`, `hide` and `restore` read your tables typed. | [`SetupAdminOptions`](#setupadminoptions).[`reports`](#reports) | - | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="email-4"></a> `email` | `Pick`\<[`Email`](/docs/reference/api/email#email-25), `"sendTemplate"`\> | The app's `setupEmail` instance, which the report emails go through: required with `reports`. | [`SetupAdminOptions`](#setupadminoptions).[`email`](#email-3) | - | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
+| Property | Type | Description | Overrides | Inherited from |
+| ------ | ------ | ------ | ------ | ------ |
+| <a id="adminroles-2"></a> `adminRoles?` | `string`[] | The app-wide roles that read the console, read fresh on every call. Default `['admin']`. Keep it equal to the admin plugin's `adminRoles` (`setupAuth({ admin })`), which decides who may use its routes. | - | [`SetupAdminOptions`](#setupadminoptions).[`adminRoles`](#adminroles-1) |
+| <a id="adminuserids-2"></a> `adminUserIds?` | `string`[] | The accounts that read the console by id, whatever their role. Keep it equal to the admin plugin's `adminUserIds`: the console then marks them as administrators, whom no one impersonates. | - | [`SetupAdminOptions`](#setupadminoptions).[`adminUserIds`](#adminuserids-1) |
+| <a id="paths-1"></a> `paths?` | `Partial`\<[`BackendPaths`](/docs/reference/api/auth#backendpaths)\> | The app's paths, from the `paths.generated.ts` the Nuxt module writes from nuxt.config: a statement of reasons links its appeal to `{SITE_URL}{paths.report}` (`pages.report`, `/report` by default). | - | [`SetupAdminOptions`](#setupadminoptions).[`paths`](#paths) |
+| <a id="reports-1"></a> `reports` | [`ReportsOptions`](#reportsoptions)\<`DM`\> | Content duties: how the Reports tab shows a reported thing and hides it. Turns on `reportContent`, the public notice form (the `report` page), statements of reasons with an appeal, and the Art. 18 flag. Needs `email`. Pass the app's `DataModel` (`setupAdmin<DataModel>`) and `describe`, `hide` and `restore` read your tables typed. | [`SetupAdminOptions`](#setupadminoptions).[`reports`](#reports) | - |
+| <a id="email-4"></a> `email` | `Pick`\<[`Email`](/docs/reference/api/email#email-25), `"sendTemplate"`\> | The app's `setupEmail` instance, which the report emails go through: required with `reports`. | [`SetupAdminOptions`](#setupadminoptions).[`email`](#email-3) | - |
 
 ***
 
 ### AdminWithReports
-
-Defined in: [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts)
 
 The admin console with content duties on: its `api` holds the report functions too.
 
@@ -362,48 +326,42 @@ The admin console with content duties on: its `api` holds the report functions t
 
 #### Properties
 
-| Property | Type | Description | Overrides | Inherited from | Defined in |
-| ------ | ------ | ------ | ------ | ------ | ------ |
-| <a id="adminroles-3"></a> `adminRoles` | readonly `string`[] | The app-wide roles the reads let in. | - | [`Admin`](#admin).[`adminRoles`](#adminroles) | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="adminuserids-3"></a> `adminUserIds` | readonly `string`[] | The accounts the reads let in by id, whatever their role. | - | [`Admin`](#admin).[`adminUserIds`](#adminuserids) | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
-| <a id="api-1"></a> `api` | [`AdminApi`](#adminapi) & [`ReportsApi`](#reportsapi) | The public reads `backend/admin.ts` re-exports. | [`Admin`](#admin).[`api`](#api) | - | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
+| Property | Type | Description | Overrides | Inherited from |
+| ------ | ------ | ------ | ------ | ------ |
+| <a id="adminroles-3"></a> `adminRoles` | readonly `string`[] | The app-wide roles the reads let in. | - | [`Admin`](#admin).[`adminRoles`](#adminroles) |
+| <a id="adminuserids-3"></a> `adminUserIds` | readonly `string`[] | The accounts the reads let in by id, whatever their role. | - | [`Admin`](#admin).[`adminUserIds`](#adminuserids) |
+| <a id="api-1"></a> `api` | [`AdminApi`](#adminapi) & [`ReportsApi`](#reportsapi) | The public reads `backend/admin.ts` re-exports. | [`Admin`](#admin).[`api`](#api) | - |
 
 ***
 
 ### AdminComponents
 
-Defined in: [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts)
-
 The `backend` component as the console reads it: the auth adapter.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="backend"></a> `backend` | `unknown` | [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="backend"></a> `backend` | `unknown` |
 
 ***
 
 ### DescribedSubject
 
-Defined in: [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts)
-
 What `reports.describe` says of a reported thing.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="title"></a> `title` | `string` | Its name in the Reports tab and in the author's emails. | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="url"></a> `url?` | `string` | Where it is shown in the app, for the tab's link. | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="authorid"></a> `authorId?` | `string` | Whose it is: the account that gets the statement of reasons when it is hidden. | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="files"></a> `files?` | `string`[] | The ids of the files it shows (`setupStorage` uploads). When it is hidden on an intimate-image removal request, every identical copy of them is removed too, and the same bytes are never kept again. | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="title"></a> `title` | `string` | Its name in the Reports tab and in the author's emails. |
+| <a id="url"></a> `url?` | `string` | Where it is shown in the app, for the tab's link. |
+| <a id="authorid"></a> `authorId?` | `string` | Whose it is: the account that gets the statement of reasons when it is hidden. |
+| <a id="files"></a> `files?` | `string`[] | The ids of the files it shows (`setupStorage` uploads). When it is hidden on an intimate-image removal request, every identical copy of them is removed too, and the same bytes are never kept again. |
 
 ***
 
 ### ReportsOptions
-
-Defined in: [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts)
 
 `setupAdmin({ reports })`: how the Reports tab shows and acts on the app's content.
 
@@ -415,229 +373,205 @@ Defined in: [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-b
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="describe"></a> `describe` | (`ctx`, `subject`) => \| [`DescribedSubject`](#describedsubject) \| `Promise`\<[`DescribedSubject`](#describedsubject) \| `null`\> \| `null` | What a reported thing is, read in a query or a mutation: its title, where it is, whose it is and its files; `null` for one that is not there or may not be reported. The id comes from the person who reports, checked only as an id of `table`: answer `null` for a table you do not let people report. | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="hide"></a> `hide` | (`ctx`, `subject`) => `unknown` | Hide it from everyone, in the decision's mutation. | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="restore"></a> `restore?` | (`ctx`, `subject`) => `unknown` | Show it again, when an appeal reverses a decision that hid it and nothing reported or hid it again since. Without it, reversing records the outcome and tells the author, and showing the content again is yours. | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="locate"></a> `locate?` | (`ctx`, `url`) => \| `Promise`\< \| \{ `table`: `string`; `id`: `string`; \} \| `null`\> \| \{ `table`: `string`; `id`: `string`; \} \| `null` | The thing a notice's link points at, for a notice sent without one (the form opened from your footer, a link pasted in): the Reports tab files it under that thing once `describe` knows it. `null` for a link that names none. | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="describe"></a> `describe` | (`ctx`, `subject`) => \| [`DescribedSubject`](#describedsubject) \| `Promise`\<[`DescribedSubject`](#describedsubject) \| `null`\> \| `null` | What a reported thing is, read in a query or a mutation: its title, where it is, whose it is and its files; `null` for one that is not there or may not be reported. The id comes from the person who reports, checked only as an id of `table`: answer `null` for a table you do not let people report. |
+| <a id="hide"></a> `hide` | (`ctx`, `subject`) => `unknown` | Hide it from everyone, in the decision's mutation. |
+| <a id="restore"></a> `restore?` | (`ctx`, `subject`) => `unknown` | Show it again, when an appeal reverses a decision that hid it and nothing reported or hid it again since. Without it, reversing records the outcome and tells the author, and showing the content again is yours. |
+| <a id="locate"></a> `locate?` | (`ctx`, `url`) => \| `Promise`\< \| \{ `table`: `string`; `id`: `string`; \} \| `null`\> \| \{ `table`: `string`; `id`: `string`; \} \| `null` | The thing a notice's link points at, for a notice sent without one (the form opened from your footer, a link pasted in): the Reports tab files it under that thing once `describe` knows it. `null` for a link that names none. |
 
 ***
 
 ### ReportNotice
 
-Defined in: [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts)
-
 One notice as the Reports tab shows it: the notifier's details, never a one-click reporter's.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="id-4"></a> `id` | `string` | - | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="reason"></a> `reason` | [`ReportReason`](#reportreason) | - | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="details"></a> `details` | `string` \| `null` | - | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="url-1"></a> `url` | `string` \| `null` | - | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="notifier"></a> `notifier` | \| \{ `name`: `string` \| `null`; `email`: `string` \| `null`; \} \| `null` | Who sent it: a notice's name and address, for the outcome email. | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="signature"></a> `signature` | `string` \| `null` | The typed name that signs an intimate-image removal request. | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="crime"></a> `crime` | \| \{ `at`: `number`; `by`: `string`; `note?`: `string`; \} \| `null` | The Art. 18 flag, on a notice the app could not place. | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="createdat-3"></a> `createdAt` | `number` | - | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="deadline"></a> `deadline` | `number` \| `null` | When an intimate-image removal request the app could not place must be decided by (48 hours after it came), epoch ms; `null` for any other notice, and for one filed under its thing, which carries the deadline. | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="id-4"></a> `id` | `string` | - |
+| <a id="reason"></a> `reason` | [`ReportReason`](#reportreason) | - |
+| <a id="details"></a> `details` | `string` \| `null` | - |
+| <a id="url-1"></a> `url` | `string` \| `null` | - |
+| <a id="notifier"></a> `notifier` | \| \{ `name`: `string` \| `null`; `email`: `string` \| `null`; \} \| `null` | Who sent it: a notice's name and address, for the outcome email. |
+| <a id="signature"></a> `signature` | `string` \| `null` | The typed name that signs an intimate-image removal request. |
+| <a id="crime"></a> `crime` | \| \{ `at`: `number`; `by`: `string`; `note?`: `string`; \} \| `null` | The Art. 18 flag, on a notice the app could not place. |
+| <a id="createdat-3"></a> `createdAt` | `number` | - |
+| <a id="deadline"></a> `deadline` | `number` \| `null` | When an intimate-image removal request the app could not place must be decided by (48 hours after it came), epoch ms; `null` for any other notice, and for one filed under its thing, which carries the deadline. |
 
 ***
 
 ### ReportedSubject
 
-Defined in: [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts)
-
 One reported thing, as the Reports tab lists it.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="subject"></a> `subject` | \{ `table`: `string`; `id`: `string`; \} | - | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| `subject.table` | `string` | - | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| `subject.id` | `string` | - | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="described"></a> `described` | [`DescribedSubject`](#describedsubject) \| `null` | What `describe` says of it; `null` once it is gone. | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="author"></a> `author` | \| \{ `id`: `string`; `email`: `string` \| `null`; \} \| `null` | Its author, as `describe` names them, with their address for the Users tab's search; `null` without one. | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="open"></a> `open` | `number` | Open reports and notices. | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="reasons"></a> `reasons` | `Partial`\<`Record`\<[`ReportReason`](#reportreason), `number`\>\> | How many give each reason. | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="notices"></a> `notices` | [`ReportNotice`](#reportnotice)[] | - | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="deadline-1"></a> `deadline` | `number` \| `null` | When an open intimate-image removal request must be decided by (48 hours after it came), epoch ms; `null` without one. | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="crime-1"></a> `crime` | \| \{ `at`: `number`; `by`: `string`; `note?`: `string`; \} \| `null` | Flagged as a suspected crime that threatens life or safety (DSA Art. 18). | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="updatedat-1"></a> `updatedAt` | `number` | - | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="subject"></a> `subject` | \{ `table`: `string`; `id`: `string`; \} | - |
+| `subject.table` | `string` | - |
+| `subject.id` | `string` | - |
+| <a id="described"></a> `described` | [`DescribedSubject`](#describedsubject) \| `null` | What `describe` says of it; `null` once it is gone. |
+| <a id="author"></a> `author` | \| \{ `id`: `string`; `email`: `string` \| `null`; \} \| `null` | Its author, as `describe` names them, with their address for the Users tab's search; `null` without one. |
+| <a id="open"></a> `open` | `number` | Open reports and notices. |
+| <a id="reasons"></a> `reasons` | `Partial`\<`Record`\<[`ReportReason`](#reportreason), `number`\>\> | How many give each reason. |
+| <a id="notices"></a> `notices` | [`ReportNotice`](#reportnotice)[] | - |
+| <a id="deadline-1"></a> `deadline` | `number` \| `null` | When an open intimate-image removal request must be decided by (48 hours after it came), epoch ms; `null` without one. |
+| <a id="crime-1"></a> `crime` | \| \{ `at`: `number`; `by`: `string`; `note?`: `string`; \} \| `null` | Flagged as a suspected crime that threatens life or safety (DSA Art. 18). |
+| <a id="updatedat-1"></a> `updatedAt` | `number` | - |
 
 ***
 
 ### ReportAppeal
 
-Defined in: [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts)
-
 An open appeal, as the Reports tab lists it.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="id-5"></a> `id` | `string` | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="text"></a> `text` | `string` | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="createdat-4"></a> `createdAt` | `number` | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="decision"></a> `decision` | \{ `action`: `"hidden"` \| `"dismissed"`; `reason`: `string`; `at`: `number`; \} | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| `decision.action` | `"hidden"` \| `"dismissed"` | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| `decision.reason` | `string` | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| `decision.at` | `number` | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="subject-1"></a> `subject` | \| \{ `table`: `string`; `id`: `string`; \} \| `null` | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="described-1"></a> `described` | [`DescribedSubject`](#describedsubject) \| `null` | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="id-5"></a> `id` | `string` |
+| <a id="text"></a> `text` | `string` |
+| <a id="createdat-4"></a> `createdAt` | `number` |
+| <a id="decision"></a> `decision` | \{ `action`: `"hidden"` \| `"dismissed"`; `reason`: `string`; `at`: `number`; \} |
+| `decision.action` | `"hidden"` \| `"dismissed"` |
+| `decision.reason` | `string` |
+| `decision.at` | `number` |
+| <a id="subject-1"></a> `subject` | \| \{ `table`: `string`; `id`: `string`; \} \| `null` |
+| <a id="described-1"></a> `described` | [`DescribedSubject`](#describedsubject) \| `null` |
 
 ***
 
 ### ReportsConsole
 
-Defined in: [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts)
-
 Everything the Reports tab shows.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="subjects"></a> `subjects` | [`ReportedSubject`](#reportedsubject)[] | Intimate-image removal requests first, by their deadline, then the most reported. | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="notices-1"></a> `notices` | [`ReportNotice`](#reportnotice)[] | Open notices the app could not place on a thing of its own: intimate-image removal requests first, by their deadline, then the newest. | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="appeals"></a> `appeals` | [`ReportAppeal`](#reportappeal)[] | - | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="subjects"></a> `subjects` | [`ReportedSubject`](#reportedsubject)[] | Intimate-image removal requests first, by their deadline, then the most reported. |
+| <a id="notices-1"></a> `notices` | [`ReportNotice`](#reportnotice)[] | Open notices the app could not place on a thing of its own: intimate-image removal requests first, by their deadline, then the newest. |
+| <a id="appeals"></a> `appeals` | [`ReportAppeal`](#reportappeal)[] | - |
 
 ***
 
 ### AppealView
 
-Defined in: [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts)
-
 A decision as its appeal page reads it.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="title-1"></a> `title` | `string` \| `null` | What was decided on, as `describe` names it; `null` once it is gone. | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="action"></a> `action` | `"hidden"` \| `"dismissed"` | - | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="reason-1"></a> `reason` | `string` | - | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="ground"></a> `ground` | `"terms"` \| `"illegal"` | - | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="at"></a> `at` | `number` | When it was decided, epoch ms. | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="until-1"></a> `until` | `number` | Until when it may be appealed, epoch ms. | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="appeal"></a> `appeal` | \| \{ `status`: `"open"` \| `"upheld"` \| `"reversed"`; `createdAt`: `number`; `reason`: `string` \| `null`; \} \| `null` | The appeal sent, with its outcome once decided; `null` before one. | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="title-1"></a> `title` | `string` \| `null` | What was decided on, as `describe` names it; `null` once it is gone. |
+| <a id="action"></a> `action` | `"hidden"` \| `"dismissed"` | - |
+| <a id="reason-1"></a> `reason` | `string` | - |
+| <a id="ground"></a> `ground` | `"terms"` \| `"illegal"` | - |
+| <a id="at"></a> `at` | `number` | When it was decided, epoch ms. |
+| <a id="until-1"></a> `until` | `number` | Until when it may be appealed, epoch ms. |
+| <a id="appeal"></a> `appeal` | \| \{ `status`: `"open"` \| `"upheld"` \| `"reversed"`; `createdAt`: `number`; `reason`: `string` \| `null`; \} \| `null` | The appeal sent, with its outcome once decided; `null` before one. |
 
 ***
 
 ### ReportsApi
 
-Defined in: [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts)
-
 The report functions `backend/admin.ts` re-exports beside the console's reads.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="reportcontent"></a> `reportContent` | `RegisteredMutation`\<`"public"`, \{ `subject`: \{ `table`: `string`; `id`: `string`; \}; `reason`: [`ReportReason`](#reportreason); `details?`: `string`; `website?`: `string`; \}, `Promise`\<`null`\>\> | Report a thing, signed in: one open report per person and thing, at most 10 an hour (the `report` limit). A filled `website`, the honeypot, files nothing. | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="sendnotice"></a> `sendNotice` | `RegisteredAction`\<`"public"`, [`NoticeInput`](#noticeinput), `Promise`\<`null`\>\> | The public notice form's send, for anyone: the bot check, the `report` limit per address and `reportGlobal`, and a receipt by email. | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="getappeal"></a> `getAppeal` | `RegisteredQuery`\<`"public"`, \{ `token`: `string`; \}, `Promise`\<[`AppealView`](#appealview) \| `null`\>\> | A decision by its appeal link's token; `null` for a token no decision has. | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="appealdecision"></a> `appealDecision` | `RegisteredMutation`\<`"public"`, \{ `token`: `string`; `text`: `string`; \}, `Promise`\<`null`\>\> | Appeal a decision by its token: once, within six months. | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="getreports"></a> `getReports` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`ReportsConsole`](#reportsconsole) \| `null`\>\> | The Reports tab. `null` for anyone who is not an administrator now. | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="decidereport"></a> `decideReport` | `RegisteredMutation`\<`"public"`, \{ `subject?`: \{ `table`: `string`; `id`: `string`; \}; `notice?`: `string`; `action`: `"hide"` \| `"dismiss"`; `reason`: `string`; `ground?`: `"terms"` \| `"illegal"`; \}, `Promise`\<`null`\>\> | Hide a thing or dismiss its reports, with the reason: an administrator's, in person, with a recent sign-in. | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="flagcrime"></a> `flagCrime` | `RegisteredMutation`\<`"public"`, \{ `subject?`: \{ `table`: `string`; `id`: `string`; \}; `notice?`: `string`; `note?`: `string`; \}, `Promise`\<`null`\>\> | Flag a suspected crime that threatens life or safety (DSA Art. 18): an administrator's, in person, with a recent sign-in. | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="decideappeal"></a> `decideAppeal` | `RegisteredMutation`\<`"public"`, \{ `appealId`: `string`; `outcome`: `"reverse"` \| `"uphold"`; `reason`: `string`; \}, `Promise`\<`null`\>\> | Keep or reverse a decision an author appealed, with the reason: an administrator's, in person, with a recent sign-in. | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="reportcontent"></a> `reportContent` | `RegisteredMutation`\<`"public"`, \{ `subject`: \{ `table`: `string`; `id`: `string`; \}; `reason`: [`ReportReason`](#reportreason); `details?`: `string`; `website?`: `string`; \}, `Promise`\<`null`\>\> | Report a thing, signed in: one open report per person and thing, at most 10 an hour (the `report` limit). A filled `website`, the honeypot, files nothing. |
+| <a id="sendnotice"></a> `sendNotice` | `RegisteredAction`\<`"public"`, [`NoticeInput`](#noticeinput), `Promise`\<`null`\>\> | The public notice form's send, for anyone: the bot check, the `report` limit per address and `reportGlobal`, and a receipt by email. |
+| <a id="getappeal"></a> `getAppeal` | `RegisteredQuery`\<`"public"`, \{ `token`: `string`; \}, `Promise`\<[`AppealView`](#appealview) \| `null`\>\> | A decision by its appeal link's token; `null` for a token no decision has. |
+| <a id="appealdecision"></a> `appealDecision` | `RegisteredMutation`\<`"public"`, \{ `token`: `string`; `text`: `string`; \}, `Promise`\<`null`\>\> | Appeal a decision by its token: once, within six months. |
+| <a id="getreports"></a> `getReports` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`ReportsConsole`](#reportsconsole) \| `null`\>\> | The Reports tab. `null` for anyone who is not an administrator now. |
+| <a id="decidereport"></a> `decideReport` | `RegisteredMutation`\<`"public"`, \{ `subject?`: \{ `table`: `string`; `id`: `string`; \}; `notice?`: `string`; `action`: `"hide"` \| `"dismiss"`; `reason`: `string`; `ground?`: `"terms"` \| `"illegal"`; \}, `Promise`\<`null`\>\> | Hide a thing or dismiss its reports, with the reason: an administrator's, in person, with a recent sign-in. |
+| <a id="flagcrime"></a> `flagCrime` | `RegisteredMutation`\<`"public"`, \{ `subject?`: \{ `table`: `string`; `id`: `string`; \}; `notice?`: `string`; `note?`: `string`; \}, `Promise`\<`null`\>\> | Flag a suspected crime that threatens life or safety (DSA Art. 18): an administrator's, in person, with a recent sign-in. |
+| <a id="decideappeal"></a> `decideAppeal` | `RegisteredMutation`\<`"public"`, \{ `appealId`: `string`; `outcome`: `"reverse"` \| `"uphold"`; `reason`: `string`; \}, `Promise`\<`null`\>\> | Keep or reverse a decision an author appealed, with the reason: an administrator's, in person, with a recent sign-in. |
 
 ***
 
 ### WebhookDeliveryRow
 
-Defined in: [src/convex/integrations/webhook-guard.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/webhook-guard.ts)
-
 A row of the delivery log, as served to feeds.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="service"></a> `service` | `string` | - | [src/convex/integrations/webhook-guard.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/webhook-guard.ts) |
-| <a id="deliveryid"></a> `deliveryId` | `string` | - | [src/convex/integrations/webhook-guard.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/webhook-guard.ts) |
-| <a id="type"></a> `type?` | `string` | - | [src/convex/integrations/webhook-guard.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/webhook-guard.ts) |
-| <a id="outcome"></a> `outcome` | [`WebhookOutcome`](#webhookoutcome) | - | [src/convex/integrations/webhook-guard.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/webhook-guard.ts) |
-| <a id="note"></a> `note?` | `string` | - | [src/convex/integrations/webhook-guard.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/webhook-guard.ts) |
-| <a id="receivedat"></a> `receivedAt` | `number` | - | [src/convex/integrations/webhook-guard.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/webhook-guard.ts) |
-| <a id="count"></a> `count?` | `number` | Set on a tally of requests answered before their signature verified: how many it stands for (the latest one's id, type, note and time are the row's own). It counts afresh after a day without one. | [src/convex/integrations/webhook-guard.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/webhook-guard.ts) |
-| <a id="replayedat"></a> `replayedAt?` | `number` | When an administrator last had the provider send it again (`replayWebhookDelivery`). | [src/convex/integrations/webhook-guard.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/webhook-guard.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="service"></a> `service` | `string` | - |
+| <a id="deliveryid"></a> `deliveryId` | `string` | - |
+| <a id="type"></a> `type?` | `string` | - |
+| <a id="outcome"></a> `outcome` | [`WebhookOutcome`](#webhookoutcome) | - |
+| <a id="note"></a> `note?` | `string` | - |
+| <a id="receivedat"></a> `receivedAt` | `number` | - |
+| <a id="count"></a> `count?` | `number` | Set on a tally of requests answered before their signature verified: how many it stands for (the latest one's id, type, note and time are the row's own). It counts afresh after a day without one. |
+| <a id="replayedat"></a> `replayedAt?` | `number` | When an administrator last had the provider send it again (`replayWebhookDelivery`). |
 
 ***
 
 ### WebhookReplay
 
-Defined in: [src/convex/integrations/webhooks.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/webhooks.ts)
-
 What a replay answered: the provider took it, and when the delivery was stamped.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="replayedat-1"></a> `replayedAt` | `number` | [src/convex/integrations/webhooks.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/webhooks.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="replayedat-1"></a> `replayedAt` | `number` |
 
 ***
 
 ### WebhooksApi
 
-Defined in: [src/convex/integrations/webhooks.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/webhooks.ts)
-
 The functions `backend/webhooks.ts` re-exports.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="getwebhookdeliveries"></a> `getWebhookDeliveries` | `RegisteredQuery`\<`"public"`, \{ `limit?`: `number`; \}, `Promise`\<[`WebhookDeliveryRow`](#webhookdeliveryrow)[] \| `null`\>\> | The delivery log, newest first: every verified delivery of both providers with its outcome, and a row per kind of request refused before any signature verified (`count`). `null` to anyone but an administrator now, signed out included. `limit` defaults to 50, at most 200. | [src/convex/integrations/webhooks.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/webhooks.ts) |
-| <a id="replaywebhookdelivery"></a> `replayWebhookDelivery` | `RegisteredAction`\<`"public"`, \{ `service`: [`WebhookService`](#webhookservice); `deliveryId`: `string`; \}, `Promise`\<[`WebhookReplay`](#webhookreplay)\>\> | Ask the delivery's provider to send it again: Polar redelivers the webhook event, Resend replays it. Only a delivery the log holds (verified) can be replayed. An administrator's write: refused as `unauthenticated`, `forbidden` (`impersonating`, `admin_only`) or `reauthentication_required`; `invalid_input` on `deliveryId` for one the log does not hold; `unavailable` when the provider is not set up or refuses. | [src/convex/integrations/webhooks.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/webhooks.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="getwebhookdeliveries"></a> `getWebhookDeliveries` | `RegisteredQuery`\<`"public"`, \{ `limit?`: `number`; \}, `Promise`\<[`WebhookDeliveryRow`](#webhookdeliveryrow)[] \| `null`\>\> | The delivery log, newest first: every verified delivery of both providers with its outcome, and a row per kind of request refused before any signature verified (`count`). `null` to anyone but an administrator now, signed out included. `limit` defaults to 50, at most 200. |
+| <a id="replaywebhookdelivery"></a> `replayWebhookDelivery` | `RegisteredAction`\<`"public"`, \{ `service`: [`WebhookService`](#webhookservice); `deliveryId`: `string`; \}, `Promise`\<[`WebhookReplay`](#webhookreplay)\>\> | Ask the delivery's provider to send it again: Polar redelivers the webhook event, Resend replays it. Only a delivery the log holds (verified) can be replayed. An administrator's write: refused as `unauthenticated`, `forbidden` (`impersonating`, `admin_only`) or `reauthentication_required`; `invalid_input` on `deliveryId` for one the log does not hold; `unavailable` when the provider is not set up or refuses. |
 
 ***
 
 ### Webhooks
 
-Defined in: [src/convex/integrations/webhooks.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/webhooks.ts)
-
 What `setupWebhooks` returns.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="api-2"></a> `api` | [`WebhooksApi`](#webhooksapi) | The functions to re-export from `backend/webhooks.ts`. | [src/convex/integrations/webhooks.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/webhooks.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="api-2"></a> `api` | [`WebhooksApi`](#webhooksapi) | The functions to re-export from `backend/webhooks.ts`. |
 
 ***
 
 ### SetupWebhooksOptions
 
-Defined in: [src/convex/integrations/webhooks.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/webhooks.ts)
-
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="adminroles-4"></a> `adminRoles?` | `string`[] | The app-wide roles that read the log and replay, read fresh on every call. Default `['admin']`: keep it equal to the admin plugin's. | [src/convex/integrations/webhooks.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/webhooks.ts) |
-| <a id="adminuserids-4"></a> `adminUserIds?` | `string`[] | The accounts that read the log and replay by id, whatever their role. | [src/convex/integrations/webhooks.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/webhooks.ts) |
-| <a id="audit"></a> `audit?` | `Pick`\<[`Audit`](/docs/reference/api/audit#audit), `"recordBackendEvent"`\> | The app's audit instance, where a replay is recorded; else the component's own trail. | [src/convex/integrations/webhooks.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/webhooks.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="adminroles-4"></a> `adminRoles?` | `string`[] | The app-wide roles that read the log and replay, read fresh on every call. Default `['admin']`: keep it equal to the admin plugin's. |
+| <a id="adminuserids-4"></a> `adminUserIds?` | `string`[] | The accounts that read the log and replay by id, whatever their role. |
+| <a id="audit"></a> `audit?` | `Pick`\<[`Audit`](/docs/reference/api/audit#audit), `"recordBackendEvent"`\> | The app's audit instance, where a replay is recorded; else the component's own trail. |
 
 ***
 
 ### WebhooksComponents
 
-Defined in: [src/convex/integrations/webhooks.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/webhooks.ts)
-
 The `backend` component as the log reads it.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="backend-1"></a> `backend` | `unknown` | [src/convex/integrations/webhooks.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/webhooks.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="backend-1"></a> `backend` | `unknown` |
 
 ## Type Aliases
 
@@ -646,8 +580,6 @@ The `backend` component as the log reads it.
 ```ts
 type FunnelStep = "waitlist" | "admitted" | "signup" | "activation" | "trial" | "paid";
 ```
-
-Defined in: [src/convex/funnel-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/funnel-rules.ts)
 
 One step of the funnel.
 
@@ -659,8 +591,6 @@ One step of the funnel.
 type PersonStep = "signup" | "activation" | "trial" | "paid";
 ```
 
-Defined in: [src/convex/funnel-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/funnel-rules.ts)
-
 One step a person reaches, counted once per account from its sign-up on.
 
 ***
@@ -671,8 +601,6 @@ One step a person reaches, counted once per account from its sign-up on.
 type FunnelDimension = "invite" | "campaign" | "referral" | "promotion" | "answer";
 ```
 
-Defined in: [src/convex/funnel-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/funnel-rules.ts)
-
 One dimension a person step is broken down by: see `FUNNEL_DIMENSIONS`.
 
 ***
@@ -682,8 +610,6 @@ One dimension a person step is broken down by: see `FUNNEL_DIMENSIONS`.
 ```ts
 type ReportSubject<DM> = { [T in TableNamesInDataModel<DM>]: { table: T; id: GenericId<T> } }[TableNamesInDataModel<DM>];
 ```
-
-Defined in: [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts)
 
 A reported thing of the app's: the table it is in and its row id, an id of
 that table. With the app's `DataModel` (`setupAdmin<DataModel>`), checking
@@ -718,27 +644,25 @@ type NoticeInput = {
 };
 ```
 
-Defined in: [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts)
-
 What a notice sends: the fields DSA Art. 16(2) and the TAKE IT DOWN Act ask for.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="url-2"></a> `url` | `string` | The exact link to the content. | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="reason-2"></a> `reason` | [`ReportReason`](#reportreason) | - | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="details-1"></a> `details` | `string` | Why the content is illegal or breaks the terms. | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="name-4"></a> `name?` | `string` | The notifier's name; may be left out for child sexual abuse material. | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="email-5"></a> `email?` | `string` | The notifier's address, for the receipt and the outcome; may be left out for child sexual abuse material. | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="goodfaith"></a> `goodFaith` | `boolean` | The notifier's statement that the notice is accurate and made in good faith. | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="signature-1"></a> `signature?` | `string` | The typed full name that signs an intimate-image removal request. | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="subject-2"></a> `subject?` | \{ `table`: `string`; `id`: `string`; \} | The thing it is about, when the form was opened from it (`?table=&id=`). | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| `subject.table` | `string` | - | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| `subject.id` | `string` | - | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="locale"></a> `locale?` | `string` | - | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="human"></a> `human?` | `string` \| `null` | The bot check's token (`useHumanCheck().token('report', email)`). | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
-| <a id="website"></a> `website?` | `string` | The honeypot, a field people never see: filled, the notice is a bot's, and nothing is filed or sent. | [src/convex/integrations/reports.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/reports.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="url-2"></a> `url` | `string` | The exact link to the content. |
+| <a id="reason-2"></a> `reason` | [`ReportReason`](#reportreason) | - |
+| <a id="details-1"></a> `details` | `string` | Why the content is illegal or breaks the terms. |
+| <a id="name-4"></a> `name?` | `string` | The notifier's name; may be left out for child sexual abuse material. |
+| <a id="email-5"></a> `email?` | `string` | The notifier's address, for the receipt and the outcome; may be left out for child sexual abuse material. |
+| <a id="goodfaith"></a> `goodFaith` | `boolean` | The notifier's statement that the notice is accurate and made in good faith. |
+| <a id="signature-1"></a> `signature?` | `string` | The typed full name that signs an intimate-image removal request. |
+| <a id="subject-2"></a> `subject?` | \{ `table`: `string`; `id`: `string`; \} | The thing it is about, when the form was opened from it (`?table=&id=`). |
+| `subject.table` | `string` | - |
+| `subject.id` | `string` | - |
+| <a id="locale"></a> `locale?` | `string` | - |
+| <a id="human"></a> `human?` | `string` \| `null` | The bot check's token (`useHumanCheck().token('report', email)`). |
+| <a id="website"></a> `website?` | `string` | The honeypot, a field people never see: filled, the notice is a bot's, and nothing is filed or sent. |
 
 ***
 
@@ -755,8 +679,6 @@ type WebhookOutcome =
   | "missing_secret";
 ```
 
-Defined in: [src/convex/integrations/webhook-guard.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/webhook-guard.ts)
-
 How a webhook route answered a request, as its row of the delivery log
 says: `ok` handled, `duplicate` a redelivery of one handled already,
 `unknown_type` verified but of a type the route does not parse,
@@ -771,8 +693,6 @@ any signature verified.
 ```ts
 type WebhookService = "billing" | "email";
 ```
-
-Defined in: [src/convex/integrations/webhook-guard.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/webhook-guard.ts)
 
 The routes behind the edge, each the service its deliveries are logged under.
 
@@ -792,8 +712,6 @@ type ReportReason =
   | "other";
 ```
 
-Defined in: [src/convex/report-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/report-rules.ts)
-
 Why someone reports content: the one-click reasons, and the notice form's legal ones.
 
 ## Variables
@@ -803,8 +721,6 @@ Why someone reports content: the one-click reasons, and the notice form's legal 
 ```ts
 const IMPERSONATION_SESSION_SECONDS: 1800 = 1800;
 ```
-
-Defined in: [src/convex/constants.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/constants.ts)
 
 How long a session an administrator opens by impersonating an account
 lasts, in seconds: thirty minutes, the longest the package allows. Better
@@ -823,8 +739,6 @@ The implementation of both.
 ```ts
 function setupAdmin<DM>(components, options): AdminWithReports;
 ```
-
-Defined in: [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts)
 
 The admin console's reads: every account and every workspace, for an
 administrator, read fresh from the auth tables. Each answers `null` to
@@ -894,8 +808,6 @@ const admin = setupAdmin<DataModel>(components, {
 function setupAdmin<DM>(components, options?): Admin;
 ```
 
-Defined in: [src/convex/integrations/admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/admin.ts)
-
 The admin console without content duties: the reads alone.
 
 ##### Type Parameters
@@ -922,8 +834,6 @@ The admin console without content duties: the reads alone.
 ```ts
 function setupWebhooks(components, options?): Webhooks;
 ```
-
-Defined in: [src/convex/integrations/webhooks.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/webhooks.ts)
 
 The webhook delivery log and its replay, for administrators: the two
 functions `backend/webhooks.ts` re-exports, behind the admin console's

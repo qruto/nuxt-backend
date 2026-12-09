@@ -14,8 +14,6 @@ navigation:
 
 ### CallerRule
 
-Defined in: [src/convex/integrations/access.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/access.ts)
-
 How a session was opened, for the functions that refuse some kinds. An
 impersonated session may read but not spend or change billing.
 
@@ -25,71 +23,63 @@ impersonated session may read but not spend or change billing.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="impersonation"></a> `impersonation?` | `"refused"` \| `"allowed"` | A session an administrator opened by impersonating the caller: `'allowed'` unless refused. | [src/convex/integrations/access.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/access.ts) |
-| <a id="recentsignin"></a> `recentSignIn?` | `number` | How recent a sign-in it takes, in seconds since the person signed in to the session (`RECENT_SIGN_IN_SECONDS`, the package's ten minutes, for its own). An older one is refused as `reauthentication_required`, and so is a token that names no session or carries no `authTime`; an administrator's visit is refused as `forbidden` (reason `impersonating`): no sign-in of the person's own stands behind it. A mutation's or an action's rule only: a query is not rerun as time passes. | [src/convex/integrations/access.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/access.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="impersonation"></a> `impersonation?` | `"refused"` \| `"allowed"` | A session an administrator opened by impersonating the caller: `'allowed'` unless refused. |
+| <a id="recentsignin"></a> `recentSignIn?` | `number` | How recent a sign-in it takes, in seconds since the person signed in to the session (`RECENT_SIGN_IN_SECONDS`, the package's ten minutes, for its own). An older one is refused as `reauthentication_required`, and so is a token that names no session or carries no `authTime`; an administrator's visit is refused as `forbidden` (reason `impersonating`): no sign-in of the person's own stands behind it. A mutation's or an action's rule only: a query is not rerun as time passes. |
 
 ***
 
 ### FunctionUser
 
-Defined in: [src/convex/integrations/authorization.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/authorization.ts)
-
 The signed-in user, as read from identity claims.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="id"></a> `id` | `string` | Better Auth user id (the component's `user` document id). | [src/convex/integrations/authorization.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/authorization.ts) |
-| <a id="email"></a> `email` | `string` | - | [src/convex/integrations/authorization.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/authorization.ts) |
-| <a id="name"></a> `name` | `string` | - | [src/convex/integrations/authorization.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/authorization.ts) |
-| <a id="role"></a> `role` | `string` | App-wide role from the admin plugin; `'user'` when unset. | [src/convex/integrations/authorization.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/authorization.ts) |
-| <a id="banned"></a> `banned` | `boolean` | - | [src/convex/integrations/authorization.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/authorization.ts) |
-| <a id="activeworkspaceid"></a> `activeWorkspaceId` | `string` \| `null` | The session's active workspace, or `null` when none. | [src/convex/integrations/authorization.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/authorization.ts) |
-| <a id="impersonatedby"></a> `impersonatedBy` | `string` \| `null` | The admin impersonating this user, or `null` for the user's own session. Refuse what an impersonating admin must not do: `if (user.impersonatedBy) throw …`. | [src/convex/integrations/authorization.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/authorization.ts) |
-| <a id="authtime"></a> `authTime` | `number` \| `null` | When the person signed in to the session the token belongs to, as epoch milliseconds (the `authTime` claim), or `null` for a token minted before the claim existed. | [src/convex/integrations/authorization.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/authorization.ts) |
-| <a id="signinmethod"></a> `signInMethod` | `"passkey"` \| `"email-otp"` \| `null` | How the person signed in to this session: `'passkey'` or `'email-otp'` (the `signInMethod` claim, the session's own, never the account's last sign-in elsewhere); `null` for an administrator's visit and a token minted before the claim existed. Hold a passkey-only step to it: `if (ctx.user.signInMethod !== 'passkey') throw …`. | [src/convex/integrations/authorization.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/authorization.ts) |
-| <a id="claims"></a> `claims` | `Record`\<`string`, `unknown`\> | All identity claims, for anything not surfaced above. | [src/convex/integrations/authorization.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/authorization.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="id"></a> `id` | `string` | Better Auth user id (the component's `user` document id). |
+| <a id="email"></a> `email` | `string` | - |
+| <a id="name"></a> `name` | `string` | - |
+| <a id="role"></a> `role` | `string` | App-wide role from the admin plugin; `'user'` when unset. |
+| <a id="banned"></a> `banned` | `boolean` | - |
+| <a id="activeworkspaceid"></a> `activeWorkspaceId` | `string` \| `null` | The session's active workspace, or `null` when none. |
+| <a id="impersonatedby"></a> `impersonatedBy` | `string` \| `null` | The admin impersonating this user, or `null` for the user's own session. Refuse what an impersonating admin must not do: `if (user.impersonatedBy) throw …`. |
+| <a id="authtime"></a> `authTime` | `number` \| `null` | When the person signed in to the session the token belongs to, as epoch milliseconds (the `authTime` claim), or `null` for a token minted before the claim existed. |
+| <a id="signinmethod"></a> `signInMethod` | `"passkey"` \| `"email-otp"` \| `null` | How the person signed in to this session: `'passkey'` or `'email-otp'` (the `signInMethod` claim, the session's own, never the account's last sign-in elsewhere); `null` for an administrator's visit and a token minted before the claim existed. Hold a passkey-only step to it: `if (ctx.user.signInMethod !== 'passkey') throw …`. |
+| <a id="claims"></a> `claims` | `Record`\<`string`, `unknown`\> | All identity claims, for anything not surfaced above. |
 
 ***
 
 ### AuthorizationWorkspace
 
-Defined in: [src/convex/integrations/authorization.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/authorization.ts)
-
 A workspace the caller belongs to, as the `workspace` tier injects it as `ctx.workspace`.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="id-1"></a> `id` | `string` | - | [src/convex/integrations/authorization.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/authorization.ts) |
-| <a id="slug"></a> `slug` | `string` | - | [src/convex/integrations/authorization.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/authorization.ts) |
-| <a id="name-1"></a> `name` | `string` | - | [src/convex/integrations/authorization.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/authorization.ts) |
-| <a id="role-1"></a> `role` | `string` | The caller's role *within the workspace* (owner/admin/member or custom). | [src/convex/integrations/authorization.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/authorization.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="id-1"></a> `id` | `string` | - |
+| <a id="slug"></a> `slug` | `string` | - |
+| <a id="name-1"></a> `name` | `string` | - |
+| <a id="role-1"></a> `role` | `string` | The caller's role *within the workspace* (owner/admin/member or custom). |
 
 ***
 
 ### AuthorizationCtx
 
-Defined in: [src/convex/integrations/authorization.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/authorization.ts)
-
 Any Convex ctx that can read identity and run component queries.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="auth"></a> `auth` | `Auth` | [src/convex/integrations/authorization.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/authorization.ts) |
-| <a id="runquery"></a> `runQuery` | \<`Query`\>(`query`, ...`args`) => `Promise`\<`FunctionReturnType`\<`Query`\>\> | [src/convex/integrations/authorization.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/authorization.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="auth"></a> `auth` | `Auth` |
+| <a id="runquery"></a> `runQuery` | \<`Query`\>(`query`, ...`args`) => `Promise`\<`FunctionReturnType`\<`Query`\>\> |
 
 ***
 
 ### AuthorizationComponents
-
-Defined in: [src/convex/integrations/authorization.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/authorization.ts)
 
 The component handle `createFunctions` reads from your generated
 `components` object: the package's all-in-one `backend` component, whose
@@ -98,37 +88,33 @@ object — the key is picked structurally.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="backend"></a> `backend` | \{ `adapter`: \{ `findOne`: `unknown`; `updateOne`: `unknown`; \}; `audit?`: \{ `record`: `unknown`; \}; \} | - | [src/convex/integrations/authorization.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/authorization.ts) |
-| `backend.adapter` | \{ `findOne`: `unknown`; `updateOne`: `unknown`; \} | - | [src/convex/integrations/authorization.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/authorization.ts) |
-| `backend.adapter.findOne` | `unknown` | - | [src/convex/integrations/authorization.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/authorization.ts) |
-| `backend.adapter.updateOne` | `unknown` | - | [src/convex/integrations/authorization.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/authorization.ts) |
-| `backend.audit?` | \{ `record`: `unknown`; \} | The activity trail `setUserRole` records a role change on; absent from a component built before it. | [src/convex/integrations/authorization.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/authorization.ts) |
-| `backend.audit.record` | `unknown` | - | [src/convex/integrations/authorization.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/authorization.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="backend"></a> `backend` | \{ `adapter`: \{ `findOne`: `unknown`; `updateOne`: `unknown`; \}; `audit?`: \{ `record`: `unknown`; \}; \} | - |
+| `backend.adapter` | \{ `findOne`: `unknown`; `updateOne`: `unknown`; \} | - |
+| `backend.adapter.findOne` | `unknown` | - |
+| `backend.adapter.updateOne` | `unknown` | - |
+| `backend.audit?` | \{ `record`: `unknown`; \} | The activity trail `setUserRole` records a role change on; absent from a component built before it. |
+| `backend.audit.record` | `unknown` | - |
 
 ***
 
 ### FunctionWorkspace
 
-Defined in: [src/convex/integrations/functions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/functions.ts)
-
 The workspace context the `workspace` tier injects as `ctx.workspace`.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="id-2"></a> `id` | `string` | - | [src/convex/integrations/functions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/functions.ts) |
-| <a id="slug-1"></a> `slug` | `string` | - | [src/convex/integrations/functions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/functions.ts) |
-| <a id="name-2"></a> `name` | `string` | - | [src/convex/integrations/functions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/functions.ts) |
-| <a id="role-2"></a> `role` | `string` | The caller's role within the workspace: `owner`, `admin` or `member`. | [src/convex/integrations/functions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/functions.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="id-2"></a> `id` | `string` | - |
+| <a id="slug-1"></a> `slug` | `string` | - |
+| <a id="name-2"></a> `name` | `string` | - |
+| <a id="role-2"></a> `role` | `string` | The caller's role within the workspace: `owner`, `admin` or `member`. |
 
 ***
 
 ### FunctionDeclaration
-
-Defined in: [src/convex/integrations/functions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/functions.ts)
 
 What a tier's function may declare beside `args` and `handler`: how
 recent a sign-in it takes, and whether an administrator's visit to the
@@ -136,16 +122,14 @@ account may call it.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="recentsignin-1"></a> `recentSignIn?` | `number` \| `boolean` | A sensitive action: `true` takes a sign-in from the last ten minutes (`RECENT_SIGN_IN_SECONDS`), a number from the last that many seconds. An older one is refused as `reauthentication_required`, which `useReauthentication` answers by asking the person to sign in again; an administrator's visit never passes. The `admin` tier's mutations and actions take a recent sign-in unless they say `false`. A query cannot take one: it is not rerun as time passes, so its window would not hold, and defining one that says so throws. | [src/convex/integrations/functions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/functions.ts) |
-| <a id="impersonation-1"></a> `impersonation?` | `"refused"` \| `"allowed"` | `'refused'` refuses a session an administrator opened by impersonating the account (`forbidden`, reason `impersonating`): for a function where a person's money or access is at stake. `'allowed'`, the default, lets the visit in. The `admin` tier's mutations and actions refuse it always. | [src/convex/integrations/functions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/functions.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="recentsignin-1"></a> `recentSignIn?` | `number` \| `boolean` | A sensitive action: `true` takes a sign-in from the last ten minutes (`RECENT_SIGN_IN_SECONDS`), a number from the last that many seconds. An older one is refused as `reauthentication_required`, which `useReauthentication` answers by asking the person to sign in again; an administrator's visit never passes. The `admin` tier's mutations and actions take a recent sign-in unless they say `false`. A query cannot take one: it is not rerun as time passes, so its window would not hold, and defining one that says so throws. |
+| <a id="impersonation-1"></a> `impersonation?` | `"refused"` \| `"allowed"` | `'refused'` refuses a session an administrator opened by impersonating the account (`forbidden`, reason `impersonating`): for a function where a person's money or access is at stake. `'allowed'`, the default, lets the visit in. The `admin` tier's mutations and actions refuse it always. |
 
 ***
 
 ### FunctionsRateLimiter
-
-Defined in: [src/convex/integrations/functions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/functions.ts)
 
 A rate limiter compatible with `setupRateLimiter(...)` from `nuxt-backend/rate-limit`.
 
@@ -160,8 +144,6 @@ limit(
    options?
 ): Promise<unknown>;
 ```
-
-Defined in: [src/convex/integrations/functions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/functions.ts)
 
 ###### Parameters
 
@@ -179,8 +161,6 @@ Defined in: [src/convex/integrations/functions.ts](https://github.com/qruto/nuxt
 
 ### FunctionsBilling
 
-Defined in: [src/convex/integrations/functions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/functions.ts)
-
 What the `withFeature` tier needs of the app's billing: `setupBilling`'s
 return satisfies it.
 
@@ -191,8 +171,6 @@ return satisfies it.
 ```ts
 requireFeature(ctx, feature): Promise<void>;
 ```
-
-Defined in: [src/convex/integrations/functions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/functions.ts)
 
 ###### Parameters
 
@@ -209,38 +187,32 @@ Defined in: [src/convex/integrations/functions.ts](https://github.com/qruto/nuxt
 
 ### CreateFunctionsOptions
 
-Defined in: [src/convex/integrations/functions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/functions.ts)
-
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="components"></a> `components` | [`AuthorizationComponents`](#authorizationcomponents) | Your generated `components` (`./_generated/api`): the tiers read the `backend` component's tables. | [src/convex/integrations/functions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/functions.ts) |
-| <a id="billing"></a> `billing?` | [`FunctionsBilling`](#functionsbilling) | Your `setupBilling` instance (`./billing`). It enables `withFeature`, which checks a plan's features against it. `billing.ts` imports nothing from `functions.ts`, so the two files never import each other. | [src/convex/integrations/functions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/functions.ts) |
-| <a id="ratelimiter"></a> `rateLimiter?` | [`FunctionsRateLimiter`](#functionsratelimiter) | Your `setupRateLimiter` instance, to guard the tiers' writes with `limits`. | [src/convex/integrations/functions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/functions.ts) |
-| <a id="limits"></a> `limits?` | `Partial`\<`Record`\<`"admin"` \| `"workspace"` \| `"authed"`, `string`\>\> | A named rate limit per tier, spent on its **mutations and actions** (keyed by user id; queries are reads and spend none). `{ authed: 'write' }` with a matching limit in `setupRateLimiter`. `withRole` spends `authed`'s, and `withFeature` `workspace`'s. | [src/convex/integrations/functions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/functions.ts) |
-| <a id="adminroles"></a> `adminRoles?` | `string`[] | App-wide roles that pass the `admin` tier. Default `['admin']`. | [src/convex/integrations/functions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/functions.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="components"></a> `components` | [`AuthorizationComponents`](#authorizationcomponents) | Your generated `components` (`./_generated/api`): the tiers read the `backend` component's tables. |
+| <a id="billing"></a> `billing?` | [`FunctionsBilling`](#functionsbilling) | Your `setupBilling` instance (`./billing`). It enables `withFeature`, which checks a plan's features against it. `billing.ts` imports nothing from `functions.ts`, so the two files never import each other. |
+| <a id="ratelimiter"></a> `rateLimiter?` | [`FunctionsRateLimiter`](#functionsratelimiter) | Your `setupRateLimiter` instance, to guard the tiers' writes with `limits`. |
+| <a id="limits"></a> `limits?` | `Partial`\<`Record`\<`"admin"` \| `"workspace"` \| `"authed"`, `string`\>\> | A named rate limit per tier, spent on its **mutations and actions** (keyed by user id; queries are reads and spend none). `{ authed: 'write' }` with a matching limit in `setupRateLimiter`. `withRole` spends `authed`'s, and `withFeature` `workspace`'s. |
+| <a id="adminroles"></a> `adminRoles?` | `string`[] | App-wide roles that pass the `admin` tier. Default `['admin']`. |
 
 ***
 
 ### RetentionResult
 
-Defined in: [src/convex/integrations/retention.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/retention.ts)
-
 What a pass reports: the rows it deleted, and whether rows past the age are left for the next batch.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="deleted"></a> `deleted` | `number` | The rows this batch deleted. | [src/convex/integrations/retention.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/retention.ts) |
-| <a id="more"></a> `more` | `boolean` | Whether the batch left rows past the age: the pass has scheduled its next batch. | [src/convex/integrations/retention.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/retention.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="deleted"></a> `deleted` | `number` | The rows this batch deleted. |
+| <a id="more"></a> `more` | `boolean` | Whether the batch left rows past the age: the pass has scheduled its next batch. |
 
 ***
 
 ### RetentionOptions
-
-Defined in: [src/convex/integrations/retention.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/retention.ts)
 
 The options of [defineRetention](#defineretention).
 
@@ -254,50 +226,46 @@ The options of [defineRetention](#defineretention).
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="fn"></a> `fn` | `string` | The rule's own function path, as `npx convex run` takes it, such as `'retention:pruneDrafts'`. A batch that leaves rows behind schedules it again. | [src/convex/integrations/retention.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/retention.ts) |
-| <a id="table"></a> `table` | `T` | The table to prune. Its rows are typed from your schema. | [src/convex/integrations/retention.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/retention.ts) |
-| <a id="index"></a> `index` | `I` | The index to read through, named by its fields as Convex's guidelines ask (`by_status_and_updatedAt`): the rule reads the fields from the name. The field after any `match` fields holds the time; `by_creation_time` uses `_creationTime`. | [src/convex/integrations/retention.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/retention.ts) |
-| <a id="match"></a> `match?` | `{ [F in string]?: FieldTypeFromFieldPath<DocumentByName<DM, T>, F> }` | Equal values for the index's leading fields, in the index's order. | [src/convex/integrations/retention.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/retention.ts) |
-| <a id="ttl"></a> `ttl` | `number` | How old a row may get, in milliseconds, on the index's time field. `0` deletes a row once that time has passed, for an `expiresAt` field. | [src/convex/integrations/retention.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/retention.ts) |
-| <a id="batch"></a> `batch?` | `number` | Rows per transaction. Lower it for large rows or a heavy `onDelete`. Defaults to 100. | [src/convex/integrations/retention.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/retention.ts) |
-| <a id="ondelete"></a> `onDelete?` | (`ctx`, `row`) => `void` \| `Promise`\<`void`\> | Runs before each row is deleted, in the same transaction. | [src/convex/integrations/retention.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/retention.ts) |
-| <a id="schedule"></a> `schedule?` | [`BackendCronSchedule`](/docs/reference/api/monitoring#backendcronschedule) | When the rule runs: `every` an interval, or on a `cron` expression (five fields, UTC). `scheduleRetention(crons, rules)` in `backend/crons.ts` starts every rule that has one. Without it, start the rule from a cron of your own. | [src/convex/integrations/retention.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/retention.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="fn"></a> `fn` | `string` | The rule's own function path, as `npx convex run` takes it, such as `'retention:pruneDrafts'`. A batch that leaves rows behind schedules it again. |
+| <a id="table"></a> `table` | `T` | The table to prune. Its rows are typed from your schema. |
+| <a id="index"></a> `index` | `I` | The index to read through, named by its fields as Convex's guidelines ask (`by_status_and_updatedAt`): the rule reads the fields from the name. The field after any `match` fields holds the time; `by_creation_time` uses `_creationTime`. |
+| <a id="match"></a> `match?` | `{ [F in string]?: FieldTypeFromFieldPath<DocumentByName<DM, T>, F> }` | Equal values for the index's leading fields, in the index's order. |
+| <a id="ttl"></a> `ttl` | `number` | How old a row may get, in milliseconds, on the index's time field. `0` deletes a row once that time has passed, for an `expiresAt` field. |
+| <a id="batch"></a> `batch?` | `number` | Rows per transaction. Lower it for large rows or a heavy `onDelete`. Defaults to 100. |
+| <a id="ondelete"></a> `onDelete?` | (`ctx`, `row`) => `void` \| `Promise`\<`void`\> | Runs before each row is deleted, in the same transaction. |
+| <a id="schedule"></a> `schedule?` | [`BackendCronSchedule`](/docs/reference/api/monitoring#backendcronschedule) | When the rule runs: `every` an interval, or on a `cron` expression (five fields, UTC). `scheduleRetention(crons, rules)` in `backend/crons.ts` starts every rule that has one. Without it, start the rule from a cron of your own. |
 
 ***
 
 ### SensitiveLimit
 
-Defined in: [src/convex/sensitive-actions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/sensitive-actions.ts)
-
 Where a limit's bucket is keyed, one per kind of key.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="caller"></a> `caller?` | [`AuthRateLimitName`](/docs/reference/api/auth#authratelimitname) | Per signed-in caller, by user id: opening more sessions does not multiply it. | [src/convex/sensitive-actions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/sensitive-actions.ts) |
-| <a id="address"></a> `address?` | [`AuthRateLimitName`](/docs/reference/api/auth#authratelimitname) | Per address the request names, by a digest of it. | [src/convex/sensitive-actions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/sensitive-actions.ts) |
-| <a id="client"></a> `client?` | [`AuthRateLimitName`](/docs/reference/api/auth#authratelimitname) | Per client network address, by an HMAC of it under the auth secret. | [src/convex/sensitive-actions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/sensitive-actions.ts) |
-| <a id="entity"></a> `entity?` | `string` | Per billing entity (the workspace, or the account with `billTo: 'user'`). | [src/convex/sensitive-actions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/sensitive-actions.ts) |
-| <a id="global"></a> `global?` | [`AuthRateLimitName`](/docs/reference/api/auth#authratelimitname) | One ceiling for the whole deployment, spent after every keyed bucket allowed the request. | [src/convex/sensitive-actions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/sensitive-actions.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="caller"></a> `caller?` | [`AuthRateLimitName`](/docs/reference/api/auth#authratelimitname) | Per signed-in caller, by user id: opening more sessions does not multiply it. |
+| <a id="address"></a> `address?` | [`AuthRateLimitName`](/docs/reference/api/auth#authratelimitname) | Per address the request names, by a digest of it. |
+| <a id="client"></a> `client?` | [`AuthRateLimitName`](/docs/reference/api/auth#authratelimitname) | Per client network address, by an HMAC of it under the auth secret. |
+| <a id="entity"></a> `entity?` | `string` | Per billing entity (the workspace, or the account with `billTo: 'user'`). |
+| <a id="global"></a> `global?` | [`AuthRateLimitName`](/docs/reference/api/auth#authratelimitname) | One ceiling for the whole deployment, spent after every keyed bucket allowed the request. |
 
 ***
 
 ### SensitiveAction
 
-Defined in: [src/convex/sensitive-actions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/sensitive-actions.ts)
-
 One row: what a write takes.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="recentsignin-2"></a> `recentSignIn` | `number` \| `null` | How recent a sign-in it takes, in seconds since the person signed in to the session (`RECENT_SIGN_IN_SECONDS`, ten minutes, on every row of the package's); `null` for none. An older sign-in is refused as `reauthentication_required`. An impersonated session never passes, since no sign-in of the person's own stands behind it: `forbidden`, reason `impersonating`. | [src/convex/sensitive-actions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/sensitive-actions.ts) |
-| <a id="impersonation-2"></a> `impersonation` | `"refused"` \| `"allowed"` | A session an administrator opened by impersonating the account: `'refused'` as `forbidden`, reason `impersonating`. | [src/convex/sensitive-actions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/sensitive-actions.ts) |
-| <a id="limit-1"></a> `limit` | [`SensitiveLimit`](#sensitivelimit) \| `null` | The limits it spends, each keyed as its field says; `null` for none. | [src/convex/sensitive-actions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/sensitive-actions.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="recentsignin-2"></a> `recentSignIn` | `number` \| `null` | How recent a sign-in it takes, in seconds since the person signed in to the session (`RECENT_SIGN_IN_SECONDS`, ten minutes, on every row of the package's); `null` for none. An older sign-in is refused as `reauthentication_required`. An impersonated session never passes, since no sign-in of the person's own stands behind it: `forbidden`, reason `impersonating`. |
+| <a id="impersonation-2"></a> `impersonation` | `"refused"` \| `"allowed"` | A session an administrator opened by impersonating the account: `'refused'` as `forbidden`, reason `impersonating`. |
+| <a id="limit-1"></a> `limit` | [`SensitiveLimit`](#sensitivelimit) \| `null` | The limits it spends, each keyed as its field says; `null` for none. |
 
 ## Type Aliases
 
@@ -306,8 +274,6 @@ One row: what a write takes.
 ```ts
 type BackendErrorCode = keyof typeof BACKEND_ERRORS;
 ```
-
-Defined in: [src/convex/errors.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/errors.ts)
 
 One of the catalog's codes.
 
@@ -318,8 +284,6 @@ One of the catalog's codes.
 ```ts
 type BackendErrorData<C> = Infer<typeof BACKEND_ERRORS[C]["data"]>;
 ```
-
-Defined in: [src/convex/errors.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/errors.ts)
 
 The fields a code carries beside it.
 
@@ -336,8 +300,6 @@ The fields a code carries beside it.
 ```ts
 type BackendError = { [C in BackendErrorCode]: { code: C; data: Partial<BackendErrorData<C>>; message: string } }[BackendErrorCode];
 ```
-
-Defined in: [src/convex/errors.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/errors.ts)
 
 A refusal read back by [getBackendError](#getbackenderror): its code, its fields, and a
 sentence to show — `data.message` when the throw site wrote one for the
@@ -357,8 +319,6 @@ type BackendErrorPayload<C> = {
 };
 ```
 
-Defined in: [src/convex/errors.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/errors.ts)
-
 What a `backendError()` carries to the client: the code and its fields, flat.
 
 #### Type Parameters
@@ -369,9 +329,9 @@ What a `backendError()` carries to the client: the code and its fields, flat.
 
 #### Type Declaration
 
-| Name | Type | Defined in |
-| ------ | ------ | ------ |
-| `code` | `C` | [src/convex/errors.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/errors.ts) |
+| Name | Type |
+| ------ | ------ |
+| `code` | `C` |
 
 ***
 
@@ -380,8 +340,6 @@ What a `backendError()` carries to the client: the code and its fields, flat.
 ```ts
 type BackendErrorArgs<C> = Record<string, never> extends BackendErrorData<C> ? [data?: BackendErrorData<C>, detail?: string] : [data: BackendErrorData<C>, detail?: string];
 ```
-
-Defined in: [src/convex/errors.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/errors.ts)
 
 What `backendError` takes after the code: the code's data, optional for a
 code whose fields are all optional, then the English detail for the log.
@@ -400,8 +358,6 @@ code whose fields are all optional, then the English detail for the log.
 type FunctionsComponents = AuthorizationComponents;
 ```
 
-Defined in: [src/convex/integrations/functions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/functions.ts)
-
 The generated `components` the tiers read the `backend` component's tables through.
 
 ***
@@ -411,8 +367,6 @@ The generated `components` the tiers read the `backend` component's tables throu
 ```ts
 type RetentionSchedule = BackendCronSchedule;
 ```
-
-Defined in: [src/convex/integrations/retention.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/retention.ts)
 
 When a rule runs, for [scheduleRetention](#scheduleretention): `every` an interval (`{ hours: 24 }`), or on a `cron` expression (five fields, UTC).
 
@@ -426,15 +380,13 @@ type RetentionArgs = {
 };
 ```
 
-Defined in: [src/convex/integrations/retention.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/retention.ts)
-
 What a rule's internal mutation takes.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="now"></a> `now?` | `number` | The pass's clock, in epoch milliseconds: the current time by default. A test passes it to move time without fake timers. | [src/convex/integrations/retention.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/retention.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="now"></a> `now?` | `number` | The pass's clock, in epoch milliseconds: the current time by default. A test passes it to move time without fake timers. |
 
 ## Variables
 
@@ -443,8 +395,6 @@ What a rule's internal mutation takes.
 ```ts
 const RECENT_SIGN_IN_SECONDS: 600 = 600;
 ```
-
-Defined in: [src/convex/constants.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/constants.ts)
 
 How recent a sign-in a sensitive action takes, in seconds: ten minutes.
 One constant for the whole package: Better Auth's `session.freshAge` (the
@@ -624,8 +574,6 @@ const BACKEND_ERRORS: {
 };
 ```
 
-Defined in: [src/convex/errors.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/errors.ts)
-
 Every code the package throws, with the HTTP status an auth route answers
 it with and the validator its data is checked against where it is thrown.
 Codes and their fields are stable (STABILITY.md); a feature adds a code, it
@@ -691,41 +639,41 @@ never renames one.
 
 #### Type Declaration
 
-| Name | Type | Default value | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="property-unauthenticated"></a> `unauthenticated` | \{ `status`: `401`; `data`: `VObject`\<\{ `message?`: `string`; \}, \{ `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"`\>; \} | - | [src/convex/errors.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/errors.ts) |
-| `unauthenticated.status` | `401` | `401` | [src/convex/errors.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/errors.ts) |
-| `unauthenticated.data` | `VObject`\<\{ `message?`: `string`; \}, \{ `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"`\> | - | [src/convex/errors.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/errors.ts) |
-| <a id="property-forbidden"></a> `forbidden` | \{ `status`: `403`; `data`: `VObject`\<\{ `message?`: `string`; `phase?`: `string`; `invite?`: `string`; `kind?`: `string`; `until?`: `number`; `waitlist?`: \{ `position?`: `number`; `total?`: `number`; `token`: `string`; \}; `reason`: `string`; \}, \{ `reason`: `VString`\<`string`, `"required"`\>; `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; `phase`: `VString`\<`string` \| `undefined`, `"optional"`\>; `invite`: `VString`\<`string` \| `undefined`, `"optional"`\>; `kind`: `VString`\<`string` \| `undefined`, `"optional"`\>; `until`: `VFloat64`\<`number` \| `undefined`, `"optional"`\>; `waitlist`: `VObject`\< \| \{ `position?`: `number`; `total?`: `number`; `token`: `string`; \} \| `undefined`, \{ `position`: `VFloat64`\<`number` \| `undefined`, `"optional"`\>; `total`: `VFloat64`\<`number` \| `undefined`, `"optional"`\>; `token`: `VString`\<`string`, `"required"`\>; \}, `"optional"`, `"position"` \| `"total"` \| `"token"`\>; \}, `"required"`, \| `"message"` \| `"reason"` \| `"phase"` \| `"invite"` \| `"kind"` \| `"until"` \| `"waitlist"` \| `"waitlist.position"` \| `"waitlist.total"` \| `"waitlist.token"`\>; \} | - | [src/convex/errors.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/errors.ts) |
-| `forbidden.status` | `403` | `403` | [src/convex/errors.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/errors.ts) |
-| `forbidden.data` | `VObject`\<\{ `message?`: `string`; `phase?`: `string`; `invite?`: `string`; `kind?`: `string`; `until?`: `number`; `waitlist?`: \{ `position?`: `number`; `total?`: `number`; `token`: `string`; \}; `reason`: `string`; \}, \{ `reason`: `VString`\<`string`, `"required"`\>; `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; `phase`: `VString`\<`string` \| `undefined`, `"optional"`\>; `invite`: `VString`\<`string` \| `undefined`, `"optional"`\>; `kind`: `VString`\<`string` \| `undefined`, `"optional"`\>; `until`: `VFloat64`\<`number` \| `undefined`, `"optional"`\>; `waitlist`: `VObject`\< \| \{ `position?`: `number`; `total?`: `number`; `token`: `string`; \} \| `undefined`, \{ `position`: `VFloat64`\<`number` \| `undefined`, `"optional"`\>; `total`: `VFloat64`\<`number` \| `undefined`, `"optional"`\>; `token`: `VString`\<`string`, `"required"`\>; \}, `"optional"`, `"position"` \| `"total"` \| `"token"`\>; \}, `"required"`, \| `"message"` \| `"reason"` \| `"phase"` \| `"invite"` \| `"kind"` \| `"until"` \| `"waitlist"` \| `"waitlist.position"` \| `"waitlist.total"` \| `"waitlist.token"`\> | - | [src/convex/errors.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/errors.ts) |
-| <a id="property-reauthentication_required"></a> `reauthentication_required` | \{ `status`: `403`; `data`: `VObject`\<\{ `message?`: `string`; \}, \{ `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"`\>; \} | - | [src/convex/errors.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/errors.ts) |
-| `reauthentication_required.status` | `403` | `403` | [src/convex/errors.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/errors.ts) |
-| `reauthentication_required.data` | `VObject`\<\{ `message?`: `string`; \}, \{ `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"`\> | - | [src/convex/errors.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/errors.ts) |
-| <a id="property-no_workspace"></a> `no_workspace` | \{ `status`: `409`; `data`: `VObject`\<\{ `message?`: `string`; \}, \{ `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"`\>; \} | - | [src/convex/errors.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/errors.ts) |
-| `no_workspace.status` | `409` | `409` | [src/convex/errors.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/errors.ts) |
-| `no_workspace.data` | `VObject`\<\{ `message?`: `string`; \}, \{ `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"`\> | - | [src/convex/errors.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/errors.ts) |
-| <a id="property-rate_limited"></a> `rate_limited` | \{ `status`: `429`; `data`: `VObject`\<\{ `message?`: `string`; `retryAfter?`: `number`; `limit?`: `string`; `plans?`: `string`[]; \}, \{ `retryAfter`: `VFloat64`\<`number` \| `undefined`, `"optional"`\>; `limit`: `VString`\<`string` \| `undefined`, `"optional"`\>; `plans`: `VArray`\<`string`[] \| `undefined`, `VString`\<`string`, `"required"`\>, `"optional"`\>; `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"` \| `"retryAfter"` \| `"limit"` \| `"plans"`\>; \} | - | [src/convex/errors.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/errors.ts) |
-| `rate_limited.status` | `429` | `429` | [src/convex/errors.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/errors.ts) |
-| `rate_limited.data` | `VObject`\<\{ `message?`: `string`; `retryAfter?`: `number`; `limit?`: `string`; `plans?`: `string`[]; \}, \{ `retryAfter`: `VFloat64`\<`number` \| `undefined`, `"optional"`\>; `limit`: `VString`\<`string` \| `undefined`, `"optional"`\>; `plans`: `VArray`\<`string`[] \| `undefined`, `VString`\<`string`, `"required"`\>, `"optional"`\>; `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"` \| `"retryAfter"` \| `"limit"` \| `"plans"`\> | - | [src/convex/errors.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/errors.ts) |
-| <a id="property-insufficient_credits"></a> `insufficient_credits` | \{ `status`: `402`; `data`: `VObject`\<\{ `message?`: `string`; `meter?`: `string`; `balance`: `number`; `need`: `number`; \}, \{ `meter`: `VString`\<`string` \| `undefined`, `"optional"`\>; `balance`: `VFloat64`\<`number`, `"required"`\>; `need`: `VFloat64`\<`number`, `"required"`\>; `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"` \| `"meter"` \| `"balance"` \| `"need"`\>; \} | - | [src/convex/errors.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/errors.ts) |
-| `insufficient_credits.status` | `402` | `402` | [src/convex/errors.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/errors.ts) |
-| `insufficient_credits.data` | `VObject`\<\{ `message?`: `string`; `meter?`: `string`; `balance`: `number`; `need`: `number`; \}, \{ `meter`: `VString`\<`string` \| `undefined`, `"optional"`\>; `balance`: `VFloat64`\<`number`, `"required"`\>; `need`: `VFloat64`\<`number`, `"required"`\>; `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"` \| `"meter"` \| `"balance"` \| `"need"`\> | - | [src/convex/errors.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/errors.ts) |
-| <a id="property-feature_required"></a> `feature_required` | \{ `status`: `402`; `data`: `VObject`\<\{ `message?`: `string`; `feature`: `string`; `plans`: `string`[]; \}, \{ `feature`: `VString`\<`string`, `"required"`\>; `plans`: `VArray`\<`string`[], `VString`\<`string`, `"required"`\>, `"required"`\>; `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"feature"` \| `"message"` \| `"plans"`\>; \} | - | [src/convex/errors.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/errors.ts) |
-| `feature_required.status` | `402` | `402` | [src/convex/errors.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/errors.ts) |
-| `feature_required.data` | `VObject`\<\{ `message?`: `string`; `feature`: `string`; `plans`: `string`[]; \}, \{ `feature`: `VString`\<`string`, `"required"`\>; `plans`: `VArray`\<`string`[], `VString`\<`string`, `"required"`\>, `"required"`\>; `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"feature"` \| `"message"` \| `"plans"`\> | - | [src/convex/errors.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/errors.ts) |
-| <a id="property-quota_exceeded"></a> `quota_exceeded` | \{ `status`: `402`; `data`: `VObject`\<\{ `message?`: `string`; `limit`: `number`; `plans`: `string`[]; `quota`: `string`; `used`: `number`; `amount`: `number`; \}, \{ `quota`: `VString`\<`string`, `"required"`\>; `limit`: `VFloat64`\<`number`, `"required"`\>; `used`: `VFloat64`\<`number`, `"required"`\>; `amount`: `VFloat64`\<`number`, `"required"`\>; `plans`: `VArray`\<`string`[], `VString`\<`string`, `"required"`\>, `"required"`\>; `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"` \| `"limit"` \| `"plans"` \| `"quota"` \| `"used"` \| `"amount"`\>; \} | - | [src/convex/errors.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/errors.ts) |
-| `quota_exceeded.status` | `402` | `402` | [src/convex/errors.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/errors.ts) |
-| `quota_exceeded.data` | `VObject`\<\{ `message?`: `string`; `limit`: `number`; `plans`: `string`[]; `quota`: `string`; `used`: `number`; `amount`: `number`; \}, \{ `quota`: `VString`\<`string`, `"required"`\>; `limit`: `VFloat64`\<`number`, `"required"`\>; `used`: `VFloat64`\<`number`, `"required"`\>; `amount`: `VFloat64`\<`number`, `"required"`\>; `plans`: `VArray`\<`string`[], `VString`\<`string`, `"required"`\>, `"required"`\>; `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"` \| `"limit"` \| `"plans"` \| `"quota"` \| `"used"` \| `"amount"`\> | - | [src/convex/errors.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/errors.ts) |
-| <a id="property-invalid_input"></a> `invalid_input` | \{ `status`: `400`; `data`: `VObject`\<\{ `message?`: `string`; `reason?`: `string`; `need?`: `number`; `units?`: `number`; `field`: `string`; \}, \{ `field`: `VString`\<`string`, `"required"`\>; `reason`: `VString`\<`string` \| `undefined`, `"optional"`\>; `need`: `VFloat64`\<`number` \| `undefined`, `"optional"`\>; `units`: `VFloat64`\<`number` \| `undefined`, `"optional"`\>; `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"` \| `"reason"` \| `"need"` \| `"field"` \| `"units"`\>; \} | - | [src/convex/errors.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/errors.ts) |
-| `invalid_input.status` | `400` | `400` | [src/convex/errors.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/errors.ts) |
-| `invalid_input.data` | `VObject`\<\{ `message?`: `string`; `reason?`: `string`; `need?`: `number`; `units?`: `number`; `field`: `string`; \}, \{ `field`: `VString`\<`string`, `"required"`\>; `reason`: `VString`\<`string` \| `undefined`, `"optional"`\>; `need`: `VFloat64`\<`number` \| `undefined`, `"optional"`\>; `units`: `VFloat64`\<`number` \| `undefined`, `"optional"`\>; `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"` \| `"reason"` \| `"need"` \| `"field"` \| `"units"`\> | - | [src/convex/errors.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/errors.ts) |
-| <a id="property-not_ready"></a> `not_ready` | \{ `status`: `409`; `data`: `VObject`\<\{ `message?`: `string`; `reason`: `string`; \}, \{ `reason`: `VString`\<`string`, `"required"`\>; `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"` \| `"reason"`\>; \} | - | [src/convex/errors.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/errors.ts) |
-| `not_ready.status` | `409` | `409` | [src/convex/errors.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/errors.ts) |
-| `not_ready.data` | `VObject`\<\{ `message?`: `string`; `reason`: `string`; \}, \{ `reason`: `VString`\<`string`, `"required"`\>; `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"` \| `"reason"`\> | - | [src/convex/errors.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/errors.ts) |
-| <a id="property-unavailable"></a> `unavailable` | \{ `status`: `503`; `data`: `VObject`\<\{ `message?`: `string`; `reason`: `string`; `service`: `string`; \}, \{ `service`: `VString`\<`string`, `"required"`\>; `reason`: `VString`\<`string`, `"required"`\>; `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"` \| `"reason"` \| `"service"`\>; \} | - | [src/convex/errors.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/errors.ts) |
-| `unavailable.status` | `503` | `503` | [src/convex/errors.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/errors.ts) |
-| `unavailable.data` | `VObject`\<\{ `message?`: `string`; `reason`: `string`; `service`: `string`; \}, \{ `service`: `VString`\<`string`, `"required"`\>; `reason`: `VString`\<`string`, `"required"`\>; `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"` \| `"reason"` \| `"service"`\> | - | [src/convex/errors.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/errors.ts) |
+| Name | Type | Default value |
+| ------ | ------ | ------ |
+| <a id="property-unauthenticated"></a> `unauthenticated` | \{ `status`: `401`; `data`: `VObject`\<\{ `message?`: `string`; \}, \{ `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"`\>; \} | - |
+| `unauthenticated.status` | `401` | `401` |
+| `unauthenticated.data` | `VObject`\<\{ `message?`: `string`; \}, \{ `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"`\> | - |
+| <a id="property-forbidden"></a> `forbidden` | \{ `status`: `403`; `data`: `VObject`\<\{ `message?`: `string`; `phase?`: `string`; `invite?`: `string`; `kind?`: `string`; `until?`: `number`; `waitlist?`: \{ `position?`: `number`; `total?`: `number`; `token`: `string`; \}; `reason`: `string`; \}, \{ `reason`: `VString`\<`string`, `"required"`\>; `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; `phase`: `VString`\<`string` \| `undefined`, `"optional"`\>; `invite`: `VString`\<`string` \| `undefined`, `"optional"`\>; `kind`: `VString`\<`string` \| `undefined`, `"optional"`\>; `until`: `VFloat64`\<`number` \| `undefined`, `"optional"`\>; `waitlist`: `VObject`\< \| \{ `position?`: `number`; `total?`: `number`; `token`: `string`; \} \| `undefined`, \{ `position`: `VFloat64`\<`number` \| `undefined`, `"optional"`\>; `total`: `VFloat64`\<`number` \| `undefined`, `"optional"`\>; `token`: `VString`\<`string`, `"required"`\>; \}, `"optional"`, `"position"` \| `"total"` \| `"token"`\>; \}, `"required"`, \| `"message"` \| `"reason"` \| `"phase"` \| `"invite"` \| `"kind"` \| `"until"` \| `"waitlist"` \| `"waitlist.position"` \| `"waitlist.total"` \| `"waitlist.token"`\>; \} | - |
+| `forbidden.status` | `403` | `403` |
+| `forbidden.data` | `VObject`\<\{ `message?`: `string`; `phase?`: `string`; `invite?`: `string`; `kind?`: `string`; `until?`: `number`; `waitlist?`: \{ `position?`: `number`; `total?`: `number`; `token`: `string`; \}; `reason`: `string`; \}, \{ `reason`: `VString`\<`string`, `"required"`\>; `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; `phase`: `VString`\<`string` \| `undefined`, `"optional"`\>; `invite`: `VString`\<`string` \| `undefined`, `"optional"`\>; `kind`: `VString`\<`string` \| `undefined`, `"optional"`\>; `until`: `VFloat64`\<`number` \| `undefined`, `"optional"`\>; `waitlist`: `VObject`\< \| \{ `position?`: `number`; `total?`: `number`; `token`: `string`; \} \| `undefined`, \{ `position`: `VFloat64`\<`number` \| `undefined`, `"optional"`\>; `total`: `VFloat64`\<`number` \| `undefined`, `"optional"`\>; `token`: `VString`\<`string`, `"required"`\>; \}, `"optional"`, `"position"` \| `"total"` \| `"token"`\>; \}, `"required"`, \| `"message"` \| `"reason"` \| `"phase"` \| `"invite"` \| `"kind"` \| `"until"` \| `"waitlist"` \| `"waitlist.position"` \| `"waitlist.total"` \| `"waitlist.token"`\> | - |
+| <a id="property-reauthentication_required"></a> `reauthentication_required` | \{ `status`: `403`; `data`: `VObject`\<\{ `message?`: `string`; \}, \{ `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"`\>; \} | - |
+| `reauthentication_required.status` | `403` | `403` |
+| `reauthentication_required.data` | `VObject`\<\{ `message?`: `string`; \}, \{ `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"`\> | - |
+| <a id="property-no_workspace"></a> `no_workspace` | \{ `status`: `409`; `data`: `VObject`\<\{ `message?`: `string`; \}, \{ `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"`\>; \} | - |
+| `no_workspace.status` | `409` | `409` |
+| `no_workspace.data` | `VObject`\<\{ `message?`: `string`; \}, \{ `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"`\> | - |
+| <a id="property-rate_limited"></a> `rate_limited` | \{ `status`: `429`; `data`: `VObject`\<\{ `message?`: `string`; `retryAfter?`: `number`; `limit?`: `string`; `plans?`: `string`[]; \}, \{ `retryAfter`: `VFloat64`\<`number` \| `undefined`, `"optional"`\>; `limit`: `VString`\<`string` \| `undefined`, `"optional"`\>; `plans`: `VArray`\<`string`[] \| `undefined`, `VString`\<`string`, `"required"`\>, `"optional"`\>; `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"` \| `"retryAfter"` \| `"limit"` \| `"plans"`\>; \} | - |
+| `rate_limited.status` | `429` | `429` |
+| `rate_limited.data` | `VObject`\<\{ `message?`: `string`; `retryAfter?`: `number`; `limit?`: `string`; `plans?`: `string`[]; \}, \{ `retryAfter`: `VFloat64`\<`number` \| `undefined`, `"optional"`\>; `limit`: `VString`\<`string` \| `undefined`, `"optional"`\>; `plans`: `VArray`\<`string`[] \| `undefined`, `VString`\<`string`, `"required"`\>, `"optional"`\>; `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"` \| `"retryAfter"` \| `"limit"` \| `"plans"`\> | - |
+| <a id="property-insufficient_credits"></a> `insufficient_credits` | \{ `status`: `402`; `data`: `VObject`\<\{ `message?`: `string`; `meter?`: `string`; `balance`: `number`; `need`: `number`; \}, \{ `meter`: `VString`\<`string` \| `undefined`, `"optional"`\>; `balance`: `VFloat64`\<`number`, `"required"`\>; `need`: `VFloat64`\<`number`, `"required"`\>; `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"` \| `"meter"` \| `"balance"` \| `"need"`\>; \} | - |
+| `insufficient_credits.status` | `402` | `402` |
+| `insufficient_credits.data` | `VObject`\<\{ `message?`: `string`; `meter?`: `string`; `balance`: `number`; `need`: `number`; \}, \{ `meter`: `VString`\<`string` \| `undefined`, `"optional"`\>; `balance`: `VFloat64`\<`number`, `"required"`\>; `need`: `VFloat64`\<`number`, `"required"`\>; `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"` \| `"meter"` \| `"balance"` \| `"need"`\> | - |
+| <a id="property-feature_required"></a> `feature_required` | \{ `status`: `402`; `data`: `VObject`\<\{ `message?`: `string`; `feature`: `string`; `plans`: `string`[]; \}, \{ `feature`: `VString`\<`string`, `"required"`\>; `plans`: `VArray`\<`string`[], `VString`\<`string`, `"required"`\>, `"required"`\>; `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"feature"` \| `"message"` \| `"plans"`\>; \} | - |
+| `feature_required.status` | `402` | `402` |
+| `feature_required.data` | `VObject`\<\{ `message?`: `string`; `feature`: `string`; `plans`: `string`[]; \}, \{ `feature`: `VString`\<`string`, `"required"`\>; `plans`: `VArray`\<`string`[], `VString`\<`string`, `"required"`\>, `"required"`\>; `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"feature"` \| `"message"` \| `"plans"`\> | - |
+| <a id="property-quota_exceeded"></a> `quota_exceeded` | \{ `status`: `402`; `data`: `VObject`\<\{ `message?`: `string`; `limit`: `number`; `plans`: `string`[]; `quota`: `string`; `used`: `number`; `amount`: `number`; \}, \{ `quota`: `VString`\<`string`, `"required"`\>; `limit`: `VFloat64`\<`number`, `"required"`\>; `used`: `VFloat64`\<`number`, `"required"`\>; `amount`: `VFloat64`\<`number`, `"required"`\>; `plans`: `VArray`\<`string`[], `VString`\<`string`, `"required"`\>, `"required"`\>; `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"` \| `"limit"` \| `"plans"` \| `"quota"` \| `"used"` \| `"amount"`\>; \} | - |
+| `quota_exceeded.status` | `402` | `402` |
+| `quota_exceeded.data` | `VObject`\<\{ `message?`: `string`; `limit`: `number`; `plans`: `string`[]; `quota`: `string`; `used`: `number`; `amount`: `number`; \}, \{ `quota`: `VString`\<`string`, `"required"`\>; `limit`: `VFloat64`\<`number`, `"required"`\>; `used`: `VFloat64`\<`number`, `"required"`\>; `amount`: `VFloat64`\<`number`, `"required"`\>; `plans`: `VArray`\<`string`[], `VString`\<`string`, `"required"`\>, `"required"`\>; `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"` \| `"limit"` \| `"plans"` \| `"quota"` \| `"used"` \| `"amount"`\> | - |
+| <a id="property-invalid_input"></a> `invalid_input` | \{ `status`: `400`; `data`: `VObject`\<\{ `message?`: `string`; `reason?`: `string`; `need?`: `number`; `units?`: `number`; `field`: `string`; \}, \{ `field`: `VString`\<`string`, `"required"`\>; `reason`: `VString`\<`string` \| `undefined`, `"optional"`\>; `need`: `VFloat64`\<`number` \| `undefined`, `"optional"`\>; `units`: `VFloat64`\<`number` \| `undefined`, `"optional"`\>; `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"` \| `"reason"` \| `"need"` \| `"field"` \| `"units"`\>; \} | - |
+| `invalid_input.status` | `400` | `400` |
+| `invalid_input.data` | `VObject`\<\{ `message?`: `string`; `reason?`: `string`; `need?`: `number`; `units?`: `number`; `field`: `string`; \}, \{ `field`: `VString`\<`string`, `"required"`\>; `reason`: `VString`\<`string` \| `undefined`, `"optional"`\>; `need`: `VFloat64`\<`number` \| `undefined`, `"optional"`\>; `units`: `VFloat64`\<`number` \| `undefined`, `"optional"`\>; `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"` \| `"reason"` \| `"need"` \| `"field"` \| `"units"`\> | - |
+| <a id="property-not_ready"></a> `not_ready` | \{ `status`: `409`; `data`: `VObject`\<\{ `message?`: `string`; `reason`: `string`; \}, \{ `reason`: `VString`\<`string`, `"required"`\>; `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"` \| `"reason"`\>; \} | - |
+| `not_ready.status` | `409` | `409` |
+| `not_ready.data` | `VObject`\<\{ `message?`: `string`; `reason`: `string`; \}, \{ `reason`: `VString`\<`string`, `"required"`\>; `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"` \| `"reason"`\> | - |
+| <a id="property-unavailable"></a> `unavailable` | \{ `status`: `503`; `data`: `VObject`\<\{ `message?`: `string`; `reason`: `string`; `service`: `string`; \}, \{ `service`: `VString`\<`string`, `"required"`\>; `reason`: `VString`\<`string`, `"required"`\>; `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"` \| `"reason"` \| `"service"`\>; \} | - |
+| `unavailable.status` | `503` | `503` |
+| `unavailable.data` | `VObject`\<\{ `message?`: `string`; `reason`: `string`; `service`: `string`; \}, \{ `service`: `VString`\<`string`, `"required"`\>; `reason`: `VString`\<`string`, `"required"`\>; `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"` \| `"reason"` \| `"service"`\> | - |
 
 ***
 
@@ -734,8 +682,6 @@ never renames one.
 ```ts
 const SENSITIVE_ACTIONS: Readonly<Record<string, SensitiveAction>> = ROWS;
 ```
-
-Defined in: [src/convex/sensitive-actions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/sensitive-actions.ts)
 
 The table, by Better Auth route (its path under the auth base path) or by
 scaffold function (`module:export`, as the client calls it). Reads appear
@@ -749,8 +695,6 @@ session may use only the routes whose row allows it.
 ```ts
 function backendError<C>(code, ...args): ConvexError<BackendErrorPayload<C>>;
 ```
-
-Defined in: [src/convex/errors.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/errors.ts)
 
 Build the error for a refusal: `throw backendError('forbidden', { reason:
 'role' })`. The data is checked against the code's validator, so a throw
@@ -791,8 +735,6 @@ if (!name.trim()) throw backendError('invalid_input', { field: 'name' }, 'A proj
 ```ts
 function getBackendError(error): BackendError | null;
 ```
-
-Defined in: [src/convex/errors.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/errors.ts)
 
 Read a refusal out of anything a call threw or resolved with: a
 `backendError()` from a Convex function, the rate limiter's own
@@ -899,8 +841,6 @@ function createFunctions<DM>(builders, options): {
 };
 ```
 
-Defined in: [src/convex/integrations/functions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/functions.ts)
-
 Every access tier of your backend, from one call in `backend/functions.ts`:
 each a drop-in `{ query, mutation, action }` that checks the caller before
 the handler runs.
@@ -966,23 +906,23 @@ administrator.
 
 #### Returns
 
-| Name | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| `authed` | \{ `query`: `CustomBuilder`\<`"query"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericQueryCtx`\<`DM`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; `mutation`: `CustomBuilder`\<`"mutation"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericMutationCtx`\<`DM`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; `action`: `CustomBuilder`\<`"action"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericActionCtx`\<`DM`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; \} | Signed-in (and not banned): injects `ctx.user`. Its mutations and actions read the account fresh, so a ban lands at once; its queries read the token's claims. | [src/convex/integrations/functions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/functions.ts) |
-| `authed.query` | `CustomBuilder`\<`"query"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericQueryCtx`\<`DM`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\> | - | [src/convex/integrations/functions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/functions.ts) |
-| `authed.mutation` | `CustomBuilder`\<`"mutation"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericMutationCtx`\<`DM`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\> | - | [src/convex/integrations/functions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/functions.ts) |
-| `authed.action` | `CustomBuilder`\<`"action"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericActionCtx`\<`DM`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\> | - | [src/convex/integrations/functions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/functions.ts) |
-| `workspace` | \{ `query`: `CustomBuilder`\<`"query"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); `workspace`: [`AuthorizationWorkspace`](#authorizationworkspace); \}, `Record`\<`string`, `never`\>, `GenericQueryCtx`\<`DM`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; `mutation`: `CustomBuilder`\<`"mutation"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); `workspace`: [`AuthorizationWorkspace`](#authorizationworkspace); \}, `Record`\<`string`, `never`\>, `GenericMutationCtx`\<`DM`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; `action`: `CustomBuilder`\<`"action"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); `workspace`: [`AuthorizationWorkspace`](#authorizationworkspace); \}, `Record`\<`string`, `never`\>, `GenericActionCtx`\<`DM`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; \} | Workspace member (fresh check): injects `ctx.user` + `ctx.workspace` (`{ id, slug, name, role }`). Its writes read the account fresh too. | [src/convex/integrations/functions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/functions.ts) |
-| `workspace.query` | `CustomBuilder`\<`"query"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); `workspace`: [`AuthorizationWorkspace`](#authorizationworkspace); \}, `Record`\<`string`, `never`\>, `GenericQueryCtx`\<`DM`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\> | - | [src/convex/integrations/functions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/functions.ts) |
-| `workspace.mutation` | `CustomBuilder`\<`"mutation"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); `workspace`: [`AuthorizationWorkspace`](#authorizationworkspace); \}, `Record`\<`string`, `never`\>, `GenericMutationCtx`\<`DM`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\> | - | [src/convex/integrations/functions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/functions.ts) |
-| `workspace.action` | `CustomBuilder`\<`"action"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); `workspace`: [`AuthorizationWorkspace`](#authorizationworkspace); \}, `Record`\<`string`, `never`\>, `GenericActionCtx`\<`DM`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\> | - | [src/convex/integrations/functions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/functions.ts) |
-| `admin` | \{ `query`: `CustomBuilder`\<`"query"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericQueryCtx`\<`DM`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; `mutation`: `CustomBuilder`\<`"mutation"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericMutationCtx`\<`DM`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; `action`: `CustomBuilder`\<`"action"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericActionCtx`\<`DM`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; \} | App-wide admin (`adminRoles`, read fresh): injects `ctx.user`. Its mutations and actions refuse impersonated sessions, and take a sign-in from the last ten minutes unless the function says `recentSignIn: false` (`reauthentication_required`). On a `sandbox` deployment it refuses an administrator whose account is not passkey-only (`forbidden`, reason `passkey_only_admin`). | [src/convex/integrations/functions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/functions.ts) |
-| `admin.query` | `CustomBuilder`\<`"query"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericQueryCtx`\<`DM`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\> | - | [src/convex/integrations/functions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/functions.ts) |
-| `admin.mutation` | `CustomBuilder`\<`"mutation"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericMutationCtx`\<`DM`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\> | - | [src/convex/integrations/functions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/functions.ts) |
-| `admin.action` | `CustomBuilder`\<`"action"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericActionCtx`\<`DM`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\> | - | [src/convex/integrations/functions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/functions.ts) |
-| `withRole()` | (`role`) => \{ `query`: `CustomBuilder`\<`"query"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericQueryCtx`\<`DM`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; `mutation`: `CustomBuilder`\<`"mutation"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericMutationCtx`\<`DM`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; `action`: `CustomBuilder`\<`"action"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericActionCtx`\<`DM`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; \} | Custom app-wide role tier: `withRole('editor').query(...)`. Its writes read the role and the ban fresh. | [src/convex/integrations/functions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/functions.ts) |
-| `withFeature()` | (`feature`) => \{ `query`: `CustomBuilder`\<`"query"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); `workspace`: [`AuthorizationWorkspace`](#authorizationworkspace); \}, `Record`\<`string`, `never`\>, `GenericQueryCtx`\<`DM`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; `mutation`: `CustomBuilder`\<`"mutation"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); `workspace`: [`AuthorizationWorkspace`](#authorizationworkspace); \}, `Record`\<`string`, `never`\>, `GenericMutationCtx`\<`DM`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; `action`: `CustomBuilder`\<`"action"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); `workspace`: [`AuthorizationWorkspace`](#authorizationworkspace); \}, `Record`\<`string`, `never`\>, `GenericActionCtx`\<`DM`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; \} | The `workspace` tier for a plan's feature: `withFeature('reports').query(...)`. A workspace member (read fresh) whose billing entity's plan grants the feature, as `billing.requireFeature` checks it: from the entitlement cache, matched by its catalog key. Anyone else is refused `feature_required`, its `plans` the plans on sale that include it. Injects `ctx.user` and `ctx.workspace`; its `recentSignIn` is asked last, of a caller the feature already lets in. Its writes spend `limits.workspace`. Needs `billing` in `createFunctions`' options: without it, defining a function throws. The plan checked is the billing entity's, as billing resolves it: the active workspace, `ctx.workspace`, by default; the one your `setupBilling({ resolveEntity })` names when you have one. With `billTo: 'user'` it is the caller's own plan, and the tier still asks for a workspace member: gate a function on a user's plan, or behind another tier, with `billing.requireFeature(ctx, key)` in its handler. **Guarantee** Refuses a caller who may not act at all (signed out, no member) as the `workspace` tier does, before the feature is read. | [src/convex/integrations/functions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/functions.ts) |
-| `setUserRole` | `RegisteredMutation`\<`"internal"`, \{ `email`: `string`; `role`: `string`; \}, `Promise`\<`null`\>\> | The internal mutation that sets an app-wide role by email, never callable from a browser: `npx nuxt-backend doctor --fix` runs it to make your first administrator. A role it changes is recorded on the activity trail as `admin.role_changed`. | [src/convex/integrations/functions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/functions.ts) |
+| Name | Type | Description |
+| ------ | ------ | ------ |
+| `authed` | \{ `query`: `CustomBuilder`\<`"query"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericQueryCtx`\<`DM`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; `mutation`: `CustomBuilder`\<`"mutation"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericMutationCtx`\<`DM`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; `action`: `CustomBuilder`\<`"action"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericActionCtx`\<`DM`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; \} | Signed-in (and not banned): injects `ctx.user`. Its mutations and actions read the account fresh, so a ban lands at once; its queries read the token's claims. |
+| `authed.query` | `CustomBuilder`\<`"query"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericQueryCtx`\<`DM`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\> | - |
+| `authed.mutation` | `CustomBuilder`\<`"mutation"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericMutationCtx`\<`DM`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\> | - |
+| `authed.action` | `CustomBuilder`\<`"action"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericActionCtx`\<`DM`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\> | - |
+| `workspace` | \{ `query`: `CustomBuilder`\<`"query"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); `workspace`: [`AuthorizationWorkspace`](#authorizationworkspace); \}, `Record`\<`string`, `never`\>, `GenericQueryCtx`\<`DM`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; `mutation`: `CustomBuilder`\<`"mutation"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); `workspace`: [`AuthorizationWorkspace`](#authorizationworkspace); \}, `Record`\<`string`, `never`\>, `GenericMutationCtx`\<`DM`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; `action`: `CustomBuilder`\<`"action"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); `workspace`: [`AuthorizationWorkspace`](#authorizationworkspace); \}, `Record`\<`string`, `never`\>, `GenericActionCtx`\<`DM`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; \} | Workspace member (fresh check): injects `ctx.user` + `ctx.workspace` (`{ id, slug, name, role }`). Its writes read the account fresh too. |
+| `workspace.query` | `CustomBuilder`\<`"query"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); `workspace`: [`AuthorizationWorkspace`](#authorizationworkspace); \}, `Record`\<`string`, `never`\>, `GenericQueryCtx`\<`DM`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\> | - |
+| `workspace.mutation` | `CustomBuilder`\<`"mutation"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); `workspace`: [`AuthorizationWorkspace`](#authorizationworkspace); \}, `Record`\<`string`, `never`\>, `GenericMutationCtx`\<`DM`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\> | - |
+| `workspace.action` | `CustomBuilder`\<`"action"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); `workspace`: [`AuthorizationWorkspace`](#authorizationworkspace); \}, `Record`\<`string`, `never`\>, `GenericActionCtx`\<`DM`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\> | - |
+| `admin` | \{ `query`: `CustomBuilder`\<`"query"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericQueryCtx`\<`DM`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; `mutation`: `CustomBuilder`\<`"mutation"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericMutationCtx`\<`DM`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; `action`: `CustomBuilder`\<`"action"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericActionCtx`\<`DM`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; \} | App-wide admin (`adminRoles`, read fresh): injects `ctx.user`. Its mutations and actions refuse impersonated sessions, and take a sign-in from the last ten minutes unless the function says `recentSignIn: false` (`reauthentication_required`). On a `sandbox` deployment it refuses an administrator whose account is not passkey-only (`forbidden`, reason `passkey_only_admin`). |
+| `admin.query` | `CustomBuilder`\<`"query"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericQueryCtx`\<`DM`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\> | - |
+| `admin.mutation` | `CustomBuilder`\<`"mutation"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericMutationCtx`\<`DM`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\> | - |
+| `admin.action` | `CustomBuilder`\<`"action"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericActionCtx`\<`DM`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\> | - |
+| `withRole()` | (`role`) => \{ `query`: `CustomBuilder`\<`"query"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericQueryCtx`\<`DM`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; `mutation`: `CustomBuilder`\<`"mutation"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericMutationCtx`\<`DM`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; `action`: `CustomBuilder`\<`"action"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericActionCtx`\<`DM`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; \} | Custom app-wide role tier: `withRole('editor').query(...)`. Its writes read the role and the ban fresh. |
+| `withFeature()` | (`feature`) => \{ `query`: `CustomBuilder`\<`"query"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); `workspace`: [`AuthorizationWorkspace`](#authorizationworkspace); \}, `Record`\<`string`, `never`\>, `GenericQueryCtx`\<`DM`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; `mutation`: `CustomBuilder`\<`"mutation"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); `workspace`: [`AuthorizationWorkspace`](#authorizationworkspace); \}, `Record`\<`string`, `never`\>, `GenericMutationCtx`\<`DM`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; `action`: `CustomBuilder`\<`"action"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); `workspace`: [`AuthorizationWorkspace`](#authorizationworkspace); \}, `Record`\<`string`, `never`\>, `GenericActionCtx`\<`DM`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; \} | The `workspace` tier for a plan's feature: `withFeature('reports').query(...)`. A workspace member (read fresh) whose billing entity's plan grants the feature, as `billing.requireFeature` checks it: from the entitlement cache, matched by its catalog key. Anyone else is refused `feature_required`, its `plans` the plans on sale that include it. Injects `ctx.user` and `ctx.workspace`; its `recentSignIn` is asked last, of a caller the feature already lets in. Its writes spend `limits.workspace`. Needs `billing` in `createFunctions`' options: without it, defining a function throws. The plan checked is the billing entity's, as billing resolves it: the active workspace, `ctx.workspace`, by default; the one your `setupBilling({ resolveEntity })` names when you have one. With `billTo: 'user'` it is the caller's own plan, and the tier still asks for a workspace member: gate a function on a user's plan, or behind another tier, with `billing.requireFeature(ctx, key)` in its handler. **Guarantee** Refuses a caller who may not act at all (signed out, no member) as the `workspace` tier does, before the feature is read. |
+| `setUserRole` | `RegisteredMutation`\<`"internal"`, \{ `email`: `string`; `role`: `string`; \}, `Promise`\<`null`\>\> | The internal mutation that sets an app-wide role by email, never callable from a browser: `npx nuxt-backend doctor --fix` runs it to make your first administrator. A role it changes is recorded on the activity trail as `admin.role_changed`. |
 
 ***
 
@@ -995,8 +935,6 @@ function verifyHuman(
    __namedParameters
 ): Promise<void>;
 ```
-
-Defined in: [src/convex/integrations/functions.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/functions.ts)
 
 Check that a call comes from a person, in a function of your own: a
 waitlist join, a contact form, a referral claim, any call that reaches the
@@ -1066,8 +1004,6 @@ export const joinWaitlist = action({
 ```ts
 function defineRetention<DM, T, I>(internalMutation, options): RegisteredMutation<"internal", RetentionArgs, Promise<RetentionResult>>;
 ```
-
-Defined in: [src/convex/integrations/retention.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/retention.ts)
 
 Delete a table's rows once they pass an age, a batch per transaction,
 until none is left. Returns the rule's internal mutation: export it from
@@ -1155,8 +1091,6 @@ export const pruneDrafts = defineRetention(internalMutation, {
 function scheduleRetention(crons, rules): string[];
 ```
 
-Defined in: [src/convex/integrations/retention.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/retention.ts)
-
 Start every retention rule that has a `schedule` from your
 `backend/crons.ts`: one cron each, named after the rule's `fn`. Pass the
 rules' module (`import * as retention from './retention'`) or an object
@@ -1203,8 +1137,6 @@ export default crons
 function randomToken(bytes?): string;
 ```
 
-Defined in: [src/convex/tokens.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/tokens.ts)
-
 A random token from the platform's secure random source: 32 bytes by
 default, written as 43 URL-safe characters (`A-Z a-z 0-9 - _`), so it
 goes into a path or a query as it is. Hand it out once and keep only
@@ -1245,8 +1177,6 @@ return token // shown once
 function sha256Hex(text): Promise<string>;
 ```
 
-Defined in: [src/convex/tokens.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/tokens.ts)
-
 The text's SHA-256 as 64 lower-case hex characters, from its UTF-8
 bytes. The hash to store for a token, and to look it up by: hash what
 arrives and compare hashes.
@@ -1280,8 +1210,6 @@ await sha256Hex('abc') // 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410f
 ```ts
 function normalizeEmail(address): string;
 ```
-
-Defined in: [src/convex/tokens.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/tokens.ts)
 
 The address trimmed and lower-cased: the form to store and compare it in,
 so `Ana@Example.com ` and `ana@example.com` are one person. Only

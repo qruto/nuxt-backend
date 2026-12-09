@@ -14,8 +14,6 @@ navigation:
 
 ### AccessCtx
 
-Defined in: [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts)
-
 A context the phase is read in: any query, mutation or action.
 
 #### Extended by
@@ -24,16 +22,14 @@ A context the phase is read in: any query, mutation or action.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="runquery"></a> `runQuery` | \<`Query`\>(`query`, ...`args`) => `Promise`\<`FunctionReturnType`\<`Query`\>\> | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="auth"></a> `auth` | `Auth` | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="runquery"></a> `runQuery` | \<`Query`\>(`query`, ...`args`) => `Promise`\<`FunctionReturnType`\<`Query`\>\> |
+| <a id="auth"></a> `auth` | `Auth` |
 
 ***
 
 ### AccessWriteCtx
-
-Defined in: [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts)
 
 A context that writes: a mutation or an action.
 
@@ -43,17 +39,15 @@ A context that writes: a mutation or an action.
 
 #### Properties
 
-| Property | Type | Inherited from | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="runquery-1"></a> `runQuery` | \<`Query`\>(`query`, ...`args`) => `Promise`\<`FunctionReturnType`\<`Query`\>\> | [`AccessCtx`](#accessctx).[`runQuery`](#runquery) | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="auth-1"></a> `auth` | `Auth` | [`AccessCtx`](#accessctx).[`auth`](#auth) | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="runmutation"></a> `runMutation` | \<`Mutation`\>(`mutation`, ...`args`) => `Promise`\<`FunctionReturnType`\<`Mutation`\>\> | - | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
+| Property | Type | Inherited from |
+| ------ | ------ | ------ |
+| <a id="runquery-1"></a> `runQuery` | \<`Query`\>(`query`, ...`args`) => `Promise`\<`FunctionReturnType`\<`Query`\>\> | [`AccessCtx`](#accessctx).[`runQuery`](#runquery) |
+| <a id="auth-1"></a> `auth` | `Auth` | [`AccessCtx`](#accessctx).[`auth`](#auth) |
+| <a id="runmutation"></a> `runMutation` | \<`Mutation`\>(`mutation`, ...`args`) => `Promise`\<`FunctionReturnType`\<`Mutation`\>\> | - |
 
 ***
 
 ### AccessPhaseState
-
-Defined in: [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts)
 
 The launch phase as `getAccessPhase` answers it.
 
@@ -63,78 +57,70 @@ The launch phase as `getAccessPhase` answers it.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="phase"></a> `phase` | [`AccessPhase`](/docs/reference/api/use-access#accessphase) | The phase the app is in now. | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="phases"></a> `phases` | [`AccessPhase`](/docs/reference/api/use-access#accessphase)[] | The phases the app goes through, in order (`setupAccess`'s `phases`). | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="phase"></a> `phase` | [`AccessPhase`](/docs/reference/api/use-access#accessphase) | The phase the app is in now. |
+| <a id="phases"></a> `phases` | [`AccessPhase`](/docs/reference/api/use-access#accessphase)[] | The phases the app goes through, in order (`setupAccess`'s `phases`). |
 
 ***
 
 ### AccessInvite
 
-Defined in: [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts)
-
 One invite code or access link as the Access tab lists it: never the code itself.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="id"></a> `id` | `string` | - | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="kind"></a> `kind` | [`InviteKind`](/docs/reference/api/use-access#invitekind) | - | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="label"></a> `label` | `string` | - | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="maxuses"></a> `maxUses` | `number` | - | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="uses"></a> `uses` | `number` | - | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="status"></a> `status` | [`InviteStatus`](/docs/reference/api/use-access#invitestatus) | - | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="expiresat"></a> `expiresAt` | `number` \| `null` | When it stops admitting, epoch ms; `null` for a code with no expiry. | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="createdat"></a> `createdAt` | `number` | - | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="id"></a> `id` | `string` | - |
+| <a id="kind"></a> `kind` | [`InviteKind`](/docs/reference/api/use-access#invitekind) | - |
+| <a id="label"></a> `label` | `string` | - |
+| <a id="maxuses"></a> `maxUses` | `number` | - |
+| <a id="uses"></a> `uses` | `number` | - |
+| <a id="status"></a> `status` | [`InviteStatus`](/docs/reference/api/use-access#invitestatus) | - |
+| <a id="expiresat"></a> `expiresAt` | `number` \| `null` | When it stops admitting, epoch ms; `null` for a code with no expiry. |
+| <a id="createdat"></a> `createdAt` | `number` | - |
 
 ***
 
 ### AccessMemberTicket
 
-Defined in: [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts)
-
 One member's ticket as the Access tab lists it: never its token.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="id-1"></a> `id` | `string` | - | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="holder"></a> `holder` | `string` | The member's account id. | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="email"></a> `email` | `string` \| `null` | The member's address; `null` once the account is gone. | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="maxuses-1"></a> `maxUses` | `number` | - | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="uses-1"></a> `uses` | `number` | - | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="status-1"></a> `status` | [`InviteStatus`](/docs/reference/api/use-access#invitestatus) | - | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="expiresat-1"></a> `expiresAt` | `number` | When it stops admitting, epoch ms. | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="createdat-1"></a> `createdAt` | `number` | - | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="id-1"></a> `id` | `string` | - |
+| <a id="holder"></a> `holder` | `string` | The member's account id. |
+| <a id="email"></a> `email` | `string` \| `null` | The member's address; `null` once the account is gone. |
+| <a id="maxuses-1"></a> `maxUses` | `number` | - |
+| <a id="uses-1"></a> `uses` | `number` | - |
+| <a id="status-1"></a> `status` | [`InviteStatus`](/docs/reference/api/use-access#invitestatus) | - |
+| <a id="expiresat-1"></a> `expiresAt` | `number` | When it stops admitting, epoch ms. |
+| <a id="createdat-1"></a> `createdAt` | `number` | - |
 
 ***
 
 ### AccessAdmission
 
-Defined in: [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts)
-
 One invitation by address as the Access tab lists it.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="id-2"></a> `id` | `string` | - | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="email-1"></a> `email` | `string` | - | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="source"></a> `source` | `"waitlist"` \| `"invitation"` | `invitation` for an administrator's, `waitlist` for an admitted waitlist entry. | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="label-1"></a> `label` | `string` \| `null` | - | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="expiresat-2"></a> `expiresAt` | `number` | - | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="usedat"></a> `usedAt` | `number` \| `null` | When the address signed up with it; `null` while it waits. | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="createdat-2"></a> `createdAt` | `number` | - | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="id-2"></a> `id` | `string` | - |
+| <a id="email-1"></a> `email` | `string` | - |
+| <a id="source"></a> `source` | `"waitlist"` \| `"invitation"` | `invitation` for an administrator's, `waitlist` for an admitted waitlist entry. |
+| <a id="label-1"></a> `label` | `string` \| `null` | - |
+| <a id="expiresat-2"></a> `expiresAt` | `number` | - |
+| <a id="usedat"></a> `usedAt` | `number` \| `null` | When the address signed up with it; `null` while it waits. |
+| <a id="createdat-2"></a> `createdAt` | `number` | - |
 
 ***
 
 ### AccessConsole
-
-Defined in: [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts)
 
 Everything the Access tab shows.
 
@@ -144,249 +130,221 @@ Everything the Access tab shows.
 
 #### Properties
 
-| Property | Type | Description | Inherited from | Defined in |
-| ------ | ------ | ------ | ------ | ------ |
-| <a id="phase-1"></a> `phase` | [`AccessPhase`](/docs/reference/api/use-access#accessphase) | The phase the app is in now. | [`AccessPhaseState`](#accessphasestate).[`phase`](#phase) | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="phases-1"></a> `phases` | [`AccessPhase`](/docs/reference/api/use-access#accessphase)[] | The phases the app goes through, in order (`setupAccess`'s `phases`). | [`AccessPhaseState`](#accessphasestate).[`phases`](#phases) | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="invites"></a> `invites` | [`AccessInvite`](#accessinvite)[] | The newest codes and links, at most 200: the administrators' and server code's, never a member's ticket. | - | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="membertickets"></a> `memberTickets` | [`AccessMemberTicket`](#accessmemberticket)[] | The member tickets that end last, at most 200 (`access.memberTickets`); none without the program. | - | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="admissions"></a> `admissions` | [`AccessAdmission`](#accessadmission)[] | The newest invitations by address, at most 200. | - | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
+| Property | Type | Description | Inherited from |
+| ------ | ------ | ------ | ------ |
+| <a id="phase-1"></a> `phase` | [`AccessPhase`](/docs/reference/api/use-access#accessphase) | The phase the app is in now. | [`AccessPhaseState`](#accessphasestate).[`phase`](#phase) |
+| <a id="phases-1"></a> `phases` | [`AccessPhase`](/docs/reference/api/use-access#accessphase)[] | The phases the app goes through, in order (`setupAccess`'s `phases`). | [`AccessPhaseState`](#accessphasestate).[`phases`](#phases) |
+| <a id="invites"></a> `invites` | [`AccessInvite`](#accessinvite)[] | The newest codes and links, at most 200: the administrators' and server code's, never a member's ticket. | - |
+| <a id="membertickets"></a> `memberTickets` | [`AccessMemberTicket`](#accessmemberticket)[] | The member tickets that end last, at most 200 (`access.memberTickets`); none without the program. | - |
+| <a id="admissions"></a> `admissions` | [`AccessAdmission`](#accessadmission)[] | The newest invitations by address, at most 200. | - |
 
 ***
 
 ### AdmitResult
 
-Defined in: [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts)
-
 What an admission did with each address it was given.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="admitted"></a> `admitted` | `string`[] | The addresses that hold an invitation now. | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="skipped"></a> `skipped` | \{ `email`: `string`; `reason`: `"account"` \| `"malformed"` \| `"reserved"`; \}[] | The addresses it skipped, and why: `malformed`, `reserved` (a documentation or test domain), `account` (an account exists). | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="admitted"></a> `admitted` | `string`[] | The addresses that hold an invitation now. |
+| <a id="skipped"></a> `skipped` | \{ `email`: `string`; `reason`: `"account"` \| `"malformed"` \| `"reserved"`; \}[] | The addresses it skipped, and why: `malformed`, `reserved` (a documentation or test domain), `account` (an account exists). |
 
 ***
 
 ### AccessApi
 
-Defined in: [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts)
-
 The public functions `backend/access.ts` re-exports.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="getaccessphase"></a> `getAccessPhase` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`AccessPhaseState`](#accessphasestate)\>\> | The launch phase now, for `useAccessPhase`. Anyone may read it, signed in or not. | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="checkinvite"></a> `checkInvite` | `RegisteredMutation`\<`"public"`, \{ `code`: `string`; \}, `Promise`\<\{ `status`: [`InviteStatus`](/docs/reference/api/use-access#invitestatus); \}\>\> | How an invite code or an access link's token checks now, for `useInvite`: `valid`, `expired`, `used-up`, `revoked` or `unknown`. Uses nothing up. Anyone may call it, rate-limited (`inviteCheck` per signed-in caller, `inviteCheckGlobal` across the deployment). | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="getaccessconsole"></a> `getAccessConsole` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`AccessConsole`](#accessconsole) \| `null`\>\> | The Access tab: the phase, the codes and links, the member tickets, the invitations by address. `null` for anyone who is not an administrator now. | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="setaccessphase"></a> `setAccessPhase` | `RegisteredMutation`\<`"public"`, \{ `phase`: [`AccessPhase`](/docs/reference/api/use-access#accessphase); \}, `Promise`\<`null`\>\> | Move the app to a phase it lists. An administrator's, in person, with a recent sign-in; recorded as `access.phase_changed`. | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="createinvite"></a> `createInvite` | `RegisteredMutation`\<`"public"`, \{ `kind`: [`InviteKind`](/docs/reference/api/use-access#invitekind); `label`: `string`; `maxUses`: `number`; `expiresAt?`: `number`; \}, `Promise`\<\{ `id`: `string`; `code`: `string`; \}\>\> | Make an invite code (`kind: 'code'`) or an access link (`'link'`, which needs `expiresAt`), answering it once: the database keeps only a hash. An administrator's, in person, with a recent sign-in. | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="revokeinvite"></a> `revokeInvite` | `RegisteredMutation`\<`"public"`, \{ `id`: `string`; \}, `Promise`\<`null`\>\> | Close a code, a link or a member's ticket at once, or delete an unused invitation by address; an id nothing has does nothing. An administrator's, in person, with a recent sign-in. | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="admitemails"></a> `admitEmails` | `RegisteredMutation`\<`"public"`, \{ `emails`: `string`[]; `label?`: `string`; `email?`: `boolean`; \}, `Promise`\<[`AdmitResult`](#admitresult)\>\> | Invite addresses (at most 500 at a time). No email unless `email` asks for one: then each person gets a plain "You're invited" email with a one-click unsubscribe, about a hundred an hour (`setupAccess({ email })` needed). An administrator's, in person, with a recent sign-in. | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="emailinvitations"></a> `emailInvitations` | `RegisteredAction`\<`"internal"`, \{ `ids`: `string`[]; \}, `Promise`\<`null`\>\> | Internal: sends the invitation emails "Email them" asked for, by the invitations' ids; scheduled by `admitEmails` under this name. | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="getaccessphase"></a> `getAccessPhase` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`AccessPhaseState`](#accessphasestate)\>\> | The launch phase now, for `useAccessPhase`. Anyone may read it, signed in or not. |
+| <a id="checkinvite"></a> `checkInvite` | `RegisteredMutation`\<`"public"`, \{ `code`: `string`; \}, `Promise`\<\{ `status`: [`InviteStatus`](/docs/reference/api/use-access#invitestatus); \}\>\> | How an invite code or an access link's token checks now, for `useInvite`: `valid`, `expired`, `used-up`, `revoked` or `unknown`. Uses nothing up. Anyone may call it, rate-limited (`inviteCheck` per signed-in caller, `inviteCheckGlobal` across the deployment). |
+| <a id="getaccessconsole"></a> `getAccessConsole` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`AccessConsole`](#accessconsole) \| `null`\>\> | The Access tab: the phase, the codes and links, the member tickets, the invitations by address. `null` for anyone who is not an administrator now. |
+| <a id="setaccessphase"></a> `setAccessPhase` | `RegisteredMutation`\<`"public"`, \{ `phase`: [`AccessPhase`](/docs/reference/api/use-access#accessphase); \}, `Promise`\<`null`\>\> | Move the app to a phase it lists. An administrator's, in person, with a recent sign-in; recorded as `access.phase_changed`. |
+| <a id="createinvite"></a> `createInvite` | `RegisteredMutation`\<`"public"`, \{ `kind`: [`InviteKind`](/docs/reference/api/use-access#invitekind); `label`: `string`; `maxUses`: `number`; `expiresAt?`: `number`; \}, `Promise`\<\{ `id`: `string`; `code`: `string`; \}\>\> | Make an invite code (`kind: 'code'`) or an access link (`'link'`, which needs `expiresAt`), answering it once: the database keeps only a hash. An administrator's, in person, with a recent sign-in. |
+| <a id="revokeinvite"></a> `revokeInvite` | `RegisteredMutation`\<`"public"`, \{ `id`: `string`; \}, `Promise`\<`null`\>\> | Close a code, a link or a member's ticket at once, or delete an unused invitation by address; an id nothing has does nothing. An administrator's, in person, with a recent sign-in. |
+| <a id="admitemails"></a> `admitEmails` | `RegisteredMutation`\<`"public"`, \{ `emails`: `string`[]; `label?`: `string`; `email?`: `boolean`; \}, `Promise`\<[`AdmitResult`](#admitresult)\>\> | Invite addresses (at most 500 at a time). No email unless `email` asks for one: then each person gets a plain "You're invited" email with a one-click unsubscribe, about a hundred an hour (`setupAccess({ email })` needed). An administrator's, in person, with a recent sign-in. |
+| <a id="emailinvitations"></a> `emailInvitations` | `RegisteredAction`\<`"internal"`, \{ `ids`: `string`[]; \}, `Promise`\<`null`\>\> | Internal: sends the invitation emails "Email them" asked for, by the invitations' ids; scheduled by `admitEmails` under this name. |
 
 ***
 
 ### MemberTicketsOptions
 
-Defined in: [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts)
-
 Options for [Access.memberTickets](#membertickets-2).
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="uses-2"></a> `uses?` | `number` | How many new addresses one member's ticket admits. Default `3`. | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="lifetime"></a> `lifetime?` | `number` | How long a ticket works from when the member asks for it, in milliseconds. Default 60 days, at most a year. | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="enabled"></a> `enabled?` | (`ctx`) => `boolean` \| `Promise`\<`boolean`\> | Whether the program runs now, for a switch of the app's own (a flag, say): `false` answers `off`, issues nothing, and the links already shared admit nobody (`revoked`) until it is on again. Default: while the app is closed. **Guarantee** - Runs: in the query or mutation that reads or mints a member's ticket, and in each code check and sign-up that brings a code or link (nobody signed in), in its transaction - Delivery: once per read, per mint and per code checked; a live read runs it again whenever what it read changes - Order: a read or a mint asks it after the phase (a public app answers `open` without asking), before the member's ticket; a code check or a sign-up, before the code's row is read - When it throws: the read, the mint, the check or the sign-up fails with its error, and nothing is minted or taken - Idempotency: a read: it may run many times for one member or code, and writes nothing | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="chain"></a> `chain?` | `boolean` | Let an account a member ticket admitted hold one of its own (default `false`). Without it, such an account reads `off`, and a ticket it held from before admits nobody: one member brings their friends, as a workspace invitation does, not a chain of strangers past the waitlist. | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="referrals"></a> `referrals?` | `Pick`\<[`Referrals`](/docs/reference/api/billing#referrals-1), `"claimFor"`\> | The app's referral program (`setupReferrals`), so each friend a member's ticket admits counts as the member's referral: it is claimed for the member as the friend's account is made, whichever page, browser or link the friend signed up from. The ticket decides, never the address: the link carries nothing for it. The claim's own checks hold (the first referral claimed wins, an address that is the member's is refused), and the member's reward waits for the friend's first paid order and the hold, as for any referral. A claim that cannot be made never fails the sign-up. Default: none, and a member's ticket claims nothing. | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="uses-2"></a> `uses?` | `number` | How many new addresses one member's ticket admits. Default `3`. |
+| <a id="lifetime"></a> `lifetime?` | `number` | How long a ticket works from when the member asks for it, in milliseconds. Default 60 days, at most a year. |
+| <a id="enabled"></a> `enabled?` | (`ctx`) => `boolean` \| `Promise`\<`boolean`\> | Whether the program runs now, for a switch of the app's own (a flag, say): `false` answers `off`, issues nothing, and the links already shared admit nobody (`revoked`) until it is on again. Default: while the app is closed. **Guarantee** - Runs: in the query or mutation that reads or mints a member's ticket, and in each code check and sign-up that brings a code or link (nobody signed in), in its transaction - Delivery: once per read, per mint and per code checked; a live read runs it again whenever what it read changes - Order: a read or a mint asks it after the phase (a public app answers `open` without asking), before the member's ticket; a code check or a sign-up, before the code's row is read - When it throws: the read, the mint, the check or the sign-up fails with its error, and nothing is minted or taken - Idempotency: a read: it may run many times for one member or code, and writes nothing |
+| <a id="chain"></a> `chain?` | `boolean` | Let an account a member ticket admitted hold one of its own (default `false`). Without it, such an account reads `off`, and a ticket it held from before admits nobody: one member brings their friends, as a workspace invitation does, not a chain of strangers past the waitlist. |
+| <a id="referrals"></a> `referrals?` | `Pick`\<[`Referrals`](/docs/reference/api/billing#referrals-1), `"claimFor"`\> | The app's referral program (`setupReferrals`), so each friend a member's ticket admits counts as the member's referral: it is claimed for the member as the friend's account is made, whichever page, browser or link the friend signed up from. The ticket decides, never the address: the link carries nothing for it. The claim's own checks hold (the first referral claimed wins, an address that is the member's is refused), and the member's reward waits for the friend's first paid order and the hold, as for any referral. A claim that cannot be made never fails the sign-up. Default: none, and a member's ticket claims nothing. |
 
 ***
 
 ### MemberTicketsApi
 
-Defined in: [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts)
-
 The functions `backend/access.ts` re-exports for member tickets.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="getmemberticket"></a> `getMemberTicket` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`MemberTicket`](#memberticket) \| `null`\>\> | The signed-in member's ticket, for `useMemberTicket`: `null` for a visitor, a banned account, and an administrator acting as the member. Never mints one. | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="issuememberticket"></a> `issueMemberTicket` | `RegisteredMutation`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`MemberTicket`](#memberticket)\>\> | Mint the member's ticket, or answer the one they hold: the member's own, in person. | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="getmemberticket"></a> `getMemberTicket` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`MemberTicket`](#memberticket) \| `null`\>\> | The signed-in member's ticket, for `useMemberTicket`: `null` for a visitor, a banned account, and an administrator acting as the member. Never mints one. |
+| <a id="issuememberticket"></a> `issueMemberTicket` | `RegisteredMutation`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`MemberTicket`](#memberticket)\>\> | Mint the member's ticket, or answer the one they hold: the member's own, in person. |
 
 ***
 
 ### MemberTickets
 
-Defined in: [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts)
-
 Member tickets, from [Access.memberTickets](#membertickets-2).
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="uses-3"></a> `uses` | `number` | How many new addresses one ticket admits. | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="lifetime-1"></a> `lifetime` | `number` | How long a ticket works, in milliseconds. | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="api"></a> `api` | [`MemberTicketsApi`](#memberticketsapi) | The functions `backend/access.ts` re-exports. | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="uses-3"></a> `uses` | `number` | How many new addresses one ticket admits. |
+| <a id="lifetime-1"></a> `lifetime` | `number` | How long a ticket works, in milliseconds. |
+| <a id="api"></a> `api` | [`MemberTicketsApi`](#memberticketsapi) | The functions `backend/access.ts` re-exports. |
 
 ***
 
 ### Access
 
-Defined in: [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts)
-
 The app's launch access, from [setupAccess](#setupaccess).
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="phases-2"></a> `phases` | readonly [`AccessPhase`](/docs/reference/api/use-access#accessphase)[] | The phases the app goes through, in order. | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="phase-2"></a> `phase` | (`ctx`) => `Promise`\<[`AccessPhase`](/docs/reference/api/use-access#accessphase)\> | The phase the app is in now, read from the `backend` component. | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="invites-1"></a> `invites` | \{ `create`: (`ctx`, `input`) => `Promise`\<`string`\>; \} | - | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| `invites.create` | (`ctx`, `input`) => `Promise`\<`string`\> | Make an invite code from server code and answer it, once: the database keeps only a hash. `kind: 'link'` makes an access link's token instead, for `/invite#<token>`. Recorded as `access.invite_created`. | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="admit"></a> `admit` | (`ctx`, `input`) => `Promise`\<[`AdmitResult`](#admitresult)\> | Invite addresses from server code, with no email: each signs up while the app is closed, for 30 days. Existing accounts, malformed addresses and reserved domains are skipped. Recorded as `access.admitted`. | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="membertickets-2"></a> `memberTickets` | (`options?`) => [`MemberTickets`](#membertickets-1) | Member tickets: while the app is closed, every member can hold one access link that admits `uses` new addresses for `lifetime`, minted the first time they ask and read back after, to share with friends. A sign-up through one is the `member-ticket` ticket, labelled `member:<userId>`, and is checked against its member then: a banned member's link, or one while the program is off, admits nobody. Declare it once, in `backend/access.ts`, and re-export its `api` there for `useMemberTicket`. Recorded as `access.invite_created` (label `member`) on each mint. With `referrals`, each friend a ticket admits is claimed as its member's referral when their account is made. **Example** `[backend/access.ts] export const memberTickets = access.memberTickets({ uses: 3, lifetime: 60 * DAY }) export const { getMemberTicket, issueMemberTicket } = memberTickets.api` | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="api-1"></a> `api` | [`AccessApi`](#accessapi) | The public functions `backend/access.ts` re-exports. | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="gate"></a> `gate` | `AccessGate` | What `setupAuth({ access })` asks while a new address signs up. | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="phases-2"></a> `phases` | readonly [`AccessPhase`](/docs/reference/api/use-access#accessphase)[] | The phases the app goes through, in order. |
+| <a id="phase-2"></a> `phase` | (`ctx`) => `Promise`\<[`AccessPhase`](/docs/reference/api/use-access#accessphase)\> | The phase the app is in now, read from the `backend` component. |
+| <a id="invites-1"></a> `invites` | \{ `create`: (`ctx`, `input`) => `Promise`\<`string`\>; \} | - |
+| `invites.create` | (`ctx`, `input`) => `Promise`\<`string`\> | Make an invite code from server code and answer it, once: the database keeps only a hash. `kind: 'link'` makes an access link's token instead, for `/invite#<token>`. Recorded as `access.invite_created`. |
+| <a id="admit"></a> `admit` | (`ctx`, `input`) => `Promise`\<[`AdmitResult`](#admitresult)\> | Invite addresses from server code, with no email: each signs up while the app is closed, for 30 days. Existing accounts, malformed addresses and reserved domains are skipped. Recorded as `access.admitted`. |
+| <a id="membertickets-2"></a> `memberTickets` | (`options?`) => [`MemberTickets`](#membertickets-1) | Member tickets: while the app is closed, every member can hold one access link that admits `uses` new addresses for `lifetime`, minted the first time they ask and read back after, to share with friends. A sign-up through one is the `member-ticket` ticket, labelled `member:<userId>`, and is checked against its member then: a banned member's link, or one while the program is off, admits nobody. Declare it once, in `backend/access.ts`, and re-export its `api` there for `useMemberTicket`. Recorded as `access.invite_created` (label `member`) on each mint. With `referrals`, each friend a ticket admits is claimed as its member's referral when their account is made. **Example** `[backend/access.ts] export const memberTickets = access.memberTickets({ uses: 3, lifetime: 60 * DAY }) export const { getMemberTicket, issueMemberTicket } = memberTickets.api` |
+| <a id="api-1"></a> `api` | [`AccessApi`](#accessapi) | The public functions `backend/access.ts` re-exports. |
+| <a id="gate"></a> `gate` | `AccessGate` | What `setupAuth({ access })` asks while a new address signs up. |
 
 ***
 
 ### SetupAccessOptions
 
-Defined in: [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts)
-
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="phases-3"></a> `phases?` | readonly [`AccessPhase`](/docs/reference/api/use-access#accessphase)[] | The phases the app goes through, in order: any of `early-access`, `invite-only` and `public`. A new deployment starts on the first. Default: all three. | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="domains"></a> `domains?` | readonly `string`[] | Domains whose every address signs up in any phase (the part after `@`, matched exactly): your own team's. | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="workspaceinvitations"></a> `workspaceInvitations?` | `number` \| `false` | How many new addresses one account's workspace invitations admit while the app is closed. An account that a workspace invitation admitted admits nobody by its own, so one admitted account can't open the phase to a chain of others. `false`: a workspace invitation is no ticket. Default `10`. | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="audit"></a> `audit` | `Pick`\<[`Audit`](/docs/reference/api/audit#audit), `"recordBackendEvent"`\> | The app's audit trail: phase changes, codes, links, invitations and used tickets are recorded on it. | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="ratelimiter"></a> `rateLimiter?` | \{ `limit`: (`ctx`, `name`, `options?`) => `Promise`\<\{ `ok`: `boolean`; `retryAfter?`: `number`; \}\>; \} | Your `setupRateLimiter` instance, for the invite check's limits (`inviteCheck`, `inviteCheckGlobal`). Default: the rate limiter component mounted as `rateLimiter`, with the package's limits. | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| `rateLimiter.limit` | (`ctx`, `name`, `options?`) => `Promise`\<\{ `ok`: `boolean`; `retryAfter?`: `number`; \}\> | - | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="adminroles"></a> `adminRoles?` | readonly `string`[] | The app-wide roles that run the Access tab, read fresh. Default `['admin']`. | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="adminuserids"></a> `adminUserIds?` | readonly `string`[] | Accounts that run the Access tab whatever their role, by id. | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="email-2"></a> `email?` | [`AccessEmail`](#accessemail) | The email instance (`setupEmail`), for "Email them": the invitation is rendered in its layout, with the brand and a one-click unsubscribe, under the weekly cap and quiet hours. Without it, invitations by address send no email. Re-export `emailInvitations` with it. | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="paths"></a> `paths?` | `Partial`\<[`BackendPaths`](/docs/reference/api/auth#backendpaths)\> | The paths the Nuxt module writes to `paths.generated.ts`: an invitation email links to the sign-in page and the privacy policy there. | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="waitlist"></a> `waitlist?` | [`WaitlistOptions`](#waitlistoptions) | The rule the waitlist's line runs on, in early access. It lives here, not on `setupWaitlist`, because the sign-in page records entries through this access, in code that never loads `backend/waitlist.ts`. - `boost`: how sharing moves people. Each friend who joins through a person's link moves them `perFriend` up the line (ms, a day by default), for up to `cap` friends (10 by default, `null` for no limit); the friend starts `welcome` up (0 by default); `notify` emails the person when a friend joins, at most once a day. `false` turns sharing off. - `place`: `{ rank: false }` keeps a person's position and the size of the list to the administrators: the status page, the sign-in page and the confirmation email show the day they joined, the credit their friends earned and the next wave instead. **Example** `import { DAY } from 'nuxt-backend/rate-limit' waitlist: { boost: { perFriend: 7 * DAY, cap: null, welcome: 7 * DAY, notify: true }, place: { rank: false } }` | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="phases-3"></a> `phases?` | readonly [`AccessPhase`](/docs/reference/api/use-access#accessphase)[] | The phases the app goes through, in order: any of `early-access`, `invite-only` and `public`. A new deployment starts on the first. Default: all three. |
+| <a id="domains"></a> `domains?` | readonly `string`[] | Domains whose every address signs up in any phase (the part after `@`, matched exactly): your own team's. |
+| <a id="workspaceinvitations"></a> `workspaceInvitations?` | `number` \| `false` | How many new addresses one account's workspace invitations admit while the app is closed. An account that a workspace invitation admitted admits nobody by its own, so one admitted account can't open the phase to a chain of others. `false`: a workspace invitation is no ticket. Default `10`. |
+| <a id="audit"></a> `audit` | `Pick`\<[`Audit`](/docs/reference/api/audit#audit), `"recordBackendEvent"`\> | The app's audit trail: phase changes, codes, links, invitations and used tickets are recorded on it. |
+| <a id="ratelimiter"></a> `rateLimiter?` | \{ `limit`: (`ctx`, `name`, `options?`) => `Promise`\<\{ `ok`: `boolean`; `retryAfter?`: `number`; \}\>; \} | Your `setupRateLimiter` instance, for the invite check's limits (`inviteCheck`, `inviteCheckGlobal`). Default: the rate limiter component mounted as `rateLimiter`, with the package's limits. |
+| `rateLimiter.limit` | (`ctx`, `name`, `options?`) => `Promise`\<\{ `ok`: `boolean`; `retryAfter?`: `number`; \}\> | - |
+| <a id="adminroles"></a> `adminRoles?` | readonly `string`[] | The app-wide roles that run the Access tab, read fresh. Default `['admin']`. |
+| <a id="adminuserids"></a> `adminUserIds?` | readonly `string`[] | Accounts that run the Access tab whatever their role, by id. |
+| <a id="email-2"></a> `email?` | [`AccessEmail`](#accessemail) | The email instance (`setupEmail`), for "Email them": the invitation is rendered in its layout, with the brand and a one-click unsubscribe, under the weekly cap and quiet hours. Without it, invitations by address send no email. Re-export `emailInvitations` with it. |
+| <a id="paths"></a> `paths?` | `Partial`\<[`BackendPaths`](/docs/reference/api/auth#backendpaths)\> | The paths the Nuxt module writes to `paths.generated.ts`: an invitation email links to the sign-in page and the privacy policy there. |
+| <a id="waitlist"></a> `waitlist?` | [`WaitlistOptions`](#waitlistoptions) | The rule the waitlist's line runs on, in early access. It lives here, not on `setupWaitlist`, because the sign-in page records entries through this access, in code that never loads `backend/waitlist.ts`. - `boost`: how sharing moves people. Each friend who joins through a person's link moves them `perFriend` up the line (ms, a day by default), for up to `cap` friends (10 by default, `null` for no limit); the friend starts `welcome` up (0 by default); `notify` emails the person when a friend joins, at most once a day. `false` turns sharing off. - `place`: `{ rank: false }` keeps a person's position and the size of the list to the administrators: the status page, the sign-in page and the confirmation email show the day they joined, the credit their friends earned and the next wave instead. **Example** `import { DAY } from 'nuxt-backend/rate-limit' waitlist: { boost: { perFriend: 7 * DAY, cap: null, welcome: 7 * DAY, notify: true }, place: { rank: false } }` |
 
 ***
 
 ### AccessEmail
 
-Defined in: [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts)
-
 What "Email them" needs of `setupEmail`'s instance: the layout and words, and the sending rules.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="compose"></a> `compose` | \<`Message`\>(`build`, `options?`) => `Promise`\<`Message`\> | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="compose"></a> `compose` | \<`Message`\>(`build`, `options?`) => `Promise`\<`Message`\> |
 
 ***
 
 ### AccessComponents
 
-Defined in: [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts)
-
 The `backend` component (and the rate limiter) as access reads them.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="backend"></a> `backend` | `unknown` | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
-| <a id="ratelimiter-1"></a> `rateLimiter?` | `unknown` | [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="backend"></a> `backend` | `unknown` |
+| <a id="ratelimiter-1"></a> `rateLimiter?` | `unknown` |
 
 ***
 
 ### WaitlistWaveStanding
 
-Defined in: [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts)
-
 Where a waiting person stands against the next wave an administrator planned: in it or not, never its size.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="opensat"></a> `opensAt` | `number` \| `null` | When the wave opens, epoch ms; `null` when no date is set. | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="included"></a> `included` | `boolean` | Whether the person is in it now (a later friend of someone else may still move them out). | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="friendsshort"></a> `friendsShort` | `number` \| `null` | How many more friends would put them in it: 0 when in it, `null` when sharing is off or the friend cap leaves no room for that many. | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="opensat"></a> `opensAt` | `number` \| `null` | When the wave opens, epoch ms; `null` when no date is set. |
+| <a id="included"></a> `included` | `boolean` | Whether the person is in it now (a later friend of someone else may still move them out). |
+| <a id="friendsshort"></a> `friendsShort` | `number` \| `null` | How many more friends would put them in it: 0 when in it, `null` when sharing is off or the friend cap leaves no room for that many. |
 
 ***
 
 ### WaitlistApi
 
-Defined in: [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts)
-
 The public functions `backend/waitlist.ts` re-exports.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="getwaitlistquestions"></a> `getWaitlistQuestions` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<`Readonly`\<`Record`\<`string`, readonly `string`[]\>\>\>\> | The questions the form asks beside the address, with their choices, for `useWaitlist` and `<WaitlistForm>`. Anyone may read them. | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="joinwaitlist"></a> `joinWaitlist` | `RegisteredAction`\<`"public"`, \{ `email`: `string`; `answers?`: `Record`\<`string`, `string`\>; `launchNews?`: `boolean`; `launchNewsText?`: `string`; `source?`: `string`; `ref?`: `string`; `locale?`: `string`; `human?`: `string` \| `null`; \}, `Promise`\<\{ `join`: `string`; \}\>\> | Begin a join: check the phase, the answers and the bot check, and keep the answers until the sign-in code proves the address. A public action (the bot check needs `fetch`). The client then asks for the code, which spends `signUpOtpGlobal`. Refused as `invalid_input` on a question's field, `forbidden` (reason `bot_check`, or `waitlist_closed` outside early access) or `rate_limited`. | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="waitliststatus-1"></a> `waitlistStatus` | `RegisteredQuery`\<`"public"`, \{ `token`: `string`; \}, `Promise`\< \| [`WaitlistStatusView`](/docs/reference/api/use-waitlist#waitliststatusview) \| `null`\>\> | A person's standing, by the signed token of their status link; `null` for a token that was not signed here or an entry that is gone. | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="leavewaitlist"></a> `leaveWaitlist` | `RegisteredMutation`\<`"public"`, \{ `token`: `string`; \}, `Promise`\<`null`\>\> | Leave the list by the signed token: the entry and the contact are removed. | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="getwaitlistconsole"></a> `getWaitlistConsole` | `RegisteredQuery`\<`"public"`, \{ `status?`: [`WaitlistStatus`](/docs/reference/api/use-waitlist#waitliststatus); `domain?`: `string`; `source?`: `string`; `question?`: `string`; `answer?`: `string`; \}, `Promise`\< \| [`WaitlistConsole`](/docs/reference/api/use-waitlist#waitlistconsole) \| `null`\>\> | The Waitlist tab. `null` for anyone who is not an administrator now. | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="admitwaitlist"></a> `admitWaitlist` | `RegisteredMutation`\<`"public"`, \{ `ids?`: `string`[]; `next?`: `number`; \}, `Promise`\<\{ `admitted`: `number`; \}\>\> | Admit entries by id, or the next `next` in line. An administrator's, in person, with a recent sign-in; each gets one "You're in" email. | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="declinewaitlist"></a> `declineWaitlist` | `RegisteredMutation`\<`"public"`, \{ `ids`: `string`[]; `abuse?`: `boolean`; \}, `Promise`\<\{ `declined`: `number`; \}\>\> | Decline entries, or remove them as abuse (which takes back what they gave the friends who shared with them). An administrator's, in person, with a recent sign-in. | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="notewaitlist"></a> `noteWaitlist` | `RegisteredMutation`\<`"public"`, \{ `id`: `string`; `note`: `string`; \}, `Promise`\<`null`\>\> | Keep a note on an entry. An administrator's, in person, with a recent sign-in. | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="getwaitlistcaps"></a> `getWaitlistCaps` | `RegisteredAction`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\< \| [`WaitlistCaps`](/docs/reference/api/use-waitlist#waitlistcaps) \| `null`\>\> | The room a wave has. `null` for anyone who is not an administrator now. | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="planwaitlistwave"></a> `planWaitlistWave` | `RegisteredMutation`\<`"public"`, \{ `size`: `number` \| `null`; `opensAt?`: `number` \| `null`; \}, `Promise`\<`null`\>\> | Plan the next wave: `size` people from the front of the line, opening at `opensAt` (epoch ms) if a date is set; `size: null` clears the plan. Each waiting person then reads whether they are in it, never its size. An administrator's, in person, with a recent sign-in. | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="getwaitlistquestions"></a> `getWaitlistQuestions` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<`Readonly`\<`Record`\<`string`, readonly `string`[]\>\>\>\> | The questions the form asks beside the address, with their choices, for `useWaitlist` and `<WaitlistForm>`. Anyone may read them. |
+| <a id="joinwaitlist"></a> `joinWaitlist` | `RegisteredAction`\<`"public"`, \{ `email`: `string`; `answers?`: `Record`\<`string`, `string`\>; `launchNews?`: `boolean`; `launchNewsText?`: `string`; `source?`: `string`; `ref?`: `string`; `locale?`: `string`; `human?`: `string` \| `null`; \}, `Promise`\<\{ `join`: `string`; \}\>\> | Begin a join: check the phase, the answers and the bot check, and keep the answers until the sign-in code proves the address. A public action (the bot check needs `fetch`). The client then asks for the code, which spends `signUpOtpGlobal`. Refused as `invalid_input` on a question's field, `forbidden` (reason `bot_check`, or `waitlist_closed` outside early access) or `rate_limited`. |
+| <a id="waitliststatus-1"></a> `waitlistStatus` | `RegisteredQuery`\<`"public"`, \{ `token`: `string`; \}, `Promise`\< \| [`WaitlistStatusView`](/docs/reference/api/use-waitlist#waitliststatusview) \| `null`\>\> | A person's standing, by the signed token of their status link; `null` for a token that was not signed here or an entry that is gone. |
+| <a id="leavewaitlist"></a> `leaveWaitlist` | `RegisteredMutation`\<`"public"`, \{ `token`: `string`; \}, `Promise`\<`null`\>\> | Leave the list by the signed token: the entry and the contact are removed. |
+| <a id="getwaitlistconsole"></a> `getWaitlistConsole` | `RegisteredQuery`\<`"public"`, \{ `status?`: [`WaitlistStatus`](/docs/reference/api/use-waitlist#waitliststatus); `domain?`: `string`; `source?`: `string`; `question?`: `string`; `answer?`: `string`; \}, `Promise`\< \| [`WaitlistConsole`](/docs/reference/api/use-waitlist#waitlistconsole) \| `null`\>\> | The Waitlist tab. `null` for anyone who is not an administrator now. |
+| <a id="admitwaitlist"></a> `admitWaitlist` | `RegisteredMutation`\<`"public"`, \{ `ids?`: `string`[]; `next?`: `number`; \}, `Promise`\<\{ `admitted`: `number`; \}\>\> | Admit entries by id, or the next `next` in line. An administrator's, in person, with a recent sign-in; each gets one "You're in" email. |
+| <a id="declinewaitlist"></a> `declineWaitlist` | `RegisteredMutation`\<`"public"`, \{ `ids`: `string`[]; `abuse?`: `boolean`; \}, `Promise`\<\{ `declined`: `number`; \}\>\> | Decline entries, or remove them as abuse (which takes back what they gave the friends who shared with them). An administrator's, in person, with a recent sign-in. |
+| <a id="notewaitlist"></a> `noteWaitlist` | `RegisteredMutation`\<`"public"`, \{ `id`: `string`; `note`: `string`; \}, `Promise`\<`null`\>\> | Keep a note on an entry. An administrator's, in person, with a recent sign-in. |
+| <a id="getwaitlistcaps"></a> `getWaitlistCaps` | `RegisteredAction`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\< \| [`WaitlistCaps`](/docs/reference/api/use-waitlist#waitlistcaps) \| `null`\>\> | The room a wave has. `null` for anyone who is not an administrator now. |
+| <a id="planwaitlistwave"></a> `planWaitlistWave` | `RegisteredMutation`\<`"public"`, \{ `size`: `number` \| `null`; `opensAt?`: `number` \| `null`; \}, `Promise`\<`null`\>\> | Plan the next wave: `size` people from the front of the line, opening at `opensAt` (epoch ms) if a date is set; `size: null` clears the plan. Each waiting person then reads whether they are in it, never its size. An administrator's, in person, with a recent sign-in. |
 
 ***
 
 ### Waitlist
 
-Defined in: [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts)
-
 The app's waitlist, from [setupWaitlist](#setupwaitlist).
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="questions"></a> `questions` | [`WaitlistQuestions`](#waitlistquestions-1) | The questions asked beside the address. | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="rule"></a> `rule` | [`WaitlistRule`](#waitlistrule-1) | The rule the line runs on, from `setupAccess({ waitlist })`: how sharing moves people, and whether a person reads their rank. | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="api-2"></a> `api` | [`WaitlistApi`](#waitlistapi) | The public functions `backend/waitlist.ts` re-exports. | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="launchaudience"></a> `launchAudience` | (`ctx`) => `Promise`\< \| \{ `segmentId`: `string`; `topicId`: `string`; \} \| `null`\> | The people who asked for launch news, as the email provider holds them: the ids of the segment and the topic the mirror writes to, for a launch announcement. `null` before the first contact is written. | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="questions"></a> `questions` | [`WaitlistQuestions`](#waitlistquestions-1) | The questions asked beside the address. |
+| <a id="rule"></a> `rule` | [`WaitlistRule`](#waitlistrule-1) | The rule the line runs on, from `setupAccess({ waitlist })`: how sharing moves people, and whether a person reads their rank. |
+| <a id="api-2"></a> `api` | [`WaitlistApi`](#waitlistapi) | The public functions `backend/waitlist.ts` re-exports. |
+| <a id="launchaudience"></a> `launchAudience` | (`ctx`) => `Promise`\< \| \{ `segmentId`: `string`; `topicId`: `string`; \} \| `null`\> | The people who asked for launch news, as the email provider holds them: the ids of the segment and the topic the mirror writes to, for a launch announcement. `null` before the first contact is written. |
 
 ***
 
 ### SetupWaitlistOptions
 
-Defined in: [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts)
-
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="access-1"></a> `access` | [`Access`](#access) | The `setupAccess` instance the waitlist is built on: its phases, its administrators and its tickets. | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="email-3"></a> `email` | `Pick`\<[`Email`](/docs/reference/api/email#email-25), `"sendTemplate"`\> | The app's `setupEmail` instance: the "You're in" email goes through it, so its overrides restyle it. | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="questions-1"></a> `questions?` | `Readonly`\<`Record`\<`string`, readonly `string`[]\>\> | Questions asked beside the address: each key holds the choices an answer must be one of (at most 5 questions of 20 choices). | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="ratelimiter-2"></a> `rateLimiter?` | \{ `limit`: (`ctx`, `name`, `options?`) => `Promise`\<\{ `ok`: `boolean`; `retryAfter?`: `number`; \}\>; \} | Your `setupRateLimiter` instance, for the join's limits (`waitlistJoin`, `waitlistJoinGlobal`). Default: the rate limiter component mounted as `rateLimiter`, with the package's limits. | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| `rateLimiter.limit` | (`ctx`, `name`, `options?`) => `Promise`\<\{ `ok`: `boolean`; `retryAfter?`: `number`; \}\> | - | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
-| <a id="paths-1"></a> `paths?` | `Partial`\<[`BackendPaths`](/docs/reference/api/auth#backendpaths)\> | The app's paths, from the `paths.generated.ts` the Nuxt module writes from nuxt.config: the "You're in" email links an admitted person to `{SITE_URL}{paths.login}` (`pages.login`, `/login` by default). | [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="access-1"></a> `access` | [`Access`](#access) | The `setupAccess` instance the waitlist is built on: its phases, its administrators and its tickets. |
+| <a id="email-3"></a> `email` | `Pick`\<[`Email`](/docs/reference/api/email#email-25), `"sendTemplate"`\> | The app's `setupEmail` instance: the "You're in" email goes through it, so its overrides restyle it. |
+| <a id="questions-1"></a> `questions?` | `Readonly`\<`Record`\<`string`, readonly `string`[]\>\> | Questions asked beside the address: each key holds the choices an answer must be one of (at most 5 questions of 20 choices). |
+| <a id="ratelimiter-2"></a> `rateLimiter?` | \{ `limit`: (`ctx`, `name`, `options?`) => `Promise`\<\{ `ok`: `boolean`; `retryAfter?`: `number`; \}\>; \} | Your `setupRateLimiter` instance, for the join's limits (`waitlistJoin`, `waitlistJoinGlobal`). Default: the rate limiter component mounted as `rateLimiter`, with the package's limits. |
+| `rateLimiter.limit` | (`ctx`, `name`, `options?`) => `Promise`\<\{ `ok`: `boolean`; `retryAfter?`: `number`; \}\> | - |
+| <a id="paths-1"></a> `paths?` | `Partial`\<[`BackendPaths`](/docs/reference/api/auth#backendpaths)\> | The app's paths, from the `paths.generated.ts` the Nuxt module writes from nuxt.config: the "You're in" email links an admitted person to `{SITE_URL}{paths.login}` (`pages.login`, `/login` by default). |
 
 ***
 
 ### WaitlistBoostRule
-
-Defined in: [src/convex/waitlist-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/waitlist-rules.ts)
 
 How the line rewards sharing, as the component applies it: how far each
 friend moves the sharer up, how many friends count, and how far a friend
@@ -394,17 +352,15 @@ who came through a link starts up the line themselves. Durations in ms.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="perfriend"></a> `perFriend` | `number` | How far each friend moves the sharer up the line. | [src/convex/waitlist-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/waitlist-rules.ts) |
-| <a id="cap"></a> `cap` | `number` \| `null` | The most friends that count for one person; `null` for no limit, 0 when sharing is off. | [src/convex/waitlist-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/waitlist-rules.ts) |
-| <a id="welcome"></a> `welcome` | `number` | How far a friend who came through a link starts up the line. | [src/convex/waitlist-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/waitlist-rules.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="perfriend"></a> `perFriend` | `number` | How far each friend moves the sharer up the line. |
+| <a id="cap"></a> `cap` | `number` \| `null` | The most friends that count for one person; `null` for no limit, 0 when sharing is off. |
+| <a id="welcome"></a> `welcome` | `number` | How far a friend who came through a link starts up the line. |
 
 ***
 
 ### WaitlistRule
-
-Defined in: [src/convex/waitlist-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/waitlist-rules.ts)
 
 The waitlist's rule, checked, as the sign-in gate and `setupWaitlist`
 read it: how sharing moves people, whether a person may read their place
@@ -412,44 +368,40 @@ and the size of the list, and whether a sharer hears of a friend.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="boost"></a> `boost` | [`WaitlistBoostRule`](#waitlistboostrule) | - | [src/convex/waitlist-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/waitlist-rules.ts) |
-| <a id="rank"></a> `rank` | `boolean` | Whether a person reads their place and how many wait. | [src/convex/waitlist-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/waitlist-rules.ts) |
-| <a id="notify"></a> `notify` | `boolean` | Whether a sharer is emailed when a friend joins with their link. | [src/convex/waitlist-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/waitlist-rules.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="boost"></a> `boost` | [`WaitlistBoostRule`](#waitlistboostrule) | - |
+| <a id="rank"></a> `rank` | `boolean` | Whether a person reads their place and how many wait. |
+| <a id="notify"></a> `notify` | `boolean` | Whether a sharer is emailed when a friend joins with their link. |
 
 ***
 
 ### WaitlistBoostOptions
 
-Defined in: [src/convex/waitlist-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/waitlist-rules.ts)
-
 How sharing moves people up the line, as `setupAccess({ waitlist: { boost } })` takes it. Durations in milliseconds.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="perfriend-1"></a> `perFriend?` | `number` | How far each friend who joins through a person's link moves them up the line. Default a day; at most a year. | [src/convex/waitlist-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/waitlist-rules.ts) |
-| <a id="cap-1"></a> `cap?` | `number` \| `null` | The most friends that count for one person. Default 10; `null` for no limit. | [src/convex/waitlist-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/waitlist-rules.ts) |
-| <a id="welcome-1"></a> `welcome?` | `number` | How far the friend starts up the line themselves, for coming through a link. Default 0. | [src/convex/waitlist-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/waitlist-rules.ts) |
-| <a id="notify-1"></a> `notify?` | `boolean` | Email the person, at most once a day, when a friend joins with their link (`waitlistFriendJoined`). Default false. | [src/convex/waitlist-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/waitlist-rules.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="perfriend-1"></a> `perFriend?` | `number` | How far each friend who joins through a person's link moves them up the line. Default a day; at most a year. |
+| <a id="cap-1"></a> `cap?` | `number` \| `null` | The most friends that count for one person. Default 10; `null` for no limit. |
+| <a id="welcome-1"></a> `welcome?` | `number` | How far the friend starts up the line themselves, for coming through a link. Default 0. |
+| <a id="notify-1"></a> `notify?` | `boolean` | Email the person, at most once a day, when a friend joins with their link (`waitlistFriendJoined`). Default false. |
 
 ***
 
 ### WaitlistOptions
 
-Defined in: [src/convex/waitlist-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/waitlist-rules.ts)
-
 The waitlist's rule as `setupAccess({ waitlist })` takes it.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="boost-1"></a> `boost?` | `false` \| [`WaitlistBoostOptions`](#waitlistboostoptions) | How sharing moves people; `false` turns it off. Default: a day a friend, up to ten, nothing for the friend. | [src/convex/waitlist-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/waitlist-rules.ts) |
-| <a id="place"></a> `place?` | \{ `rank?`: `boolean`; \} | What a person reads of their standing; `{ rank: false }` keeps their position and the list's size to the administrators. | [src/convex/waitlist-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/waitlist-rules.ts) |
-| `place.rank?` | `boolean` | - | [src/convex/waitlist-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/waitlist-rules.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="boost-1"></a> `boost?` | `false` \| [`WaitlistBoostOptions`](#waitlistboostoptions) | How sharing moves people; `false` turns it off. Default: a day a friend, up to ten, nothing for the friend. |
+| <a id="place"></a> `place?` | \{ `rank?`: `boolean`; \} | What a person reads of their standing; `{ rank: false }` keeps their position and the list's size to the administrators. |
+| `place.rank?` | `boolean` | - |
 
 ## Type Aliases
 
@@ -467,8 +419,6 @@ type AccessTicket =
   | "domain"
   | "administrator";
 ```
-
-Defined in: [src/convex/access-tickets.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/access-tickets.ts)
 
 What admitted a new address while the app was closed, as the redemption
 ledger, the activity trail and `canSignIn` name it:
@@ -507,8 +457,6 @@ type MemberTicket =
 };
 ```
 
-Defined in: [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts)
-
 A member's ticket as `getMemberTicket` answers it:
 
 - `open`: the app is public, and nobody needs a ticket;
@@ -530,8 +478,6 @@ A member's ticket as `getMemberTicket` answers it:
 type WaitlistQuestions = Readonly<Record<string, readonly string[]>>;
 ```
 
-Defined in: [src/convex/waitlist-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/waitlist-rules.ts)
-
 The questions an app asks beside the address: each key holds the choices an answer must be one of.
 
 ## Variables
@@ -542,8 +488,6 @@ The questions an app asks beside the address: each key holds the choices an answ
 const ACCESS_PHASES: readonly ["early-access", "invite-only", "public"];
 ```
 
-Defined in: [src/convex/access-tickets.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/access-tickets.ts)
-
 Every launch phase, in order: an app lists the ones it goes through.
 
 ## Functions
@@ -553,8 +497,6 @@ Every launch phase, in order: an app lists the ones it goes through.
 ```ts
 function setupAccess(components, options): Access;
 ```
-
-Defined in: [src/convex/integrations/launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/launch.ts)
 
 Launch your app in phases: early access with a waitlist, then invite
 only, then public. Existing accounts always sign in. While the app is
@@ -599,8 +541,6 @@ export const { getAccessPhase, checkInvite, getAccessConsole, setAccessPhase, cr
 ```ts
 function setupWaitlist(components, options): Waitlist;
 ```
-
-Defined in: [src/convex/integrations/waitlist.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/waitlist.ts)
 
 Run a waitlist for early access: joins proven by the sign-in code (the
 double opt-in), a place for everyone waiting, a boost for each friend who

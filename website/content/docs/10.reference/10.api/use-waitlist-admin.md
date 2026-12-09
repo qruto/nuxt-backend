@@ -14,53 +14,47 @@ navigation:
 
 ### WaitlistFilter
 
-Defined in: [src/runtime/vue/composables/use-waitlist-admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist-admin.ts)
-
 What the Waitlist tab narrows its list by; an empty field narrows nothing.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="status"></a> `status?` | [`WaitlistStatus`](/docs/reference/api/use-waitlist#waitliststatus) | The status listed; `waiting` by default. | [src/runtime/vue/composables/use-waitlist-admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist-admin.ts) |
-| <a id="domain"></a> `domain?` | `string` | - | [src/runtime/vue/composables/use-waitlist-admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist-admin.ts) |
-| <a id="source"></a> `source?` | `string` | - | [src/runtime/vue/composables/use-waitlist-admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist-admin.ts) |
-| <a id="question"></a> `question?` | `string` | The question and the choice an answer must be: both or neither. | [src/runtime/vue/composables/use-waitlist-admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist-admin.ts) |
-| <a id="answer"></a> `answer?` | `string` | - | [src/runtime/vue/composables/use-waitlist-admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist-admin.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="status"></a> `status?` | [`WaitlistStatus`](/docs/reference/api/use-waitlist#waitliststatus) | The status listed; `waiting` by default. |
+| <a id="domain"></a> `domain?` | `string` | - |
+| <a id="source"></a> `source?` | `string` | - |
+| <a id="question"></a> `question?` | `string` | The question and the choice an answer must be: both or neither. |
+| <a id="answer"></a> `answer?` | `string` | - |
 
 ***
 
 ### UseWaitlistAdminOptions
 
-Defined in: [src/runtime/vue/composables/use-waitlist-admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist-admin.ts)
-
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="api"></a> `api?` | [`WaitlistApiRefs`](/docs/reference/api/use-waitlist#waitlistapirefs) | Override the injected `api.waitlist` namespace. | [src/runtime/vue/composables/use-waitlist-admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist-admin.ts) |
-| <a id="filter"></a> `filter?` | `MaybeRefOrGetter`\<[`WaitlistFilter`](#waitlistfilter)\> | What to narrow the list by, live. | [src/runtime/vue/composables/use-waitlist-admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist-admin.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="api"></a> `api?` | [`WaitlistApiRefs`](/docs/reference/api/use-waitlist#waitlistapirefs) | Override the injected `api.waitlist` namespace. |
+| <a id="filter"></a> `filter?` | `MaybeRefOrGetter`\<[`WaitlistFilter`](#waitlistfilter)\> | What to narrow the list by, live. |
 
 ***
 
 ### UseWaitlistAdminReturn
 
-Defined in: [src/runtime/vue/composables/use-waitlist-admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist-admin.ts)
-
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="console"></a> `console` | `ComputedRef`\<[`WaitlistConsole`](/docs/reference/api/use-waitlist#waitlistconsole) \| `null` \| `undefined`\> | The Waitlist tab's data, live. `null` for a caller who is no administrator, `undefined` while it is read. | [src/runtime/vue/composables/use-waitlist-admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist-admin.ts) |
-| <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` while it is first read. | [src/runtime/vue/composables/use-waitlist-admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist-admin.ts) |
-| <a id="isrefused"></a> `isRefused` | `ComputedRef`\<`boolean`\> | `true` once the read answered that this caller is no administrator. | [src/runtime/vue/composables/use-waitlist-admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist-admin.ts) |
-| <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while a change is saved. | [src/runtime/vue/composables/use-waitlist-admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist-admin.ts) |
-| <a id="error"></a> `error` | `ComputedRef`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last change failed, else why the read failed, else `null`. | [src/runtime/vue/composables/use-waitlist-admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist-admin.ts) |
-| <a id="admit"></a> `admit` | (`input`) => `Promise`\<`number`\> | Admit entries by id, or the next `next` in line; each gets one "You're in" email. Takes a recent sign-in. Rejects on failure. | [src/runtime/vue/composables/use-waitlist-admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist-admin.ts) |
-| <a id="decline"></a> `decline` | (`ids`, `options?`) => `Promise`\<`number`\> | Decline entries; `abuse` removes them as abuse and takes back what they gave friends. Takes a recent sign-in. Rejects on failure. | [src/runtime/vue/composables/use-waitlist-admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist-admin.ts) |
-| <a id="note"></a> `note` | (`id`, `note`) => `Promise`\<`void`\> | Keep a note on an entry. Takes a recent sign-in. Rejects on failure. | [src/runtime/vue/composables/use-waitlist-admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist-admin.ts) |
-| <a id="caps"></a> `caps` | () => `Promise`\<[`WaitlistCaps`](/docs/reference/api/use-waitlist#waitlistcaps) \| `null`\> | The room a wave has: the sign-in codes left this hour and the email plan's quota today. `null` for no administrator. Rejects on failure. | [src/runtime/vue/composables/use-waitlist-admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist-admin.ts) |
-| <a id="plan"></a> `plan` | (`wave`) => `Promise`\<`void`\> | Plan the next wave (`size` from the front of the line, opening at `opensAt`), or clear it with `null`. Takes a recent sign-in. Rejects on failure. | [src/runtime/vue/composables/use-waitlist-admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist-admin.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="console"></a> `console` | `ComputedRef`\<[`WaitlistConsole`](/docs/reference/api/use-waitlist#waitlistconsole) \| `null` \| `undefined`\> | The Waitlist tab's data, live. `null` for a caller who is no administrator, `undefined` while it is read. |
+| <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` while it is first read. |
+| <a id="isrefused"></a> `isRefused` | `ComputedRef`\<`boolean`\> | `true` once the read answered that this caller is no administrator. |
+| <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while a change is saved. |
+| <a id="error"></a> `error` | `ComputedRef`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last change failed, else why the read failed, else `null`. |
+| <a id="admit"></a> `admit` | (`input`) => `Promise`\<`number`\> | Admit entries by id, or the next `next` in line; each gets one "You're in" email. Takes a recent sign-in. Rejects on failure. |
+| <a id="decline"></a> `decline` | (`ids`, `options?`) => `Promise`\<`number`\> | Decline entries; `abuse` removes them as abuse and takes back what they gave friends. Takes a recent sign-in. Rejects on failure. |
+| <a id="note"></a> `note` | (`id`, `note`) => `Promise`\<`void`\> | Keep a note on an entry. Takes a recent sign-in. Rejects on failure. |
+| <a id="caps"></a> `caps` | () => `Promise`\<[`WaitlistCaps`](/docs/reference/api/use-waitlist#waitlistcaps) \| `null`\> | The room a wave has: the sign-in codes left this hour and the email plan's quota today. `null` for no administrator. Rejects on failure. |
+| <a id="plan"></a> `plan` | (`wave`) => `Promise`\<`void`\> | Plan the next wave (`size` from the front of the line, opening at `opensAt`), or clear it with `null`. Takes a recent sign-in. Rejects on failure. |
 
 ## Functions
 
@@ -69,8 +63,6 @@ Defined in: [src/runtime/vue/composables/use-waitlist-admin.ts](https://github.c
 ```ts
 function useWaitlistAdmin(options?): UseWaitlistAdminReturn;
 ```
-
-Defined in: [src/runtime/vue/composables/use-waitlist-admin.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-waitlist-admin.ts)
 
 The admin console's Waitlist tab, as data: the waiting people (the oldest
 first, narrowed by a filter) with a count per status, and the changes an

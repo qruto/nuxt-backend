@@ -31,8 +31,9 @@ if [ -n "$staged" ]; then
   printf '%s\n' "$staged" | tr '\n' '\0' | xargs -0 pnpm exec eslint --no-warn-ignored
 fi
 
-# `static` job's Panels drift step: the site serves templates/panels under
-# /playground, copied. If it fails, run `pnpm panels:sync` and stage the copy.
+# The cheapest part of the `static` job's Generated files drift step: the site
+# serves templates/panels under /playground, copied. If it fails, run
+# `pnpm panels:sync` and stage the copy.
 node scripts/sync-panels.mjs --check
 
 # Claude Code reads `.claude/skills`, where `npx skills add --agent claude-code`

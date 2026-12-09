@@ -14,307 +14,269 @@ navigation:
 
 ### NotificationParty
 
-Defined in: [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts)
-
 Someone a notification names. `administrator`: unnamed, to the account they acted on, and to everyone for what they did while acting as an account. `app`: nobody signed in. `erased`: an account since erased.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="kind"></a> `kind` | `"user"` \| `"you"` \| `"administrator"` \| `"app"` \| `"erased"` | [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts) |
-| <a id="name"></a> `name` | `string` \| `null` | [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="kind"></a> `kind` | `"user"` \| `"you"` \| `"administrator"` \| `"app"` \| `"erased"` |
+| <a id="name"></a> `name` | `string` \| `null` |
 
 ***
 
 ### NotificationEntry
 
-Defined in: [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts)
-
 One notification as the inbox reads it: ids and values, never the words (they are labels).
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="id"></a> `id` | `string` | - | [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts) |
-| <a id="type"></a> `type` | `string` | The event's type: a kind of the package's catalog, or one of your own under `app.`. | [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts) |
-| <a id="at"></a> `at` | `number` | When it was recorded, epoch ms. | [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts) |
-| <a id="readat"></a> `readAt` | `number` \| `null` | When it was read; `null` while unread. | [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts) |
-| <a id="channels"></a> `channels` | `string`[] | The channels it went out on. | [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts) |
-| <a id="actor"></a> `actor` | [`NotificationParty`](#notificationparty) | Who did it. | [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts) |
-| <a id="workspace"></a> `workspace` | \| \{ `id`: `string`; `name`: `string` \| `null`; \} \| `null` | The workspace it happened in, by its name now. | [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts) |
-| <a id="entity"></a> `entity` | [`NotificationEntity`](#notificationentity) \| `null` | Whose plan, credits or gift a billing, gift or referral kind is about: `account` the reader's own (`billTo: 'user'`), `workspace` the one `workspace` names. `null` for every other kind. The inbox words an `account` one with the kind's `titleYours` and `bodyYours`. | [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts) |
-| <a id="targetid"></a> `targetId` | `string` \| `null` | The thing acted on. | [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts) |
-| <a id="link"></a> `link` | `string` \| `null` | Where it links, for a kind of your own (`notify`'s `link`); `null` for a package kind, which links to a ready-made page by its type. | [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts) |
-| <a id="data"></a> `data` | `Record`\<`string`, `string` \| `number` \| `boolean` \| `string`[]\> | The kind's own fields. | [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="id"></a> `id` | `string` | - |
+| <a id="type"></a> `type` | `string` | The event's type: a kind of the package's catalog, or one of your own under `app.`. |
+| <a id="at"></a> `at` | `number` | When it was recorded, epoch ms. |
+| <a id="readat"></a> `readAt` | `number` \| `null` | When it was read; `null` while unread. |
+| <a id="channels"></a> `channels` | `string`[] | The channels it went out on. |
+| <a id="actor"></a> `actor` | [`NotificationParty`](#notificationparty) | Who did it. |
+| <a id="workspace"></a> `workspace` | \| \{ `id`: `string`; `name`: `string` \| `null`; \} \| `null` | The workspace it happened in, by its name now. |
+| <a id="entity"></a> `entity` | [`NotificationEntity`](#notificationentity) \| `null` | Whose plan, credits or gift a billing, gift or referral kind is about: `account` the reader's own (`billTo: 'user'`), `workspace` the one `workspace` names. `null` for every other kind. The inbox words an `account` one with the kind's `titleYours` and `bodyYours`. |
+| <a id="targetid"></a> `targetId` | `string` \| `null` | The thing acted on. |
+| <a id="link"></a> `link` | `string` \| `null` | Where it links, for a kind of your own (`notify`'s `link`); `null` for a package kind, which links to a ready-made page by its type. |
+| <a id="data"></a> `data` | `Record`\<`string`, `string` \| `number` \| `boolean` \| `string`[]\> | The kind's own fields. |
 
 ***
 
 ### NotificationsPage
 
-Defined in: [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts)
-
 A page of notifications, newest first, as a paginated query answers.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="page"></a> `page` | [`NotificationEntry`](#notificationentry)[] | [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts) |
-| <a id="isdone"></a> `isDone` | `boolean` | [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts) |
-| <a id="continuecursor"></a> `continueCursor` | `string` | [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts) |
-| <a id="pagestatus"></a> `pageStatus?` | `"SplitRecommended"` \| `"SplitRequired"` \| `null` | [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts) |
-| <a id="splitcursor"></a> `splitCursor?` | `string` \| `null` | [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="page"></a> `page` | [`NotificationEntry`](#notificationentry)[] |
+| <a id="isdone"></a> `isDone` | `boolean` |
+| <a id="continuecursor"></a> `continueCursor` | `string` |
+| <a id="pagestatus"></a> `pageStatus?` | `"SplitRecommended"` \| `"SplitRequired"` \| `null` |
+| <a id="splitcursor"></a> `splitCursor?` | `string` \| `null` |
 
 ***
 
 ### UnreadCount
 
-Defined in: [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts)
-
 The unread count: exact up to 99, then `more`.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="count"></a> `count` | `number` | [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts) |
-| <a id="more"></a> `more` | `boolean` | [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="count"></a> `count` | `number` |
+| <a id="more"></a> `more` | `boolean` |
 
 ***
 
 ### MarkedRead
 
-Defined in: [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts)
-
 What marking read answers: how many changed, and whether more unread ones remain (mark all works in batches).
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="marked"></a> `marked` | `number` | [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts) |
-| <a id="done"></a> `done` | `boolean` | [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="marked"></a> `marked` | `number` |
+| <a id="done"></a> `done` | `boolean` |
 
 ***
 
 ### NotificationKindChoice
 
-Defined in: [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts)
-
 One kind of notification on the profile: each channel it allows, on or off for the person.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="type-1"></a> `type` | `string` | The kind: an event type of the package's catalog, or one of your own under `app.`. | [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts) |
-| <a id="channels-1"></a> `channels` | \{ `channel`: [`NotificationChannel`](#notificationchannel); `enabled`: `boolean`; \}[] | The channels the kind allows, in order, each with the person's choice (on until they turn it off). | [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="type-1"></a> `type` | `string` | The kind: an event type of the package's catalog, or one of your own under `app.`. |
+| <a id="channels-1"></a> `channels` | \{ `channel`: [`NotificationChannel`](#notificationchannel); `enabled`: `boolean`; \}[] | The channels the kind allows, in order, each with the person's choice (on until they turn it off). |
 
 ***
 
 ### PushConfig
 
-Defined in: [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts)
-
 What `usePushSubscription` needs from the deployment: the public key a device subscribes with, `null` while push is off.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="publickey"></a> `publicKey` | `string` \| `null` | [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="publickey"></a> `publicKey` | `string` \| `null` |
 
 ***
 
 ### NotificationsApi
 
-Defined in: [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts)
-
 The reads and writes `backend/notifications.ts` re-exports, behind `useNotifications` and `<NotificationInbox>`.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="listnotifications"></a> `listNotifications` | `RegisteredQuery`\<`"public"`, \{ `paginationOpts`: \{ `id?`: `number`; `endCursor?`: `string` \| `null`; `maximumRowsRead?`: `number`; `maximumBytesRead?`: `number`; `numItems`: `number`; `cursor`: `string` \| `null`; \}; \}, `Promise`\<[`NotificationsPage`](#notificationspage)\>\> | The caller's notifications, newest first, a page at a time: a paginated query. Refused for a caller who has none to read: signed out (`unauthenticated`), or an administrator acting as the account (`forbidden`). | [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts) |
-| <a id="getunreadcount"></a> `getUnreadCount` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`UnreadCount`](#unreadcount)\>\> | How many the caller has not read. | [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts) |
-| <a id="marknotificationsread"></a> `markNotificationsRead` | `RegisteredMutation`\<`"public"`, \{ `ids?`: `string`[]; `all?`: `boolean`; \}, `Promise`\<[`MarkedRead`](#markedread)\>\> | Mark the caller's notifications read: the `ids` named, or `all`. Another account's id changes nothing. | [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts) |
-| <a id="getnotificationchannels"></a> `getNotificationChannels` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`NotificationKindChoice`](#notificationkindchoice)[] \| `null`\>\> | The caller's channels, kind by kind: every kind that notifies them, and each channel it allows, on or off. `null` signed out. | [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts) |
-| <a id="setnotificationchannel"></a> `setNotificationChannel` | `RegisteredMutation`\<`"public"`, \{ `type`: `string`; `channel`: [`NotificationChannel`](#notificationchannel); `enabled`: `boolean`; \}, `Promise`\<`null`\>\> | Turn one channel of one kind on or off for the caller. Refused for a channel the kind does not allow (`invalid_input`). | [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts) |
-| <a id="getpushconfig"></a> `getPushConfig` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`PushConfig`](#pushconfig)\>\> | The public key a device subscribes to web push with: `publicKey` is `null` until `PUSH_PUBLIC_KEY` and `PUSH_PRIVATE_KEY` are set. | [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts) |
-| <a id="subscribepush"></a> `subscribePush` | `RegisteredMutation`\<`"public"`, \{ `endpoint`: `string`; `p256dh`: `string`; `auth`: `string`; \}, `Promise`\<`null`\>\> | Keep this device for the caller's push notifications: the browser's subscription, as `PushSubscription.toJSON()` gives its endpoint and keys. | [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts) |
-| <a id="unsubscribepush"></a> `unsubscribePush` | `RegisteredMutation`\<`"public"`, \{ `endpoint`: `string`; \}, `Promise`\<`null`\>\> | Stop push notifications on this device, by its endpoint. | [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts) |
-| <a id="delivernotification"></a> `deliverNotification` | `RegisteredAction`\<`"internal"`, \{ `attempt?`: `number`; `deviceId?`: `string`; `link`: `string` \| `null`; `event`: \{ `data?`: `Record`\<`string`, `string` \| `number` \| `boolean` \| `string`[]\>; `impersonated?`: `boolean`; `actorId?`: `string`; `entityId?`: `string`; `targetId?`: `string`; `id`: `string`; `type`: `string`; `at`: `number`; \}; `userId`: `string`; `channel`: `"push"` \| `"email"`; \}, `Promise`\<`null`\>\> | Internal: words, renders and sends one notification by email or push, scheduled by the transaction that recorded its event. Re-export it under this name: the backend schedules it by name. | [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="listnotifications"></a> `listNotifications` | `RegisteredQuery`\<`"public"`, \{ `paginationOpts`: \{ `id?`: `number`; `endCursor?`: `string` \| `null`; `maximumRowsRead?`: `number`; `maximumBytesRead?`: `number`; `numItems`: `number`; `cursor`: `string` \| `null`; \}; \}, `Promise`\<[`NotificationsPage`](#notificationspage)\>\> | The caller's notifications, newest first, a page at a time: a paginated query. Refused for a caller who has none to read: signed out (`unauthenticated`), or an administrator acting as the account (`forbidden`). |
+| <a id="getunreadcount"></a> `getUnreadCount` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`UnreadCount`](#unreadcount)\>\> | How many the caller has not read. |
+| <a id="marknotificationsread"></a> `markNotificationsRead` | `RegisteredMutation`\<`"public"`, \{ `ids?`: `string`[]; `all?`: `boolean`; \}, `Promise`\<[`MarkedRead`](#markedread)\>\> | Mark the caller's notifications read: the `ids` named, or `all`. Another account's id changes nothing. |
+| <a id="getnotificationchannels"></a> `getNotificationChannels` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`NotificationKindChoice`](#notificationkindchoice)[] \| `null`\>\> | The caller's channels, kind by kind: every kind that notifies them, and each channel it allows, on or off. `null` signed out. |
+| <a id="setnotificationchannel"></a> `setNotificationChannel` | `RegisteredMutation`\<`"public"`, \{ `type`: `string`; `channel`: [`NotificationChannel`](#notificationchannel); `enabled`: `boolean`; \}, `Promise`\<`null`\>\> | Turn one channel of one kind on or off for the caller. Refused for a channel the kind does not allow (`invalid_input`). |
+| <a id="getpushconfig"></a> `getPushConfig` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`PushConfig`](#pushconfig)\>\> | The public key a device subscribes to web push with: `publicKey` is `null` until `PUSH_PUBLIC_KEY` and `PUSH_PRIVATE_KEY` are set. |
+| <a id="subscribepush"></a> `subscribePush` | `RegisteredMutation`\<`"public"`, \{ `endpoint`: `string`; `p256dh`: `string`; `auth`: `string`; \}, `Promise`\<`null`\>\> | Keep this device for the caller's push notifications: the browser's subscription, as `PushSubscription.toJSON()` gives its endpoint and keys. |
+| <a id="unsubscribepush"></a> `unsubscribePush` | `RegisteredMutation`\<`"public"`, \{ `endpoint`: `string`; \}, `Promise`\<`null`\>\> | Stop push notifications on this device, by its endpoint. |
+| <a id="delivernotification"></a> `deliverNotification` | `RegisteredAction`\<`"internal"`, \{ `attempt?`: `number`; `deviceId?`: `string`; `link`: `string` \| `null`; `event`: \{ `data?`: `Record`\<`string`, `string` \| `number` \| `boolean` \| `string`[]\>; `impersonated?`: `boolean`; `actorId?`: `string`; `entityId?`: `string`; `targetId?`: `string`; `id`: `string`; `type`: `string`; `at`: `number`; \}; `userId`: `string`; `channel`: `"push"` \| `"email"`; \}, `Promise`\<`null`\>\> | Internal: words, renders and sends one notification by email or push, scheduled by the transaction that recorded its event. Re-export it under this name: the backend schedules it by name. |
 
 ***
 
 ### Notifications
 
-Defined in: [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts)
-
 What the inbox needs of the app's `setupAudit`: the plan for an event of the app's own.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="plan"></a> `plan` | (`event`) => [`NotificationPlan`](#notificationplan) \| `null` | What an event of your own becomes, by `notify`: the channels it may use and where it links. `setupAudit({ notifications })` asks it as each event is recorded; `null` for an event `notify` does not name. | [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts) |
-| <a id="deliver"></a> `deliver` | () => `Promise`\<`string` \| `undefined`\> | The handle the component schedules a notification's email and push through (`deliverNotification`); `undefined` without an `email` instance, when only the inbox delivers. `setupAudit` passes it on. | [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts) |
-| <a id="forget"></a> `forget` | (`ctx`, `notifications`) => `Promise`\<[`ForgottenNotifications`](#forgottennotifications)\> | Delete the notifications of one kind of your own about one target, every recipient's, read or not, in your mutation's transaction: call it where you delete the thing they point at, so no inbox keeps a link to a page that is gone. `kind` is a type `notify` names, `target` the `targetId` the events were recorded with. The events stay on the audit trail. One call deletes up to 200: `done` is `false` while more are left, so call again, or from a scheduled function, until it is `true`. | [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts) |
-| <a id="api"></a> `api` | [`NotificationsApi`](#notificationsapi) | The public reads and writes `backend/notifications.ts` re-exports. | [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="plan"></a> `plan` | (`event`) => [`NotificationPlan`](#notificationplan) \| `null` | What an event of your own becomes, by `notify`: the channels it may use and where it links. `setupAudit({ notifications })` asks it as each event is recorded; `null` for an event `notify` does not name. |
+| <a id="deliver"></a> `deliver` | () => `Promise`\<`string` \| `undefined`\> | The handle the component schedules a notification's email and push through (`deliverNotification`); `undefined` without an `email` instance, when only the inbox delivers. `setupAudit` passes it on. |
+| <a id="forget"></a> `forget` | (`ctx`, `notifications`) => `Promise`\<[`ForgottenNotifications`](#forgottennotifications)\> | Delete the notifications of one kind of your own about one target, every recipient's, read or not, in your mutation's transaction: call it where you delete the thing they point at, so no inbox keeps a link to a page that is gone. `kind` is a type `notify` names, `target` the `targetId` the events were recorded with. The events stay on the audit trail. One call deletes up to 200: `done` is `false` while more are left, so call again, or from a scheduled function, until it is `true`. |
+| <a id="api"></a> `api` | [`NotificationsApi`](#notificationsapi) | The public reads and writes `backend/notifications.ts` re-exports. |
 
 ***
 
 ### ForgottenNotifications
 
-Defined in: [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts)
-
 What `forget` answers: how many notifications went, and whether none of that kind about that target are left.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="deleted"></a> `deleted` | `number` | [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts) |
-| <a id="done-1"></a> `done` | `boolean` | [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="deleted"></a> `deleted` | `number` |
+| <a id="done-1"></a> `done` | `boolean` |
 
 ***
 
 ### NotificationsEmail
 
-Defined in: [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts)
-
 What the notifications need of `setupEmail`'s instance: the layout and words, the templates, and the sending rules.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="compose"></a> `compose` | \<`Message`\>(`build`, `options?`) => `Promise`\<`Message`\> | - | [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts) |
-| <a id="render"></a> `render` | \<`Name`\>(`name`, `data`, `options?`) => `Promise`\<[`EmailMessage`](/docs/reference/api/email#emailmessage)\> | Render one of the package's emails, the app's override in effect: a notification's email is the `notification` template. | [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts) |
-| <a id="send"></a> `send` | (`ctx`, `message`) => `Promise`\<`string` \| `null`\> | The transactional send, under no sending rule: a transactional kind's email goes through it. | [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="compose"></a> `compose` | \<`Message`\>(`build`, `options?`) => `Promise`\<`Message`\> | - |
+| <a id="render"></a> `render` | \<`Name`\>(`name`, `data`, `options?`) => `Promise`\<[`EmailMessage`](/docs/reference/api/email#emailmessage)\> | Render one of the package's emails, the app's override in effect: a notification's email is the `notification` template. |
+| <a id="send"></a> `send` | (`ctx`, `message`) => `Promise`\<`string` \| `null`\> | The transactional send, under no sending rule: a transactional kind's email goes through it. |
 
 ***
 
 ### SetupNotificationsOptions
 
-Defined in: [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts)
-
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="notify"></a> `notify?` | `Readonly`\<`Record`\<`` `app.${string}` ``, [`NotifyKind`](#notifykind)\>\> | What each event of your own (a type under `app.`) becomes: the channels it may use and where it links. A type without an entry stays a row on the activity trail. **Guarantee** - Runs: `link`, in the mutation or action that records the event (`audit.recordBackendEvent`), before its row is written - Delivery: once per event recorded; a notification is delivered in the transaction that records the event, and rolls back with it - Order: before the event is written, and before `onEvent` is scheduled - When it throws: the throw is logged as `notifications.deliver_failed` and the notification goes out without a link; the event is recorded either way - Idempotency: a read only: it can run again for a retried mutation | [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts) |
-| <a id="email"></a> `email?` | [`NotificationsEmail`](#notificationsemail) | The email instance (`setupEmail`), which email and push notifications are worded and rendered with: your messages, your brand and layout, and the weekly cap and quiet hours, which a transactional kind skips. Without it, notifications reach the inbox alone. Re-export `deliverNotification` with it. | [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts) |
-| <a id="paths"></a> `paths?` | `Partial`\<[`BackendPaths`](/docs/reference/api/auth#backendpaths)\> | The paths the Nuxt module writes to `paths.generated.ts`: a package kind's email links to its ready-made page there. | [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts) |
-| <a id="kinds"></a> `kinds?` | readonly ( \| `"email.bounced"` \| `"auth.passkey_added"` \| `"auth.passkey_removed"` \| `"auth.passkey_only_changed"` \| `"auth.email_changed"` \| `"auth.new_device"` \| `"workspace.invitation_accepted"` \| `"workspace.member_removed"` \| `"workspace.member_role_changed"` \| `"admin.role_changed"` \| `"billing.plan_changed"` \| `"billing.subscription_created"` \| `"billing.subscription_canceled"` \| `"billing.subscription_revoked"` \| `"billing.subscription_past_due"` \| `"billing.order_paid"` \| `"billing.order_refunded"` \| `"billing.credits_low"` \| `"billing.save_offer_accepted"` \| `"billing.contract_withdrawn"` \| `"billing.trial_pass_started"` \| `"billing.credits_exhausted"` \| `"gift.purchased"` \| `"gift.claimed"` \| `"gift.pass_started"` \| `"gift.pass_ending"` \| `"gift.pass_ended"` \| `"gift.refunded"` \| `"referral.claimed"` \| `"referral.rewarded"`)[] | The package's kinds your app sends, for the channel list (`getNotificationChannels`, `useEmailPreferences().channels`): only these appear there, with your own kinds of `notify`, and only these take a choice (`setNotificationChannel`). An app that never shares a workspace leaves out the `workspace.` kinds. Left out, every kind appears but those of a billing feature the deployment has never used: gifts, plan passes, reverse trials and referrals. The list shapes the choices only: a kind it leaves out still reaches the inbox if it happens. | [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="notify"></a> `notify?` | `Readonly`\<`Record`\<`` `app.${string}` ``, [`NotifyKind`](#notifykind)\>\> | What each event of your own (a type under `app.`) becomes: the channels it may use and where it links. A type without an entry stays a row on the activity trail. **Guarantee** - Runs: `link`, in the mutation or action that records the event (`audit.recordBackendEvent`), before its row is written - Delivery: once per event recorded; a notification is delivered in the transaction that records the event, and rolls back with it - Order: before the event is written, and before `onEvent` is scheduled - When it throws: the throw is logged as `notifications.deliver_failed` and the notification goes out without a link; the event is recorded either way - Idempotency: a read only: it can run again for a retried mutation |
+| <a id="email"></a> `email?` | [`NotificationsEmail`](#notificationsemail) | The email instance (`setupEmail`), which email and push notifications are worded and rendered with: your messages, your brand and layout, and the weekly cap and quiet hours, which a transactional kind skips. Without it, notifications reach the inbox alone. Re-export `deliverNotification` with it. |
+| <a id="paths"></a> `paths?` | `Partial`\<[`BackendPaths`](/docs/reference/api/auth#backendpaths)\> | The paths the Nuxt module writes to `paths.generated.ts`: a package kind's email links to its ready-made page there. |
+| <a id="kinds"></a> `kinds?` | readonly ( \| `"email.bounced"` \| `"auth.passkey_added"` \| `"auth.passkey_removed"` \| `"auth.passkey_only_changed"` \| `"auth.email_changed"` \| `"auth.new_device"` \| `"workspace.invitation_accepted"` \| `"workspace.member_removed"` \| `"workspace.member_role_changed"` \| `"admin.role_changed"` \| `"billing.plan_changed"` \| `"billing.subscription_created"` \| `"billing.subscription_canceled"` \| `"billing.subscription_revoked"` \| `"billing.subscription_past_due"` \| `"billing.order_paid"` \| `"billing.order_refunded"` \| `"billing.credits_low"` \| `"billing.save_offer_accepted"` \| `"billing.contract_withdrawn"` \| `"billing.trial_pass_started"` \| `"billing.credits_exhausted"` \| `"gift.purchased"` \| `"gift.claimed"` \| `"gift.pass_started"` \| `"gift.pass_ending"` \| `"gift.pass_ended"` \| `"gift.refunded"` \| `"referral.claimed"` \| `"referral.rewarded"`)[] | The package's kinds your app sends, for the channel list (`getNotificationChannels`, `useEmailPreferences().channels`): only these appear there, with your own kinds of `notify`, and only these take a choice (`setNotificationChannel`). An app that never shares a workspace leaves out the `workspace.` kinds. Left out, every kind appears but those of a billing feature the deployment has never used: gifts, plan passes, reverse trials and referrals. The list shapes the choices only: a kind it leaves out still reaches the inbox if it happens. |
 
 ***
 
 ### NotificationsComponents
 
-Defined in: [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts)
-
 The `backend` component as the inbox reads it.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="backend"></a> `backend` | `unknown` | [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="backend"></a> `backend` | `unknown` |
 
 ***
 
 ### NotificationKind
 
-Defined in: [src/convex/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/notifications.ts)
-
 What one kind of the package's catalog does as a notification.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="audience"></a> `audience` | [`NotificationAudience`](#notificationaudience) | - | [src/convex/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/notifications.ts) |
-| <a id="page-1"></a> `page` | [`NotificationDestination`](#notificationdestination) | Where it links: the page the person manages what the event is about on. | [src/convex/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/notifications.ts) |
-| <a id="skipself"></a> `skipSelf?` | `true` | Nobody hears of what they did themselves (a role they changed, a plan they switched). | [src/convex/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/notifications.ts) |
-| <a id="transactional"></a> `transactional?` | `true` | News about the account's own safety or money: its email and push skip the weekly cap and the quiet hours ([NotifyKind.transactional](#transactional-1)). | [src/convex/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/notifications.ts) |
-| <a id="feature"></a> `feature?` | [`NotificationFeature`](#notificationfeature) | The billing feature that records it: the channel list leaves the kind out while the deployment has never used it. | [src/convex/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/notifications.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="audience"></a> `audience` | [`NotificationAudience`](#notificationaudience) | - |
+| <a id="page-1"></a> `page` | [`NotificationDestination`](#notificationdestination) | Where it links: the page the person manages what the event is about on. |
+| <a id="skipself"></a> `skipSelf?` | `true` | Nobody hears of what they did themselves (a role they changed, a plan they switched). |
+| <a id="transactional"></a> `transactional?` | `true` | News about the account's own safety or money: its email and push skip the weekly cap and the quiet hours ([NotifyKind.transactional](#transactional-1)). |
+| <a id="feature"></a> `feature?` | [`NotificationFeature`](#notificationfeature) | The billing feature that records it: the channel list leaves the kind out while the deployment has never used it. |
 
 ***
 
 ### NotifyEvent
 
-Defined in: [src/convex/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/notifications.ts)
-
 An event as a `notify` entry's `link` reads it: the row as recorded, before it has an id.
 
 #### Properties
 
-| Property | Modifier | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ | ------ |
-| <a id="type-2"></a> `type` | `readonly` | `string` | The event's type, under `app.`. | [src/convex/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/notifications.ts) |
-| <a id="actorid"></a> `actorId?` | `readonly` | `string` | Who acted; absent for the app itself. | [src/convex/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/notifications.ts) |
-| <a id="impersonatorid"></a> `impersonatorId?` | `readonly` | `string` | The administrator behind an impersonated session. | [src/convex/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/notifications.ts) |
-| <a id="subjectid"></a> `subjectId?` | `readonly` | `string` | The account it is about, who is notified. | [src/convex/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/notifications.ts) |
-| <a id="entityid"></a> `entityId?` | `readonly` | `string` | The workspace it happened in. | [src/convex/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/notifications.ts) |
-| <a id="targetid-1"></a> `targetId?` | `readonly` | `string` | The thing acted on. | [src/convex/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/notifications.ts) |
-| <a id="data-1"></a> `data?` | `readonly` | `Readonly`\<`Record`\<`string`, `string` \| `number` \| `boolean` \| `string`[]\>\> | The event's own flat values. | [src/convex/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/notifications.ts) |
+| Property | Modifier | Type | Description |
+| ------ | ------ | ------ | ------ |
+| <a id="type-2"></a> `type` | `readonly` | `string` | The event's type, under `app.`. |
+| <a id="actorid"></a> `actorId?` | `readonly` | `string` | Who acted; absent for the app itself. |
+| <a id="impersonatorid"></a> `impersonatorId?` | `readonly` | `string` | The administrator behind an impersonated session. |
+| <a id="subjectid"></a> `subjectId?` | `readonly` | `string` | The account it is about, who is notified. |
+| <a id="entityid"></a> `entityId?` | `readonly` | `string` | The workspace it happened in. |
+| <a id="targetid-1"></a> `targetId?` | `readonly` | `string` | The thing acted on. |
+| <a id="data-1"></a> `data?` | `readonly` | `Readonly`\<`Record`\<`string`, `string` \| `number` \| `boolean` \| `string`[]\>\> | The event's own flat values. |
 
 ***
 
 ### NotifyKind
 
-Defined in: [src/convex/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/notifications.ts)
-
 What one event of an app's own becomes.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="channels-2"></a> `channels` | readonly [`NotificationChannel`](#notificationchannel)[] | The channels it may use: `app` the inbox, `email` and `push` where the kind allows them. Narrowed by the channel matrix and by each person's choices. | [src/convex/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/notifications.ts) |
-| <a id="link-1"></a> `link?` | (`event`) => `string` \| `null` \| `undefined` | Where the notification links, from the event; a path of the app. Left out, it links nowhere. | [src/convex/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/notifications.ts) |
-| <a id="transactional-1"></a> `transactional?` | `boolean` | News the person is waiting for (a print they ordered is ready, a job of theirs failed): its email and push skip the weekly cap and the quiet hours, and its email does not count toward the cap, as a transactional email does not. The person's choice of channels still holds, and so does the email provider's suppression list. Leave it off for anything a person could read tomorrow. | [src/convex/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/notifications.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="channels-2"></a> `channels` | readonly [`NotificationChannel`](#notificationchannel)[] | The channels it may use: `app` the inbox, `email` and `push` where the kind allows them. Narrowed by the channel matrix and by each person's choices. |
+| <a id="link-1"></a> `link?` | (`event`) => `string` \| `null` \| `undefined` | Where the notification links, from the event; a path of the app. Left out, it links nowhere. |
+| <a id="transactional-1"></a> `transactional?` | `boolean` | News the person is waiting for (a print they ordered is ready, a job of theirs failed): its email and push skip the weekly cap and the quiet hours, and its email does not count toward the cap, as a transactional email does not. The person's choice of channels still holds, and so does the email provider's suppression list. Leave it off for anything a person could read tomorrow. |
 
 ***
 
 ### NotificationPlan
 
-Defined in: [src/convex/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/notifications.ts)
-
 What the component is told to do with an event of an app's own.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="channels-3"></a> `channels` | [`NotificationChannel`](#notificationchannel)[] | [src/convex/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/notifications.ts) |
-| <a id="link-2"></a> `link?` | `string` | [src/convex/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/notifications.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="channels-3"></a> `channels` | [`NotificationChannel`](#notificationchannel)[] |
+| <a id="link-2"></a> `link?` | `string` |
 
 ***
 
 ### Delivery
 
-Defined in: [src/convex/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/notifications.ts)
-
 One notification's delivery: who it is for, the event behind it and where it links.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="userid"></a> `userId` | `string` | [src/convex/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/notifications.ts) |
-| <a id="event"></a> `event` | [`NotifyEvent`](#notifyevent) & \{ `id`: `string`; `at`: `number`; \} | [src/convex/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/notifications.ts) |
-| <a id="link-3"></a> `link` | `string` \| `null` | [src/convex/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/notifications.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="userid"></a> `userId` | `string` |
+| <a id="event"></a> `event` | [`NotifyEvent`](#notifyevent) & \{ `id`: `string`; `at`: `number`; \} |
+| <a id="link-3"></a> `link` | `string` \| `null` |
 
 ***
 
 ### ChannelHandler
-
-Defined in: [src/convex/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/notifications.ts)
 
 What a channel does to deliver one notification: the inbox writes its row
 in the transaction that recorded the event, and email and push, once
@@ -336,8 +298,6 @@ roll the event back: the caller logs a failure and goes on.
 deliver(ctx, delivery): Promise<boolean>;
 ```
 
-Defined in: [src/convex/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/notifications.ts)
-
 ###### Parameters
 
 | Parameter | Type |
@@ -357,8 +317,6 @@ Defined in: [src/convex/notifications.ts](https://github.com/qruto/nuxt-backend/
 type ScheduledDelivery = typeof vScheduledDelivery.type;
 ```
 
-Defined in: [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts)
-
 One notification's email or push, as the component hands it to `deliverNotification`.
 
 ***
@@ -369,8 +327,6 @@ One notification's email or push, as the component hands it to `deliverNotificat
 type NotificationsWriteCtx = Pick<GenericMutationCtx<GenericDataModel>, "runMutation">;
 ```
 
-Defined in: [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts)
-
 Where `forget` runs: a mutation or an action of yours.
 
 ***
@@ -380,8 +336,6 @@ Where `forget` runs: a mutation or an action of yours.
 ```ts
 type NotificationChannel = "app" | "email" | "push";
 ```
-
-Defined in: [src/convex/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/notifications.ts)
 
 The channels a notification may take. `app` is the inbox; `email` and
 `push` arrive with the preferences, behind [ChannelGate](#channelgate) and
@@ -394,8 +348,6 @@ The channels a notification may take. `app` is the inbox; `email` and
 ```ts
 type NotificationAudience = "subject" | "inviter" | "entity";
 ```
-
-Defined in: [src/convex/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/notifications.ts)
 
 Who a kind notifies:
 - `subject`: the account the event is about;
@@ -413,8 +365,6 @@ Who a kind notifies:
 type NotificationDestination = "profile" | "security" | "settings";
 ```
 
-Defined in: [src/convex/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/notifications.ts)
-
 The ready-made page a notification links to, resolved by `pages.<key>` in the app's config.
 
 ***
@@ -424,8 +374,6 @@ The ready-made page a notification links to, resolved by `pages.<key>` in the ap
 ```ts
 type NotificationFeature = "gifts" | "passes" | "trialPasses" | "referrals";
 ```
-
-Defined in: [src/convex/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/notifications.ts)
 
 The billing feature a kind comes from, which an app may never use:
 - `gifts`: a gift someone bought (a credit pack, or a plan as a pass);
@@ -441,8 +389,6 @@ The billing feature a kind comes from, which an app may never use:
 type NotificationType = keyof typeof NOTIFICATION_KINDS;
 ```
 
-Defined in: [src/convex/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/notifications.ts)
-
 A kind of the package's catalog that notifies, by its event type (`billing.order_paid`).
 
 ***
@@ -452,8 +398,6 @@ A kind of the package's catalog that notifies, by its event type (`billing.order
 ```ts
 type NotificationEntity = "account" | "workspace";
 ```
-
-Defined in: [src/convex/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/notifications.ts)
 
 Whose plan, credits or gift a billing kind is about: `account` the
 reader's own (`billTo: 'user'`, where the person is the billing entity),
@@ -467,8 +411,6 @@ reader's own (`billTo: 'user'`, where the person is the billing entity),
 type NotifyOptions = Readonly<Record<`app.${string}`, NotifyKind>>;
 ```
 
-Defined in: [src/convex/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/notifications.ts)
-
 The events of an app's own that notify: each type under `app.`, with what it becomes.
 
 ***
@@ -478,8 +420,6 @@ The events of an app's own that notify: each type under `app.`, with what it bec
 ```ts
 type ChannelGate<Ctx> = (ctx, userId, type, channel) => Promise<boolean>;
 ```
-
-Defined in: [src/convex/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/notifications.ts)
 
 The person's own choices and limits for one channel of one kind: `false`
 skips it. Notifications ships the answer yes; the preferences replace it
@@ -513,8 +453,6 @@ turns it off.
 ```ts
 function setupNotifications(components, options?): Notifications;
 ```
-
-Defined in: [src/convex/integrations/notifications.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/notifications.ts)
 
 The in-app inbox: what the backend recorded about a person, live, with
 the unread count and marking read, and the `notify` option that turns

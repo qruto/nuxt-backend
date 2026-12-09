@@ -2,93 +2,189 @@
 #
 # Only advisories that have no fixed version inside the ranges our dependencies
 # accept, and that reach nothing but build or dev tooling, or need code the
-# package never runs (a plugin it never enables): never a consumer's production
-# server. Anything with a fix gets fixed in the lockfile instead. SECURITY.md's
-# "Open alerts" table gives each the same reason. Every entry expires: when it does, the scan fails
-# again and the entry is either removed (fixed upstream) or renewed with a
-# fresh look at the paths (`pnpm why <package>`).
+# package never runs: never a consumer's production server. Anything with a fix
+# gets fixed in the lockfile instead. SECURITY.md's "Open alerts" table gives
+# each the same reason. Every entry expires: when it does, the scan fails again
+# and the entry is either removed (fixed upstream) or renewed with a fresh look
+# at the paths (`pnpm why <package>`). The scanner reports an entry nothing
+# matches any more as unused; remove it then.
 
-# braces <=3.0.3 — no fixed release. Reached only through glob matching at
-# build and dev time: micromatch under chokidar-cli (this repo's dev watcher),
-# nitropack's globby, @nuxt/content, and vite-plugin-singlefile (the MCP
-# inspector build inside @nuxtjs/mcp-toolkit, which the website's Docus
-# installs).
-[[IgnoredVulns]]
-id = "GHSA-vfj7-8cjw-p6xm"
-ignoreUntil = 2027-01-09
-reason = "braces 3.0.3: no fixed version; build/dev glob matching only (micromatch via chokidar-cli, nitropack, @nuxt/content, vite-plugin-singlefile)"
-
-# simple-git 3.x — fixed only in the 4.x major, which @nuxt/devtools 3 (what
-# Nuxt 4.5 and 4.6 install) does not accept (^3.36.0). DevTools runs in
-# development only, and DevTools 4 drops the dependency. Remove these when
-# Nuxt ships a DevTools without simple-git 3.
-[[IgnoredVulns]]
-id = "GHSA-x6jw-m9v5-85vh"
-ignoreUntil = 2027-01-09
-reason = "simple-git 3.36.0: fixed in 4.x only; @nuxt/devtools 3 pins ^3.36.0; development only"
-
-[[IgnoredVulns]]
-id = "GHSA-g4wm-2vf7-vfgr"
-ignoreUntil = 2027-01-09
-reason = "simple-git 3.36.0: fixed in 4.x only; @nuxt/devtools 3 pins ^3.36.0; development only"
-
-[[IgnoredVulns]]
-id = "GHSA-858h-whjf-mvg5"
-ignoreUntil = 2027-01-09
-reason = "simple-git 3.36.0: fixed in 4.x only; @nuxt/devtools 3 pins ^3.36.0; development only"
-
-[[IgnoredVulns]]
-id = "GHSA-v5rq-49vh-5v5c"
-ignoreUntil = 2027-01-09
-reason = "@simple-git/argv-parser 1.1.1: comes with simple-git 3.x; same path and fix as the simple-git entries"
-
-# minimatch 5.x, 9.x and 10.x — fixed only in 11. Reached through ESLint,
-# TypeDoc, Nuxt Content, glob and editorconfig: development and build tooling
-# matching the repository's own config patterns.
+# minimatch 10.2.6: both advisories are fixed only in minimatch 11, a major the
+# dependents' ranges do not allow, and 10.x gets no backport. The dependents are
+# typescript-eslint (ESLint, and @intlify/unplugin-vue-i18n's build-time
+# parser), editorconfig (js-beautify's CLI), readdir-glob (archiver, under
+# nitropack) and TypeDoc: lint, docs, test and build tooling, each matching the
+# repository's own config patterns, never request input.
 [[IgnoredVulns]]
 id = "GHSA-g3hv-75wg-m249"
-ignoreUntil = 2027-01-09
-reason = "minimatch 5.1.9/9.0.9/10.2.6: fixed in 11.x only; dev and build tooling globbing the repository config"
-
-# glob 10.x and 13.x — fixed only in 14. The same tooling as minimatch; no
-# glob here runs with an AbortSignal.
-[[IgnoredVulns]]
-id = "GHSA-3g3m-2fjr-6pw4"
-ignoreUntil = 2027-01-09
-reason = "glob 10.5.0/13.0.6: fixed in 14.x only; dev and build tooling, no AbortSignal"
-
-# deepmerge 4.3.1 — no fixed release. @rollup/plugin-node-resolve merges the
-# build's own resolver options with it.
-[[IgnoredVulns]]
-id = "GHSA-gcqx-w48m-w2h4"
-ignoreUntil = 2027-01-09
-reason = "deepmerge 4.3.1: no fixed version; build-time resolver options only"
-
-# fallow 3.33.1 — the quality gate's CLI, which only analyzes this repository.
-# Held below 3.34 until the clone groups 3.34 finds are removed
-# (.github/dependabot.yml says why).
-[[IgnoredVulns]]
-id = "GHSA-h4fr-cmh5-qr62"
-ignoreUntil = 2027-01-09
-reason = "fallow 3.33.1: needs a hostile analyzed repository; fallow only reads this one"
+effectiveUntil = 2027-01-31T00:00:00Z
+reason = "minimatch 10.2.6: fixed only in minimatch 11. The amplification needs `optimizationLevel` 2 or higher; the default is 1 and none of the dependents (typescript-eslint, editorconfig, readdir-glob, typedoc) sets it. Lint, docs, test and build tooling only."
 
 [[IgnoredVulns]]
-id = "GHSA-jfwm-3p3c-6hx5"
-ignoreUntil = 2027-01-09
-reason = "fallow 3.33.1: needs a hostile analyzed repository; fallow only reads this one"
+id = "GHSA-c859-jr93-m5j4"
+effectiveUntil = 2027-01-31T00:00:00Z
+reason = "minimatch 10.2.6: `escape()` fixed only in minimatch 11. Of the dependents only editorconfig calls `escape()`, and only js-beautify's CLI loads editorconfig; @vue/test-utils bundles js-beautify's formatter and loads neither."
 
-# Nuxt's case-variant route rules — fixed in 4.6.2, and the lockfile resolves
-# 4.7.0. The advisory also lists the 3.x line with no fix, which is what the
-# scanner matches on 4.7.0.
-[[IgnoredVulns]]
-id = "GHSA-vjh5-4x84-xrqp"
-ignoreUntil = 2027-01-09
-reason = "nuxt and @nuxt/nitro-server 4.7.0: fixed in 4.6.2; the unfixed range is 3.x"
-
-# zod 3.25.76 — fixed only in 4.6.6. Nuxt Content's own schema code in the docs
-# site validates the site's committed content with it at build time; the
-# package's runtime resolves zod 4.
+# zod 3.25.76: no 3.x release carries the fix.
 [[IgnoredVulns]]
 id = "GHSA-mrhx-c7xc-m3w5"
-ignoreUntil = 2027-01-09
-reason = "zod 3.25.76: fixed in 4.6.6 only; Nuxt Content validates committed docs content at build time; runtime uses zod 4"
+effectiveUntil = 2027-01-31T00:00:00Z
+reason = "zod 3.25.76: fixed only in 4.6.6. Website build only: @nuxt/content (and zod-to-json-schema under it) validates this repository's committed docs content at build time, never request input. The package's runtime resolves zod 4.6.7."
+
+# ws: fixed in 8.23.0, which the repository's own ws (tests) already resolves.
+# The two copies left are pinned by their parents.
+[[IgnoredVulns]]
+id = "GHSA-37g9-w4hg-h9qr"
+effectiveUntil = 2027-01-31T00:00:00Z
+reason = "ws 8.21.0 and 8.21.3. convex pins ws 8.21.0 exactly and loads it only in its CLI (`convex run --watch`, the network test), as a client of our own deployment. engine.io-client (socket.io-client under @nuxt/content) allows ~8.21.0, but runs only in Nuxt Content's preview mode in the browser, where its `browser` map swaps in the native WebSocket and ws is never loaded."
+
+# osv.dev's copies of these advisories lost the upper bound of an unfixed older
+# range, so they read as every version from that line on. GitHub's own records
+# (and Dependabot) have the ranges right, and the lockfile resolves the fix.
+[[IgnoredVulns]]
+id = "GHSA-vjh5-4x84-xrqp"
+effectiveUntil = 2027-01-31T00:00:00Z
+reason = "nuxt and @nuxt/nitro-server 4.7.0: fixed in 4.6.2. osv.dev's record lost the `< 4.0.0` bound of the unfixed Nuxt 3 range."
+
+[[IgnoredVulns]]
+id = "GHSA-96x6-fvhx-49hg"
+effectiveUntil = 2027-01-31T00:00:00Z
+reason = "nuxt 4.7.0: fixed in 4.6.4. Same osv.dev record fault as GHSA-vjh5-4x84-xrqp."
+
+[[IgnoredVulns]]
+id = "GHSA-f3x9-2chm-73c8"
+effectiveUntil = 2027-01-31T00:00:00Z
+reason = "nuxt and @nuxt/nitro-server 4.7.0: fixed in 4.6.4. Same osv.dev record fault as GHSA-vjh5-4x84-xrqp."
+
+[[IgnoredVulns]]
+id = "GHSA-hf59-9xwc-2g4p"
+effectiveUntil = 2027-01-31T00:00:00Z
+reason = "nuxt and @nuxt/nitro-server 4.7.0: fixed in 4.6.4. Same osv.dev record fault as GHSA-vjh5-4x84-xrqp."
+
+[[IgnoredVulns]]
+id = "GHSA-mp7h-j8pr-w35w"
+effectiveUntil = 2027-01-31T00:00:00Z
+reason = "vue-i18n 11.4.26: fixed in 11.4.14. osv.dev's record has no upper bound on the unfixed 7.x-8.x range."
+
+# node-tar 7.5.22: every advisory below except GHSA-ph3c-p786-j4rp is fixed only
+# in tar 8, a major that @mapbox/node-pre-gyp's ^7.4.0 does not allow. tar
+# arrives through @vercel/nft, Nitro's build-time file tracer, which loads
+# node-pre-gyp only to evaluate `find()` calls. Only node-pre-gyp's install and
+# package commands load tar, and nothing here runs them, so no archive is ever
+# extracted. tar 7.5.24 fixes GHSA-ph3c-p786-j4rp but keeps the rest, so moving
+# to it would fail dependency review without making anything safer. Listed by
+# ID, so a new tar advisory still fails the job.
+[[IgnoredVulns]]
+id = "GHSA-25mm-r35j-6hgm"
+effectiveUntil = 2027-01-31T00:00:00Z
+reason = "node-tar 7.5.22, fixed only in tar 8. See the comment above the tar entries."
+
+[[IgnoredVulns]]
+id = "GHSA-343g-5v7x-x325"
+effectiveUntil = 2027-01-31T00:00:00Z
+reason = "node-tar 7.5.22, fixed only in tar 8. See the comment above the tar entries."
+
+[[IgnoredVulns]]
+id = "GHSA-3wwj-8j6r-q339"
+effectiveUntil = 2027-01-31T00:00:00Z
+reason = "node-tar 7.5.22, fixed only in tar 8. See the comment above the tar entries."
+
+[[IgnoredVulns]]
+id = "GHSA-4pf9-5fpx-xmr6"
+effectiveUntil = 2027-01-31T00:00:00Z
+reason = "node-tar 7.5.22, fixed only in tar 8. See the comment above the tar entries."
+
+[[IgnoredVulns]]
+id = "GHSA-5qxq-cgm8-6j7r"
+effectiveUntil = 2027-01-31T00:00:00Z
+reason = "node-tar 7.5.22, fixed only in tar 8. See the comment above the tar entries."
+
+[[IgnoredVulns]]
+id = "GHSA-6wwr-g865-f46r"
+effectiveUntil = 2027-01-31T00:00:00Z
+reason = "node-tar 7.5.22, fixed only in tar 8. See the comment above the tar entries."
+
+[[IgnoredVulns]]
+id = "GHSA-72fp-85cc-g945"
+effectiveUntil = 2027-01-31T00:00:00Z
+reason = "node-tar 7.5.22, fixed only in tar 8. See the comment above the tar entries."
+
+[[IgnoredVulns]]
+id = "GHSA-7c32-79xj-j3jp"
+effectiveUntil = 2027-01-31T00:00:00Z
+reason = "node-tar 7.5.22, fixed only in tar 8. See the comment above the tar entries."
+
+[[IgnoredVulns]]
+id = "GHSA-9239-v992-p74f"
+effectiveUntil = 2027-01-31T00:00:00Z
+reason = "node-tar 7.5.22, fixed only in tar 8. See the comment above the tar entries."
+
+[[IgnoredVulns]]
+id = "GHSA-98v3-7xjr-fg83"
+effectiveUntil = 2027-01-31T00:00:00Z
+reason = "node-tar 7.5.22, fixed only in tar 8. See the comment above the tar entries."
+
+[[IgnoredVulns]]
+id = "GHSA-9hmx-4f52-v64x"
+effectiveUntil = 2027-01-31T00:00:00Z
+reason = "node-tar 7.5.22, fixed only in tar 8. See the comment above the tar entries."
+
+[[IgnoredVulns]]
+id = "GHSA-ffhw-4r4q-5cwv"
+effectiveUntil = 2027-01-31T00:00:00Z
+reason = "node-tar 7.5.22, fixed only in tar 8. See the comment above the tar entries."
+
+[[IgnoredVulns]]
+id = "GHSA-gvrf-jx37-rjv5"
+effectiveUntil = 2027-01-31T00:00:00Z
+reason = "node-tar 7.5.22, fixed only in tar 8. See the comment above the tar entries."
+
+[[IgnoredVulns]]
+id = "GHSA-hqgx-p3r3-2cfg"
+effectiveUntil = 2027-01-31T00:00:00Z
+reason = "node-tar 7.5.22, fixed only in tar 8. See the comment above the tar entries."
+
+[[IgnoredVulns]]
+id = "GHSA-jmj2-9c5q-vw73"
+effectiveUntil = 2027-01-31T00:00:00Z
+reason = "node-tar 7.5.22, fixed only in tar 8. See the comment above the tar entries."
+
+[[IgnoredVulns]]
+id = "GHSA-mhqm-9wj8-w7r4"
+effectiveUntil = 2027-01-31T00:00:00Z
+reason = "node-tar 7.5.22, fixed only in tar 8. See the comment above the tar entries."
+
+[[IgnoredVulns]]
+id = "GHSA-mpg7-vg3p-wc3m"
+effectiveUntil = 2027-01-31T00:00:00Z
+reason = "node-tar 7.5.22, fixed only in tar 8. See the comment above the tar entries."
+
+[[IgnoredVulns]]
+id = "GHSA-p96f-8xj2-g85p"
+effectiveUntil = 2027-01-31T00:00:00Z
+reason = "node-tar 7.5.22, fixed only in tar 8. See the comment above the tar entries."
+
+[[IgnoredVulns]]
+id = "GHSA-ph3c-p786-j4rp"
+effectiveUntil = 2027-01-31T00:00:00Z
+reason = "node-tar 7.5.22, fixed in 7.5.24, which keeps the other tar advisories. See the comment above the tar entries."
+
+[[IgnoredVulns]]
+id = "GHSA-qv2w-fc3h-pm27"
+effectiveUntil = 2027-01-31T00:00:00Z
+reason = "node-tar 7.5.22, fixed only in tar 8. See the comment above the tar entries."
+
+[[IgnoredVulns]]
+id = "GHSA-rgjp-p5j7-w36x"
+effectiveUntil = 2027-01-31T00:00:00Z
+reason = "node-tar 7.5.22, fixed only in tar 8. See the comment above the tar entries."
+
+[[IgnoredVulns]]
+id = "GHSA-wpwg-r92p-fjjh"
+effectiveUntil = 2027-01-31T00:00:00Z
+reason = "node-tar 7.5.22, fixed only in tar 8. See the comment above the tar entries."
+
+[[IgnoredVulns]]
+id = "GHSA-xm6h-2993-3ch9"
+effectiveUntil = 2027-01-31T00:00:00Z
+reason = "node-tar 7.5.22, fixed only in tar 8. See the comment above the tar entries."

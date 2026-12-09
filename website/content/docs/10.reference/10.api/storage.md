@@ -14,101 +14,87 @@ navigation:
 
 ### FileOwner
 
-Defined in: [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts)
-
 Who owns a file: the account, and the workspace whose members read it.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="userid"></a> `userId` | `string` | - | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
-| <a id="workspaceid"></a> `workspaceId?` | `string` | The workspace the file belongs to: every member reads it, and it stays when the uploader leaves. Absent for a file of the account's own. | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="userid"></a> `userId` | `string` | - |
+| <a id="workspaceid"></a> `workspaceId?` | `string` | The workspace the file belongs to: every member reads it, and it stays when the uploader leaves. Absent for a file of the account's own. |
 
 ***
 
 ### StoredFile
 
-Defined in: [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts)
-
 What `storage.store` kept.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="storageid"></a> `storageId` | `string` | The file's id, in the `backend` component's storage: store it as `v.string()`. | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
-| <a id="size"></a> `size` | `number` | Its size in bytes, after stripping. | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
-| <a id="contenttype"></a> `contentType` | `string` | The type read from its bytes. | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="storageid"></a> `storageId` | `string` | The file's id, in the `backend` component's storage: store it as `v.string()`. |
+| <a id="size"></a> `size` | `number` | Its size in bytes, after stripping. |
+| <a id="contenttype"></a> `contentType` | `string` | The type read from its bytes. |
 
 ***
 
 ### ResolvedShareLink
 
-Defined in: [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts)
-
 A share link a public page resolved: the row, who shared it, and its preview card's image.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="id"></a> `id` | `string` | The shared row's id. | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
-| <a id="sharedby"></a> `sharedBy` | `string` | The account that turned the link on. | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
-| <a id="ogimageurl"></a> `ogImageUrl` | `string` \| `null` | An expiring URL (seven days) of the `ogImage` file, for the page's `og:image`; `null` without one. | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="id"></a> `id` | `string` | The shared row's id. |
+| <a id="sharedby"></a> `sharedBy` | `string` | The account that turned the link on. |
+| <a id="ogimageurl"></a> `ogImageUrl` | `string` \| `null` | An expiring URL (seven days) of the `ogImage` file, for the page's `og:image`; `null` without one. |
 
 ***
 
 ### ShareLinkState
 
-Defined in: [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts)
-
 A row's share link as its page reads it.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="sharedat"></a> `sharedAt` | `number` | When the link was turned on, epoch ms. | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="sharedat"></a> `sharedAt` | `number` | When the link was turned on, epoch ms. |
 
 ***
 
 ### MintedShareLink
 
-Defined in: [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts)
-
 A link just minted: its token and the URL built from it, shown once.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="token"></a> `token` | `string` | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
-| <a id="url"></a> `url` | `string` | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="token"></a> `token` | `string` |
+| <a id="url"></a> `url` | `string` |
 
 ***
 
 ### StorageApi
 
-Defined in: [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts)
-
 The functions `backend/storage.ts` re-exports.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="generateuploadurl"></a> `generateUploadUrl` | `RegisteredMutation`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<`string`\>\> | A one-time upload URL into the component's storage, for a signed-in account, at the `upload` rate. | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
-| <a id="getfileurl"></a> `getFileUrl` | `RegisteredQuery`\<`"public"`, \{ `storageId`: `Id`\<`"_storage"`\>; \}, `Promise`\<`string` \| `null`\>\> | A file's URL for its owner and the members of its workspace; `null` for anyone else, and while it is checked. Typed with a storage id, as `<StorageImage :get-url>` takes it. | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
-| <a id="getsharelink"></a> `getShareLink` | `RegisteredQuery`\<`"public"`, \{ `table`: `string`; `id`: `string`; \}, `Promise`\<[`ShareLinkState`](#sharelinkstate) \| `null`\>\> | Whether a row has a live share link, and since when; `null` without one, or for a caller who may not share it. | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
-| <a id="enablesharelink"></a> `enableShareLink` | `RegisteredMutation`\<`"public"`, \{ `table`: `string`; `id`: `string`; \}, `Promise`\<[`MintedShareLink`](#mintedsharelink)\>\> | Turn a row's link on, replacing any earlier one: the token and the URL, shown once. | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
-| <a id="revokesharelink"></a> `revokeShareLink` | `RegisteredMutation`\<`"public"`, \{ `table`: `string`; `id`: `string`; \}, `Promise`\<`null`\>\> | Turn a row's link off. | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="generateuploadurl"></a> `generateUploadUrl` | `RegisteredMutation`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<`string`\>\> | A one-time upload URL into the component's storage, for a signed-in account, at the `upload` rate. |
+| <a id="getfileurl"></a> `getFileUrl` | `RegisteredQuery`\<`"public"`, \{ `storageId`: `Id`\<`"_storage"`\>; \}, `Promise`\<`string` \| `null`\>\> | A file's URL for its owner and the members of its workspace; `null` for anyone else, and while it is checked. Typed with a storage id, as `<StorageImage :get-url>` takes it. |
+| <a id="getsharelink"></a> `getShareLink` | `RegisteredQuery`\<`"public"`, \{ `table`: `string`; `id`: `string`; \}, `Promise`\<[`ShareLinkState`](#sharelinkstate) \| `null`\>\> | Whether a row has a live share link, and since when; `null` without one, or for a caller who may not share it. |
+| <a id="enablesharelink"></a> `enableShareLink` | `RegisteredMutation`\<`"public"`, \{ `table`: `string`; `id`: `string`; \}, `Promise`\<[`MintedShareLink`](#mintedsharelink)\>\> | Turn a row's link on, replacing any earlier one: the token and the URL, shown once. |
+| <a id="revokesharelink"></a> `revokeShareLink` | `RegisteredMutation`\<`"public"`, \{ `table`: `string`; `id`: `string`; \}, `Promise`\<`null`\>\> | Turn a row's link off. |
 
 ***
 
 ### StorageReadCtx
-
-Defined in: [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts)
 
 A context that reads: any query, mutation or action.
 
@@ -118,16 +104,14 @@ A context that reads: any query, mutation or action.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="runquery"></a> `runQuery` | \<`Query`\>(`query`, ...`args`) => `Promise`\<`FunctionReturnType`\<`Query`\>\> | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
-| <a id="auth"></a> `auth?` | `Auth` | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="runquery"></a> `runQuery` | \<`Query`\>(`query`, ...`args`) => `Promise`\<`FunctionReturnType`\<`Query`\>\> |
+| <a id="auth"></a> `auth?` | `Auth` |
 
 ***
 
 ### StorageWriteCtx
-
-Defined in: [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts)
 
 A context that writes: a mutation (or an action, which is no transaction).
 
@@ -137,32 +121,28 @@ A context that writes: a mutation (or an action, which is no transaction).
 
 #### Properties
 
-| Property | Type | Inherited from | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="runquery-1"></a> `runQuery` | \<`Query`\>(`query`, ...`args`) => `Promise`\<`FunctionReturnType`\<`Query`\>\> | [`StorageReadCtx`](#storagereadctx).[`runQuery`](#runquery) | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
-| <a id="auth-1"></a> `auth?` | `Auth` | [`StorageReadCtx`](#storagereadctx).[`auth`](#auth) | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
-| <a id="runmutation"></a> `runMutation` | \<`Mutation`\>(`mutation`, ...`args`) => `Promise`\<`FunctionReturnType`\<`Mutation`\>\> | - | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
+| Property | Type | Inherited from |
+| ------ | ------ | ------ |
+| <a id="runquery-1"></a> `runQuery` | \<`Query`\>(`query`, ...`args`) => `Promise`\<`FunctionReturnType`\<`Query`\>\> | [`StorageReadCtx`](#storagereadctx).[`runQuery`](#runquery) |
+| <a id="auth-1"></a> `auth?` | `Auth` | [`StorageReadCtx`](#storagereadctx).[`auth`](#auth) |
+| <a id="runmutation"></a> `runMutation` | \<`Mutation`\>(`mutation`, ...`args`) => `Promise`\<`FunctionReturnType`\<`Mutation`\>\> | - |
 
 ***
 
 ### EnabledShareLink
 
-Defined in: [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts)
-
 What `onEnable` learns about the link it follows.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="url-1"></a> `url` | `string` | The link, as `enableShareLink` returns it to the caller: a bearer secret, opening the row to anyone who holds it. Hand it on (an email to the author, say), never store or log it: the package keeps only its hash, so a copy in a table or a log is what would leak it. | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
-| <a id="rotated"></a> `rotated` | `boolean` | Whether it replaced a live link, which stopped working. | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="url-1"></a> `url` | `string` | The link, as `enableShareLink` returns it to the caller: a bearer secret, opening the row to anyone who holds it. Hand it on (an email to the author, say), never store or log it: the package keeps only its hash, so a copy in a table or a log is what would leak it. |
+| <a id="rotated"></a> `rotated` | `boolean` | Whether it replaced a live link, which stopped working. |
 
 ***
 
 ### ShareableOptions
-
-Defined in: [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts)
 
 How a table's rows are shared, for [Storage.shareable](#shareable).
 
@@ -175,32 +155,28 @@ How a table's rows are shared, for [Storage.shareable](#shareable).
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="path"></a> `path` | `string` | Where the public page lives: a link reads `SITE_URL` + `path` + `/` + the token. | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
-| <a id="canshare"></a> `canShare` | (`ctx`, `row`) => `boolean` \| `Promise`\<`boolean`\> | Whether the signed-in caller may turn the row's link on or rotate it. The same answer lets someone other than the one who shared it see that the link is on, and take it offline. **Guarantee** - Runs: in `enableShareLink`'s and `revokeShareLink`'s mutations and in `getShareLink`'s query, in their transaction, with the signed-in caller as `ctx.user` - Delivery: once per `enableShareLink`; in `revokeShareLink` and `getShareLink` only when the row has a live link and the caller is not the one who shared it. A live `getShareLink` runs it again whenever what it read changes - Order: `enableShareLink` asks it after the caller is checked (signed in, account present, not banned) and the row is found (a missing row fails `invalid_input` first), before the link is written; `revokeShareLink` after the same caller check and the link read; `getShareLink` after the link read, with only the signed-in identity checked - When it throws: `enableShareLink` and `revokeShareLink` fail with its error and change nothing; `getShareLink` reads a throw, a missing row included, as `false` and answers `null` - Idempotency: a check: it may run many times for one row and caller, and writes nothing | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
-| <a id="ogimage"></a> `ogImage?` | (`row`) => `string` \| `null` \| `undefined` | The storage id of the image the preview card shows, or `null` for none. **Guarantee** - Runs: in `resolveShareLink`, inside the query or mutation of yours that calls it, once the token matched a live link and its row was found; never from an action - Delivery: once per resolve; a live query that resolves the link runs it again whenever what it read changes - Order: after the link and its row are read, before the image's expiring URL is signed - When it throws: `resolveShareLink` throws, and with it the function of yours that called it - Idempotency: synchronous and given only the row: it may run many times for one row, and should read nothing else | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
-| <a id="onenable"></a> `onEnable?` | (`ctx`, `row`, `link`) => `void` \| `Promise`\<`void`\> | Runs in `enableShareLink`'s mutation once the link is on, a new one replacing an earlier one included: record an event, tick off a checklist step, stamp the row. A throw rolls the link back with it. `link.url` is the live secret: never store or log it. **Guarantee** - Runs: in `enableShareLink`'s mutation, in its transaction, with the caller who turned the link on as `ctx.user` - Delivery: once per `enableShareLink` that succeeds; each rotation is a call of its own, with `link.rotated` set - Order: after `canShare` agreed and the new link replaced any earlier one, before the mutation returns the link - When it throws: the mutation fails with its error and rolls back with it: no new link, and an earlier one stays live - Idempotency: its writes commit with the link or not at all; a conflict reruns the whole mutation, never this hook alone | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="path"></a> `path` | `string` | Where the public page lives: a link reads `SITE_URL` + `path` + `/` + the token. |
+| <a id="canshare"></a> `canShare` | (`ctx`, `row`) => `boolean` \| `Promise`\<`boolean`\> | Whether the signed-in caller may turn the row's link on or rotate it. The same answer lets someone other than the one who shared it see that the link is on, and take it offline. **Guarantee** - Runs: in `enableShareLink`'s and `revokeShareLink`'s mutations and in `getShareLink`'s query, in their transaction, with the signed-in caller as `ctx.user` - Delivery: once per `enableShareLink`; in `revokeShareLink` and `getShareLink` only when the row has a live link and the caller is not the one who shared it. A live `getShareLink` runs it again whenever what it read changes - Order: `enableShareLink` asks it after the caller is checked (signed in, account present, not banned) and the row is found (a missing row fails `invalid_input` first), before the link is written; `revokeShareLink` after the same caller check and the link read; `getShareLink` after the link read, with only the signed-in identity checked - When it throws: `enableShareLink` and `revokeShareLink` fail with its error and change nothing; `getShareLink` reads a throw, a missing row included, as `false` and answers `null` - Idempotency: a check: it may run many times for one row and caller, and writes nothing |
+| <a id="ogimage"></a> `ogImage?` | (`row`) => `string` \| `null` \| `undefined` | The storage id of the image the preview card shows, or `null` for none. **Guarantee** - Runs: in `resolveShareLink`, inside the query or mutation of yours that calls it, once the token matched a live link and its row was found; never from an action - Delivery: once per resolve; a live query that resolves the link runs it again whenever what it read changes - Order: after the link and its row are read, before the image's expiring URL is signed - When it throws: `resolveShareLink` throws, and with it the function of yours that called it - Idempotency: synchronous and given only the row: it may run many times for one row, and should read nothing else |
+| <a id="onenable"></a> `onEnable?` | (`ctx`, `row`, `link`) => `void` \| `Promise`\<`void`\> | Runs in `enableShareLink`'s mutation once the link is on, a new one replacing an earlier one included: record an event, tick off a checklist step, stamp the row. A throw rolls the link back with it. `link.url` is the live secret: never store or log it. **Guarantee** - Runs: in `enableShareLink`'s mutation, in its transaction, with the caller who turned the link on as `ctx.user` - Delivery: once per `enableShareLink` that succeeds; each rotation is a call of its own, with `link.rotated` set - Order: after `canShare` agreed and the new link replaced any earlier one, before the mutation returns the link - When it throws: the mutation fails with its error and rolls back with it: no new link, and an earlier one stays live - Idempotency: its writes commit with the link or not at all; a conflict reruns the whole mutation, never this hook alone |
 
 ***
 
 ### UploadSafety
 
-Defined in: [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts)
-
 The content check [Storage.acceptUpload](#acceptupload) runs: the app's `ai`, from `setupAi`.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="requiresafe"></a> `requireSafe` | (`ctx`, `input`, `about?`) => `Promise`\<`void`\> | `ai.requireSafe`: refuses an image the moderation policy blocks, `invalid_input` with reason `content_blocked`. | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="requiresafe"></a> `requireSafe` | (`ctx`, `input`, `about?`) => `Promise`\<`void`\> | `ai.requireSafe`: refuses an image the moderation policy blocks, `invalid_input` with reason `content_blocked`. |
 
 ***
 
 ### AcceptUploadOptions
-
-Defined in: [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts)
 
 What [Storage.acceptUpload](#acceptupload) runs around the content check: your check first, your keep last.
 
@@ -212,38 +188,34 @@ What [Storage.acceptUpload](#acceptupload) runs around the content check: your c
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="check"></a> `check?` | () => `boolean` \| `void` \| `Promise`\<`boolean` \| `void` \| `null`\> \| `null` | Your check that the upload may go where it is headed, before the content check reads it: the caller's row, room on it, not a file kept already. A check that refuses here costs no classifier call. Refuse by throwing, or by returning `false`, which refuses the upload as `invalid_input` on `file`; pass by returning nothing, `null` or `true`. A query that returns a row doesn't type as a check, since the row is never read: wrap it, `check: async () => { await ctx.runQuery(…) }`. **Guarantee** - Runs: in the action that calls `acceptUpload`, through the `ctx` your callback closed over (an internal query of yours, a rate limit) - Delivery: once per `acceptUpload`; a person's retry calls `acceptUpload` again, and with it this - Order: first, before the content check and `keep` - When it throws: `acceptUpload` throws its error, and neither the content check nor `keep` runs; an `invalid_input` on `file` or `images`, or a `quota_exceeded`, discards the upload, any other error keeps it for a retry. A check that returns `false` is refused as `invalid_input` on `file`, so the upload is discarded - Idempotency: a check: it may run again for the same upload, so it should write nothing a second run would trip over | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
-| <a id="safety"></a> `safety` | `false` \| [`UploadSafety`](#uploadsafety) | The content check: your `ai` (`setupAi`), whose `requireSafe` reads the upload as an image; a file that is no image is refused `unsupported_type` on `images`, and discarded. `false` keeps the upload with no content check, for files that are no images. | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
-| <a id="about"></a> `about?` | [`ModerationSubject`](/docs/reference/api/ai#moderationsubject) | What the content check records about the upload, for its flag: `{ subject, stage }`, and `userId` or `owner` when it is not the signed-in person's. Default stage `'upload'`. | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
-| <a id="keep"></a> `keep` | () => `Kept` \| `Promise`\<`Kept`\> | Keep the upload: your internal mutation that claims it with `storage.claim` and writes your row, in one transaction. What it returns, `acceptUpload` returns. **Guarantee** - Runs: in the action that calls `acceptUpload`, through the `ctx` your callback closed over (`ctx.runMutation` of your mutation) - Delivery: once per `acceptUpload` whose check and content check passed - Order: last, after `check` and the content check passed - When it throws: `acceptUpload` throws its error; your mutation rolled back, the claim with it, so a refusal of the file (the claim's own `invalid_input` on `file`, the type or the size, or the quota's `quota_exceeded`) discards the upload, and any other error, an `invalid_input` on a field of yours among them, keeps it for a retry - Idempotency: your mutation's transaction: its claim and your row commit together or not at all, and a second keep of a claimed upload is refused `upload_claimed` | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="check"></a> `check?` | () => `boolean` \| `void` \| `Promise`\<`boolean` \| `void` \| `null`\> \| `null` | Your check that the upload may go where it is headed, before the content check reads it: the caller's row, room on it, not a file kept already. A check that refuses here costs no classifier call. Refuse by throwing, or by returning `false`, which refuses the upload as `invalid_input` on `file`; pass by returning nothing, `null` or `true`. A query that returns a row doesn't type as a check, since the row is never read: wrap it, `check: async () => { await ctx.runQuery(…) }`. **Guarantee** - Runs: in the action that calls `acceptUpload`, through the `ctx` your callback closed over (an internal query of yours, a rate limit) - Delivery: once per `acceptUpload`; a person's retry calls `acceptUpload` again, and with it this - Order: first, before the content check and `keep` - When it throws: `acceptUpload` throws its error, and neither the content check nor `keep` runs; an `invalid_input` on `file` or `images`, or a `quota_exceeded`, discards the upload, any other error keeps it for a retry. A check that returns `false` is refused as `invalid_input` on `file`, so the upload is discarded - Idempotency: a check: it may run again for the same upload, so it should write nothing a second run would trip over |
+| <a id="safety"></a> `safety` | `false` \| [`UploadSafety`](#uploadsafety) | The content check: your `ai` (`setupAi`), whose `requireSafe` reads the upload as an image; a file that is no image is refused `unsupported_type` on `images`, and discarded. `false` keeps the upload with no content check, for files that are no images. |
+| <a id="about"></a> `about?` | [`ModerationSubject`](/docs/reference/api/ai#moderationsubject) | What the content check records about the upload, for its flag: `{ subject, stage }`, and `userId` or `owner` when it is not the signed-in person's. Default stage `'upload'`. |
+| <a id="keep"></a> `keep` | () => `Kept` \| `Promise`\<`Kept`\> | Keep the upload: your internal mutation that claims it with `storage.claim` and writes your row, in one transaction. What it returns, `acceptUpload` returns. **Guarantee** - Runs: in the action that calls `acceptUpload`, through the `ctx` your callback closed over (`ctx.runMutation` of your mutation) - Delivery: once per `acceptUpload` whose check and content check passed - Order: last, after `check` and the content check passed - When it throws: `acceptUpload` throws its error; your mutation rolled back, the claim with it, so a refusal of the file (the claim's own `invalid_input` on `file`, the type or the size, or the quota's `quota_exceeded`) discards the upload, and any other error, an `invalid_input` on a field of yours among them, keeps it for a retry - Idempotency: your mutation's transaction: its claim and your row commit together or not at all, and a second keep of a claimed upload is refused `upload_claimed` |
 
 ***
 
 ### SetupStorageOptions
 
-Defined in: [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts)
-
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="maxsize"></a> `maxSize?` | `number` | The largest file kept, in bytes. Default 10 MB. | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
-| <a id="accept"></a> `accept?` | readonly `string`[] | The types kept, as read from the file's first bytes. Default PNG, JPEG and WebP. A wildcard (`image/*`) never admits SVG or HTML: name them to keep them. | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
-| <a id="stripmetadata"></a> `stripMetadata?` | `boolean` | Remove EXIF, XMP and GPS data from JPEG, PNG and WebP images before they are kept. Default `true`. While it is on, a wildcard such as `image/*` does not admit HEIC, HEIF, AVIF or TIFF, whose metadata can't be stripped, and naming one of them throws. | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
-| <a id="quota"></a> `quota?` | \{ `files?`: [`StorageQuota`](#storagequota); `bytes?`: [`StorageQuota`](#storagequota); \} | How many files and how many bytes the billing entity (else the workspace, else the account) may keep. | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
-| `quota.files?` | [`StorageQuota`](#storagequota) | - | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
-| `quota.bytes?` | [`StorageQuota`](#storagequota) | - | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
-| <a id="billing"></a> `billing?` | `Pick`\<[`Billing`](/docs/reference/api/billing#billing), `"requireEntity"` \| `"getQuota"` \| `"plansAllowing"`\> | The app's billing, which a quota key needs. | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
-| <a id="ratelimiter"></a> `rateLimiter?` | \{ `limit`: (`ctx`, `name`, `options`) => `Promise`\<\{ `ok`: `boolean`; `retryAfter?`: `number`; \}\>; \} | The app's rate limiter, whose `upload` limit bounds upload URLs. Default: the package's own, on `components.rateLimiter`. | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
-| `rateLimiter.limit` | (`ctx`, `name`, `options`) => `Promise`\<\{ `ok`: `boolean`; `retryAfter?`: `number`; \}\> | - | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="maxsize"></a> `maxSize?` | `number` | The largest file kept, in bytes. Default 10 MB. |
+| <a id="accept"></a> `accept?` | readonly `string`[] | The types kept, as read from the file's first bytes. Default PNG, JPEG and WebP. A wildcard (`image/*`) never admits SVG or HTML: name them to keep them. |
+| <a id="stripmetadata"></a> `stripMetadata?` | `boolean` | Remove EXIF, XMP and GPS data from JPEG, PNG and WebP images before they are kept. Default `true`. While it is on, a wildcard such as `image/*` does not admit HEIC, HEIF, AVIF or TIFF, whose metadata can't be stripped, and naming one of them throws. |
+| <a id="quota"></a> `quota?` | \{ `files?`: [`StorageQuota`](#storagequota); `bytes?`: [`StorageQuota`](#storagequota); \} | How many files and how many bytes the billing entity (else the workspace, else the account) may keep. |
+| `quota.files?` | [`StorageQuota`](#storagequota) | - |
+| `quota.bytes?` | [`StorageQuota`](#storagequota) | - |
+| <a id="billing"></a> `billing?` | `Pick`\<[`Billing`](/docs/reference/api/billing#billing), `"requireEntity"` \| `"getQuota"` \| `"plansAllowing"`\> | The app's billing, which a quota key needs. |
+| <a id="ratelimiter"></a> `rateLimiter?` | \{ `limit`: (`ctx`, `name`, `options`) => `Promise`\<\{ `ok`: `boolean`; `retryAfter?`: `number`; \}\>; \} | The app's rate limiter, whose `upload` limit bounds upload URLs. Default: the package's own, on `components.rateLimiter`. |
+| `rateLimiter.limit` | (`ctx`, `name`, `options`) => `Promise`\<\{ `ok`: `boolean`; `retryAfter?`: `number`; \}\> | - |
 
 ***
 
 ### Storage
-
-Defined in: [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts)
 
 The app's storage, from [setupStorage](#setupstorage).
 
@@ -255,36 +227,34 @@ The app's storage, from [setupStorage](#setupstorage).
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="store"></a> `store` | (`ctx`, `bytes`, `owner`) => `Promise`\<[`StoredFile`](#storedfile)\> | Check bytes a person uploaded, strip an image's metadata, and keep them with their owner record, in your mutation's transaction: a refusal stores nothing. Throws `invalid_input` on `file` (too large, a type `accept` does not list) and `quota_exceeded`. | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
-| <a id="claim"></a> `claim` | (`ctx`, `storageId`, `owner`) => `Promise`\<\{ `size`: `number`; \}\> | Record an upload sent to an upload URL as the owner's: its stored size and the quotas now (`invalid_input` on `file`, `quota_exceeded`), the type check and the stripping next, in the background. `getFileUrl` reads `null` until they ran; a file of a type you do not accept is deleted then. | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
-| <a id="release"></a> `release` | (`ctx`, `storageId`) => `Promise`\<`void`\> | Delete a file with its owner record and give its bytes back to the quota. `null`, `undefined` or an unknown id does nothing. It checks no owner: pass an id read from your own row. | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
-| <a id="discard"></a> `discard` | (`ctx`, `storageId`) => `Promise`\<`boolean`\> | Delete an upload at once while nobody claimed it: one a person sent to an upload URL and then dropped, or one your check refused before the claim. Never a kept file, anyone's: a claimed or stored id is left as it is, and so is an id with no file. Call it from a mutation or an action, as often as you like: it answers whether bytes went, `false` the second time. Unclaimed uploads are swept after a day anyway; this frees them now. | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
-| <a id="bytes"></a> `bytes` | (`ctx`, `storageId`) => `Promise`\<`Uint8Array`\<`ArrayBufferLike`\> \| `null`\> | A file's bytes in an action of yours, an upload not yet claimed included: what a check reads before the upload is kept (`ai.requireSafe` reads them so). `null` for an id no file has. It checks no owner: read only what your code decided the caller may send. | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
-| <a id="acceptupload"></a> `acceptUpload` | \<`Kept`\>(`ctx`, `storageId`, `options`) => `Promise`\<`Kept`\> | Accept an upload sent to an upload URL, in an action of yours: your `check`, then the content check (`safety`, your `ai`), then your `keep`, the mutation that claims it. A refusal of the upload itself (`invalid_input` on `file` or `images`, the classifier's `content_blocked` among them, or `quota_exceeded`) discards it at once and throws, though a file kept already stays as it is; any other failure (a provider down, another workspace's row, a caption `keep` refused) keeps it, so the same id can be sent again. Returns what `keep` returned. **Example** `[backend/strips.ts] export const attachPhoto = workspace.action({ args: { id: v.id('strips'), photoId: v.string() }, handler: (ctx, { id, photoId }) => storage.acceptUpload(ctx, photoId, { check: () => ctx.runQuery(internal.strips.checkPhoto, { id, photoId, workspaceId: ctx.workspace.id }), safety: ai, about: { subject: id }, keep: () => ctx.runMutation(internal.strips.keepPhoto, { id, photoId, userId: ctx.user.id, workspaceId: ctx.workspace.id }), }), })` | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
-| <a id="fileurl"></a> `fileUrl` | (`ctx`, `storageId`) => `Promise`\<`string` \| `null`\> | A file's URL once your query decided who may see it; `null` for a file that is gone or still checked. | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
-| <a id="signedurl"></a> `signedUrl` | (`ctx`, `storageId`, `options?`) => `Promise`\<`string` \| `null`\> | An expiring URL on the deployment's routes: `ttl` ms, an hour by default, seven days at most; `null` for a file that is gone or still checked. Under a day, a live query that signs one runs again every half hour, so its page holds fresh URLs (with a `ttl` of an hour or more, never an expired one), and the URL changes only once a step of half its `ttl`: it works for `ttl` at least and half as long again at most, and a run in between answers the same URL, so the browser's cache holds. | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
-| <a id="expire"></a> `expire` | (`ctx`, `storageId`, `at`) => `Promise`\<`boolean`\> | When a file goes: past `at` (epoch ms, or a `Date`), the component's maintenance deletes it within the hour, with its record, and gives its bytes back to the quota; `null` keeps it again. A time already past (the epoch included) is due at the next run. Returns whether the id names a kept file. It checks no owner: pass an id read from your own row. | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
-| <a id="shareable"></a> `shareable` | \<`T`\>(`table`, `options`) => `void` | Mark a table's rows shareable by link: where the public page lives, who may share a row, and its preview card's image. | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
-| <a id="resolvesharelink"></a> `resolveShareLink` | (`ctx`, `table`, `token`) => `Promise`\<[`ResolvedShareLink`](#resolvedsharelink) \| `null`\> | The row a token opens in a table, who shared it, and its preview card's URL; `null` for an unknown, rotated or revoked token. | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
-| <a id="revokesharelink-1"></a> `revokeShareLink` | (`ctx`, `table`, `id`) => `Promise`\<`void`\> | Turn a row's link off, in the mutation that deletes the row. | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
-| <a id="api"></a> `api` | [`StorageApi`](#storageapi) | The public functions `backend/storage.ts` re-exports. | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="store"></a> `store` | (`ctx`, `bytes`, `owner`) => `Promise`\<[`StoredFile`](#storedfile)\> | Check bytes a person uploaded, strip an image's metadata, and keep them with their owner record, in your mutation's transaction: a refusal stores nothing. Throws `invalid_input` on `file` (too large, a type `accept` does not list) and `quota_exceeded`. |
+| <a id="claim"></a> `claim` | (`ctx`, `storageId`, `owner`) => `Promise`\<\{ `size`: `number`; \}\> | Record an upload sent to an upload URL as the owner's: its stored size and the quotas now (`invalid_input` on `file`, `quota_exceeded`), the type check and the stripping next, in the background. `getFileUrl` reads `null` until they ran; a file of a type you do not accept is deleted then. |
+| <a id="release"></a> `release` | (`ctx`, `storageId`) => `Promise`\<`void`\> | Delete a file with its owner record and give its bytes back to the quota. `null`, `undefined` or an unknown id does nothing. It checks no owner: pass an id read from your own row. |
+| <a id="discard"></a> `discard` | (`ctx`, `storageId`) => `Promise`\<`boolean`\> | Delete an upload at once while nobody claimed it: one a person sent to an upload URL and then dropped, or one your check refused before the claim. Never a kept file, anyone's: a claimed or stored id is left as it is, and so is an id with no file. Call it from a mutation or an action, as often as you like: it answers whether bytes went, `false` the second time. Unclaimed uploads are swept after a day anyway; this frees them now. |
+| <a id="bytes"></a> `bytes` | (`ctx`, `storageId`) => `Promise`\<`Uint8Array`\<`ArrayBufferLike`\> \| `null`\> | A file's bytes in an action of yours, an upload not yet claimed included: what a check reads before the upload is kept (`ai.requireSafe` reads them so). `null` for an id no file has. It checks no owner: read only what your code decided the caller may send. |
+| <a id="acceptupload"></a> `acceptUpload` | \<`Kept`\>(`ctx`, `storageId`, `options`) => `Promise`\<`Kept`\> | Accept an upload sent to an upload URL, in an action of yours: your `check`, then the content check (`safety`, your `ai`), then your `keep`, the mutation that claims it. A refusal of the upload itself (`invalid_input` on `file` or `images`, the classifier's `content_blocked` among them, or `quota_exceeded`) discards it at once and throws, though a file kept already stays as it is; any other failure (a provider down, another workspace's row, a caption `keep` refused) keeps it, so the same id can be sent again. Returns what `keep` returned. **Example** `[backend/strips.ts] export const attachPhoto = workspace.action({ args: { id: v.id('strips'), photoId: v.string() }, handler: (ctx, { id, photoId }) => storage.acceptUpload(ctx, photoId, { check: () => ctx.runQuery(internal.strips.checkPhoto, { id, photoId, workspaceId: ctx.workspace.id }), safety: ai, about: { subject: id }, keep: () => ctx.runMutation(internal.strips.keepPhoto, { id, photoId, userId: ctx.user.id, workspaceId: ctx.workspace.id }), }), })` |
+| <a id="fileurl"></a> `fileUrl` | (`ctx`, `storageId`) => `Promise`\<`string` \| `null`\> | A file's URL once your query decided who may see it; `null` for a file that is gone or still checked. |
+| <a id="signedurl"></a> `signedUrl` | (`ctx`, `storageId`, `options?`) => `Promise`\<`string` \| `null`\> | An expiring URL on the deployment's routes: `ttl` ms, an hour by default, seven days at most; `null` for a file that is gone or still checked. Under a day, a live query that signs one runs again every half hour, so its page holds fresh URLs (with a `ttl` of an hour or more, never an expired one), and the URL changes only once a step of half its `ttl`: it works for `ttl` at least and half as long again at most, and a run in between answers the same URL, so the browser's cache holds. |
+| <a id="expire"></a> `expire` | (`ctx`, `storageId`, `at`) => `Promise`\<`boolean`\> | When a file goes: past `at` (epoch ms, or a `Date`), the component's maintenance deletes it within the hour, with its record, and gives its bytes back to the quota; `null` keeps it again. A time already past (the epoch included) is due at the next run. Returns whether the id names a kept file. It checks no owner: pass an id read from your own row. |
+| <a id="shareable"></a> `shareable` | \<`T`\>(`table`, `options`) => `void` | Mark a table's rows shareable by link: where the public page lives, who may share a row, and its preview card's image. |
+| <a id="resolvesharelink"></a> `resolveShareLink` | (`ctx`, `table`, `token`) => `Promise`\<[`ResolvedShareLink`](#resolvedsharelink) \| `null`\> | The row a token opens in a table, who shared it, and its preview card's URL; `null` for an unknown, rotated or revoked token. |
+| <a id="revokesharelink-1"></a> `revokeShareLink` | (`ctx`, `table`, `id`) => `Promise`\<`void`\> | Turn a row's link off, in the mutation that deletes the row. |
+| <a id="api"></a> `api` | [`StorageApi`](#storageapi) | The public functions `backend/storage.ts` re-exports. |
 
 ***
 
 ### StorageComponents
 
-Defined in: [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts)
-
 The `backend` component as storage reads it, and the rate limiter it limits upload URLs with.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="backend"></a> `backend` | `unknown` | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
-| <a id="ratelimiter-1"></a> `rateLimiter?` | `unknown` | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="backend"></a> `backend` | `unknown` |
+| <a id="ratelimiter-1"></a> `rateLimiter?` | `unknown` |
 
 ## Type Aliases
 
@@ -298,8 +268,6 @@ type ShareCtx<DM> = (GenericQueryCtx<DM> | GenericMutationCtx<DM>) & {
 };
 ```
 
-Defined in: [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts)
-
 The context `canShare` receives: the mutation's or the query's own, and the signed-in caller.
 
 #### Type Parameters
@@ -310,10 +278,10 @@ The context `canShare` receives: the mutation's or the query's own, and the sign
 
 #### Type Declaration
 
-| Name | Type | Defined in |
-| ------ | ------ | ------ |
-| `user` | \{ `id`: `string`; \} | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
-| `user.id` | `string` | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
+| Name | Type |
+| ------ | ------ |
+| `user` | \{ `id`: `string`; \} |
+| `user.id` | `string` |
 
 ***
 
@@ -327,8 +295,6 @@ type ShareMutationCtx<DM> = GenericMutationCtx<DM> & {
 };
 ```
 
-Defined in: [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts)
-
 The context `onEnable` receives: `enableShareLink`'s mutation, and the signed-in caller who turned the link on.
 
 #### Type Parameters
@@ -339,10 +305,10 @@ The context `onEnable` receives: `enableShareLink`'s mutation, and the signed-in
 
 #### Type Declaration
 
-| Name | Type | Defined in |
-| ------ | ------ | ------ |
-| `user` | \{ `id`: `string`; \} | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
-| `user.id` | `string` | [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts) |
+| Name | Type |
+| ------ | ------ |
+| `user` | \{ `id`: `string`; \} |
+| `user.id` | `string` |
 
 ***
 
@@ -351,8 +317,6 @@ The context `onEnable` receives: `enableShareLink`'s mutation, and the signed-in
 ```ts
 type StorageQuota = number | string;
 ```
-
-Defined in: [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts)
 
 A quota: a number, or a quota key of the billing catalog.
 
@@ -364,8 +328,6 @@ A quota: a number, or a quota key of the billing catalog.
 const DEFAULT_MAX_FILE_SIZE: number;
 ```
 
-Defined in: [src/convex/files.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/files.ts)
-
 The largest file `setupStorage` keeps by default: 10 MB.
 
 ***
@@ -375,8 +337,6 @@ The largest file `setupStorage` keeps by default: 10 MB.
 ```ts
 const DEFAULT_ACCEPTED_TYPES: readonly ["image/png", "image/jpeg", "image/webp"];
 ```
-
-Defined in: [src/convex/files.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/files.ts)
 
 The types `setupStorage` keeps by default: raster images whose metadata it strips.
 
@@ -388,8 +348,6 @@ The types `setupStorage` keeps by default: raster images whose metadata it strip
 const SIGNED_URL_TTL_MS: number;
 ```
 
-Defined in: [src/convex/files.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/files.ts)
-
 How long a signed URL works by default: an hour.
 
 ***
@@ -400,8 +358,6 @@ How long a signed URL works by default: an hour.
 const SIGNED_URL_TTL_MAX_MS: number;
 ```
 
-Defined in: [src/convex/files.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/files.ts)
-
 The longest a signed URL works: seven days.
 
 ## Functions
@@ -411,8 +367,6 @@ The longest a signed URL works: seven days.
 ```ts
 function sniffContentType(input): string | null;
 ```
-
-Defined in: [src/convex/files.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/files.ts)
 
 The type a file is, read from its signature (its first bytes), or `null`
 for one the package does not recognise. Never the name, never the type the
@@ -435,8 +389,6 @@ browser declared: Convex stores that one as sent.
 ```ts
 function stripImageMetadata(input, type): Uint8Array;
 ```
-
-Defined in: [src/convex/files.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/files.ts)
 
 An image's bytes without its EXIF, XMP, IPTC and GPS data, its container
 rewritten and its pixels untouched, so quality is unchanged: JPEG, PNG and
@@ -462,8 +414,6 @@ container is broken, which a check reads as a type it does not accept.
 ```ts
 function setupStorage<DM>(components, options?): Storage<DM>;
 ```
-
-Defined in: [src/convex/integrations/storage.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/storage.ts)
 
 Checked uploads, expiring private URLs and share links on Convex file
 storage, kept in the `backend` component's storage beside one owner

@@ -14,72 +14,64 @@ navigation:
 
 ### UsePasskeysOptions
 
-Defined in: [src/runtime/vue/composables/use-passkeys.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-passkeys.ts)
-
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="immediate"></a> `immediate?` | `boolean` | Load the passkey list on mount. Default `true`. | [src/runtime/vue/composables/use-passkeys.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-passkeys.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="immediate"></a> `immediate?` | `boolean` | Load the passkey list on mount. Default `true`. |
 
 ***
 
 ### UsePasskeysReturn
 
-Defined in: [src/runtime/vue/composables/use-passkeys.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-passkeys.ts)
-
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="passkeys"></a> `passkeys` | `ComputedRef`\<[`Passkey`](#passkey)[] \| `undefined`\> | The user's passkeys — `undefined` until the first (client-only) load lands, and after a failed one. | [src/runtime/vue/composables/use-passkeys.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-passkeys.ts) |
-| <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` while the list loads. | [src/runtime/vue/composables/use-passkeys.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-passkeys.ts) |
-| <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while `add`, `rename` or `remove` runs. | [src/runtime/vue/composables/use-passkeys.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-passkeys.ts) |
-| <a id="error"></a> `error` | `ComputedRef`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last action failed, else why the list could not be loaded, else `null`. An action clears its own failure when the next one starts, and signing out clears it. | [src/runtime/vue/composables/use-passkeys.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-passkeys.ts) |
-| <a id="refresh"></a> `refresh` | () => `Promise`\<`void`\> | Reload the list. A load never rejects: a failed one shows in `error`. | [src/runtime/vue/composables/use-passkeys.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-passkeys.ts) |
-| <a id="add"></a> `add` | (`options?`) => `Promise`\<[`Passkey`](#passkey)\> | Save a passkey on this device, then reload. Resolves with the passkey; rejects on failure, a cancelled prompt included. | [src/runtime/vue/composables/use-passkeys.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-passkeys.ts) |
-| <a id="rename"></a> `rename` | (`id`, `name`) => `Promise`\<`void`\> | Rename a passkey, then reload. Rejects on failure. | [src/runtime/vue/composables/use-passkeys.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-passkeys.ts) |
-| <a id="remove"></a> `remove` | (`id`) => `Promise`\<`void`\> | Remove a passkey, then reload. Rejects on failure; the last passkey of a passkey-only account is refused (`invalid_input` on `passkeys`). | [src/runtime/vue/composables/use-passkeys.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-passkeys.ts) |
-| <a id="capabilities"></a> `capabilities` | `ComputedRef`\<[`PasskeyCapabilities`](#passkeycapabilities) \| `null`\> | What the browser's `getClientCapabilities()` reported (`conditionalGet`, `hybridTransport`, `passkeyPlatformAuthenticator`, …), or `null` before it answers, on the server, and in a browser without it. | [src/runtime/vue/composables/use-passkeys.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-passkeys.ts) |
-| <a id="passkeyonly"></a> `passkeyOnly` | `ComputedRef`\<`boolean`\> | `true` while the account refuses sign-in codes and signs in with passkeys only. | [src/runtime/vue/composables/use-passkeys.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-passkeys.ts) |
-| <a id="setpasskeyonly"></a> `setPasskeyOnly` | (`on`) => `Promise`\<\{ `recoveryCode`: `string` \| `null`; \}\> | Turn sign-in codes off for the account (`true`) or on again (`false`). Takes a recent sign-in and refuses an administrator's visit. Turning it on needs a passkey and resolves with `{ recoveryCode }`, shown once; turning it on again issues a new code, and the old one stops working. Turning it off resolves with `{ recoveryCode: null }`. Rejects on failure. | [src/runtime/vue/composables/use-passkeys.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-passkeys.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="passkeys"></a> `passkeys` | `ComputedRef`\<[`Passkey`](#passkey)[] \| `undefined`\> | The user's passkeys — `undefined` until the first (client-only) load lands, and after a failed one. |
+| <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` while the list loads. |
+| <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while `add`, `rename` or `remove` runs. |
+| <a id="error"></a> `error` | `ComputedRef`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last action failed, else why the list could not be loaded, else `null`. An action clears its own failure when the next one starts, and signing out clears it. |
+| <a id="refresh"></a> `refresh` | () => `Promise`\<`void`\> | Reload the list. A load never rejects: a failed one shows in `error`. |
+| <a id="add"></a> `add` | (`options?`) => `Promise`\<[`Passkey`](#passkey)\> | Save a passkey on this device, then reload. Resolves with the passkey; rejects on failure, a cancelled prompt included. |
+| <a id="rename"></a> `rename` | (`id`, `name`) => `Promise`\<`void`\> | Rename a passkey, then reload. Rejects on failure. |
+| <a id="remove"></a> `remove` | (`id`) => `Promise`\<`void`\> | Remove a passkey, then reload. Rejects on failure; the last passkey of a passkey-only account is refused (`invalid_input` on `passkeys`). |
+| <a id="capabilities"></a> `capabilities` | `ComputedRef`\<[`PasskeyCapabilities`](#passkeycapabilities) \| `null`\> | What the browser's `getClientCapabilities()` reported (`conditionalGet`, `hybridTransport`, `passkeyPlatformAuthenticator`, …), or `null` before it answers, on the server, and in a browser without it. |
+| <a id="passkeyonly"></a> `passkeyOnly` | `ComputedRef`\<`boolean`\> | `true` while the account refuses sign-in codes and signs in with passkeys only. |
+| <a id="setpasskeyonly"></a> `setPasskeyOnly` | (`on`) => `Promise`\<\{ `recoveryCode`: `string` \| `null`; \}\> | Turn sign-in codes off for the account (`true`) or on again (`false`). Takes a recent sign-in and refuses an administrator's visit. Turning it on needs a passkey and resolves with `{ recoveryCode }`, shown once; turning it on again issues a new code, and the old one stops working. Turning it off resolves with `{ recoveryCode: null }`. Rejects on failure. |
 
 ***
 
 ### Passkey
 
-Defined in: [src/runtime/vue/utils/auth-session.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/utils/auth-session.ts)
-
 A registered passkey, as `registerPasskey` and `usePasskeys` hand it back (loose — the full shape is Better Auth's).
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="id"></a> `id` | `string` | - | [src/runtime/vue/utils/auth-session.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/utils/auth-session.ts) |
-| <a id="credentialid"></a> `credentialID?` | `string` | The WebAuthn credential id, base64url: what the browser knows the passkey by. | [src/runtime/vue/utils/auth-session.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/utils/auth-session.ts) |
-| <a id="name"></a> `name?` | `string` \| `null` | - | [src/runtime/vue/utils/auth-session.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/utils/auth-session.ts) |
-| <a id="devicetype"></a> `deviceType?` | `string` | - | [src/runtime/vue/utils/auth-session.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/utils/auth-session.ts) |
-| <a id="backedup"></a> `backedUp?` | `boolean` | - | [src/runtime/vue/utils/auth-session.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/utils/auth-session.ts) |
-| <a id="createdat"></a> `createdAt` | `string` \| `Date` | - | [src/runtime/vue/utils/auth-session.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/utils/auth-session.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="id"></a> `id` | `string` | - |
+| <a id="credentialid"></a> `credentialID?` | `string` | The WebAuthn credential id, base64url: what the browser knows the passkey by. |
+| <a id="name"></a> `name?` | `string` \| `null` | - |
+| <a id="devicetype"></a> `deviceType?` | `string` | - |
+| <a id="backedup"></a> `backedUp?` | `boolean` | - |
+| <a id="createdat"></a> `createdAt` | `string` \| `Date` | - |
 
 ***
 
 ### RegisterPasskeyOptions
 
-Defined in: [src/runtime/vue/utils/auth-session.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/utils/auth-session.ts)
-
 How `registerPasskey` saves a passkey: Better Auth's own `addPasskey` options.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="name-1"></a> `name?` | `string` | The name the passkey is listed under. | [src/runtime/vue/utils/auth-session.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/utils/auth-session.ts) |
-| <a id="authenticatorattachment"></a> `authenticatorAttachment?` | `"platform"` \| `"cross-platform"` | Where the passkey may live: this device (`platform`), a security key (`cross-platform`), or either (left out). | [src/runtime/vue/utils/auth-session.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/utils/auth-session.ts) |
-| <a id="useautoregister"></a> `useAutoRegister?` | `boolean` | Try to save one silently, with the password manager the person just signed in with. | [src/runtime/vue/utils/auth-session.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/utils/auth-session.ts) |
-| <a id="extensions"></a> `extensions?` | `AuthenticationExtensionsClientInputs` | WebAuthn extensions for the ceremony. | [src/runtime/vue/utils/auth-session.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/utils/auth-session.ts) |
-| <a id="context"></a> `context?` | `string` \| `null` | Context for a passkey-first registration flow. | [src/runtime/vue/utils/auth-session.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/utils/auth-session.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="name-1"></a> `name?` | `string` | The name the passkey is listed under. |
+| <a id="authenticatorattachment"></a> `authenticatorAttachment?` | `"platform"` \| `"cross-platform"` | Where the passkey may live: this device (`platform`), a security key (`cross-platform`), or either (left out). |
+| <a id="useautoregister"></a> `useAutoRegister?` | `boolean` | Try to save one silently, with the password manager the person just signed in with. |
+| <a id="extensions"></a> `extensions?` | `AuthenticationExtensionsClientInputs` | WebAuthn extensions for the ceremony. |
+| <a id="context"></a> `context?` | `string` \| `null` | Context for a passkey-first registration flow. |
 
 ## Type Aliases
 
@@ -88,8 +80,6 @@ How `registerPasskey` saves a passkey: Better Auth's own `addPasskey` options.
 ```ts
 type PasskeyCapabilities = Record<string, boolean>;
 ```
-
-Defined in: [src/runtime/vue/utils/passkey-signals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/utils/passkey-signals.ts)
 
 What `PublicKeyCredential.getClientCapabilities()` reports, by the browser's own keys.
 
@@ -100,8 +90,6 @@ What `PublicKeyCredential.getClientCapabilities()` reports, by the browser's own
 ```ts
 function usePasskeys(options?): UsePasskeysReturn;
 ```
-
-Defined in: [src/runtime/vue/composables/use-passkeys.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-passkeys.ts)
 
 Passkey management over the auth client — list, register, rename, remove.
 Loading the list is a read: it never rejects, and a failed load shows in

@@ -14,8 +14,6 @@ navigation:
 
 ### CancelFlowState
 
-Defined in: [src/convex/integrations/billing/types/lifecycle.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/lifecycle.ts)
-
 What `getCancelFlow` reads before the cancel flow asks its question: the
 reasons whose save offer could stand for the subscription now, and
 `offers`, whether any could. None inside the withdrawal period, on a
@@ -25,33 +23,29 @@ none configured: "Continue" would then cancel at once, so the flow says
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="offers"></a> `offers` | `boolean` | [src/convex/integrations/billing/types/lifecycle.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/lifecycle.ts) |
-| <a id="reasons"></a> `reasons` | [`CancellationReason`](/docs/reference/api/billing#cancellationreason)[] | [src/convex/integrations/billing/types/lifecycle.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/lifecycle.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="offers"></a> `offers` | `boolean` |
+| <a id="reasons"></a> `reasons` | [`CancellationReason`](/docs/reference/api/billing#cancellationreason)[] |
 
 ***
 
 ### WithdrawalPeriod
 
-Defined in: [src/convex/integrations/billing/types/lifecycle.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/lifecycle.ts)
-
 A purchase and its withdrawal period, as `getWithdrawal` reads it: what `<WithdrawalButton>` shows until `endsAt`.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="subscriptionid"></a> `subscriptionId` | `string` | - | [src/convex/integrations/billing/types/lifecycle.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/lifecycle.ts) |
-| <a id="plan"></a> `plan` | `string` \| `null` | The plan's catalog key, `null` for a product the catalog does not name. | [src/convex/integrations/billing/types/lifecycle.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/lifecycle.ts) |
-| <a id="startedat"></a> `startedAt` | `number` | When the plan was bought, epoch ms: its checkout's confirmed renewal consent, else the subscription's start. | [src/convex/integrations/billing/types/lifecycle.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/lifecycle.ts) |
-| <a id="endsat"></a> `endsAt` | `number` | When the withdrawal period ends, epoch ms: 14 days after the purchase. The period is open until then. | [src/convex/integrations/billing/types/lifecycle.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/lifecycle.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="subscriptionid"></a> `subscriptionId` | `string` | - |
+| <a id="plan"></a> `plan` | `string` \| `null` | The plan's catalog key, `null` for a product the catalog does not name. |
+| <a id="startedat"></a> `startedAt` | `number` | When the plan was bought, epoch ms: its checkout's confirmed renewal consent, else the subscription's start. |
+| <a id="endsat"></a> `endsAt` | `number` | When the withdrawal period ends, epoch ms: 14 days after the purchase. The period is open until then. |
 
 ***
 
 ### BillingPage
-
-Defined in: [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts)
 
 A page of provider records. The provider paginates by page number (not
 cursor), so `pagination` carries the totals rather than a next token.
@@ -64,34 +58,30 @@ cursor), so `pagination` carries the totals rather than a next token.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="items"></a> `items` | `Item`[] | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="pagination"></a> `pagination?` | \{ `totalCount`: `number`; `maxPage`: `number`; \} | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| `pagination.totalCount` | `number` | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| `pagination.maxPage` | `number` | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="items"></a> `items` | `Item`[] |
+| <a id="pagination"></a> `pagination?` | \{ `totalCount`: `number`; `maxPage`: `number`; \} |
+| `pagination.totalCount` | `number` |
+| `pagination.maxPage` | `number` |
 
 ***
 
 ### PendingPlanChange
-
-Defined in: [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts)
 
 A plan change scheduled for the start of the next period. Seats are
 deliberately absent: this package does not do per-seat billing.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="productid"></a> `productId` | `string` | The product the subscription switches to. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="appliesat"></a> `appliesAt` | `Date` | When the change takes effect. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="productid"></a> `productId` | `string` | The product the subscription switches to. |
+| <a id="appliesat"></a> `appliesAt` | `Date` | When the change takes effect. |
 
 ***
 
 ### PlanChangePreview
-
-Defined in: [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts)
 
 What a plan change would do, before it is made ([UseBillingReturn.changeOf](#changeof)):
 when it takes effect, how the current period's difference is settled,
@@ -105,123 +95,111 @@ charge to the next invoice or schedule the switch for the period's end.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="productid-1"></a> `productId` | `string` | The product the subscription would switch to. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="plan-1"></a> `plan?` | `string` | Its plan's catalog key (`'team'`; a yearly price reads as its plan's key), when the catalog names it. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="interval"></a> `interval?` | [`PlanChangeInterval`](#planchangeinterval) | The interval it bills at, when known. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="frominterval"></a> `fromInterval?` | [`PlanChangeInterval`](#planchangeinterval) | The interval the subscription bills at now, when known. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="applies"></a> `applies` | `"now"` \| `"period_end"` | `'now'`: the subscription moves at once. `'period_end'`: the change is scheduled for the end of the current period and reads back as `pendingChange` until then. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="appliesat-1"></a> `appliesAt` | `Date` \| `null` | When a scheduled change takes effect (the current period's end); `null` for one made at once, or while the period's end is not known. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="proration"></a> `proration` | `"now"` \| `"none"` | How the switch is settled. `'now'`: money changes hands at once — the current period's difference, prorated, is charged or credited; during a trial, the new plan's first period is charged, as a switch to a plan with no trial (or a shorter one, already over) ends the trial. `'none'`: nothing is settled now — the change waits for the period's end and the new price is charged from the renewal on, or, during a trial, the trial carries over to the new plan and nothing is charged until it ends. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="trial"></a> `trial` | `boolean` | `true` while the subscription is in its trial: the switch then settles no difference, and `proration` says whether the trial carries over (`'none'`) or ends with a charge (`'now'`). A change that waits applies when the trial ends. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="rule"></a> `rule` | `"paid_year"` \| `null` | Why it waits, when it does: `'paid_year'` for a yearly price left for a monthly one, which runs out the year paid for (that price granted the year's credits up front). `null` for a change made at once. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="productid-1"></a> `productId` | `string` | The product the subscription would switch to. |
+| <a id="plan-1"></a> `plan?` | `string` | Its plan's catalog key (`'team'`; a yearly price reads as its plan's key), when the catalog names it. |
+| <a id="interval"></a> `interval?` | [`PlanChangeInterval`](#planchangeinterval) | The interval it bills at, when known. |
+| <a id="frominterval"></a> `fromInterval?` | [`PlanChangeInterval`](#planchangeinterval) | The interval the subscription bills at now, when known. |
+| <a id="applies"></a> `applies` | `"now"` \| `"period_end"` | `'now'`: the subscription moves at once. `'period_end'`: the change is scheduled for the end of the current period and reads back as `pendingChange` until then. |
+| <a id="appliesat-1"></a> `appliesAt` | `Date` \| `null` | When a scheduled change takes effect (the current period's end); `null` for one made at once, or while the period's end is not known. |
+| <a id="proration"></a> `proration` | `"now"` \| `"none"` | How the switch is settled. `'now'`: money changes hands at once — the current period's difference, prorated, is charged or credited; during a trial, the new plan's first period is charged, as a switch to a plan with no trial (or a shorter one, already over) ends the trial. `'none'`: nothing is settled now — the change waits for the period's end and the new price is charged from the renewal on, or, during a trial, the trial carries over to the new plan and nothing is charged until it ends. |
+| <a id="trial"></a> `trial` | `boolean` | `true` while the subscription is in its trial: the switch then settles no difference, and `proration` says whether the trial carries over (`'none'`) or ends with a charge (`'now'`). A change that waits applies when the trial ends. |
+| <a id="rule"></a> `rule` | `"paid_year"` \| `null` | Why it waits, when it does: `'paid_year'` for a yearly price left for a monthly one, which runs out the year paid for (that price granted the year's credits up front). `null` for a change made at once. |
 
 ***
 
 ### EntitlementBenefit
 
-Defined in: [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts)
-
 A granted benefit — the unit of feature-gating (`useFeatures().has()`).
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="id"></a> `id` | `string` | The grant's id. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="benefitid"></a> `benefitId` | `string` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="type"></a> `type` | `string` | The provider's own benefit type; `kind` says the same in neutral words. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="kind"></a> `kind?` | [`BenefitKind`](#benefitkind) | What the benefit gives (see [BenefitKind](#benefitkind)). | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="name"></a> `name?` | `string` | The benefit's name, as the provider lists it to the customer. Absent until the benefit was read once. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="grantedat"></a> `grantedAt?` | `number` | When it was granted (epoch ms). | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="licensekey"></a> `licenseKey?` | `string` | A license key's display key: masked but for its last characters. The whole key is in the billing portal. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="files"></a> `files?` | `number` | How many files a download benefit grants; the files are in the billing portal. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="repository"></a> `repository?` | `string` | The repository a repository benefit opens, as `owner/name`. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="metadata"></a> `metadata?` | `Record`\<`string`, `string` \| `number` \| `boolean`\> | The benefit's live provider metadata (not the grant-time snapshot). Set a stable `key` here (e.g. `{ key: 'premium' }`) to gate on it: `useFeatures().has('premium')` and `billing.requireFeature` match the `key`, else the benefit id, and no other value. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="id"></a> `id` | `string` | The grant's id. |
+| <a id="benefitid"></a> `benefitId` | `string` | - |
+| <a id="type"></a> `type` | `string` | The provider's own benefit type; `kind` says the same in neutral words. |
+| <a id="kind"></a> `kind?` | [`BenefitKind`](#benefitkind) | What the benefit gives (see [BenefitKind](#benefitkind)). |
+| <a id="name"></a> `name?` | `string` | The benefit's name, as the provider lists it to the customer. Absent until the benefit was read once. |
+| <a id="grantedat"></a> `grantedAt?` | `number` | When it was granted (epoch ms). |
+| <a id="licensekey"></a> `licenseKey?` | `string` | A license key's display key: masked but for its last characters. The whole key is in the billing portal. |
+| <a id="files"></a> `files?` | `number` | How many files a download benefit grants; the files are in the billing portal. |
+| <a id="repository"></a> `repository?` | `string` | The repository a repository benefit opens, as `owner/name`. |
+| <a id="metadata"></a> `metadata?` | `Record`\<`string`, `string` \| `number` \| `boolean`\> | The benefit's live provider metadata (not the grant-time snapshot). Set a stable `key` here (e.g. `{ key: 'premium' }`) to gate on it: `useFeatures().has('premium')` and `billing.requireFeature` match the `key`, else the benefit id, and no other value. |
 
 ***
 
 ### EntitlementMeter
 
-Defined in: [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts)
-
 A prepaid credit-meter balance (`useCredits()`).
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="meterid"></a> `meterId` | `string` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="name-1"></a> `name?` | `string` | The configured friendly name (`setupBilling({ credits })` / catalog key). | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="unit"></a> `unit?` | [`MeterUnit`](/docs/reference/api/billing#meterunit) | What the meter counts, when the catalog names its unit (`meters.<key>.unit`). | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="consumedunits"></a> `consumedUnits` | `number` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="creditedunits"></a> `creditedUnits` | `number` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="balance"></a> `balance` | `number` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="cyclestart"></a> `cycleStart?` | `number` | The granting subscription's current period (epoch ms), when it has one — a meter has no period of its own in the provider's model, and one bought as a one-time credit pack has no cycle at all. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="cycleend"></a> `cycleEnd?` | `number` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="rollover"></a> `rollover?` | `boolean` | Whether unspent credited units carry into the next cycle. Only known on the syncs that re-read the granting benefit, so `undefined` means "not said", never "no". | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="meterid"></a> `meterId` | `string` | - |
+| <a id="name-1"></a> `name?` | `string` | The configured friendly name (`setupBilling({ credits })` / catalog key). |
+| <a id="unit"></a> `unit?` | [`MeterUnit`](/docs/reference/api/billing#meterunit) | What the meter counts, when the catalog names its unit (`meters.<key>.unit`). |
+| <a id="consumedunits"></a> `consumedUnits` | `number` | - |
+| <a id="creditedunits"></a> `creditedUnits` | `number` | - |
+| <a id="balance"></a> `balance` | `number` | - |
+| <a id="cyclestart"></a> `cycleStart?` | `number` | The granting subscription's current period (epoch ms), when it has one — a meter has no period of its own in the provider's model, and one bought as a one-time credit pack has no cycle at all. |
+| <a id="cycleend"></a> `cycleEnd?` | `number` | - |
+| <a id="rollover"></a> `rollover?` | `boolean` | Whether unspent credited units carry into the next cycle. Only known on the syncs that re-read the granting benefit, so `undefined` means "not said", never "no". |
 
 ***
 
 ### Features
 
-Defined in: [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts)
-
 Feature-gating state for the current user, as returned by `getFeatures`.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="plans"></a> `plans` | `string`[] | Active product ids the user is subscribed to. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="benefits"></a> `benefits` | [`EntitlementBenefit`](#entitlementbenefit)[] | Granted benefits. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="quotas"></a> `quotas?` | `Record`\<`string`, [`QuotaUsage`](/docs/reference/api/use-features#quotausage)\> | Every quota the catalog declares or a grant names, by key. Absent from a backend older than plan quotas. Experimental. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="plans"></a> `plans` | `string`[] | Active product ids the user is subscribed to. |
+| <a id="benefits"></a> `benefits` | [`EntitlementBenefit`](#entitlementbenefit)[] | Granted benefits. |
+| <a id="quotas"></a> `quotas?` | `Record`\<`string`, [`QuotaUsage`](/docs/reference/api/use-features#quotausage)\> | Every quota the catalog declares or a grant names, by key. Absent from a backend older than plan quotas. Experimental. |
 
 ***
 
 ### Credits
 
-Defined in: [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts)
-
 Prepaid credit balances for the current user, as returned by `getCredits`.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="meters"></a> `meters` | [`EntitlementMeter`](#entitlementmeter)[] | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="meters"></a> `meters` | [`EntitlementMeter`](#entitlementmeter)[] |
 
 ***
 
 ### CheckoutPrefill
 
-Defined in: [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts)
-
 Pre-filled customer details for a checkout session (all still editable).
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="name-2"></a> `name?` | `string` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="email"></a> `email?` | `string` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="billingname"></a> `billingName?` | `string` | The name that should appear on the invoice, when it differs from `name`. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="billingaddress"></a> `billingAddress?` | \{ `country`: `string`; `line1?`: `string`; `line2?`: `string`; `postalCode?`: `string`; `city?`: `string`; `state?`: `string`; \} | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| `billingAddress.country` | `string` | ISO 3166-1 alpha-2 country code — the one field the provider requires. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| `billingAddress.line1?` | `string` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| `billingAddress.line2?` | `string` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| `billingAddress.postalCode?` | `string` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| `billingAddress.city?` | `string` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| `billingAddress.state?` | `string` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="taxid"></a> `taxId?` | `string` | VAT / tax identification number. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="business"></a> `business?` | `boolean` | Bill a business: the provider then requires a full address and name. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="name-2"></a> `name?` | `string` | - |
+| <a id="email"></a> `email?` | `string` | - |
+| <a id="billingname"></a> `billingName?` | `string` | The name that should appear on the invoice, when it differs from `name`. |
+| <a id="billingaddress"></a> `billingAddress?` | \{ `country`: `string`; `line1?`: `string`; `line2?`: `string`; `postalCode?`: `string`; `city?`: `string`; `state?`: `string`; \} | - |
+| `billingAddress.country` | `string` | ISO 3166-1 alpha-2 country code — the one field the provider requires. |
+| `billingAddress.line1?` | `string` | - |
+| `billingAddress.line2?` | `string` | - |
+| `billingAddress.postalCode?` | `string` | - |
+| `billingAddress.city?` | `string` | - |
+| `billingAddress.state?` | `string` | - |
+| <a id="taxid"></a> `taxId?` | `string` | VAT / tax identification number. |
+| <a id="business"></a> `business?` | `boolean` | Bill a business: the provider then requires a full address and name. |
 
 ***
 
 ### CampaignAttribution
-
-Defined in: [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts)
 
 Campaign attribution, as a campaign link's UTM parameters: stored on the
 order or subscription as `utm_*` metadata, each value cut to 100
@@ -229,19 +207,17 @@ characters.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="source"></a> `source?` | `string` | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="medium"></a> `medium?` | `string` | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="campaign"></a> `campaign?` | `string` | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="term"></a> `term?` | `string` | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="content"></a> `content?` | `string` | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="source"></a> `source?` | `string` |
+| <a id="medium"></a> `medium?` | `string` |
+| <a id="campaign"></a> `campaign?` | `string` |
+| <a id="term"></a> `term?` | `string` |
+| <a id="content"></a> `content?` | `string` |
 
 ***
 
 ### BillingApi
-
-Defined in: [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts)
 
 The billing function references — the result of `setupBilling().api` re-exported
 from your `backend/billing.ts` (plus the optional `getCurrentSubscription`
@@ -250,44 +226,42 @@ pass `options.api` to override.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="getconfiguredproducts"></a> `getConfiguredProducts?` | `Query`\<`Record`\<`string`, [`BillingProduct`](#billingproduct) \| `undefined`\>\> | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="listallsubscriptions"></a> `listAllSubscriptions?` | `Query`\<[`BillingSubscription`](#billingsubscription)[] \| `null`\> | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="getcurrentsubscription"></a> `getCurrentSubscription?` | `Query`\<[`BillingSubscription`](#billingsubscription) \| `null`\> | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="generatecheckoutlink"></a> `generateCheckoutLink?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, [`CheckoutArgs`](#checkoutargs), \{ `url`: `string`; \}\> | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="generatecustomerportalurl"></a> `generateCustomerPortalUrl?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `returnUrl?`: `string`; \}, \{ `url`: `string`; \}\> | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="updatesubscription"></a> `updateSubscription?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `subscriptionId?`: `string`; `productId?`: `string`; `proration?`: [`ClientProrationBehavior`](#clientprorationbehavior); \}, `null`\> | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="cancelsubscription"></a> `cancelSubscription?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `subscriptionId?`: `string`; `atPeriodEnd?`: `boolean`; `reason?`: [`CancellationReason`](#cancellationreason); `comment?`: `string`; `offer?`: `false`; \}, [`CancelOutcome`](#canceloutcome) \| `null`\> | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="getcancelflow"></a> `getCancelFlow?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, \{ `subscriptionId?`: `string`; \}, [`CancelFlowState`](#cancelflowstate) \| `null`\> | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="acceptsaveoffer"></a> `acceptSaveOffer?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `offerId`: `string`; \}, `null`\> | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="getwithdrawal"></a> `getWithdrawal?` | `Query`\< \| \{ `period`: [`WithdrawalPeriod`](#withdrawalperiod) \| `null`; \} \| `null`\> | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="withdraw"></a> `withdraw?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `subscriptionId?`: `string`; \}, \{ `withdrawnAt`: `number`; \}\> | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="uncancelsubscription"></a> `uncancelSubscription?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `subscriptionId?`: `string`; \}, `null`\> | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="cancelpendingchange"></a> `cancelPendingChange?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `subscriptionId?`: `string`; \}, `null`\> | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="pausesubscription"></a> `pauseSubscription?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `subscriptionId?`: `string`; `resumesAt?`: `number`; \}, `null`\> | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="resumesubscription"></a> `resumeSubscription?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `subscriptionId?`: `string`; \}, `null`\> | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="getorders"></a> `getOrders?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, [`OrdersArgs`](#ordersargs), \| [`BillingPage`](#billingpage)\<[`BillingOrder`](#billingorder)\> \| [`BillingOrder`](#billingorder)[] \| `null`\> | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="getinvoiceurl"></a> `getInvoiceUrl?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `orderId`: `string`; \}, \| \{ `url`: `string`; \} \| `null`\> | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="getusagehistory"></a> `getUsageHistory?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, [`UsageArgs`](#usageargs), \| [`BillingPage`](#billingpage)\<[`UsageEvent`](#usageevent)\> \| [`UsageEvent`](#usageevent)[] \| `null`\> | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="getfeatures"></a> `getFeatures?` | `Query`\<[`Features`](#features) \| `null`\> | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="getcredits"></a> `getCredits?` | `Query`\<[`Credits`](#credits) \| `null`\> | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="getbillingaccess"></a> `getBillingAccess?` | `Query`\< \| \{ `canManage`: `boolean`; \} \| `null`\> | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="syncentitlements"></a> `syncEntitlements?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `checkoutId?`: `string`; \}, `null`\> | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="giftcheckout"></a> `giftCheckout?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, [`GiftCheckoutArgs`](#giftcheckoutargs), \{ `url`: `string`; \}\> | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="getreceivedgifts"></a> `getReceivedGifts?` | `Query`\<[`ReceivedGift`](#receivedgift)[] \| `null`\> | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="claimgift"></a> `claimGift?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `giftId`: `string`; `successUrl?`: `string`; `workspaceId?`: `string`; \}, \{ `url`: `string` \| `null`; \}\> | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="getsentgifts"></a> `getSentGifts?` | `Query`\<[`SentGift`](#sentgift)[] \| `null`\> | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="resendgift"></a> `resendGift?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `giftId`: `string`; \}, `null`\> | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="changegiftrecipient"></a> `changeGiftRecipient?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `giftId`: `string`; `recipientEmail`: `string`; \}, `null`\> | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="reschedulegift"></a> `rescheduleGift?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `giftId`: `string`; `deliverAt`: `number`; \}, `null`\> | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="cancelgift"></a> `cancelGift?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `giftId`: `string`; \}, `null`\> | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="getconfiguredproducts"></a> `getConfiguredProducts?` | `Query`\<`Record`\<`string`, [`BillingProduct`](#billingproduct) \| `undefined`\>\> |
+| <a id="listallsubscriptions"></a> `listAllSubscriptions?` | `Query`\<[`BillingSubscription`](#billingsubscription)[] \| `null`\> |
+| <a id="getcurrentsubscription"></a> `getCurrentSubscription?` | `Query`\<[`BillingSubscription`](#billingsubscription) \| `null`\> |
+| <a id="generatecheckoutlink"></a> `generateCheckoutLink?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, [`CheckoutArgs`](#checkoutargs), \{ `url`: `string`; \}\> |
+| <a id="generatecustomerportalurl"></a> `generateCustomerPortalUrl?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `returnUrl?`: `string`; \}, \{ `url`: `string`; \}\> |
+| <a id="updatesubscription"></a> `updateSubscription?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `subscriptionId?`: `string`; `productId?`: `string`; `proration?`: [`ClientProrationBehavior`](#clientprorationbehavior); \}, `null`\> |
+| <a id="cancelsubscription"></a> `cancelSubscription?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `subscriptionId?`: `string`; `atPeriodEnd?`: `boolean`; `reason?`: [`CancellationReason`](#cancellationreason); `comment?`: `string`; `offer?`: `false`; \}, [`CancelOutcome`](#canceloutcome) \| `null`\> |
+| <a id="getcancelflow"></a> `getCancelFlow?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, \{ `subscriptionId?`: `string`; \}, [`CancelFlowState`](#cancelflowstate) \| `null`\> |
+| <a id="acceptsaveoffer"></a> `acceptSaveOffer?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `offerId`: `string`; \}, `null`\> |
+| <a id="getwithdrawal"></a> `getWithdrawal?` | `Query`\< \| \{ `period`: [`WithdrawalPeriod`](#withdrawalperiod) \| `null`; \} \| `null`\> |
+| <a id="withdraw"></a> `withdraw?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `subscriptionId?`: `string`; \}, \{ `withdrawnAt`: `number`; \}\> |
+| <a id="uncancelsubscription"></a> `uncancelSubscription?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `subscriptionId?`: `string`; \}, `null`\> |
+| <a id="cancelpendingchange"></a> `cancelPendingChange?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `subscriptionId?`: `string`; \}, `null`\> |
+| <a id="pausesubscription"></a> `pauseSubscription?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `subscriptionId?`: `string`; `resumesAt?`: `number`; \}, `null`\> |
+| <a id="resumesubscription"></a> `resumeSubscription?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `subscriptionId?`: `string`; \}, `null`\> |
+| <a id="getorders"></a> `getOrders?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, [`OrdersArgs`](#ordersargs), \| [`BillingPage`](#billingpage)\<[`BillingOrder`](#billingorder)\> \| [`BillingOrder`](#billingorder)[] \| `null`\> |
+| <a id="getinvoiceurl"></a> `getInvoiceUrl?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `orderId`: `string`; \}, \| \{ `url`: `string`; \} \| `null`\> |
+| <a id="getusagehistory"></a> `getUsageHistory?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, [`UsageArgs`](#usageargs), \| [`BillingPage`](#billingpage)\<[`UsageEvent`](#usageevent)\> \| [`UsageEvent`](#usageevent)[] \| `null`\> |
+| <a id="getfeatures"></a> `getFeatures?` | `Query`\<[`Features`](#features) \| `null`\> |
+| <a id="getcredits"></a> `getCredits?` | `Query`\<[`Credits`](#credits) \| `null`\> |
+| <a id="getbillingaccess"></a> `getBillingAccess?` | `Query`\< \| \{ `canManage`: `boolean`; \} \| `null`\> |
+| <a id="syncentitlements"></a> `syncEntitlements?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `checkoutId?`: `string`; \}, `null`\> |
+| <a id="giftcheckout"></a> `giftCheckout?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, [`GiftCheckoutArgs`](#giftcheckoutargs), \{ `url`: `string`; \}\> |
+| <a id="getreceivedgifts"></a> `getReceivedGifts?` | `Query`\<[`ReceivedGift`](#receivedgift)[] \| `null`\> |
+| <a id="claimgift"></a> `claimGift?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `giftId`: `string`; `successUrl?`: `string`; `workspaceId?`: `string`; \}, \{ `url`: `string` \| `null`; \}\> |
+| <a id="getsentgifts"></a> `getSentGifts?` | `Query`\<[`SentGift`](#sentgift)[] \| `null`\> |
+| <a id="resendgift"></a> `resendGift?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `giftId`: `string`; \}, `null`\> |
+| <a id="changegiftrecipient"></a> `changeGiftRecipient?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `giftId`: `string`; `recipientEmail`: `string`; \}, `null`\> |
+| <a id="reschedulegift"></a> `rescheduleGift?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `giftId`: `string`; `deliverAt`: `number`; \}, `null`\> |
+| <a id="cancelgift"></a> `cancelGift?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `giftId`: `string`; \}, `null`\> |
 
 ***
 
 ### ReceivedGift
-
-Defined in: [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts)
 
 A gift addressed to the current user (`getReceivedGifts` shape): paid and
 claimed ones only, with the sender's name but never their email or a
@@ -295,70 +269,64 @@ billing id.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="id-1"></a> `id` | `string` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="purchasername"></a> `purchaserName?` | `string` | The sender's name, at most 40 characters with no links. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="pack-1"></a> `pack?` | `string` | The credit pack's catalog key. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="plan-3"></a> `plan?` | `string` | For a plan pass, the plan's catalog key and how many months it lasts. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="months-1"></a> `months?` | `number` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="productids-1"></a> `productIds` | `string`[] | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="message-1"></a> `message?` | `string` | The sender's plain-text message, shown only inside the app. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="status"></a> `status` | `string` | `'paid'` (claimable) → `'claimed'`. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="createdat"></a> `createdAt` | `number` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="paidat"></a> `paidAt?` | `number` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="deliveredat"></a> `deliveredAt?` | `number` | When the gift was delivered: from then it is listed and claimable. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="claimedat"></a> `claimedAt?` | `number` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="id-1"></a> `id` | `string` | - |
+| <a id="purchasername"></a> `purchaserName?` | `string` | The sender's name, at most 40 characters with no links. |
+| <a id="pack-1"></a> `pack?` | `string` | The credit pack's catalog key. |
+| <a id="plan-3"></a> `plan?` | `string` | For a plan pass, the plan's catalog key and how many months it lasts. |
+| <a id="months-1"></a> `months?` | `number` | - |
+| <a id="productids-1"></a> `productIds` | `string`[] | - |
+| <a id="message-1"></a> `message?` | `string` | The sender's plain-text message, shown only inside the app. |
+| <a id="status"></a> `status` | `string` | `'paid'` (claimable) → `'claimed'`. |
+| <a id="createdat"></a> `createdAt` | `number` | - |
+| <a id="paidat"></a> `paidAt?` | `number` | - |
+| <a id="deliveredat"></a> `deliveredAt?` | `number` | When the gift was delivered: from then it is listed and claimable. |
+| <a id="claimedat"></a> `claimedAt?` | `number` | - |
 
 ***
 
 ### GiftedPass
 
-Defined in: [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts)
-
 A plan pass a workspace holds: gifted until `endsAt`, with no card and no renewal.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="plan-4"></a> `plan` | `string` | The plan's catalog key. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="months-2"></a> `months?` | `number` | How many months it was given for. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="startedat-1"></a> `startedAt` | `Date` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="endsat-1"></a> `endsAt` | `Date` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="trial-1"></a> `trial?` | `true` | A reverse trial's pass: the workspace started on it, nobody gave it. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="plan-4"></a> `plan` | `string` | The plan's catalog key. |
+| <a id="months-2"></a> `months?` | `number` | How many months it was given for. |
+| <a id="startedat-1"></a> `startedAt` | `Date` | - |
+| <a id="endsat-1"></a> `endsAt` | `Date` | - |
+| <a id="trial-1"></a> `trial?` | `true` | A reverse trial's pass: the workspace started on it, nobody gave it. |
 
 ***
 
 ### SentGift
-
-Defined in: [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts)
 
 A gift the current user sent (`getSentGifts` shape): what it is, who it
 goes to, and where it stands. Never a billing id.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="id-2"></a> `id` | `string` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="item"></a> `item` | `string` | The gift's catalog key: the pack's, or the plan's for a pass. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="plan-5"></a> `plan?` | `string` | For a plan pass, the plan and its length in months. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="months-3"></a> `months?` | `number` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="recipientemail-1"></a> `recipientEmail` | `string` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="message-2"></a> `message?` | `string` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="status-1"></a> `status` | [`SentGiftStatus`](#sentgiftstatus) | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="createdat-1"></a> `createdAt` | `number` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="deliverat-1"></a> `deliverAt?` | `number` | The date the notice goes out (the payment's own moment when no date was chosen). | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="paidat-1"></a> `paidAt?` | `number` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="deliveredat-1"></a> `deliveredAt?` | `number` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="claimedat-1"></a> `claimedAt?` | `number` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="id-2"></a> `id` | `string` | - |
+| <a id="item"></a> `item` | `string` | The gift's catalog key: the pack's, or the plan's for a pass. |
+| <a id="plan-5"></a> `plan?` | `string` | For a plan pass, the plan and its length in months. |
+| <a id="months-3"></a> `months?` | `number` | - |
+| <a id="recipientemail-1"></a> `recipientEmail` | `string` | - |
+| <a id="message-2"></a> `message?` | `string` | - |
+| <a id="status-1"></a> `status` | [`SentGiftStatus`](#sentgiftstatus) | - |
+| <a id="createdat-1"></a> `createdAt` | `number` | - |
+| <a id="deliverat-1"></a> `deliverAt?` | `number` | The date the notice goes out (the payment's own moment when no date was chosen). |
+| <a id="paidat-1"></a> `paidAt?` | `number` | - |
+| <a id="deliveredat-1"></a> `deliveredAt?` | `number` | - |
+| <a id="claimedat-1"></a> `claimedAt?` | `number` | - |
 
 ***
 
 ### CheckoutOptions
-
-Defined in: [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts)
 
 Per-call checkout overrides for [UseBillingReturn.checkout](#checkout). The
 trial is the plan's own (the catalog's `trial`): a different one, a
@@ -367,40 +335,36 @@ see `billing.checkout`.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="subscriptionid-2"></a> `subscriptionId?` | `string` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="metadata-3"></a> `metadata?` | `Record`\<`string`, `string`\> | Your own keys: the server refuses the ones the package reads back. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="locale-1"></a> `locale?` | `string` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="currency-2"></a> `currency?` | `string` | The currency to pay in, lower-case ISO 4217: one the catalog prices the product in (`usePricing().currencies`); the server refuses any other as `invalid_input` (`currency`). Omit for the catalog's own. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="successurl-2"></a> `successUrl?` | `string` | Where checkout returns the customer afterwards, on the site's own origin. Defaults to the current URL. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="redirect"></a> `redirect?` | `boolean` | Open in the same tab instead of a new one (redirect checkout). | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="prefill-1"></a> `prefill?` | [`CheckoutPrefill`](#checkoutprefill) | Pre-filled customer details — defaults the customer can still change. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="customfields-1"></a> `customFields?` | `Record`\<`string`, `string` \| `number` \| `boolean`\> | Values for the organization's custom checkout fields, keyed by field slug. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="requirebillingaddress-1"></a> `requireBillingAddress?` | `boolean` | Require the full billing address, not just the country. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="allowdiscountcodes-1"></a> `allowDiscountCodes?` | `boolean` | Let the customer type a discount code (default `true`). | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="discountcode-1"></a> `discountCode?` | `string` | A discount code to apply up front — a campaign link's, say. The provider checks it like one the customer typed; one it refuses rejects the checkout as `invalid_input` (`discountCode`). | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="discount-1"></a> `discount?` | `string` | A public promotion of the catalog to apply, by its key (`'launch'`): a discount with a code, for a product it applies to. Any other key, or one the provider no longer redeems (ended, used up), rejects the checkout as `invalid_input` (`discount`): check out again without it to sell at the regular price. Not beside `discountCode`. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="utm-1"></a> `utm?` | [`CampaignAttribution`](#campaignattribution) | Campaign attribution (a campaign link's UTM parameters), stored as `utm_*` metadata. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="emailoptout"></a> `emailOptOut?` | `boolean` | The EU soft opt-in's box, where your checkout shows one (`useBilling().softOptIn`): `true` when the person ticked "Don't email me", `false` when they left it. Omit it where no box shows: the paid order then joins no topic. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="subscriptionid-2"></a> `subscriptionId?` | `string` | - |
+| <a id="metadata-3"></a> `metadata?` | `Record`\<`string`, `string`\> | Your own keys: the server refuses the ones the package reads back. |
+| <a id="locale-1"></a> `locale?` | `string` | - |
+| <a id="currency-2"></a> `currency?` | `string` | The currency to pay in, lower-case ISO 4217: one the catalog prices the product in (`usePricing().currencies`); the server refuses any other as `invalid_input` (`currency`). Omit for the catalog's own. |
+| <a id="successurl-2"></a> `successUrl?` | `string` | Where checkout returns the customer afterwards, on the site's own origin. Defaults to the current URL. |
+| <a id="redirect"></a> `redirect?` | `boolean` | Open in the same tab instead of a new one (redirect checkout). |
+| <a id="prefill-1"></a> `prefill?` | [`CheckoutPrefill`](#checkoutprefill) | Pre-filled customer details — defaults the customer can still change. |
+| <a id="customfields-1"></a> `customFields?` | `Record`\<`string`, `string` \| `number` \| `boolean`\> | Values for the organization's custom checkout fields, keyed by field slug. |
+| <a id="requirebillingaddress-1"></a> `requireBillingAddress?` | `boolean` | Require the full billing address, not just the country. |
+| <a id="allowdiscountcodes-1"></a> `allowDiscountCodes?` | `boolean` | Let the customer type a discount code (default `true`). |
+| <a id="discountcode-1"></a> `discountCode?` | `string` | A discount code to apply up front — a campaign link's, say. The provider checks it like one the customer typed; one it refuses rejects the checkout as `invalid_input` (`discountCode`). |
+| <a id="discount-1"></a> `discount?` | `string` | A public promotion of the catalog to apply, by its key (`'launch'`): a discount with a code, for a product it applies to. Any other key, or one the provider no longer redeems (ended, used up), rejects the checkout as `invalid_input` (`discount`): check out again without it to sell at the regular price. Not beside `discountCode`. |
+| <a id="utm-1"></a> `utm?` | [`CampaignAttribution`](#campaignattribution) | Campaign attribution (a campaign link's UTM parameters), stored as `utm_*` metadata. |
+| <a id="emailoptout"></a> `emailOptOut?` | `boolean` | The EU soft opt-in's box, where your checkout shows one (`useBilling().softOptIn`): `true` when the person ticked "Don't email me", `false` when they left it. Omit it where no box shows: the paid order then joins no topic. |
 
 ***
 
 ### UseBillingOptions
 
-Defined in: [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts)
-
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="api"></a> `api?` | [`BillingApi`](#billingapi) | Override the injected `api.billing` namespace (or individual references). | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="api"></a> `api?` | [`BillingApi`](#billingapi) | Override the injected `api.billing` namespace (or individual references). |
 
 ***
 
 ### SubscriptionTargetOptions
-
-Defined in: [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts)
 
 Which subscription a lifecycle call acts on. Omit for the account's single
 live subscription; required once the backend runs with
@@ -415,15 +379,13 @@ are on [UseBillingReturn.subscriptions](#subscriptions)).
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="subscriptionid-3"></a> `subscriptionId?` | `string` | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="subscriptionid-3"></a> `subscriptionId?` | `string` |
 
 ***
 
 ### ChangePlanOptions
-
-Defined in: [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts)
 
 Per-call options for [UseBillingReturn.changePlan](#changeplan).
 
@@ -433,16 +395,14 @@ Per-call options for [UseBillingReturn.changePlan](#changeplan).
 
 #### Properties
 
-| Property | Type | Description | Inherited from | Defined in |
-| ------ | ------ | ------ | ------ | ------ |
-| <a id="subscriptionid-4"></a> `subscriptionId?` | `string` | - | [`SubscriptionTargetOptions`](#subscriptiontargetoptions).[`subscriptionId`](#subscriptionid-3) | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="proration-1"></a> `proration?` | [`ClientProrationBehavior`](#clientprorationbehavior) | How to settle the mid-period difference. Defaults to the provider setting. Client-selectable behaviours only — see [ClientProrationBehavior](#clientprorationbehavior). | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
+| Property | Type | Description | Inherited from |
+| ------ | ------ | ------ | ------ |
+| <a id="subscriptionid-4"></a> `subscriptionId?` | `string` | - | [`SubscriptionTargetOptions`](#subscriptiontargetoptions).[`subscriptionId`](#subscriptionid-3) |
+| <a id="proration-1"></a> `proration?` | [`ClientProrationBehavior`](#clientprorationbehavior) | How to settle the mid-period difference. Defaults to the provider setting. Client-selectable behaviours only — see [ClientProrationBehavior](#clientprorationbehavior). | - |
 
 ***
 
 ### CancelOptions
-
-Defined in: [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts)
 
 Per-call options for [UseBillingReturn.cancel](#cancel).
 
@@ -452,19 +412,17 @@ Per-call options for [UseBillingReturn.cancel](#cancel).
 
 #### Properties
 
-| Property | Type | Description | Inherited from | Defined in |
-| ------ | ------ | ------ | ------ | ------ |
-| <a id="subscriptionid-5"></a> `subscriptionId?` | `string` | - | [`SubscriptionTargetOptions`](#subscriptiontargetoptions).[`subscriptionId`](#subscriptionid-3) | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="atperiodend"></a> `atPeriodEnd?` | `boolean` | Keep access until the period the customer paid for ends (default `true`). `false` revokes immediately — no refund is implied either way. | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="reason"></a> `reason?` | [`CancellationReason`](#cancellationreason) | Churn reason, recorded on the subscription for the provider's analytics. | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="comment"></a> `comment?` | `string` | The customer's own words. Visible to them in the provider's portal. | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="offer"></a> `offer?` | `false` | `false` cancels now, past the save offer the reason may have (`setupBilling({ lifecycle: { saveOffers } })`): "Cancel my plan" on the offer's screen. | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
+| Property | Type | Description | Inherited from |
+| ------ | ------ | ------ | ------ |
+| <a id="subscriptionid-5"></a> `subscriptionId?` | `string` | - | [`SubscriptionTargetOptions`](#subscriptiontargetoptions).[`subscriptionId`](#subscriptionid-3) |
+| <a id="atperiodend"></a> `atPeriodEnd?` | `boolean` | Keep access until the period the customer paid for ends (default `true`). `false` revokes immediately — no refund is implied either way. | - |
+| <a id="reason"></a> `reason?` | [`CancellationReason`](#cancellationreason) | Churn reason, recorded on the subscription for the provider's analytics. | - |
+| <a id="comment"></a> `comment?` | `string` | The customer's own words. Visible to them in the provider's portal. | - |
+| <a id="offer"></a> `offer?` | `false` | `false` cancels now, past the save offer the reason may have (`setupBilling({ lifecycle: { saveOffers } })`): "Cancel my plan" on the offer's screen. | - |
 
 ***
 
 ### PauseOptions
-
-Defined in: [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts)
 
 Per-call options for [UseBillingReturn.pause](#pause).
 
@@ -474,61 +432,57 @@ Per-call options for [UseBillingReturn.pause](#pause).
 
 #### Properties
 
-| Property | Type | Description | Inherited from | Defined in |
-| ------ | ------ | ------ | ------ | ------ |
-| <a id="subscriptionid-6"></a> `subscriptionId?` | `string` | - | [`SubscriptionTargetOptions`](#subscriptiontargetoptions).[`subscriptionId`](#subscriptionid-3) | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="resumesat"></a> `resumesAt?` | `number` \| `Date` | When the subscription should resume by itself (epoch ms or `Date`). Must be after the current period end; omit to keep it paused until `resume()`. | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
+| Property | Type | Description | Inherited from |
+| ------ | ------ | ------ | ------ |
+| <a id="subscriptionid-6"></a> `subscriptionId?` | `string` | - | [`SubscriptionTargetOptions`](#subscriptiontargetoptions).[`subscriptionId`](#subscriptionid-3) |
+| <a id="resumesat"></a> `resumesAt?` | `number` \| `Date` | When the subscription should resume by itself (epoch ms or `Date`). Must be after the current period end; omit to keep it paused until `resume()`. | - |
 
 ***
 
 ### UseBillingReturn
 
-Defined in: [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts)
-
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="products"></a> `products` | `ComputedRef`\< \| `Record`\<`string`, [`BillingProduct`](#billingproduct) \| `undefined`\> \| `undefined`\> | Configured products keyed by your product map: `undefined` while they load and after a failed read (`productsError` says why), `{}` on a backend that exports no `getConfiguredProducts`. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="productserror"></a> `productsError` | `ComputedRef`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the products could not be read, or `null`: the products read's own part of `error`. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="subscription"></a> `subscription` | `ComputedRef`\<[`BillingSubscription`](#billingsubscription) \| `null` \| `undefined`\> | The current active subscription, `undefined` while loading. With a free plan in the catalog, the free plan is a subscription too, marked `free: true`; `null` when there is none at all (no free plan, or not started yet). | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="subscriptions"></a> `subscriptions` | `ComputedRef`\<[`BillingSubscription`](#billingsubscription)[] \| `undefined`\> | Every subscription for the user (incl. ended/expired trials), or `undefined` while loading. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="plan-6"></a> `plan` | `ComputedRef`\<`string` \| `null` \| `undefined`\> | The catalog key of the current plan (`'free'`, `'pro'` — a yearly price reads as its plan's key), `null` without one, `undefined` while loading or for a product the catalog does not name. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="issubscribed"></a> `isSubscribed` | `ComputedRef`\<`boolean`\> | `true` once a paid subscription is known: one that is not the free plan. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="isfree"></a> `isFree` | `ComputedRef`\<`boolean`\> | `true` once it's known the user is on the free plan, or on no subscription at all. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="pass"></a> `pass` | `ComputedRef`\<[`GiftedPass`](#giftedpass) \| `null`\> | The plan pass the workspace holds, gifted for a time: the plan's catalog key, how many months it was given for, and when it started and ends. `null` when there is none. A pass reads as a plan held, not as the free plan: `isSubscribed` is `true` and `isFree` `false` while it runs. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` until the subscription state has loaded (always `false` when signed out, and once a read failed). | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while an action (checkout, portal, a lifecycle change, …) runs. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="canmanage"></a> `canManage` | `ComputedRef`\<`boolean`\> | Whether the caller may buy and manage the billing — check out, change, cancel, pause or resume the plan, open the portal — as the server decides it (the scaffolded `getBillingAccess`), with the same fresh reads: a workspace's owner and admins may, its other members read the plan and spend the credits, an administrator impersonating someone may not, and with `billTo: 'user'` every account manages its own. `true` while that is not known (signed out, loading), so a pricing page still shows its plans to a visitor; the server refuses whoever it must either way (`forbidden`, reason `not_billing_manager`). | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="saveoffers"></a> `saveOffers` | `ComputedRef`\<`boolean`\> | Whether the cancel flow has a save offer for some reason (`setupBilling({ lifecycle: { saveOffers } })`): the billing section of `/settings` then opens `<CancelFlow>` for "Cancel plan". `false` until known. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="softoptin"></a> `softOptIn` | `ComputedRef`\<`boolean`\> | Whether a paid checkout joins the topics with `softOptIn` (the EU soft opt-in, `setupEmail({ topics })`): `<PricingTable>` and `<BillingCheckoutLink>` then show the notice and its "Don't email me" box, and a checkout of yours should too (`checkout(id, { emailOptOut })`). `false` until known. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="canpause"></a> `canPause` | `ComputedRef`\<`boolean`\> | Whether the provider pauses a plan until a date (`pause({ resumesAt })`), so the billing section of `/settings` offers its pause: Polar does. Stripe Managed Payments pauses nothing, and Dodo and Creem pause only until `resume()`, so it is `false` there. `true` until known. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="error"></a> `error` | `ComputedRef`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last action failed, else why the subscription, the subscription list or the products could not be read, else `null`. An action clears its own failure when the next one starts. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="status-2"></a> `status` | `ComputedRef`\<`string` \| `null` \| `undefined`\> | Provider subscription status (`active`, `trialing`, `past_due`, `paused`, `canceled`, …): the free plan's (`active`) when it is a subscription, `null` without any subscription, `undefined` while loading. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="cancelatperiodend"></a> `cancelAtPeriodEnd` | `ComputedRef`\<`boolean`\> | `true` when the subscription is set to end when the paid period does. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="resumesat-1"></a> `resumesAt` | `ComputedRef`\<`Date` \| `null`\> | When a paused subscription resumes by itself, `null` when nothing is scheduled. Kept from the subscription's webhooks and from the response of `pause`, so it reads back as soon as the pause call returns: since `pause` takes effect at the end of the period, it is set while `isPaused` is still `false`. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="trialend"></a> `trialEnd` | `ComputedRef`\<`Date` \| `null`\> | End of the trial period, `null` when the plan has no trial. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="istrialing"></a> `isTrialing` | `ComputedRef`\<`boolean`\> | `true` while the subscription is in its trial period. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="ispaused"></a> `isPaused` | `ComputedRef`\<`boolean`\> | `true` while the subscription is paused (its `status` is `paused`). | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="ispastdue"></a> `isPastDue` | `ComputedRef`\<`boolean`\> | `true` while a payment failed and the provider retries it (the `status` is `past_due`): the plan still runs, and the customer updates the payment method in the portal (`portal()`). | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="isfinishingcheckout"></a> `isFinishingCheckout` | `ComputedRef`\<`boolean`\> | `true` while the page refreshes the entitlements after the customer came back from checkout: the checkout-return plugin found the checkout's id on the address, took it off and is syncing once. The new plan reads back as soon as it is `false` again. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="pendingchange"></a> `pendingChange` | `ComputedRef`\<[`PendingPlanChange`](#pendingplanchange) \| `null`\> | The plan change scheduled for the start of the next period, `null` when none. Kept from the subscription's webhooks and from the response of a plan change, so it reads back as soon as `changePlan` returns. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="changeof"></a> `changeOf` | (`productId`) => [`PlanChangePreview`](#planchangepreview) \| `null` | What switching the subscription to `productId` would do — when it takes effect, how the period's difference is settled, and why — before `changePlan(productId, { proration: 'invoice' })` makes it: what a confirmation step says. A yearly price left for a monthly one waits for the paid year's end; any other change applies at once, settling the period's difference then, or during a trial carrying the trial over when the new plan has one. `null` without a paid subscription to change (none, the free plan, a gifted pass, still loading), and for the product it is already on. Reactive: call it inside a `computed` or the template. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="checkout"></a> `checkout` | (`productIds`, `options?`) => `Promise`\<`string`\> | Generate a checkout for the given product(s) and open it (returns the URL). | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="portal"></a> `portal` | (`options?`) => `Promise`\<`string`\> | Open the billing customer portal (returns the URL). | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="changeplan"></a> `changePlan` | (`productId`, `options?`) => `Promise`\<`void`\> | Switch the active subscription to another product (upgrade/downgrade). From a yearly price to a monthly one the switch waits for the paid year's end, whatever `proration` says: it reads back as `pendingChange`. Without `proration` the organization's default settles it; `changeOf` describes the switch made with `proration: 'invoice'`, as the packaged confirmations make it. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="cancel"></a> `cancel` | (`options?`) => `Promise`\<[`CancelOutcome`](#canceloutcome)\> | Cancel the active subscription — at period end by default, with the customer's optional reason and comment, which go with the cancellation itself. Where the reason has a save offer (`setupBilling({ lifecycle: { saveOffers } })`) and nothing bars one, it answers `{ offer }` instead, and cancels nothing: the next call, or one with `offer: false`, cancels. Otherwise `{ canceled: true, endsAt }` (epoch ms, when the plan ends). Rejects as `invalid_input` (reason `cancel_scheduled`) when it is already set to cancel: the provider takes one cancellation per period. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="acceptoffer"></a> `acceptOffer` | (`offer`) => `Promise`\<`void`\> | Accept the save offer `cancel` answered with: the server applies what it made (a pause, a downgrade at the period's end, a discount), once. Rejects as `invalid_input` (`offer`) for an offer it did not make, one already taken, or one no longer open. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="uncancel"></a> `uncancel` | (`options?`) => `Promise`\<`void`\> | Undo a pending cancellation, putting the subscription back on renewal. Rejects as `invalid_input` (reason `no_cancel_scheduled`) when none is set. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="cancelpendingchange-1"></a> `cancelPendingChange` | (`options?`) => `Promise`\<`void`\> | Undo the plan change scheduled for the next period (`pendingChange`), so the subscription renews on the plan it has. Rejects as `invalid_input` (reason `no_change_scheduled`) when none is scheduled. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="pause"></a> `pause` | (`options?`) => `Promise`\<`void`\> | Pause the subscription at the end of the current period. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="resume"></a> `resume` | (`options?`) => `Promise`\<`void`\> | Resume a paused subscription immediately (starts a new billing period). | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="products"></a> `products` | `ComputedRef`\< \| `Record`\<`string`, [`BillingProduct`](#billingproduct) \| `undefined`\> \| `undefined`\> | Configured products keyed by your product map: `undefined` while they load and after a failed read (`productsError` says why), `{}` on a backend that exports no `getConfiguredProducts`. |
+| <a id="productserror"></a> `productsError` | `ComputedRef`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the products could not be read, or `null`: the products read's own part of `error`. |
+| <a id="subscription"></a> `subscription` | `ComputedRef`\<[`BillingSubscription`](#billingsubscription) \| `null` \| `undefined`\> | The current active subscription, `undefined` while loading. With a free plan in the catalog, the free plan is a subscription too, marked `free: true`; `null` when there is none at all (no free plan, or not started yet). |
+| <a id="subscriptions"></a> `subscriptions` | `ComputedRef`\<[`BillingSubscription`](#billingsubscription)[] \| `undefined`\> | Every subscription for the user (incl. ended/expired trials), or `undefined` while loading. |
+| <a id="plan-6"></a> `plan` | `ComputedRef`\<`string` \| `null` \| `undefined`\> | The catalog key of the current plan (`'free'`, `'pro'` — a yearly price reads as its plan's key), `null` without one, `undefined` while loading or for a product the catalog does not name. |
+| <a id="issubscribed"></a> `isSubscribed` | `ComputedRef`\<`boolean`\> | `true` once a paid subscription is known: one that is not the free plan. |
+| <a id="isfree"></a> `isFree` | `ComputedRef`\<`boolean`\> | `true` once it's known the user is on the free plan, or on no subscription at all. |
+| <a id="pass"></a> `pass` | `ComputedRef`\<[`GiftedPass`](#giftedpass) \| `null`\> | The plan pass the workspace holds, gifted for a time: the plan's catalog key, how many months it was given for, and when it started and ends. `null` when there is none. A pass reads as a plan held, not as the free plan: `isSubscribed` is `true` and `isFree` `false` while it runs. |
+| <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` until the subscription state has loaded (always `false` when signed out, and once a read failed). |
+| <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while an action (checkout, portal, a lifecycle change, …) runs. |
+| <a id="canmanage"></a> `canManage` | `ComputedRef`\<`boolean`\> | Whether the caller may buy and manage the billing — check out, change, cancel, pause or resume the plan, open the portal — as the server decides it (the scaffolded `getBillingAccess`), with the same fresh reads: a workspace's owner and admins may, its other members read the plan and spend the credits, an administrator impersonating someone may not, and with `billTo: 'user'` every account manages its own. `true` while that is not known (signed out, loading), so a pricing page still shows its plans to a visitor; the server refuses whoever it must either way (`forbidden`, reason `not_billing_manager`). |
+| <a id="saveoffers"></a> `saveOffers` | `ComputedRef`\<`boolean`\> | Whether the cancel flow has a save offer for some reason (`setupBilling({ lifecycle: { saveOffers } })`): the billing section of `/settings` then opens `<CancelFlow>` for "Cancel plan". `false` until known. |
+| <a id="softoptin"></a> `softOptIn` | `ComputedRef`\<`boolean`\> | Whether a paid checkout joins the topics with `softOptIn` (the EU soft opt-in, `setupEmail({ topics })`): `<PricingTable>` and `<BillingCheckoutLink>` then show the notice and its "Don't email me" box, and a checkout of yours should too (`checkout(id, { emailOptOut })`). `false` until known. |
+| <a id="canpause"></a> `canPause` | `ComputedRef`\<`boolean`\> | Whether the provider pauses a plan until a date (`pause({ resumesAt })`), so the billing section of `/settings` offers its pause: Polar does. Stripe Managed Payments pauses nothing, and Dodo and Creem pause only until `resume()`, so it is `false` there. `true` until known. |
+| <a id="error"></a> `error` | `ComputedRef`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last action failed, else why the subscription, the subscription list or the products could not be read, else `null`. An action clears its own failure when the next one starts. |
+| <a id="status-2"></a> `status` | `ComputedRef`\<`string` \| `null` \| `undefined`\> | Provider subscription status (`active`, `trialing`, `past_due`, `paused`, `canceled`, …): the free plan's (`active`) when it is a subscription, `null` without any subscription, `undefined` while loading. |
+| <a id="cancelatperiodend"></a> `cancelAtPeriodEnd` | `ComputedRef`\<`boolean`\> | `true` when the subscription is set to end when the paid period does. |
+| <a id="resumesat-1"></a> `resumesAt` | `ComputedRef`\<`Date` \| `null`\> | When a paused subscription resumes by itself, `null` when nothing is scheduled. Kept from the subscription's webhooks and from the response of `pause`, so it reads back as soon as the pause call returns: since `pause` takes effect at the end of the period, it is set while `isPaused` is still `false`. |
+| <a id="trialend"></a> `trialEnd` | `ComputedRef`\<`Date` \| `null`\> | End of the trial period, `null` when the plan has no trial. |
+| <a id="istrialing"></a> `isTrialing` | `ComputedRef`\<`boolean`\> | `true` while the subscription is in its trial period. |
+| <a id="ispaused"></a> `isPaused` | `ComputedRef`\<`boolean`\> | `true` while the subscription is paused (its `status` is `paused`). |
+| <a id="ispastdue"></a> `isPastDue` | `ComputedRef`\<`boolean`\> | `true` while a payment failed and the provider retries it (the `status` is `past_due`): the plan still runs, and the customer updates the payment method in the portal (`portal()`). |
+| <a id="isfinishingcheckout"></a> `isFinishingCheckout` | `ComputedRef`\<`boolean`\> | `true` while the page refreshes the entitlements after the customer came back from checkout: the checkout-return plugin found the checkout's id on the address, took it off and is syncing once. The new plan reads back as soon as it is `false` again. |
+| <a id="pendingchange"></a> `pendingChange` | `ComputedRef`\<[`PendingPlanChange`](#pendingplanchange) \| `null`\> | The plan change scheduled for the start of the next period, `null` when none. Kept from the subscription's webhooks and from the response of a plan change, so it reads back as soon as `changePlan` returns. |
+| <a id="changeof"></a> `changeOf` | (`productId`) => [`PlanChangePreview`](#planchangepreview) \| `null` | What switching the subscription to `productId` would do — when it takes effect, how the period's difference is settled, and why — before `changePlan(productId, { proration: 'invoice' })` makes it: what a confirmation step says. A yearly price left for a monthly one waits for the paid year's end; any other change applies at once, settling the period's difference then, or during a trial carrying the trial over when the new plan has one. `null` without a paid subscription to change (none, the free plan, a gifted pass, still loading), and for the product it is already on. Reactive: call it inside a `computed` or the template. |
+| <a id="checkout"></a> `checkout` | (`productIds`, `options?`) => `Promise`\<`string`\> | Generate a checkout for the given product(s) and open it (returns the URL). |
+| <a id="portal"></a> `portal` | (`options?`) => `Promise`\<`string`\> | Open the billing customer portal (returns the URL). |
+| <a id="changeplan"></a> `changePlan` | (`productId`, `options?`) => `Promise`\<`void`\> | Switch the active subscription to another product (upgrade/downgrade). From a yearly price to a monthly one the switch waits for the paid year's end, whatever `proration` says: it reads back as `pendingChange`. Without `proration` the organization's default settles it; `changeOf` describes the switch made with `proration: 'invoice'`, as the packaged confirmations make it. |
+| <a id="cancel"></a> `cancel` | (`options?`) => `Promise`\<[`CancelOutcome`](#canceloutcome)\> | Cancel the active subscription — at period end by default, with the customer's optional reason and comment, which go with the cancellation itself. Where the reason has a save offer (`setupBilling({ lifecycle: { saveOffers } })`) and nothing bars one, it answers `{ offer }` instead, and cancels nothing: the next call, or one with `offer: false`, cancels. Otherwise `{ canceled: true, endsAt }` (epoch ms, when the plan ends). Rejects as `invalid_input` (reason `cancel_scheduled`) when it is already set to cancel: the provider takes one cancellation per period. |
+| <a id="acceptoffer"></a> `acceptOffer` | (`offer`) => `Promise`\<`void`\> | Accept the save offer `cancel` answered with: the server applies what it made (a pause, a downgrade at the period's end, a discount), once. Rejects as `invalid_input` (`offer`) for an offer it did not make, one already taken, or one no longer open. |
+| <a id="uncancel"></a> `uncancel` | (`options?`) => `Promise`\<`void`\> | Undo a pending cancellation, putting the subscription back on renewal. Rejects as `invalid_input` (reason `no_cancel_scheduled`) when none is set. |
+| <a id="cancelpendingchange-1"></a> `cancelPendingChange` | (`options?`) => `Promise`\<`void`\> | Undo the plan change scheduled for the next period (`pendingChange`), so the subscription renews on the plan it has. Rejects as `invalid_input` (reason `no_change_scheduled`) when none is scheduled. |
+| <a id="pause"></a> `pause` | (`options?`) => `Promise`\<`void`\> | Pause the subscription at the end of the current period. |
+| <a id="resume"></a> `resume` | (`options?`) => `Promise`\<`void`\> | Resume a paused subscription immediately (starts a new billing period). |
 
 ***
 
 ### ProviderPager
-
-Defined in: [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts)
 
 Reactive paging over a provider history endpoint (see [createProviderPager](#createproviderpager)).
 
@@ -540,44 +494,40 @@ Reactive paging over a provider history endpoint (see [createProviderPager](#cre
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="items-1"></a> `items` | `Ref`\<`Item`[] \| `undefined`\> | The current page's records — `undefined` until the first load resolves. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="page-2"></a> `page` | `Ref`\<`number`\> | The page being shown; provider page numbers start at 1. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="total"></a> `total` | `ComputedRef`\<`number` \| `undefined`\> | Total records across all pages, when the provider reported it. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="pagecount"></a> `pageCount` | `ComputedRef`\<`number` \| `undefined`\> | Number of pages, when the provider reported it. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="hasmore"></a> `hasMore` | `ComputedRef`\<`boolean`\> | Whether a further page exists. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="hasprevious"></a> `hasPrevious` | `ComputedRef`\<`boolean`\> | Whether an earlier page exists. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="isloading-1"></a> `isLoading` | `ComputedRef`\<`boolean`\> | Whether a load is in flight. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="error-1"></a> `error` | `ComputedRef`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last load failed (see `failureOf`), `null` otherwise. Loads never reject. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="refresh"></a> `refresh` | () => `Promise`\<`void`\> | Reload the current page. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="next"></a> `next` | () => `Promise`\<`void`\> | Load the next page (no-op at the end). | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="previous"></a> `previous` | () => `Promise`\<`void`\> | Load the previous page (no-op on page 1). | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="goto"></a> `goTo` | (`page`) => `Promise`\<`void`\> | Jump to a page number. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="items-1"></a> `items` | `Ref`\<`Item`[] \| `undefined`\> | The current page's records — `undefined` until the first load resolves. |
+| <a id="page-2"></a> `page` | `Ref`\<`number`\> | The page being shown; provider page numbers start at 1. |
+| <a id="total"></a> `total` | `ComputedRef`\<`number` \| `undefined`\> | Total records across all pages, when the provider reported it. |
+| <a id="pagecount"></a> `pageCount` | `ComputedRef`\<`number` \| `undefined`\> | Number of pages, when the provider reported it. |
+| <a id="hasmore"></a> `hasMore` | `ComputedRef`\<`boolean`\> | Whether a further page exists. |
+| <a id="hasprevious"></a> `hasPrevious` | `ComputedRef`\<`boolean`\> | Whether an earlier page exists. |
+| <a id="isloading-1"></a> `isLoading` | `ComputedRef`\<`boolean`\> | Whether a load is in flight. |
+| <a id="error-1"></a> `error` | `ComputedRef`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last load failed (see `failureOf`), `null` otherwise. Loads never reject. |
+| <a id="refresh"></a> `refresh` | () => `Promise`\<`void`\> | Reload the current page. |
+| <a id="next"></a> `next` | () => `Promise`\<`void`\> | Load the next page (no-op at the end). |
+| <a id="previous"></a> `previous` | () => `Promise`\<`void`\> | Load the previous page (no-op on page 1). |
+| <a id="goto"></a> `goTo` | (`page`) => `Promise`\<`void`\> | Jump to a page number. |
 
 ***
 
 ### ProviderPagerOptions
 
-Defined in: [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts)
-
 Options for [createProviderPager](#createproviderpager).
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="limit-2"></a> `limit?` | `MaybeRefOrGetter`\<`number` \| `undefined`\> | Records per page. Reactive — changing it reloads from page 1. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="immediate"></a> `immediate?` | `boolean` | Load the first page on mount. Default `true`. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="enabled"></a> `enabled?` | () => `boolean` | While this is `false` the pager stays empty and never calls out. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="watchsources"></a> `watchSources?` | () => `unknown` | Extra reactive inputs that should reload from page 1 when they change. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="reader"></a> `reader?` | () => `unknown` | Who reads (the account and its active workspace): when it changes, the history on screen is another billing entity's, so it clears at once, not only once the new reader's first page arrives. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="limit-2"></a> `limit?` | `MaybeRefOrGetter`\<`number` \| `undefined`\> | Records per page. Reactive — changing it reloads from page 1. |
+| <a id="immediate"></a> `immediate?` | `boolean` | Load the first page on mount. Default `true`. |
+| <a id="enabled"></a> `enabled?` | () => `boolean` | While this is `false` the pager stays empty and never calls out. |
+| <a id="watchsources"></a> `watchSources?` | () => `unknown` | Extra reactive inputs that should reload from page 1 when they change. |
+| <a id="reader"></a> `reader?` | () => `unknown` | Who reads (the account and its active workspace): when it changes, the history on screen is another billing entity's, so it clears at once, not only once the new reader's first page arrives. |
 
 ***
 
 ### GiftOptions
-
-Defined in: [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts)
 
 Per-call options for `useGifts().send`.
 
@@ -587,13 +537,13 @@ Per-call options for `useGifts().send`.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="message-3"></a> `message?` | `string` | A plain-text note of at most 500 characters, no links, shown to the recipient inside the app. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="metadata-4"></a> `metadata?` | `Record`\<`string`, `string`\> | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="successurl-3"></a> `successUrl?` | `string` | Where the purchaser returns after paying. Defaults to the current URL. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="redirect-1"></a> `redirect?` | `boolean` | Open in the same tab instead of a new one (redirect checkout). | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="currency-3"></a> `currency?` | `string` | The currency to pay in, lower-case ISO 4217: one the catalog prices the pack in (`usePricing().currencies`); one it does not is refused as `invalid_input` (`currency`). Omit for the catalog's own. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="message-3"></a> `message?` | `string` | A plain-text note of at most 500 characters, no links, shown to the recipient inside the app. |
+| <a id="metadata-4"></a> `metadata?` | `Record`\<`string`, `string`\> | - |
+| <a id="successurl-3"></a> `successUrl?` | `string` | Where the purchaser returns after paying. Defaults to the current URL. |
+| <a id="redirect-1"></a> `redirect?` | `boolean` | Open in the same tab instead of a new one (redirect checkout). |
+| <a id="currency-3"></a> `currency?` | `string` | The currency to pay in, lower-case ISO 4217: one the catalog prices the pack in (`usePricing().currencies`); one it does not is refused as `invalid_input` (`currency`). Omit for the catalog's own. |
 
 ## Type Aliases
 
@@ -629,8 +579,6 @@ type SaveOffer =
 };
 ```
 
-Defined in: [src/convex/integrations/billing/types/lifecycle.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/lifecycle.ts)
-
 The save offer `cancel` answered with, its real terms included: what the
 cancel flow shows before "Cancel my plan".
 
@@ -649,14 +597,14 @@ cancel flow shows before "Cancel my plan".
 }
 ```
 
-| Name | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| `id` | `string` | The offer's id: `acceptOffer` names it, and the server finds what it made by it. | [src/convex/integrations/billing/types/lifecycle.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/lifecycle.ts) |
-| `reason` | [`CancellationReason`](/docs/reference/api/billing#cancellationreason) | - | [src/convex/integrations/billing/types/lifecycle.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/lifecycle.ts) |
-| `kind` | `"pause"` | - | [src/convex/integrations/billing/types/lifecycle.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/lifecycle.ts) |
-| `months` | `number` | How long the plan pauses. | [src/convex/integrations/billing/types/lifecycle.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/lifecycle.ts) |
-| `resumesAt` | `number` | When it resumes by itself, epoch ms: the period's end plus `months`. | [src/convex/integrations/billing/types/lifecycle.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/lifecycle.ts) |
-| `plan` | `string` \| `null` | The current plan's catalog key, `null` for a product the catalog does not name. | [src/convex/integrations/billing/types/lifecycle.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/lifecycle.ts) |
+| Name | Type | Description |
+| ------ | ------ | ------ |
+| `id` | `string` | The offer's id: `acceptOffer` names it, and the server finds what it made by it. |
+| `reason` | [`CancellationReason`](/docs/reference/api/billing#cancellationreason) | - |
+| `kind` | `"pause"` | - |
+| `months` | `number` | How long the plan pauses. |
+| `resumesAt` | `number` | When it resumes by itself, epoch ms: the period's end plus `months`. |
+| `plan` | `string` \| `null` | The current plan's catalog key, `null` for a product the catalog does not name. |
 
 ***
 
@@ -672,13 +620,13 @@ cancel flow shows before "Cancel my plan".
 }
 ```
 
-| Name | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| `id` | `string` | - | [src/convex/integrations/billing/types/lifecycle.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/lifecycle.ts) |
-| `reason` | [`CancellationReason`](/docs/reference/api/billing#cancellationreason) | - | [src/convex/integrations/billing/types/lifecycle.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/lifecycle.ts) |
-| `kind` | `"downgrade"` | - | [src/convex/integrations/billing/types/lifecycle.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/lifecycle.ts) |
-| `plan` | `string` | The cheaper plan's catalog key. | [src/convex/integrations/billing/types/lifecycle.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/lifecycle.ts) |
-| `appliesAt` | `number` \| `null` | When the switch applies, epoch ms: the current period's end. | [src/convex/integrations/billing/types/lifecycle.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/lifecycle.ts) |
+| Name | Type | Description |
+| ------ | ------ | ------ |
+| `id` | `string` | - |
+| `reason` | [`CancellationReason`](/docs/reference/api/billing#cancellationreason) | - |
+| `kind` | `"downgrade"` | - |
+| `plan` | `string` | The cheaper plan's catalog key. |
+| `appliesAt` | `number` \| `null` | When the switch applies, epoch ms: the current period's end. |
 
 ***
 
@@ -698,17 +646,17 @@ cancel flow shows before "Cancel my plan".
 }
 ```
 
-| Name | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| `id` | `string` | - | [src/convex/integrations/billing/types/lifecycle.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/lifecycle.ts) |
-| `reason` | [`CancellationReason`](/docs/reference/api/billing#cancellationreason) | - | [src/convex/integrations/billing/types/lifecycle.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/lifecycle.ts) |
-| `kind` | `"discount"` | - | [src/convex/integrations/billing/types/lifecycle.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/lifecycle.ts) |
-| `discount` | `string` | The catalog discount's key. | [src/convex/integrations/billing/types/lifecycle.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/lifecycle.ts) |
-| `name` | `string` | Its name, as the checkout shows it. | [src/convex/integrations/billing/types/lifecycle.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/lifecycle.ts) |
-| `percentOff?` | `number` | - | [src/convex/integrations/billing/types/lifecycle.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/lifecycle.ts) |
-| `amountOff?` | `Record`\<`string`, `number`\> | A fixed amount off per currency, in the currency's smallest unit. | [src/convex/integrations/billing/types/lifecycle.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/lifecycle.ts) |
-| `duration` | `"once"` \| `"forever"` \| `"repeating"` | - | [src/convex/integrations/billing/types/lifecycle.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/lifecycle.ts) |
-| `months?` | `number` | The months a `repeating` discount lasts. | [src/convex/integrations/billing/types/lifecycle.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/lifecycle.ts) |
+| Name | Type | Description |
+| ------ | ------ | ------ |
+| `id` | `string` | - |
+| `reason` | [`CancellationReason`](/docs/reference/api/billing#cancellationreason) | - |
+| `kind` | `"discount"` | - |
+| `discount` | `string` | The catalog discount's key. |
+| `name` | `string` | Its name, as the checkout shows it. |
+| `percentOff?` | `number` | - |
+| `amountOff?` | `Record`\<`string`, `number`\> | A fixed amount off per currency, in the currency's smallest unit. |
+| `duration` | `"once"` \| `"forever"` \| `"repeating"` | - |
+| `months?` | `number` | The months a `repeating` discount lasts. |
 
 ***
 
@@ -725,8 +673,6 @@ type CancelOutcome =
 };
 ```
 
-Defined in: [src/convex/integrations/billing/types/lifecycle.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/lifecycle.ts)
-
 What `cancelSubscription` answers: the save offer for the reason, or the cancellation and when the plan ends (epoch ms).
 
 ***
@@ -740,16 +686,14 @@ type BillingProduct = {
 } & Record<string, unknown>;
 ```
 
-Defined in: [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts)
-
 A billing-provider product (loose — the provider owns the full shape; cast as needed).
 
 #### Type Declaration
 
-| Name | Type | Defined in |
-| ------ | ------ | ------ |
-| `id` | `string` | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| `name` | `string` | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
+| Name | Type |
+| ------ | ------ |
+| `id` | `string` |
+| `name` | `string` |
 
 ***
 
@@ -772,27 +716,25 @@ type BillingSubscription = {
 } & Record<string, unknown>;
 ```
 
-Defined in: [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts)
-
 A billing-provider subscription (loose — the provider owns the full shape;
 cast as needed). `free` marks the catalog's free plan, a subscription
 too; `productKey` is its product's catalog key (`pro`, `pro:year`).
 
 #### Type Declaration
 
-| Name | Type | Defined in |
-| ------ | ------ | ------ |
-| `id` | `string` | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| `status` | `string` | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| `productId` | `string` | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| `free?` | `true` | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| `productKey?` | `string` | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| `pass?` | \{ `plan`: `string`; `months?`: `number`; `startedAt`: `number`; `endsAt`: `number`; `trial?`: `true`; \} | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| `pass.plan` | `string` | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| `pass.months?` | `number` | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| `pass.startedAt` | `number` | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| `pass.endsAt` | `number` | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| `pass.trial?` | `true` | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
+| Name | Type |
+| ------ | ------ |
+| `id` | `string` |
+| `status` | `string` |
+| `productId` | `string` |
+| `free?` | `true` |
+| `productKey?` | `string` |
+| `pass?` | \{ `plan`: `string`; `months?`: `number`; `startedAt`: `number`; `endsAt`: `number`; `trial?`: `true`; \} |
+| `pass.plan` | `string` |
+| `pass.months?` | `number` |
+| `pass.startedAt` | `number` |
+| `pass.endsAt` | `number` |
+| `pass.trial?` | `true` |
 
 ***
 
@@ -819,28 +761,26 @@ type BillingOrder = {
 } & Record<string, unknown>;
 ```
 
-Defined in: [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts)
-
 A past charge, as the provider's orders API returns it. Field names mirror
 the provider `Order` shape so nothing is lost in translation; the index
 signature keeps the rest reachable without a cast.
 
 #### Type Declaration
 
-| Name | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| `id` | `string` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| `createdAt` | `string` | ISO timestamp of the charge. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| `status` | `string` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| `totalAmount` | `number` | Amount in the currency's minor unit (cents), after discounts and taxes. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| `currency` | `string` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| `paid?` | `boolean` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| `invoiceNumber?` | `string` \| `null` | Assigned when the invoice is finalized; `null` on draft orders. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| `isInvoiceGenerated?` | `boolean` | Whether an invoice PDF exists yet — `getInvoiceUrl` needs one. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| `billingReason?` | `string` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| `productId?` | `string` \| `null` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| `subscriptionId?` | `string` \| `null` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| `product?` | \| \{ `id`: `string`; `name`: `string`; \} \| `null` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
+| Name | Type | Description |
+| ------ | ------ | ------ |
+| `id` | `string` | - |
+| `createdAt` | `string` | ISO timestamp of the charge. |
+| `status` | `string` | - |
+| `totalAmount` | `number` | Amount in the currency's minor unit (cents), after discounts and taxes. |
+| `currency` | `string` | - |
+| `paid?` | `boolean` | - |
+| `invoiceNumber?` | `string` \| `null` | Assigned when the invoice is finalized; `null` on draft orders. |
+| `isInvoiceGenerated?` | `boolean` | Whether an invoice PDF exists yet — `getInvoiceUrl` needs one. |
+| `billingReason?` | `string` | - |
+| `productId?` | `string` \| `null` | - |
+| `subscriptionId?` | `string` \| `null` | - |
+| `product?` | \| \{ `id`: `string`; `name`: `string`; \} \| `null` | - |
 
 ***
 
@@ -857,8 +797,6 @@ type UsageEvent = {
 } & Record<string, unknown>;
 ```
 
-Defined in: [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts)
-
 One ingested usage event, as the provider's events API returns it — the
 source of truth for consumption history (this package keeps no local
 usage ledger). `units` is resolved server-side from the meter's value
@@ -866,14 +804,14 @@ property and is absent when the meter is unknown.
 
 #### Type Declaration
 
-| Name | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| `id` | `string` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| `timestamp` | `string` | ISO timestamp of the event. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| `name` | `string` | The ingested event name (the one the meter filters on). | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| `units?` | `number` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| `unit?` | [`MeterUnit`](/docs/reference/api/billing#meterunit) | What the meter counts, beside `units` when the catalog names its unit. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| `metadata?` | `Record`\<`string`, `string` \| `number` \| `boolean`\> | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
+| Name | Type | Description |
+| ------ | ------ | ------ |
+| `id` | `string` | - |
+| `timestamp` | `string` | ISO timestamp of the event. |
+| `name` | `string` | The ingested event name (the one the meter filters on). |
+| `units?` | `number` | - |
+| `unit?` | [`MeterUnit`](/docs/reference/api/billing#meterunit) | What the meter counts, beside `units` when the catalog names its unit. |
+| `metadata?` | `Record`\<`string`, `string` \| `number` \| `boolean`\> | - |
 
 ***
 
@@ -882,8 +820,6 @@ property and is absent when the meter is unknown.
 ```ts
 type ClientProrationBehavior = "invoice" | "prorate";
 ```
-
-Defined in: [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts)
 
 The subset of the provider's proration behaviours a **client** may choose
 (`ProrationBehavior` in `nuxt-backend/billing` has all four). Both switch
@@ -909,8 +845,6 @@ type CancellationReason =
   | "other";
 ```
 
-Defined in: [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts)
-
 The provider's churn-reason enum, recorded with a cancellation.
 
 ***
@@ -920,8 +854,6 @@ The provider's churn-reason enum, recorded with a cancellation.
 ```ts
 type PlanChangeInterval = "month" | "year";
 ```
-
-Defined in: [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts)
 
 A billing interval a plan is priced at, as a plan change reads it.
 
@@ -941,8 +873,6 @@ type BenefitKind =
   | "feature"
   | "other";
 ```
-
-Defined in: [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts)
 
 What a granted benefit gives, in the package's own words rather than the
 provider's benefit types: a license key, file downloads, a role in a
@@ -974,31 +904,29 @@ type CheckoutArgs = {
 };
 ```
 
-Defined in: [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts)
-
 Args of the generated `generateCheckoutLink` action. The server sells
 only the app's catalog and returns only to the site; the trial is the
 product's own, and a discount by id is the server's to apply.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="productids"></a> `productIds` | `string`[] | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="origin"></a> `origin` | `string` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="successurl"></a> `successUrl` | `string` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="subscriptionid-1"></a> `subscriptionId?` | `string` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="metadata-1"></a> `metadata?` | `Record`\<`string`, `string`\> | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="locale"></a> `locale?` | `string` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="currency"></a> `currency?` | `string` | The currency to pay in, one the catalog prices (`usePricing().currencies`). | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="prefill"></a> `prefill?` | [`CheckoutPrefill`](#checkoutprefill) | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="customfields"></a> `customFields?` | `Record`\<`string`, `string` \| `number` \| `boolean`\> | Values for the organization's custom checkout fields, keyed by field slug. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="requirebillingaddress"></a> `requireBillingAddress?` | `boolean` | Require the full billing address, not just the country. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="allowdiscountcodes"></a> `allowDiscountCodes?` | `boolean` | Let the customer type a discount code (default `true`). | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="discountcode"></a> `discountCode?` | `string` | A discount code to apply up front (a campaign link's), checked by the provider. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="discount"></a> `discount?` | `string` | A public promotion of the catalog, by its key. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="customeripaddress"></a> `customerIpAddress?` | `string` | The visitor's IP address, for the provider's local pricing: read from `/api/backend/visitor-ip`. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="utm"></a> `utm?` | [`CampaignAttribution`](#campaignattribution) | Campaign attribution, stored as `utm_*` metadata. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="productids"></a> `productIds` | `string`[] | - |
+| <a id="origin"></a> `origin` | `string` | - |
+| <a id="successurl"></a> `successUrl` | `string` | - |
+| <a id="subscriptionid-1"></a> `subscriptionId?` | `string` | - |
+| <a id="metadata-1"></a> `metadata?` | `Record`\<`string`, `string`\> | - |
+| <a id="locale"></a> `locale?` | `string` | - |
+| <a id="currency"></a> `currency?` | `string` | The currency to pay in, one the catalog prices (`usePricing().currencies`). |
+| <a id="prefill"></a> `prefill?` | [`CheckoutPrefill`](#checkoutprefill) | - |
+| <a id="customfields"></a> `customFields?` | `Record`\<`string`, `string` \| `number` \| `boolean`\> | Values for the organization's custom checkout fields, keyed by field slug. |
+| <a id="requirebillingaddress"></a> `requireBillingAddress?` | `boolean` | Require the full billing address, not just the country. |
+| <a id="allowdiscountcodes"></a> `allowDiscountCodes?` | `boolean` | Let the customer type a discount code (default `true`). |
+| <a id="discountcode"></a> `discountCode?` | `string` | A discount code to apply up front (a campaign link's), checked by the provider. |
+| <a id="discount"></a> `discount?` | `string` | A public promotion of the catalog, by its key. |
+| <a id="customeripaddress"></a> `customerIpAddress?` | `string` | The visitor's IP address, for the provider's local pricing: read from `/api/backend/visitor-ip`. |
+| <a id="utm"></a> `utm?` | [`CampaignAttribution`](#campaignattribution) | Campaign attribution, stored as `utm_*` metadata. |
 
 ***
 
@@ -1011,16 +939,14 @@ type OrdersArgs = {
 };
 ```
 
-Defined in: [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts)
-
 Args of the `getOrders` action — provider page numbers start at 1.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="page"></a> `page?` | `number` | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="limit"></a> `limit?` | `number` | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="page"></a> `page?` | `number` |
+| <a id="limit"></a> `limit?` | `number` |
 
 ***
 
@@ -1036,19 +962,17 @@ type UsageArgs = {
 };
 ```
 
-Defined in: [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts)
-
 Args of the `getUsageHistory` action (provider event history for one meter).
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="meter"></a> `meter?` | `string` | A configured credit-meter name, or a raw meter id. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="page-1"></a> `page?` | `number` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="limit-1"></a> `limit?` | `number` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="starttimestamp"></a> `startTimestamp?` | `number` | Epoch milliseconds — only events at or after this moment. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="endtimestamp"></a> `endTimestamp?` | `number` | Epoch milliseconds — only events at or before this moment. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="meter"></a> `meter?` | `string` | A configured credit-meter name, or a raw meter id. |
+| <a id="page-1"></a> `page?` | `number` | - |
+| <a id="limit-1"></a> `limit?` | `number` | - |
+| <a id="starttimestamp"></a> `startTimestamp?` | `number` | Epoch milliseconds — only events at or after this moment. |
+| <a id="endtimestamp"></a> `endTimestamp?` | `number` | Epoch milliseconds — only events at or before this moment. |
 
 ***
 
@@ -1069,26 +993,24 @@ type GiftCheckoutArgs = {
 };
 ```
 
-Defined in: [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts)
-
 Args of the `giftCheckout` action: the purchaser's own checkout of a gift
 for someone else: a credit pack by its catalog key, or a plan as a pass by
 its key and a length in months.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="pack"></a> `pack?` | `string` | The credit pack's catalog key (`credits500`). | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="plan-2"></a> `plan?` | `string` | A plan's catalog key, with its `months`: a plan pass. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="months"></a> `months?` | `number` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="recipientemail"></a> `recipientEmail` | `string` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="message"></a> `message?` | `string` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="deliverat"></a> `deliverAt?` | `number` | When the notice goes out and the recipient may claim it, epoch milliseconds, up to a year ahead. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="origin-1"></a> `origin` | `string` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="successurl-1"></a> `successUrl` | `string` | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="metadata-2"></a> `metadata?` | `Record`\<`string`, `string`\> | - | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
-| <a id="currency-1"></a> `currency?` | `string` | The currency to pay in, one the pack's gift is priced in. | [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="pack"></a> `pack?` | `string` | The credit pack's catalog key (`credits500`). |
+| <a id="plan-2"></a> `plan?` | `string` | A plan's catalog key, with its `months`: a plan pass. |
+| <a id="months"></a> `months?` | `number` | - |
+| <a id="recipientemail"></a> `recipientEmail` | `string` | - |
+| <a id="message"></a> `message?` | `string` | - |
+| <a id="deliverat"></a> `deliverAt?` | `number` | When the notice goes out and the recipient may claim it, epoch milliseconds, up to a year ahead. |
+| <a id="origin-1"></a> `origin` | `string` | - |
+| <a id="successurl-1"></a> `successUrl` | `string` | - |
+| <a id="metadata-2"></a> `metadata?` | `Record`\<`string`, `string`\> | - |
+| <a id="currency-1"></a> `currency?` | `string` | The currency to pay in, one the pack's gift is priced in. |
 
 ***
 
@@ -1097,8 +1019,6 @@ its key and a length in months.
 ```ts
 type SentGiftStatus = "scheduled" | "delivered" | "claimed" | "refunded";
 ```
-
-Defined in: [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts)
 
 Where a gift the signed-in person sent stands.
 
@@ -1109,8 +1029,6 @@ Where a gift the signed-in person sent stands.
 ```ts
 type PageFetcher<Item> = (args) => Promise<BillingPage<Item> | Item[] | null>;
 ```
-
-Defined in: [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts)
 
 Fetches one page from a provider-history action.
 
@@ -1140,8 +1058,6 @@ Fetches one page from a provider-history action.
 function toBillingDate(value): Date | null;
 ```
 
-Defined in: [src/runtime/vue/composables/billing-format.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/billing-format.ts)
-
 Provider timestamps reach the client as ISO strings (the component's cache
 stores them that way) but as epoch numbers when an action forwards the SDK's
 `Date` through Convex's JSON wire. Accept both, and never hand a component an
@@ -1168,8 +1084,6 @@ function formatBillingAmount(
    locale?
 ): string;
 ```
-
-Defined in: [src/runtime/vue/composables/billing-format.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/billing-format.ts)
 
 Money the way the provider states it — a minor-unit integer plus an ISO
 currency code — rendered in `locale`, else the app's active
@@ -1201,8 +1115,6 @@ unknown code falls back to the bare amount rather than throwing mid-render.
 function createCheckout(billing): (productIds, opts) => Promise<string>;
 ```
 
-Defined in: [src/runtime/vue/composables/billing-provider.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/billing-provider.ts)
-
 Build a `checkout(productIds, options)` action over a billing namespace —
 shared by [useBilling](#usebilling) (subscriptions) and
 ["runtime/vue/composables/use-credits"!useCredits](/docs/reference/api/use-credits#usecredits) (top-ups),
@@ -1226,8 +1138,6 @@ called during component setup (it sets up the underlying action).
 ```ts
 function createProviderPager<Item>(fetchPage, options?): ProviderPager<Item>;
 ```
-
-Defined in: [src/runtime/vue/composables/billing-provider.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/billing-provider.ts)
 
 The reactive paging both provider-history composables need — `useOrders`
 and `useUsage` differ only in what they fetch. Provider history lives behind
@@ -1263,8 +1173,6 @@ function degrades. Must be called during component setup.
 ```ts
 function useBilling(options?): UseBillingReturn;
 ```
-
-Defined in: [src/runtime/vue/composables/use-billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing.ts)
 
 Reactive billing state plus the full subscription lifecycle — checkout,
 portal, plan change and undoing a scheduled one, cancel (with its save

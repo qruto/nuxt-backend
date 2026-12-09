@@ -18,8 +18,6 @@ navigation:
 type BackendEnv = typeof backendEnv;
 ```
 
-Defined in: [src/convex/app.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/app.ts)
-
 The env declaration the scaffolded `convex.config.ts` passes to `defineApp`.
 
 ***
@@ -29,8 +27,6 @@ The env declaration the scaffolded `convex.config.ts` passes to `defineApp`.
 ```ts
 type BackendEnvironment = "development" | "preview" | "sandbox" | "production";
 ```
-
-Defined in: [src/convex/environment.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/environment.ts)
 
 The kind of deployment the backend runs on.
 
@@ -66,8 +62,6 @@ const backendEnv: {
   MONITORING_DSN: VString<string | undefined, "optional">;
 };
 ```
-
-Defined in: [src/convex/app.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/app.ts)
 
 Environment variables the backend reads, in two tiers.
 
@@ -143,32 +137,32 @@ Extend the set for your own vars (the env proxy throws on undeclared ones):
 
 #### Type Declaration
 
-| Name | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="property-auth_secret"></a> `AUTH_SECRET` | `VString`\<`string`, `"required"`\> | [src/convex/app.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/app.ts) |
-| <a id="property-site_url"></a> `SITE_URL` | `VString`\<`string`, `"required"`\> | [src/convex/app.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/app.ts) |
-| <a id="property-backend_environment"></a> `BACKEND_ENVIRONMENT` | `VUnion`\<`"preview"` \| `"development"` \| `"sandbox"` \| `"production"` \| `undefined`, \[`VLiteral`\<`"development"`, `"required"`\>, `VLiteral`\<`"preview"`, `"required"`\>, `VLiteral`\<`"sandbox"`, `"required"`\>, `VLiteral`\<`"production"`, `"required"`\>\], `"optional"`, `never`\> | [src/convex/app.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/app.ts) |
-| <a id="property-email_api_key"></a> `EMAIL_API_KEY` | `VString`\<`string` \| `undefined`, `"optional"`\> | [src/convex/app.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/app.ts) |
-| <a id="property-email_from"></a> `EMAIL_FROM` | `VString`\<`string` \| `undefined`, `"optional"`\> | [src/convex/app.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/app.ts) |
-| <a id="property-email_marketing_from"></a> `EMAIL_MARKETING_FROM` | `VString`\<`string` \| `undefined`, `"optional"`\> | [src/convex/app.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/app.ts) |
-| <a id="property-email_region"></a> `EMAIL_REGION` | `VUnion`\<`"us-east-1"` \| `"eu-west-1"` \| `"sa-east-1"` \| `"ap-northeast-1"` \| `undefined`, \[`VLiteral`\<`"us-east-1"`, `"required"`\>, `VLiteral`\<`"eu-west-1"`, `"required"`\>, `VLiteral`\<`"sa-east-1"`, `"required"`\>, `VLiteral`\<`"ap-northeast-1"`, `"required"`\>\], `"optional"`, `never`\> | [src/convex/app.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/app.ts) |
-| <a id="property-email_webhook_secret"></a> `EMAIL_WEBHOOK_SECRET` | `VString`\<`string` \| `undefined`, `"optional"`\> | [src/convex/app.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/app.ts) |
-| <a id="property-email_dev_inbox"></a> `EMAIL_DEV_INBOX` | `VString`\<`string` \| `undefined`, `"optional"`\> | [src/convex/app.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/app.ts) |
-| <a id="property-billing_provider"></a> `BILLING_PROVIDER` | `VUnion`\<`"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"` \| `undefined`, \[`VLiteral`\<`"polar"`, `"required"`\>, `VLiteral`\<`"stripe"`, `"required"`\>, `VLiteral`\<`"dodo"`, `"required"`\>, `VLiteral`\<`"creem"`, `"required"`\>\], `"optional"`, `never`\> | [src/convex/app.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/app.ts) |
-| <a id="property-billing_access_token"></a> `BILLING_ACCESS_TOKEN` | `VString`\<`string` \| `undefined`, `"optional"`\> | [src/convex/app.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/app.ts) |
-| <a id="property-billing_webhook_secret"></a> `BILLING_WEBHOOK_SECRET` | `VString`\<`string` \| `undefined`, `"optional"`\> | [src/convex/app.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/app.ts) |
-| <a id="property-ai_gateway_api_key"></a> `AI_GATEWAY_API_KEY` | `VString`\<`string` \| `undefined`, `"optional"`\> | [src/convex/app.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/app.ts) |
-| <a id="property-content_safety_endpoint"></a> `CONTENT_SAFETY_ENDPOINT` | `VString`\<`string` \| `undefined`, `"optional"`\> | [src/convex/app.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/app.ts) |
-| <a id="property-content_safety_key"></a> `CONTENT_SAFETY_KEY` | `VString`\<`string` \| `undefined`, `"optional"`\> | [src/convex/app.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/app.ts) |
-| <a id="property-second_opinion_key"></a> `SECOND_OPINION_KEY` | `VString`\<`string` \| `undefined`, `"optional"`\> | [src/convex/app.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/app.ts) |
-| <a id="property-known_abuse_key"></a> `KNOWN_ABUSE_KEY` | `VString`\<`string` \| `undefined`, `"optional"`\> | [src/convex/app.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/app.ts) |
-| <a id="property-provenance_private_key"></a> `PROVENANCE_PRIVATE_KEY` | `VString`\<`string` \| `undefined`, `"optional"`\> | [src/convex/app.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/app.ts) |
-| <a id="property-provenance_certificate"></a> `PROVENANCE_CERTIFICATE` | `VString`\<`string` \| `undefined`, `"optional"`\> | [src/convex/app.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/app.ts) |
-| <a id="property-push_public_key"></a> `PUSH_PUBLIC_KEY` | `VString`\<`string` \| `undefined`, `"optional"`\> | [src/convex/app.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/app.ts) |
-| <a id="property-push_private_key"></a> `PUSH_PRIVATE_KEY` | `VString`\<`string` \| `undefined`, `"optional"`\> | [src/convex/app.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/app.ts) |
-| <a id="property-protection_proof_secret"></a> `PROTECTION_PROOF_SECRET` | `VString`\<`string` \| `undefined`, `"optional"`\> | [src/convex/app.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/app.ts) |
-| <a id="property-protection_challenge_secret_key"></a> `PROTECTION_CHALLENGE_SECRET_KEY` | `VString`\<`string` \| `undefined`, `"optional"`\> | [src/convex/app.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/app.ts) |
-| <a id="property-monitoring_dsn"></a> `MONITORING_DSN` | `VString`\<`string` \| `undefined`, `"optional"`\> | [src/convex/app.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/app.ts) |
+| Name | Type |
+| ------ | ------ |
+| <a id="property-auth_secret"></a> `AUTH_SECRET` | `VString`\<`string`, `"required"`\> |
+| <a id="property-site_url"></a> `SITE_URL` | `VString`\<`string`, `"required"`\> |
+| <a id="property-backend_environment"></a> `BACKEND_ENVIRONMENT` | `VUnion`\<`"preview"` \| `"development"` \| `"sandbox"` \| `"production"` \| `undefined`, \[`VLiteral`\<`"development"`, `"required"`\>, `VLiteral`\<`"preview"`, `"required"`\>, `VLiteral`\<`"sandbox"`, `"required"`\>, `VLiteral`\<`"production"`, `"required"`\>\], `"optional"`, `never`\> |
+| <a id="property-email_api_key"></a> `EMAIL_API_KEY` | `VString`\<`string` \| `undefined`, `"optional"`\> |
+| <a id="property-email_from"></a> `EMAIL_FROM` | `VString`\<`string` \| `undefined`, `"optional"`\> |
+| <a id="property-email_marketing_from"></a> `EMAIL_MARKETING_FROM` | `VString`\<`string` \| `undefined`, `"optional"`\> |
+| <a id="property-email_region"></a> `EMAIL_REGION` | `VUnion`\<`"us-east-1"` \| `"eu-west-1"` \| `"sa-east-1"` \| `"ap-northeast-1"` \| `undefined`, \[`VLiteral`\<`"us-east-1"`, `"required"`\>, `VLiteral`\<`"eu-west-1"`, `"required"`\>, `VLiteral`\<`"sa-east-1"`, `"required"`\>, `VLiteral`\<`"ap-northeast-1"`, `"required"`\>\], `"optional"`, `never`\> |
+| <a id="property-email_webhook_secret"></a> `EMAIL_WEBHOOK_SECRET` | `VString`\<`string` \| `undefined`, `"optional"`\> |
+| <a id="property-email_dev_inbox"></a> `EMAIL_DEV_INBOX` | `VString`\<`string` \| `undefined`, `"optional"`\> |
+| <a id="property-billing_provider"></a> `BILLING_PROVIDER` | `VUnion`\<`"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"` \| `undefined`, \[`VLiteral`\<`"polar"`, `"required"`\>, `VLiteral`\<`"stripe"`, `"required"`\>, `VLiteral`\<`"dodo"`, `"required"`\>, `VLiteral`\<`"creem"`, `"required"`\>\], `"optional"`, `never`\> |
+| <a id="property-billing_access_token"></a> `BILLING_ACCESS_TOKEN` | `VString`\<`string` \| `undefined`, `"optional"`\> |
+| <a id="property-billing_webhook_secret"></a> `BILLING_WEBHOOK_SECRET` | `VString`\<`string` \| `undefined`, `"optional"`\> |
+| <a id="property-ai_gateway_api_key"></a> `AI_GATEWAY_API_KEY` | `VString`\<`string` \| `undefined`, `"optional"`\> |
+| <a id="property-content_safety_endpoint"></a> `CONTENT_SAFETY_ENDPOINT` | `VString`\<`string` \| `undefined`, `"optional"`\> |
+| <a id="property-content_safety_key"></a> `CONTENT_SAFETY_KEY` | `VString`\<`string` \| `undefined`, `"optional"`\> |
+| <a id="property-second_opinion_key"></a> `SECOND_OPINION_KEY` | `VString`\<`string` \| `undefined`, `"optional"`\> |
+| <a id="property-known_abuse_key"></a> `KNOWN_ABUSE_KEY` | `VString`\<`string` \| `undefined`, `"optional"`\> |
+| <a id="property-provenance_private_key"></a> `PROVENANCE_PRIVATE_KEY` | `VString`\<`string` \| `undefined`, `"optional"`\> |
+| <a id="property-provenance_certificate"></a> `PROVENANCE_CERTIFICATE` | `VString`\<`string` \| `undefined`, `"optional"`\> |
+| <a id="property-push_public_key"></a> `PUSH_PUBLIC_KEY` | `VString`\<`string` \| `undefined`, `"optional"`\> |
+| <a id="property-push_private_key"></a> `PUSH_PRIVATE_KEY` | `VString`\<`string` \| `undefined`, `"optional"`\> |
+| <a id="property-protection_proof_secret"></a> `PROTECTION_PROOF_SECRET` | `VString`\<`string` \| `undefined`, `"optional"`\> |
+| <a id="property-protection_challenge_secret_key"></a> `PROTECTION_CHALLENGE_SECRET_KEY` | `VString`\<`string` \| `undefined`, `"optional"`\> |
+| <a id="property-monitoring_dsn"></a> `MONITORING_DSN` | `VString`\<`string` \| `undefined`, `"optional"`\> |
 
 ## Functions
 
@@ -177,8 +171,6 @@ Extend the set for your own vars (the env proxy throws on undeclared ones):
 ```ts
 function backendEnvironment(): BackendEnvironment | undefined;
 ```
-
-Defined in: [src/convex/app.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/app.ts)
 
 The kind of deployment your functions run on, as its `BACKEND_ENVIRONMENT`
 says: `development`, `preview`, `sandbox` or `production`. `undefined`

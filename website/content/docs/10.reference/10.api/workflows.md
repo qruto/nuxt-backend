@@ -14,22 +14,18 @@ navigation:
 
 ### WorkflowComponents
 
-Defined in: [src/convex/integrations/workflows.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/workflows.ts)
-
 The component handle `setupWorkflows` reads from your generated `components`
 object (the key is picked structurally — pass the whole object).
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="workflow"></a> `workflow` | `WorkflowComponent` | [src/convex/integrations/workflows.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/workflows.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="workflow"></a> `workflow` | `WorkflowComponent` |
 
 ***
 
 ### EmailSequenceStep
-
-Defined in: [src/convex/integrations/workflows.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/workflows.ts)
 
 One email in an [defineEmailSequence](#defineemailsequence) drip.
 
@@ -41,10 +37,10 @@ One email in an [defineEmailSequence](#defineemailsequence) drip.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="after"></a> `after` | `number` | Delay before this step, in milliseconds from the previous one. | [src/convex/integrations/workflows.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/workflows.ts) |
-| <a id="email"></a> `email` | (`data`, `context`) => [`EmailMessage`](/docs/reference/api/email#emailmessage) \| `null` | Build the email for this step — or return `null` to skip it (e.g. the user already activated and the nudge is moot). `context` holds the recipient's language (`locale`, and `t` over the `messages` of the sequence's `email`) and the `brand`. The `html` (a fragment: build it with `html` from `nuxt-backend/email`, which escapes what it interpolates) goes into the layout every packaged email uses, and the `text` gets the footer's words; an `html` that is a whole document (`<html …>`) is sent as it is. | [src/convex/integrations/workflows.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/workflows.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="after"></a> `after` | `number` | Delay before this step, in milliseconds from the previous one. |
+| <a id="email"></a> `email` | (`data`, `context`) => [`EmailMessage`](/docs/reference/api/email#emailmessage) \| `null` | Build the email for this step — or return `null` to skip it (e.g. the user already activated and the nudge is moot). `context` holds the recipient's language (`locale`, and `t` over the `messages` of the sequence's `email`) and the `brand`. The `html` (a fragment: build it with `html` from `nuxt-backend/email`, which escapes what it interpolates) goes into the layout every packaged email uses, and the `text` gets the footer's words; an `html` that is a whole document (`<html …>`) is sent as it is. |
 
 ## Type Aliases
 
@@ -69,8 +65,6 @@ type WorkflowStatus =
 };
 ```
 
-Defined in: node\_modules/@convex-dev/workflow/dist/client/index.d.ts:51
-
 Re-exported so consumers can type a `status` query's `workflowId` arg and
 cast a stored id back to a [WorkflowId](#workflowid) (it is a branded string).
 
@@ -84,16 +78,14 @@ type WorkflowId = string & {
 };
 ```
 
-Defined in: node\_modules/@convex-dev/workflow/dist/types.d.ts:4
-
 Re-exported so consumers can type a `status` query's `workflowId` arg and
 cast a stored id back to a [WorkflowId](#workflowid) (it is a branded string).
 
 #### Type Declaration
 
-| Name | Type | Defined in |
-| ------ | ------ | ------ |
-| `__isWorkflowId` | `true` | node\_modules/@convex-dev/workflow/dist/types.d.ts:5 |
+| Name | Type |
+| ------ | ------ |
+| `__isWorkflowId` | `true` |
 
 ## Functions
 
@@ -102,8 +94,6 @@ cast a stored id back to a [WorkflowId](#workflowid) (it is a branded string).
 ```ts
 function setupWorkflows(components, options?): WorkflowManager;
 ```
-
-Defined in: [src/convex/integrations/workflows.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/workflows.ts)
 
 Configure the [Workflow](https://www.convex.dev/components/workflow)
 component for durable, long-running, multi-step functions. Your overrides are
@@ -154,8 +144,6 @@ function defineEmailSequence<Args>(
    options
 ): RegisteredMutation<"internal", WorkflowArgs<Args>, WorkflowMutationResult<unknown>>;
 ```
-
-Defined in: [src/convex/integrations/workflows.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/workflows.ts)
 
 A durable, multi-step email sequence (onboarding drips, cancellation
 follow-ups): each step sleeps its `after` delay durably (survives restarts

@@ -142,9 +142,17 @@ overrides:
   # certificate) allows ^1.4.0, and the lockfile kept versions in range for the
   # forge advisories: those fixed in 1.4.1 (GHSA-8hrf-8g6f-7xwp,
   # GHSA-jc66-7q78-782g, GHSA-5x38-2vff-x55p and the rest), then those fixed in
-  # 1.4.3 (GHSA-j8rw-jp99-435v, GHSA-w4xr-hqv8-ch44, GHSA-6889-vf6x-f3g5). A
-  # patch on the line listhen already takes. Remove when listhen requires ^1.4.3.
-  'listhen>node-forge': ^1.4.3
+  # 1.4.3 (GHSA-j8rw-jp99-435v, GHSA-w4xr-hqv8-ch44, GHSA-6889-vf6x-f3g5), then
+  # GHSA-w73w-hhm4-q25p, fixed in 1.4.4. A patch on the line listhen already
+  # takes, which pnpm does not move to under a targeted update. Remove when
+  # listhen requires ^1.4.4.
+  'listhen>node-forge': ^1.4.4
+  # js-beautify@2.0.3 (via @vue/test-utils, dev-only) asks for glob ^13.0.6. No
+  # 13.x release fixes the `ignore` brace-expansion limit or the absolute
+  # `ignore` bypass (GHSA-qxr8-q827-836c, GHSA-c6wh-w8c3-cv3g), both fixed in
+  # 14.0.6. js-beautify loads glob only in its CLI, which the test utils never
+  # run, and glob 14 keeps `globSync`. Remove when js-beautify allows ^14.
+  'js-beautify>glob': ^14.0.7
   # vue-router 5.5.2 reads a bare `__VUE_OPTIONS_API__` from its Node entry, so
   # every server render throws (fixed in 5.5.3, inside the cooldown when this
   # was written). Remove once the lockfile holds 5.5.3 or later.

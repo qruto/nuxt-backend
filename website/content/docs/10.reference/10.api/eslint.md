@@ -30,16 +30,14 @@ export default withNuxt(backendEslint())
 
 ### BackendEslintOptions
 
-Defined in: [src/eslint.ts](https://github.com/qruto/nuxt-backend/blob/main/src/eslint.ts)
-
 Options of [backendEslint](#backendeslint).
 
 #### Properties
 
-| Property | Type | Default value | Description | Defined in |
-| ------ | ------ | ------ | ------ | ------ |
-| <a id="functionsdir"></a> `functionsDir?` | `string` | `'backend'` | The functions directory, relative to the lint root. It is the `functions` entry of `convex.json`, `backend` in every scaffolded app. | [src/eslint.ts](https://github.com/qruto/nuxt-backend/blob/main/src/eslint.ts) |
-| <a id="rules"></a> `rules?` | `RulesConfig` | `undefined` | Rule levels that override or extend [BACKEND\_ESLINT\_RULES](#backend_eslint_rules). | [src/eslint.ts](https://github.com/qruto/nuxt-backend/blob/main/src/eslint.ts) |
+| Property | Type | Default value | Description |
+| ------ | ------ | ------ | ------ |
+| <a id="functionsdir"></a> `functionsDir?` | `string` | `'backend'` | The functions directory, relative to the lint root. It is the `functions` entry of `convex.json`, `backend` in every scaffolded app. |
+| <a id="rules"></a> `rules?` | `RulesConfig` | `undefined` | Rule levels that override or extend [BACKEND\_ESLINT\_RULES](#backend_eslint_rules). |
 
 ## Variables
 
@@ -48,8 +46,6 @@ Options of [backendEslint](#backendeslint).
 ```ts
 const BACKEND_ESLINT_RULES: Readonly<Record<string, "error" | "warn">>;
 ```
-
-Defined in: [src/eslint.ts](https://github.com/qruto/nuxt-backend/blob/main/src/eslint.ts)
 
 The rules the preset turns on, at the levels of the plugin's own
 recommended config. It leaves out what that config leaves out:
@@ -63,8 +59,6 @@ recommended config. It leaves out what that config leaves out:
 ```ts
 function backendEslint(options?): Config<RulesConfig>[];
 ```
-
-Defined in: [src/eslint.ts](https://github.com/qruto/nuxt-backend/blob/main/src/eslint.ts)
 
 Two flat-config entries: `nuxt-backend:convex` applies the Convex rules to
 the functions directory (tests excluded), and `nuxt-backend:generated`

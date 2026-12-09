@@ -14,66 +14,58 @@ navigation:
 
 ### EmailStatus
 
-Defined in: [src/runtime/vue/composables/use-email-status.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-email-status.ts)
-
 Email delivery status (mirrors the component `status` query).
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="status"></a> `status` | `string` | [src/runtime/vue/composables/use-email-status.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-email-status.ts) |
-| <a id="errormessage"></a> `errorMessage` | `string` \| `null` | [src/runtime/vue/composables/use-email-status.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-email-status.ts) |
-| <a id="bounced"></a> `bounced` | `boolean` | [src/runtime/vue/composables/use-email-status.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-email-status.ts) |
-| <a id="complained"></a> `complained` | `boolean` | [src/runtime/vue/composables/use-email-status.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-email-status.ts) |
-| <a id="failed"></a> `failed` | `boolean` | [src/runtime/vue/composables/use-email-status.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-email-status.ts) |
-| <a id="deliverydelayed"></a> `deliveryDelayed` | `boolean` | [src/runtime/vue/composables/use-email-status.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-email-status.ts) |
-| <a id="opened"></a> `opened` | `boolean` | [src/runtime/vue/composables/use-email-status.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-email-status.ts) |
-| <a id="clicked"></a> `clicked` | `boolean` | [src/runtime/vue/composables/use-email-status.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-email-status.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="status"></a> `status` | `string` |
+| <a id="errormessage"></a> `errorMessage` | `string` \| `null` |
+| <a id="bounced"></a> `bounced` | `boolean` |
+| <a id="complained"></a> `complained` | `boolean` |
+| <a id="failed"></a> `failed` | `boolean` |
+| <a id="deliverydelayed"></a> `deliveryDelayed` | `boolean` |
+| <a id="opened"></a> `opened` | `boolean` |
+| <a id="clicked"></a> `clicked` | `boolean` |
 
 ***
 
 ### EmailApi
 
-Defined in: [src/runtime/vue/composables/use-email-status.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-email-status.ts)
-
 The `email` function group re-exported from your `backend/email.ts`.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="getemailstatus"></a> `getEmailStatus?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, \{ `emailId`: `string`; \}, [`EmailStatus`](#emailstatus) \| `null`\> | [src/runtime/vue/composables/use-email-status.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-email-status.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="getemailstatus"></a> `getEmailStatus?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, \{ `emailId`: `string`; \}, [`EmailStatus`](#emailstatus) \| `null`\> |
 
 ***
 
 ### UseEmailStatusOptions
 
-Defined in: [src/runtime/vue/composables/use-email-status.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-email-status.ts)
-
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="emailid"></a> `emailId` | `MaybeRefOrGetter`\<`string` \| `null` \| `undefined`\> | The email to track (a value, ref or getter), as `send` returned it. Tracking pauses while it is `null`, `undefined` or blank. | [src/runtime/vue/composables/use-email-status.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-email-status.ts) |
-| <a id="api"></a> `api?` | [`EmailApi`](#emailapi) | Override the injected `api.email` namespace (or the `getEmailStatus` ref). | [src/runtime/vue/composables/use-email-status.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-email-status.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="emailid"></a> `emailId` | `MaybeRefOrGetter`\<`string` \| `null` \| `undefined`\> | The email to track (a value, ref or getter), as `send` returned it. Tracking pauses while it is `null`, `undefined` or blank. |
+| <a id="api"></a> `api?` | [`EmailApi`](#emailapi) | Override the injected `api.email` namespace (or the `getEmailStatus` ref). |
 
 ***
 
 ### UseEmailStatusReturn
 
-Defined in: [src/runtime/vue/composables/use-email-status.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-email-status.ts)
-
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="data"></a> `data` | `ComputedRef`\<[`EmailStatus`](#emailstatus) \| `null` \| `undefined`\> | The full status record: `null` if no such email, `undefined` until the first read lands, while paused, and after a failed read. | [src/runtime/vue/composables/use-email-status.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-email-status.ts) |
-| <a id="status-1"></a> `status` | `ComputedRef`\<`string` \| `undefined`\> | The status string (`queued` \| `sent` \| `delivered` \| `bounced` \| …), or `undefined`. | [src/runtime/vue/composables/use-email-status.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-email-status.ts) |
-| <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` until the first status for the current id lands; `false` while paused. | [src/runtime/vue/composables/use-email-status.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-email-status.ts) |
-| <a id="error"></a> `error` | `ComputedRef`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the status could not be read, or `null`. A failed delivery is `isFailed`, not this. | [src/runtime/vue/composables/use-email-status.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-email-status.ts) |
-| <a id="isdelivered"></a> `isDelivered` | `ComputedRef`\<`boolean`\> | `true` once the email is delivered. | [src/runtime/vue/composables/use-email-status.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-email-status.ts) |
-| <a id="isfailed"></a> `isFailed` | `ComputedRef`\<`boolean`\> | `true` if the email bounced, was marked as spam, or failed to send. | [src/runtime/vue/composables/use-email-status.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-email-status.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="data"></a> `data` | `ComputedRef`\<[`EmailStatus`](#emailstatus) \| `null` \| `undefined`\> | The full status record: `null` if no such email, `undefined` until the first read lands, while paused, and after a failed read. |
+| <a id="status-1"></a> `status` | `ComputedRef`\<`string` \| `undefined`\> | The status string (`queued` \| `sent` \| `delivered` \| `bounced` \| …), or `undefined`. |
+| <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` until the first status for the current id lands; `false` while paused. |
+| <a id="error"></a> `error` | `ComputedRef`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the status could not be read, or `null`. A failed delivery is `isFailed`, not this. |
+| <a id="isdelivered"></a> `isDelivered` | `ComputedRef`\<`boolean`\> | `true` once the email is delivered. |
+| <a id="isfailed"></a> `isFailed` | `ComputedRef`\<`boolean`\> | `true` if the email bounced, was marked as spam, or failed to send. |
 
 ## Functions
 
@@ -82,8 +74,6 @@ Defined in: [src/runtime/vue/composables/use-email-status.ts](https://github.com
 ```ts
 function useEmailStatus(options): UseEmailStatusReturn;
 ```
-
-Defined in: [src/runtime/vue/composables/use-email-status.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-email-status.ts)
 
 Reactive delivery status for a sent email. Updates live as delivery webhooks
 advance the status (queued → sent → delivered/bounced). Reads through the

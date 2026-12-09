@@ -14,49 +14,43 @@ navigation:
 
 ### AiStreamApi
 
-Defined in: [src/runtime/vue/composables/use-ai-stream.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-ai-stream.ts)
-
 The `{ start, body }` pair an `ai.stream(...)` definition exports.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="start"></a> `start` | `unknown` | The start action — reserves credits and returns `{ streamId }`. | [src/runtime/vue/composables/use-ai-stream.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-ai-stream.ts) |
-| <a id="body"></a> `body` | `unknown` | The reactive persisted-body query. | [src/runtime/vue/composables/use-ai-stream.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-ai-stream.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="start"></a> `start` | `unknown` | The start action — reserves credits and returns `{ streamId }`. |
+| <a id="body"></a> `body` | `unknown` | The reactive persisted-body query. |
 
 ***
 
 ### UseAiStreamOptions
 
-Defined in: [src/runtime/vue/composables/use-ai-stream.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-ai-stream.ts)
-
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="streamid"></a> `streamId?` | `MaybeRefOrGetter`\<`string` \| `null` \| `undefined`\> | Attach to an existing stream (viewer mode — e.g. after a reload) instead of driving a new one. The persisted body streams in reactively. | [src/runtime/vue/composables/use-ai-stream.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-ai-stream.ts) |
-| <a id="url"></a> `url?` | `MaybeRefOrGetter`\<`string` \| `undefined`\> | Override the stream endpoint. Default `<convex site url>/ai/stream`. | [src/runtime/vue/composables/use-ai-stream.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-ai-stream.ts) |
-| <a id="headers"></a> `headers?` | `MaybeRefOrGetter`\<`Record`\<`string`, `string`\> \| `undefined`\> | Extra headers for the driving fetch. | [src/runtime/vue/composables/use-ai-stream.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-ai-stream.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="streamid"></a> `streamId?` | `MaybeRefOrGetter`\<`string` \| `null` \| `undefined`\> | Attach to an existing stream (viewer mode — e.g. after a reload) instead of driving a new one. The persisted body streams in reactively. |
+| <a id="url"></a> `url?` | `MaybeRefOrGetter`\<`string` \| `undefined`\> | Override the stream endpoint. Default `<convex site url>/ai/stream`. |
+| <a id="headers"></a> `headers?` | `MaybeRefOrGetter`\<`Record`\<`string`, `string`\> \| `undefined`\> | Extra headers for the driving fetch. |
 
 ***
 
 ### UseAiStreamReturn
 
-Defined in: [src/runtime/vue/composables/use-ai-stream.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-ai-stream.ts)
-
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="text"></a> `text` | `ComputedRef`\<`string`\> | The streamed text so far (live while driving; persisted otherwise). | [src/runtime/vue/composables/use-ai-stream.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-ai-stream.ts) |
-| <a id="status"></a> `status` | `ComputedRef`\<[`AiStreamStatus`](#aistreamstatus)\> | - | [src/runtime/vue/composables/use-ai-stream.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-ai-stream.ts) |
-| <a id="isstreaming"></a> `isStreaming` | `ComputedRef`\<`boolean`\> | - | [src/runtime/vue/composables/use-ai-stream.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-ai-stream.ts) |
-| <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while `start` waits for the server to accept the stream. | [src/runtime/vue/composables/use-ai-stream.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-ai-stream.ts) |
-| <a id="streamid-1"></a> `streamId` | `ComputedRef`\<`string` \| `undefined`\> | The active stream's id — hand it to another client to watch along. | [src/runtime/vue/composables/use-ai-stream.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-ai-stream.ts) |
-| <a id="error"></a> `error` | `ComputedRef`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last `start` failed — a refusal such as `insufficient_credits`, `rate_limited` or `unauthenticated`, or anything else as `unavailable` (see the composable conventions) — else why its driving fetch failed (the text keeps following the persisted body), else why the persisted body could not be read, else `null`. Cleared when the next `start` begins. | [src/runtime/vue/composables/use-ai-stream.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-ai-stream.ts) |
-| <a id="start-1"></a> `start` | (`args?`) => `Promise`\<`string`\> | Start a new metered stream: runs the `start` action (credits reserve, rate limit), then drives the HTTP stream. Resolves with the stream id as soon as driving begins. A failed start ends in `status: 'error'` with the failure in `error`, and rejects with the error the call threw. | [src/runtime/vue/composables/use-ai-stream.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-ai-stream.ts) |
-| <a id="stop"></a> `stop` | () => `void` | Abort the driving fetch, or a start still waiting for the server (the server releases the unfinished spend). `status` reads `'idle'` at once. | [src/runtime/vue/composables/use-ai-stream.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-ai-stream.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="text"></a> `text` | `ComputedRef`\<`string`\> | The streamed text so far (live while driving; persisted otherwise). |
+| <a id="status"></a> `status` | `ComputedRef`\<[`AiStreamStatus`](#aistreamstatus)\> | - |
+| <a id="isstreaming"></a> `isStreaming` | `ComputedRef`\<`boolean`\> | - |
+| <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while `start` waits for the server to accept the stream. |
+| <a id="streamid-1"></a> `streamId` | `ComputedRef`\<`string` \| `undefined`\> | The active stream's id — hand it to another client to watch along. |
+| <a id="error"></a> `error` | `ComputedRef`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last `start` failed — a refusal such as `insufficient_credits`, `rate_limited` or `unauthenticated`, or anything else as `unavailable` (see the composable conventions) — else why its driving fetch failed (the text keeps following the persisted body), else why the persisted body could not be read, else `null`. Cleared when the next `start` begins. |
+| <a id="start-1"></a> `start` | (`args?`) => `Promise`\<`string`\> | Start a new metered stream: runs the `start` action (credits reserve, rate limit), then drives the HTTP stream. Resolves with the stream id as soon as driving begins. A failed start ends in `status: 'error'` with the failure in `error`, and rejects with the error the call threw. |
+| <a id="stop"></a> `stop` | () => `void` | Abort the driving fetch, or a start still waiting for the server (the server releases the unfinished spend). `status` reads `'idle'` at once. |
 
 ## Type Aliases
 
@@ -66,8 +60,6 @@ Defined in: [src/runtime/vue/composables/use-ai-stream.ts](https://github.com/qr
 type AiStreamStatus = "idle" | "pending" | "streaming" | "done" | "error" | "timeout";
 ```
 
-Defined in: [src/runtime/vue/composables/use-ai-stream.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-ai-stream.ts)
-
 ## Functions
 
 ### useAiStream()
@@ -75,8 +67,6 @@ Defined in: [src/runtime/vue/composables/use-ai-stream.ts](https://github.com/qr
 ```ts
 function useAiStream(stream, options?): UseAiStreamReturn;
 ```
-
-Defined in: [src/runtime/vue/composables/use-ai-stream.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-ai-stream.ts)
 
 **`Experimental`**
 

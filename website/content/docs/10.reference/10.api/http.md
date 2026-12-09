@@ -14,8 +14,6 @@ navigation:
 
 ### RegisterBackendRoutesOptions
 
-Defined in: [src/convex/integrations/http.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/http.ts)
-
 One call to mount every inbound route the backend handles on your Convex
 HTTP router: the auth routes, the guarded
 billing events endpoint (entitlement refresh + gift fulfilment), the
@@ -33,25 +31,25 @@ outcome lands in the component's delivery log.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="auth"></a> `auth` | \{ `authComponent`: \{ `registerRoutes`: (...`args`) => `void`; `safeGetAuthUser?`: (`ctx`) => `Promise`\< \| \{ `role?`: `string` \| `null`; `banned?`: `boolean` \| `null`; \} \| `null` \| `undefined`\>; \}; `createAuth`: `unknown`; \} | From `setupAuth`: mounts the auth HTTP routes. | [src/convex/integrations/http.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/http.ts) |
-| `auth.authComponent` | \{ `registerRoutes`: (...`args`) => `void`; `safeGetAuthUser?`: (`ctx`) => `Promise`\< \| \{ `role?`: `string` \| `null`; `banned?`: `boolean` \| `null`; \} \| `null` \| `undefined`\>; \} | - | [src/convex/integrations/http.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/http.ts) |
-| `auth.authComponent.registerRoutes` | (...`args`) => `void` | - | [src/convex/integrations/http.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/http.ts) |
-| `auth.authComponent.safeGetAuthUser?` | (`ctx`) => `Promise`\< \| \{ `role?`: `string` \| `null`; `banned?`: `boolean` \| `null`; \} \| `null` \| `undefined`\> | The account behind a request's session: the health route serves its detail to an admin. | [src/convex/integrations/http.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/http.ts) |
-| `auth.createAuth` | `unknown` | - | [src/convex/integrations/http.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/http.ts) |
-| <a id="billing"></a> `billing` | \{ `webhookHandler`: (`ctx`, `request`) => `Promise`\<`Response`\>; \} | From `setupBilling`: mounts the guarded billing events webhook at [RegisterBackendRoutesOptions.billingPath](#billingpath) (fail-closed statuses, redelivery dedupe, delivery logging — pass the whole `billing` instance). Every workspace (or account, with `billTo: 'user'`) the auth routes make is handed to it too, which starts the catalog's free plan for it, and a workspace the auth routes delete is refused while it holds a paid subscription. | [src/convex/integrations/http.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/http.ts) |
-| `billing.webhookHandler` | (`ctx`, `request`) => `Promise`\<`Response`\> | - | [src/convex/integrations/http.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/http.ts) |
-| <a id="email"></a> `email` | \{ `webhookHandler`: (`ctx`, `request`) => `Promise`\<`Response`\>; \} | From `setupEmail`: mounts the email events webhook at [RegisterBackendRoutesOptions.emailPath](#emailpath), and the RFC 8058 one-click unsubscribe at `/email/unsubscribe` (`GET` sends the reader to the unsubscribe page, `POST` unsubscribes at once). | [src/convex/integrations/http.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/http.ts) |
-| `email.webhookHandler` | (`ctx`, `request`) => `Promise`\<`Response`\> | - | [src/convex/integrations/http.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/http.ts) |
-| <a id="ai"></a> `ai` | \{ `httpHandler`: `unknown`; `corsOrigin`: `string`; \} | From `setupAi`: mounts the metered stream endpoint at [RegisterBackendRoutesOptions.aiPath](#aipath). | [src/convex/integrations/http.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/http.ts) |
-| `ai.httpHandler` | `unknown` | - | [src/convex/integrations/http.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/http.ts) |
-| `ai.corsOrigin` | `string` | - | [src/convex/integrations/http.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/http.ts) |
-| <a id="storage"></a> `storage?` | \{ \} | From `setupStorage`, when the app keeps files: mounts the route that serves `storage.signedUrl`'s expiring URLs (`GET /storage/<id>`). Without it, a signed URL answers 404. | [src/convex/integrations/http.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/http.ts) |
-| <a id="billingpath"></a> `billingPath?` | `string` | Route for the billing events webhook. Default `/billing/events`. | [src/convex/integrations/http.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/http.ts) |
-| <a id="emailpath"></a> `emailPath?` | `string` | Route for the email events webhook. Default `/email/events`. | [src/convex/integrations/http.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/http.ts) |
-| <a id="aipath"></a> `aiPath?` | `string` | Route for the AI stream endpoint. Default `/ai/stream`. | [src/convex/integrations/http.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/http.ts) |
-| <a id="adminroles"></a> `adminRoles?` | readonly `string`[] | The roles that count as admin for the backend's health: a session whose account holds one reads the detail (each layer's reason, the env it lacks). Default `['admin']`, as `createFunctions` takes them. | [src/convex/integrations/http.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/http.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="auth"></a> `auth` | \{ `authComponent`: \{ `registerRoutes`: (...`args`) => `void`; `safeGetAuthUser?`: (`ctx`) => `Promise`\< \| \{ `role?`: `string` \| `null`; `banned?`: `boolean` \| `null`; \} \| `null` \| `undefined`\>; \}; `createAuth`: `unknown`; \} | From `setupAuth`: mounts the auth HTTP routes. |
+| `auth.authComponent` | \{ `registerRoutes`: (...`args`) => `void`; `safeGetAuthUser?`: (`ctx`) => `Promise`\< \| \{ `role?`: `string` \| `null`; `banned?`: `boolean` \| `null`; \} \| `null` \| `undefined`\>; \} | - |
+| `auth.authComponent.registerRoutes` | (...`args`) => `void` | - |
+| `auth.authComponent.safeGetAuthUser?` | (`ctx`) => `Promise`\< \| \{ `role?`: `string` \| `null`; `banned?`: `boolean` \| `null`; \} \| `null` \| `undefined`\> | The account behind a request's session: the health route serves its detail to an admin. |
+| `auth.createAuth` | `unknown` | - |
+| <a id="billing"></a> `billing` | \{ `webhookHandler`: (`ctx`, `request`) => `Promise`\<`Response`\>; \} | From `setupBilling`: mounts the guarded billing events webhook at [RegisterBackendRoutesOptions.billingPath](#billingpath) (fail-closed statuses, redelivery dedupe, delivery logging — pass the whole `billing` instance). Every workspace (or account, with `billTo: 'user'`) the auth routes make is handed to it too, which starts the catalog's free plan for it, and a workspace the auth routes delete is refused while it holds a paid subscription. |
+| `billing.webhookHandler` | (`ctx`, `request`) => `Promise`\<`Response`\> | - |
+| <a id="email"></a> `email` | \{ `webhookHandler`: (`ctx`, `request`) => `Promise`\<`Response`\>; \} | From `setupEmail`: mounts the email events webhook at [RegisterBackendRoutesOptions.emailPath](#emailpath), and the RFC 8058 one-click unsubscribe at `/email/unsubscribe` (`GET` sends the reader to the unsubscribe page, `POST` unsubscribes at once). |
+| `email.webhookHandler` | (`ctx`, `request`) => `Promise`\<`Response`\> | - |
+| <a id="ai"></a> `ai` | \{ `httpHandler`: `unknown`; `corsOrigin`: `string`; \} | From `setupAi`: mounts the metered stream endpoint at [RegisterBackendRoutesOptions.aiPath](#aipath). |
+| `ai.httpHandler` | `unknown` | - |
+| `ai.corsOrigin` | `string` | - |
+| <a id="storage"></a> `storage?` | \{ \} | From `setupStorage`, when the app keeps files: mounts the route that serves `storage.signedUrl`'s expiring URLs (`GET /storage/<id>`). Without it, a signed URL answers 404. |
+| <a id="billingpath"></a> `billingPath?` | `string` | Route for the billing events webhook. Default `/billing/events`. |
+| <a id="emailpath"></a> `emailPath?` | `string` | Route for the email events webhook. Default `/email/events`. |
+| <a id="aipath"></a> `aiPath?` | `string` | Route for the AI stream endpoint. Default `/ai/stream`. |
+| <a id="adminroles"></a> `adminRoles?` | readonly `string`[] | The roles that count as admin for the backend's health: a session whose account holds one reads the detail (each layer's reason, the env it lacks). Default `['admin']`, as `createFunctions` takes them. |
 
 ## Functions
 
@@ -60,8 +58,6 @@ outcome lands in the component's delivery log.
 ```ts
 function registerBackendRoutes(http, options): void;
 ```
-
-Defined in: [src/convex/integrations/http.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/http.ts)
 
 Mount every route the backend serves on the app's HTTP router: the auth
 routes, the billing and email webhooks, the

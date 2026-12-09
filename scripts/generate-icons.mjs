@@ -25,6 +25,7 @@ const publicDir = join(fileURLToPath(new URL('..', import.meta.url)), 'website',
 const plate = '#26292e'
 const native = 44
 
+// fallow-ignore-next-line security-sink -- the repository's own mark at a fixed path; verified 2026-12-09
 const source = readFileSync(join(publicDir, 'favicon.svg'), 'utf-8')
 const nativeSize = ` width="${native}" height="${native}"`
 if (!source.includes(nativeSize)) {
@@ -95,11 +96,13 @@ for (const { file, size, render } of outputs) {
     console.error(`generate-icons: ${file} rendered at ${width}×${height}, expected ${size}×${size}.`)
     process.exit(1)
   }
+  // fallow-ignore-next-line security-sink -- `file` is one of the fixed output names above, under website/public; verified 2026-12-09
   writeFileSync(join(publicDir, file), data)
   console.log(`${file.padEnd(40)} ${String(size).padStart(3)}×${size}  ${String(data.length).padStart(6)} B`)
 }
 
 const icoSizes = [16, 32, 48]
 const icoData = ico(await Promise.all(icoSizes.map(async size => ({ size, data: await renderMark(size) }))))
+// fallow-ignore-next-line security-sink -- a fixed output under website/public; verified 2026-12-09
 writeFileSync(join(publicDir, 'favicon.ico'), icoData)
 console.log(`${'favicon.ico'.padEnd(40)} ${icoSizes.join('/')}  ${String(icoData.length).padStart(6)} B`)

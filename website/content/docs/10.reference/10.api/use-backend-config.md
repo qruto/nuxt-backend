@@ -18,8 +18,6 @@ navigation:
 function useBackendConfig(): BackendAppConfig;
 ```
 
-Defined in: [src/runtime/vue/composables/use-backend-config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-backend-config.ts)
-
 `appConfig.backend` with the package defaults merged in — the shipped
 components read content (plan catalog, labels, brand) through this, so a
 partial user config is always safe to destructure. Reactive via

@@ -14,19 +14,15 @@ navigation:
 
 ### UseWorkflowStatusOptions
 
-Defined in: [src/runtime/vue/composables/use-workflow.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workflow.ts)
-
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="workflowid"></a> `workflowId` | `MaybeRefOrGetter`\<`string` \| `null` \| `undefined`\> | The workflow to watch (a value, ref or getter). The subscription pauses while it is `null`, `undefined` or blank. | [src/runtime/vue/composables/use-workflow.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workflow.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="workflowid"></a> `workflowId` | `MaybeRefOrGetter`\<`string` \| `null` \| `undefined`\> | The workflow to watch (a value, ref or getter). The subscription pauses while it is `null`, `undefined` or blank. |
 
 ***
 
 ### UseWorkflowStatusReturn
-
-Defined in: [src/runtime/vue/composables/use-workflow.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workflow.ts)
 
 #### Type Parameters
 
@@ -36,11 +32,11 @@ Defined in: [src/runtime/vue/composables/use-workflow.ts](https://github.com/qru
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="data"></a> `data` | `ComputedRef`\<`FunctionReturnType`\<`Query`\> \| `undefined`\> | The status your query returns: `undefined` until the first read lands, while paused, and after a failed read. | [src/runtime/vue/composables/use-workflow.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workflow.ts) |
-| <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` until the first read for the current id lands; `false` while paused. | [src/runtime/vue/composables/use-workflow.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workflow.ts) |
-| <a id="error"></a> `error` | `ComputedRef`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the read failed, or `null`. | [src/runtime/vue/composables/use-workflow.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workflow.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="data"></a> `data` | `ComputedRef`\<`FunctionReturnType`\<`Query`\> \| `undefined`\> | The status your query returns: `undefined` until the first read lands, while paused, and after a failed read. |
+| <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` until the first read for the current id lands; `false` while paused. |
+| <a id="error"></a> `error` | `ComputedRef`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the read failed, or `null`. |
 
 ## Functions
 
@@ -49,8 +45,6 @@ Defined in: [src/runtime/vue/composables/use-workflow.ts](https://github.com/qru
 ```ts
 function useWorkflowStatus<Query>(query, options): UseWorkflowStatusReturn<Query>;
 ```
-
-Defined in: [src/runtime/vue/composables/use-workflow.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workflow.ts)
 
 **`Experimental`**
 

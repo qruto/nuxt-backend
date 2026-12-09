@@ -29,8 +29,6 @@ today, and follows them as they move.
 
 ### RenderEmailOptions
 
-Defined in: [src/runtime/test-utils/email.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/email.ts)
-
 **`Experimental`**
 
 What [renderEmail](#renderemail) renders with: `setupEmail`'s rendering options, and the deployment's settings it would read.
@@ -41,27 +39,25 @@ What [renderEmail](#renderemail) renders with: `setupEmail`'s rendering options,
 
 #### Properties
 
-| Property | Type | Description | Inherited from | Defined in |
-| ------ | ------ | ------ | ------ | ------ |
-| <a id="templates"></a> `templates?` | [`EmailTemplateOverrides`](/docs/reference/api/email#emailtemplateoverrides) | **`Experimental`** Overrides by template name; see [EmailTemplateOverrides](/docs/reference/api/email#emailtemplateoverrides). | `EmailRenderOptions.templates` | [src/convex/email-templates.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/email-templates.ts) |
-| <a id="messages"></a> `messages?` | [`EmailMessages`](/docs/reference/api/email#emailmessages) | **`Experimental`** The words in other languages; see [EmailMessages](/docs/reference/api/email#emailmessages). | `EmailRenderOptions.messages` | [src/convex/email-templates.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/email-templates.ts) |
-| <a id="defaultlocale"></a> `defaultLocale?` | `string` | **`Experimental`** The language for a recipient whose own has no messages, and for one nobody knows. Default `'en'`. | `EmailRenderOptions.defaultLocale` | [src/convex/email-templates.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/email-templates.ts) |
-| <a id="locales"></a> `locales?` | readonly `string`[] | **`Experimental`** The languages the app serves, as its `@nuxtjs/i18n` `locales` codes. An email is written, and its links prefixed, only in one of these or `defaultLocale`. Default: the languages `messages` carries; without `messages`, the package's own translations, unless `localePaths` prefixes the links. | `EmailRenderOptions.locales` | [src/convex/email-templates.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/email-templates.ts) |
-| <a id="localepaths"></a> `localePaths?` | [`EmailLocalePaths`](/docs/reference/api/email#emaillocalepaths) | **`Experimental`** Whether email links carry the language in their path; see [EmailLocalePaths](/docs/reference/api/email#emaillocalepaths). | `EmailRenderOptions.localePaths` | [src/convex/email-templates.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/email-templates.ts) |
-| <a id="brand"></a> `brand?` | \{ `name?`: `string`; `logo?`: `string`; \} | **`Experimental`** The app's name and logo; see [EmailBrand](/docs/reference/api/email#emailbrand). | `EmailRenderOptions.brand` | [src/convex/email-templates.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/email-templates.ts) |
-| `brand.name?` | `string` | - | - | [src/convex/email-templates.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/email-templates.ts) |
-| `brand.logo?` | `string` | - | - | [src/convex/email-templates.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/email-templates.ts) |
-| <a id="theme"></a> `theme?` | [`EmailTheme`](/docs/reference/api/email#emailtheme) | **`Experimental`** The layout's colors in each scheme and its fonts; see [EmailTheme](/docs/reference/api/email#emailtheme). Every key is optional. | `EmailRenderOptions.theme` | [src/convex/email-templates.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/email-templates.ts) |
-| <a id="labels"></a> `labels?` | [`AppLabels`](/docs/reference/api/email#applabels) | **`Experimental`** The labels app config sets (`appConfig.backend.labels`), as the module writes them to `labels.generated.ts`: read before `messages`, as the app's pages read them before its i18n messages, so an email or a notification says what the pages say. See [AppLabels](/docs/reference/api/email#applabels). | `EmailRenderOptions.labels` | [src/convex/email-templates.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/email-templates.ts) |
-| <a id="locale"></a> `locale?` | `string` | **`Experimental`** The recipient's language, as `user.locale` holds it. Default: the default locale. | - | [src/runtime/test-utils/email.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/email.ts) |
-| <a id="siteurl"></a> `siteUrl?` | `string` | **`Experimental`** The site the brand links to and the links point at, as `SITE_URL`. Default `https://app.example.com`. | - | [src/runtime/test-utils/email.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/email.ts) |
-| <a id="from"></a> `from?` | `string` | **`Experimental`** The sender, as `EMAIL_FROM`: its display name names the brand when `brand.name` does not. | - | [src/runtime/test-utils/email.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/email.ts) |
+| Property | Type | Description | Inherited from |
+| ------ | ------ | ------ | ------ |
+| <a id="templates"></a> `templates?` | [`EmailTemplateOverrides`](/docs/reference/api/email#emailtemplateoverrides) | **`Experimental`** Overrides by template name; see [EmailTemplateOverrides](/docs/reference/api/email#emailtemplateoverrides). | `EmailRenderOptions.templates` |
+| <a id="messages"></a> `messages?` | [`EmailMessages`](/docs/reference/api/email#emailmessages) | **`Experimental`** The words in other languages; see [EmailMessages](/docs/reference/api/email#emailmessages). | `EmailRenderOptions.messages` |
+| <a id="defaultlocale"></a> `defaultLocale?` | `string` | **`Experimental`** The language for a recipient whose own has no messages, and for one nobody knows. Default `'en'`. | `EmailRenderOptions.defaultLocale` |
+| <a id="locales"></a> `locales?` | readonly `string`[] | **`Experimental`** The languages the app serves, as its `@nuxtjs/i18n` `locales` codes. An email is written, and its links prefixed, only in one of these or `defaultLocale`. Default: the languages `messages` carries; without `messages`, the package's own translations, unless `localePaths` prefixes the links. | `EmailRenderOptions.locales` |
+| <a id="localepaths"></a> `localePaths?` | [`EmailLocalePaths`](/docs/reference/api/email#emaillocalepaths) | **`Experimental`** Whether email links carry the language in their path; see [EmailLocalePaths](/docs/reference/api/email#emaillocalepaths). | `EmailRenderOptions.localePaths` |
+| <a id="brand"></a> `brand?` | \{ `name?`: `string`; `logo?`: `string`; \} | **`Experimental`** The app's name and logo; see [EmailBrand](/docs/reference/api/email#emailbrand). | `EmailRenderOptions.brand` |
+| `brand.name?` | `string` | - | - |
+| `brand.logo?` | `string` | - | - |
+| <a id="theme"></a> `theme?` | [`EmailTheme`](/docs/reference/api/email#emailtheme) | **`Experimental`** The layout's colors in each scheme and its fonts; see [EmailTheme](/docs/reference/api/email#emailtheme). Every key is optional. | `EmailRenderOptions.theme` |
+| <a id="labels"></a> `labels?` | [`AppLabels`](/docs/reference/api/email#applabels) | **`Experimental`** The labels app config sets (`appConfig.backend.labels`), as the module writes them to `labels.generated.ts`: read before `messages`, as the app's pages read them before its i18n messages, so an email or a notification says what the pages say. See [AppLabels](/docs/reference/api/email#applabels). | `EmailRenderOptions.labels` |
+| <a id="locale"></a> `locale?` | `string` | **`Experimental`** The recipient's language, as `user.locale` holds it. Default: the default locale. | - |
+| <a id="siteurl"></a> `siteUrl?` | `string` | **`Experimental`** The site the brand links to and the links point at, as `SITE_URL`. Default `https://app.example.com`. | - |
+| <a id="from"></a> `from?` | `string` | **`Experimental`** The sender, as `EMAIL_FROM`: its display name names the brand when `brand.name` does not. | - |
 
 ***
 
 ### BackendMockUser
-
-Defined in: [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts)
 
 **`Experimental`**
 
@@ -77,22 +73,20 @@ The signed-in account: Better Auth's user fields, with the admin plugin's `role`
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="id"></a> `id` | `string` | **`Experimental`** Default: `'user-1'`. | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
-| <a id="name"></a> `name` | `string` | **`Experimental`** Default: `'Ada Lovelace'`. | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
-| <a id="email"></a> `email` | `string` | **`Experimental`** Default: `'ada@example.com'`. | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
-| <a id="emailverified"></a> `emailVerified` | `boolean` | **`Experimental`** Default: `true`. | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
-| <a id="image"></a> `image?` | `string` \| `null` | **`Experimental`** | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
-| <a id="role"></a> `role` | `string` | **`Experimental`** The app-wide role (`'admin'`, or several comma-separated); `'user'` by default. | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
-| <a id="banned"></a> `banned?` | `boolean` | **`Experimental`** | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
-| <a id="lastloginmethod"></a> `lastLoginMethod?` | `string` \| `null` | **`Experimental`** How the account last signed in (`'passkey'`, `'email-otp'`); the built-in sign-in answers set it. | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="id"></a> `id` | `string` | **`Experimental`** Default: `'user-1'`. |
+| <a id="name"></a> `name` | `string` | **`Experimental`** Default: `'Ada Lovelace'`. |
+| <a id="email"></a> `email` | `string` | **`Experimental`** Default: `'ada@example.com'`. |
+| <a id="emailverified"></a> `emailVerified` | `boolean` | **`Experimental`** Default: `true`. |
+| <a id="image"></a> `image?` | `string` \| `null` | **`Experimental`** |
+| <a id="role"></a> `role` | `string` | **`Experimental`** The app-wide role (`'admin'`, or several comma-separated); `'user'` by default. |
+| <a id="banned"></a> `banned?` | `boolean` | **`Experimental`** |
+| <a id="lastloginmethod"></a> `lastLoginMethod?` | `string` \| `null` | **`Experimental`** How the account last signed in (`'passkey'`, `'email-otp'`); the built-in sign-in answers set it. |
 
 ***
 
 ### BackendMockWorkspace
-
-Defined in: [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts)
 
 **`Experimental`**
 
@@ -100,22 +94,20 @@ A workspace the account belongs to, with its role there and, optionally, who els
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="id-1"></a> `id` | `string` | **`Experimental`** | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
-| <a id="name-1"></a> `name` | `string` | **`Experimental`** | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
-| <a id="slug"></a> `slug` | `string` | **`Experimental`** | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
-| <a id="logo"></a> `logo?` | `string` \| `null` | **`Experimental`** | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
-| <a id="createdat"></a> `createdAt` | `number` | **`Experimental`** | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
-| <a id="role-1"></a> `role` | `string` | **`Experimental`** The signed-in account's role here. Default: `'owner'`. | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
-| <a id="members"></a> `members?` | [`WorkspaceMember`](/docs/reference/api/use-workspace#workspacemember)[] | **`Experimental`** Everyone in it. Default: the signed-in account alone, with `role`. | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
-| <a id="invitations"></a> `invitations?` | [`WorkspaceInvitation`](/docs/reference/api/use-workspace#workspaceinvitation)[] | **`Experimental`** The invitations it has sent. Default: none. | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="id-1"></a> `id` | `string` | **`Experimental`** |
+| <a id="name-1"></a> `name` | `string` | **`Experimental`** |
+| <a id="slug"></a> `slug` | `string` | **`Experimental`** |
+| <a id="logo"></a> `logo?` | `string` \| `null` | **`Experimental`** |
+| <a id="createdat"></a> `createdAt` | `number` | **`Experimental`** |
+| <a id="role-1"></a> `role` | `string` | **`Experimental`** The signed-in account's role here. Default: `'owner'`. |
+| <a id="members"></a> `members?` | [`WorkspaceMember`](/docs/reference/api/use-workspace#workspacemember)[] | **`Experimental`** Everyone in it. Default: the signed-in account alone, with `role`. |
+| <a id="invitations"></a> `invitations?` | [`WorkspaceInvitation`](/docs/reference/api/use-workspace#workspaceinvitation)[] | **`Experimental`** The invitations it has sent. Default: none. |
 
 ***
 
 ### BackendMockInvitation
-
-Defined in: [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts)
 
 **`Experimental`**
 
@@ -127,24 +119,22 @@ An invitation sent to the account, with what the invitation page shows about it.
 
 #### Properties
 
-| Property | Type | Description | Inherited from | Defined in |
-| ------ | ------ | ------ | ------ | ------ |
-| <a id="workspacename"></a> `workspaceName?` | `string` | **`Experimental`** Default: the workspace's name when the account knows it, else its id. | - | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
-| <a id="workspaceslug"></a> `workspaceSlug?` | `string` | **`Experimental`** Default: the workspace's slug when the account knows it, else its id. | - | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
-| <a id="inviteremail"></a> `inviterEmail?` | `string` | **`Experimental`** Default: `'inviter@example.com'`. | - | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
-| <a id="id-2"></a> `id` | `string` | **`Experimental`** | `ReceivedInvitation.id` | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="email-1"></a> `email` | `string` | **`Experimental`** | `ReceivedInvitation.email` | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="role-2"></a> `role?` | `string` \| `null` | **`Experimental`** | `ReceivedInvitation.role` | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="status"></a> `status` | `string` | **`Experimental`** | `ReceivedInvitation.status` | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="workspaceid"></a> `workspaceId` | `string` | **`Experimental`** | `ReceivedInvitation.workspaceId` | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="inviterid"></a> `inviterId` | `string` | **`Experimental`** | `ReceivedInvitation.inviterId` | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="expiresat"></a> `expiresAt` | `string` \| `number` \| `Date` | **`Experimental`** | `ReceivedInvitation.expiresAt` | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
+| Property | Type | Description | Inherited from |
+| ------ | ------ | ------ | ------ |
+| <a id="workspacename"></a> `workspaceName?` | `string` | **`Experimental`** Default: the workspace's name when the account knows it, else its id. | - |
+| <a id="workspaceslug"></a> `workspaceSlug?` | `string` | **`Experimental`** Default: the workspace's slug when the account knows it, else its id. | - |
+| <a id="inviteremail"></a> `inviterEmail?` | `string` | **`Experimental`** Default: `'inviter@example.com'`. | - |
+| <a id="id-2"></a> `id` | `string` | **`Experimental`** | `ReceivedInvitation.id` |
+| <a id="email-1"></a> `email` | `string` | **`Experimental`** | `ReceivedInvitation.email` |
+| <a id="role-2"></a> `role?` | `string` \| `null` | **`Experimental`** | `ReceivedInvitation.role` |
+| <a id="status"></a> `status` | `string` | **`Experimental`** | `ReceivedInvitation.status` |
+| <a id="workspaceid"></a> `workspaceId` | `string` | **`Experimental`** | `ReceivedInvitation.workspaceId` |
+| <a id="inviterid"></a> `inviterId` | `string` | **`Experimental`** | `ReceivedInvitation.inviterId` |
+| <a id="expiresat"></a> `expiresAt` | `string` \| `number` \| `Date` | **`Experimental`** | `ReceivedInvitation.expiresAt` |
 
 ***
 
 ### BackendMockState
-
-Defined in: [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts)
 
 **`Experimental`**
 
@@ -153,24 +143,22 @@ composable reading it follows, as it would follow the live backend.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="user"></a> `user` | [`BackendMockUser`](#backendmockuser) \| `null` | **`Experimental`** The signed-in account, or `null` while signed out. | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
-| <a id="session"></a> `session` | \{ \[`field`: `string`\]: `unknown`; `id?`: `string`; `impersonatedBy?`: `string` \| `null`; \} | **`Experimental`** Session fields beyond the ones the mock derives (`userId`, `activeOrganizationId`); `id` defaults to `session-<user id>`. | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
-| `session.id?` | `string` | - | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
-| `session.impersonatedBy?` | `string` \| `null` | - | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
-| <a id="isloading"></a> `isLoading` | `boolean` | **`Experimental`** `true` while the session is still being read: the session reads as pending, with no account yet. | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
-| <a id="workspaces"></a> `workspaces` | [`BackendMockWorkspace`](#backendmockworkspace)[] | **`Experimental`** The account's workspaces. | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
-| <a id="activeworkspace"></a> `activeWorkspace` | `string` \| `null` | **`Experimental`** The id of the active workspace, or `null` for none. | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
-| <a id="invitations-1"></a> `invitations` | [`BackendMockInvitation`](#backendmockinvitation)[] | **`Experimental`** Invitations sent to the account, which it can accept or decline. | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
-| <a id="passkeys"></a> `passkeys` | [`Passkey`](/docs/reference/api/use-passkeys#passkey)[] | **`Experimental`** The account's passkeys. | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
-| <a id="queries"></a> `queries` | `Record`\<`string`, `unknown`\> | **`Experimental`** Query results by function name (`'billing:getCredits'`): a value, or a function of the query's arguments. A query with no entry, or whose function returns `undefined`, is still loading. | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="user"></a> `user` | [`BackendMockUser`](#backendmockuser) \| `null` | **`Experimental`** The signed-in account, or `null` while signed out. |
+| <a id="session"></a> `session` | \{ \[`field`: `string`\]: `unknown`; `id?`: `string`; `impersonatedBy?`: `string` \| `null`; \} | **`Experimental`** Session fields beyond the ones the mock derives (`userId`, `activeOrganizationId`); `id` defaults to `session-<user id>`. |
+| `session.id?` | `string` | - |
+| `session.impersonatedBy?` | `string` \| `null` | - |
+| <a id="isloading"></a> `isLoading` | `boolean` | **`Experimental`** `true` while the session is still being read: the session reads as pending, with no account yet. |
+| <a id="workspaces"></a> `workspaces` | [`BackendMockWorkspace`](#backendmockworkspace)[] | **`Experimental`** The account's workspaces. |
+| <a id="activeworkspace"></a> `activeWorkspace` | `string` \| `null` | **`Experimental`** The id of the active workspace, or `null` for none. |
+| <a id="invitations-1"></a> `invitations` | [`BackendMockInvitation`](#backendmockinvitation)[] | **`Experimental`** Invitations sent to the account, which it can accept or decline. |
+| <a id="passkeys"></a> `passkeys` | [`Passkey`](/docs/reference/api/use-passkeys#passkey)[] | **`Experimental`** The account's passkeys. |
+| <a id="queries"></a> `queries` | `Record`\<`string`, `unknown`\> | **`Experimental`** Query results by function name (`'billing:getCredits'`): a value, or a function of the query's arguments. A query with no entry, or whose function returns `undefined`, is still loading. |
 
 ***
 
 ### BackendMockInit
-
-Defined in: [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts)
 
 **`Experimental`**
 
@@ -178,24 +166,22 @@ What [createBackendMock](#createbackendmock) starts from: every field optional, 
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="user-1"></a> `user?` | `Partial`\<[`BackendMockUser`](#backendmockuser)\> \| `null` | **`Experimental`** Signed in as this account, its missing fields filled in; `null` or left out: signed out. | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
-| <a id="session-1"></a> `session?` | \{ \[`field`: `string`\]: `unknown`; `id?`: `string`; `impersonatedBy?`: `string` \| `null`; \} | **`Experimental`** | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
-| `session.id?` | `string` | - | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
-| `session.impersonatedBy?` | `string` \| `null` | - | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
-| <a id="isloading-1"></a> `isLoading?` | `boolean` | **`Experimental`** | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
-| <a id="workspaces-1"></a> `workspaces?` | (`Partial`\<[`BackendMockWorkspace`](#backendmockworkspace)\> & \{ `id`: `string`; \})[] | **`Experimental`** Default: one personal workspace the account owns. | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
-| <a id="activeworkspace-1"></a> `activeWorkspace?` | `string` \| `null` | **`Experimental`** Default: the first workspace. | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
-| <a id="invitations-2"></a> `invitations?` | [`BackendMockInvitation`](#backendmockinvitation)[] | **`Experimental`** | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
-| <a id="passkeys-1"></a> `passkeys?` | [`Passkey`](/docs/reference/api/use-passkeys#passkey)[] | **`Experimental`** | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
-| <a id="queries-1"></a> `queries?` | `Record`\<`string`, `unknown`\> | **`Experimental`** | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="user-1"></a> `user?` | `Partial`\<[`BackendMockUser`](#backendmockuser)\> \| `null` | **`Experimental`** Signed in as this account, its missing fields filled in; `null` or left out: signed out. |
+| <a id="session-1"></a> `session?` | \{ \[`field`: `string`\]: `unknown`; `id?`: `string`; `impersonatedBy?`: `string` \| `null`; \} | **`Experimental`** |
+| `session.id?` | `string` | - |
+| `session.impersonatedBy?` | `string` \| `null` | - |
+| <a id="isloading-1"></a> `isLoading?` | `boolean` | **`Experimental`** |
+| <a id="workspaces-1"></a> `workspaces?` | (`Partial`\<[`BackendMockWorkspace`](#backendmockworkspace)\> & \{ `id`: `string`; \})[] | **`Experimental`** Default: one personal workspace the account owns. |
+| <a id="activeworkspace-1"></a> `activeWorkspace?` | `string` \| `null` | **`Experimental`** Default: the first workspace. |
+| <a id="invitations-2"></a> `invitations?` | [`BackendMockInvitation`](#backendmockinvitation)[] | **`Experimental`** |
+| <a id="passkeys-1"></a> `passkeys?` | [`Passkey`](/docs/reference/api/use-passkeys#passkey)[] | **`Experimental`** |
+| <a id="queries-1"></a> `queries?` | `Record`\<`string`, `unknown`\> | **`Experimental`** |
 
 ***
 
 ### BackendMockCall
-
-Defined in: [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts)
 
 **`Experimental`**
 
@@ -203,17 +189,15 @@ One call the mock answered: a backend function by its name, or an auth client me
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="kind"></a> `kind` | `"query"` \| `"action"` \| `"mutation"` \| `"auth"` | **`Experimental`** | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
-| <a id="name-2"></a> `name` | `string` | **`Experimental`** `'billing:generateCheckoutLink'` for a function, `'organization.setActive'` for an auth client method. | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
-| <a id="args"></a> `args` | `unknown` | **`Experimental`** | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="kind"></a> `kind` | `"query"` \| `"action"` \| `"mutation"` \| `"auth"` | **`Experimental`** |
+| <a id="name-2"></a> `name` | `string` | **`Experimental`** `'billing:generateCheckoutLink'` for a function, `'organization.setActive'` for an auth client method. |
+| <a id="args"></a> `args` | `unknown` | **`Experimental`** |
 
 ***
 
 ### BackendMock
-
-Defined in: [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts)
 
 **`Experimental`**
 
@@ -221,15 +205,15 @@ The fake backend [createBackendMock](#createbackendmock) returns.
 
 #### Properties
 
-| Property | Modifier | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ | ------ |
-| <a id="state"></a> `state` | `readonly` | [`BackendMockState`](#backendmockstate) | **`Experimental`** The reactive state every read answers from. | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
-| <a id="calls"></a> `calls` | `readonly` | [`BackendMockCall`](#backendmockcall)[] | **`Experimental`** Every mutation, action, one-off query and auth client call, in order. | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
-| <a id="callsto"></a> `callsTo` | `public` | (`name`) => `unknown`[] | **`Experimental`** The arguments of each call to `name`, in order. | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
-| <a id="stub"></a> `stub` | `public` | (`name`, `answer`) => [`BackendMock`](#backendmock) | **`Experimental`** Answer `name` with `answer(args)` from now on: a query's result, a mutation's or action's return value, an auth client method's `data`. A throw (or a rejection) fails the call. Clears a `fail` on the name. | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
-| <a id="fail"></a> `fail` | `public` | (`name`, `error`) => [`BackendMock`](#backendmock) | **`Experimental`** Fail `name` with `error` from now on: a query reads it as its error, a mutation or action rejects with it, and an auth client method answers `{ data: null, error }` the way Better Auth's client does. An auth read fails by its hook's name (`'useActiveOrganization'`; `'useSession'` reads as signed out). | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
-| <a id="signin"></a> `signIn` | `public` | (`fields?`) => [`BackendMockUser`](#backendmockuser) | **`Experimental`** Sign in, as the account the mock started with or a default one, with `fields` over it. | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
-| <a id="signout"></a> `signOut` | `public` | () => `void` | **`Experimental`** Sign out. | [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts) |
+| Property | Modifier | Type | Description |
+| ------ | ------ | ------ | ------ |
+| <a id="state"></a> `state` | `readonly` | [`BackendMockState`](#backendmockstate) | **`Experimental`** The reactive state every read answers from. |
+| <a id="calls"></a> `calls` | `readonly` | [`BackendMockCall`](#backendmockcall)[] | **`Experimental`** Every mutation, action, one-off query and auth client call, in order. |
+| <a id="callsto"></a> `callsTo` | `public` | (`name`) => `unknown`[] | **`Experimental`** The arguments of each call to `name`, in order. |
+| <a id="stub"></a> `stub` | `public` | (`name`, `answer`) => [`BackendMock`](#backendmock) | **`Experimental`** Answer `name` with `answer(args)` from now on: a query's result, a mutation's or action's return value, an auth client method's `data`. A throw (or a rejection) fails the call. Clears a `fail` on the name. |
+| <a id="fail"></a> `fail` | `public` | (`name`, `error`) => [`BackendMock`](#backendmock) | **`Experimental`** Fail `name` with `error` from now on: a query reads it as its error, a mutation or action rejects with it, and an auth client method answers `{ data: null, error }` the way Better Auth's client does. An auth read fails by its hook's name (`'useActiveOrganization'`; `'useSession'` reads as signed out). |
+| <a id="signin"></a> `signIn` | `public` | (`fields?`) => [`BackendMockUser`](#backendmockuser) | **`Experimental`** Sign in, as the account the mock started with or a default one, with `fields` over it. |
+| <a id="signout"></a> `signOut` | `public` | () => `void` | **`Experimental`** Sign out. |
 
 ## Type Aliases
 
@@ -240,8 +224,6 @@ type BackendMockName =
   | string
 | FunctionReference<"query" | "mutation" | "action", "public" | "internal">;
 ```
-
-Defined in: [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts)
 
 **`Experimental`**
 
@@ -256,8 +238,6 @@ A backend function by name (`'billing:getCredits'`) or reference
 ```ts
 function backendTestAliases(): Record<string, string>;
 ```
-
-Defined in: [src/runtime/test-utils/aliases.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/aliases.ts)
 
 **`Experimental`**
 
@@ -317,8 +297,6 @@ function renderEmail<Name>(
 ): Promise<EmailMessage>;
 ```
 
-Defined in: [src/runtime/test-utils/email.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/email.ts)
-
 **`Experimental`**
 
 Render one of the emails the package sends, as `setupEmail` with the same
@@ -364,8 +342,6 @@ expect(message.subject).toBe('Willkommen')
 ```ts
 function createBackendMock(init?): BackendMock;
 ```
-
-Defined in: [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts)
 
 **`Experimental`**
 
@@ -423,8 +399,6 @@ test('the balance follows the backend', async () => {
 function resetBackendMock(): void;
 ```
 
-Defined in: [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts)
-
 **`Experimental`**
 
 Forget every mock: the active one, the signed-out fallback and the
@@ -442,8 +416,6 @@ signed-out mock until a test makes its own.
 ```ts
 function backendMockProvides(): Record<symbol, unknown>;
 ```
-
-Defined in: [src/runtime/test-utils/mock.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/test-utils/mock.ts)
 
 **`Experimental`**
 

@@ -96,14 +96,16 @@ so the reasoning is reviewed with the code. Today those are, in what the package
 whose destination is the deployment's own URL (the AI stream and the health route, from runtime
 config; the file route and a knowledge upload, from the deployment's own file storage), the app's
 own same-origin routes (the health, visitor-IP, proof and dev-log routes, the passkey client's
-literal auth paths), a provider-issued URL opened after its scheme is checked, two regexes built
+literal auth paths), the human-check provider's fixed script URL, a provider-issued URL opened
+after its scheme is checked, two regexes built
 from fixed identifiers (a PEM label, a paths-file key) and the SHA-1 key identifier RFC 5280
 defines. In the CLI: the doctor's probe of the project's own `SITE_URL` (CodeQL reports
 the same probe as `js/file-access-to-http`, and the site carries a `codeql[…]` comment with the
 same reasoning) and of its deployment's origin, `doctor --prod`'s anonymous probes of production's
 live site, at the origin its `SITE_URL` names, the billing provider's own API host, and the spawns
 of the project's own Convex CLI and the developer's Vercel CLI (no shell but Windows' `.cmd` shim,
-fixed subcommands, every value on stdin). In development only: the DevTools panel's calls to its own
+fixed subcommands, every value on stdin). In development only: the DevTools panel's file server behind its containment check, its
+sandboxed email preview, the linked Vercel project file, the panel's calls to its own
 dev server and its package versions read from a fixed list, and a regex the playground builds from an escaped search term. The
 repository's own scripts carry the rest, each for a binary or an origin of the repository's own.
 
@@ -247,20 +249,20 @@ second scanner: secret scanning still reads every file, the vendored skills incl
 ### Open alerts, and why
 
 The alerts a maintainer dismisses rather than fixes, each with where its code runs. Each was
-traced on 2026-10-18 or later (re-checked against
-`main` on 2026-11-01); the reason to dismiss with is the last sentence of its row.
+traced on 2026-10-18 or later (the dependency rows re-checked against `main` on 2026-12-09); the
+reason to dismiss with is the last sentence of its row. `osv-scanner.toml` skips the same
+advisories in the weekly scan, each until 2027-01-31, plus five whose osv.dev records lost an
+upper bound (Nuxt 4.7.0 and vue-i18n 11.4.26 are past their fixes).
 
 | Alert | What it is | Reachability |
 | --- | --- | --- |
-| Dependabot: `braces` ≤ 3.0.3 (GHSA-vfj7-8cjw-p6xm, high, no patched version) | Stack exhaustion on a deeply nested brace pattern | Through `micromatch`, only in build tooling: Nuxt's and Nitro's globbing, Nuxt Content and the docs site's other modules. The package's one runtime path, `@nuxtjs/mcp-toolkit` → `vite-plugin-singlefile`, moved to `picomatch` in 2.3.4: this repository's lockfile resolves it (`pnpm why braces --prod --filter nuxt-backend` is empty), and so does an app's fresh install, since the toolkit asks for `^2.3.3`; an app whose lockfile holds 2.3.3 drops `braces` with `pnpm update vite-plugin-singlefile`. Either way every pattern is a developer's own config at build time; nothing passes a request's input to a glob. *Vulnerable code is not actually used.* |
 | CodeQL #139: `js/file-access-to-http` in `src/doctor.ts` | An outbound request whose URL comes from a file | `nuxt-backend doctor` POSTs an empty body to the deployment's own HTTP-actions origin, read from the project's `.env.local` (the only place a local or self-hosted deployment's site port is written). No file content but that origin leaves the machine. *Used in tests* does not fit; *false positive* does. |
 | CodeQL #138: `js/file-access-to-http` in `src/cli/eject.ts` | The same query | `nuxt-backend upgrade` fetches the packaged copy of an ejected file from jsDelivr (`cdn.jsdelivr.net/npm/nuxt-backend@<version>/<path>`) to diff it. The version comes from the stamp `eject` wrote into that file, URL-encoded, and the path is one of the package's own; nothing else from the file is sent. *False positive.* |
 | CodeQL #137: `js/file-access-to-http` in `scripts/try/kit.mjs` | The same query | The contributor kit asks `http://127.0.0.1:<port>` whether the local deployment on that port is this checkout's, with the port read from `website/.env.local`. A loopback request in a repository script, never shipped. *False positive.* |
-| Dependabot: `minimatch` < 11.0.1 (GHSA-g3hv-75wg-m249, medium, patched only in 11) | Denial of service through glob-part amplification | Through ESLint, TypeDoc, Nuxt Content, `glob` and `editorconfig`: development and build tooling, each matching the repository's own config patterns. Nothing in what the package ships depends on it (`pnpm why minimatch --prod --filter nuxt-backend` is empty), and 5.x, 9.x and 10.x get no backport. *Vulnerable code is not actually used.* |
-| Dependabot: `glob` 9.0.0 to 14.0.1 (GHSA-3g3m-2fjr-6pw4, moderate, patched in 14.0.2) | A walk given an `AbortSignal` keeps reading the filesystem after the signal aborts | Through Nitro's file tracer (`@vercel/nft`), `@npmcli/*` under the Nuxt CLI, `archiver-utils` and `js-beautify`: build and development tooling, each walking the repository's own files with patterns of its own config. Nothing in what the package ships depends on it (`pnpm why glob --prod --filter nuxt-backend` is empty), and 10.x and 13.x get no backport. *Vulnerable code is not actually used.* |
-| Dependabot: `deepmerge` 4.3.1 (GHSA-gcqx-w48m-w2h4, low, no patched version) | `mergeObject()` can return an object with a poisoned prototype | Through `@rollup/plugin-node-resolve`, which merges the build's own resolver options at build time. Not in what the package ships. *Vulnerable code is not actually used.* |
-| Dependabot: `fallow` < 3.34.0 (GHSA-h4fr-cmh5-qr62, GHSA-jfwm-3p3c-6hx5, low); osv-scanner the same | An analyzed repository's config can make fallow test or read paths outside its root | fallow is the quality gate's CLI and only ever analyzes this repository. It stays on 3.33.1 until the clone groups 3.34 detects are removed (`.github/dependabot.yml` says why). *Tolerable risk.* |
-| osv-scanner: `zod` 3.25.76 (GHSA-mrhx-c7xc-m3w5, high, patched only in 4.6.6) | Validating an oversized constrained collection can exhaust memory | Only in the docs site, through Nuxt Content's own schema code, which validates the site's committed content at build time. The package's runtime resolves zod 4.6.7. *Vulnerable code is not actually used.* |
+| Dependabot: `minimatch` 10.2.6 (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4, medium, patched only in 11) | Denial of service through glob-part amplification; `escape()` output that matches more or less than its input | Through typescript-eslint (ESLint, and the i18n plugin's build-time parser), TypeDoc, `editorconfig` (js-beautify's CLI) and `readdir-glob` (archiver, under Nitro): development and build tooling, each matching the repository's own config patterns. The amplification needs an `optimizationLevel` of 2 or more, which none of them sets, and only `editorconfig` calls `escape()`, which the test utils never load. Nothing in what the package ships depends on it (`pnpm why minimatch --prod --filter nuxt-backend` is empty), and 10.x gets no backport. *Vulnerable code is not actually used.* |
+| Dependabot: `tar` 7.5.22 (19 alerts, high and medium, patched in 8.0.0 or 8.0.2; one in 7.5.24) | Parsing and extraction flaws when reading an archive (PAX headers, entry bookkeeping, memory) | Through `@mapbox/node-pre-gyp` under `@vercel/nft`, Nitro's build-time file tracer, which loads node-pre-gyp only to evaluate `find()` calls; only its install and package commands load `tar`, and nothing here runs them, so no archive is ever extracted. node-pre-gyp asks for `^7.4.0`, so `tar` 8 cannot resolve, and 7.5.24 fixes one advisory while keeping the rest. *Vulnerable code is not actually used.* |
+| Dependabot: `ws` 8.21.0 and 8.21.3 (GHSA-37g9-w4hg-h9qr, high, patched in 8.23.0) | Memory exhaustion through unbounded automatic pong responses | `convex` pins `ws` 8.21.0 exactly and loads it only in its CLI, as a client of the project's own deployment; `engine.io-client` (Nuxt Content's preview mode, through `socket.io-client`) allows `~8.21.0` but runs in the browser, where the native WebSocket replaces `ws`. The repository's own `ws` resolves 8.23.1. *Vulnerable code is not actually used.* |
+| Dependabot and osv-scanner: `zod` 3.25.76 (GHSA-mrhx-c7xc-m3w5, high, patched only in 4.6.6) | Validating an oversized constrained collection can exhaust memory | Only in the docs site, through Nuxt Content's own schema code (and `zod-to-json-schema` under it), which validates the site's committed content at build time. The package's runtime resolves zod 4.6.7. *Vulnerable code is not actually used.* |
 | Secret scanning #1 and #2: Stripe webhook signing secret in `test/unit/webhook-guard.test.ts` | Two made-up `whsec_` fixtures, never issued by any provider | Gone from the tree: the test builds its secrets at run time now. They stay in history. *Used in tests.* |
 
 ### What the package ships to apps

@@ -14,38 +14,34 @@ navigation:
 
 ### UseReauthenticationOptions
 
-Defined in: [src/runtime/vue/composables/use-reauthentication.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-reauthentication.ts)
-
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="prompt"></a> `prompt?` | `boolean` | This component asks the person itself, with markup of its own over `isRequired`, `step` and the step actions. While it is mounted, `reauthenticate()` waits for it, and a `<ReauthenticateDialog>` mounted after it stays closed. With no prompt on the page, neither one of these nor a `<ReauthenticateDialog>`, nobody can confirm: what asks is refused at once, as it came, and a development build warns. | [src/runtime/vue/composables/use-reauthentication.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-reauthentication.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="prompt"></a> `prompt?` | `boolean` | This component asks the person itself, with markup of its own over `isRequired`, `step` and the step actions. While it is mounted, `reauthenticate()` waits for it, and a `<ReauthenticateDialog>` mounted after it stays closed. With no prompt on the page, neither one of these nor a `<ReauthenticateDialog>`, nobody can confirm: what asks is refused at once, as it came, and a development build warns. |
 
 ***
 
 ### UseReauthenticationReturn
 
-Defined in: [src/runtime/vue/composables/use-reauthentication.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-reauthentication.ts)
-
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="isrequired"></a> `isRequired` | `ComputedRef`\<`boolean`\> | `true` while the app waits for the person to sign in again: an action was refused as `reauthentication_required`, or `reauthenticate()` asked. `<ReauthenticateDialog>` is open while it is. App-wide: every call of the composable reads the same one. | [src/runtime/vue/composables/use-reauthentication.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-reauthentication.ts) |
-| <a id="step"></a> `step` | `Ref`\<[`ReauthenticationStep`](#reauthenticationstep)\> | Where the person is: `choose` (a passkey, or a code), then `verify-code`. | [src/runtime/vue/composables/use-reauthentication.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-reauthentication.ts) |
-| <a id="email"></a> `email` | `ComputedRef`\<`string` \| `null`\> | The address the code goes to: the signed-in account's own, never one typed in. | [src/runtime/vue/composables/use-reauthentication.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-reauthentication.ts) |
-| <a id="otp"></a> `otp` | `Ref`\<`string`\> | The code the person typed, for `verifyCode`. | [src/runtime/vue/composables/use-reauthentication.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-reauthentication.ts) |
-| <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while a step's call runs. | [src/runtime/vue/composables/use-reauthentication.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-reauthentication.ts) |
-| <a id="error"></a> `error` | `Ref`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last step failed, or `null`: a closed passkey prompt (`invalid_input` on `passkey`), a wrong code, another account's passkey (`forbidden`, reason `other_account`), a rate limit. | [src/runtime/vue/composables/use-reauthentication.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-reauthentication.ts) |
-| <a id="retryafter"></a> `retryAfter` | `Ref`\<`number` \| `null`\> | Seconds until a rate-limited step can be retried; `null` otherwise. | [src/runtime/vue/composables/use-reauthentication.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-reauthentication.ts) |
-| <a id="withpasskey"></a> `withPasskey` | () => `Promise`\<`void`\> | Sign in again with a passkey on this device. Never rejects: a failure stays in `error`. | [src/runtime/vue/composables/use-reauthentication.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-reauthentication.ts) |
-| <a id="sendcode"></a> `sendCode` | () => `Promise`\<`void`\> | Email a code to the account's own address → `verify-code`. Never rejects. | [src/runtime/vue/composables/use-reauthentication.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-reauthentication.ts) |
-| <a id="verifycode"></a> `verifyCode` | () => `Promise`\<`void`\> | Sign in again with the code. Never rejects. | [src/runtime/vue/composables/use-reauthentication.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-reauthentication.ts) |
-| <a id="back"></a> `back` | () => `void` | Back to `choose`, the code cleared. | [src/runtime/vue/composables/use-reauthentication.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-reauthentication.ts) |
-| <a id="cancel"></a> `cancel` | () => `void` | Stop waiting: what waits rejects with the `reauthentication_required` refusal, and the session stays as it was. | [src/runtime/vue/composables/use-reauthentication.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-reauthentication.ts) |
-| <a id="reauthenticate"></a> `reauthenticate` | () => `Promise`\<`void`\> | Ask the person to sign in again now. Resolves once they did, with a fresh session and the token that names it; rejects with the `reauthentication_required` refusal when they cancel, and at once when no prompt is mounted to ask them (`<ReauthenticateDialog>`, or a component of your own with `prompt: true`). One request at a time: a second call waits on the same sign-in. | [src/runtime/vue/composables/use-reauthentication.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-reauthentication.ts) |
-| <a id="withreauthentication"></a> `withReauthentication` | \<`T`\>(`action`) => `Promise`\<`T`\> | Run `action`. When the server refuses it as `reauthentication_required` (a sensitive action, and a sign-in older than it takes), ask the person to sign in again, then run it once more and settle with that. A cancelled sign-in rejects with the first refusal; any other failure rejects as it came. | [src/runtime/vue/composables/use-reauthentication.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-reauthentication.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="isrequired"></a> `isRequired` | `ComputedRef`\<`boolean`\> | `true` while the app waits for the person to sign in again: an action was refused as `reauthentication_required`, or `reauthenticate()` asked. `<ReauthenticateDialog>` is open while it is. App-wide: every call of the composable reads the same one. |
+| <a id="step"></a> `step` | `Ref`\<[`ReauthenticationStep`](#reauthenticationstep)\> | Where the person is: `choose` (a passkey, or a code), then `verify-code`. |
+| <a id="email"></a> `email` | `ComputedRef`\<`string` \| `null`\> | The address the code goes to: the signed-in account's own, never one typed in. |
+| <a id="otp"></a> `otp` | `Ref`\<`string`\> | The code the person typed, for `verifyCode`. |
+| <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while a step's call runs. |
+| <a id="error"></a> `error` | `Ref`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last step failed, or `null`: a closed passkey prompt (`invalid_input` on `passkey`), a wrong code, another account's passkey (`forbidden`, reason `other_account`), a rate limit. |
+| <a id="retryafter"></a> `retryAfter` | `Ref`\<`number` \| `null`\> | Seconds until a rate-limited step can be retried; `null` otherwise. |
+| <a id="withpasskey"></a> `withPasskey` | () => `Promise`\<`void`\> | Sign in again with a passkey on this device. Never rejects: a failure stays in `error`. |
+| <a id="sendcode"></a> `sendCode` | () => `Promise`\<`void`\> | Email a code to the account's own address → `verify-code`. Never rejects. |
+| <a id="verifycode"></a> `verifyCode` | () => `Promise`\<`void`\> | Sign in again with the code. Never rejects. |
+| <a id="back"></a> `back` | () => `void` | Back to `choose`, the code cleared. |
+| <a id="cancel"></a> `cancel` | () => `void` | Stop waiting: what waits rejects with the `reauthentication_required` refusal, and the session stays as it was. |
+| <a id="reauthenticate"></a> `reauthenticate` | () => `Promise`\<`void`\> | Ask the person to sign in again now. Resolves once they did, with a fresh session and the token that names it; rejects with the `reauthentication_required` refusal when they cancel, and at once when no prompt is mounted to ask them (`<ReauthenticateDialog>`, or a component of your own with `prompt: true`). One request at a time: a second call waits on the same sign-in. |
+| <a id="withreauthentication"></a> `withReauthentication` | \<`T`\>(`action`) => `Promise`\<`T`\> | Run `action`. When the server refuses it as `reauthentication_required` (a sensitive action, and a sign-in older than it takes), ask the person to sign in again, then run it once more and settle with that. A cancelled sign-in rejects with the first refusal; any other failure rejects as it came. |
 
 ## Type Aliases
 
@@ -54,8 +50,6 @@ Defined in: [src/runtime/vue/composables/use-reauthentication.ts](https://github
 ```ts
 type ReauthenticationStep = "choose" | "verify-code";
 ```
-
-Defined in: [src/runtime/vue/composables/use-reauthentication.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-reauthentication.ts)
 
 Where a re-authentication is: choosing a passkey or a code, then entering the code.
 
@@ -66,8 +60,6 @@ Where a re-authentication is: choosing a passkey or a code, then entering the co
 ```ts
 function useReauthentication(options?): UseReauthenticationReturn;
 ```
-
-Defined in: [src/runtime/vue/composables/use-reauthentication.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-reauthentication.ts)
 
 Asking the person to confirm it is them before a sensitive action: the
 client half of `requireRecentSignIn` and of the routes that take a recent

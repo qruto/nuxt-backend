@@ -39,25 +39,21 @@ release; `useAiStream` on the Vue side is experimental with it.
 
 ### ChatThread
 
-Defined in: [src/convex/integrations/ai/chat.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/chat.ts)
-
 **`Experimental`**
 
 One thread in a person's list.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="id"></a> `id` | `string` | **`Experimental`** | [src/convex/integrations/ai/chat.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/chat.ts) |
-| <a id="title"></a> `title` | `string` | **`Experimental`** The start of its first message. | [src/convex/integrations/ai/chat.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/chat.ts) |
-| <a id="updatedat"></a> `updatedAt` | `number` | **`Experimental`** When a message was last sent or answered in it, in ms. | [src/convex/integrations/ai/chat.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/chat.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="id"></a> `id` | `string` | **`Experimental`** |
+| <a id="title"></a> `title` | `string` | **`Experimental`** The start of its first message. |
+| <a id="updatedat"></a> `updatedAt` | `number` | **`Experimental`** When a message was last sent or answered in it, in ms. |
 
 ***
 
 ### ChatMessage
-
-Defined in: [src/convex/integrations/ai/chat.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/chat.ts)
 
 **`Experimental`**
 
@@ -65,18 +61,16 @@ One message of a thread.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="id-1"></a> `id` | `string` | **`Experimental`** | [src/convex/integrations/ai/chat.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/chat.ts) |
-| <a id="role"></a> `role` | `"user"` \| `"assistant"` | **`Experimental`** | [src/convex/integrations/ai/chat.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/chat.ts) |
-| <a id="text"></a> `text` | `string` | **`Experimental`** | [src/convex/integrations/ai/chat.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/chat.ts) |
-| <a id="status"></a> `status` | `"failed"` \| `"done"` \| `"streaming"` | **`Experimental`** `streaming` while the reply is written, `failed` when it could not be (nothing was charged), else `done`. | [src/convex/integrations/ai/chat.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/chat.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="id-1"></a> `id` | `string` | **`Experimental`** |
+| <a id="role"></a> `role` | `"user"` \| `"assistant"` | **`Experimental`** |
+| <a id="text"></a> `text` | `string` | **`Experimental`** |
+| <a id="status"></a> `status` | `"failed"` \| `"done"` \| `"streaming"` | **`Experimental`** `streaming` while the reply is written, `failed` when it could not be (nothing was charged), else `done`. |
 
 ***
 
 ### ChatReply
-
-Defined in: [src/convex/integrations/ai/chat.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/chat.ts)
 
 **`Experimental`**
 
@@ -84,15 +78,13 @@ What a reply is, as a finalized cost reads it.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="text-1"></a> `text` | `string` | **`Experimental`** The reply's text. | [src/convex/integrations/ai/chat.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/chat.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="text-1"></a> `text` | `string` | **`Experimental`** The reply's text. |
 
 ***
 
 ### ChatConfig
-
-Defined in: [src/convex/integrations/ai/chat.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/chat.ts)
 
 **`Experimental`**
 
@@ -100,25 +92,23 @@ What `ai.chat` takes.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="name"></a> `name` | `string` | **`Experimental`** The chat's name, unique per app; each reply's usage event records it. | [src/convex/integrations/ai/chat.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/chat.ts) |
-| <a id="model"></a> `model?` | `LanguageModel` | **`Experimental`** The model that replies; defaults to `setupAi`'s. | [src/convex/integrations/ai/chat.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/chat.ts) |
-| <a id="instructions"></a> `instructions?` | `string` | **`Experimental`** The system prompt every reply starts from. | [src/convex/integrations/ai/chat.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/chat.ts) |
-| <a id="meter"></a> `meter?` | `string` \| `false` | **`Experimental`** The credit meter each reply is charged to. Required for a chat the billing entity pays for; a chat the app pays for (`billTo: 'app'`) charges no one. | [src/convex/integrations/ai/chat.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/chat.ts) |
-| <a id="cost"></a> `cost?` | [`MeteredCost`](#meteredcost)\<`Record`\<`string`, `never`\>, [`ChatReply`](#chatreply)\> | **`Experimental`** What a reply costs, as on a metered action. Default `1`. | [src/convex/integrations/ai/chat.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/chat.ts) |
-| <a id="limit"></a> `limit?` | `string` \| `false` | **`Experimental`** The named rate limit a reply counts against. Default `'ai'`; `false` disables it. | [src/convex/integrations/ai/chat.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/chat.ts) |
-| <a id="allowoverage"></a> `allowOverage?` | `boolean` | **`Experimental`** Let a reply take the balance negative (pay-as-you-go meters). | [src/convex/integrations/ai/chat.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/chat.ts) |
-| <a id="maxoutputtokens"></a> `maxOutputTokens?` | `number` | **`Experimental`** The longest reply, in tokens. Default `1000`. | [src/convex/integrations/ai/chat.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/chat.ts) |
-| <a id="knowledge"></a> `knowledge?` | [`Knowledge`](#knowledge-2) | **`Experimental`** A knowledge store each reply searches first, putting the closest passages in the model's context. | [src/convex/integrations/ai/chat.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/chat.ts) |
-| <a id="billto"></a> `billTo?` | `"app"` \| `"entity"` | **`Experimental`** Who pays for a reply: the billing entity (the default), or the app itself, which needs setupAi's `rateLimiter`. | [src/convex/integrations/ai/chat.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/chat.ts) |
-| <a id="moderate"></a> `moderate?` | `boolean` | **`Experimental`** Check each message with the safety classifier (`setupAi({ moderation })`) in the reply's action, before the model: a flagged message gets no reply, its reservation is released, and it is hidden from the thread and from later replies' context. | [src/convex/integrations/ai/chat.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/chat.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="name"></a> `name` | `string` | **`Experimental`** The chat's name, unique per app; each reply's usage event records it. |
+| <a id="model"></a> `model?` | `LanguageModel` | **`Experimental`** The model that replies; defaults to `setupAi`'s. |
+| <a id="instructions"></a> `instructions?` | `string` | **`Experimental`** The system prompt every reply starts from. |
+| <a id="meter"></a> `meter?` | `string` \| `false` | **`Experimental`** The credit meter each reply is charged to. Required for a chat the billing entity pays for; a chat the app pays for (`billTo: 'app'`) charges no one. |
+| <a id="cost"></a> `cost?` | [`MeteredCost`](#meteredcost)\<`Record`\<`string`, `never`\>, [`ChatReply`](#chatreply)\> | **`Experimental`** What a reply costs, as on a metered action. Default `1`. |
+| <a id="limit"></a> `limit?` | `string` \| `false` | **`Experimental`** The named rate limit a reply counts against. Default `'ai'`; `false` disables it. |
+| <a id="allowoverage"></a> `allowOverage?` | `boolean` | **`Experimental`** Let a reply take the balance negative (pay-as-you-go meters). |
+| <a id="maxoutputtokens"></a> `maxOutputTokens?` | `number` | **`Experimental`** The longest reply, in tokens. Default `1000`. |
+| <a id="knowledge"></a> `knowledge?` | [`Knowledge`](#knowledge-2) | **`Experimental`** A knowledge store each reply searches first, putting the closest passages in the model's context. |
+| <a id="billto"></a> `billTo?` | `"app"` \| `"entity"` | **`Experimental`** Who pays for a reply: the billing entity (the default), or the app itself, which needs setupAi's `rateLimiter`. |
+| <a id="moderate"></a> `moderate?` | `boolean` | **`Experimental`** Check each message with the safety classifier (`setupAi({ moderation })`) in the reply's action, before the model: a flagged message gets no reply, its reservation is released, and it is hidden from the thread and from later replies' context. |
 
 ***
 
 ### Chat
-
-Defined in: [src/convex/integrations/ai/chat.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/chat.ts)
 
 **`Experimental`**
 
@@ -126,19 +116,17 @@ The functions `ai.chat` returns: export each from the chat's module, by these na
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="threads"></a> `threads` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`ChatThread`](#chatthread)[]\>\> | **`Experimental`** The caller's threads in the active workspace, newest first. | [src/convex/integrations/ai/chat.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/chat.ts) |
-| <a id="messages"></a> `messages` | `RegisteredQuery`\<`"public"`, \{ `threadId`: `string`; `paginationOpts`: \{ `numItems`: `number`; `cursor`: `string` \| `null`; \}; \}, `Promise`\<\{ `page`: [`ChatMessage`](#chatmessage)[]; `isDone`: `boolean`; `continueCursor`: `string`; \}\>\> | **`Experimental`** One thread's messages, newest first, paginated, with the reply being written. | [src/convex/integrations/ai/chat.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/chat.ts) |
-| <a id="send"></a> `send` | `RegisteredMutation`\<`"public"`, \{ `text`: `string`; `threadId?`: `string`; \}, `Promise`\<`string`\>\> | **`Experimental`** Save a message, in a new thread or an existing one, start the reply, and return the thread's id. | [src/convex/integrations/ai/chat.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/chat.ts) |
-| <a id="remove"></a> `remove` | `RegisteredMutation`\<`"public"`, \{ `threadId`: `string`; \}, `Promise`\<`null`\>\> | **`Experimental`** Delete one of the caller's threads, with its messages. | [src/convex/integrations/ai/chat.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/chat.ts) |
-| <a id="reply"></a> `reply` | `RegisteredAction`\<`"internal"`, `Record`\<`string`, `unknown`\>, `Promise`\<`null`\>\> | **`Experimental`** The reply, in a scheduled action: `send` schedules it by this name, next to itself. Internal. | [src/convex/integrations/ai/chat.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/chat.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="threads"></a> `threads` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`ChatThread`](#chatthread)[]\>\> | **`Experimental`** The caller's threads in the active workspace, newest first. |
+| <a id="messages"></a> `messages` | `RegisteredQuery`\<`"public"`, \{ `threadId`: `string`; `paginationOpts`: \{ `numItems`: `number`; `cursor`: `string` \| `null`; \}; \}, `Promise`\<\{ `page`: [`ChatMessage`](#chatmessage)[]; `isDone`: `boolean`; `continueCursor`: `string`; \}\>\> | **`Experimental`** One thread's messages, newest first, paginated, with the reply being written. |
+| <a id="send"></a> `send` | `RegisteredMutation`\<`"public"`, \{ `text`: `string`; `threadId?`: `string`; \}, `Promise`\<`string`\>\> | **`Experimental`** Save a message, in a new thread or an existing one, start the reply, and return the thread's id. |
+| <a id="remove"></a> `remove` | `RegisteredMutation`\<`"public"`, \{ `threadId`: `string`; \}, `Promise`\<`null`\>\> | **`Experimental`** Delete one of the caller's threads, with its messages. |
+| <a id="reply"></a> `reply` | `RegisteredAction`\<`"internal"`, `Record`\<`string`, `unknown`\>, `Promise`\<`null`\>\> | **`Experimental`** The reply, in a scheduled action: `send` schedules it by this name, next to itself. Internal. |
 
 ***
 
 ### AiRateLimiter
-
-Defined in: [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts)
 
 **`Experimental`**
 
@@ -163,8 +151,6 @@ limit(
   retryAfter?: number;
 }>;
 ```
-
-Defined in: [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts)
 
 **`Experimental`**
 
@@ -197,8 +183,6 @@ credit?(
 ): Promise<void>;
 ```
 
-Defined in: [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts)
-
 **`Experimental`**
 
 Give tokens back to a limit, up to its capacity: how a budget gets back
@@ -224,48 +208,44 @@ everything a run counted.
 
 ### AiComponents
 
-Defined in: [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts)
-
 **`Experimental`**
 
 The component handles `setupAi` reads from your generated `components` object.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="backend"></a> `backend` | \{ `ai`: \{ `createRequest`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; `name`: `string`; `entityId`: `string`; `userId`: `string`; `args`: `string`; `meterId?`: `string`; `cost`: `number`; `externalId`: `string`; \}, `null`\>; `getByStream`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `streamId`: `string`; \}, \| \{ `streamId`: `string`; `name`: `string`; `entityId`: `string`; `userId`: `string`; `args`: `string`; `meterId?`: `string`; `cost`: `number`; `externalId`: `string`; `status`: `"reserved"` \| `"released"` \| `"streaming"` \| `"settled"`; `createdAt`: `number`; \} \| `null`\>; `claimRequest`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; \}, `boolean`\>; `markSettled`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; \}, `null`\>; `markReleased`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; \}, `null`\>; \}; `billing`: \{ `finalize`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `finalAmount?`: `number`; \}, \{ `settled`: `boolean`; `released`: `number`; `balance`: `number`; `balanceBefore`: `number`; `releaseJobId?`: `string`; \}\>; `debit`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `meterId`: `string`; `amount`: `number`; `externalId`: `string`; `allowOverage?`: `boolean`; \}, \{ `ok`: `boolean`; `balance`: `number`; `reason?`: `"no-row"` \| `"no-meter"` \| `"insufficient"`; \}\>; `settle`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `finalAmount?`: `number`; \}, `null`\>; `release`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; \}, `null`\>; `attachReleaseJob`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `jobId`: `string`; \}, `null`\>; \}; `costs`: \{ `record`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId?`: `string`; `owner`: `string`; `usage`: \{ `usd?`: `number`; `input`: `number`; `output`: `number`; `cached`: `number`; \}; `spendLimitUsd?`: `number`; \}, `null`\>; `summary`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `since`: `number`; \}, [`AiCosts`](#aicosts)\>; \}; `adapter`: \{ `findOne`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`\>; \}; \} | **`Experimental`** | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| `backend.ai` | \{ `createRequest`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; `name`: `string`; `entityId`: `string`; `userId`: `string`; `args`: `string`; `meterId?`: `string`; `cost`: `number`; `externalId`: `string`; \}, `null`\>; `getByStream`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `streamId`: `string`; \}, \| \{ `streamId`: `string`; `name`: `string`; `entityId`: `string`; `userId`: `string`; `args`: `string`; `meterId?`: `string`; `cost`: `number`; `externalId`: `string`; `status`: `"reserved"` \| `"released"` \| `"streaming"` \| `"settled"`; `createdAt`: `number`; \} \| `null`\>; `claimRequest`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; \}, `boolean`\>; `markSettled`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; \}, `null`\>; `markReleased`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; \}, `null`\>; \} | - | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| `backend.ai.createRequest` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; `name`: `string`; `entityId`: `string`; `userId`: `string`; `args`: `string`; `meterId?`: `string`; `cost`: `number`; `externalId`: `string`; \}, `null`\> | - | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| `backend.ai.getByStream` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `streamId`: `string`; \}, \| \{ `streamId`: `string`; `name`: `string`; `entityId`: `string`; `userId`: `string`; `args`: `string`; `meterId?`: `string`; `cost`: `number`; `externalId`: `string`; `status`: `"reserved"` \| `"released"` \| `"streaming"` \| `"settled"`; `createdAt`: `number`; \} \| `null`\> | - | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| `backend.ai.claimRequest` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; \}, `boolean`\> | - | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| `backend.ai.markSettled` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; \}, `null`\> | - | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| `backend.ai.markReleased` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; \}, `null`\> | - | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| `backend.billing` | \{ `finalize`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `finalAmount?`: `number`; \}, \{ `settled`: `boolean`; `released`: `number`; `balance`: `number`; `balanceBefore`: `number`; `releaseJobId?`: `string`; \}\>; `debit`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `meterId`: `string`; `amount`: `number`; `externalId`: `string`; `allowOverage?`: `boolean`; \}, \{ `ok`: `boolean`; `balance`: `number`; `reason?`: `"no-row"` \| `"no-meter"` \| `"insufficient"`; \}\>; `settle`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `finalAmount?`: `number`; \}, `null`\>; `release`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; \}, `null`\>; `attachReleaseJob`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `jobId`: `string`; \}, `null`\>; \} | The entitlement cache's reservation protocol. `setupAi` closes its own spends here rather than through `settleSpend`: only `finalize` can drop a reservation *and* hand back the unspent remainder atomically, and it reports the balance the low-balance hooks read. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| `backend.billing.finalize` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `finalAmount?`: `number`; \}, \{ `settled`: `boolean`; `released`: `number`; `balance`: `number`; `balanceBefore`: `number`; `releaseJobId?`: `string`; \}\> | - | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| `backend.billing.debit` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `meterId`: `string`; `amount`: `number`; `externalId`: `string`; `allowOverage?`: `boolean`; \}, \{ `ok`: `boolean`; `balance`: `number`; `reason?`: `"no-row"` \| `"no-meter"` \| `"insufficient"`; \}\> | Take a spend the provider has from the balance again, once its reservation lapsed. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| `backend.billing.settle` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `finalAmount?`: `number`; \}, `null`\> | - | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| `backend.billing.release` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; \}, `null`\> | - | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| `backend.billing.attachReleaseJob` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `jobId`: `string`; \}, `null`\> | - | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| `backend.costs` | \{ `record`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId?`: `string`; `owner`: `string`; `usage`: \{ `usd?`: `number`; `input`: `number`; `output`: `number`; `cached`: `number`; \}; `spendLimitUsd?`: `number`; \}, `null`\>; `summary`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `since`: `number`; \}, [`AiCosts`](#aicosts)\>; \} | What AI cost per person per day: each run's usage goes in, the Costs tab's summary comes out. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| `backend.costs.record` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId?`: `string`; `owner`: `string`; `usage`: \{ `usd?`: `number`; `input`: `number`; `output`: `number`; `cached`: `number`; \}; `spendLimitUsd?`: `number`; \}, `null`\> | - | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| `backend.costs.summary` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `since`: `number`; \}, [`AiCosts`](#aicosts)\> | - | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| `backend.adapter` | \{ `findOne`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`\>; \} | The auth tables, where `getCosts` reads whether its caller is an administrator now. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| `backend.adapter.findOne` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`\> | - | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="persistenttextstreaming"></a> `persistentTextStreaming` | \{ `lib`: \{ `createStream`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ \}, `string`, `string` \| `undefined`\>; `addChunk`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; `text`: `string`; `final`: `boolean`; \}, `null`, `string` \| `undefined`\>; `setStreamStatus`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `status`: `string`; `streamId`: `string`; \}, `null`, `string` \| `undefined`\>; `getStreamStatus`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `streamId`: `string`; \}, `string`, `string` \| `undefined`\>; `getStreamText`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `streamId`: `string`; \}, \{ `text`: `string`; `status`: `string`; \}, `string` \| `undefined`\>; `deleteStream`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; \}, `null`, `string` \| `undefined`\>; \}; \} | **`Experimental`** | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| `persistentTextStreaming.lib` | \{ `createStream`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ \}, `string`, `string` \| `undefined`\>; `addChunk`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; `text`: `string`; `final`: `boolean`; \}, `null`, `string` \| `undefined`\>; `setStreamStatus`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `status`: `string`; `streamId`: `string`; \}, `null`, `string` \| `undefined`\>; `getStreamStatus`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `streamId`: `string`; \}, `string`, `string` \| `undefined`\>; `getStreamText`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `streamId`: `string`; \}, \{ `text`: `string`; `status`: `string`; \}, `string` \| `undefined`\>; `deleteStream`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; \}, `null`, `string` \| `undefined`\>; \} | - |  |
-| `persistentTextStreaming.lib.createStream` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ \}, `string`, `string` \| `undefined`\> | - | node\_modules/@convex-dev/persistent-text-streaming/dist/component/lib.d.ts:1 |
-| `persistentTextStreaming.lib.addChunk` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; `text`: `string`; `final`: `boolean`; \}, `null`, `string` \| `undefined`\> | - | node\_modules/@convex-dev/persistent-text-streaming/dist/component/lib.d.ts:2 |
-| `persistentTextStreaming.lib.setStreamStatus` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `status`: `string`; `streamId`: `string`; \}, `null`, `string` \| `undefined`\> | - | node\_modules/@convex-dev/persistent-text-streaming/dist/component/lib.d.ts:7 |
-| `persistentTextStreaming.lib.getStreamStatus` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `streamId`: `string`; \}, `string`, `string` \| `undefined`\> | - | node\_modules/@convex-dev/persistent-text-streaming/dist/component/lib.d.ts:11 |
-| `persistentTextStreaming.lib.getStreamText` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `streamId`: `string`; \}, \{ `text`: `string`; `status`: `string`; \}, `string` \| `undefined`\> | - | node\_modules/@convex-dev/persistent-text-streaming/dist/component/lib.d.ts:14 |
-| `persistentTextStreaming.lib.deleteStream` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; \}, `null`, `string` \| `undefined`\> | - | node\_modules/@convex-dev/persistent-text-streaming/dist/component/lib.d.ts:20 |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="backend"></a> `backend` | \{ `ai`: \{ `createRequest`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; `name`: `string`; `entityId`: `string`; `userId`: `string`; `args`: `string`; `meterId?`: `string`; `cost`: `number`; `externalId`: `string`; \}, `null`\>; `getByStream`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `streamId`: `string`; \}, \| \{ `streamId`: `string`; `name`: `string`; `entityId`: `string`; `userId`: `string`; `args`: `string`; `meterId?`: `string`; `cost`: `number`; `externalId`: `string`; `status`: `"reserved"` \| `"released"` \| `"streaming"` \| `"settled"`; `createdAt`: `number`; \} \| `null`\>; `claimRequest`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; \}, `boolean`\>; `markSettled`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; \}, `null`\>; `markReleased`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; \}, `null`\>; \}; `billing`: \{ `finalize`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `finalAmount?`: `number`; \}, \{ `settled`: `boolean`; `released`: `number`; `balance`: `number`; `balanceBefore`: `number`; `releaseJobId?`: `string`; \}\>; `debit`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `meterId`: `string`; `amount`: `number`; `externalId`: `string`; `allowOverage?`: `boolean`; \}, \{ `ok`: `boolean`; `balance`: `number`; `reason?`: `"no-row"` \| `"no-meter"` \| `"insufficient"`; \}\>; `settle`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `finalAmount?`: `number`; \}, `null`\>; `release`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; \}, `null`\>; `attachReleaseJob`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `jobId`: `string`; \}, `null`\>; \}; `costs`: \{ `record`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId?`: `string`; `owner`: `string`; `usage`: \{ `usd?`: `number`; `input`: `number`; `output`: `number`; `cached`: `number`; \}; `spendLimitUsd?`: `number`; \}, `null`\>; `summary`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `since`: `number`; \}, [`AiCosts`](#aicosts)\>; \}; `adapter`: \{ `findOne`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`\>; \}; \} | **`Experimental`** |
+| `backend.ai` | \{ `createRequest`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; `name`: `string`; `entityId`: `string`; `userId`: `string`; `args`: `string`; `meterId?`: `string`; `cost`: `number`; `externalId`: `string`; \}, `null`\>; `getByStream`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `streamId`: `string`; \}, \| \{ `streamId`: `string`; `name`: `string`; `entityId`: `string`; `userId`: `string`; `args`: `string`; `meterId?`: `string`; `cost`: `number`; `externalId`: `string`; `status`: `"reserved"` \| `"released"` \| `"streaming"` \| `"settled"`; `createdAt`: `number`; \} \| `null`\>; `claimRequest`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; \}, `boolean`\>; `markSettled`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; \}, `null`\>; `markReleased`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; \}, `null`\>; \} | - |
+| `backend.ai.createRequest` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; `name`: `string`; `entityId`: `string`; `userId`: `string`; `args`: `string`; `meterId?`: `string`; `cost`: `number`; `externalId`: `string`; \}, `null`\> | - |
+| `backend.ai.getByStream` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `streamId`: `string`; \}, \| \{ `streamId`: `string`; `name`: `string`; `entityId`: `string`; `userId`: `string`; `args`: `string`; `meterId?`: `string`; `cost`: `number`; `externalId`: `string`; `status`: `"reserved"` \| `"released"` \| `"streaming"` \| `"settled"`; `createdAt`: `number`; \} \| `null`\> | - |
+| `backend.ai.claimRequest` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; \}, `boolean`\> | - |
+| `backend.ai.markSettled` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; \}, `null`\> | - |
+| `backend.ai.markReleased` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; \}, `null`\> | - |
+| `backend.billing` | \{ `finalize`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `finalAmount?`: `number`; \}, \{ `settled`: `boolean`; `released`: `number`; `balance`: `number`; `balanceBefore`: `number`; `releaseJobId?`: `string`; \}\>; `debit`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `meterId`: `string`; `amount`: `number`; `externalId`: `string`; `allowOverage?`: `boolean`; \}, \{ `ok`: `boolean`; `balance`: `number`; `reason?`: `"no-row"` \| `"no-meter"` \| `"insufficient"`; \}\>; `settle`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `finalAmount?`: `number`; \}, `null`\>; `release`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; \}, `null`\>; `attachReleaseJob`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `jobId`: `string`; \}, `null`\>; \} | The entitlement cache's reservation protocol. `setupAi` closes its own spends here rather than through `settleSpend`: only `finalize` can drop a reservation *and* hand back the unspent remainder atomically, and it reports the balance the low-balance hooks read. |
+| `backend.billing.finalize` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `finalAmount?`: `number`; \}, \{ `settled`: `boolean`; `released`: `number`; `balance`: `number`; `balanceBefore`: `number`; `releaseJobId?`: `string`; \}\> | - |
+| `backend.billing.debit` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `meterId`: `string`; `amount`: `number`; `externalId`: `string`; `allowOverage?`: `boolean`; \}, \{ `ok`: `boolean`; `balance`: `number`; `reason?`: `"no-row"` \| `"no-meter"` \| `"insufficient"`; \}\> | Take a spend the provider has from the balance again, once its reservation lapsed. |
+| `backend.billing.settle` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `finalAmount?`: `number`; \}, `null`\> | - |
+| `backend.billing.release` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; \}, `null`\> | - |
+| `backend.billing.attachReleaseJob` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `jobId`: `string`; \}, `null`\> | - |
+| `backend.costs` | \{ `record`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId?`: `string`; `owner`: `string`; `usage`: \{ `usd?`: `number`; `input`: `number`; `output`: `number`; `cached`: `number`; \}; `spendLimitUsd?`: `number`; \}, `null`\>; `summary`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `since`: `number`; \}, [`AiCosts`](#aicosts)\>; \} | What AI cost per person per day: each run's usage goes in, the Costs tab's summary comes out. |
+| `backend.costs.record` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId?`: `string`; `owner`: `string`; `usage`: \{ `usd?`: `number`; `input`: `number`; `output`: `number`; `cached`: `number`; \}; `spendLimitUsd?`: `number`; \}, `null`\> | - |
+| `backend.costs.summary` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `since`: `number`; \}, [`AiCosts`](#aicosts)\> | - |
+| `backend.adapter` | \{ `findOne`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`\>; \} | The auth tables, where `getCosts` reads whether its caller is an administrator now. |
+| `backend.adapter.findOne` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`\> | - |
+| <a id="persistenttextstreaming"></a> `persistentTextStreaming` | \{ `lib`: \{ `createStream`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ \}, `string`, `string` \| `undefined`\>; `addChunk`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; `text`: `string`; `final`: `boolean`; \}, `null`, `string` \| `undefined`\>; `setStreamStatus`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `status`: `string`; `streamId`: `string`; \}, `null`, `string` \| `undefined`\>; `getStreamStatus`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `streamId`: `string`; \}, `string`, `string` \| `undefined`\>; `getStreamText`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `streamId`: `string`; \}, \{ `text`: `string`; `status`: `string`; \}, `string` \| `undefined`\>; `deleteStream`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; \}, `null`, `string` \| `undefined`\>; \}; \} | **`Experimental`** |
+| `persistentTextStreaming.lib` | \{ `createStream`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ \}, `string`, `string` \| `undefined`\>; `addChunk`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; `text`: `string`; `final`: `boolean`; \}, `null`, `string` \| `undefined`\>; `setStreamStatus`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `status`: `string`; `streamId`: `string`; \}, `null`, `string` \| `undefined`\>; `getStreamStatus`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `streamId`: `string`; \}, `string`, `string` \| `undefined`\>; `getStreamText`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `streamId`: `string`; \}, \{ `text`: `string`; `status`: `string`; \}, `string` \| `undefined`\>; `deleteStream`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; \}, `null`, `string` \| `undefined`\>; \} | - |
+| `persistentTextStreaming.lib.createStream` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ \}, `string`, `string` \| `undefined`\> | - |
+| `persistentTextStreaming.lib.addChunk` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; `text`: `string`; `final`: `boolean`; \}, `null`, `string` \| `undefined`\> | - |
+| `persistentTextStreaming.lib.setStreamStatus` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `status`: `string`; `streamId`: `string`; \}, `null`, `string` \| `undefined`\> | - |
+| `persistentTextStreaming.lib.getStreamStatus` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `streamId`: `string`; \}, `string`, `string` \| `undefined`\> | - |
+| `persistentTextStreaming.lib.getStreamText` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `streamId`: `string`; \}, \{ `text`: `string`; `status`: `string`; \}, `string` \| `undefined`\> | - |
+| `persistentTextStreaming.lib.deleteStream` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; \}, `null`, `string` \| `undefined`\> | - |
 
 ***
 
 ### AiBudget
-
-Defined in: [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts)
 
 **`Experimental`**
 
@@ -287,17 +267,15 @@ window, up to `units`.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="units"></a> `units` | `number` | **`Experimental`** Credits an entity may spend per window. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="period"></a> `period` | `number` | **`Experimental`** Window length in ms — `HOUR` / `DAY` from `nuxt-backend/rate-limit`. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="limit-2"></a> `limit?` | `string` | **`Experimental`** The named limit the window is recorded under. Default `'aiBudget'` (see `DEFAULT_LIMITS`); name your own to keep separate budgets per feature. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="units"></a> `units` | `number` | **`Experimental`** Credits an entity may spend per window. |
+| <a id="period"></a> `period` | `number` | **`Experimental`** Window length in ms — `HOUR` / `DAY` from `nuxt-backend/rate-limit`. |
+| <a id="limit-2"></a> `limit?` | `string` | **`Experimental`** The named limit the window is recorded under. Default `'aiBudget'` (see `DEFAULT_LIMITS`); name your own to keep separate budgets per feature. |
 
 ***
 
 ### AiSpendLimit
-
-Defined in: [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts)
 
 **`Experimental`**
 
@@ -313,15 +291,13 @@ finishes, so the day can end a little over.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="usdperday"></a> `usdPerDay` | `number` | **`Experimental`** The most the whole app may spend on model calls in a UTC day, in US dollars: above 0. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="usdperday"></a> `usdPerDay` | `number` | **`Experimental`** The most the whole app may spend on model calls in a UTC day, in US dollars: above 0. |
 
 ***
 
 ### CreditsBalanceEvent
-
-Defined in: [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts)
 
 **`Experimental`**
 
@@ -329,22 +305,20 @@ What crossed a balance threshold, handed to the low-balance hooks.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="entityid"></a> `entityId` | `string` | **`Experimental`** The billing entity (workspace/user) charged. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="userid"></a> `userId` | `string` | **`Experimental`** The member whose call spent the credits. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="meter-1"></a> `meter?` | `string` | **`Experimental`** The configured meter name, when the spend named one. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="meterid"></a> `meterId?` | `string` | **`Experimental`** The provider meter id. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="balance"></a> `balance` | `number` | **`Experimental`** Balance after the spend settled (negative when overage is allowed). | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="previousbalance"></a> `previousBalance` | `number` | **`Experimental`** Balance as of before the spend reserved. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="spent"></a> `spent` | `number` | **`Experimental`** Credits this spend actually consumed. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="threshold"></a> `threshold?` | `number` | **`Experimental`** The configured threshold, for `onCreditsLow`. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="entityid"></a> `entityId` | `string` | **`Experimental`** The billing entity (workspace/user) charged. |
+| <a id="userid"></a> `userId` | `string` | **`Experimental`** The member whose call spent the credits. |
+| <a id="meter-1"></a> `meter?` | `string` | **`Experimental`** The configured meter name, when the spend named one. |
+| <a id="meterid"></a> `meterId?` | `string` | **`Experimental`** The provider meter id. |
+| <a id="balance"></a> `balance` | `number` | **`Experimental`** Balance after the spend settled (negative when overage is allowed). |
+| <a id="previousbalance"></a> `previousBalance` | `number` | **`Experimental`** Balance as of before the spend reserved. |
+| <a id="spent"></a> `spent` | `number` | **`Experimental`** Credits this spend actually consumed. |
+| <a id="threshold"></a> `threshold?` | `number` | **`Experimental`** The configured threshold, for `onCreditsLow`. |
 
 ***
 
 ### AiCreditsConfig
-
-Defined in: [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts)
 
 **`Experimental`**
 
@@ -358,17 +332,15 @@ that), just record or hand off.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="lowbalancethreshold"></a> `lowBalanceThreshold?` | `number` | **`Experimental`** Fire [onCreditsLow](#oncreditslow) when a settle takes the balance from above this to at or below it. Omit to never fire it. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="oncreditslow"></a> `onCreditsLow?` | (`ctx`, `event`) => `void` \| `Promise`\<`void`\> | **`Experimental`** The balance just crossed [lowBalanceThreshold](#lowbalancethreshold) downwards. Fires on the crossing only — a second spend that stays below it is silent, so this is safe to wire straight to a notification. **Guarantee** - Runs: in the action that settled the spend - Delivery: once per crossing of the threshold downwards; a spend that stays below it is silent - Order: after the spend settles - When it throws: logged as `ai.balance_hook_failed` and swallowed; the spend stays settled - Idempotency: none needed: safe to wire straight to a notification | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="oncreditsexhausted"></a> `onCreditsExhausted?` | (`ctx`, `event`) => `void` \| `Promise`\<`void`\> | **`Experimental`** The balance just went from positive to zero-or-below. Same crossing rule. **Guarantee** - Runs: in the action that settled the spend - Delivery: once per crossing from a positive balance to zero or below - Order: after the spend settles - When it throws: logged as `ai.balance_hook_failed` and swallowed; the spend stays settled - Idempotency: none needed: safe to wire straight to a notification | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="lowbalancethreshold"></a> `lowBalanceThreshold?` | `number` | **`Experimental`** Fire [onCreditsLow](#oncreditslow) when a settle takes the balance from above this to at or below it. Omit to never fire it. |
+| <a id="oncreditslow"></a> `onCreditsLow?` | (`ctx`, `event`) => `void` \| `Promise`\<`void`\> | **`Experimental`** The balance just crossed [lowBalanceThreshold](#lowbalancethreshold) downwards. Fires on the crossing only — a second spend that stays below it is silent, so this is safe to wire straight to a notification. **Guarantee** - Runs: in the action that settled the spend - Delivery: once per crossing of the threshold downwards; a spend that stays below it is silent - Order: after the spend settles - When it throws: logged as `ai.balance_hook_failed` and swallowed; the spend stays settled - Idempotency: none needed: safe to wire straight to a notification |
+| <a id="oncreditsexhausted"></a> `onCreditsExhausted?` | (`ctx`, `event`) => `void` \| `Promise`\<`void`\> | **`Experimental`** The balance just went from positive to zero-or-below. Same crossing rule. **Guarantee** - Runs: in the action that settled the spend - Delivery: once per crossing from a positive balance to zero or below - Order: after the spend settles - When it throws: logged as `ai.balance_hook_failed` and swallowed; the spend stays settled - Idempotency: none needed: safe to wire straight to a notification |
 
 ***
 
 ### ModelStatus
-
-Defined in: [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts)
 
 **`Experimental`**
 
@@ -377,45 +349,41 @@ reports it: the state its app layer reads.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="model-1"></a> `model` | `string` \| `null` | **`Experimental`** The model's id (`openai/gpt-5-mini`, or a model object's own); `null` when none is configured. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="state"></a> `state` | `"missing"` \| `"live"` | **`Experimental`** - `live`: calls reach the model: through the Convex AI Gateway on Convex Cloud (a free plan refuses it when called, unless the order goes on to the Vercel AI Gateway and `AI_GATEWAY_API_KEY` is set), through the Vercel AI Gateway with `AI_GATEWAY_API_KEY`, or with a model object's own provider key; - `missing`: no gateway in `setupAi({ gateway })`'s order can serve this deployment, or no model is configured: calls are refused `unavailable` (reason `not_configured`). | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="route"></a> `route` | `"provider"` \| `"convex-gateway"` \| `"vercel-gateway"` \| `null` | **`Experimental`** Where calls go first: `convex-gateway` (the Convex AI Gateway, where the deployment can have it; the next gateway in the order answers when it refuses), `vercel-gateway` (`AI_GATEWAY_API_KEY`), `provider` (a model object's own key), or `null` when calls are refused. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="model-1"></a> `model` | `string` \| `null` | **`Experimental`** The model's id (`openai/gpt-5-mini`, or a model object's own); `null` when none is configured. |
+| <a id="state"></a> `state` | `"missing"` \| `"live"` | **`Experimental`** - `live`: calls reach the model: through the Convex AI Gateway on Convex Cloud (a free plan refuses it when called, unless the order goes on to the Vercel AI Gateway and `AI_GATEWAY_API_KEY` is set), through the Vercel AI Gateway with `AI_GATEWAY_API_KEY`, or with a model object's own provider key; - `missing`: no gateway in `setupAi({ gateway })`'s order can serve this deployment, or no model is configured: calls are refused `unavailable` (reason `not_configured`). |
+| <a id="route"></a> `route` | `"provider"` \| `"convex-gateway"` \| `"vercel-gateway"` \| `null` | **`Experimental`** Where calls go first: `convex-gateway` (the Convex AI Gateway, where the deployment can have it; the next gateway in the order answers when it refuses), `vercel-gateway` (`AI_GATEWAY_API_KEY`), `provider` (a model object's own key), or `null` when calls are refused. |
 
 ***
 
 ### SetupAiConfig
 
-Defined in: [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts)
-
 **`Experimental`**
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="billing"></a> `billing` | [`Billing`](/docs/reference/api/billing#billing) | **`Experimental`** The `setupBilling(...)` instance — supplies entity resolution + the credit spend. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="model-2"></a> `model?` | `LanguageModel` | **`Experimental`** The model `ctx.model()` calls when an action names none: a `provider/model` id or a model object. See [AiModel](#aimodel). | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="ratelimiter"></a> `rateLimiter?` | [`AiRateLimiter`](#airatelimiter) | **`Experimental`** Your `setupRateLimiter(...)` instance. Metered actions/streams check their named limit (default `'ai'`) per billing entity before reserving. Omit to leave them unthrottled. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="cors"></a> `cors?` | \{ `origin?`: `string`; \} | **`Experimental`** CORS origin for the stream endpoint. Defaults to the `SITE_URL` env var. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| `cors.origin?` | `string` | - | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="budget"></a> `budget?` | [`AiBudget`](#aibudget) | **`Experimental`** A per-entity credit budget on top of the call-rate limit. Requires `rateLimiter` (it is enforced through it). | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="credits"></a> `credits?` | [`AiCreditsConfig`](#aicreditsconfig) | **`Experimental`** Low-balance reactions fired after a spend settles. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="streamtimeout"></a> `streamTimeout?` | `number` \| `false` | **`Experimental`** How long a started stream may hold its reservation before it is released automatically (ms). Default 5 minutes; `false` disables the timer. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="guest"></a> `guest?` | [`AiGuestConfig`](#aiguestconfig) | **`Experimental`** What happens to a visitor's guest jobs (`defineJobQueue({ guest })`) once they sign up. See [AiGuestConfig](#aiguestconfig). | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="gateway"></a> `gateway?` | [`AiGateway`](#aigateway) \| readonly [`AiGateway`](#aigateway)[] | **`Experimental`** The gateways a `provider/model` id goes through, in order ([AiGateway](#aigateway)): one name for that gateway alone, a list for an order. Default `['convex', 'vercel']`. The next gateway answers only when one cannot serve this deployment: the Convex AI Gateway on a free plan (`AiGatewayDisabled`), an anonymous local or a self-hosted deployment, or without `@convex-dev/ai-sdk-provider`; the Vercel AI Gateway without `AI_GATEWAY_API_KEY`. A spent limit or a provider's refusal refuses the call: it is never routed around. With no gateway left, the call is refused `unavailable` (reason `not_configured`). | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="inferenceregion"></a> `inferenceRegion?` | `"eu"` | **`Experimental`** Pin every model call to providers' endpoints in one region. `'eu'` sends every `provider/model` id through the Vercel AI Gateway with `AI_GATEWAY_API_KEY` (the Convex AI Gateway documents no inference region, so it is never tried: a `gateway` order without `'vercel'` is refused), and adds the gateway's `providerOptions.gateway.inferenceRegion: { scope: 'zone', geoRegion: 'eu' }` to every call through `ctx.model()`. A model no provider serves in the region is refused by the gateway, and the run's reservation released. A call that reports running elsewhere logs `ai.region_mismatch`. The pin covers inference only: the deployment's data stays in its Convex region. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="routes"></a> `routes?` | `Readonly`\<`Record`\<`string`, [`AiGateway`](#aigateway) \| readonly [`AiGateway`](#aigateway)[]\>\> | **`Experimental`** A gateway order for some models, over `gateway` ([ModelRoutes](#modelroutes)): keyed by `provider/model` id or a pattern ending in `*`, each a gateway or an order. Applies to language, embedding and image models alike. A route to `'convex'` alone never reads `AI_GATEWAY_API_KEY` for those models. With `inferenceRegion`, a route that leaves out `'vercel'` is refused, like such a `gateway`. **Example** `setupAi(components, { billing, routes: { 'google/*': 'vercel', 'openai/gpt-image-2': 'vercel' } })` | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="provenance"></a> `provenance?` | [`ProvenanceConfig`](#provenanceconfig) | **`Experimental`** Content credentials on what a model made (EU AI Act Art. 50): every image stored through `ctx.storeImage` gets a C2PA manifest signed with `PROVENANCE_PRIVATE_KEY` and the IPTC `trainedAlgorithmicMedia` digital source type, and a provenance record of the models, the time and its inputs' ids; job results carry `provenance`. `true` for the defaults, `{ name }` for the generator name each manifest shows. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="moderation"></a> `moderation?` | [`ModerationConfig`](#moderationconfig) | **`Experimental`** The safety classifier `ai.moderate`, `ai.requireSafe` and every `moderate` option check content with: a model call through the gateway, on the app's bill, never on the person's credits. Its cost is recorded like any run's, so `spendLimit` counts it. Default `{ model: 'meta-llama/llama-guard-4-12b' }`. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="spendlimit"></a> `spendLimit?` | [`AiSpendLimit`](#aispendlimit) | **`Experimental`** The daily ceiling on what AI costs the whole app ([AiSpendLimit](#aispendlimit)). A `sandbox` deployment, a public demo, refuses every metered call, stream, job and chat reply without one (`not_ready`, reason `no_budget`): anyone may sign up there, and the model calls are real. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="billing"></a> `billing` | [`Billing`](/docs/reference/api/billing#billing) | **`Experimental`** The `setupBilling(...)` instance — supplies entity resolution + the credit spend. |
+| <a id="model-2"></a> `model?` | `LanguageModel` | **`Experimental`** The model `ctx.model()` calls when an action names none: a `provider/model` id or a model object. See [AiModel](#aimodel). |
+| <a id="ratelimiter"></a> `rateLimiter?` | [`AiRateLimiter`](#airatelimiter) | **`Experimental`** Your `setupRateLimiter(...)` instance. Metered actions/streams check their named limit (default `'ai'`) per billing entity before reserving. Omit to leave them unthrottled. |
+| <a id="cors"></a> `cors?` | \{ `origin?`: `string`; \} | **`Experimental`** CORS origin for the stream endpoint. Defaults to the `SITE_URL` env var. |
+| `cors.origin?` | `string` | - |
+| <a id="budget"></a> `budget?` | [`AiBudget`](#aibudget) | **`Experimental`** A per-entity credit budget on top of the call-rate limit. Requires `rateLimiter` (it is enforced through it). |
+| <a id="credits"></a> `credits?` | [`AiCreditsConfig`](#aicreditsconfig) | **`Experimental`** Low-balance reactions fired after a spend settles. |
+| <a id="streamtimeout"></a> `streamTimeout?` | `number` \| `false` | **`Experimental`** How long a started stream may hold its reservation before it is released automatically (ms). Default 5 minutes; `false` disables the timer. |
+| <a id="guest"></a> `guest?` | [`AiGuestConfig`](#aiguestconfig) | **`Experimental`** What happens to a visitor's guest jobs (`defineJobQueue({ guest })`) once they sign up. See [AiGuestConfig](#aiguestconfig). |
+| <a id="gateway"></a> `gateway?` | [`AiGateway`](#aigateway) \| readonly [`AiGateway`](#aigateway)[] | **`Experimental`** The gateways a `provider/model` id goes through, in order ([AiGateway](#aigateway)): one name for that gateway alone, a list for an order. Default `['convex', 'vercel']`. The next gateway answers only when one cannot serve this deployment: the Convex AI Gateway on a free plan (`AiGatewayDisabled`), an anonymous local or a self-hosted deployment, or without `@convex-dev/ai-sdk-provider`; the Vercel AI Gateway without `AI_GATEWAY_API_KEY`. A spent limit or a provider's refusal refuses the call: it is never routed around. With no gateway left, the call is refused `unavailable` (reason `not_configured`). |
+| <a id="inferenceregion"></a> `inferenceRegion?` | `"eu"` | **`Experimental`** Pin every model call to providers' endpoints in one region. `'eu'` sends every `provider/model` id through the Vercel AI Gateway with `AI_GATEWAY_API_KEY` (the Convex AI Gateway documents no inference region, so it is never tried: a `gateway` order without `'vercel'` is refused), and adds the gateway's `providerOptions.gateway.inferenceRegion: { scope: 'zone', geoRegion: 'eu' }` to every call through `ctx.model()`. A model no provider serves in the region is refused by the gateway, and the run's reservation released. A call that reports running elsewhere logs `ai.region_mismatch`. The pin covers inference only: the deployment's data stays in its Convex region. |
+| <a id="routes"></a> `routes?` | `Readonly`\<`Record`\<`string`, [`AiGateway`](#aigateway) \| readonly [`AiGateway`](#aigateway)[]\>\> | **`Experimental`** A gateway order for some models, over `gateway` ([ModelRoutes](#modelroutes)): keyed by `provider/model` id or a pattern ending in `*`, each a gateway or an order. Applies to language, embedding and image models alike. A route to `'convex'` alone never reads `AI_GATEWAY_API_KEY` for those models. With `inferenceRegion`, a route that leaves out `'vercel'` is refused, like such a `gateway`. **Example** `setupAi(components, { billing, routes: { 'google/*': 'vercel', 'openai/gpt-image-2': 'vercel' } })` |
+| <a id="provenance"></a> `provenance?` | [`ProvenanceConfig`](#provenanceconfig) | **`Experimental`** Content credentials on what a model made (EU AI Act Art. 50): every image stored through `ctx.storeImage` gets a C2PA manifest signed with `PROVENANCE_PRIVATE_KEY` and the IPTC `trainedAlgorithmicMedia` digital source type, and a provenance record of the models, the time and its inputs' ids; job results carry `provenance`. `true` for the defaults, `{ name }` for the generator name each manifest shows. |
+| <a id="moderation"></a> `moderation?` | [`ModerationConfig`](#moderationconfig) | **`Experimental`** The safety classifier `ai.moderate`, `ai.requireSafe` and every `moderate` option check content with: a model call through the gateway, on the app's bill, never on the person's credits. Its cost is recorded like any run's, so `spendLimit` counts it. Default `{ model: 'meta-llama/llama-guard-4-12b' }`. |
+| <a id="spendlimit"></a> `spendLimit?` | [`AiSpendLimit`](#aispendlimit) | **`Experimental`** The daily ceiling on what AI costs the whole app ([AiSpendLimit](#aispendlimit)). A `sandbox` deployment, a public demo, refuses every metered call, stream, job and chat reply without one (`not_ready`, reason `no_budget`): anyone may sign up there, and the model calls are real. |
 
 ***
 
 ### AiGuestConfig
-
-Defined in: [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts)
 
 **`Experimental`**
 
@@ -423,15 +391,13 @@ What the guest jobs' claim at sign-up runs (`setupAi({ guest })`).
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="claim"></a> `claim?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, [`GuestClaim`](#guestclaim)\> | **`Experimental`** An internal mutation of yours that moves your own rows to the new account when a visitor signs up in the browser that started guest jobs: it receives the guest's job ids, the new account's workspace and the account itself. The jobs have moved by then (`useJob` reads them for the new account); your rows that name them are yours to move. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="claim"></a> `claim?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, [`GuestClaim`](#guestclaim)\> | **`Experimental`** An internal mutation of yours that moves your own rows to the new account when a visitor signs up in the browser that started guest jobs: it receives the guest's job ids, the new account's workspace and the account itself. The jobs have moved by then (`useJob` reads them for the new account); your rows that name them are yours to move. |
 
 ***
 
 ### MeteredUsage
-
-Defined in: [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts)
 
 **`Experimental`**
 
@@ -439,18 +405,16 @@ Usage details handed to metered handlers (`ctx.usage`).
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="entityid-1"></a> `entityId` | `string` | **`Experimental`** The billing entity (workspace/user) charged. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="userid-2"></a> `userId` | `string` | **`Experimental`** The signed-in caller. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="meter-2"></a> `meter?` | `string` | **`Experimental`** Configured meter name, when metered. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="cost-1"></a> `cost` | `number` | **`Experimental`** Credits this call costs — the estimate, for a finalized cost. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="entityid-1"></a> `entityId` | `string` | **`Experimental`** The billing entity (workspace/user) charged. |
+| <a id="userid-2"></a> `userId` | `string` | **`Experimental`** The signed-in caller. |
+| <a id="meter-2"></a> `meter?` | `string` | **`Experimental`** Configured meter name, when metered. |
+| <a id="cost-1"></a> `cost` | `number` | **`Experimental`** Credits this call costs — the estimate, for a finalized cost. |
 
 ***
 
 ### FinalizedCost
-
-Defined in: [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts)
 
 **`Experimental`**
 
@@ -483,17 +447,15 @@ cost: {
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="estimate"></a> `estimate` | `number` \| ((`args`) => `number`) | **`Experimental`** Credits to reserve up front — a number or derived from the args. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="finalize"></a> `finalize` | (`result`, `usage`) => `number` | **`Experimental`** The credits actually consumed, from what the handler returned. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="creditsperusd"></a> `creditsPerUsd?` | `undefined` | **`Experimental`** Not here: a cost is finalized from the result or reported by the model ([ReportedCost](#reportedcost)), never both. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="estimate"></a> `estimate` | `number` \| ((`args`) => `number`) | **`Experimental`** Credits to reserve up front — a number or derived from the args. |
+| <a id="finalize"></a> `finalize` | (`result`, `usage`) => `number` | **`Experimental`** The credits actually consumed, from what the handler returned. |
+| <a id="creditsperusd"></a> `creditsPerUsd?` | `undefined` | **`Experimental`** Not here: a cost is finalized from the result or reported by the model ([ReportedCost](#reportedcost)), never both. |
 
 ***
 
 ### ReportedCost
-
-Defined in: [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts)
 
 **`Experimental`**
 
@@ -528,20 +490,18 @@ cost: { estimate: 20, creditsPerUsd: 100, round: 'up', minimum: 1 },
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="estimate-1"></a> `estimate` | `number` \| ((`args`) => `number`) | **`Experimental`** Credits to reserve up front — a number or derived from the args. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="creditsperusd-1"></a> `creditsPerUsd` | `number` | **`Experimental`** Credits per US dollar of reported model cost: your price, margin included. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="prices"></a> `prices?` | [`TokenPriceTable`](#tokenpricetable) | **`Experimental`** Token prices for calls that report no cost, as `priceTokens` reads them: model id → credits per block of tokens. Keyed by the id the call was made with: the `provider/model` id through the gateway, a model object's own `modelId` (`gpt-5-mini` from `@ai-sdk/openai`) for your own provider. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="round"></a> `round?` | `"none"` \| `"up"` \| `"nearest"` | **`Experimental`** Round the credits up, to the nearest whole credit, or not at all (the default). | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="minimum"></a> `minimum?` | `number` | **`Experimental`** The fewest credits a run settles at. Default `0`. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="finalize-1"></a> `finalize?` | `undefined` | **`Experimental`** Not here: a cost is reported by the model or finalized from the result ([FinalizedCost](#finalizedcost)), never both. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="estimate-1"></a> `estimate` | `number` \| ((`args`) => `number`) | **`Experimental`** Credits to reserve up front — a number or derived from the args. |
+| <a id="creditsperusd-1"></a> `creditsPerUsd` | `number` | **`Experimental`** Credits per US dollar of reported model cost: your price, margin included. |
+| <a id="prices"></a> `prices?` | [`TokenPriceTable`](#tokenpricetable) | **`Experimental`** Token prices for calls that report no cost, as `priceTokens` reads them: model id → credits per block of tokens. Keyed by the id the call was made with: the `provider/model` id through the gateway, a model object's own `modelId` (`gpt-5-mini` from `@ai-sdk/openai`) for your own provider. |
+| <a id="round"></a> `round?` | `"none"` \| `"up"` \| `"nearest"` | **`Experimental`** Round the credits up, to the nearest whole credit, or not at all (the default). |
+| <a id="minimum"></a> `minimum?` | `number` | **`Experimental`** The fewest credits a run settles at. Default `0`. |
+| <a id="finalize-1"></a> `finalize?` | `undefined` | **`Experimental`** Not here: a cost is reported by the model or finalized from the result ([FinalizedCost](#finalizedcost)), never both. |
 
 ***
 
 ### MeteredContext
-
-Defined in: [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts)
 
 **`Experimental`**
 
@@ -553,17 +513,15 @@ What a metered handler gets beside the action context.
 
 #### Properties
 
-| Property | Type | Description | Inherited from | Defined in |
-| ------ | ------ | ------ | ------ | ------ |
-| <a id="usage"></a> `usage` | [`MeteredUsage`](#meteredusage) | **`Experimental`** Who is charged, and the cost reserved. | - | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="model-3"></a> `model` | (`model?`) => `LanguageModelV4` | **`Experimental`** The model to call: the call's own (`model` on the action, else on `setupAi`), or another by id or object. Every call made through what it returns counts toward the run's cost: a [ReportedCost](#reportedcost) settles from what those calls report. **Example** `const { text } = await generateText({ model: ctx.model(), prompt })` | - | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="storeimage"></a> `storeImage` | (`file`, `options?`) => `Promise`\<`Id`\<`"_storage"`\>\> | **`Experimental`** Store an image a model made, with its content credentials: the IPTC source type in its XMP, a C2PA manifest signed with `PROVENANCE_PRIVATE_KEY`, and a provenance record of the models, the time and `inputs`. The image is kept in the `backend` component's storage as the job's owner's (the run's billing entity in a metered action), like an upload `storage.claim` kept: counted in the quota, listed in the owner's export and deleted with it. Resolves with its id there, typed as a storage id: read its URL through `storage.fileUrl`, `storage.signedUrl` or `getFileUrl`, never `ctx.storage.getUrl`, and delete it with `storage.release`. | [`ImageStoreContext`](#imagestorecontext).[`storeImage`](#storeimage-2) | [src/convex/integrations/ai/provenance.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/provenance.ts) |
+| Property | Type | Description | Inherited from |
+| ------ | ------ | ------ | ------ |
+| <a id="usage"></a> `usage` | [`MeteredUsage`](#meteredusage) | **`Experimental`** Who is charged, and the cost reserved. | - |
+| <a id="model-3"></a> `model` | (`model?`) => `LanguageModelV4` | **`Experimental`** The model to call: the call's own (`model` on the action, else on `setupAi`), or another by id or object. Every call made through what it returns counts toward the run's cost: a [ReportedCost](#reportedcost) settles from what those calls report. **Example** `const { text } = await generateText({ model: ctx.model(), prompt })` | - |
+| <a id="storeimage"></a> `storeImage` | (`file`, `options?`) => `Promise`\<`Id`\<`"_storage"`\>\> | **`Experimental`** Store an image a model made, with its content credentials: the IPTC source type in its XMP, a C2PA manifest signed with `PROVENANCE_PRIVATE_KEY`, and a provenance record of the models, the time and `inputs`. The image is kept in the `backend` component's storage as the job's owner's (the run's billing entity in a metered action), like an upload `storage.claim` kept: counted in the quota, listed in the owner's export and deleted with it. Resolves with its id there, typed as a storage id: read its URL through `storage.fileUrl`, `storage.signedUrl` or `getFileUrl`, never `ctx.storage.getUrl`, and delete it with `storage.release`. | [`ImageStoreContext`](#imagestorecontext).[`storeImage`](#storeimage-2) |
 
 ***
 
 ### MeteredActionConfig
-
-Defined in: [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts)
 
 **`Experimental`**
 
@@ -576,23 +534,21 @@ Defined in: [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="meter-3"></a> `meter` | `string` \| `false` | **`Experimental`** The configured credit meter to charge (`setupBilling({ credits })` / catalog key) — or `false` for a rate-limit-only action. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="cost-2"></a> `cost?` | [`MeteredCost`](#meteredcost)\<`Args`, `Result`\> | **`Experimental`** Credits per call. Default `1`. See [MeteredCost](#meteredcost). | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="limit-3"></a> `limit?` | `string` \| `false` | **`Experimental`** Named rate limit (checked per billing entity via the configured `rateLimiter`). Default `'ai'`; `false` disables the check. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="allowoverage-1"></a> `allowOverage?` | `boolean` | **`Experimental`** Let this spend take the balance negative instead of refusing it — for a pay-as-you-go meter with no credit benefit behind it, where every unit is overage the provider invoices at the end of the cycle. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="charge"></a> `charge?` | `"success"` \| `"start"` | **`Experimental`** When to charge: `'success'` (default) settles after the handler returns — a failed run consumes nothing; `'start'` settles before running, for work that is irrevocably consumed upstream the moment it starts. A finalized or reported cost needs the run, so it only applies to `'success'`: under `'start'` the estimate settles. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="model-4"></a> `model?` | `LanguageModel` | **`Experimental`** The model `ctx.model()` calls, over `setupAi`'s. Naming one also refuses the call before anything is counted when this deployment cannot reach it. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="moderate-1"></a> `moderate?` | (`args`) => [`ModerationInput`](#moderationinput) & `Pick`\<[`ModerationSubject`](#moderationsubject), `"subject"` \| `"stage"`\> | **`Experimental`** What to check with the safety classifier before the reservation: the args' text and images (file storage ids). A flagged call is refused `invalid_input` with reason `content_blocked`, and nothing is reserved, counted against the budget or charged. Its flag names the caller and the entity that pays, at stage `prompt`; add `subject`, your id of what was checked, and `stage` to name them in your words. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="args"></a> `args` | `Args` | **`Experimental`** | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="handler"></a> `handler` | (`ctx`, `args`) => `Promise`\<`Result`\> | **`Experimental`** | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="meter-3"></a> `meter` | `string` \| `false` | **`Experimental`** The configured credit meter to charge (`setupBilling({ credits })` / catalog key) — or `false` for a rate-limit-only action. |
+| <a id="cost-2"></a> `cost?` | [`MeteredCost`](#meteredcost)\<`Args`, `Result`\> | **`Experimental`** Credits per call. Default `1`. See [MeteredCost](#meteredcost). |
+| <a id="limit-3"></a> `limit?` | `string` \| `false` | **`Experimental`** Named rate limit (checked per billing entity via the configured `rateLimiter`). Default `'ai'`; `false` disables the check. |
+| <a id="allowoverage-1"></a> `allowOverage?` | `boolean` | **`Experimental`** Let this spend take the balance negative instead of refusing it — for a pay-as-you-go meter with no credit benefit behind it, where every unit is overage the provider invoices at the end of the cycle. |
+| <a id="charge"></a> `charge?` | `"success"` \| `"start"` | **`Experimental`** When to charge: `'success'` (default) settles after the handler returns — a failed run consumes nothing; `'start'` settles before running, for work that is irrevocably consumed upstream the moment it starts. A finalized or reported cost needs the run, so it only applies to `'success'`: under `'start'` the estimate settles. |
+| <a id="model-4"></a> `model?` | `LanguageModel` | **`Experimental`** The model `ctx.model()` calls, over `setupAi`'s. Naming one also refuses the call before anything is counted when this deployment cannot reach it. |
+| <a id="moderate-1"></a> `moderate?` | (`args`) => [`ModerationInput`](#moderationinput) & `Pick`\<[`ModerationSubject`](#moderationsubject), `"subject"` \| `"stage"`\> | **`Experimental`** What to check with the safety classifier before the reservation: the args' text and images (file storage ids). A flagged call is refused `invalid_input` with reason `content_blocked`, and nothing is reserved, counted against the budget or charged. Its flag names the caller and the entity that pays, at stage `prompt`; add `subject`, your id of what was checked, and `stage` to name them in your words. |
+| <a id="args"></a> `args` | `Args` | **`Experimental`** |
+| <a id="handler"></a> `handler` | (`ctx`, `args`) => `Promise`\<`Result`\> | **`Experimental`** |
 
 ***
 
 ### MeteredStreamConfig
-
-Defined in: [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts)
 
 **`Experimental`**
 
@@ -605,23 +561,21 @@ Defined in: [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="name-1"></a> `name` | `string` | **`Experimental`** Registry key — unique per app; the HTTP dispatcher routes by it. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="meter-4"></a> `meter` | `string` \| `false` | **`Experimental`** The configured credit meter to charge, or `false` for limit-only. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="cost-3"></a> `cost?` | [`MeteredCost`](#meteredcost)\<`Args`, `Result`\> | **`Experimental`** Credits per stream. Default `1`. A [FinalizedCost](#finalizedcost) prices what the handler *returns* — return the model's token usage from it; a [ReportedCost](#reportedcost) settles from what the model calls through `ctx.model()` reported once the stream ends. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="limit-4"></a> `limit?` | `string` \| `false` | **`Experimental`** Named rate limit. Default `'ai'`; `false` disables. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="allowoverage-2"></a> `allowOverage?` | `boolean` | **`Experimental`** Let this spend take the balance negative (pay-as-you-go meters). | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="model-5"></a> `model?` | `LanguageModel` | **`Experimental`** The model `ctx.model()` calls, over `setupAi`'s; refused at `start` when unreachable. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="moderate-2"></a> `moderate?` | (`args`) => [`ModerationInput`](#moderationinput) & `Pick`\<[`ModerationSubject`](#moderationsubject), `"subject"` \| `"stage"`\> | **`Experimental`** What to check with the safety classifier before the reservation: the args' text and images (file storage ids). A flagged call is refused `invalid_input` with reason `content_blocked`, and nothing is reserved, counted against the budget or charged. Its flag names the caller and the entity that pays, at stage `prompt`; add `subject`, your id of what was checked, and `stage` to name them in your words. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="args-1"></a> `args` | `Args` | **`Experimental`** | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="handler-1"></a> `handler` | (`ctx`, `args`, `stream`) => `Promise`\<`Result`\> | **`Experimental`** Produce the stream: `append(text)` pushes a chunk to the client AND persists it. Credits settle when the handler finishes; an error or disconnect releases them — an interrupted stream never charges. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="name-1"></a> `name` | `string` | **`Experimental`** Registry key — unique per app; the HTTP dispatcher routes by it. |
+| <a id="meter-4"></a> `meter` | `string` \| `false` | **`Experimental`** The configured credit meter to charge, or `false` for limit-only. |
+| <a id="cost-3"></a> `cost?` | [`MeteredCost`](#meteredcost)\<`Args`, `Result`\> | **`Experimental`** Credits per stream. Default `1`. A [FinalizedCost](#finalizedcost) prices what the handler *returns* — return the model's token usage from it; a [ReportedCost](#reportedcost) settles from what the model calls through `ctx.model()` reported once the stream ends. |
+| <a id="limit-4"></a> `limit?` | `string` \| `false` | **`Experimental`** Named rate limit. Default `'ai'`; `false` disables. |
+| <a id="allowoverage-2"></a> `allowOverage?` | `boolean` | **`Experimental`** Let this spend take the balance negative (pay-as-you-go meters). |
+| <a id="model-5"></a> `model?` | `LanguageModel` | **`Experimental`** The model `ctx.model()` calls, over `setupAi`'s; refused at `start` when unreachable. |
+| <a id="moderate-2"></a> `moderate?` | (`args`) => [`ModerationInput`](#moderationinput) & `Pick`\<[`ModerationSubject`](#moderationsubject), `"subject"` \| `"stage"`\> | **`Experimental`** What to check with the safety classifier before the reservation: the args' text and images (file storage ids). A flagged call is refused `invalid_input` with reason `content_blocked`, and nothing is reserved, counted against the budget or charged. Its flag names the caller and the entity that pays, at stage `prompt`; add `subject`, your id of what was checked, and `stage` to name them in your words. |
+| <a id="args-1"></a> `args` | `Args` | **`Experimental`** |
+| <a id="handler-1"></a> `handler` | (`ctx`, `args`, `stream`) => `Promise`\<`Result`\> | **`Experimental`** Produce the stream: `append(text)` pushes a chunk to the client AND persists it. Credits settle when the handler finishes; an error or disconnect releases them — an interrupted stream never charges. |
 
 ***
 
 ### PersonCost
-
-Defined in: [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts)
 
 **`Experimental`**
 
@@ -629,21 +583,19 @@ One person's AI costs over the Costs tab's window, the costliest first.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="who"></a> `who` | `string` | **`Experimental`** An account id, `guest` for visitors' jobs, or the billing entity a run was paid by without a member (`app` for the app's own). | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="name-2"></a> `name?` | `string` | **`Experimental`** The account's name and address while it exists. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="email"></a> `email?` | `string` | **`Experimental`** | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="usd"></a> `usd` | `number` | **`Experimental`** US dollars, as the gateway reported them: a call through a key of your own reports none. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="input"></a> `input` | `number` | **`Experimental`** | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="output"></a> `output` | `number` | **`Experimental`** | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="runs"></a> `runs` | `number` | **`Experimental`** Runs that ended in the window: jobs, metered calls, streams, chat replies and embeddings. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="who"></a> `who` | `string` | **`Experimental`** An account id, `guest` for visitors' jobs, or the billing entity a run was paid by without a member (`app` for the app's own). |
+| <a id="name-2"></a> `name?` | `string` | **`Experimental`** The account's name and address while it exists. |
+| <a id="email"></a> `email?` | `string` | **`Experimental`** |
+| <a id="usd"></a> `usd` | `number` | **`Experimental`** US dollars, as the gateway reported them: a call through a key of your own reports none. |
+| <a id="input"></a> `input` | `number` | **`Experimental`** |
+| <a id="output"></a> `output` | `number` | **`Experimental`** |
+| <a id="runs"></a> `runs` | `number` | **`Experimental`** Runs that ended in the window: jobs, metered calls, streams, chat replies and embeddings. |
 
 ***
 
 ### AiCosts
-
-Defined in: [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts)
 
 **`Experimental`**
 
@@ -651,20 +603,18 @@ What AI cost over a window (`getCosts`): the admin console's Costs tab.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="since"></a> `since` | `number` | **`Experimental`** The window's first UTC day, as its first millisecond. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="usd-1"></a> `usd` | `number` | **`Experimental`** | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="runs-1"></a> `runs` | `number` | **`Experimental`** | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="days"></a> `days` | \{ `day`: `number`; `usd`: `number`; `runs`: `number`; \}[] | **`Experimental`** Each day's total, oldest first; a day without any is absent. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="people"></a> `people` | [`PersonCost`](#personcost)[] | **`Experimental`** The 100 costliest people. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="truncated"></a> `truncated` | `boolean` | **`Experimental`** `true` when the window held more rows than one read takes: the people cover its newest days. The totals are whole. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="since"></a> `since` | `number` | **`Experimental`** The window's first UTC day, as its first millisecond. |
+| <a id="usd-1"></a> `usd` | `number` | **`Experimental`** |
+| <a id="runs-1"></a> `runs` | `number` | **`Experimental`** |
+| <a id="days"></a> `days` | \{ `day`: `number`; `usd`: `number`; `runs`: `number`; \}[] | **`Experimental`** Each day's total, oldest first; a day without any is absent. |
+| <a id="people"></a> `people` | [`PersonCost`](#personcost)[] | **`Experimental`** The 100 costliest people. |
+| <a id="truncated"></a> `truncated` | `boolean` | **`Experimental`** `true` when the window held more rows than one read takes: the people cover its newest days. The totals are whole. |
 
 ***
 
 ### AiApi
-
-Defined in: [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts)
 
 **`Experimental`**
 
@@ -672,41 +622,37 @@ The functions `setupAi` builds for the admin console, to re-export from `backend
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="getcosts"></a> `getCosts` | `RegisteredQuery`\<`"public"`, \{ `since`: `number`; \}, `Promise`\<[`AiCosts`](#aicosts) \| `null`\>\> | **`Experimental`** What AI cost per person from `since` (a moment; its UTC day counts whole, and 90 days are kept): the job queue, metered actions, streams, chat replies and knowledge embeddings, for administrators; `null` for anyone else. The caller passes the moment, so the query reads no clock. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="getmoderationstatement"></a> `getModerationStatement` | `RegisteredQuery`\<`"public"`, \{ `flagId`: `string`; \}, `Promise`\<[`ModerationStatement`](#moderationstatement) \| `null`\>\> | **`Experimental`** A recorded decision's statement of reasons (DSA Art. 17), for the person it was about or an administrator; `null` to anyone else, once the record is pruned, and to the uploader of a known-abuse match. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="listmoderationflags"></a> `listModerationFlags` | `RegisteredQuery`\<`"public"`, \{ `paginationOpts`: \{ `numItems`: `number`; `cursor`: `string` \| `null`; \}; `escalated?`: `boolean`; \}, `Promise`\< \| \{ `page`: [`ModerationFlag`](#moderationflag)[]; `isDone`: `boolean`; `continueCursor`: `string`; \} \| `null`\>\> | **`Experimental`** | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="getcosts"></a> `getCosts` | `RegisteredQuery`\<`"public"`, \{ `since`: `number`; \}, `Promise`\<[`AiCosts`](#aicosts) \| `null`\>\> | **`Experimental`** What AI cost per person from `since` (a moment; its UTC day counts whole, and 90 days are kept): the job queue, metered actions, streams, chat replies and knowledge embeddings, for administrators; `null` for anyone else. The caller passes the moment, so the query reads no clock. |
+| <a id="getmoderationstatement"></a> `getModerationStatement` | `RegisteredQuery`\<`"public"`, \{ `flagId`: `string`; \}, `Promise`\<[`ModerationStatement`](#moderationstatement) \| `null`\>\> | **`Experimental`** A recorded decision's statement of reasons (DSA Art. 17), for the person it was about or an administrator; `null` to anyone else, once the record is pruned, and to the uploader of a known-abuse match. |
+| <a id="listmoderationflags"></a> `listModerationFlags` | `RegisteredQuery`\<`"public"`, \{ `paginationOpts`: \{ `numItems`: `number`; `cursor`: `string` \| `null`; \}; `escalated?`: `boolean`; \}, `Promise`\< \| \{ `page`: [`ModerationFlag`](#moderationflag)[]; `isDone`: `boolean`; `continueCursor`: `string`; \} \| `null`\>\> | **`Experimental`** |
 
 ***
 
 ### Ai
 
-Defined in: [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts)
-
 **`Experimental`**
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="meteredaction"></a> `meteredAction` | \<`Args`, `Result`\>(`config`) => `RegisteredAction`\<`"public"`\> | **`Experimental`** A drop-in replacement for `action` that rate-limits, reserves prepaid credits, runs your handler, then settles the spend (usage lands in the billing provider as an ingested event). Failed runs release the reservation — nothing charged. **Examples** `export const generate = ai.meteredAction({ meter: 'credits', cost: args => args.long ? 5 : 1, args: { prompt: v.string(), long: v.optional(v.boolean()) }, handler: async (ctx, { prompt }) => runModel(prompt), })` **Settle what the model reported it cost** `export const summarize = ai.meteredAction({ meter: 'credits', model: 'openai/gpt-5-mini', cost: { estimate: 20, creditsPerUsd: 100, round: 'up', minimum: 1 }, args: { text: v.string() }, handler: async (ctx, { text }) => { const { text: summary } = await generateText({ model: ctx.model(), prompt: `Summarize: ${text}` }) return summary }, })` **Token pricing — reserve an estimate, settle the actual usage** `export const generate = ai.meteredAction({ meter: 'credits', cost: { estimate: 200, finalize: result => priceTokens(result.usage, prices), }, args: { prompt: v.string() }, handler: async (ctx, { prompt }) => runModel(prompt), })` | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="stream"></a> `stream` | \<`Args`, `Result`\>(`config`) => \{ `start`: `RegisteredAction`\<`"public"`\>; `body`: `RegisteredQuery`\<`"public"`\>; \} | **`Experimental`** A metered, persisted token stream. Returns `{ start, body }` to re-export from your module — `useAiStream` drives them: `start` reserves credits and creates the stream, the HTTP endpoint (`registerBackendRoutes({ ai })`) runs your handler and streams chunks, `body` serves the persisted text reactively (reload mid-stream and it continues). A started stream that is never delivered (the browser closed before the HTTP call, or it died mid-flight) holds its reservation until the scheduled auto-release hands the credits back — `streamTimeout`. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="httphandler"></a> `httpHandler` | `PublicHttpAction` | **`Experimental`** The stream endpoint for `registerBackendRoutes({ ai })` (POST + CORS preflight). | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="corsorigin"></a> `corsOrigin` | `string` | **`Experimental`** CORS headers for the stream route (used by `registerBackendRoutes`). | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="modelstatus-1"></a> `modelStatus` | (`model?`) => [`ModelStatus`](#modelstatus) | **`Experimental`** Where calls to a model go on this deployment — `setupAi`'s `model` when none is passed: `live` or `missing`. Reads only the env, so a query can show it. **Example** `export const modelStatus = query({ args: {}, handler: async () => ai.modelStatus() })` | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="chat-1"></a> `chat` | (`config`) => [`Chat`](#chat) | **`Experimental`** A chat: threads each person keeps with a model that follows your instructions, every reply streamed into the thread, kept on the server and metered like a metered action (reserved in the send, settled at what the model cost). Built on Convex's Agent component, which the app installs and mounts (`app.use(agent)`). Export the five functions it returns from the chat's module, under their names: `send` schedules `reply` next to itself. **Example** `// backend/chat.ts export const { threads, messages, send, remove, reply } = ai.chat({ name: 'helper', instructions: 'You help people plan comic strips.', meter: 'credits', cost: { estimate: 20, creditsPerUsd: 1000, round: 'up', minimum: 1 }, })` | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="knowledge-1"></a> `knowledge` | (`config`) => [`Knowledge`](#knowledge-2) | **`Experimental`** A knowledge store: each billing entity's documents in a namespace of their own, plus one the app owns, searched by meaning. Built on Convex's RAG component, which the app installs and mounts (`app.use(rag)`). Export its `api` from the store's module, under their names: `add` schedules `embed` next to itself. **Example** `// backend/knowledge.ts export const knowledge = ai.knowledge({ model: 'openai/text-embedding-3-small', dimension: 1536, meter: 'credits' }) export const { documents, add, search, remove, embed } = knowledge.api` | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="provenanceof"></a> `provenanceOf` | (`ctx`, `storageId`) => `Promise`\< \| [`JobProvenance`](/docs/reference/api/use-job#jobprovenance) \| `null`\> | **`Experimental`** What made a stored file (`ctx.storeImage` recorded it): the models, when, and the ids of its inputs; `null` for a file nothing recorded. Reads in a query, a mutation or an action of your own. **Example** `export const panelProvenance = query({ args: { storageId: v.id('_storage') }, handler: (ctx, { storageId }) => ai.provenanceOf(ctx, storageId), })` | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="moderate-3"></a> `moderate` | (`ctx`, `input`, `about?`) => `Promise`\<[`ModerationVerdict`](#moderationverdict)\> | **`Experimental`** Check text and images with the safety classifier (`setupAi({ moderation })`) and answer its verdict: `flagged`, `categories`, the classifier's own codes (Llama Guard's `S1` to `S14`), and what the policy makes of them: `blocked` and `escalate`. A flagged check is recorded for the admin console's Moderation tab, with `about`: who the content came from (default: who is signed in), and your id and stage of what was checked. Images are file storage ids, an upload not yet claimed included. In an action; the call is on the app's gateway bill, its cost recorded against `spendLimit`, and it is refused while `pause_ai` is on (`unavailable`, reason `ai_paused`). **Example** `const { blocked } = await ai.moderate(ctx, { text: title }, { subject: comicId, stage: 'title' })` | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="requiresafe"></a> `requireSafe` | (`ctx`, `input`, `about?`) => `Promise`\<`void`\> | **`Experimental`** [Ai.moderate](#moderate-3), refusing content the policy blocks: `invalid_input` with reason `content_blocked` (on `prompt` when there is text, else on `images`). Content flagged in a category `moderation.block` leaves out passes, recorded. Call it where your code accepts an upload, before you keep it. **Example** `export const attach = authed.action({ args: { storageId: v.string() }, handler: async (ctx, { storageId }) => { await ai.requireSafe(ctx, { images: [storageId] }) // …now keep it }, })` | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="api"></a> `api` | [`AiApi`](#aiapi) | **`Experimental`** The admin console's functions, to re-export from `backend/ai.ts`: `getCosts`, what each person's AI calls cost, which the Costs tab reads, and `listModerationFlags`, what the safety classifier flagged, which the Moderation tab reads. **Example** `export const { getCosts, listModerationFlags } = ai.api` | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="meteredaction"></a> `meteredAction` | \<`Args`, `Result`\>(`config`) => `RegisteredAction`\<`"public"`\> | **`Experimental`** A drop-in replacement for `action` that rate-limits, reserves prepaid credits, runs your handler, then settles the spend (usage lands in the billing provider as an ingested event). Failed runs release the reservation — nothing charged. **Examples** `export const generate = ai.meteredAction({ meter: 'credits', cost: args => args.long ? 5 : 1, args: { prompt: v.string(), long: v.optional(v.boolean()) }, handler: async (ctx, { prompt }) => runModel(prompt), })` **Settle what the model reported it cost** `export const summarize = ai.meteredAction({ meter: 'credits', model: 'openai/gpt-5-mini', cost: { estimate: 20, creditsPerUsd: 100, round: 'up', minimum: 1 }, args: { text: v.string() }, handler: async (ctx, { text }) => { const { text: summary } = await generateText({ model: ctx.model(), prompt: `Summarize: ${text}` }) return summary }, })` **Token pricing — reserve an estimate, settle the actual usage** `export const generate = ai.meteredAction({ meter: 'credits', cost: { estimate: 200, finalize: result => priceTokens(result.usage, prices), }, args: { prompt: v.string() }, handler: async (ctx, { prompt }) => runModel(prompt), })` |
+| <a id="stream"></a> `stream` | \<`Args`, `Result`\>(`config`) => \{ `start`: `RegisteredAction`\<`"public"`\>; `body`: `RegisteredQuery`\<`"public"`\>; \} | **`Experimental`** A metered, persisted token stream. Returns `{ start, body }` to re-export from your module — `useAiStream` drives them: `start` reserves credits and creates the stream, the HTTP endpoint (`registerBackendRoutes({ ai })`) runs your handler and streams chunks, `body` serves the persisted text reactively (reload mid-stream and it continues). A started stream that is never delivered (the browser closed before the HTTP call, or it died mid-flight) holds its reservation until the scheduled auto-release hands the credits back — `streamTimeout`. |
+| <a id="httphandler"></a> `httpHandler` | `PublicHttpAction` | **`Experimental`** The stream endpoint for `registerBackendRoutes({ ai })` (POST + CORS preflight). |
+| <a id="corsorigin"></a> `corsOrigin` | `string` | **`Experimental`** CORS headers for the stream route (used by `registerBackendRoutes`). |
+| <a id="modelstatus-1"></a> `modelStatus` | (`model?`) => [`ModelStatus`](#modelstatus) | **`Experimental`** Where calls to a model go on this deployment — `setupAi`'s `model` when none is passed: `live` or `missing`. Reads only the env, so a query can show it. **Example** `export const modelStatus = query({ args: {}, handler: async () => ai.modelStatus() })` |
+| <a id="chat-1"></a> `chat` | (`config`) => [`Chat`](#chat) | **`Experimental`** A chat: threads each person keeps with a model that follows your instructions, every reply streamed into the thread, kept on the server and metered like a metered action (reserved in the send, settled at what the model cost). Built on Convex's Agent component, which the app installs and mounts (`app.use(agent)`). Export the five functions it returns from the chat's module, under their names: `send` schedules `reply` next to itself. **Example** `// backend/chat.ts export const { threads, messages, send, remove, reply } = ai.chat({ name: 'helper', instructions: 'You help people plan comic strips.', meter: 'credits', cost: { estimate: 20, creditsPerUsd: 1000, round: 'up', minimum: 1 }, })` |
+| <a id="knowledge-1"></a> `knowledge` | (`config`) => [`Knowledge`](#knowledge-2) | **`Experimental`** A knowledge store: each billing entity's documents in a namespace of their own, plus one the app owns, searched by meaning. Built on Convex's RAG component, which the app installs and mounts (`app.use(rag)`). Export its `api` from the store's module, under their names: `add` schedules `embed` next to itself. **Example** `// backend/knowledge.ts export const knowledge = ai.knowledge({ model: 'openai/text-embedding-3-small', dimension: 1536, meter: 'credits' }) export const { documents, add, search, remove, embed } = knowledge.api` |
+| <a id="provenanceof"></a> `provenanceOf` | (`ctx`, `storageId`) => `Promise`\< \| [`JobProvenance`](/docs/reference/api/use-job#jobprovenance) \| `null`\> | **`Experimental`** What made a stored file (`ctx.storeImage` recorded it): the models, when, and the ids of its inputs; `null` for a file nothing recorded. Reads in a query, a mutation or an action of your own. **Example** `export const panelProvenance = query({ args: { storageId: v.id('_storage') }, handler: (ctx, { storageId }) => ai.provenanceOf(ctx, storageId), })` |
+| <a id="moderate-3"></a> `moderate` | (`ctx`, `input`, `about?`) => `Promise`\<[`ModerationVerdict`](#moderationverdict)\> | **`Experimental`** Check text and images with the safety classifier (`setupAi({ moderation })`) and answer its verdict: `flagged`, `categories`, the classifier's own codes (Llama Guard's `S1` to `S14`), and what the policy makes of them: `blocked` and `escalate`. A flagged check is recorded for the admin console's Moderation tab, with `about`: who the content came from (default: who is signed in), and your id and stage of what was checked. Images are file storage ids, an upload not yet claimed included. In an action; the call is on the app's gateway bill, its cost recorded against `spendLimit`, and it is refused while `pause_ai` is on (`unavailable`, reason `ai_paused`). **Example** `const { blocked } = await ai.moderate(ctx, { text: title }, { subject: comicId, stage: 'title' })` |
+| <a id="requiresafe"></a> `requireSafe` | (`ctx`, `input`, `about?`) => `Promise`\<`void`\> | **`Experimental`** [Ai.moderate](#moderate-3), refusing content the policy blocks: `invalid_input` with reason `content_blocked` (on `prompt` when there is text, else on `images`). Content flagged in a category `moderation.block` leaves out passes, recorded. Call it where your code accepts an upload, before you keep it. **Example** `export const attach = authed.action({ args: { storageId: v.string() }, handler: async (ctx, { storageId }) => { await ai.requireSafe(ctx, { images: [storageId] }) // …now keep it }, })` |
+| <a id="api"></a> `api` | [`AiApi`](#aiapi) | **`Experimental`** The admin console's functions, to re-export from `backend/ai.ts`: `getCosts`, what each person's AI calls cost, which the Costs tab reads, and `listModerationFlags`, what the safety classifier flagged, which the Moderation tab reads. **Example** `export const { getCosts, listModerationFlags } = ai.api` |
 
 ***
 
 ### JobQueueComponents
-
-Defined in: [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts)
 
 **`Experimental`**
 
@@ -714,16 +660,14 @@ The components `defineJobQueue` reads from your generated `components` object.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="backend-1"></a> `backend` | `object` | **`Experimental`** The `backend` component: the queue's rows live there. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="workflow"></a> `workflow?` | `WorkflowComponent` | **`Experimental`** The Workflow component the jobs run on, as the scaffold mounts it. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="backend-1"></a> `backend` | `object` | **`Experimental`** The `backend` component: the queue's rows live there. |
+| <a id="workflow"></a> `workflow?` | `WorkflowComponent` | **`Experimental`** The Workflow component the jobs run on, as the scaffold mounts it. |
 
 ***
 
 ### GuestJobs
-
-Defined in: [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts)
 
 **`Experimental`**
 
@@ -731,15 +675,13 @@ Jobs a signed-out visitor may start (`defineJobQueue({ guest })`).
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="pervisitor"></a> `perVisitor` | `number` | **`Experimental`** How many jobs one visitor (one browser, by its cookie) may start before signing up: `1` is one free try. Counts the jobs that wait, run or are done; a failed or canceled one gives its try back. A done one stays used for the visitor cookie's year, after its record is pruned. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="pervisitor"></a> `perVisitor` | `number` | **`Experimental`** How many jobs one visitor (one browser, by its cookie) may start before signing up: `1` is one free try. Counts the jobs that wait, run or are done; a failed or canceled one gives its try back. A done one stays used for the visitor cookie's year, after its record is pruned. |
 
 ***
 
 ### JobModelLimit
-
-Defined in: [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts)
 
 **`Experimental`**
 
@@ -747,40 +689,36 @@ Where a model's limit starts, and the range it adapts within, in calls a minute.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="perminute"></a> `perMinute` | `number` | **`Experimental`** | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="min"></a> `min?` | `number` | **`Experimental`** The floor a `429` halves it to. Default `1`. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="max"></a> `max?` | `number` | **`Experimental`** The ceiling clean calls grow it to. Default `30`. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="perminute"></a> `perMinute` | `number` | **`Experimental`** |
+| <a id="min"></a> `min?` | `number` | **`Experimental`** The floor a `429` halves it to. Default `1`. |
+| <a id="max"></a> `max?` | `number` | **`Experimental`** The ceiling clean calls grow it to. Default `30`. |
 
 ***
 
 ### DefineJobQueueOptions
 
-Defined in: [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts)
-
 **`Experimental`**
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="ai-1"></a> `ai` | [`Ai`](#ai) | **`Experimental`** Your `setupAi(...)` instance: jobs share its billing, its model route, its `ai` rate limit and the `pause_ai` switch. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="concurrency"></a> `concurrency?` | `number` | **`Experimental`** How many jobs run at once across the app. Default `3`; the admin console changes it without a deploy. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="perowner"></a> `perOwner?` | `number` | **`Experimental`** Running jobs one owner may have, for a tier that sets none. Default `1`. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="tiers"></a> `tiers?` | `Record`\<`string`, [`JobTier`](#jobtier)\> | **`Experimental`** What each plan gets in the line, best first. See [JobTier](#jobtier). | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="models"></a> `models?` | `Record`\<`string`, [`JobModelLimit`](#jobmodellimit)\> | **`Experimental`** Where each model's limit starts. A model not listed starts at 6 calls a minute, between 1 and 30. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="stallafter"></a> `stallAfter?` | `number` | **`Experimental`** How long a running job may go without a sign of life before it fails and is refunded, in ms. Default 5 minutes. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="workflow-1"></a> `workflow?` | `WorkflowComponent` | **`Experimental`** The Workflow component the jobs run on. Default `components.workflow`. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="guest-1"></a> `guest?` | [`GuestJobs`](#guestjobs) | **`Experimental`** Let a signed-out visitor start jobs of the kinds defined with `guest: true`, after `verifyHuman` in the same mutation: free, under the `aiGlobal` limit, at the guest rank, and claimed by the account that signs up in their browser. Needs setupAi's `rateLimiter`. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="onjobend-1"></a> `onJobEnd?` | [`OnJobEnd`](#onjobend) | **`Experimental`** Hear of every job's end: done, failed, stalled, or canceled while it waited or ran, with its id, kind, args, error, run (`retries`) and `endedAt`. Your internal mutation or action, by its reference, taking `vJobEnd`: settle what your own rows say about the job (fail its document, tell its owner) without a sweep of your own. Credits are the queue's: it lets the hold go and schedules the refund as the job ends, or, while a charge is still on its way, once that charge lands. Never settle credits here. **Guarantee** - Runs: as its own function, scheduled by the transaction that ended the job, once it commits - Delivery: once per run of a job, whichever way it ended, except a job erased with its owner's account, which ends unheard; a mutation runs exactly once, an action at most once - Order: after the job's row reads its end; a retried job's runs are heard in turn, `retries` counting up; ends of different jobs run in no set order - When it throws: the failure is the hook's own, in the deployment's logs; the job's end and the queue's handling of its credits stand - Idempotency: an administrator's retry runs a failed job again, and it ends again: compare `retries` with the run you last recorded, and let a later run's end win | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="onowedcharge-1"></a> `onOwedCharge?` | [`OnOwedCharge`](#onowedcharge) | **`Experimental`** Hear how a charge the queue owed ended: a kind charged by output whose `job.charge` the provider refused for a passing reason ends `done` with `owed` on its `onJobEnd`, and the queue tries the charge again in the background. This hears it `charged` once it lands, or `given_up` after its last try, or at once when the provider refuses it in a way no try changes (a revoked access token), with the job's id, kind, args, run and the credits it owed. Your internal mutation or action, by its reference, taking `vOwedCharge`: settle what your rows say about the charge. Never move credits here. **Guarantee** - Runs: as its own function, scheduled by the transaction that recorded how the charge ended, once it commits - Delivery: once per owed charge that ends, `charged` or `given_up`; an administrator's retry of a given-up charge owes it again, and it ends again - Order: after `onJobEnd` was scheduled for the run that owed it, unless the charge landed or was given up while the job still ran, when it may run first; owed charges of different jobs end in no set order - When it throws: the failure is the hook's own, in the deployment's logs; the charge's outcome stands - Idempotency: a retried charge that lands after it gave up is heard `charged` after `given_up`: let the later one win | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="ai-1"></a> `ai` | [`Ai`](#ai) | **`Experimental`** Your `setupAi(...)` instance: jobs share its billing, its model route, its `ai` rate limit and the `pause_ai` switch. |
+| <a id="concurrency"></a> `concurrency?` | `number` | **`Experimental`** How many jobs run at once across the app. Default `3`; the admin console changes it without a deploy. |
+| <a id="perowner"></a> `perOwner?` | `number` | **`Experimental`** Running jobs one owner may have, for a tier that sets none. Default `1`. |
+| <a id="tiers"></a> `tiers?` | `Record`\<`string`, [`JobTier`](#jobtier)\> | **`Experimental`** What each plan gets in the line, best first. See [JobTier](#jobtier). |
+| <a id="models"></a> `models?` | `Record`\<`string`, [`JobModelLimit`](#jobmodellimit)\> | **`Experimental`** Where each model's limit starts. A model not listed starts at 6 calls a minute, between 1 and 30. |
+| <a id="stallafter"></a> `stallAfter?` | `number` | **`Experimental`** How long a running job may go without a sign of life before it fails and is refunded, in ms. Default 5 minutes. |
+| <a id="workflow-1"></a> `workflow?` | `WorkflowComponent` | **`Experimental`** The Workflow component the jobs run on. Default `components.workflow`. |
+| <a id="guest-1"></a> `guest?` | [`GuestJobs`](#guestjobs) | **`Experimental`** Let a signed-out visitor start jobs of the kinds defined with `guest: true`, after `verifyHuman` in the same mutation: free, under the `aiGlobal` limit, at the guest rank, and claimed by the account that signs up in their browser. Needs setupAi's `rateLimiter`. |
+| <a id="onjobend-1"></a> `onJobEnd?` | [`OnJobEnd`](#onjobend) | **`Experimental`** Hear of every job's end: done, failed, stalled, or canceled while it waited or ran, with its id, kind, args, error, run (`retries`) and `endedAt`. Your internal mutation or action, by its reference, taking `vJobEnd`: settle what your own rows say about the job (fail its document, tell its owner) without a sweep of your own. Credits are the queue's: it lets the hold go and schedules the refund as the job ends, or, while a charge is still on its way, once that charge lands. Never settle credits here. **Guarantee** - Runs: as its own function, scheduled by the transaction that ended the job, once it commits - Delivery: once per run of a job, whichever way it ended, except a job erased with its owner's account, which ends unheard; a mutation runs exactly once, an action at most once - Order: after the job's row reads its end; a retried job's runs are heard in turn, `retries` counting up; ends of different jobs run in no set order - When it throws: the failure is the hook's own, in the deployment's logs; the job's end and the queue's handling of its credits stand - Idempotency: an administrator's retry runs a failed job again, and it ends again: compare `retries` with the run you last recorded, and let a later run's end win |
+| <a id="onowedcharge-1"></a> `onOwedCharge?` | [`OnOwedCharge`](#onowedcharge) | **`Experimental`** Hear how a charge the queue owed ended: a kind charged by output whose `job.charge` the provider refused for a passing reason ends `done` with `owed` on its `onJobEnd`, and the queue tries the charge again in the background. This hears it `charged` once it lands, or `given_up` after its last try, or at once when the provider refuses it in a way no try changes (a revoked access token), with the job's id, kind, args, run and the credits it owed. Your internal mutation or action, by its reference, taking `vOwedCharge`: settle what your rows say about the charge. Never move credits here. **Guarantee** - Runs: as its own function, scheduled by the transaction that recorded how the charge ended, once it commits - Delivery: once per owed charge that ends, `charged` or `given_up`; an administrator's retry of a given-up charge owes it again, and it ends again - Order: after `onJobEnd` was scheduled for the run that owed it, unless the charge landed or was given up while the job still ran, when it may run first; owed charges of different jobs end in no set order - When it throws: the failure is the hook's own, in the deployment's logs; the charge's outcome stands - Idempotency: a retried charge that lands after it gave up is heard `charged` after `given_up`: let the later one win |
 
 ***
 
 ### JobChargeOptions
-
-Defined in: [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts)
 
 **`Experimental`**
 
@@ -788,15 +726,13 @@ What `job.charge` takes beside the credits.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="metadata"></a> `metadata?` | `Record`\<`string`, `string`\> | **`Experimental`** More of your own string metadata for the usage event, such as the id of what the job made (`{ stripId }`): merged with the queue's `userId` and `job`, which win over keys of the same name. Within the billing provider's limits on a usage event: at most 47 keys (it takes 50, and the queue adds `userId`, `job` and the meter's amount), each of 1 to 40 ASCII characters, not starting with `_` (the provider's own keys, such as `_cost` and `_llm`) or `$`, and values of at most 500 characters. `job.charge` throws a `TypeError` past them. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="metadata"></a> `metadata?` | `Record`\<`string`, `string`\> | **`Experimental`** More of your own string metadata for the usage event, such as the id of what the job made (`{ stripId }`): merged with the queue's `userId` and `job`, which win over keys of the same name. Within the billing provider's limits on a usage event: at most 47 keys (it takes 50, and the queue adds `userId`, `job` and the meter's amount), each of 1 to 40 ASCII characters, not starting with `_` (the provider's own keys, such as `_cost` and `_llm`) or `$`, and values of at most 500 characters. `job.charge` throws a `TypeError` past them. |
 
 ***
 
 ### JobContext
-
-Defined in: [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts)
 
 **`Experimental`**
 
@@ -804,18 +740,16 @@ What a job's handler gets: its id, and the durable calls it orders.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="id-2"></a> `id` | `string` | **`Experimental`** The job's id. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="run"></a> `run` | \<`Step`\>(`step`, `args`) => `Promise`\<[`StepResult`](#stepresult)\<`Step`\[`"_returnType"`\]\>\> | **`Experimental`** Run a step and return what it returned. A step that finds no free turn at its model, or answers `429`, a timeout or a passing provider error, is waited for and run again, up to 4 attempts. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="progress"></a> `progress` | (`progress`) => `Promise`\<`void`\> | **`Experimental`** Report how far the job got: `useJob` shows it, and it tells the queue the job is alive. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="charge-1"></a> `charge` | (`credits`, `options?`) => `Promise`\<`void`\> | **`Experimental`** Charge what the job made, for a kind defined with `charge: 'output'`: `credits`, at most the `cost` held when it joined; the rest of the hold goes back unbilled. Once: a later call changes nothing. A job that fails after it is refunded what it was charged. Throws in a kind that charges at start; does nothing in a job put in line `{ free: true }`. A balance short of the credits fails the job. A refusal that may pass (the provider down or rate limiting, no billing customer yet) leaves the charge owed: the job runs on and ends `done`, its hold stays taken, and the queue tries the charge again in the background (`onOwedCharge`). A billing provider that refuses the charge itself, such as a revoked access token, gives it up at once: the job runs on and ends `done` uncharged, its hold back, `onOwedCharge` hears `given_up`, and `ai.job_charge_refused` is logged. `metadata` goes on the usage event beside the queue's own, within the provider's limits ([JobChargeOptions.metadata](#metadata)): past them, `job.charge` throws. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="id-2"></a> `id` | `string` | **`Experimental`** The job's id. |
+| <a id="run"></a> `run` | \<`Step`\>(`step`, `args`) => `Promise`\<[`StepResult`](#stepresult)\<`Step`\[`"_returnType"`\]\>\> | **`Experimental`** Run a step and return what it returned. A step that finds no free turn at its model, or answers `429`, a timeout or a passing provider error, is waited for and run again, up to 4 attempts. |
+| <a id="progress"></a> `progress` | (`progress`) => `Promise`\<`void`\> | **`Experimental`** Report how far the job got: `useJob` shows it, and it tells the queue the job is alive. |
+| <a id="charge-1"></a> `charge` | (`credits`, `options?`) => `Promise`\<`void`\> | **`Experimental`** Charge what the job made, for a kind defined with `charge: 'output'`: `credits`, at most the `cost` held when it joined; the rest of the hold goes back unbilled. Once: a later call changes nothing. A job that fails after it is refunded what it was charged. Throws in a kind that charges at start; does nothing in a job put in line `{ free: true }`. A balance short of the credits fails the job. A refusal that may pass (the provider down or rate limiting, no billing customer yet) leaves the charge owed: the job runs on and ends `done`, its hold stays taken, and the queue tries the charge again in the background (`onOwedCharge`). A billing provider that refuses the charge itself, such as a revoked access token, gives it up at once: the job runs on and ends `done` uncharged, its hold back, `onOwedCharge` hears `given_up`, and `ai.job_charge_refused` is logged. `metadata` goes on the usage event beside the queue's own, within the provider's limits ([JobChargeOptions.metadata](#metadata)): past them, `job.charge` throws. |
 
 ***
 
 ### JobDefinition
-
-Defined in: [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts)
 
 **`Experimental`**
 
@@ -830,21 +764,19 @@ A kind of job: `jobs.define`.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="meter-5"></a> `meter` | `string` \| `false` | **`Experimental`** The credit meter its price is held from and charged to, or `false` for a free job. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="cost-4"></a> `cost?` | `number` \| ((`args`) => `number`) | **`Experimental`** Its price in credits: a number, or read from the args once when it joins. Default `1`. With `charge: 'output'`, the most it may cost: what is held while it waits and runs. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="charge-2"></a> `charge?` | `"output"` \| `"start"` | **`Experimental`** When its credits are charged: `'start'` (the default), the whole `cost` as its first step; or `'output'`, what the handler passes to `job.charge(n)` once it knows what it made, the hold taken again as its first step. An `'output'` job that ends without `job.charge`, or fails, or is canceled before it, costs nothing. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="guest-2"></a> `guest?` | `boolean` | **`Experimental`** A signed-out visitor may start it too (`defineJobQueue({ guest })`): free for them, the app pays. A member who starts it pays as for any other kind. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="moderate-4"></a> `moderate?` | (`args`) => [`ModerationInput`](#moderationinput) & `Pick`\<[`ModerationSubject`](#moderationsubject), `"subject"` \| `"stage"`\> | **`Experimental`** What to check with the safety classifier (`setupAi({ moderation })`), from the args: as the job's first step, before the charge. A job the policy blocks fails with `invalid_input`, reason `content_blocked`, and its hold is released; one flagged in a category the policy lets through runs, recorded. Its flag names the job and its starter; add `subject` and `stage` to name them in your words. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="args-4"></a> `args` | `Args` | **`Experimental`** | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="handler-2"></a> `handler` | (`job`, `args`) => `Promise`\<`Result`\> | **`Experimental`** The steps, in order. Runs as a durable workflow: read data and call models in steps, never here. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="meter-5"></a> `meter` | `string` \| `false` | **`Experimental`** The credit meter its price is held from and charged to, or `false` for a free job. |
+| <a id="cost-4"></a> `cost?` | `number` \| ((`args`) => `number`) | **`Experimental`** Its price in credits: a number, or read from the args once when it joins. Default `1`. With `charge: 'output'`, the most it may cost: what is held while it waits and runs. |
+| <a id="charge-2"></a> `charge?` | `"output"` \| `"start"` | **`Experimental`** When its credits are charged: `'start'` (the default), the whole `cost` as its first step; or `'output'`, what the handler passes to `job.charge(n)` once it knows what it made, the hold taken again as its first step. An `'output'` job that ends without `job.charge`, or fails, or is canceled before it, costs nothing. |
+| <a id="guest-2"></a> `guest?` | `boolean` | **`Experimental`** A signed-out visitor may start it too (`defineJobQueue({ guest })`): free for them, the app pays. A member who starts it pays as for any other kind. |
+| <a id="moderate-4"></a> `moderate?` | (`args`) => [`ModerationInput`](#moderationinput) & `Pick`\<[`ModerationSubject`](#moderationsubject), `"subject"` \| `"stage"`\> | **`Experimental`** What to check with the safety classifier (`setupAi({ moderation })`), from the args: as the job's first step, before the charge. A job the policy blocks fails with `invalid_input`, reason `content_blocked`, and its hold is released; one flagged in a category the policy lets through runs, recorded. Its flag names the job and its starter; add `subject` and `stage` to name them in your words. |
+| <a id="args-4"></a> `args` | `Args` | **`Experimental`** |
+| <a id="handler-2"></a> `handler` | (`job`, `args`) => `Promise`\<`Result`\> | **`Experimental`** The steps, in order. Runs as a durable workflow: read data and call models in steps, never here. |
 
 ***
 
 ### JobStepContext
-
-Defined in: [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts)
 
 **`Experimental`**
 
@@ -856,22 +788,20 @@ What a step's handler gets beside the action context.
 
 #### Properties
 
-| Property | Type | Description | Inherited from | Defined in |
-| ------ | ------ | ------ | ------ | ------ |
-| <a id="model-6"></a> `model` | (`model?`) => `LanguageModelV4` | **`Experimental`** The model to call: the step's own, or another by id or object. | - | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="image"></a> `image` | (`model?`) => `ImageModelV4` | **`Experimental`** The image model to call with the AI SDK's `generateImage`: the step's own, or another by id or object. Through the same route as `ctx.model()` (`setupAi({ routes })` included), and metered the same way: its cost counts in the job's cost report, the Costs tab and `spendLimit`, and `ctx.storeImage` names it in the image's provenance. | - | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="signal"></a> `signal` | `AbortSignal` | **`Experimental`** Aborted when the step's `timeout` runs out: every `ctx.model()` and `ctx.image()` call gets it unless it brings its own. | - | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="callsettings"></a> `callSettings` | \{ `maxRetries`: `0`; `abortSignal`: `AbortSignal`; \} | **`Experimental`** Settings to spread into `generateText`, `streamText` or `generateImage`: no retries of the AI SDK's own (the queue retries the step, under the model's limit), and the step's `signal`. | - | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| `callSettings.maxRetries` | `0` | - | - | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| `callSettings.abortSignal` | `AbortSignal` | - | - | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="job"></a> `job` | [`StepJob`](#stepjob) | **`Experimental`** The job it runs for, which attempt this is, and who it is for: its `owner`, the billing entity that pays (a workspace, an account under `billTo: 'user'`, `guest:<visitor>` or `app`), and `userId`, the account that started it, when somebody signed in did. `ai.moderate` and `ai.requireSafe` called in the step name them on a flag unless told otherwise. | - | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="storeimage-1"></a> `storeImage` | (`file`, `options?`) => `Promise`\<`Id`\<`"_storage"`\>\> | **`Experimental`** Store an image a model made, with its content credentials: the IPTC source type in its XMP, a C2PA manifest signed with `PROVENANCE_PRIVATE_KEY`, and a provenance record of the models, the time and `inputs`. The image is kept in the `backend` component's storage as the job's owner's (the run's billing entity in a metered action), like an upload `storage.claim` kept: counted in the quota, listed in the owner's export and deleted with it. Resolves with its id there, typed as a storage id: read its URL through `storage.fileUrl`, `storage.signedUrl` or `getFileUrl`, never `ctx.storage.getUrl`, and delete it with `storage.release`. | [`ImageStoreContext`](#imagestorecontext).[`storeImage`](#storeimage-2) | [src/convex/integrations/ai/provenance.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/provenance.ts) |
+| Property | Type | Description | Inherited from |
+| ------ | ------ | ------ | ------ |
+| <a id="model-6"></a> `model` | (`model?`) => `LanguageModelV4` | **`Experimental`** The model to call: the step's own, or another by id or object. | - |
+| <a id="image"></a> `image` | (`model?`) => `ImageModelV4` | **`Experimental`** The image model to call with the AI SDK's `generateImage`: the step's own, or another by id or object. Through the same route as `ctx.model()` (`setupAi({ routes })` included), and metered the same way: its cost counts in the job's cost report, the Costs tab and `spendLimit`, and `ctx.storeImage` names it in the image's provenance. | - |
+| <a id="signal"></a> `signal` | `AbortSignal` | **`Experimental`** Aborted when the step's `timeout` runs out: every `ctx.model()` and `ctx.image()` call gets it unless it brings its own. | - |
+| <a id="callsettings"></a> `callSettings` | \{ `maxRetries`: `0`; `abortSignal`: `AbortSignal`; \} | **`Experimental`** Settings to spread into `generateText`, `streamText` or `generateImage`: no retries of the AI SDK's own (the queue retries the step, under the model's limit), and the step's `signal`. | - |
+| `callSettings.maxRetries` | `0` | - | - |
+| `callSettings.abortSignal` | `AbortSignal` | - | - |
+| <a id="job"></a> `job` | [`StepJob`](#stepjob) | **`Experimental`** The job it runs for, which attempt this is, and who it is for: its `owner`, the billing entity that pays (a workspace, an account under `billTo: 'user'`, `guest:<visitor>` or `app`), and `userId`, the account that started it, when somebody signed in did. `ai.moderate` and `ai.requireSafe` called in the step name them on a flag unless told otherwise. | - |
+| <a id="storeimage-1"></a> `storeImage` | (`file`, `options?`) => `Promise`\<`Id`\<`"_storage"`\>\> | **`Experimental`** Store an image a model made, with its content credentials: the IPTC source type in its XMP, a C2PA manifest signed with `PROVENANCE_PRIVATE_KEY`, and a provenance record of the models, the time and `inputs`. The image is kept in the `backend` component's storage as the job's owner's (the run's billing entity in a metered action), like an upload `storage.claim` kept: counted in the quota, listed in the owner's export and deleted with it. Resolves with its id there, typed as a storage id: read its URL through `storage.fileUrl`, `storage.signedUrl` or `getFileUrl`, never `ctx.storage.getUrl`, and delete it with `storage.release`. | [`ImageStoreContext`](#imagestorecontext).[`storeImage`](#storeimage-2) |
 
 ***
 
 ### StepJob
-
-Defined in: [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts)
 
 **`Experimental`**
 
@@ -879,18 +809,16 @@ The job a step runs for, as `ctx.job` names it.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="id-3"></a> `id` | `string` | **`Experimental`** | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="attempt"></a> `attempt` | `number` | **`Experimental`** | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="owner"></a> `owner` | `string` | **`Experimental`** | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="userid-3"></a> `userId?` | `string` | **`Experimental`** | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="id-3"></a> `id` | `string` | **`Experimental`** |
+| <a id="attempt"></a> `attempt` | `number` | **`Experimental`** |
+| <a id="owner"></a> `owner` | `string` | **`Experimental`** |
+| <a id="userid-3"></a> `userId?` | `string` | **`Experimental`** |
 
 ***
 
 ### JobStepDefinition
-
-Defined in: [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts)
 
 **`Experimental`**
 
@@ -905,18 +833,16 @@ A step of a job: `jobs.step`.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="model-7"></a> `model?` | `LanguageModel` | **`Experimental`** The model its calls go to, a language or an image model's id: the step takes a turn from this model's limit before it runs, and `ctx.model()` or `ctx.image()` calls it when named no other. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="timeout"></a> `timeout?` | `number` | **`Experimental`** How long its model calls may run, in ms, before they are aborted and the attempt is tried again as a timeout. Default 3 minutes, or 80% of `stallAfter` when that is less; it must be shorter than `stallAfter`. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="args-5"></a> `args` | `Args` | **`Experimental`** | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="handler-3"></a> `handler` | (`ctx`, `args`) => `Promise`\<`Result`\> | **`Experimental`** | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="model-7"></a> `model?` | `LanguageModel` | **`Experimental`** The model its calls go to, a language or an image model's id: the step takes a turn from this model's limit before it runs, and `ctx.model()` or `ctx.image()` calls it when named no other. |
+| <a id="timeout"></a> `timeout?` | `number` | **`Experimental`** How long its model calls may run, in ms, before they are aborted and the attempt is tried again as a timeout. Default 3 minutes, or 80% of `stallAfter` when that is less; it must be shorter than `stallAfter`. |
+| <a id="args-5"></a> `args` | `Args` | **`Experimental`** |
+| <a id="handler-3"></a> `handler` | (`ctx`, `args`) => `Promise`\<`Result`\> | **`Experimental`** |
 
 ***
 
 ### JobOwed
-
-Defined in: [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts)
 
 **`Experimental`**
 
@@ -924,16 +850,14 @@ A charge a job still owes ([JobView.owed](/docs/reference/api/use-job#owed)).
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="credits-2"></a> `credits` | `number` | **`Experimental`** | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="givenup"></a> `givenUp` | `boolean` | **`Experimental`** | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="credits-2"></a> `credits` | `number` | **`Experimental`** |
+| <a id="givenup"></a> `givenUp` | `boolean` | **`Experimental`** |
 
 ***
 
 ### JobRecord
-
-Defined in: [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts)
 
 **`Experimental`**
 
@@ -945,33 +869,31 @@ A job as `jobs.get` reads it for your own functions: `getJob`'s view, with who o
 
 #### Properties
 
-| Property | Type | Description | Inherited from | Defined in |
-| ------ | ------ | ------ | ------ | ------ |
-| <a id="id-4"></a> `id` | `string` | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`id`](/docs/reference/api/use-job#id) | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="kind-2"></a> `kind` | `string` | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`kind`](/docs/reference/api/use-job#kind) | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="status-3"></a> `status` | `"failed"` \| `"canceled"` \| `"running"` \| `"queued"` \| `"done"` | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`status`](/docs/reference/api/use-job#status) | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="waitingon"></a> `waitingOn?` | `"owner"` \| `"paused"` \| `"line"` | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`waitingOn`](/docs/reference/api/use-job#waitingon) | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="position"></a> `position?` | `number` \| `null` | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`position`](/docs/reference/api/use-job#position) | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="estimatedwait"></a> `estimatedWait?` | `number` | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`estimatedWait`](/docs/reference/api/use-job#estimatedwait) | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="progress-1"></a> `progress?` | [`JobProgress`](/docs/reference/api/use-job#jobprogress) | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`progress`](/docs/reference/api/use-job#progress) | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="result"></a> `result?` | `unknown` | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`result`](/docs/reference/api/use-job#result) | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="error-1"></a> `error?` | `Record`\<`string`, `unknown`\> | **`Experimental`** Why it failed, as a catalog error payload: `{ code, ...fields }`. | [`JobView`](/docs/reference/api/use-job#jobview).[`error`](/docs/reference/api/use-job#error) | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="joinedat"></a> `joinedAt` | `number` | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`joinedAt`](/docs/reference/api/use-job#joinedat) | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="startedat"></a> `startedAt?` | `number` | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`startedAt`](/docs/reference/api/use-job#startedat) | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="endedat-1"></a> `endedAt?` | `number` | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`endedAt`](/docs/reference/api/use-job#endedat) | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="provenance-1"></a> `provenance?` | [`JobProvenance`](/docs/reference/api/use-job#jobprovenance) | **`Experimental`** What made its result, once it is `done` and `setupAi({ provenance })` is on: the models its steps called, when it finished, and the ids of the inputs its `ctx.storeImage` calls named. | [`JobView`](/docs/reference/api/use-job#jobview).[`provenance`](/docs/reference/api/use-job#provenance) | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="charged-1"></a> `charged` | `number` | **`Experimental`** The credits it was charged so far: its `cost` once charged at start, what `job.charge` charged for a kind charged by output, `0` before a charge. A failed or canceled job's refund may still be on its way. | [`JobView`](/docs/reference/api/use-job#jobview).[`charged`](/docs/reference/api/use-job#charged) | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="free-1"></a> `free` | `boolean` | **`Experimental`** Put in line `{ free: true }`: it holds, charges and counts nothing. | [`JobView`](/docs/reference/api/use-job#jobview).[`free`](/docs/reference/api/use-job#free) | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="owed-1"></a> `owed?` | [`JobOwed`](#jobowed) | **`Experimental`** A charge it still owes, for a kind charged by output whose `job.charge` the provider refused: the credits, and whether the queue gave up trying (`givenUp`, after its last try or at once for a refusal no try changes) or still tries. `charged` reads `0` until it lands. Absent when nothing is owed. | [`JobView`](/docs/reference/api/use-job#jobview).[`owed`](/docs/reference/api/use-job#owed) | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="owner-1"></a> `owner` | `string` | **`Experimental`** Who pays for it: a billing entity, `guest:<visitor>` or `app`. | - | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="userid-4"></a> `userId?` | `string` | **`Experimental`** Who put it in line, when somebody signed in did. | - | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="args-6"></a> `args` | `unknown` | **`Experimental`** The args it was put in line with. | - | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
+| Property | Type | Description | Inherited from |
+| ------ | ------ | ------ | ------ |
+| <a id="id-4"></a> `id` | `string` | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`id`](/docs/reference/api/use-job#id) |
+| <a id="kind-2"></a> `kind` | `string` | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`kind`](/docs/reference/api/use-job#kind) |
+| <a id="status-3"></a> `status` | `"failed"` \| `"canceled"` \| `"running"` \| `"queued"` \| `"done"` | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`status`](/docs/reference/api/use-job#status) |
+| <a id="waitingon"></a> `waitingOn?` | `"owner"` \| `"paused"` \| `"line"` | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`waitingOn`](/docs/reference/api/use-job#waitingon) |
+| <a id="position"></a> `position?` | `number` \| `null` | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`position`](/docs/reference/api/use-job#position) |
+| <a id="estimatedwait"></a> `estimatedWait?` | `number` | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`estimatedWait`](/docs/reference/api/use-job#estimatedwait) |
+| <a id="progress-1"></a> `progress?` | [`JobProgress`](/docs/reference/api/use-job#jobprogress) | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`progress`](/docs/reference/api/use-job#progress) |
+| <a id="result"></a> `result?` | `unknown` | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`result`](/docs/reference/api/use-job#result) |
+| <a id="error-1"></a> `error?` | `Record`\<`string`, `unknown`\> | **`Experimental`** Why it failed, as a catalog error payload: `{ code, ...fields }`. | [`JobView`](/docs/reference/api/use-job#jobview).[`error`](/docs/reference/api/use-job#error) |
+| <a id="joinedat"></a> `joinedAt` | `number` | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`joinedAt`](/docs/reference/api/use-job#joinedat) |
+| <a id="startedat"></a> `startedAt?` | `number` | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`startedAt`](/docs/reference/api/use-job#startedat) |
+| <a id="endedat-1"></a> `endedAt?` | `number` | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`endedAt`](/docs/reference/api/use-job#endedat) |
+| <a id="provenance-1"></a> `provenance?` | [`JobProvenance`](/docs/reference/api/use-job#jobprovenance) | **`Experimental`** What made its result, once it is `done` and `setupAi({ provenance })` is on: the models its steps called, when it finished, and the ids of the inputs its `ctx.storeImage` calls named. | [`JobView`](/docs/reference/api/use-job#jobview).[`provenance`](/docs/reference/api/use-job#provenance) |
+| <a id="charged-1"></a> `charged` | `number` | **`Experimental`** The credits it was charged so far: its `cost` once charged at start, what `job.charge` charged for a kind charged by output, `0` before a charge. A failed or canceled job's refund may still be on its way. | [`JobView`](/docs/reference/api/use-job#jobview).[`charged`](/docs/reference/api/use-job#charged) |
+| <a id="free-1"></a> `free` | `boolean` | **`Experimental`** Put in line `{ free: true }`: it holds, charges and counts nothing. | [`JobView`](/docs/reference/api/use-job#jobview).[`free`](/docs/reference/api/use-job#free) |
+| <a id="owed-1"></a> `owed?` | [`JobOwed`](#jobowed) | **`Experimental`** A charge it still owes, for a kind charged by output whose `job.charge` the provider refused: the credits, and whether the queue gave up trying (`givenUp`, after its last try or at once for a refusal no try changes) or still tries. `charged` reads `0` until it lands. Absent when nothing is owed. | [`JobView`](/docs/reference/api/use-job#jobview).[`owed`](/docs/reference/api/use-job#owed) |
+| <a id="owner-1"></a> `owner` | `string` | **`Experimental`** Who pays for it: a billing entity, `guest:<visitor>` or `app`. | - |
+| <a id="userid-4"></a> `userId?` | `string` | **`Experimental`** Who put it in line, when somebody signed in did. | - |
+| <a id="args-6"></a> `args` | `unknown` | **`Experimental`** The args it was put in line with. | - |
 
 ***
 
 ### CancelOptions
-
-Defined in: [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts)
 
 **`Experimental`**
 
@@ -979,15 +901,13 @@ What `jobs.cancel` takes.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="refund"></a> `refund?` | `boolean` | **`Experimental`** Give a running job's charged credits back as well. Default `false`: a running job stays charged for what it made so far. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="refund"></a> `refund?` | `boolean` | **`Experimental`** Give a running job's charged credits back as well. Default `false`: a running job stays charged for what it made so far. |
 
 ***
 
 ### AdminJobView
-
-Defined in: [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts)
 
 **`Experimental`**
 
@@ -995,32 +915,30 @@ A job as the admin console lists it.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="id-5"></a> `id` | `string` | **`Experimental`** | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="kind-3"></a> `kind` | `string` | **`Experimental`** | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="owner-2"></a> `owner` | `string` | **`Experimental`** | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="userid-5"></a> `userId?` | `string` | **`Experimental`** | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="tier"></a> `tier?` | `string` | **`Experimental`** | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="status-4"></a> `status` | `"failed"` \| `"canceled"` \| `"running"` \| `"queued"` \| `"done"` | **`Experimental`** | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="guest-3"></a> `guest` | `boolean` | **`Experimental`** A job a signed-out visitor started: `owner` is `guest:<visitor>` until a sign-up claims it. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="attempts"></a> `attempts` | `number` | **`Experimental`** | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="retries-2"></a> `retries` | `number` | **`Experimental`** | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="cost-5"></a> `cost` | `number` | **`Experimental`** | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="price"></a> `price?` | `number` | **`Experimental`** What `job.charge` charged, for a kind charged by output. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="owed-2"></a> `owed?` | [`JobOwed`](#jobowed) | **`Experimental`** A charge it still owes ([JobView.owed](/docs/reference/api/use-job#owed)): an administrator's retry tries a given-up one again. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="joinedat-1"></a> `joinedAt` | `number` | **`Experimental`** | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="startedat-1"></a> `startedAt?` | `number` | **`Experimental`** | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="endedat-2"></a> `endedAt?` | `number` | **`Experimental`** | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="error-2"></a> `error?` | `Record`\<`string`, `unknown`\> | **`Experimental`** | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="lasterror"></a> `lastError?` | `string` | **`Experimental`** The provider's own text for the last failed attempt, cut to 500 characters. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="deadletter"></a> `deadLetter` | `boolean` | **`Experimental`** | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="id-5"></a> `id` | `string` | **`Experimental`** |
+| <a id="kind-3"></a> `kind` | `string` | **`Experimental`** |
+| <a id="owner-2"></a> `owner` | `string` | **`Experimental`** |
+| <a id="userid-5"></a> `userId?` | `string` | **`Experimental`** |
+| <a id="tier"></a> `tier?` | `string` | **`Experimental`** |
+| <a id="status-4"></a> `status` | `"failed"` \| `"canceled"` \| `"running"` \| `"queued"` \| `"done"` | **`Experimental`** |
+| <a id="guest-3"></a> `guest` | `boolean` | **`Experimental`** A job a signed-out visitor started: `owner` is `guest:<visitor>` until a sign-up claims it. |
+| <a id="attempts"></a> `attempts` | `number` | **`Experimental`** |
+| <a id="retries-2"></a> `retries` | `number` | **`Experimental`** |
+| <a id="cost-5"></a> `cost` | `number` | **`Experimental`** |
+| <a id="price"></a> `price?` | `number` | **`Experimental`** What `job.charge` charged, for a kind charged by output. |
+| <a id="owed-2"></a> `owed?` | [`JobOwed`](#jobowed) | **`Experimental`** A charge it still owes ([JobView.owed](/docs/reference/api/use-job#owed)): an administrator's retry tries a given-up one again. |
+| <a id="joinedat-1"></a> `joinedAt` | `number` | **`Experimental`** |
+| <a id="startedat-1"></a> `startedAt?` | `number` | **`Experimental`** |
+| <a id="endedat-2"></a> `endedAt?` | `number` | **`Experimental`** |
+| <a id="error-2"></a> `error?` | `Record`\<`string`, `unknown`\> | **`Experimental`** |
+| <a id="lasterror"></a> `lastError?` | `string` | **`Experimental`** The provider's own text for the last failed attempt, cut to 500 characters. |
+| <a id="deadletter"></a> `deadLetter` | `boolean` | **`Experimental`** |
 
 ***
 
 ### QueueChange
-
-Defined in: [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts)
 
 **`Experimental`**
 
@@ -1028,26 +946,24 @@ What `setQueue` takes. Each tier field takes `null` to go back to `backend/jobs.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="paused"></a> `paused?` | `boolean` | **`Experimental`** | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="concurrency-1"></a> `concurrency?` | `number` \| `null` | **`Experimental`** | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="tier-1"></a> `tier?` | \{ `name`: `string`; `perOwner?`: `number` \| `null`; `dedicated?`: `number` \| `null`; `budget?`: \| \{ `units`: `number`; \} \| `null`; \} | **`Experimental`** | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| `tier.name` | `string` | - | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| `tier.perOwner?` | `number` \| `null` | - | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| `tier.dedicated?` | `number` \| `null` | - | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| `tier.budget?` | \| \{ `units`: `number`; \} \| `null` | - | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="model-8"></a> `model?` | \{ `id`: `string`; `perMinute?`: `number`; `min?`: `number`; `max?`: `number`; \} | **`Experimental`** | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| `model.id` | `string` | - | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| `model.perMinute?` | `number` | - | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| `model.min?` | `number` | - | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| `model.max?` | `number` | - | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="paused"></a> `paused?` | `boolean` | **`Experimental`** |
+| <a id="concurrency-1"></a> `concurrency?` | `number` \| `null` | **`Experimental`** |
+| <a id="tier-1"></a> `tier?` | \{ `name`: `string`; `perOwner?`: `number` \| `null`; `dedicated?`: `number` \| `null`; `budget?`: \| \{ `units`: `number`; \} \| `null`; \} | **`Experimental`** |
+| `tier.name` | `string` | - |
+| `tier.perOwner?` | `number` \| `null` | - |
+| `tier.dedicated?` | `number` \| `null` | - |
+| `tier.budget?` | \| \{ `units`: `number`; \} \| `null` | - |
+| <a id="model-8"></a> `model?` | \{ `id`: `string`; `perMinute?`: `number`; `min?`: `number`; `max?`: `number`; \} | **`Experimental`** |
+| `model.id` | `string` | - |
+| `model.perMinute?` | `number` | - |
+| `model.min?` | `number` | - |
+| `model.max?` | `number` | - |
 
 ***
 
 ### JobQueueApi
-
-Defined in: [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts)
 
 **`Experimental`**
 
@@ -1055,23 +971,21 @@ The functions behind `useJob()` and the admin console's Queue tab, to re-export 
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="getjob"></a> `getJob` | `RegisteredQuery`\<`"public"`, \{ `jobId`: `string`; \}, `Promise`\<[`JobView`](/docs/reference/api/use-job#jobview) \| `null`\>\> | **`Experimental`** | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="canceljob"></a> `cancelJob` | `RegisteredMutation`\<`"public"`, \{ `jobId`: `string`; `refund?`: `boolean`; \}, `Promise`\<`null`\>\> | **`Experimental`** | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="getqueue"></a> `getQueue` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<`unknown`\>\> | **`Experimental`** | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="listjobs"></a> `listJobs` | `RegisteredQuery`\<`"public"`, \{ `paginationOpts`: \{ `numItems`: `number`; `cursor`: `string` \| `null`; \}; `deadLetters?`: `boolean`; \}, `Promise`\<`unknown`\>\> | **`Experimental`** | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="setqueue"></a> `setQueue` | `RegisteredMutation`\<`"public"`, [`QueueChange`](#queuechange) & `Record`\<`string`, `unknown`\>, `Promise`\<`null`\>\> | **`Experimental`** | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="retryjob"></a> `retryJob` | `RegisteredMutation`\<`"public"`, \{ `jobId`: `string`; \}, `Promise`\<`null`\>\> | **`Experimental`** | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="discardjob"></a> `discardJob` | `RegisteredMutation`\<`"public"`, \{ `jobId`: `string`; \}, `Promise`\<`null`\>\> | **`Experimental`** | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="runqueue"></a> `runQueue` | `RegisteredMutation`\<`"internal"`, `Record`\<`string`, `unknown`\>, `Promise`\<`null`\>\> | **`Experimental`** Internal: the pick, the stall sweep, a job's progress and each job's end. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="billjob"></a> `billJob` | `RegisteredAction`\<`"internal"`, \{ `op`: `"report"` \| `"owed"` \| `"refund"` \| `"charge"` \| `"hold"` \| `"moderate"`; `jobId`: `string`; `attempt?`: `number`; `amount?`: `number`; `metadata?`: `Record`\<`string`, `string`\>; `input?`: [`ModerationInput`](#moderationinput) & `Pick`\<[`ModerationSubject`](#moderationsubject), `"subject"` \| `"stage"`\>; \}, `Promise`\< \| \{ `blocked`: `Record`\<`string`, `unknown`\>; \} \| \{ `wait`: `number`; \} \| `null`\>\> | **`Experimental`** Internal: a job's charge, refund and cost report. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="getjob"></a> `getJob` | `RegisteredQuery`\<`"public"`, \{ `jobId`: `string`; \}, `Promise`\<[`JobView`](/docs/reference/api/use-job#jobview) \| `null`\>\> | **`Experimental`** |
+| <a id="canceljob"></a> `cancelJob` | `RegisteredMutation`\<`"public"`, \{ `jobId`: `string`; `refund?`: `boolean`; \}, `Promise`\<`null`\>\> | **`Experimental`** |
+| <a id="getqueue"></a> `getQueue` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<`unknown`\>\> | **`Experimental`** |
+| <a id="listjobs"></a> `listJobs` | `RegisteredQuery`\<`"public"`, \{ `paginationOpts`: \{ `numItems`: `number`; `cursor`: `string` \| `null`; \}; `deadLetters?`: `boolean`; \}, `Promise`\<`unknown`\>\> | **`Experimental`** |
+| <a id="setqueue"></a> `setQueue` | `RegisteredMutation`\<`"public"`, [`QueueChange`](#queuechange) & `Record`\<`string`, `unknown`\>, `Promise`\<`null`\>\> | **`Experimental`** |
+| <a id="retryjob"></a> `retryJob` | `RegisteredMutation`\<`"public"`, \{ `jobId`: `string`; \}, `Promise`\<`null`\>\> | **`Experimental`** |
+| <a id="discardjob"></a> `discardJob` | `RegisteredMutation`\<`"public"`, \{ `jobId`: `string`; \}, `Promise`\<`null`\>\> | **`Experimental`** |
+| <a id="runqueue"></a> `runQueue` | `RegisteredMutation`\<`"internal"`, `Record`\<`string`, `unknown`\>, `Promise`\<`null`\>\> | **`Experimental`** Internal: the pick, the stall sweep, a job's progress and each job's end. |
+| <a id="billjob"></a> `billJob` | `RegisteredAction`\<`"internal"`, \{ `op`: `"report"` \| `"owed"` \| `"refund"` \| `"charge"` \| `"hold"` \| `"moderate"`; `jobId`: `string`; `attempt?`: `number`; `amount?`: `number`; `metadata?`: `Record`\<`string`, `string`\>; `input?`: [`ModerationInput`](#moderationinput) & `Pick`\<[`ModerationSubject`](#moderationsubject), `"subject"` \| `"stage"`\>; \}, `Promise`\< \| \{ `blocked`: `Record`\<`string`, `unknown`\>; \} \| \{ `wait`: `number`; \} \| `null`\>\> | **`Experimental`** Internal: a job's charge, refund and cost report. |
 
 ***
 
 ### EnqueueOptions
-
-Defined in: [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts)
 
 **`Experimental`**
 
@@ -1079,16 +993,14 @@ What `jobs.enqueue` takes beside the kind and its args.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="billto-1"></a> `billTo?` | `"app"` \| `"entity"` | **`Experimental`** Who owns and pays for the job: the caller's billing entity (`'entity'`, the default), or the app itself (`'app'`, a `meter: false` kind). | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="free-2"></a> `free?` | `boolean` | **`Experimental`** Run this one job of a metered kind for nothing: it holds no credits, is never charged and counts in no tier's budget. Your mutation decides who gets it, such as a plan's monthly free generation. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="billto-1"></a> `billTo?` | `"app"` \| `"entity"` | **`Experimental`** Who owns and pays for the job: the caller's billing entity (`'entity'`, the default), or the app itself (`'app'`, a `meter: false` kind). |
+| <a id="free-2"></a> `free?` | `boolean` | **`Experimental`** Run this one job of a metered kind for nothing: it holds no credits, is never charged and counts in no tier's budget. Your mutation decides who gets it, such as a plan's monthly free generation. |
 
 ***
 
 ### JobQueue
-
-Defined in: [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts)
 
 **`Experimental`**
 
@@ -1096,20 +1008,18 @@ The queue `defineJobQueue` returns.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="define"></a> `define` | \<`Args`, `Result`\>(`definition`) => `RegisteredMutation`\<`"internal"`, `Record`\<`string`, `unknown`\>, `Promise`\<`unknown`\>\> | **`Experimental`** Declare a kind of job. Export it: Convex registers it by name. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="step"></a> `step` | \<`Args`, `Result`\>(`definition`) => `RegisteredAction`\<`"internal"`, `ObjectType`\<`Args`\> & \{ `queuedJob?`: \{ `id`: `string`; `attempt`: `number`; \}; \}, `Promise`\< \| `Record`\<`string`, `unknown`\> \| \{ `value`: `Result`; \}\>\> | **`Experimental`** Declare a step a job runs: an internal action whose `ctx.model()` calls its model. Export it. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="enqueue"></a> `enqueue` | \<`Kind`\>(`ctx`, `job`, `args`, `options?`) => `Promise`\<\{ `jobId`: `string`; \}\> | **`Experimental`** Put a job in line from a mutation of yours: checks the caller, the `pause_ai` switch, the model route, the `ai` limit, the tier's budget and the credits, in that order; a refusal throws and rolls the mutation back. Resolves with the job's id. `{ billTo: 'app' }` puts in line a job the app runs for itself, such as content it seeds for everyone: a `meter: false` kind, owned by the app rather than the caller's billing entity, with nobody signed in needed. It checks `pause_ai`, the model route and the `aiGlobal` limit, counts in no budget, and the images its steps store are the app's: in no account's quota, export or erasure, read with `storage.fileUrl` and deleted with `storage.release`. Decide in your mutation who may start it. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="get"></a> `get` | (`ctx`, `jobId`) => `Promise`\<[`JobRecord`](#jobrecord) \| `null`\> | **`Experimental`** Read a job from a query or mutation of yours, whoever owns it: `getJob`'s view, with its owner and args, and its place in line while it waits. `null` for an id that is no job. Decide in your function who may see it. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="cancel"></a> `cancel` | (`ctx`, `jobId`, `options?`) => `Promise`\<`"running"` \| `"queued"` \| `null`\> | **`Experimental`** Cancel a job from a mutation of yours, whoever started it: a waiting job leaves the line and its hold goes back; a running one stops after its current step, charged unless `refund`. Resolves with how it was, or `null` for a job that had already ended or is none. `onJobEnd` hears of the end. Decide in your mutation who may cancel it. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="api-1"></a> `api` | [`JobQueueApi`](#jobqueueapi) | **`Experimental`** | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="define"></a> `define` | \<`Args`, `Result`\>(`definition`) => `RegisteredMutation`\<`"internal"`, `Record`\<`string`, `unknown`\>, `Promise`\<`unknown`\>\> | **`Experimental`** Declare a kind of job. Export it: Convex registers it by name. |
+| <a id="step"></a> `step` | \<`Args`, `Result`\>(`definition`) => `RegisteredAction`\<`"internal"`, `ObjectType`\<`Args`\> & \{ `queuedJob?`: \{ `id`: `string`; `attempt`: `number`; \}; \}, `Promise`\< \| `Record`\<`string`, `unknown`\> \| \{ `value`: `Result`; \}\>\> | **`Experimental`** Declare a step a job runs: an internal action whose `ctx.model()` calls its model. Export it. |
+| <a id="enqueue"></a> `enqueue` | \<`Kind`\>(`ctx`, `job`, `args`, `options?`) => `Promise`\<\{ `jobId`: `string`; \}\> | **`Experimental`** Put a job in line from a mutation of yours: checks the caller, the `pause_ai` switch, the model route, the `ai` limit, the tier's budget and the credits, in that order; a refusal throws and rolls the mutation back. Resolves with the job's id. `{ billTo: 'app' }` puts in line a job the app runs for itself, such as content it seeds for everyone: a `meter: false` kind, owned by the app rather than the caller's billing entity, with nobody signed in needed. It checks `pause_ai`, the model route and the `aiGlobal` limit, counts in no budget, and the images its steps store are the app's: in no account's quota, export or erasure, read with `storage.fileUrl` and deleted with `storage.release`. Decide in your mutation who may start it. |
+| <a id="get"></a> `get` | (`ctx`, `jobId`) => `Promise`\<[`JobRecord`](#jobrecord) \| `null`\> | **`Experimental`** Read a job from a query or mutation of yours, whoever owns it: `getJob`'s view, with its owner and args, and its place in line while it waits. `null` for an id that is no job. Decide in your function who may see it. |
+| <a id="cancel"></a> `cancel` | (`ctx`, `jobId`, `options?`) => `Promise`\<`"running"` \| `"queued"` \| `null`\> | **`Experimental`** Cancel a job from a mutation of yours, whoever started it: a waiting job leaves the line and its hold goes back; a running one stops after its current step, charged unless `refund`. Resolves with how it was, or `null` for a job that had already ended or is none. `onJobEnd` hears of the end. Decide in your mutation who may cancel it. |
+| <a id="api-1"></a> `api` | [`JobQueueApi`](#jobqueueapi) | **`Experimental`** |
 
 ***
 
 ### KnowledgeDocument
-
-Defined in: [src/convex/integrations/ai/knowledge.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/knowledge.ts)
 
 **`Experimental`**
 
@@ -1117,19 +1027,17 @@ A document of a knowledge store, as the page lists it.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="id-6"></a> `id` | `string` | **`Experimental`** | [src/convex/integrations/ai/knowledge.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/knowledge.ts) |
-| <a id="title-1"></a> `title` | `string` | **`Experimental`** | [src/convex/integrations/ai/knowledge.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/knowledge.ts) |
-| <a id="status-5"></a> `status` | `"failed"` \| `"pending"` \| `"ready"` | **`Experimental`** `pending` while its passages are embedded, `ready` once it is found, `failed` when it could not be (nothing was charged). | [src/convex/integrations/ai/knowledge.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/knowledge.ts) |
-| <a id="addedby"></a> `addedBy` | `string` | **`Experimental`** The member who added it; empty for the app's own. | [src/convex/integrations/ai/knowledge.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/knowledge.ts) |
-| <a id="createdat"></a> `createdAt` | `number` | **`Experimental`** When it was added, in ms. | [src/convex/integrations/ai/knowledge.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/knowledge.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="id-6"></a> `id` | `string` | **`Experimental`** |
+| <a id="title-1"></a> `title` | `string` | **`Experimental`** |
+| <a id="status-5"></a> `status` | `"failed"` \| `"pending"` \| `"ready"` | **`Experimental`** `pending` while its passages are embedded, `ready` once it is found, `failed` when it could not be (nothing was charged). |
+| <a id="addedby"></a> `addedBy` | `string` | **`Experimental`** The member who added it; empty for the app's own. |
+| <a id="createdat"></a> `createdAt` | `number` | **`Experimental`** When it was added, in ms. |
 
 ***
 
 ### KnowledgePassage
-
-Defined in: [src/convex/integrations/ai/knowledge.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/knowledge.ts)
 
 **`Experimental`**
 
@@ -1137,19 +1045,17 @@ One passage a search found.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="text-2"></a> `text` | `string` | **`Experimental`** | [src/convex/integrations/ai/knowledge.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/knowledge.ts) |
-| <a id="score"></a> `score` | `number` | **`Experimental`** How close it is to the question, from 0 to 1. | [src/convex/integrations/ai/knowledge.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/knowledge.ts) |
-| <a id="document"></a> `document` | \{ `id`: `string`; `title`: `string`; \} | **`Experimental`** | [src/convex/integrations/ai/knowledge.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/knowledge.ts) |
-| `document.id` | `string` | - | [src/convex/integrations/ai/knowledge.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/knowledge.ts) |
-| `document.title` | `string` | - | [src/convex/integrations/ai/knowledge.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/knowledge.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="text-2"></a> `text` | `string` | **`Experimental`** |
+| <a id="score"></a> `score` | `number` | **`Experimental`** How close it is to the question, from 0 to 1. |
+| <a id="document"></a> `document` | \{ `id`: `string`; `title`: `string`; \} | **`Experimental`** |
+| `document.id` | `string` | - |
+| `document.title` | `string` | - |
 
 ***
 
 ### KnowledgeConfig
-
-Defined in: [src/convex/integrations/ai/knowledge.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/knowledge.ts)
 
 **`Experimental`**
 
@@ -1157,21 +1063,19 @@ What `ai.knowledge` takes.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="model-9"></a> `model` | [`AiEmbeddingModel`](#aiembeddingmodel) | **`Experimental`** The embedding model: a `provider/model` id from the gateway's model list, or an AI SDK embedding model of your own. | [src/convex/integrations/ai/knowledge.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/knowledge.ts) |
-| <a id="dimension"></a> `dimension` | `number` | **`Experimental`** The length of the model's vectors: `1536` for `openai/text-embedding-3-small`. | [src/convex/integrations/ai/knowledge.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/knowledge.ts) |
-| <a id="meter-6"></a> `meter` | `string` \| `false` | **`Experimental`** The credit meter adding and searching are charged to; `false` makes both free. | [src/convex/integrations/ai/knowledge.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/knowledge.ts) |
-| <a id="cost-6"></a> `cost?` | \{ `add?`: [`KnowledgeAddCost`](#knowledgeaddcost); `search?`: `number`; \} | **`Experimental`** What adding and searching cost, in credits. Default `{ add: 1, search: 1 }`. | [src/convex/integrations/ai/knowledge.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/knowledge.ts) |
-| `cost.add?` | [`KnowledgeAddCost`](#knowledgeaddcost) | - | [src/convex/integrations/ai/knowledge.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/knowledge.ts) |
-| `cost.search?` | `number` | - | [src/convex/integrations/ai/knowledge.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/knowledge.ts) |
-| <a id="limit-5"></a> `limit?` | `string` \| `false` | **`Experimental`** The named rate limit adding and searching count against. Default `'ai'`; `false` disables it. | [src/convex/integrations/ai/knowledge.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/knowledge.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="model-9"></a> `model` | [`AiEmbeddingModel`](#aiembeddingmodel) | **`Experimental`** The embedding model: a `provider/model` id from the gateway's model list, or an AI SDK embedding model of your own. |
+| <a id="dimension"></a> `dimension` | `number` | **`Experimental`** The length of the model's vectors: `1536` for `openai/text-embedding-3-small`. |
+| <a id="meter-6"></a> `meter` | `string` \| `false` | **`Experimental`** The credit meter adding and searching are charged to; `false` makes both free. |
+| <a id="cost-6"></a> `cost?` | \{ `add?`: [`KnowledgeAddCost`](#knowledgeaddcost); `search?`: `number`; \} | **`Experimental`** What adding and searching cost, in credits. Default `{ add: 1, search: 1 }`. |
+| `cost.add?` | [`KnowledgeAddCost`](#knowledgeaddcost) | - |
+| `cost.search?` | `number` | - |
+| <a id="limit-5"></a> `limit?` | `string` \| `false` | **`Experimental`** The named rate limit adding and searching count against. Default `'ai'`; `false` disables it. |
 
 ***
 
 ### KnowledgeApi
-
-Defined in: [src/convex/integrations/ai/knowledge.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/knowledge.ts)
 
 **`Experimental`**
 
@@ -1179,19 +1083,17 @@ The functions a page calls, and the embedding `add` schedules: export each from 
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="documents"></a> `documents` | `RegisteredQuery`\<`"public"`, \{ `paginationOpts`: \{ `numItems`: `number`; `cursor`: `string` \| `null`; \}; \}, `Promise`\<\{ `page`: [`KnowledgeDocument`](#knowledgedocument)[]; `isDone`: `boolean`; `continueCursor`: `string`; \}\>\> | **`Experimental`** The active workspace's documents, newest first, paginated. | [src/convex/integrations/ai/knowledge.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/knowledge.ts) |
-| <a id="add"></a> `add` | `RegisteredMutation`\<`"public"`, \{ `title`: `string`; `text?`: `string`; `storageId?`: `string`; `key?`: `string`; \}, `Promise`\<`string`\>\> | **`Experimental`** Add a document from `{ title, text }` or `{ title, storageId }`, optionally under a `key` that replaces the older one, and return its id. | [src/convex/integrations/ai/knowledge.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/knowledge.ts) |
-| <a id="search"></a> `search` | `RegisteredAction`\<`"public"`, \{ `query`: `string`; `limit?`: `number`; \}, `Promise`\<\{ `passages`: [`KnowledgePassage`](#knowledgepassage)[]; \}\>\> | **`Experimental`** Search the active workspace's documents for `{ query, limit? }`. | [src/convex/integrations/ai/knowledge.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/knowledge.ts) |
-| <a id="remove-1"></a> `remove` | `RegisteredMutation`\<`"public"`, \{ `documentId`: `string`; \}, `Promise`\<`null`\>\> | **`Experimental`** Remove a document: the member who added it, or the workspace's owners and admins. | [src/convex/integrations/ai/knowledge.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/knowledge.ts) |
-| <a id="embed"></a> `embed` | `RegisteredAction`\<`"internal"`, `Record`\<`string`, `unknown`\>, `Promise`\<`null`\>\> | **`Experimental`** The embedding `add` schedules, by this name next to itself. Internal. | [src/convex/integrations/ai/knowledge.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/knowledge.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="documents"></a> `documents` | `RegisteredQuery`\<`"public"`, \{ `paginationOpts`: \{ `numItems`: `number`; `cursor`: `string` \| `null`; \}; \}, `Promise`\<\{ `page`: [`KnowledgeDocument`](#knowledgedocument)[]; `isDone`: `boolean`; `continueCursor`: `string`; \}\>\> | **`Experimental`** The active workspace's documents, newest first, paginated. |
+| <a id="add"></a> `add` | `RegisteredMutation`\<`"public"`, \{ `title`: `string`; `text?`: `string`; `storageId?`: `string`; `key?`: `string`; \}, `Promise`\<`string`\>\> | **`Experimental`** Add a document from `{ title, text }` or `{ title, storageId }`, optionally under a `key` that replaces the older one, and return its id. |
+| <a id="search"></a> `search` | `RegisteredAction`\<`"public"`, \{ `query`: `string`; `limit?`: `number`; \}, `Promise`\<\{ `passages`: [`KnowledgePassage`](#knowledgepassage)[]; \}\>\> | **`Experimental`** Search the active workspace's documents for `{ query, limit? }`. |
+| <a id="remove-1"></a> `remove` | `RegisteredMutation`\<`"public"`, \{ `documentId`: `string`; \}, `Promise`\<`null`\>\> | **`Experimental`** Remove a document: the member who added it, or the workspace's owners and admins. |
+| <a id="embed"></a> `embed` | `RegisteredAction`\<`"internal"`, `Record`\<`string`, `unknown`\>, `Promise`\<`null`\>\> | **`Experimental`** The embedding `add` schedules, by this name next to itself. Internal. |
 
 ***
 
 ### Knowledge
-
-Defined in: [src/convex/integrations/ai/knowledge.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/knowledge.ts)
 
 **`Experimental`**
 
@@ -1199,16 +1101,14 @@ A knowledge store: its `api`, and `add` for your server code.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="api-2"></a> `api` | [`KnowledgeApi`](#knowledgeapi) | **`Experimental`** | [src/convex/integrations/ai/knowledge.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/knowledge.ts) |
-| <a id="add-1"></a> `add` | (`ctx`, `document`) => `Promise`\<\{ `documentId`: `string`; \}\> | **`Experimental`** Add a document from server code, charging no one: to the app's own namespace (`'app'`), which chats the app pays for search, or to a billing entity's by its id. Embeds at once, in this action. A `key` replaces the document added under it before. | [src/convex/integrations/ai/knowledge.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/knowledge.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="api-2"></a> `api` | [`KnowledgeApi`](#knowledgeapi) | **`Experimental`** |
+| <a id="add-1"></a> `add` | (`ctx`, `document`) => `Promise`\<\{ `documentId`: `string`; \}\> | **`Experimental`** Add a document from server code, charging no one: to the app's own namespace (`'app'`), which chats the app pays for search, or to a billing entity's by its id. Embeds at once, in this action. A `key` replaces the document added under it before. |
 
 ***
 
 ### ModerationImage
-
-Defined in: [src/convex/integrations/ai/moderation-providers.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation-providers.ts)
 
 **`Experimental`**
 
@@ -1216,16 +1116,14 @@ An image a provider reads: its bytes and media type, read once from storage.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="bytes"></a> `bytes` | `Uint8Array` | **`Experimental`** | [src/convex/integrations/ai/moderation-providers.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation-providers.ts) |
-| <a id="mediatype"></a> `mediaType` | `string` | **`Experimental`** | [src/convex/integrations/ai/moderation-providers.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation-providers.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="bytes"></a> `bytes` | `Uint8Array` | **`Experimental`** |
+| <a id="mediatype"></a> `mediaType` | `string` | **`Experimental`** |
 
 ***
 
 ### ProviderInput
-
-Defined in: [src/convex/integrations/ai/moderation-providers.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation-providers.ts)
 
 **`Experimental`**
 
@@ -1233,17 +1131,15 @@ What a provider is asked to read.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="text-3"></a> `text?` | `string` | **`Experimental`** | [src/convex/integrations/ai/moderation-providers.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation-providers.ts) |
-| <a id="images"></a> `images` | [`ModerationImage`](#moderationimage)[] | **`Experimental`** | [src/convex/integrations/ai/moderation-providers.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation-providers.ts) |
-| <a id="stage"></a> `stage?` | `string` | **`Experimental`** Where the content is checked (`upload`, `output`…), for a refusal that names it. | [src/convex/integrations/ai/moderation-providers.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation-providers.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="text-3"></a> `text?` | `string` | **`Experimental`** |
+| <a id="images"></a> `images` | [`ModerationImage`](#moderationimage)[] | **`Experimental`** |
+| <a id="stage"></a> `stage?` | `string` | **`Experimental`** Where the content is checked (`upload`, `output`…), for a refusal that names it. |
 
 ***
 
 ### ModerationProvider
-
-Defined in: [src/convex/integrations/ai/moderation-providers.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation-providers.ts)
 
 **`Experimental`**
 
@@ -1251,21 +1147,19 @@ A provider that scores content in the shared categories.
 
 #### Properties
 
-| Property | Modifier | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ | ------ |
-| <a id="kind-4"></a> `kind` | `readonly` | `"classifier"` | **`Experimental`** | [src/convex/integrations/ai/moderation-providers.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation-providers.ts) |
-| <a id="id-7"></a> `id` | `readonly` | `string` | **`Experimental`** Its id, as a decision records it. | [src/convex/integrations/ai/moderation-providers.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation-providers.ts) |
-| <a id="reads"></a> `reads` | `readonly` | readonly (`"text"` \| `"image"`)[] | **`Experimental`** What it reads. | [src/convex/integrations/ai/moderation-providers.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation-providers.ts) |
-| <a id="imagecategories"></a> `imageCategories?` | `readonly` | readonly [`ModerationCategory`](#moderationcategory)[] | **`Experimental`** The categories it judges in an image. One it leaves out reads as not judged; without `minors_sexual` here, `setupAi` asks the classifier about the images for it, and has `block` cover `sexual`. | [src/convex/integrations/ai/moderation-providers.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation-providers.ts) |
-| <a id="env"></a> `env` | `readonly` | readonly `string`[] | **`Experimental`** The deployment env names it needs: what doctor checks. | [src/convex/integrations/ai/moderation-providers.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation-providers.ts) |
-| <a id="region"></a> `region?` | `readonly` | `string` | **`Experimental`** Where it processes content, as the app declares it: named in the record and checked by doctor. | [src/convex/integrations/ai/moderation-providers.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation-providers.ts) |
-| <a id="check"></a> `check` | `public` | (`input`, `env`) => `Promise`\<[`ProviderReading`](#providerreading)\> | **`Experimental`** Read the content, or refuse `unavailable` when the provider cannot. | [src/convex/integrations/ai/moderation-providers.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation-providers.ts) |
+| Property | Modifier | Type | Description |
+| ------ | ------ | ------ | ------ |
+| <a id="kind-4"></a> `kind` | `readonly` | `"classifier"` | **`Experimental`** |
+| <a id="id-7"></a> `id` | `readonly` | `string` | **`Experimental`** Its id, as a decision records it. |
+| <a id="reads"></a> `reads` | `readonly` | readonly (`"text"` \| `"image"`)[] | **`Experimental`** What it reads. |
+| <a id="imagecategories"></a> `imageCategories?` | `readonly` | readonly [`ModerationCategory`](#moderationcategory)[] | **`Experimental`** The categories it judges in an image. One it leaves out reads as not judged; without `minors_sexual` here, `setupAi` asks the classifier about the images for it, and has `block` cover `sexual`. |
+| <a id="env"></a> `env` | `readonly` | readonly `string`[] | **`Experimental`** The deployment env names it needs: what doctor checks. |
+| <a id="region"></a> `region?` | `readonly` | `string` | **`Experimental`** Where it processes content, as the app declares it: named in the record and checked by doctor. |
+| <a id="check"></a> `check` | `public` | (`input`, `env`) => `Promise`\<[`ProviderReading`](#providerreading)\> | **`Experimental`** Read the content, or refuse `unavailable` when the provider cannot. |
 
 ***
 
 ### KnownAbuseProvider
-
-Defined in: [src/convex/integrations/ai/moderation-providers.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation-providers.ts)
 
 **`Experimental`**
 
@@ -1273,19 +1167,17 @@ A known-abuse hash match: whether an image is on a list of known abuse material.
 
 #### Properties
 
-| Property | Modifier | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ | ------ |
-| <a id="kind-5"></a> `kind` | `readonly` | `"known-abuse"` | **`Experimental`** | [src/convex/integrations/ai/moderation-providers.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation-providers.ts) |
-| <a id="id-8"></a> `id` | `readonly` | `string` | **`Experimental`** | [src/convex/integrations/ai/moderation-providers.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation-providers.ts) |
-| <a id="env-1"></a> `env` | `readonly` | readonly `string`[] | **`Experimental`** | [src/convex/integrations/ai/moderation-providers.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation-providers.ts) |
-| <a id="region-1"></a> `region?` | `readonly` | `string` | **`Experimental`** | [src/convex/integrations/ai/moderation-providers.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation-providers.ts) |
-| <a id="match"></a> `match` | `public` | (`image`, `env`) => `Promise`\<\{ `matched`: `boolean`; `code?`: `string`; \}\> | **`Experimental`** Match one image's bytes against the list: its hash, kept as evidence, and whether it matched. | [src/convex/integrations/ai/moderation-providers.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation-providers.ts) |
+| Property | Modifier | Type | Description |
+| ------ | ------ | ------ | ------ |
+| <a id="kind-5"></a> `kind` | `readonly` | `"known-abuse"` | **`Experimental`** |
+| <a id="id-8"></a> `id` | `readonly` | `string` | **`Experimental`** |
+| <a id="env-1"></a> `env` | `readonly` | readonly `string`[] | **`Experimental`** |
+| <a id="region-1"></a> `region?` | `readonly` | `string` | **`Experimental`** |
+| <a id="match"></a> `match` | `public` | (`image`, `env`) => `Promise`\<\{ `matched`: `boolean`; `code?`: `string`; \}\> | **`Experimental`** Match one image's bytes against the list: its hash, kept as evidence, and whether it matched. |
 
 ***
 
 ### AzureContentSafetyOptions
-
-Defined in: [src/convex/integrations/ai/moderation-providers.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation-providers.ts)
 
 **`Experimental`**
 
@@ -1293,15 +1185,13 @@ Options of [azureContentSafety](#azurecontentsafety).
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="region-2"></a> `region` | `string` | **`Experimental`** The Azure region your Content Safety resource runs in, such as `francecentral`: recorded with each decision, and checked by doctor against an app that keeps its processing in the EU. | [src/convex/integrations/ai/moderation-providers.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation-providers.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="region-2"></a> `region` | `string` | **`Experimental`** The Azure region your Content Safety resource runs in, such as `francecentral`: recorded with each decision, and checked by doctor against an app that keeps its processing in the EU. |
 
 ***
 
 ### CategoryScore
-
-Defined in: [src/convex/integrations/ai/moderation-taxonomy.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation-taxonomy.ts)
 
 **`Experimental`**
 
@@ -1309,16 +1199,14 @@ One category's reading: how strongly it was found, from 0 to 1, and whether it c
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="score-1"></a> `score` | `number` | **`Experimental`** | [src/convex/integrations/ai/moderation-taxonomy.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation-taxonomy.ts) |
-| <a id="supported"></a> `supported` | `boolean` | **`Experimental`** | [src/convex/integrations/ai/moderation-taxonomy.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation-taxonomy.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="score-1"></a> `score` | `number` | **`Experimental`** |
+| <a id="supported"></a> `supported` | `boolean` | **`Experimental`** |
 
 ***
 
 ### ProviderReading
-
-Defined in: [src/convex/integrations/ai/moderation-taxonomy.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation-taxonomy.ts)
 
 **`Experimental`**
 
@@ -1326,17 +1214,15 @@ What one provider read in the content: a score per category it reports, and its 
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="provider"></a> `provider` | `string` | **`Experimental`** The provider, as `setupAi({ moderation })` names it: `azure-content-safety`, `openai-moderation`, `llama-guard`… | [src/convex/integrations/ai/moderation-taxonomy.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation-taxonomy.ts) |
-| <a id="scores"></a> `scores` | `Partial`\<`Record`\<[`ModerationCategory`](#moderationcategory), [`CategoryScore`](#categoryscore)\>\> | **`Experimental`** | [src/convex/integrations/ai/moderation-taxonomy.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation-taxonomy.ts) |
-| <a id="codes"></a> `codes` | `string`[] | **`Experimental`** The provider's own codes for what it found, such as `S12` or `Sexual:4`; empty when nothing was. | [src/convex/integrations/ai/moderation-taxonomy.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation-taxonomy.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="provider"></a> `provider` | `string` | **`Experimental`** The provider, as `setupAi({ moderation })` names it: `azure-content-safety`, `openai-moderation`, `llama-guard`… |
+| <a id="scores"></a> `scores` | `Partial`\<`Record`\<[`ModerationCategory`](#moderationcategory), [`CategoryScore`](#categoryscore)\>\> | **`Experimental`** |
+| <a id="codes"></a> `codes` | `string`[] | **`Experimental`** The provider's own codes for what it found, such as `S12` or `Sexual:4`; empty when nothing was. |
 
 ***
 
 ### ModerationInput
-
-Defined in: [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts)
 
 **`Experimental`**
 
@@ -1344,16 +1230,14 @@ What to check: text, and images as file storage ids.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="text-4"></a> `text?` | `string` | **`Experimental`** The text a person wrote: a prompt, a caption, a message. | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| <a id="images-1"></a> `images?` | `string`[] | **`Experimental`** Images, as file storage ids: an upload (claimed or not) or a file the app stored. | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="text-4"></a> `text?` | `string` | **`Experimental`** The text a person wrote: a prompt, a caption, a message. |
+| <a id="images-1"></a> `images?` | `string`[] | **`Experimental`** Images, as file storage ids: an upload (claimed or not) or a file the app stored. |
 
 ***
 
 ### ModerationVerdict
-
-Defined in: [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts)
 
 **`Experimental`**
 
@@ -1363,22 +1247,20 @@ look at is held back, never published while it waits.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="flagged"></a> `flagged` | `boolean` | **`Experimental`** Whether it found anything: a category at its threshold, or a classifier's code. | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| <a id="categories"></a> `categories` | [`ModerationCategory`](#moderationcategory)[] | **`Experimental`** The shared categories at or above their threshold (`sexual`, `violence`…); empty when none is. | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| <a id="codes-1"></a> `codes` | `string`[] | **`Experimental`** The providers' own codes for what they found, such as Llama Guard's `S1` to `S14` or Azure's `Sexual:4`. | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| <a id="scores-1"></a> `scores` | `Partial`\<`Record`\<[`ModerationCategory`](#moderationcategory), [`CategoryScore`](#categoryscore)\>\> | **`Experimental`** The combined score per shared category, and whether any provider could judge it for this content. | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| <a id="providers"></a> `providers` | `string`[] | **`Experimental`** Every provider the check asked, in order. | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| <a id="knownabuse"></a> `knownAbuse?` | `true` | **`Experimental`** A known-abuse match (`moderation.knownAbuse`): blocked and escalated whatever the policy says. | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| <a id="blocked"></a> `blocked` | `boolean` | **`Experimental`** Whether the policy refuses it (`moderation.block`, or an escalated category): what `requireSafe` throws on. | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| <a id="escalate"></a> `escalate` | `boolean` | **`Experimental`** Whether it falls in a category the policy has an administrator look at (`moderation.escalate`): blocked as well, and recorded. | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="flagged"></a> `flagged` | `boolean` | **`Experimental`** Whether it found anything: a category at its threshold, or a classifier's code. |
+| <a id="categories"></a> `categories` | [`ModerationCategory`](#moderationcategory)[] | **`Experimental`** The shared categories at or above their threshold (`sexual`, `violence`…); empty when none is. |
+| <a id="codes-1"></a> `codes` | `string`[] | **`Experimental`** The providers' own codes for what they found, such as Llama Guard's `S1` to `S14` or Azure's `Sexual:4`. |
+| <a id="scores-1"></a> `scores` | `Partial`\<`Record`\<[`ModerationCategory`](#moderationcategory), [`CategoryScore`](#categoryscore)\>\> | **`Experimental`** The combined score per shared category, and whether any provider could judge it for this content. |
+| <a id="providers"></a> `providers` | `string`[] | **`Experimental`** Every provider the check asked, in order. |
+| <a id="knownabuse"></a> `knownAbuse?` | `true` | **`Experimental`** A known-abuse match (`moderation.knownAbuse`): blocked and escalated whatever the policy says. |
+| <a id="blocked"></a> `blocked` | `boolean` | **`Experimental`** Whether the policy refuses it (`moderation.block`, or an escalated category): what `requireSafe` throws on. |
+| <a id="escalate"></a> `escalate` | `boolean` | **`Experimental`** Whether it falls in a category the policy has an administrator look at (`moderation.escalate`): blocked as well, and recorded. |
 
 ***
 
 ### ModerationSubject
-
-Defined in: [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts)
 
 **`Experimental`**
 
@@ -1390,18 +1272,16 @@ What a check was about, for the flag it records: who the content came from, and 
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="userid-6"></a> `userId?` | `string` | **`Experimental`** The account the content came from. Default: who is signed in, or in a job's step (`jobs.step`), who started the job. | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| <a id="owner-3"></a> `owner?` | `string` | **`Experimental`** The billing entity it was checked for: a workspace, or the account under `billTo: 'user'`. Default in a job's step: the job's owner. | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| <a id="subject"></a> `subject?` | `string` | **`Experimental`** Your id of what was checked: a document, an upload, a job. | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| <a id="stage-1"></a> `stage?` | `string` | **`Experimental`** Where it was checked, in your words: `'title'`, `'upload'`, `'output'`. | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="userid-6"></a> `userId?` | `string` | **`Experimental`** The account the content came from. Default: who is signed in, or in a job's step (`jobs.step`), who started the job. |
+| <a id="owner-3"></a> `owner?` | `string` | **`Experimental`** The billing entity it was checked for: a workspace, or the account under `billTo: 'user'`. Default in a job's step: the job's owner. |
+| <a id="subject"></a> `subject?` | `string` | **`Experimental`** Your id of what was checked: a document, an upload, a job. |
+| <a id="stage-1"></a> `stage?` | `string` | **`Experimental`** Where it was checked, in your words: `'title'`, `'upload'`, `'output'`. |
 
 ***
 
 ### ModerationFlag
-
-Defined in: [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts)
 
 **`Experimental`**
 
@@ -1413,34 +1293,32 @@ A flagged check as the Moderation tab lists it (`listModerationFlags`).
 
 #### Properties
 
-| Property | Type | Description | Inherited from | Defined in |
-| ------ | ------ | ------ | ------ | ------ |
-| <a id="userid-7"></a> `userId?` | `string` | **`Experimental`** The account the content came from. Default: who is signed in, or in a job's step (`jobs.step`), who started the job. | [`ModerationSubject`](#moderationsubject).[`userId`](#userid-6) | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| <a id="owner-4"></a> `owner?` | `string` | **`Experimental`** The billing entity it was checked for: a workspace, or the account under `billTo: 'user'`. Default in a job's step: the job's owner. | [`ModerationSubject`](#moderationsubject).[`owner`](#owner-3) | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| <a id="subject-1"></a> `subject?` | `string` | **`Experimental`** Your id of what was checked: a document, an upload, a job. | [`ModerationSubject`](#moderationsubject).[`subject`](#subject) | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| <a id="stage-2"></a> `stage?` | `string` | **`Experimental`** Where it was checked, in your words: `'title'`, `'upload'`, `'output'`. | [`ModerationSubject`](#moderationsubject).[`stage`](#stage-1) | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| <a id="id-9"></a> `id` | `string` | **`Experimental`** | - | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| <a id="at-1"></a> `at` | `number` | **`Experimental`** When it was checked, in epoch ms. | - | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| <a id="categories-1"></a> `categories` | `string`[] | **`Experimental`** | - | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| <a id="blocked-1"></a> `blocked` | `boolean` | **`Experimental`** | - | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| <a id="escalate-1"></a> `escalate` | `boolean` | **`Experimental`** | - | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| <a id="model-10"></a> `model` | `string` | **`Experimental`** The classifier that flagged it. | - | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| <a id="codes-2"></a> `codes?` | `string`[] | **`Experimental`** | - | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| <a id="providers-1"></a> `providers?` | `string`[] | **`Experimental`** | - | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| <a id="scores-2"></a> `scores?` | `Record`\<`string`, [`CategoryScore`](#categoryscore)\> | **`Experimental`** | - | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| <a id="thresholds"></a> `thresholds?` | `Record`\<`string`, `number`\> | **`Experimental`** | - | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| <a id="policyversion"></a> `policyVersion?` | `string` | **`Experimental`** | - | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| <a id="automated"></a> `automated?` | `boolean` | **`Experimental`** | - | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| <a id="hash"></a> `hash?` | `string` | **`Experimental`** A known-abuse match's evidence: the image's SHA-256. | - | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| <a id="playbook"></a> `playbook?` | `"csam"` | **`Experimental`** | - | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| <a id="policy"></a> `policy?` | `string` | **`Experimental`** The policy it was judged under, as `setupAi({ moderation })` set it then: `block all; escalate S4`. | - | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| <a id="legalhold"></a> `legalHold?` | `boolean` | **`Experimental`** Kept through the account's erasure until it expires, under a pseudonym: an escalated flag, or child sexual exploitation (`S4`) refused. The record is evidence the app may be obliged to keep. | - | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
+| Property | Type | Description | Inherited from |
+| ------ | ------ | ------ | ------ |
+| <a id="userid-7"></a> `userId?` | `string` | **`Experimental`** The account the content came from. Default: who is signed in, or in a job's step (`jobs.step`), who started the job. | [`ModerationSubject`](#moderationsubject).[`userId`](#userid-6) |
+| <a id="owner-4"></a> `owner?` | `string` | **`Experimental`** The billing entity it was checked for: a workspace, or the account under `billTo: 'user'`. Default in a job's step: the job's owner. | [`ModerationSubject`](#moderationsubject).[`owner`](#owner-3) |
+| <a id="subject-1"></a> `subject?` | `string` | **`Experimental`** Your id of what was checked: a document, an upload, a job. | [`ModerationSubject`](#moderationsubject).[`subject`](#subject) |
+| <a id="stage-2"></a> `stage?` | `string` | **`Experimental`** Where it was checked, in your words: `'title'`, `'upload'`, `'output'`. | [`ModerationSubject`](#moderationsubject).[`stage`](#stage-1) |
+| <a id="id-9"></a> `id` | `string` | **`Experimental`** | - |
+| <a id="at-1"></a> `at` | `number` | **`Experimental`** When it was checked, in epoch ms. | - |
+| <a id="categories-1"></a> `categories` | `string`[] | **`Experimental`** | - |
+| <a id="blocked-1"></a> `blocked` | `boolean` | **`Experimental`** | - |
+| <a id="escalate-1"></a> `escalate` | `boolean` | **`Experimental`** | - |
+| <a id="model-10"></a> `model` | `string` | **`Experimental`** The classifier that flagged it. | - |
+| <a id="codes-2"></a> `codes?` | `string`[] | **`Experimental`** | - |
+| <a id="providers-1"></a> `providers?` | `string`[] | **`Experimental`** | - |
+| <a id="scores-2"></a> `scores?` | `Record`\<`string`, [`CategoryScore`](#categoryscore)\> | **`Experimental`** | - |
+| <a id="thresholds"></a> `thresholds?` | `Record`\<`string`, `number`\> | **`Experimental`** | - |
+| <a id="policyversion"></a> `policyVersion?` | `string` | **`Experimental`** | - |
+| <a id="automated"></a> `automated?` | `boolean` | **`Experimental`** | - |
+| <a id="hash"></a> `hash?` | `string` | **`Experimental`** A known-abuse match's evidence: the image's SHA-256. | - |
+| <a id="playbook"></a> `playbook?` | `"csam"` | **`Experimental`** | - |
+| <a id="policy"></a> `policy?` | `string` | **`Experimental`** The policy it was judged under, as `setupAi({ moderation })` set it then: `block all; escalate S4`. | - |
+| <a id="legalhold"></a> `legalHold?` | `boolean` | **`Experimental`** Kept through the account's erasure until it expires, under a pseudonym: an escalated flag, or child sexual exploitation (`S4`) refused. The record is evidence the app may be obliged to keep. | - |
 
 ***
 
 ### ModerationStatement
-
-Defined in: [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts)
 
 **`Experimental`**
 
@@ -1452,23 +1330,21 @@ to appeal, and to whom.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="id-10"></a> `id` | `string` | **`Experimental`** | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| <a id="at-2"></a> `at` | `number` | **`Experimental`** When it was decided, in epoch ms. | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| <a id="decision"></a> `decision` | `"blocked"` \| `"flagged"` | **`Experimental`** `blocked`: the content was refused; `flagged`: recorded and let through. | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| <a id="automated-1"></a> `automated` | `boolean` | **`Experimental`** Decided by automated means, with no person in the loop. | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| <a id="categories-2"></a> `categories` | `string`[] | **`Experimental`** | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| <a id="providers-2"></a> `providers` | `string`[] | **`Experimental`** | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| <a id="policyversion-1"></a> `policyVersion?` | `string` | **`Experimental`** | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| <a id="subject-2"></a> `subject?` | `string` | **`Experimental`** | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| <a id="stage-3"></a> `stage?` | `string` | **`Experimental`** | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="id-10"></a> `id` | `string` | **`Experimental`** |
+| <a id="at-2"></a> `at` | `number` | **`Experimental`** When it was decided, in epoch ms. |
+| <a id="decision"></a> `decision` | `"blocked"` \| `"flagged"` | **`Experimental`** `blocked`: the content was refused; `flagged`: recorded and let through. |
+| <a id="automated-1"></a> `automated` | `boolean` | **`Experimental`** Decided by automated means, with no person in the loop. |
+| <a id="categories-2"></a> `categories` | `string`[] | **`Experimental`** |
+| <a id="providers-2"></a> `providers` | `string`[] | **`Experimental`** |
+| <a id="policyversion-1"></a> `policyVersion?` | `string` | **`Experimental`** |
+| <a id="subject-2"></a> `subject?` | `string` | **`Experimental`** |
+| <a id="stage-3"></a> `stage?` | `string` | **`Experimental`** |
 
 ***
 
 ### ModerationLog
-
-Defined in: [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts)
 
 **`Experimental`**
 
@@ -1476,15 +1352,13 @@ How long flags are kept, and whether at all (`moderation.log`).
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="days-1"></a> `days` | `number` | **`Experimental`** Days a flag is kept before the maintenance pass prunes it. Default `183`, the six months a person has to complain about a decision. | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="days-1"></a> `days` | `number` | **`Experimental`** Days a flag is kept before the maintenance pass prunes it. Default `183`, the six months a person has to complain about a decision. |
 
 ***
 
 ### ModerationConfig
-
-Defined in: [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts)
 
 **`Experimental`**
 
@@ -1492,25 +1366,23 @@ Defined in: [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="model-11"></a> `model?` | `LanguageModel` | **`Experimental`** The classifier, a `provider/model` id or a model object, always used when named. By default, the one the gateway that answers serves: `meta-llama/llama-guard-4-12b` through the Convex AI Gateway, which reads images too; `openai/gpt-oss-safeguard-20b` through the Vercel AI Gateway (a pinned `inferenceRegion`, a Vercel-first order with the key, or the Convex one unable to serve the deployment), which reads text only: a check with images is then refused as unchecked. | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| <a id="text-5"></a> `text?` | `LanguageModel` | **`Experimental`** The text classifier: `model`'s name beside the providers. Name one or the other. | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| <a id="images-2"></a> `images?` | readonly [`ModerationProvider`](#moderationprovider)[] | **`Experimental`** Providers that check images in place of the text classifier, each with the app's own account: `azureContentSafety({ region })`. Any one that flags blocks. A check with images and no provider here goes to the classifier, which must read images. | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| <a id="secondopinion"></a> `secondOpinion?` | [`ModerationProvider`](#moderationprovider) | **`Experimental`** A provider asked only when a score sits just under its threshold (a gray band of 0.15): `openaiModeration()`. It can raise a score, never lower one. | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| <a id="knownabuse-1"></a> `knownAbuse?` | [`KnownAbuseProvider`](#knownabuseprovider) | **`Experimental`** A known-abuse hash match, run on every image before any other provider sees it: `arachnidShield()`. A match blocks the content whatever `block` says, escalates it with the CSAM playbook, sends the image nowhere else, and records its SHA-256, never the image. | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| <a id="thresholds-1"></a> `thresholds?` | `Partial`\<`Record`\<[`ModerationCategory`](#moderationcategory), `number`\>\> | **`Experimental`** The score, from 0 to 1, at or above which a shared category flags. The defaults suit an app that takes no sexual content (`sexual` 0.3, `minors_sexual` 0.05, `suggestive` 0.7, `violence`, `self_harm` and `hate` 0.5); a prompt or a model's output flags any sexual signal. | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| <a id="policy-1"></a> `policy?` | \{ `version`: `string`; \} | **`Experimental`** Your moderation policy's version, named in every statement of reasons. | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| `policy.version` | `string` | - | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| <a id="block"></a> `block?` | `"all"` \| readonly `string`[] | **`Experimental`** The categories that refuse content, as shared names (`sexual`) or Llama Guard's codes `S1` to `S14`: `requireSafe`, a `moderate` option and a job's check throw on them, and `moderate` answers `blocked`. The rest are recorded and let through. Default `'all'`: any flag refuses. A flag naming no category, or a code beyond `S14`, is refused under any policy. **Example** `// Family photos trip privacy (S7) and intellectual property (S8) without harm. moderation: { block: ['S1', 'S3', 'S4', 'S9', 'S10', 'S11', 'S12'] }` | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| <a id="escalate-2"></a> `escalate?` | readonly `string`[] | **`Experimental`** The categories an administrator looks at: their content is refused, their flags read `escalate`, stand out in the admin console's Moderation tab, and log `ai.content_escalated` as an error, which reaches your error monitoring. `block` names each too, or its code or category (unless `block` is `'all'`), and each needs `log`: an escalation leaves a record. Default none. | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| <a id="log"></a> `log?` | `false` \| [`ModerationLog`](#moderationlog) | **`Experimental`** Keep a record of every flagged check, categories only, never the content: who, what, where, under which policy, and whether it was refused. Default `{ days: 183 }`; `false` keeps none, and takes no `escalate`. An account's erasure deletes the records about it, but for those on legal hold (`legalHold`), kept under a pseudonym until they expire. | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="model-11"></a> `model?` | `LanguageModel` | **`Experimental`** The classifier, a `provider/model` id or a model object, always used when named. By default, the one the gateway that answers serves: `meta-llama/llama-guard-4-12b` through the Convex AI Gateway, which reads images too; `openai/gpt-oss-safeguard-20b` through the Vercel AI Gateway (a pinned `inferenceRegion`, a Vercel-first order with the key, or the Convex one unable to serve the deployment), which reads text only: a check with images is then refused as unchecked. |
+| <a id="text-5"></a> `text?` | `LanguageModel` | **`Experimental`** The text classifier: `model`'s name beside the providers. Name one or the other. |
+| <a id="images-2"></a> `images?` | readonly [`ModerationProvider`](#moderationprovider)[] | **`Experimental`** Providers that check images in place of the text classifier, each with the app's own account: `azureContentSafety({ region })`. Any one that flags blocks. A check with images and no provider here goes to the classifier, which must read images. |
+| <a id="secondopinion"></a> `secondOpinion?` | [`ModerationProvider`](#moderationprovider) | **`Experimental`** A provider asked only when a score sits just under its threshold (a gray band of 0.15): `openaiModeration()`. It can raise a score, never lower one. |
+| <a id="knownabuse-1"></a> `knownAbuse?` | [`KnownAbuseProvider`](#knownabuseprovider) | **`Experimental`** A known-abuse hash match, run on every image before any other provider sees it: `arachnidShield()`. A match blocks the content whatever `block` says, escalates it with the CSAM playbook, sends the image nowhere else, and records its SHA-256, never the image. |
+| <a id="thresholds-1"></a> `thresholds?` | `Partial`\<`Record`\<[`ModerationCategory`](#moderationcategory), `number`\>\> | **`Experimental`** The score, from 0 to 1, at or above which a shared category flags. The defaults suit an app that takes no sexual content (`sexual` 0.3, `minors_sexual` 0.05, `suggestive` 0.7, `violence`, `self_harm` and `hate` 0.5); a prompt or a model's output flags any sexual signal. |
+| <a id="policy-1"></a> `policy?` | \{ `version`: `string`; \} | **`Experimental`** Your moderation policy's version, named in every statement of reasons. |
+| `policy.version` | `string` | - |
+| <a id="block"></a> `block?` | `"all"` \| readonly `string`[] | **`Experimental`** The categories that refuse content, as shared names (`sexual`) or Llama Guard's codes `S1` to `S14`: `requireSafe`, a `moderate` option and a job's check throw on them, and `moderate` answers `blocked`. The rest are recorded and let through. Default `'all'`: any flag refuses. A flag naming no category, or a code beyond `S14`, is refused under any policy. **Example** `// Family photos trip privacy (S7) and intellectual property (S8) without harm. moderation: { block: ['S1', 'S3', 'S4', 'S9', 'S10', 'S11', 'S12'] }` |
+| <a id="escalate-2"></a> `escalate?` | readonly `string`[] | **`Experimental`** The categories an administrator looks at: their content is refused, their flags read `escalate`, stand out in the admin console's Moderation tab, and log `ai.content_escalated` as an error, which reaches your error monitoring. `block` names each too, or its code or category (unless `block` is `'all'`), and each needs `log`: an escalation leaves a record. Default none. |
+| <a id="log"></a> `log?` | `false` \| [`ModerationLog`](#moderationlog) | **`Experimental`** Keep a record of every flagged check, categories only, never the content: who, what, where, under which policy, and whether it was refused. Default `{ days: 183 }`; `false` keeps none, and takes no `escalate`. An account's erasure deletes the records about it, but for those on legal hold (`legalHold`), kept under a pseudonym until they expire. |
 
 ***
 
 ### ModelPrice
-
-Defined in: [src/convex/integrations/ai/pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/pricing.ts)
 
 **`Experimental`**
 
@@ -1518,18 +1390,16 @@ What one model charges, in credits per [ModelPrice.per](#per) tokens.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="input-1"></a> `input` | `number` | **`Experimental`** Credits per block of input (prompt) tokens. | [src/convex/integrations/ai/pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/pricing.ts) |
-| <a id="output-1"></a> `output` | `number` | **`Experimental`** Credits per block of output (completion) tokens. | [src/convex/integrations/ai/pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/pricing.ts) |
-| <a id="cachedinput"></a> `cachedInput?` | `number` | **`Experimental`** Credits per block of cache-read input tokens, when the model prices them separately. Omit and cached tokens are billed as ordinary input. | [src/convex/integrations/ai/pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/pricing.ts) |
-| <a id="per"></a> `per?` | `number` | **`Experimental`** Tokens each rate covers. Default 1; use `1_000_000` for per-million rates. | [src/convex/integrations/ai/pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/pricing.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="input-1"></a> `input` | `number` | **`Experimental`** Credits per block of input (prompt) tokens. |
+| <a id="output-1"></a> `output` | `number` | **`Experimental`** Credits per block of output (completion) tokens. |
+| <a id="cachedinput"></a> `cachedInput?` | `number` | **`Experimental`** Credits per block of cache-read input tokens, when the model prices them separately. Omit and cached tokens are billed as ordinary input. |
+| <a id="per"></a> `per?` | `number` | **`Experimental`** Tokens each rate covers. Default 1; use `1_000_000` for per-million rates. |
 
 ***
 
 ### TokenUsage
-
-Defined in: [src/convex/integrations/ai/pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/pricing.ts)
 
 **`Experimental`**
 
@@ -1537,18 +1407,16 @@ A model call's token counts, as the SDKs report them.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="model-12"></a> `model` | `string` | **`Experimental`** The model id — the key looked up in the price table. | [src/convex/integrations/ai/pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/pricing.ts) |
-| <a id="input-2"></a> `input` | `number` | **`Experimental`** Input (prompt) tokens billed at the full rate. | [src/convex/integrations/ai/pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/pricing.ts) |
-| <a id="output-2"></a> `output` | `number` | **`Experimental`** Output (completion) tokens. | [src/convex/integrations/ai/pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/pricing.ts) |
-| <a id="cachedinput-1"></a> `cachedInput?` | `number` | **`Experimental`** Cache-read input tokens, when the model reports them separately. | [src/convex/integrations/ai/pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/pricing.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="model-12"></a> `model` | `string` | **`Experimental`** The model id — the key looked up in the price table. |
+| <a id="input-2"></a> `input` | `number` | **`Experimental`** Input (prompt) tokens billed at the full rate. |
+| <a id="output-2"></a> `output` | `number` | **`Experimental`** Output (completion) tokens. |
+| <a id="cachedinput-1"></a> `cachedInput?` | `number` | **`Experimental`** Cache-read input tokens, when the model reports them separately. |
 
 ***
 
 ### StoreImageOptions
-
-Defined in: [src/convex/integrations/ai/provenance.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/provenance.ts)
 
 **`Experimental`**
 
@@ -1556,17 +1424,15 @@ What `ctx.storeImage` records beside the image.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="inputs"></a> `inputs?` | `string`[] | **`Experimental`** Ids of your own rows and files the image was made from: recorded, never read. | [src/convex/integrations/ai/provenance.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/provenance.ts) |
-| <a id="sourcetype"></a> `sourceType?` | `"generated"` \| `"composite"` | **`Experimental`** The IPTC digital source type: `generated` (`trainedAlgorithmicMedia`, the default) for an image a model made, `composite` (`compositeWithTrainedAlgorithmicMedia`) for a photo a model edited in part. | [src/convex/integrations/ai/provenance.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/provenance.ts) |
-| <a id="model-13"></a> `model?` | `string` | **`Experimental`** The model the manifest names as the image's generator. Default: the image model this run called last (`ctx.image()`), else the last model it called, so a caption or a vision check after the image never signs it. | [src/convex/integrations/ai/provenance.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/provenance.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="inputs"></a> `inputs?` | `string`[] | **`Experimental`** Ids of your own rows and files the image was made from: recorded, never read. |
+| <a id="sourcetype"></a> `sourceType?` | `"generated"` \| `"composite"` | **`Experimental`** The IPTC digital source type: `generated` (`trainedAlgorithmicMedia`, the default) for an image a model made, `composite` (`compositeWithTrainedAlgorithmicMedia`) for a photo a model edited in part. |
+| <a id="model-13"></a> `model?` | `string` | **`Experimental`** The model the manifest names as the image's generator. Default: the image model this run called last (`ctx.image()`), else the last model it called, so a caption or a vision check after the image never signs it. |
 
 ***
 
 ### ImageStoreContext
-
-Defined in: [src/convex/integrations/ai/provenance.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/provenance.ts)
 
 **`Experimental`**
 
@@ -1579,15 +1445,13 @@ Defined in: [src/convex/integrations/ai/provenance.ts](https://github.com/qruto/
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="storeimage-2"></a> `storeImage` | (`file`, `options?`) => `Promise`\<`Id`\<`"_storage"`\>\> | **`Experimental`** Store an image a model made, with its content credentials: the IPTC source type in its XMP, a C2PA manifest signed with `PROVENANCE_PRIVATE_KEY`, and a provenance record of the models, the time and `inputs`. The image is kept in the `backend` component's storage as the job's owner's (the run's billing entity in a metered action), like an upload `storage.claim` kept: counted in the quota, listed in the owner's export and deleted with it. Resolves with its id there, typed as a storage id: read its URL through `storage.fileUrl`, `storage.signedUrl` or `getFileUrl`, never `ctx.storage.getUrl`, and delete it with `storage.release`. | [src/convex/integrations/ai/provenance.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/provenance.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="storeimage-2"></a> `storeImage` | (`file`, `options?`) => `Promise`\<`Id`\<`"_storage"`\>\> | **`Experimental`** Store an image a model made, with its content credentials: the IPTC source type in its XMP, a C2PA manifest signed with `PROVENANCE_PRIVATE_KEY`, and a provenance record of the models, the time and `inputs`. The image is kept in the `backend` component's storage as the job's owner's (the run's billing entity in a metered action), like an upload `storage.claim` kept: counted in the quota, listed in the owner's export and deleted with it. Resolves with its id there, typed as a storage id: read its URL through `storage.fileUrl`, `storage.signedUrl` or `getFileUrl`, never `ctx.storage.getUrl`, and delete it with `storage.release`. |
 
 ***
 
 ### JobTier
-
-Defined in: [src/convex/jobs-policy.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/jobs-policy.ts)
 
 **`Experimental`**
 
@@ -1595,15 +1459,15 @@ One tier of the queue, as `defineJobQueue({ tiers })` declares it.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="feature"></a> `feature?` | `string` | **`Experimental`** The plan feature that puts a job in this tier. The last tier may leave it out and catch everyone else. | [src/convex/jobs-policy.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/jobs-policy.ts) |
-| <a id="headstart"></a> `headStart?` | `number` | **`Experimental`** How far up the line its jobs score, in ms. Default `0`. | [src/convex/jobs-policy.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/jobs-policy.ts) |
-| <a id="perowner-1"></a> `perOwner?` | `number` | **`Experimental`** Running jobs one owner of this tier may have. Default: the queue's `perOwner`. | [src/convex/jobs-policy.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/jobs-policy.ts) |
-| <a id="dedicated"></a> `dedicated?` | `number` | **`Experimental`** Slots of `concurrency` kept for this tier and the tiers listed above it. Default `0`. | [src/convex/jobs-policy.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/jobs-policy.ts) |
-| <a id="budget-1"></a> `budget?` | \{ `units`: `number`; `period`: `number`; \} | **`Experimental`** Credits of jobs one owner may queue per window. Default none. | [src/convex/jobs-policy.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/jobs-policy.ts) |
-| `budget.units` | `number` | - | [src/convex/jobs-policy.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/jobs-policy.ts) |
-| `budget.period` | `number` | - | [src/convex/jobs-policy.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/jobs-policy.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="feature"></a> `feature?` | `string` | **`Experimental`** The plan feature that puts a job in this tier. The last tier may leave it out and catch everyone else. |
+| <a id="headstart"></a> `headStart?` | `number` | **`Experimental`** How far up the line its jobs score, in ms. Default `0`. |
+| <a id="perowner-1"></a> `perOwner?` | `number` | **`Experimental`** Running jobs one owner of this tier may have. Default: the queue's `perOwner`. |
+| <a id="dedicated"></a> `dedicated?` | `number` | **`Experimental`** Slots of `concurrency` kept for this tier and the tiers listed above it. Default `0`. |
+| <a id="budget-1"></a> `budget?` | \{ `units`: `number`; `period`: `number`; \} | **`Experimental`** Credits of jobs one owner may queue per window. Default none. |
+| `budget.units` | `number` | - |
+| `budget.period` | `number` | - |
 
 ## Type Aliases
 
@@ -1612,8 +1476,6 @@ One tier of the queue, as `defineJobQueue({ tiers })` declares it.
 ```ts
 type AiModel = LanguageModel;
 ```
-
-Defined in: [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts)
 
 **`Experimental`**
 
@@ -1635,8 +1497,6 @@ answers in their place.
 ```ts
 type AiGateway = "convex" | "vercel";
 ```
-
-Defined in: [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts)
 
 **`Experimental`**
 
@@ -1665,8 +1525,6 @@ setupAi(components, { billing, gateway: ['vercel', 'convex'] }) // the Vercel AI
 ```ts
 type ModelRoutes = Readonly<Record<string, AiGateway | readonly AiGateway[]>>;
 ```
-
-Defined in: [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts)
 
 **`Experimental`**
 
@@ -1699,8 +1557,6 @@ type MeteredModel = Extract<LanguageModel, {
 }>;
 ```
 
-Defined in: [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts)
-
 **`Experimental`**
 
 The model a metered handler calls (`ctx.model()`): an AI SDK language
@@ -1715,8 +1571,6 @@ cost.
 ```ts
 type InferenceRegion = "eu";
 ```
-
-Defined in: [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts)
 
 **`Experimental`**
 
@@ -1734,19 +1588,17 @@ type GuestClaim = {
 };
 ```
 
-Defined in: [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts)
-
 **`Experimental`**
 
 What `setupAi({ guest: { claim } })`'s mutation receives.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="jobids"></a> `jobIds` | `string`[] | The visitor's jobs, now the new account's. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="workspaceid"></a> `workspaceId` | `string` | The new account's workspace: the one it signed up into. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
-| <a id="userid-1"></a> `userId` | `string` | The new account. | [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="jobids"></a> `jobIds` | `string`[] | The visitor's jobs, now the new account's. |
+| <a id="workspaceid"></a> `workspaceId` | `string` | The new account's workspace: the one it signed up into. |
+| <a id="userid-1"></a> `userId` | `string` | The new account. |
 
 ***
 
@@ -1759,8 +1611,6 @@ type MeteredCost<Args, Result> =
   | FinalizedCost<Args, Result>
 | ReportedCost<Args>;
 ```
-
-Defined in: [src/convex/integrations/ai/config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/config.ts)
 
 **`Experimental`**
 
@@ -1782,8 +1632,6 @@ or settled from the cost the model reports.
 type AiEmbeddingModel = string | Exclude<EmbeddingModel, string>;
 ```
 
-Defined in: [src/convex/integrations/ai/embeddings.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/embeddings.ts)
-
 **`Experimental`**
 
 An embedding model: a `provider/model` id from the gateway's list, or an AI SDK embedding model object.
@@ -1795,8 +1643,6 @@ An embedding model: a `provider/model` id from the gateway's list, or an AI SDK 
 ```ts
 type AiImageModel = string | Exclude<ImageModel, string>;
 ```
-
-Defined in: [src/convex/integrations/ai/images.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/images.ts)
 
 **`Experimental`**
 
@@ -1821,26 +1667,24 @@ type JobEnd = {
 };
 ```
 
-Defined in: [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts)
-
 **`Experimental`**
 
 A job's end as `onJobEnd` receives it ([vJobEnd](#vjobend)).
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="jobid"></a> `jobId` | `string` | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="kind"></a> `kind` | `string` | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="status-1"></a> `status` | `"done"` \| `"failed"` \| `"canceled"` | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="error"></a> `error?` | `Record`\<`string`, `unknown`\> | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="args-2"></a> `args` | `unknown` | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="retries"></a> `retries` | `number` | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="endedat"></a> `endedAt` | `number` | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="charged"></a> `charged` | `number` | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="free"></a> `free` | `boolean` | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="owed"></a> `owed?` | `number` | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="jobid"></a> `jobId` | `string` |
+| <a id="kind"></a> `kind` | `string` |
+| <a id="status-1"></a> `status` | `"done"` \| `"failed"` \| `"canceled"` |
+| <a id="error"></a> `error?` | `Record`\<`string`, `unknown`\> |
+| <a id="args-2"></a> `args` | `unknown` |
+| <a id="retries"></a> `retries` | `number` |
+| <a id="endedat"></a> `endedAt` | `number` |
+| <a id="charged"></a> `charged` | `number` |
+| <a id="free"></a> `free` | `boolean` |
+| <a id="owed"></a> `owed?` | `number` |
 
 ***
 
@@ -1849,8 +1693,6 @@ A job's end as `onJobEnd` receives it ([vJobEnd](#vjobend)).
 ```ts
 type OnJobEnd = FunctionReference<"mutation" | "action", "internal", JobEnd>;
 ```
-
-Defined in: [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts)
 
 **`Experimental`**
 
@@ -1873,23 +1715,21 @@ type OwedCharge = {
 };
 ```
 
-Defined in: [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts)
-
 **`Experimental`**
 
 An owed charge's end as `onOwedCharge` receives it ([vOwedCharge](#vowedcharge)).
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="jobid-1"></a> `jobId` | `string` | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="kind-1"></a> `kind` | `string` | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="args-3"></a> `args` | `unknown` | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="retries-1"></a> `retries` | `number` | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="status-2"></a> `status` | `"charged"` \| `"given_up"` | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="credits-1"></a> `credits` | `number` | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="at"></a> `at` | `number` | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="jobid-1"></a> `jobId` | `string` |
+| <a id="kind-1"></a> `kind` | `string` |
+| <a id="args-3"></a> `args` | `unknown` |
+| <a id="retries-1"></a> `retries` | `number` |
+| <a id="status-2"></a> `status` | `"charged"` \| `"given_up"` |
+| <a id="credits-1"></a> `credits` | `number` |
+| <a id="at"></a> `at` | `number` |
 
 ***
 
@@ -1898,8 +1738,6 @@ An owed charge's end as `onOwedCharge` receives it ([vOwedCharge](#vowedcharge))
 ```ts
 type OnOwedCharge = FunctionReference<"mutation" | "action", "internal", OwedCharge>;
 ```
-
-Defined in: [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts)
 
 **`Experimental`**
 
@@ -1914,8 +1752,6 @@ type StepResult<Returned> = 0 extends 1 & Returned ? unknown : Returned extends 
   value: infer Value;
 } ? string extends keyof Returned ? never : Value : never;
 ```
-
-Defined in: [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts)
 
 **`Experimental`**
 
@@ -1937,8 +1773,6 @@ is the queue's own outcome and never reaches the handler.
 type KnowledgeAddCost = number | ((document) => number);
 ```
 
-Defined in: [src/convex/integrations/ai/knowledge.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/knowledge.ts)
-
 **`Experimental`**
 
 What adding a document costs, from the length of the text it embeds.
@@ -1950,8 +1784,6 @@ What adding a document costs, from the length of the text it embeds.
 ```ts
 type ProviderEnv = Readonly<Record<string, string | undefined>>;
 ```
-
-Defined in: [src/convex/integrations/ai/moderation-providers.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation-providers.ts)
 
 **`Experimental`**
 
@@ -1974,8 +1806,6 @@ type ModerationCategory =
   | "csam_match";
 ```
 
-Defined in: [src/convex/integrations/ai/moderation-taxonomy.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation-taxonomy.ts)
-
 **`Experimental`**
 
 A category every moderation provider maps onto.
@@ -1993,19 +1823,17 @@ type ModerationCtx = Pick<GenericActionCtx<GenericDataModel>, "runAction" | "run
 };
 ```
 
-Defined in: [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts)
-
 **`Experimental`**
 
 The context a check runs in: an action's, which can call a model, read a file and record what the call cost.
 
 #### Type Declaration
 
-| Name | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| `job?` | \{ `owner?`: `string`; `userId?`: `string`; \} | The job a step runs for (`jobs.step`'s `ctx.job`): who a flag names when the check names nobody. | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| `job.owner?` | `string` | - | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
-| `job.userId?` | `string` | - | [src/convex/integrations/ai/moderation.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation.ts) |
+| Name | Type | Description |
+| ------ | ------ | ------ |
+| `job?` | \{ `owner?`: `string`; `userId?`: `string`; \} | The job a step runs for (`jobs.step`'s `ctx.job`): who a flag names when the check names nobody. |
+| `job.owner?` | `string` | - |
+| `job.userId?` | `string` | - |
 
 ***
 
@@ -2014,8 +1842,6 @@ The context a check runs in: an action's, which can call a model, read a file an
 ```ts
 type TokenPriceTable = Record<string, ModelPrice>;
 ```
-
-Defined in: [src/convex/integrations/ai/pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/pricing.ts)
 
 **`Experimental`**
 
@@ -2032,8 +1858,6 @@ type ProvenanceConfig =
   name?: string;
 };
 ```
-
-Defined in: [src/convex/integrations/ai/provenance.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/provenance.ts)
 
 **`Experimental`**
 
@@ -2053,9 +1877,9 @@ Defined in: [src/convex/integrations/ai/provenance.ts](https://github.com/qruto/
 }
 ```
 
-| Name | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| `name?` | `string` | The generator name each manifest shows: your app's name. Default: `SITE_URL`'s host. | [src/convex/integrations/ai/provenance.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/provenance.ts) |
+| Name | Type | Description |
+| ------ | ------ | ------ |
+| `name?` | `string` | The generator name each manifest shows: your app's name. Default: `SITE_URL`'s host. |
 
 ***
 
@@ -2070,8 +1894,6 @@ type GeneratedImage =
   mediaType?: string;
 };
 ```
-
-Defined in: [src/convex/integrations/ai/provenance.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/provenance.ts)
 
 **`Experimental`**
 
@@ -2096,8 +1918,6 @@ const vJobEnd: {
 };
 ```
 
-Defined in: [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts)
-
 **`Experimental`**
 
 How a job ended, as `onJobEnd` receives it: use these as your function's
@@ -2105,18 +1925,18 @@ How a job ended, as `onJobEnd` receives it: use these as your function's
 
 #### Type Declaration
 
-| Name | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="property-jobid"></a> `jobId` | `VString`\<`string`, `"required"`\> | The job's id, as `jobs.enqueue` returned it. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="property-kind"></a> `kind` | `VString`\<`string`, `"required"`\> | Its `jobs.define` export, as `module:name`. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="property-status"></a> `status` | `VUnion`\<`"failed"` \| `"canceled"` \| `"done"`, \[`VLiteral`\<`"done"`, `"required"`\>, `VLiteral`\<`"failed"`, `"required"`\>, `VLiteral`\<`"canceled"`, `"required"`\>\], `"required"`, `never`\> | How it ended. A stall is `failed`, its `error` reason `stalled`. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="property-error"></a> `error` | `VAny`\<`any`, `"optional"`, `string`\> | Why it failed, as a catalog error payload: `{ code, ...fields }`. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="property-args"></a> `args` | `VAny`\<`any`, `"required"`, `string`\> | The args it was put in line with. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="property-retries"></a> `retries` | `VFloat64`\<`number`, `"required"`\> | Which run ended: `0` for the first, one more for each administrator's retry. Every run ends, and is heard, once: a later run's end is the newer news, so a retried job's `done` wins over its earlier `failed`. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="property-endedat"></a> `endedAt` | `VFloat64`\<`number`, `"required"`\> | When this run ended, in ms since the epoch. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="property-charged"></a> `charged` | `VFloat64`\<`number`, `"required"`\> | The credits this run was charged: its `cost`, or what `job.charge` charged; `0` for a run charged nothing. A refund may still be on its way for a failed or canceled one: the queue gives it. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="property-free"></a> `free` | `VBoolean`\<`boolean`, `"required"`\> | Put in line `{ free: true }`: it held, charged and counted nothing. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="property-owed"></a> `owed` | `VFloat64`\<`number` \| `undefined`, `"optional"`\> | The credits its charge still owes, for a kind charged by output whose `job.charge` the provider refused for now: the job is `done` (or canceled without a refund), its result stands, its hold stays taken and the queue tries the charge again in the background. `onOwedCharge` hears how that ends. Absent when nothing is owed. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
+| Name | Type | Description |
+| ------ | ------ | ------ |
+| <a id="property-jobid"></a> `jobId` | `VString`\<`string`, `"required"`\> | The job's id, as `jobs.enqueue` returned it. |
+| <a id="property-kind"></a> `kind` | `VString`\<`string`, `"required"`\> | Its `jobs.define` export, as `module:name`. |
+| <a id="property-status"></a> `status` | `VUnion`\<`"failed"` \| `"canceled"` \| `"done"`, \[`VLiteral`\<`"done"`, `"required"`\>, `VLiteral`\<`"failed"`, `"required"`\>, `VLiteral`\<`"canceled"`, `"required"`\>\], `"required"`, `never`\> | How it ended. A stall is `failed`, its `error` reason `stalled`. |
+| <a id="property-error"></a> `error` | `VAny`\<`any`, `"optional"`, `string`\> | Why it failed, as a catalog error payload: `{ code, ...fields }`. |
+| <a id="property-args"></a> `args` | `VAny`\<`any`, `"required"`, `string`\> | The args it was put in line with. |
+| <a id="property-retries"></a> `retries` | `VFloat64`\<`number`, `"required"`\> | Which run ended: `0` for the first, one more for each administrator's retry. Every run ends, and is heard, once: a later run's end is the newer news, so a retried job's `done` wins over its earlier `failed`. |
+| <a id="property-endedat"></a> `endedAt` | `VFloat64`\<`number`, `"required"`\> | When this run ended, in ms since the epoch. |
+| <a id="property-charged"></a> `charged` | `VFloat64`\<`number`, `"required"`\> | The credits this run was charged: its `cost`, or what `job.charge` charged; `0` for a run charged nothing. A refund may still be on its way for a failed or canceled one: the queue gives it. |
+| <a id="property-free"></a> `free` | `VBoolean`\<`boolean`, `"required"`\> | Put in line `{ free: true }`: it held, charged and counted nothing. |
+| <a id="property-owed"></a> `owed` | `VFloat64`\<`number` \| `undefined`, `"optional"`\> | The credits its charge still owes, for a kind charged by output whose `job.charge` the provider refused for now: the job is `done` (or canceled without a refund), its result stands, its hold stays taken and the queue tries the charge again in the background. `onOwedCharge` hears how that ends. Absent when nothing is owed. |
 
 ***
 
@@ -2134,8 +1954,6 @@ const vOwedCharge: {
 };
 ```
 
-Defined in: [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts)
-
 **`Experimental`**
 
 How an owed charge ended, as `onOwedCharge` receives it: use these as
@@ -2143,15 +1961,15 @@ your function's `args` (`internalMutation({ args: vOwedCharge, handler })`).
 
 #### Type Declaration
 
-| Name | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="property-jobid-1"></a> `jobId` | `VString`\<`string`, `"required"`\> | The job's id, as `jobs.enqueue` returned it. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="property-kind-1"></a> `kind` | `VString`\<`string`, `"required"`\> | Its `jobs.define` export, as `module:name`. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="property-args-1"></a> `args` | `VAny`\<`any`, `"required"`, `string`\> | The args it was put in line with. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="property-retries-1"></a> `retries` | `VFloat64`\<`number`, `"required"`\> | Which run of the job charged it, as `vJobEnd` counts them. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="property-status-1"></a> `status` | `VUnion`\<`"charged"` \| `"given_up"`, \[`VLiteral`\<`"charged"`, `"required"`\>, `VLiteral`\<`"given_up"`, `"required"`\>\], `"required"`, `never`\> | `charged`: the provider took the charge at last, under the same idempotency key, so it is billed once. `given_up`: every try failed, or the provider refused it in a way no try changes (a revoked access token), so it was given up at once; the hold went back and the job stays uncharged, for an administrator's retry from the Queue tab (`retryJob`). | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="property-credits"></a> `credits` | `VFloat64`\<`number`, `"required"`\> | The credits it owed: what `job.charge` charged. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="property-at"></a> `at` | `VFloat64`\<`number`, `"required"`\> | When it ended, in ms since the epoch. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
+| Name | Type | Description |
+| ------ | ------ | ------ |
+| <a id="property-jobid-1"></a> `jobId` | `VString`\<`string`, `"required"`\> | The job's id, as `jobs.enqueue` returned it. |
+| <a id="property-kind-1"></a> `kind` | `VString`\<`string`, `"required"`\> | Its `jobs.define` export, as `module:name`. |
+| <a id="property-args-1"></a> `args` | `VAny`\<`any`, `"required"`, `string`\> | The args it was put in line with. |
+| <a id="property-retries-1"></a> `retries` | `VFloat64`\<`number`, `"required"`\> | Which run of the job charged it, as `vJobEnd` counts them. |
+| <a id="property-status-1"></a> `status` | `VUnion`\<`"charged"` \| `"given_up"`, \[`VLiteral`\<`"charged"`, `"required"`\>, `VLiteral`\<`"given_up"`, `"required"`\>\], `"required"`, `never`\> | `charged`: the provider took the charge at last, under the same idempotency key, so it is billed once. `given_up`: every try failed, or the provider refused it in a way no try changes (a revoked access token), so it was given up at once; the hold went back and the job stays uncharged, for an administrator's retry from the Queue tab (`retryJob`). |
+| <a id="property-credits"></a> `credits` | `VFloat64`\<`number`, `"required"`\> | The credits it owed: what `job.charge` charged. |
+| <a id="property-at"></a> `at` | `VFloat64`\<`number`, `"required"`\> | When it ended, in ms since the epoch. |
 
 ***
 
@@ -2160,8 +1978,6 @@ your function's `args` (`internalMutation({ args: vOwedCharge, handler })`).
 ```ts
 const MODERATION_CATEGORIES: readonly ModerationCategory[];
 ```
-
-Defined in: [src/convex/integrations/ai/moderation-taxonomy.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation-taxonomy.ts)
 
 **`Experimental`**
 
@@ -2174,8 +1990,6 @@ Every category, in the order a statement of reasons lists them.
 ```ts
 const DEFAULT_THRESHOLDS: Readonly<Record<ModerationCategory, number>>;
 ```
-
-Defined in: [src/convex/integrations/ai/moderation-taxonomy.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation-taxonomy.ts)
 
 **`Experimental`**
 
@@ -2191,8 +2005,6 @@ its own, and anything about minors flags at the faintest signal.
 ```ts
 function retryable(message): Error;
 ```
-
-Defined in: [src/convex/integrations/ai/job-errors.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/job-errors.ts)
 
 **`Experimental`**
 
@@ -2224,8 +2036,6 @@ if (!image) throw retryable(`The model returned no image (${result.finishReason}
 ```ts
 function defineJobQueue(components, options): JobQueue;
 ```
-
-Defined in: [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts)
 
 **`Experimental`**
 
@@ -2272,8 +2082,6 @@ export const { getJob, cancelJob, getQueue, listJobs, setQueue, retryJob, discar
 function azureContentSafety(options): ModerationProvider;
 ```
 
-Defined in: [src/convex/integrations/ai/moderation-providers.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation-providers.ts)
-
 **`Experimental`**
 
 Azure AI Content Safety, on your own Azure resource: text and images, in
@@ -2303,8 +2111,6 @@ checked at: downscale it first, a model's output included.
 function openaiModeration(): ModerationProvider;
 ```
 
-Defined in: [src/convex/integrations/ai/moderation-providers.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation-providers.ts)
-
 **`Experimental`**
 
 OpenAI's moderation endpoint (`omni-moderation-latest`), free with an
@@ -2324,8 +2130,6 @@ suspected abuse material. Reads `SECOND_OPINION_KEY`.
 ```ts
 function arachnidShield(): KnownAbuseProvider;
 ```
-
-Defined in: [src/convex/integrations/ai/moderation-providers.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/moderation-providers.ts)
 
 **`Experimental`**
 
@@ -2357,8 +2161,6 @@ function priceTokens(
    options?
 ): number;
 ```
-
-Defined in: [src/convex/integrations/ai/pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/pricing.ts)
 
 **`Experimental`**
 
@@ -2407,8 +2209,6 @@ revenue leak, and an unpriced model is a deployment mistake worth surfacing.
 ```ts
 function setupAi(components, config): Ai;
 ```
-
-Defined in: [src/convex/integrations/ai/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/setup.ts)
 
 **`Experimental`**
 

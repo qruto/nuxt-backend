@@ -14,64 +14,56 @@ navigation:
 
 ### InstallableOptions
 
-Defined in: [src/installable.ts](https://github.com/qruto/nuxt-backend/blob/main/src/installable.ts)
-
 `backend.installable` in nuxt.config: what the manifest says beyond the
 brand's name, or `false` for no manifest at all.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="themecolor"></a> `themeColor?` | \| `string` \| \{ `light`: `string`; `dark`: `string`; \} | The colour of the browser's title bar and the task switcher for the installed app, and of the address bar on Android: one colour, or one per scheme (`{ light, dark }`), which the pages also carry as `theme-color` meta tags. Default: none, the browser's own. | [src/installable.ts](https://github.com/qruto/nuxt-backend/blob/main/src/installable.ts) |
-| <a id="backgroundcolor"></a> `backgroundColor?` | `string` | The splash screen's background while the installed app opens. Default: the theme colour, its light one. | [src/installable.ts](https://github.com/qruto/nuxt-backend/blob/main/src/installable.ts) |
-| <a id="description"></a> `description?` | `string` | One line on what the app does, in the install dialog. | [src/installable.ts](https://github.com/qruto/nuxt-backend/blob/main/src/installable.ts) |
-| <a id="id"></a> `id?` | `string` | The app's identity, a path on the site (`/`, `/?app`): what a browser tells one installed app from another by. Set it before the first install and never change it, or every install becomes a second app. Default: none, which a browser reads as `start_url` (`/`). | [src/installable.ts](https://github.com/qruto/nuxt-backend/blob/main/src/installable.ts) |
-| <a id="lang"></a> `lang?` | `string` | The language the manifest's name and description are in, a language tag (`en`, `pt-BR`). Default: none. | [src/installable.ts](https://github.com/qruto/nuxt-backend/blob/main/src/installable.ts) |
-| <a id="orientation"></a> `orientation?` | \| `"any"` \| `"natural"` \| `"landscape"` \| `"landscape-primary"` \| `"landscape-secondary"` \| `"portrait"` \| `"portrait-primary"` \| `"portrait-secondary"` | The orientation the installed app opens in: `any`, `natural`, `portrait` or `landscape`, or a `-primary` or `-secondary` one of the last two. Default: none, the device's. | [src/installable.ts](https://github.com/qruto/nuxt-backend/blob/main/src/installable.ts) |
-| <a id="icons"></a> `icons?` | `Readonly`\<`Record`\<`192` \| `512`, `string`\>\> | The two icons, by their path on the site (`/icons/app-192.png`) when they are not where the module looks: `icon-192.png` and `icon-512.png` in `public/`, else RealFaviconGenerator's `web-app-manifest-192x192.png` and `web-app-manifest-512x512.png`. | [src/installable.ts](https://github.com/qruto/nuxt-backend/blob/main/src/installable.ts) |
-| <a id="maskable"></a> `maskable?` | `boolean` \| `Readonly`\<`Record`\<`192` \| `512`, `string`\>\> | Maskable icons: full-bleed artwork a platform crops to its own shape. Their two paths; or `true` when the two icons are full-bleed already, so each is listed for both purposes. Default: `icon-maskable-192.png` and `icon-maskable-512.png` when `public/` holds them, else none. | [src/installable.ts](https://github.com/qruto/nuxt-backend/blob/main/src/installable.ts) |
-| <a id="browserbanner"></a> `browserBanner?` | `boolean` | Chrome's own install banner on Android (the mini-infobar), which it shows on a visit once the app is installable: `false` stops it, so the app's own button (`useInstallPrompt()`) offers the install instead. The module then cancels `beforeinstallprompt` as the event fires, which no component can do once it mounts. Default: `true`, the banner shows, and `useInstallPrompt()` opens the dialog from a button all the same. | [src/installable.ts](https://github.com/qruto/nuxt-backend/blob/main/src/installable.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="themecolor"></a> `themeColor?` | \| `string` \| \{ `light`: `string`; `dark`: `string`; \} | The colour of the browser's title bar and the task switcher for the installed app, and of the address bar on Android: one colour, or one per scheme (`{ light, dark }`), which the pages also carry as `theme-color` meta tags. Default: none, the browser's own. |
+| <a id="backgroundcolor"></a> `backgroundColor?` | `string` | The splash screen's background while the installed app opens. Default: the theme colour, its light one. |
+| <a id="description"></a> `description?` | `string` | One line on what the app does, in the install dialog. |
+| <a id="id"></a> `id?` | `string` | The app's identity, a path on the site (`/`, `/?app`): what a browser tells one installed app from another by. Set it before the first install and never change it, or every install becomes a second app. Default: none, which a browser reads as `start_url` (`/`). |
+| <a id="lang"></a> `lang?` | `string` | The language the manifest's name and description are in, a language tag (`en`, `pt-BR`). Default: none. |
+| <a id="orientation"></a> `orientation?` | \| `"any"` \| `"natural"` \| `"landscape"` \| `"landscape-primary"` \| `"landscape-secondary"` \| `"portrait"` \| `"portrait-primary"` \| `"portrait-secondary"` | The orientation the installed app opens in: `any`, `natural`, `portrait` or `landscape`, or a `-primary` or `-secondary` one of the last two. Default: none, the device's. |
+| <a id="icons"></a> `icons?` | `Readonly`\<`Record`\<`192` \| `512`, `string`\>\> | The two icons, by their path on the site (`/icons/app-192.png`) when they are not where the module looks: `icon-192.png` and `icon-512.png` in `public/`, else RealFaviconGenerator's `web-app-manifest-192x192.png` and `web-app-manifest-512x512.png`. |
+| <a id="maskable"></a> `maskable?` | `boolean` \| `Readonly`\<`Record`\<`192` \| `512`, `string`\>\> | Maskable icons: full-bleed artwork a platform crops to its own shape. Their two paths; or `true` when the two icons are full-bleed already, so each is listed for both purposes. Default: `icon-maskable-192.png` and `icon-maskable-512.png` when `public/` holds them, else none. |
+| <a id="browserbanner"></a> `browserBanner?` | `boolean` | Chrome's own install banner on Android (the mini-infobar), which it shows on a visit once the app is installable: `false` stops it, so the app's own button (`useInstallPrompt()`) offers the install instead. The module then cancels `beforeinstallprompt` as the event fires, which no component can do once it mounts. Default: `true`, the banner shows, and `useInstallPrompt()` opens the dialog from a button all the same. |
 
 ***
 
 ### ModuleRedirectsOptions
 
-Defined in: [src/module.ts](https://github.com/qruto/nuxt-backend/blob/main/src/module.ts)
-
 Where the ready-made pages send a person once they are done.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="aftersignin"></a> `afterSignIn?` | `string` | Where the sign-in page sends a person after they sign in, when the `?redirect=` the page guard added names no page of this site. A path of this site, such as `/app`. Default `/`. | [src/module.ts](https://github.com/qruto/nuxt-backend/blob/main/src/module.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="aftersignin"></a> `afterSignIn?` | `string` | Where the sign-in page sends a person after they sign in, when the `?redirect=` the page guard added names no page of this site. A path of this site, such as `/app`. Default `/`. |
 
 ***
 
 ### ModuleOptions
 
-Defined in: [src/module.ts](https://github.com/qruto/nuxt-backend/blob/main/src/module.ts)
-
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="url"></a> `url?` | `string` | The deployment's URL (the `.convex.cloud` origin). Else `NUXT_PUBLIC_BACKEND_URL`, else derived from `CONVEX_DEPLOYMENT`. The HTTP-routes origin (`.convex.site`) derives from it; a custom domain in front of them goes in `NUXT_PUBLIC_CONVEX_SITE_URL`. | [src/module.ts](https://github.com/qruto/nuxt-backend/blob/main/src/module.ts) |
-| <a id="auth"></a> `auth?` | [`AuthProvider`](#authprovider) | Which auth the app runs. `'better-auth'` (the default) is the package's own: passwordless sign-in, the pages, the page guard, workspaces, billing, AI credits and the account features. `'convex-auth'` runs the base module's Convex Auth integration instead (`@convex-dev/auth`: magic links, OAuth, passkeys, passwords), sign-in only: every feature above is off. Experimental. See https://nuxt-backend.dev/docs/build/auth/convex-auth | [src/module.ts](https://github.com/qruto/nuxt-backend/blob/main/src/module.ts) |
-| <a id="authroute"></a> `authRoute?` | `string` | - | [src/module.ts](https://github.com/qruto/nuxt-backend/blob/main/src/module.ts) |
-| <a id="pages"></a> `pages?` | `ModulePagesOptions` | Where the ready-made pages mount (sign-in, pricing, settings, profile, security and the invitation pages). Every page is on; give a key a path to move it, or `false` to turn it off. To replace a page, put an app page at its path: an app page always wins over the module's. | [src/module.ts](https://github.com/qruto/nuxt-backend/blob/main/src/module.ts) |
-| <a id="redirects"></a> `redirects?` | [`ModuleRedirectsOptions`](#moduleredirectsoptions) | Where the ready-made pages send a person once they are done. See [ModuleRedirectsOptions](#moduleredirectsoptions). | [src/module.ts](https://github.com/qruto/nuxt-backend/blob/main/src/module.ts) |
-| <a id="devtools"></a> `devtools?` | `boolean` | The Backend tab in Nuxt DevTools (dev only): the deployment and its env names, live checks and doctor on demand, the signed-in account, billing, email and the webhook delivery log. Enabled by default whenever Nuxt DevTools is; set `false` to disable just the Backend tab. | [src/module.ts](https://github.com/qruto/nuxt-backend/blob/main/src/module.ts) |
-| <a id="css"></a> `css?` | `boolean` | The package's stylesheets (default `true`): the `--bk-*` tokens on `:root` and the styles of each detected capability's components, inside `@layer nuxt-backend`, so any rule of the app's wins. `false` loads no package CSS: the components keep their markup, `data-*` hooks and accessibility attributes, unstyled. | [src/module.ts](https://github.com/qruto/nuxt-backend/blob/main/src/module.ts) |
-| <a id="installable"></a> `installable?` | `false` \| [`InstallableOptions`](#installableoptions) | The web app manifest the module serves once `public/` holds two icons and app config names the brand: its theme and background colours, a description, the icons' paths and maskable icons. `false` serves none. See [InstallableOptions](#installableoptions). | [src/module.ts](https://github.com/qruto/nuxt-backend/blob/main/src/module.ts) |
-| <a id="chunkrecovery"></a> `chunkRecovery?` | `boolean` | Reload a page once when its code fails to load before the app has started, its first page rendered in full, hydration included (default `true`): a module script or stylesheet from `app.buildAssetsDir` that fails before the page has loaded, or a dynamic import that fails before the first render resolves, as a flaky connection or a deploy that replaced the chunks under an open page leaves it. An inline script first in the head of a production build, with the request's nonce, and a guard of its own in `sessionStorage`, so a page reloads once, never in a loop. `false` leaves it out. With `security: false` the package sends no Content-Security-Policy, and the script carries no nonce. A policy of the app's own must then allow it, with `'unsafe-inline'` in `script-src` or a nonce of its own put on every script in the head, or the browser blocks it and reports a violation on every page; such an app sets `chunkRecovery: false` otherwise. | [src/module.ts](https://github.com/qruto/nuxt-backend/blob/main/src/module.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="url"></a> `url?` | `string` | The deployment's URL (the `.convex.cloud` origin). Else `NUXT_PUBLIC_BACKEND_URL`, else derived from `CONVEX_DEPLOYMENT`. The HTTP-routes origin (`.convex.site`) derives from it; a custom domain in front of them goes in `NUXT_PUBLIC_CONVEX_SITE_URL`. |
+| <a id="auth"></a> `auth?` | [`AuthProvider`](#authprovider) | Which auth the app runs. `'better-auth'` (the default) is the package's own: passwordless sign-in, the pages, the page guard, workspaces, billing, AI credits and the account features. `'convex-auth'` runs the base module's Convex Auth integration instead (`@convex-dev/auth`: magic links, OAuth, passkeys, passwords), sign-in only: every feature above is off. Experimental. See https://nuxt-backend.dev/docs/build/auth/convex-auth |
+| <a id="authroute"></a> `authRoute?` | `string` | - |
+| <a id="pages"></a> `pages?` | `ModulePagesOptions` | Where the ready-made pages mount (sign-in, pricing, settings, profile, security and the invitation pages). Every page is on; give a key a path to move it, or `false` to turn it off. To replace a page, put an app page at its path: an app page always wins over the module's. |
+| <a id="redirects"></a> `redirects?` | [`ModuleRedirectsOptions`](#moduleredirectsoptions) | Where the ready-made pages send a person once they are done. See [ModuleRedirectsOptions](#moduleredirectsoptions). |
+| <a id="devtools"></a> `devtools?` | `boolean` | The Backend tab in Nuxt DevTools (dev only): the deployment and its env names, live checks and doctor on demand, the signed-in account, billing, email and the webhook delivery log. Enabled by default whenever Nuxt DevTools is; set `false` to disable just the Backend tab. |
+| <a id="css"></a> `css?` | `boolean` | The package's stylesheets (default `true`): the `--bk-*` tokens on `:root` and the styles of each detected capability's components, inside `@layer nuxt-backend`, so any rule of the app's wins. `false` loads no package CSS: the components keep their markup, `data-*` hooks and accessibility attributes, unstyled. |
+| <a id="installable"></a> `installable?` | `false` \| [`InstallableOptions`](#installableoptions) | The web app manifest the module serves once `public/` holds two icons and app config names the brand: its theme and background colours, a description, the icons' paths and maskable icons. `false` serves none. See [InstallableOptions](#installableoptions). |
+| <a id="chunkrecovery"></a> `chunkRecovery?` | `boolean` | Reload a page once when its code fails to load before the app has started, its first page rendered in full, hydration included (default `true`): a module script or stylesheet from `app.buildAssetsDir` that fails before the page has loaded, or a dynamic import that fails before the first render resolves, as a flaky connection or a deploy that replaced the chunks under an open page leaves it. An inline script first in the head of a production build, with the request's nonce, and a guard of its own in `sessionStorage`, so a page reloads once, never in a loop. `false` leaves it out. With `security: false` the package sends no Content-Security-Policy, and the script carries no nonce. A policy of the app's own must then allow it, with `'unsafe-inline'` in `script-src` or a nonce of its own put on every script in the head, or the browser blocks it and reports a violation on every page; such an app sets `chunkRecovery: false` otherwise. |
 
 ***
 
 ### AdminTabMeta
-
-Defined in: [src/runtime/vue/components/admin/admin-tabs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/components/admin/admin-tabs.ts)
 
 What a page of the app says to join the console's tab bar:
 `definePageMeta({ adminTab: { label, icon, order } })` on a page under the
@@ -79,17 +71,15 @@ console's path (`app/pages/admin/featured.vue` is `/admin/featured`).
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="label"></a> `label` | `string` | The tab's words. | [src/runtime/vue/components/admin/admin-tabs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/components/admin/admin-tabs.ts) |
-| <a id="icon"></a> `icon?` | `string` | An icon class (`i-lucide-star`) drawn before the label, for an app that has an icon set; the label always shows. | [src/runtime/vue/components/admin/admin-tabs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/components/admin/admin-tabs.ts) |
-| <a id="order"></a> `order?` | `number` | Where the tab sits: lower first. The built-in tabs are 10 to 170, ten apart. Default: after them. Equal orders sort by label. | [src/runtime/vue/components/admin/admin-tabs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/components/admin/admin-tabs.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="label"></a> `label` | `string` | The tab's words. |
+| <a id="icon"></a> `icon?` | `string` | An icon class (`i-lucide-star`) drawn before the label, for an app that has an icon set; the label always shows. |
+| <a id="order"></a> `order?` | `number` | Where the tab sits: lower first. The built-in tabs are 10 to 170, ten apart. Default: after them. Equal orders sort by label. |
 
 ***
 
 ### PageAccessRules
-
-Defined in: [src/runtime/vue/utils/access-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/utils/access-rules.ts)
 
 Who may open a page, as `definePageMeta({ auth: { … } })` declares it.
 A page with rules requires a sign-in, as `auth: true` does, and then every
@@ -103,47 +93,43 @@ calls checks the caller again (`authed`, `workspace`, `admin`, `withRole`,
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="role"></a> `role?` | `string` \| readonly `string`[] | An app-wide role, or several: any one passes (`useAuth().hasRole`). | [src/runtime/vue/utils/access-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/utils/access-rules.ts) |
-| <a id="workspace"></a> `workspace?` | `string` \| `true` \| readonly `string`[] | The active workspace: `true` lets in any member, a built-in role or a list of them (`'owner'`, `['owner', 'admin']`) only those who hold one there. Read fresh from the auth server on each guarded navigation. Without an active workspace the page is refused. | [src/runtime/vue/utils/access-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/utils/access-rules.ts) |
-| <a id="feature"></a> `feature?` | `string` | A feature the active workspace's plan includes, by its catalog key (`useFeatures().has`). | [src/runtime/vue/utils/access-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/utils/access-rules.ts) |
-| <a id="hidden"></a> `hidden?` | `boolean` | Changes no check: a person the rules refuse gets a 404 instead of the 403, and a signed-out visitor one too instead of the sign-in page, so the page's existence stays private. | [src/runtime/vue/utils/access-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/utils/access-rules.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="role"></a> `role?` | `string` \| readonly `string`[] | An app-wide role, or several: any one passes (`useAuth().hasRole`). |
+| <a id="workspace"></a> `workspace?` | `string` \| `true` \| readonly `string`[] | The active workspace: `true` lets in any member, a built-in role or a list of them (`'owner'`, `['owner', 'admin']`) only those who hold one there. Read fresh from the auth server on each guarded navigation. Without an active workspace the page is refused. |
+| <a id="feature"></a> `feature?` | `string` | A feature the active workspace's plan includes, by its catalog key (`useFeatures().has`). |
+| <a id="hidden"></a> `hidden?` | `boolean` | Changes no check: a person the rules refuse gets a 404 instead of the 403, and a signed-out visitor one too instead of the sign-in page, so the page's existence stays private. |
 
 ***
 
 ### AccessDeniedData
 
-Defined in: [src/runtime/vue/utils/access-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/utils/access-rules.ts)
-
 What the guard's 403 carries in `error.data`.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="reason"></a> `reason` | [`AccessDeniedReason`](#accessdeniedreason) | The rule the person failed. | [src/runtime/vue/utils/access-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/utils/access-rules.ts) |
-| <a id="path"></a> `path` | `string` | The page they asked for, as a path of this site: where signing in as someone else returns to. | [src/runtime/vue/utils/access-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/utils/access-rules.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="reason"></a> `reason` | [`AccessDeniedReason`](#accessdeniedreason) | The rule the person failed. |
+| <a id="path"></a> `path` | `string` | The page they asked for, as a path of this site: where signing in as someone else returns to. |
 
 ***
 
 ### BackendAuthService
 
-Defined in: node\_modules/nuxt-convex-module/runtime/better-auth/nuxt/server
-
 Per-request Better Auth + Convex helper returned by [convexBetterAuthNuxt](https://nuxt-convex-module.dev/api-reference/reference/better-auth/server).
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="gettoken"></a> `getToken` | () => `Promise`\<`string` \| `undefined`\> | Convex JWT for the current user, or `undefined` when not authenticated. | node\_modules/nuxt-convex-module/runtime/better-auth/nuxt/server |
-| <a id="handler"></a> `handler` | () => `Promise`\<`Response`\> | Proxy a Better Auth route to the configured Convex site URL. | node\_modules/nuxt-convex-module/runtime/better-auth/nuxt/server |
-| <a id="isauthenticated"></a> `isAuthenticated` | () => `Promise`\<`boolean`\> | `true` when the current request has a valid Convex auth token. | node\_modules/nuxt-convex-module/runtime/better-auth/nuxt/server |
-| <a id="preloadauthquery"></a> `preloadAuthQuery` | \<`Query`\>(`query`, ...`args`) => `Promise`\<`Preloaded`\<`Query`\>\> | Preload a Convex query with the current user's auth token. | node\_modules/nuxt-convex-module/runtime/better-auth/nuxt/server |
-| <a id="fetchauthquery"></a> `fetchAuthQuery` | \<`Query`\>(`query`, ...`args`) => `Promise`\<`FunctionReturnType`\<`Query`\>\> | Execute a Convex query with the current user's auth token. | node\_modules/nuxt-convex-module/runtime/better-auth/nuxt/server |
-| <a id="fetchauthmutation"></a> `fetchAuthMutation` | \<`Mutation`\>(`mutation`, ...`args`) => `Promise`\<`FunctionReturnType`\<`Mutation`\>\> | Execute a Convex mutation with the current user's auth token. | node\_modules/nuxt-convex-module/runtime/better-auth/nuxt/server |
-| <a id="fetchauthaction"></a> `fetchAuthAction` | \<`Action`\>(`action`, ...`args`) => `Promise`\<`FunctionReturnType`\<`Action`\>\> | Execute a Convex action with the current user's auth token. | node\_modules/nuxt-convex-module/runtime/better-auth/nuxt/server |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="gettoken"></a> `getToken` | () => `Promise`\<`string` \| `undefined`\> | Convex JWT for the current user, or `undefined` when not authenticated. |
+| <a id="handler"></a> `handler` | () => `Promise`\<`Response`\> | Proxy a Better Auth route to the configured Convex site URL. |
+| <a id="isauthenticated"></a> `isAuthenticated` | () => `Promise`\<`boolean`\> | `true` when the current request has a valid Convex auth token. |
+| <a id="preloadauthquery"></a> `preloadAuthQuery` | \<`Query`\>(`query`, ...`args`) => `Promise`\<`Preloaded`\<`Query`\>\> | Preload a Convex query with the current user's auth token. |
+| <a id="fetchauthquery"></a> `fetchAuthQuery` | \<`Query`\>(`query`, ...`args`) => `Promise`\<`FunctionReturnType`\<`Query`\>\> | Execute a Convex query with the current user's auth token. |
+| <a id="fetchauthmutation"></a> `fetchAuthMutation` | \<`Mutation`\>(`mutation`, ...`args`) => `Promise`\<`FunctionReturnType`\<`Mutation`\>\> | Execute a Convex mutation with the current user's auth token. |
+| <a id="fetchauthaction"></a> `fetchAuthAction` | \<`Action`\>(`action`, ...`args`) => `Promise`\<`FunctionReturnType`\<`Action`\>\> | Execute a Convex action with the current user's auth token. |
 
 ## Type Aliases
 
@@ -152,8 +138,6 @@ Per-request Better Auth + Convex helper returned by [convexBetterAuthNuxt](https
 ```ts
 type AuthProvider = "better-auth" | "convex-auth";
 ```
-
-Defined in: [src/nuxt/auth-provider.ts](https://github.com/qruto/nuxt-backend/blob/main/src/nuxt/auth-provider.ts)
 
 The two auth providers: `'better-auth'` (the default) and `'convex-auth'`.
 
@@ -164,8 +148,6 @@ The two auth providers: `'better-auth'` (the default) and `'convex-auth'`.
 ```ts
 type AccessDeniedReason = "role" | "workspace" | "feature" | "banned";
 ```
-
-Defined in: [src/runtime/vue/utils/access-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/utils/access-rules.ts)
 
 Why the page guard refused a signed-in person: the rule they failed.
 
@@ -180,8 +162,6 @@ type BackendAuthOptions = GetTokenOptions & {
 };
 ```
 
-Defined in: node\_modules/nuxt-convex-module/runtime/better-auth/nuxt/server
-
 Options for [convexBetterAuthNuxt](https://nuxt-convex-module.dev/api-reference/reference/better-auth/server).
 
 Extends [GetTokenOptions](https://labs.convex.dev/better-auth) from `@convex-dev/better-auth/utils` with
@@ -189,10 +169,10 @@ an optional override for the Convex site URL.
 
 #### Type Declaration
 
-| Name | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| `convexUrl?` | `string` | Accepted for drop-in compatibility with upstream `convexBetterAuthNextJs` option objects and ignored — upstream requires but never reads it either; the deployment URL comes from runtime config. | node\_modules/nuxt-convex-module/runtime/better-auth/nuxt/server |
-| `convexSiteUrl?` | `string` | Override the Convex site URL. Defaults to `runtimeConfig.public.convex.siteUrl`, then the `NUXT_PUBLIC_CONVEX_SITE_URL` process variable. | node\_modules/nuxt-convex-module/runtime/better-auth/nuxt/server |
+| Name | Type | Description |
+| ------ | ------ | ------ |
+| `convexUrl?` | `string` | Accepted for drop-in compatibility with upstream `convexBetterAuthNextJs` option objects and ignored — upstream requires but never reads it either; the deployment URL comes from runtime config. |
+| `convexSiteUrl?` | `string` | Override the Convex site URL. Defaults to `runtimeConfig.public.convex.siteUrl`, then the `NUXT_PUBLIC_CONVEX_SITE_URL` process variable. |
 
 ## Variables
 
@@ -201,5 +181,3 @@ an optional override for the Convex site URL.
 ```ts
 default: NuxtModule<ModuleOptions, ModuleOptions, false>;
 ```
-
-Defined in: [src/module.ts](https://github.com/qruto/nuxt-backend/blob/main/src/module.ts)

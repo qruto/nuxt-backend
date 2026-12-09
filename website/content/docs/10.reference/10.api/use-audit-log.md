@@ -14,52 +14,46 @@ navigation:
 
 ### AuditLogApi
 
-Defined in: [src/runtime/vue/composables/use-audit-log.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-audit-log.ts)
-
 The reads re-exported from your `backend/audit.ts`.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="listactivity"></a> `listActivity?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, [`AuditPageArgs`](#auditpageargs), [`AuditPage`](/docs/reference/api/audit#auditpage) \| `null`\> | [src/runtime/vue/composables/use-audit-log.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-audit-log.ts) |
-| <a id="listworkspaceactivity"></a> `listWorkspaceActivity?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, [`AuditPageArgs`](#auditpageargs), [`AuditPage`](/docs/reference/api/audit#auditpage) \| `null`\> | [src/runtime/vue/composables/use-audit-log.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-audit-log.ts) |
-| <a id="listallactivity"></a> `listAllActivity?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, [`AuditPageArgs`](#auditpageargs), [`AuditPage`](/docs/reference/api/audit#auditpage) \| `null`\> | [src/runtime/vue/composables/use-audit-log.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-audit-log.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="listactivity"></a> `listActivity?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, [`AuditPageArgs`](#auditpageargs), [`AuditPage`](/docs/reference/api/audit#auditpage) \| `null`\> |
+| <a id="listworkspaceactivity"></a> `listWorkspaceActivity?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, [`AuditPageArgs`](#auditpageargs), [`AuditPage`](/docs/reference/api/audit#auditpage) \| `null`\> |
+| <a id="listallactivity"></a> `listAllActivity?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, [`AuditPageArgs`](#auditpageargs), [`AuditPage`](/docs/reference/api/audit#auditpage) \| `null`\> |
 
 ***
 
 ### UseAuditLogOptions
 
-Defined in: [src/runtime/vue/composables/use-audit-log.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-audit-log.ts)
-
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="scope"></a> `scope?` | `MaybeRefOrGetter`\<[`AuditScope`](#auditscope) \| `undefined`\> | Whose activity (reactive). Default `'mine'`. Changing it, or who reads it (another account signed in, another workspace made active), goes back to the first page. | [src/runtime/vue/composables/use-audit-log.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-audit-log.ts) |
-| <a id="limit"></a> `limit?` | `MaybeRefOrGetter`\<`number` \| `undefined`\> | Events per page (reactive), at most 100. Default 20. Changing it goes back to the first page. | [src/runtime/vue/composables/use-audit-log.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-audit-log.ts) |
-| <a id="api"></a> `api?` | [`AuditLogApi`](#auditlogapi) | Override the injected `api.audit` namespace. | [src/runtime/vue/composables/use-audit-log.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-audit-log.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="scope"></a> `scope?` | `MaybeRefOrGetter`\<[`AuditScope`](#auditscope) \| `undefined`\> | Whose activity (reactive). Default `'mine'`. Changing it, or who reads it (another account signed in, another workspace made active), goes back to the first page. |
+| <a id="limit"></a> `limit?` | `MaybeRefOrGetter`\<`number` \| `undefined`\> | Events per page (reactive), at most 100. Default 20. Changing it goes back to the first page. |
+| <a id="api"></a> `api?` | [`AuditLogApi`](#auditlogapi) | Override the injected `api.audit` namespace. |
 
 ***
 
 ### UseAuditLogReturn
 
-Defined in: [src/runtime/vue/composables/use-audit-log.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-audit-log.ts)
-
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="events"></a> `events` | `ComputedRef`\< \| [`AuditEntry`](/docs/reference/api/audit#auditentry)[] \| `undefined`\> | The page in view, newest first, live: an event recorded while the first page is in view appears at its top. `[]` when signed out, when the caller may not read this scope, and when nothing was recorded; `undefined` while the session or the page is still being read. | [src/runtime/vue/composables/use-audit-log.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-audit-log.ts) |
-| <a id="page"></a> `page` | `ComputedRef`\<`number`\> | The page in view, from 1. | [src/runtime/vue/composables/use-audit-log.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-audit-log.ts) |
-| <a id="hasmore"></a> `hasMore` | `ComputedRef`\<`boolean`\> | Whether an older page exists. | [src/runtime/vue/composables/use-audit-log.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-audit-log.ts) |
-| <a id="hasprevious"></a> `hasPrevious` | `ComputedRef`\<`boolean`\> | Whether a newer page exists. | [src/runtime/vue/composables/use-audit-log.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-audit-log.ts) |
-| <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` while the page in view is being read. | [src/runtime/vue/composables/use-audit-log.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-audit-log.ts) |
-| <a id="isrefused"></a> `isRefused` | `ComputedRef`\<`boolean`\> | `true` once the read answered that this caller may not read the scope: a member who manages nothing, or someone who is no administrator. | [src/runtime/vue/composables/use-audit-log.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-audit-log.ts) |
-| <a id="error"></a> `error` | `ComputedRef`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the page could not be read, else `null`. Reads never reject. | [src/runtime/vue/composables/use-audit-log.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-audit-log.ts) |
-| <a id="next"></a> `next` | () => `Promise`\<`void`\> | Show the next, older page once it is read (no-op on the last). | [src/runtime/vue/composables/use-audit-log.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-audit-log.ts) |
-| <a id="previous"></a> `previous` | () => `Promise`\<`void`\> | Show the previous, newer page once it is read (no-op on the first). | [src/runtime/vue/composables/use-audit-log.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-audit-log.ts) |
-| <a id="reset"></a> `reset` | () => `void` | Back to the first page, the newest events. | [src/runtime/vue/composables/use-audit-log.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-audit-log.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="events"></a> `events` | `ComputedRef`\< \| [`AuditEntry`](/docs/reference/api/audit#auditentry)[] \| `undefined`\> | The page in view, newest first, live: an event recorded while the first page is in view appears at its top. `[]` when signed out, when the caller may not read this scope, and when nothing was recorded; `undefined` while the session or the page is still being read. |
+| <a id="page"></a> `page` | `ComputedRef`\<`number`\> | The page in view, from 1. |
+| <a id="hasmore"></a> `hasMore` | `ComputedRef`\<`boolean`\> | Whether an older page exists. |
+| <a id="hasprevious"></a> `hasPrevious` | `ComputedRef`\<`boolean`\> | Whether a newer page exists. |
+| <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` while the page in view is being read. |
+| <a id="isrefused"></a> `isRefused` | `ComputedRef`\<`boolean`\> | `true` once the read answered that this caller may not read the scope: a member who manages nothing, or someone who is no administrator. |
+| <a id="error"></a> `error` | `ComputedRef`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the page could not be read, else `null`. Reads never reject. |
+| <a id="next"></a> `next` | () => `Promise`\<`void`\> | Show the next, older page once it is read (no-op on the last). |
+| <a id="previous"></a> `previous` | () => `Promise`\<`void`\> | Show the previous, newer page once it is read (no-op on the first). |
+| <a id="reset"></a> `reset` | () => `void` | Back to the first page, the newest events. |
 
 ## Type Aliases
 
@@ -68,8 +62,6 @@ Defined in: [src/runtime/vue/composables/use-audit-log.ts](https://github.com/qr
 ```ts
 type AuditScope = "mine" | "workspace" | "all";
 ```
-
-Defined in: [src/runtime/vue/composables/use-audit-log.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-audit-log.ts)
 
 Whose activity to read:
 - `mine`: what happened to the signed-in account, and in it;
@@ -89,17 +81,15 @@ type AuditPageArgs = {
 };
 ```
 
-Defined in: [src/runtime/vue/composables/use-audit-log.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-audit-log.ts)
-
 A page request, as the reads take it: how many events, and the cursor the page before ended at.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="paginationopts"></a> `paginationOpts` | \{ `numItems`: `number`; `cursor`: `string` \| `null`; \} | [src/runtime/vue/composables/use-audit-log.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-audit-log.ts) |
-| `paginationOpts.numItems` | `number` | [src/runtime/vue/composables/use-audit-log.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-audit-log.ts) |
-| `paginationOpts.cursor` | `string` \| `null` | [src/runtime/vue/composables/use-audit-log.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-audit-log.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="paginationopts"></a> `paginationOpts` | \{ `numItems`: `number`; `cursor`: `string` \| `null`; \} |
+| `paginationOpts.numItems` | `number` |
+| `paginationOpts.cursor` | `string` \| `null` |
 
 ## Functions
 
@@ -108,8 +98,6 @@ A page request, as the reads take it: how many events, and the cursor the page b
 ```ts
 function useAuditLog(options?): UseAuditLogReturn;
 ```
-
-Defined in: [src/runtime/vue/composables/use-audit-log.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-audit-log.ts)
 
 The activity trail, a page at a time: the signed-in account's own (sign-ins,
 passkeys, email and session changes, workspaces joined, an administrator's
