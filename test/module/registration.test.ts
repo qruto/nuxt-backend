@@ -458,7 +458,7 @@ describe('module registration (defaults)', () => {
     expect(existsWithExtension(authClient)).toBe(true)
     expect(convex).toMatchObject({
       betterAuth: { authClient, loginPath: '/login' },
-      polar: true,
+      polar: false,
       clerk: false,
       auth0: false,
     })
@@ -1086,19 +1086,18 @@ describe('an auth option naming neither provider', () => {
   })
 })
 
-describe('options 0.2 removed', () => {
+describe('a pages value that is no path', () => {
   // Refused in `moduleDependencies`, which Nuxt runs before any module's
-  // setup: nothing reads them, and nothing is written.
+  // setup: nothing reads it, and nothing is written.
   it.each([
-    ['pages turned off', { pages: false }, '`backend.pages` is `false`.', 'page-keys'],
-    ['a page turned on', { pages: { pricing: true } }, '`backend.pages.pricing` is `true`.', 'page-keys'],
-    ['loginPath', { loginPath: '/sign-in' }, '`loginPath` is gone.', 'removed-options'],
-  ])('stop the boot with a named error: %s', async (_name, backend, problem, section) => {
+    ['pages turned off', { pages: false }, '`backend.pages` is `false`.'],
+    ['a page turned on', { pages: { pricing: true } }, '`backend.pages.pricing` is `true`.'],
+  ])('stops the boot with a named error: %s', async (_name, backend, problem) => {
     const before = snapshotFixture()
     const error = await bootError({ backend })
     expect(error.name).toBe('BackendOptionsError')
     expect(error.message).toContain(problem)
-    expect(error.message).toContain(`https://nuxt-backend.dev/docs/reference/configuration/module-options#${section}`)
+    expect(error.message).toContain('https://nuxt-backend.dev/docs/reference/configuration/module-options#page-keys')
     expect(snapshotFixture()).toEqual(before)
   })
 })
@@ -1179,7 +1178,7 @@ describe('option forwarding through moduleDependencies', () => {
       betterAuth: { authClient, loginPath: '/login', authRoute: '/api/session' },
       // Better Auth is the package's auth: the base module's Convex Auth stays off.
       convexAuth: false,
-      polar: true,
+      polar: false,
       clerk: false,
       auth0: false,
     })

@@ -360,7 +360,7 @@ describe('the fake provider through the provider SDK', () => {
       expect(delivery.url).toBe(ENDPOINT)
       // What `/billing/events` does: the one verifier checks the Standard
       // Webhooks signature, then the SDK's payload schemas parse the event.
-      expect(verifyWebhookSignature([secret], delivery.body, delivery.headers, { legacyKey: true })).toBe(true)
+      expect(verifyWebhookSignature([secret], delivery.body, delivery.headers)).toBe(true)
       return parseBillingEvent(delivery.body).type
     })
     expect(types).toEqual(expect.arrayContaining(['product.created', 'product.updated', 'benefit.created', 'customer.created', 'checkout.created', 'checkout.updated', 'order.created', 'subscription.created', 'benefit_grant.created', 'order.paid', 'subscription.active', 'customer.state_changed']))
@@ -397,7 +397,7 @@ describe('the fake provider through the provider SDK', () => {
     // Each grant's webhook verifies and parses as the deployment reads it.
     const granted = deliveries
       .map((delivery) => {
-        expect(verifyWebhookSignature([secret], delivery.body, delivery.headers, { legacyKey: true })).toBe(true)
+        expect(verifyWebhookSignature([secret], delivery.body, delivery.headers)).toBe(true)
         return parseBillingEvent(delivery.body)
       })
       .filter(event => event.type === 'benefit_grant.created')

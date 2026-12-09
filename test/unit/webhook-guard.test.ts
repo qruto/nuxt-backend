@@ -522,26 +522,25 @@ describe('verifyWebhookSignature, the one verifier', () => {
     expect(verifyWebhookSignature([secret], body, headersFor(standard, 'svix'))).toBe(true)
   })
 
-  it('takes Polar\'s legacy key reading only where the route asks for it', () => {
+  it('refuses Polar\'s earlier key reading: a secret created before 2026-09-08, read as its UTF-8 bytes', () => {
     const legacySecret = fakeCredential('polar_whs_')
     const legacy = new Webhook(new TextEncoder().encode(legacySecret), { format: 'raw' }).sign(id, at, body)
-    expect(verifyWebhookSignature([legacySecret], body, headersFor(legacy), { legacyKey: true })).toBe(true)
     expect(verifyWebhookSignature([legacySecret], body, headersFor(legacy))).toBe(false)
   })
 
   it('refuses a bogus signature, missing headers, a stale timestamp and an empty accept-list', () => {
     const standard = new Webhook(secret).sign(id, at, body)
-    expect(verifyWebhookSignature([secret], body, headersFor('v1,bogus'), { legacyKey: true })).toBe(false)
-    expect(verifyWebhookSignature([secret], body, new Headers(), { legacyKey: true })).toBe(false)
-    expect(verifyWebhookSignature([], body, headersFor(standard), { legacyKey: true })).toBe(false)
+    expect(verifyWebhookSignature([secret], body, headersFor('v1,bogus'))).toBe(false)
+    expect(verifyWebhookSignature([secret], body, new Headers())).toBe(false)
+    expect(verifyWebhookSignature([], body, headersFor(standard))).toBe(false)
     const stale = new Date(at.getTime() - 10 * 60_000)
     const staleHeaders = new Headers({ 'webhook-id': id, 'webhook-timestamp': String(Math.floor(stale.getTime() / 1000)), 'webhook-signature': new Webhook(secret).sign(id, stale, body) })
-    expect(verifyWebhookSignature([secret], body, staleHeaders, { legacyKey: true })).toBe(false)
+    expect(verifyWebhookSignature([secret], body, staleHeaders)).toBe(false)
   })
 
   it('tries every accepted secret of a rotation, a secret no reading can use included', () => {
     const rotated = signingSecret(32)
     const standard = new Webhook(rotated).sign(id, at, body)
-    expect(verifyWebhookSignature(['plain-old-secret', secret, rotated], body, headersFor(standard), { legacyKey: true })).toBe(true)
+    expect(verifyWebhookSignature(['plain-old-secret', secret, rotated], body, headersFor(standard))).toBe(true)
   })
 })

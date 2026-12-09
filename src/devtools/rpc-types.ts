@@ -36,7 +36,7 @@ export interface DevtoolsPreflightFinding {
 
 /**
  * One app capability as the Overview's console shows it, as `nuxt-backend
- * status` reports it: its detected state, what it is built on, the env it
+ * doctor` reports it: its detected state, what it is built on, the env it
  * lacks and its most pressing finding. Names and states only: no env value
  * crosses the RPC.
  */
@@ -87,7 +87,7 @@ export interface DevtoolsEnvPresence {
  */
 export type DevtoolsDeploymentKind = 'cloud-dev' | 'local' | 'anonymous' | 'self-hosted' | 'production' | 'preview' | 'none'
 
-/** How the panel, `nuxt-backend status` and a capability's reason name each kind of deployment. */
+/** How the panel, `nuxt-backend doctor` and a capability's reason name each kind of deployment. */
 export const DEPLOYMENT_KIND_LABEL: Record<DevtoolsDeploymentKind, string> = {
   'cloud-dev': 'cloud dev deployment',
   'local': 'local deployment',

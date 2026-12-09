@@ -60,6 +60,12 @@ const components = {
   backend: {
     // The auth tables' adapter: the fresh member and role reads.
     adapter: { findOne: 'ref:findOne' },
+    // The modules every backend component has, which billing reads unguarded.
+    account: { isDeleting: 'ref:account.isDeleting' },
+    audit: { record: 'ref:audit.record' },
+    flags: { get: 'ref:flags.get' },
+    storage: { quotaUsage: 'ref:storage.quotaUsage' },
+    referrals: { offerFor: 'ref:referrals.offerFor', orderPaid: 'ref:referrals.orderPaid', orderRefunded: 'ref:referrals.orderRefunded' },
     billing: { entityProfile: 'ref:entityProfile', userByCustomer: 'ref:userByCustomer', getBenefitMetadata: 'ref:getBenefitMetadata', upsert: 'ref:upsert' },
     gifts: {
       create: 'ref:gifts.create',
@@ -756,16 +762,11 @@ describe('claiming a gift', () => {
     expect(mockCheckoutsCreate).not.toHaveBeenCalled()
   })
 
-  it('receives a gift paid before 0.2 by adopting its customer, or mints its discount on the claim', async () => {
-    const adopted = world({ status: 'paid', billingCustomerId: 'cus_entity' } as never, { claims: recipient })
-    expect(await claimGift()(adopted.ctx, { giftId: 'gift-1' })).toStrictEqual({ url: null })
-    expect(adopted.gift.status).toBe('claimed')
+  it('refuses a paid pack whose claim discount was never stored as not paid, whatever customer it names', async () => {
+    const { gift, ctx } = world({ status: 'paid', billingCustomerId: 'cus_entity' } as never, { claims: recipient })
+    await expect(claimGift()(ctx, { giftId: 'gift-1' })).rejects.toMatchObject({ data: { code: 'not_ready', reason: 'not_paid' } })
+    expect(gift.status).toBe('paid')
     expect(mockCheckoutsCreate).not.toHaveBeenCalled()
-
-    const stranded = world({ status: 'paid', billingCustomerId: 'cus_legacy_gift' } as never, { claims: recipient })
-    expect(await claimGift()(stranded.ctx, { giftId: 'gift-1' })).toStrictEqual({ url: null })
-    expect(stranded.gift.discountId).toBe('disc_1')
-    expect(mockCheckoutsCreate).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ discountId: 'disc_1' }))
   })
 
   it('refuses a refunded gift, and one whose purchase is not paid yet', async () => {

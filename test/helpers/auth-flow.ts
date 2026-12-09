@@ -81,6 +81,8 @@ export async function authFlow(options: AuthFlowOptions = {}) {
     email,
     rateLimiter: limiter,
     userExists: async (_ctx: unknown, address: string) => db.user!.some(row => row.email === address.trim().toLowerCase()),
+    // setupAuth always has an account instance, the component's own without the app's: this one erases nothing and finds no workspace owned alone.
+    account: { forget: vi.fn(async () => ({ deleted: [], left: [] })), soleOwnerships: vi.fn(async () => []) },
     ...options.runtime,
   } as unknown as AuthRuntime
 

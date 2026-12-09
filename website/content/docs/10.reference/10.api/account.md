@@ -20,7 +20,7 @@ One participant of export and erasure: a store of personal data the package keep
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="capability"></a> `capability` | \| `"data"` \| `"email"` \| `"auth"` \| `"ai"` \| `"billing"` \| `"flags"` \| `"analytics"` \| `"jobs"` \| `"protection"` \| `"monitoring"` \| `"notifications"` \| `"hosting"` | The app capability it belongs to (one of `nuxt-backend status`): the data map lists it while the app uses that capability. |
+| <a id="capability"></a> `capability` | \| `"data"` \| `"email"` \| `"auth"` \| `"ai"` \| `"billing"` \| `"flags"` \| `"analytics"` \| `"jobs"` \| `"protection"` \| `"monitoring"` \| `"notifications"` \| `"hosting"` | The app capability it belongs to (one of those `nuxt-backend doctor` lists): the data map lists it while the app uses that capability. |
 | <a id="where"></a> `where` | `"app"` \| `"component"` \| `"provider"` | Where it lives: the backend component's own tables, a component the app mounts, or a provider's records. |
 | <a id="tables"></a> `tables` | readonly `string`[] | The component tables it covers, or the provider record it names. |
 | <a id="holds"></a> `holds` | `string` | What it holds of a person, in a sentence. |

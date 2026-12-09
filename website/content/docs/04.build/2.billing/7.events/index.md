@@ -11,7 +11,7 @@ navigation:
 
 When someone pays, upgrades or gets a refund, your app may need to act: unlock a project, send a welcome, record the sale.
 
-- **Polar does natively:** it reports every change to the deployment's `/billing/events` route as a signed webhook, retries a failed delivery, and disables an endpoint after 10 failures in a row. Secrets created on or after 2026-09-08 sign with Standard Webhooks; older ones with Polar's own HMAC (checked on 2026-10-25).
+- **Polar does natively:** it reports every change to the deployment's `/billing/events` route as a signed webhook, retries a failed delivery, and disables an endpoint after 10 failures in a row. Secrets created on or after 2026-09-08 sign with Standard Webhooks, the only scheme the package accepts; older ones sign with Polar's own HMAC (checked on 2026-10-25), so rotate them ([Polar](/docs/services/polar#link-it)).
 - **The package adds:** it verifies the signature, drops a replay, refreshes the paying entity's cached plans, features and credits, fulfils gifts, and records the change on the [activity trail](#on-the-activity-trail).
 
 Your handlers run after that, keyed by Polar's own event names, so features and credits already read fresh inside them.

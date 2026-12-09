@@ -256,7 +256,6 @@
     "@convex-dev/workflow": "^0.5.1",
     "@convex-dev/workpool": "^0.5.1",
     "@nuxt/kit": "^4.7.0",
-    "@polar-sh/checkout": "^0.6.0",
     "@polar-sh/sdk": "^0.49.0",
     "@vue/devtools-api": "^8.2.1",
     "@vueuse/core": "^15.0.0",

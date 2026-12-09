@@ -90,11 +90,11 @@ object — the key is picked structurally.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="backend"></a> `backend` | \{ `adapter`: \{ `findOne`: `unknown`; `updateOne`: `unknown`; \}; `audit?`: \{ `record`: `unknown`; \}; \} | - |
+| <a id="backend"></a> `backend` | \{ `adapter`: \{ `findOne`: `unknown`; `updateOne`: `unknown`; \}; `audit`: \{ `record`: `unknown`; \}; \} | - |
 | `backend.adapter` | \{ `findOne`: `unknown`; `updateOne`: `unknown`; \} | - |
 | `backend.adapter.findOne` | `unknown` | - |
 | `backend.adapter.updateOne` | `unknown` | - |
-| `backend.audit?` | \{ `record`: `unknown`; \} | The activity trail `setUserRole` records a role change on; absent from a component built before it. |
+| `backend.audit` | \{ `record`: `unknown`; \} | The activity trail `setUserRole` records a role change on. |
 | `backend.audit.record` | `unknown` | - |
 
 ***

@@ -218,7 +218,7 @@ describe('the free plan\'s deliveries', () => {
     const types = deliveries.map(delivery => delivery.type)
     expect(types).toEqual(expect.arrayContaining(['subscription.created', 'subscription.active', 'order.created', 'order.paid', 'benefit_grant.cycled', 'subscription.revoked']))
     for (const delivery of deliveries) {
-      expect(verifyWebhookSignature([secret], delivery.body, delivery.headers, { legacyKey: true }), delivery.type).toBe(true)
+      expect(verifyWebhookSignature([secret], delivery.body, delivery.headers), delivery.type).toBe(true)
       const event = parseBillingEvent(delivery.body)
       expect(event.type).toBe(delivery.type)
       // Every subscription and order event of it: the free plan's, never a charge.

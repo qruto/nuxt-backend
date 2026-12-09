@@ -25,7 +25,7 @@ export interface ReferralOrder {
 export function createReferralOrders({ components }: Pick<BillingContext, 'components'>, rewards: Pick<BillingRewards, 'ownerOf'>) {
   const referrals = components.backend.referrals
   return async (ctx: RunWriteCtx, type: 'order.paid' | 'order.refunded', order: ReferralOrder, entityOf: () => Promise<string | null>): Promise<void> => {
-    if (!referrals || typeof order.id !== 'string') return
+    if (typeof order.id !== 'string') return
     if (type === 'order.refunded') {
       await ctx.runMutation(referrals.orderRefunded, { orderId: order.id })
       return

@@ -3,8 +3,12 @@ import { APIError } from 'better-auth/api'
 import { buildAuthOptions } from '../../src/convex/client/better-auth-options'
 import { replaceEarlierCodes } from '../../src/convex/client/codes'
 import { disabledRoutes } from '../../src/convex/client/guards'
+import type { AuthAccount } from '../../src/convex/client/auth-types'
 import type { EmailMessage } from '../../src/convex/email-templates'
 import { setupEmail } from 'nuxt-backend/email'
+
+/** The component's account instance: no workspace the user alone owns. */
+const account: AuthAccount = { forget: vi.fn(async () => {}), soleOwnerships: vi.fn(async () => []) } as unknown as AuthAccount
 
 const fakeDb = {} as never
 
@@ -128,7 +132,7 @@ describe('Better Auth cross-component integrations', () => {
     const rateLimiter = { limit: vi.fn(async () => ({ ok: true })) }
     const ctx = mutationCtx()
 
-    const options = buildAuthOptions(fakeDb, {}, { ctx, email, rateLimiter, onUserCreated })
+    const options = buildAuthOptions(fakeDb, {}, { account, ctx, email, rateLimiter, onUserCreated })
 
     // Passwordless: there is NO password-reset flow, and no link proves a
     // mailbox: verification and email change go through the code plugin
@@ -156,7 +160,7 @@ describe('Better Auth cross-component integrations', () => {
     const ctx = mutationCtx()
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     try {
-      const options = buildAuthOptions(fakeDb, {}, { ctx, email, onUserCreated })
+      const options = buildAuthOptions(fakeDb, {}, { account, ctx, email, onUserCreated })
       await expect(options.databaseHooks!.user!.create!.after!({ id: 'u1', email: 'a@b.com', name: 'Ada' } as never, {} as never)).resolves.toBeUndefined()
 
       expect(onUserCreated).toHaveBeenCalledWith(ctx, { id: 'u1', email: 'a@b.com', name: 'Ada' })
@@ -174,7 +178,7 @@ describe('Better Auth cross-component integrations', () => {
     const ctx = mutationCtx()
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     try {
-      const options = buildAuthOptions(fakeDb, {}, { ctx, email: email as never })
+      const options = buildAuthOptions(fakeDb, {}, { account, ctx, email: email as never })
       await options.databaseHooks!.user!.create!.after!({ id: 'u1', email: 'a@b.com', name: 'Ada' } as never, {} as never)
       expect(email).toHaveBeenCalledWith(ctx, expect.objectContaining({ to: 'a@b.com' }), { idempotencyKey: 'nuxt-backend:welcome:u1' })
       const logged = warn.mock.calls.flat().map(String).join('\n')
@@ -233,7 +237,7 @@ describe('workspace invitation email', () => {
     try {
       const email = emailSpy()
       const ctx = mutationCtx()
-      const options = buildAuthOptions(fakeDb, {}, { ctx, email })
+      const options = buildAuthOptions(fakeDb, {}, { account, ctx, email })
 
       const sendInvitationEmail = orgPluginOptions(options)?.sendInvitationEmail
       expect(sendInvitationEmail).toBeTypeOf('function')
@@ -260,7 +264,7 @@ describe('workspace invitation email', () => {
     const options = buildAuthOptions(
       fakeDb,
       { authOptions: { baseURL: { allowedHosts: ['app.example.com', '*.vercel.app'], fallback: 'https://app.example.com' } } },
-      { ctx: mutationCtx(), email },
+      { account, ctx: mutationCtx(), email },
     )
 
     await orgPluginOptions(options)!.sendInvitationEmail!(invitationData)
@@ -271,7 +275,7 @@ describe('workspace invitation email', () => {
 
   it('uses an explicit string baseURL when SITE_URL is unset', async () => {
     const email = emailSpy()
-    const options = buildAuthOptions(fakeDb, { authOptions: { baseURL: 'https://app.example.com' } }, { ctx: mutationCtx(), email })
+    const options = buildAuthOptions(fakeDb, { authOptions: { baseURL: 'https://app.example.com' } }, { account, ctx: mutationCtx(), email })
 
     await orgPluginOptions(options)!.sendInvitationEmail!(invitationData)
     const message = (email.mock.calls[0] as unknown[])[1] as { text: string }
@@ -283,7 +287,7 @@ describe('workspace invitation email', () => {
     // not the app: the invitation page is not served there.
     vi.stubEnv('CONVEX_SITE_URL', 'https://happy-otter-123.convex.site')
     const email = emailSpy()
-    const options = buildAuthOptions(fakeDb, {}, { ctx: mutationCtx(), email })
+    const options = buildAuthOptions(fakeDb, {}, { account, ctx: mutationCtx(), email })
 
     await orgPluginOptions(options)!.sendInvitationEmail!(invitationData)
     const message = (email.mock.calls[0] as unknown[])[1] as { text: string }
@@ -294,7 +298,7 @@ describe('workspace invitation email', () => {
   it('links to the invitation page of the generated paths', async () => {
     vi.stubEnv('SITE_URL', 'https://app.example.com')
     const email = emailSpy()
-    const options = buildAuthOptions(fakeDb, { paths: { acceptInvitation: '/join' } }, { ctx: mutationCtx(), email })
+    const options = buildAuthOptions(fakeDb, { paths: { acceptInvitation: '/join' } }, { account, ctx: mutationCtx(), email })
 
     await orgPluginOptions(options)!.sendInvitationEmail!(invitationData)
     const message = (email.mock.calls[0] as unknown[])[1] as { text: string }
@@ -303,7 +307,7 @@ describe('workspace invitation email', () => {
 
   it('sends every issuance, a resend included: no idempotency key, which no second send would ever match', async () => {
     const email = emailSpy()
-    const options = buildAuthOptions(fakeDb, {}, { ctx: mutationCtx(), email })
+    const options = buildAuthOptions(fakeDb, {}, { account, ctx: mutationCtx(), email })
     const send = orgPluginOptions(options)!.sendInvitationEmail!
 
     await send(invitationData)
@@ -314,7 +318,7 @@ describe('workspace invitation email', () => {
 
   it('maps the package\'s own workspace options onto the plugin, and passes nothing else through', async () => {
     const onCreate = vi.fn(async () => {})
-    const options = buildAuthOptions(fakeDb, { workspaces: { invitationExpiresIn: 3600, onCreate, sendInvitationEmail: vi.fn() } as never }, { ctx: mutationCtx(), email: emailSpy() })
+    const options = buildAuthOptions(fakeDb, { workspaces: { invitationExpiresIn: 3600, onCreate, sendInvitationEmail: vi.fn() } as never }, { account, ctx: mutationCtx(), email: emailSpy() })
     const plugin = orgPluginOptions(options) as unknown as { invitationExpiresIn: number, organizationHooks: { afterCreateOrganization: (data: unknown) => Promise<void> } }
     expect(plugin.invitationExpiresIn).toBe(3600)
     expect(Object.keys(plugin).sort()).toEqual(['invitationExpiresIn', 'organizationHooks', 'sendInvitationEmail'])
@@ -351,7 +355,7 @@ describe('workspace invitation email', () => {
     it('delivers through the transport when one is wired', async () => {
       const email = emailSpy()
       const ctx = mutationCtx()
-      const send = otpSender(buildAuthOptions(fakeDb, {}, { ctx, email }))
+      const send = otpSender(buildAuthOptions(fakeDb, {}, { account, ctx, email }))
       const before = Date.now()
       await send({ email: 'a@b.com', otp: '654321', type: 'sign-in' })
       // With the code's own expiry, past which its email is not sent.
@@ -367,7 +371,7 @@ describe('workspace invitation email', () => {
   // behind "we sent a code".
   describe('OTP delivery without EMAIL_API_KEY', () => {
     // What setupAuth builds per request, with the app's email instance.
-    const otpOver = (ctx: unknown) => otpSender(buildAuthOptions(fakeDb, {}, { ctx: ctx as never, email: componentEmail() }))
+    const otpOver = (ctx: unknown) => otpSender(buildAuthOptions(fakeDb, {}, { account, ctx: ctx as never, email: componentEmail() }))
 
     it('throws loudly, naming the missing key', async () => {
       vi.stubEnv('EMAIL_API_KEY', '')
@@ -485,7 +489,7 @@ describe('OTP rate limits', () => {
     // with no code. Every limit lives on the request instead.
     const email = emailSpy()
     const limit = vi.fn(async (_ctx: unknown, _name: string, _options?: { key?: string }) => ({ ok: false }))
-    await otpSender(buildAuthOptions(fakeDb, {}, { ctx: mutationCtx(), email, rateLimiter: { limit } }))(otp)
+    await otpSender(buildAuthOptions(fakeDb, {}, { account, ctx: mutationCtx(), email, rateLimiter: { limit } }))(otp)
 
     expect(limit).not.toHaveBeenCalled()
     expect(email).toHaveBeenCalledOnce()
@@ -704,7 +708,7 @@ describe('email that would not arrive', () => {
   const refused = (reason: string, message: string) => expect.objectContaining({ status: 'SERVICE_UNAVAILABLE', body: { code: 'unavailable', service: 'email', reason, message } })
   const testModeRefusal = refused('test_mode', 'This app is in test mode and only emails test addresses, so this address can\'t receive mail here.')
   const unconfiguredRefusal = refused('unconfigured', 'This app can\'t send email yet.')
-  const runtime = () => ({ ctx: mutationCtx(), email: emailSpy() })
+  const runtime = () => ({ ctx: mutationCtx(), email: emailSpy(), account: { forget: vi.fn(), soleOwnerships: vi.fn(async () => []) } })
   let warn: ReturnType<typeof vi.spyOn>
   beforeEach(() => {
     warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
@@ -804,7 +808,7 @@ describe('account deletion', () => {
     const options = buildAuthOptions(
       fakeDb,
       { authOptions: { user: { deleteUser: { afterDelete } } } },
-      { ctx, email: emailSpy(), onUserDeleted },
+      { account, ctx, email: emailSpy(), onUserDeleted },
     )
 
     const request = new Request('https://app.example.com/api/auth/delete-user')
@@ -821,23 +825,23 @@ describe('account deletion', () => {
     const options = buildAuthOptions(
       fakeDb,
       { authOptions: { user: { deleteUser: { beforeDelete } } } },
-      { ctx: mutationCtx(), email: emailSpy() },
+      { account, ctx: mutationCtx(), email: emailSpy() },
     )
     expect(options.user!.deleteUser).toEqual({ enabled: true, beforeDelete })
     const sendDeleteAccountVerification = vi.fn()
-    const own = buildAuthOptions(fakeDb, { authOptions: { user: { deleteUser: { sendDeleteAccountVerification } } } }, { ctx: mutationCtx(), email: emailSpy() })
+    const own = buildAuthOptions(fakeDb, { authOptions: { user: { deleteUser: { sendDeleteAccountVerification } } } }, { account, ctx: mutationCtx(), email: emailSpy() })
     expect(own.user!.deleteUser!.sendDeleteAccountVerification).toBe(sendDeleteAccountVerification)
   })
 
   it('runs onUserDeleted alone without a transport, and the consumer’s enabled: false still wins', async () => {
     const onUserDeleted = vi.fn(async () => {})
     const ctx = mutationCtx()
-    const options = buildAuthOptions(fakeDb, {}, { ctx, onUserDeleted })
+    const options = buildAuthOptions(fakeDb, {}, { account, ctx, onUserDeleted })
     expect(options.user!.deleteUser!.sendDeleteAccountVerification).toBeUndefined()
     await options.user!.deleteUser!.afterDelete!({ ...user, emailVerified: true, createdAt: new Date(), updatedAt: new Date() })
     expect(onUserDeleted).toHaveBeenCalledWith(ctx, user)
 
-    const disabled = buildAuthOptions(fakeDb, { authOptions: { user: { deleteUser: { enabled: false } } } }, { ctx, onUserDeleted })
+    const disabled = buildAuthOptions(fakeDb, { authOptions: { user: { deleteUser: { enabled: false } } } }, { account, ctx, onUserDeleted })
     expect(disabled.user!.deleteUser!.enabled).toBe(false)
   })
 
@@ -863,7 +867,7 @@ describe('consumer databaseHooks compose with the package hooks', () => {
     const options = buildAuthOptions(
       fakeDb,
       { authOptions: { databaseHooks: { user: { create: { after: consumerAfter } } } } },
-      { ctx: mutationCtx(), email, onUserCreated },
+      { account, ctx: mutationCtx(), email, onUserCreated },
     )
 
     await options.databaseHooks!.user!.create!.after!({ id: 'u1', email: 'a@b.com', name: 'Ada' } as never, null)
@@ -1089,7 +1093,7 @@ describe('code requests the route would refuse', () => {
 
     vi.stubEnv('BACKEND_ENVIRONMENT', 'production')
     vi.stubEnv('EMAIL_FROM', 'Acme <hello@acme.dev>')
-    const withPasswords = buildAuthOptions(fakeDb, { authOptions: { emailAndPassword: { enabled: true } } }, { ctx: mutationCtx(), email: emailSpy(), rateLimiter: { limit } })
+    const withPasswords = buildAuthOptions(fakeDb, { authOptions: { emailAndPassword: { enabled: true } } }, { account, ctx: mutationCtx(), email: emailSpy(), rateLimiter: { limit } })
     await expect((withPasswords.hooks!.before as unknown as OtpGuard)(request)).resolves.toBeUndefined()
     expect(limit.mock.calls.map(call => (call as unknown[])[1])).toEqual(['emailOtpGlobal', 'emailOtp'])
   })

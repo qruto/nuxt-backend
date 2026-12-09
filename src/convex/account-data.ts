@@ -26,7 +26,7 @@ export type ErasureKey = 'account' | 'email' | 'entity'
 
 /** One participant of export and erasure: a store of personal data the package keeps. */
 export interface AccountDataRecord {
-  /** The app capability it belongs to (one of `nuxt-backend status`): the data map lists it while the app uses that capability. */
+  /** The app capability it belongs to (one of those `nuxt-backend doctor` lists): the data map lists it while the app uses that capability. */
   capability: 'auth' | 'data' | 'jobs' | 'billing' | 'email' | 'notifications' | 'ai' | 'protection' | 'monitoring' | 'flags' | 'analytics' | 'hosting'
   /** Where it lives: the backend component's own tables, a component the app mounts, or a provider's records. */
   where: 'component' | 'app' | 'provider'

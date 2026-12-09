@@ -1191,7 +1191,7 @@ async function localFeatureFindings(rootDir: string, { env, wants, deployed, pro
  * deployment's env names when the caller has just listed them — `doctor --fix`
  * after its push; `null` when that listing failed — so they are not listed
  * twice. `posture` is production's posture when the caller reads it too
- * (`status --prod`, for its switches), so it is read once.
+ * (`doctor --prod`, for its switches), so it is read once.
  */
 export async function runDoctorChecks(rootDir: string, { prod, only, deployedNames, posture: given }: { prod: boolean, only?: readonly CapabilityName[], deployedNames?: string[] | null, posture?: Promise<ProductionPosture | null> }): Promise<PreflightFinding[]> {
   // nuxt.config, loaded once for every check that reads it.

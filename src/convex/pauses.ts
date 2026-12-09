@@ -21,14 +21,12 @@ export type PauseCheck = (ctx: ReadCtx, service: PausableService) => Promise<boo
 
 /**
  * The pause check over the `backend` component (`components.backend`, read
- * structurally): whether the kill switch of a service is on. A component
- * built before flags pauses nothing.
+ * structurally): whether the kill switch of a service is on.
  */
 export function pauseCheck(backend: unknown): PauseCheck {
-  const get = (backend as { flags?: { get?: FlagRead } } | undefined)?.flags?.get
+  const component = backend as { flags: { get: FlagRead } }
   return async (ctx, service) => {
-    if (!get) return false
-    const row = await ctx.runQuery(get, { key: PAUSE_FLAGS[service] })
+    const row = await ctx.runQuery(component.flags.get, { key: PAUSE_FLAGS[service] })
     return row?.override.enabled === true
   }
 }

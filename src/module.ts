@@ -170,7 +170,7 @@ export default defineNuxtModule<ModuleOptions>({
   // is no app to set up and nothing to record. Lazy: none of it loads on a
   // normal start.
   ...(runsFromSource ? {} : lifecycleHooks),
-  // The Convex + Better Auth + Polar framework integration. Declared as a
+  // The Convex + Better Auth framework integration. Declared as a
   // module dependency (not `installModule`) so Nuxt dedupes it when the app
   // lists it too, and so its own dependencies (nuxt-security with the
   // Convex-aware CSP) chain through. `defaults` forward the `backend.*`
@@ -181,7 +181,7 @@ export default defineNuxtModule<ModuleOptions>({
   moduleDependencies: (nuxt): ModuleDependencies => {
     const rawOptions = nuxt.options as unknown as Record<string, unknown>
     // Nuxt resolves the dependencies before any module's setup runs: refuse
-    // an option 0.2 removed here, before the login path below is read.
+    // an option the module cannot use here, before the login path below is read.
     assertModuleOptions(rawOptions.backend)
     const backend = (rawOptions.backend ?? {}) as ModuleOptions
     const convex = (rawOptions.convex ?? {}) as Record<string, unknown>

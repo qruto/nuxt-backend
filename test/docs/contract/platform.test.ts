@@ -337,7 +337,6 @@ describe('the docs links the module prints', () => {
   it('finds them', () => {
     expect(links).toEqual(expect.arrayContaining([
       '/docs/reference/configuration/module-options#page-keys',
-      '/docs/reference/configuration/module-options#removed-options',
       '/docs/build/ui/pages#caches',
     ]))
   })

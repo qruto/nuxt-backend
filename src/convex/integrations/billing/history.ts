@@ -47,7 +47,7 @@ function isFreeCycle(order: { totalAmount?: number, billingReason?: string, subs
 /** Orders, invoices, usage and refunds: live provider reads — no local ledger. */
 export function createHistory(
   context: BillingContext,
-  customers: Pick<BillingCustomers, 'keyedCustomer'>,
+  customers: Pick<BillingCustomers, 'hasCustomer'>,
 ) {
   // Adapter mode reads the app's order ledger, and its provider's invoice and refund.
   return context.commerce ? createCommerceHistory(context) : createPolarHistory(context, customers)
@@ -67,7 +67,7 @@ function createPolarHistory(
     requireAdmin,
     recordEvent,
   }: BillingContext,
-  { keyedCustomer }: Pick<BillingCustomers, 'keyedCustomer'>,
+  { hasCustomer }: Pick<BillingCustomers, 'hasCustomer'>,
 ) {
   /**
    * How many credits one ingested event represents, for the history read: the
@@ -91,9 +91,8 @@ function createPolarHistory(
     await throttle(ctx, userId, 'order reads')
     // No provider customer yet = nothing has ever been charged. An empty page
     // is the honest answer; `null` is reserved for "billing isn't configured".
-    // The orders are read by the entity's id, so a customer from before 0.2
-    // is keyed first, and one another entity holds shows nothing.
-    if (!await keyedCustomer(ctx, userId, 'order read')) return { items: [], pagination: { totalCount: 0, maxPage: 0 } }
+    // A mapping the provider does not know, of another organization, shows nothing.
+    if (!await hasCustomer(ctx, userId, 'order read')) return { items: [], pagination: { totalCount: 0, maxPage: 0 } }
     const page = resolvePage(options)
     const result = await ordersList(provider.polar, {
       externalCustomerId: userId,
@@ -114,10 +113,8 @@ function createPolarHistory(
     const { userId } = await requireEntity(ctx, BILLING_ACCESS.records)
     if (!accessToken) return null
     await throttle(ctx, userId, 'invoice reads')
-    // The mapped customer vouches for an order only once it is keyed to this
-    // entity: a mapping left over from the old email lookup can point at a
-    // customer keyed to another entity, whose orders are not this one's.
-    const customer = await keyedCustomer(ctx, userId, 'invoice read')
+    // The mapped customer vouches for an order only while the provider knows it.
+    const customer = await hasCustomer(ctx, userId, 'invoice read')
       ? await provider.getCustomerByUserId(ctx as unknown as ProviderCtx, userId)
       : null
     const notOwner = () => backendError('forbidden', { reason: 'not_owner' }, '[nuxt-backend] getInvoiceUrl: that order is not on this billing account.')
@@ -128,8 +125,10 @@ function createPolarHistory(
     const order = unwrapProvider(found, 'invoice read')
     // Ownership is the authorization: the order id is guessable-ish and the
     // invoice carries a name and address, so it never leaves its own account.
-    // The entity's own: keyed by its id, or on the customer the component maps it to.
-    const own = order.customer?.externalId === userId || (customer != null && order.customerId === customer.id)
+    // The entity's own: keyed by its id, or on the customer the component maps
+    // it to, while no other entity's id keys that customer.
+    const keyedTo = order.customer?.externalId
+    const own = keyedTo === userId || (customer != null && order.customerId === customer.id && !keyedTo)
     if (!own) throw notOwner()
     if (!order.isInvoiceGenerated) {
       // Generation is asynchronous at the provider. Ask for it and report "not
@@ -148,8 +147,7 @@ function createPolarHistory(
     await throttle(ctx, userId, 'usage reads')
     // No provider customer = nothing was ever metered. An empty page is the
     // honest answer; `null` is reserved for "billing isn't configured".
-    // Read by the entity's id, as orders are: a customer from before 0.2 is keyed first.
-    if (!await keyedCustomer(ctx, userId, 'usage read')) return { items: [], pagination: { totalCount: 0, maxPage: 0 } }
+    if (!await hasCustomer(ctx, userId, 'usage read')) return { items: [], pagination: { totalCount: 0, maxPage: 0 } }
     // A friendly meter name resolves to its id; an unconfigured raw id passes
     // straight through, so an app can read a meter it never named.
     const meter = options.meter

@@ -23,7 +23,7 @@ Everything you build on the other tabs runs first on your dev deployment. This t
 | Operations | Runbooks, backups, the webhook delivery log with replay, secret rotation, and the provider settings `doctor --fix` applies | The package, Convex, Polar and Resend | The same tools, on the providers' test modes | [Monitor production](/docs/ship/operate) |
 | Releases | Provenance, an attested tarball and an SBOM for every release, a stability promise, and an upgrade command | GitHub, npm and Sigstore | | [What's new in 0.2](/docs/ship/releases) |
 
-Each part's state is detected, never configured: `npx nuxt-backend status --prod` shows each capability of production with its state ([Capabilities](/docs/start/concepts/capabilities)). The [demo](/docs/start/playground) runs as a sandbox deployment: its [strips page](/playground/strips) reads a flag as an experiment, and a spend limit turns on the `pause_ai` kill switch for the rest of a costly day.
+Each part's state is detected, never configured: `npx nuxt-backend doctor --prod` shows each capability of production with its state ([Capabilities](/docs/start/concepts/capabilities)). The [demo](/docs/start/playground) runs as a sandbox deployment: its [strips page](/playground/strips) reads a flag as an experiment, and a spend limit turns on the `pause_ai` kill switch for the rest of a costly day.
 
 ## How it fits together
 

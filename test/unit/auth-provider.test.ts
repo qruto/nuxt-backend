@@ -38,8 +38,8 @@ describe('configuredAuthOption', () => {
 describe('baseAuthOverrides', () => {
   const betterAuth = { authClient: '/client', loginPath: '/login' }
 
-  it('keeps Better Auth with Polar, and Convex Auth off', () => {
-    expect(baseAuthOverrides('better-auth', { betterAuth, loginPath: '/login' })).toEqual({ betterAuth, convexAuth: false, polar: true })
+  it('keeps Better Auth, with Convex Auth and the base module\'s Polar off', () => {
+    expect(baseAuthOverrides('better-auth', { betterAuth, loginPath: '/login' })).toEqual({ betterAuth, convexAuth: false, polar: false })
   })
 
   it('turns Convex Auth on at the sign-in path, with Better Auth and Polar off', () => {

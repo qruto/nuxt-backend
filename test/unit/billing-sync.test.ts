@@ -1200,13 +1200,9 @@ describe('syncBillingCatalog — yearly prices, retired plans, drift', () => {
     expect(result.log).toContainEqual(expect.objectContaining({ action: 'warn', kind: 'product', key: 'boost', note: expect.stringContaining('rollover is off') }))
   })
 
-  it('refuses a plan still written as 0.1 wrote it, or priced at no interval, before the provider hears of anything', async () => {
-    const legacy = { plans: { pro: { name: 'Pro', interval: 'year', price: 29000 } } } as unknown as BillingCatalog
-    await expect(syncBillingCatalog(legacy, options, fakeClient)).rejects.toThrow('write `prices: { year: 29000 }`')
-    // A yearly plan's credits were a year's grant: the line keeps them one.
-    const credited = { plans: { pro: { name: 'Pro', interval: 'year', price: 29000, credits: { meter: 'credits', units: 6000 } } } } as unknown as BillingCatalog
-    await expect(syncBillingCatalog(credited, options, fakeClient)).rejects.toThrow('`credits: { …, units: { year: 6000 } }`')
+  it('refuses a plan priced at no interval before the provider hears of anything', async () => {
     await expect(syncBillingCatalog({ plans: { pro: { name: 'Pro', prices: {} } } }, options, fakeClient)).rejects.toThrow('plans.pro has no price')
+    await expect(syncBillingCatalog({ plans: { pro: { name: 'Pro' } } } as unknown as BillingCatalog, options, fakeClient)).rejects.toThrow('plans.pro has no price')
     expect(metersList).not.toHaveBeenCalled()
   })
 })

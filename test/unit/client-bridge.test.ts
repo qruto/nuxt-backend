@@ -40,7 +40,7 @@ describe('Convex component client bridge', () => {
   // And the sign-in method resolver, for an app that passes its own
   // lastLoginMethod plugin: a helper, not a second way to build auth.
   it('exports one builder and the error class: setupAuth builds every auth instance', () => {
-    expect(Object.keys(clientBridge).sort()).toEqual(['APIError', 'resolveSignInMethod', 'setupAuth', 'storesLastSignInCookie'])
+    expect(Object.keys(clientBridge).sort()).toEqual(['APIError', 'setupAuth', 'storesLastSignInCookie'])
   })
 
   it('remounts the auth queries through setupAuth', async () => {

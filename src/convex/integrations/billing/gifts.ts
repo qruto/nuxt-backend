@@ -337,6 +337,9 @@ export function createGifts(
     },
   })
 
+  /** The refusal of a gift whose purchase is not paid yet. */
+  const notPaid = () => backendError('not_ready', { reason: 'not_paid' }, '[nuxt-backend] claimGift: this gift is not paid for yet.')
+
   /**
    * Claim one gift addressed to the caller's verified email, into a billing
    * entity they manage (`workspaceId`, else their own): a checkout of the
@@ -367,10 +370,8 @@ export function createGifts(
         throw backendError('forbidden', { reason: 'gift_refunded' }, '[nuxt-backend] claimGift: this gift was refunded, so it can\'t be received.')
       }
       if (gift.status === 'claimed') return { url: null }
-      // A gift paid before 0.2 has no discount: it gets one on its claim (below). A plan pass never has one.
-      if (gift.status !== 'paid' || !(gift.plan || gift.discountId || gift.billingCustomerId || commerceGifts)) {
-        throw backendError('not_ready', { reason: 'not_paid' }, '[nuxt-backend] claimGift: this gift is not paid for yet.')
-      }
+      // A pack's gift is paid with its claim discount stored; a plan pass and a gift on the neutral adapters need none.
+      if (gift.status !== 'paid' || !(gift.plan || gift.discountId || commerceGifts)) throw notPaid()
       // Dated for later: not the recipient's before its notice goes out.
       if (!delivered(gift)) {
         throw backendError('not_ready', { reason: 'not_delivered' }, '[nuxt-backend] claimGift: this gift arrives on a later date.')
@@ -385,7 +386,10 @@ export function createGifts(
         return { url: null }
       }
       if (commerceGifts) return await commerceGifts.claim(ctx, gift, recipient, entityId)
-      return await claimPack(ctx, gift, recipient, entityId, successUrl)
+      // A pack's gift without its claim discount was refused as not paid above.
+      const { discountId } = gift
+      if (!discountId) throw notPaid()
+      return await claimPack(ctx, { ...gift, discountId }, recipient, entityId, successUrl)
     },
   })
 
@@ -396,17 +400,15 @@ export function createGifts(
    * checkout to finish. No checkout opens while the purchaser's cancellation
    * holds the gift.
    */
-  const claimPack = async (ctx: RunWriteCtx, gift: GiftRecord, recipient: { userId: string, email: string }, entityId: string, successUrl: string | undefined): Promise<{ url: string | null }> => {
-    const customerId = await ensureCustomer(ctx, { userId: entityId, email: recipient.email }, await profileOf(ctx, entityId), 'gift claim')
-    const discountId = gift.discountId ?? await legacyDiscount(ctx, gift, customerId, recipient.userId, entityId)
-    if (!discountId) return { url: null }
+  const claimPack = async (ctx: RunWriteCtx, gift: GiftRecord & { discountId: string }, recipient: { userId: string, email: string }, entityId: string, successUrl: string | undefined): Promise<{ url: string | null }> => {
+    await ensureCustomer(ctx, { userId: entityId, email: recipient.email }, await profileOf(ctx, entityId), 'gift claim')
     if (!await ctx.runMutation(gifts.startClaim, { giftId: gift.id, userId: recipient.userId, entityId })) {
       throw backendError('forbidden', { reason: 'gift_refunded' }, '[nuxt-backend] claimGift: this gift is being cancelled by its sender, so it can\'t be received.')
     }
     const checkout = unwrapProvider(await checkoutsCreate(provider.polar, {
       products: gift.productIds,
       externalCustomerId: entityId,
-      discountId,
+      discountId: gift.discountId,
       allowDiscountCodes: false,
       metadata: { giftId: gift.id, phase: 'claim' },
       // The claim grants the recipient's own credits: a hosted claim comes
@@ -491,22 +493,6 @@ export function createGifts(
     const stored = (await ctx.runQuery(gifts.get, { giftId: gift.id }))?.discountId
     if (stored !== minted) await voidDiscount(minted, 'gift discount')
     return stored
-  }
-
-  /**
-   * The claim discount of a gift paid before 0.2, which billed the pack to a
-   * customer keyed by the recipient's email. When the recipient's entity
-   * adopted that very customer, the credits are already theirs: the gift is
-   * received, and there is nothing to check out (`undefined`). Otherwise the
-   * credits sit on a customer no entity bills through, so the gift gets its
-   * discount now, as a gift paid today does.
-   */
-  const legacyDiscount = async (ctx: RunWriteCtx, gift: GiftRecord, customerId: string, userId: string, entityId: string): Promise<string | undefined> => {
-    if (customerId === gift.billingCustomerId) {
-      await ctx.runMutation(gifts.markClaimed, { giftId: gift.id, userId, entityId })
-      return undefined
-    }
-    return await storeDiscount(ctx, gift)
   }
 
   /**

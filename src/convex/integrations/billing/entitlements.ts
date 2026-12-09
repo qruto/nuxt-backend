@@ -2,8 +2,7 @@ import { benefitsGet } from '@polar-sh/sdk/funcs/benefitsGet.js'
 import { customersGetStateExternal } from '@polar-sh/sdk/funcs/customersGetStateExternal.js'
 import { createCommerceEntitlements } from './commerce-entitlements.js'
 import { type BillingContext, isProviderNotFound } from './context.js'
-import type { BillingCustomers } from './customers.js'
-import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
+import type { RunWriteCtx } from './types/base.js'
 import type { BenefitKind, EntitlementBenefit } from './types/records.js'
 import type { Billing } from './types/surface.js'
 
@@ -64,30 +63,21 @@ function grantDetails(grant: StateGrant): Pick<EntitlementBenefit, 'licenseKey' 
 }
 
 /** The entitlement cache: read live from the provider, written to the component, forgotten on erasure. */
-export function createEntitlements(
-  context: BillingContext,
-  { keyedCustomer }: Pick<BillingCustomers, 'keyedCustomer'>,
-) {
+export function createEntitlements(context: BillingContext) {
   // Adapter mode keeps no provider customer state: the app's records are the state.
   if (context.commerce) return createCommerceEntitlements(context)
   const { provider, cache, unwrapProvider } = context
   /**
    * An entity's customer state, by the entity's id, the customer's external
    * id. An entity that never paid has no customer, and the provider says so.
-   * One the component maps to a customer from before 0.2, with no external
-   * id yet, gets its id on this first read; one mapped onto another
-   * entity's customer reads as having none.
    */
-  const readState = async (ctx: RunQueryCtx, userId: string) => {
+  const readState = async (userId: string) => {
     const read = await customersGetStateExternal(provider.polar, { externalId: userId })
-    if (read.ok || !isProviderNotFound(read.error)) return read
-    if (!await keyedCustomer(ctx, userId, 'entitlement sync')) return null
-    const keyed = await customersGetStateExternal(provider.polar, { externalId: userId })
-    return keyed.ok || !isProviderNotFound(keyed.error) ? keyed : null
+    return read.ok || !isProviderNotFound(read.error) ? read : null
   }
 
   const getCustomerState: Billing['getCustomerState'] = async (ctx, { userId }) => {
-    const read = await readState(ctx, userId)
+    const read = await readState(userId)
     if (!read) {
       return { customerId: null, activeProductIds: [], benefits: [], meters: [] }
     }

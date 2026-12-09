@@ -1,8 +1,7 @@
 import { createHash, createHmac } from 'node:crypto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { lastLoginMethod } from 'better-auth/plugins'
-import { resolveSignInMethod as publicResolver } from 'nuxt-backend/auth'
-import { defaultLastLoginMethod, resolveSignInMethod } from '../../src/convex/client/plugins'
+import { defaultLastLoginMethod } from '../../src/convex/client/plugins'
 import { STORAGE_COOKIE } from '../../src/convex/consent-rules'
 import { LAST_SIGN_IN_COOKIE } from '#hub/constants'
 import { DEFAULT_LIMITS } from 'nuxt-backend/rate-limit'
@@ -88,12 +87,6 @@ describe('the last sign-in method', () => {
     expect(plugin.options).toMatchObject({ storeInDatabase: true, cookieName: LAST_SIGN_IN_COOKIE })
     expect(plugin.options).not.toHaveProperty('customResolveMethod')
   })
-
-  it('keeps the deprecated resolver working: a code sign-in, and nothing else', () => {
-    expect(resolveSignInMethod({ path: '/sign-in/email-otp' })).toBe('email-otp')
-    expect(resolveSignInMethod({ path: '/passkey/verify-authentication' })).toBeNull()
-    expect(publicResolver).toBe(resolveSignInMethod)
-  })
 })
 
 describe('an app\'s own lastLoginMethod', () => {
@@ -103,12 +96,6 @@ describe('an app\'s own lastLoginMethod', () => {
     const flow = await authFlow({ build: { authOptions: { plugins: [lastLoginMethod({ storeInDatabase: true, beforeStoreCookie: () => false })] } } })
     const { response, userId } = await flow.signInWithCode(ADA)
     expect(setCookie(response, LAST_SIGN_IN_COOKIE)).toBeUndefined()
-    expect(flow.db.user!.find(row => row.id === userId)).toMatchObject({ lastLoginMethod: 'email-otp' })
-  })
-
-  it('still records a code sign-in with the deprecated resolver passed', async () => {
-    const flow = await authFlow({ build: { authOptions: { plugins: [lastLoginMethod({ storeInDatabase: true, customResolveMethod: publicResolver, beforeStoreCookie: () => false })] } } })
-    const { userId } = await flow.signInWithCode(ADA)
     expect(flow.db.user!.find(row => row.id === userId)).toMatchObject({ lastLoginMethod: 'email-otp' })
   })
 })

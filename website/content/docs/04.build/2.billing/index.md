@@ -87,7 +87,7 @@ Polar is the source of truth, and the entitlement cache follows it through signe
 
 ## From your machine to production
 
-- **Develop on Polar's sandbox.** Create a sandbox organization and token, put the token in `.env.local`, and run `npx nuxt-backend billing sync`. You get the same catalog, Polar's real checkout and the test card `4242 4242 4242 4242`, and `nuxt-backend status` shows the billing capability as `test`. [Develop with real sandboxes](/docs/develop/sandboxes#billing-on-polars-sandbox) walks through it, webhooks to a local deployment included.
+- **Develop on Polar's sandbox.** Create a sandbox organization and token, put the token in `.env.local`, and run `npx nuxt-backend billing sync`. You get the same catalog, Polar's real checkout and the test card `4242 4242 4242 4242`, and `nuxt-backend doctor` shows the billing capability as `test`. [Develop with real sandboxes](/docs/develop/sandboxes#billing-on-polars-sandbox) walks through it, webhooks to a local deployment included.
 - **Preview and staging bill in the sandbox too.** Every `BACKEND_ENVIRONMENT` but `production` uses Polar's sandbox, so a preview or a public demo never charges a card ([Environments and deployments](/docs/start/concepts/environments#sandbox-and-production-providers)).
 - **Then production.** Sync with `--env production`, set the `BILLING_*` variables on the production deployment, and run `npx nuxt-backend doctor --prod`. Doctor checks the token, the webhook endpoint and its secret, and the provider settings a catalog relies on, such as trial-abuse prevention. `doctor --fix` applies those settings for you ([Apply the provider settings](/docs/services#recommended-settings)). See [Go live](/docs/build/billing/setup#go-live).
 

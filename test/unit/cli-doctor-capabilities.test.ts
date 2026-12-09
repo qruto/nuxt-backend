@@ -5,7 +5,7 @@ import { runCommand } from 'citty'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderGenerated } from '../../src/cli/billing/generated'
 import { main } from '../../src/cli/main'
-import { formatStatus, terminalShowsColor, type StatusReport } from '../../src/cli/status'
+import { collectStatus, formatCapabilities, terminalShowsColor, type StatusReport } from '../../src/cli/status'
 import { REQUIRED_FUNCTION_EXPORTS } from '../../src/contract'
 import { runConvex } from '#hub/convex-cli'
 import { CAPABILITY_NAMES } from '../../src/capabilities'
@@ -13,9 +13,9 @@ import { scaffoldBackendFiles } from '../../src/scaffold'
 import { BACKEND_FILE_TEMPLATES } from '../../src/templates'
 import { contentFile, read } from '../docs/helpers'
 
-// `nuxt-backend status`: doctor's checks, run once, read per capability. The
-// deployment's env names are listed once and handed to doctor, so status
-// probes nothing doctor does not. The app here is set up the way the CLI
+// The capabilities `nuxt-backend doctor` opens with: its checks, run once,
+// read per capability. The deployment's env names are listed once and handed
+// to the checks, so the states probe nothing the findings do not. The app here is set up the way the CLI
 // page's example shows: a cloud dev deployment with auth and email keys,
 // test mode on, and no billing token. The two mode switches are the only
 // values it reads, and only where the deployment sets them.
@@ -66,26 +66,31 @@ afterEach(() => {
   process.exitCode = undefined
 })
 
-/** What `status` prints, line by line. */
-async function status(args: string[] = []): Promise<string[]> {
-  await runCommand(main, { rawArgs: ['status', ...args, '--cwd', rootDir] })
+/** What `doctor` prints, line by line. */
+async function doctor(args: string[] = []): Promise<string[]> {
+  await runCommand(main, { rawArgs: ['doctor', ...args, '--cwd', rootDir] })
   return vi.mocked(console.log).mock.calls.map(call => call.join(' ')).join('\n').split('\n')
 }
 
-async function statusJson(args: string[] = []): Promise<StatusReport> {
-  return JSON.parse((await status(['--json', ...args])).join('\n')) as StatusReport
+/** Each capability's state, as `doctor` reads it and the developer MCP's `status` tool answers it. */
+async function capabilities(args: string[] = []): Promise<StatusReport> {
+  return await collectStatus(rootDir, { prod: args.includes('--prod') })
 }
 
-describe('nuxt-backend status', () => {
-  it('prints what the CLI page shows, line for line', async () => {
+describe('the capabilities nuxt-backend doctor opens with', () => {
+  it('opens with what the CLI page shows, line for line', async () => {
     const page = read(contentFile('/docs/reference/cli'))
-    const section = page.slice(page.indexOf('## `status`'))
-    const example = section.slice(section.indexOf('```text\n') + '```text\n'.length, section.indexOf('\n```', section.indexOf('```text')))
-    expect(await status()).toEqual(example.split('\n'))
+    const section = page.slice(page.indexOf('### Capabilities'))
+    const example = section.slice(section.indexOf('```text\n') + '```text\n'.length, section.indexOf('\n```', section.indexOf('```text'))).split('\n')
+    const printed = await doctor()
+    expect(printed.slice(0, example.length)).toEqual(example)
+    // Then the findings, from the same run.
+    expect(printed[example.length]).toBe('')
+    expect(printed.slice(example.length + 1).every(line => /^[✓⚠✗] |^ {4}↳ |^$|^\d+ (?:check|finding)/.test(line))).toBe(true)
   })
 
   it('reads the deployment\'s env names once, and reuses doctor\'s checks for the rest', async () => {
-    await status()
+    await doctor()
     const calls = vi.mocked(runConvex).mock.calls.map(([, args]) => args.slice(0, 2).join(' '))
     expect(calls.filter(call => call === 'env list')).toHaveLength(1)
     expect(calls).toContain('function-spec')
@@ -93,8 +98,8 @@ describe('nuxt-backend status', () => {
     expect(calls.filter(call => call === 'env get')).toHaveLength(1)
   })
 
-  it('prints one JSON document: every capability, its state, providers, unset env and top finding', async () => {
-    const report = await statusJson()
+  it('reads every capability: its state, providers, unset env and top finding', async () => {
+    const report = await capabilities()
     expect(Object.keys(report)).toEqual(['deployment', 'status', 'capabilities', 'summary'])
     expect(report.deployment).toEqual({ kind: 'cloud-dev', id: 'dev:happy-otter-123' })
     expect(report.capabilities.map(capability => capability.name)).toEqual(CAPABILITY_NAMES)
@@ -125,14 +130,15 @@ describe('nuxt-backend status', () => {
     expect(billing.missingEnv).toEqual(['BILLING_ACCESS_TOKEN', 'BILLING_WEBHOOK_SECRET'])
     expect(billing.top).toMatchObject({ id: 'billing-access', status: 'warn', docsUrl: 'https://nuxt-backend.dev/d/billing-access' })
     expect(report.summary).toBe('1 live · 7 test · 4 missing')
-    expect(process.exitCode).toBeUndefined()
   })
 
   it('fails when a capability fails: a route the deployment does not mount', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string | URL) => new Response('', { status: String(url).endsWith('/email/events') ? 404 : 401 })))
-    const report = await statusJson()
+    const report = await capabilities()
     expect(report.capabilities.find(capability => capability.name === 'email')).toMatchObject({ state: 'failing', reason: 'Email webhook route failed', top: { id: 'email-webhook-route', status: 'fail' } })
     expect(report.status).toBe('failing')
+    vi.mocked(console.log).mockClear()
+    expect(await doctor()).toContain('✗ email         failing    Resend: Email webhook route failed')
     expect(process.exitCode).toBe(1)
   })
 
@@ -149,7 +155,7 @@ describe('nuxt-backend status', () => {
         meters: { credits: { meterId: 'm_credits' } },
       },
     }))
-    const report = await statusJson(['--prod'])
+    const report = await capabilities(['--prod'])
     const envCalls = vi.mocked(runConvex).mock.calls.map(([, args]) => args).filter(args => args[0] === 'env')
     expect(envCalls.every(args => args.includes('--prod'))).toBe(true)
     // The environment and the site's origin, each once, and nothing else: a key's value is never asked for.
@@ -170,7 +176,7 @@ describe('nuxt-backend status', () => {
     // Linked to Vercel, where BotID signs the proofs.
     mkdirSync(join(rootDir, '.vercel'))
     writeFileSync(join(rootDir, '.vercel/project.json'), '{}')
-    const report = await statusJson(['--prod'])
+    const report = await capabilities(['--prod'])
     expect(report.capabilities.find(capability => capability.name === 'protection')).toMatchObject({
       state: 'live',
       missingEnv: [],
@@ -179,7 +185,7 @@ describe('nuxt-backend status', () => {
     // Unlinked, proofs alone are no protection doctor can vouch for: nothing signs them off Vercel.
     rmSync(join(rootDir, '.vercel'), { recursive: true })
     vi.mocked(console.log).mockClear()
-    expect((await statusJson(['--prod'])).capabilities.find(capability => capability.name === 'protection')).toMatchObject({ top: { id: 'bot-protection', status: 'warn' } })
+    expect((await capabilities(['--prod'])).capabilities.find(capability => capability.name === 'protection')).toMatchObject({ top: { id: 'bot-protection', status: 'warn' } })
     // The secret's value is never read off the deployment.
     const gets = vi.mocked(runConvex).mock.calls.map(([, args]) => args).filter(args => args[0] === 'env' && args[1] === 'get')
     expect(gets.map(args => args.at(-1))).not.toContain('PROTECTION_PROOF_SECRET')
@@ -189,12 +195,12 @@ describe('nuxt-backend status', () => {
     deployed.names = PRODUCTION
     deployed.values = { BACKEND_ENVIRONMENT: 'sandbox', SITE_URL: 'https://app.example.com' }
     // The scaffold caps the day's AI spend, so AI on a sandbox runs, in its test mode too.
-    const states = async () => Object.fromEntries((await statusJson(['--prod'])).capabilities.map(capability => [capability.name, capability.state]))
+    const states = async () => Object.fromEntries((await capabilities(['--prod'])).capabilities.map(capability => [capability.name, capability.state]))
     expect(await states()).toMatchObject({ auth: 'test', email: 'test', billing: 'test', ai: 'test' })
     // Without spendLimit, AI on a sandbox is failing: it refuses every call.
     writeFileSync(join(rootDir, 'backend/ai.ts'), BACKEND_FILE_TEMPLATES['ai.ts']!.replace(', spendLimit: { usdPerDay: 10 }', ''))
     vi.mocked(console.log).mockClear()
-    const report = await statusJson(['--prod'])
+    const report = await capabilities(['--prod'])
     expect(report.capabilities.find(capability => capability.name === 'ai')).toMatchObject({ state: 'failing', top: { id: 'ai-spend-limit', status: 'fail' } })
   })
 
@@ -202,7 +208,7 @@ describe('nuxt-backend status', () => {
     deployed.unreadable = true
     // What the dev env holds is not production's.
     writeFileSync(join(rootDir, '.env.local'), `CONVEX_DEPLOYMENT=dev:happy-otter-123\nAUTH_SECRET=${'x'.repeat(40)}\nSITE_URL=https://app.example.com\nEMAIL_API_KEY=re_dev\nBACKEND_ENVIRONMENT=production\nBILLING_ACCESS_TOKEN=dev\n`)
-    const report = await statusJson(['--prod'])
+    const report = await capabilities(['--prod'])
     const capability = (name: string) => report.capabilities.find(each => each.name === name)!
     for (const name of ['auth', 'ai']) {
       expect(capability(name), name).toMatchObject({ state: 'missing', reason: expect.stringContaining('production\'s env names could not be read') })
@@ -212,17 +218,25 @@ describe('nuxt-backend status', () => {
     expect(report.status).not.toBe('ok')
   })
 
+  it('keeps the deprecated `status` printing the same states, as one JSON document with --json', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    await runCommand(main, { rawArgs: ['status', '--json', '--cwd', rootDir] })
+    const printed = JSON.parse(vi.mocked(console.log).mock.calls.flat().join('\n')) as StatusReport
+    expect(printed).toEqual(await capabilities())
+    expect(error.mock.calls.flat().join('\n')).toContain('`status` is deprecated')
+  })
+
   it('refuses --prod with a deploy key for another deployment', async () => {
     vi.stubEnv('CONVEX_DEPLOY_KEY', 'dev:happy-otter-123|secret')
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
-    await status(['--prod'])
+    await doctor(['--prod'])
     expect(process.exitCode).toBe(1)
     expect(vi.mocked(runConvex)).not.toHaveBeenCalled()
     expect(error.mock.calls.flat().join('\n')).toContain('dev deployment key')
   })
 })
 
-describe('the status console', () => {
+describe('the capability lines', () => {
   const report: StatusReport = {
     deployment: { kind: 'local', id: 'local:local-acme-app' },
     status: 'ok',
@@ -231,17 +245,13 @@ describe('the status console', () => {
   }
 
   it('lights each state in its signal on a terminal that shows colour, and plain text elsewhere', () => {
-    expect(formatStatus(report)[2]).toBe('◐ data          test       Convex: runs on a local deployment')
-    expect(formatStatus(report, { color: true })[2]).toBe('\u001B[33m◐\u001B[39m data          test       Convex: runs on a local deployment')
-    expect(formatStatus(report).at(-1)).toBe('1 test')
+    expect(formatCapabilities(report)[0]).toBe('nuxt-backend doctor · local:local-acme-app (local deployment)')
+    expect(formatCapabilities(report)[2]).toBe('◐ data          test       Convex: runs on a local deployment')
+    expect(formatCapabilities(report, { color: true })[2]).toBe('\u001B[33m◐\u001B[39m data          test       Convex: runs on a local deployment')
+    expect(formatCapabilities(report).at(-1)).toBe('1 test')
     // Colour only where the terminal says it shows it: never into a pipe.
     expect(terminalShowsColor({ isTTY: true, hasColors: () => true })).toBe(true)
     expect(terminalShowsColor({ isTTY: true, hasColors: () => false })).toBe(false)
     expect(terminalShowsColor({})).toBe(false)
-  })
-
-  it('names production in the doctor run it points to', () => {
-    const failing: StatusReport = { ...report, capabilities: [{ ...report.capabilities[0]!, state: 'failing', top: { id: 'function-contract', status: 'fail', title: 'Function contract', message: 'Deployed functions missing.', fixHint: '', docsUrl: '' } }] }
-    expect(formatStatus(failing, { prod: true }).at(-1)).toBe('1 test — fixes: npx nuxt-backend doctor --only data --prod')
   })
 })

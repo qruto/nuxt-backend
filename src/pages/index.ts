@@ -45,8 +45,8 @@ export function isPageOff(pages: ModulePagesOptions | undefined, key: BackendPag
 /**
  * What is wrong with a `pages` option, one sentence per problem; none when
  * every value is a path or `false`. Every page mounts unless its key is
- * `false`; `true` (0.1's way to mount one at its default) and the whole
- * option set to `false` are refused.
+ * `false`; any other value, `true` included, and the whole option set to
+ * `false` are refused.
  *
  * @internal
  */

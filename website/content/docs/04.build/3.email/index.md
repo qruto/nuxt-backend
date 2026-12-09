@@ -70,7 +70,7 @@ The package's own emails go out through your `setupEmail` instance: `setupAuth` 
 | Broadcasts from announcements | Refused | Refused | Sent |
 | Checks | `npx nuxt-backend doctor`, and the DevTools **Email** tab | `doctor` against that deployment | `npx nuxt-backend doctor --prod`: the sender's domain, bounce and complaint rates, the quota |
 
-`npx nuxt-backend status` shows the `email` capability as `missing` without a key, `test` in test mode and `live` on production. [Get email into inboxes](/docs/build/email/delivery/deliverability) walks through going live.
+`npx nuxt-backend doctor` shows the `email` capability as `missing` without a key, `test` in test mode and `live` on production. [Get email into inboxes](/docs/build/email/delivery/deliverability) walks through going live.
 
 ## What you get
 

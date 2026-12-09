@@ -79,7 +79,7 @@ export function createQuotas(
 
   /** What the entity's quotas hold in the modules that count them (storage's files and bytes), by quota key. */
   const externalOf = async (ctx: RunQueryCtx, entityId: string): Promise<Record<string, number>> =>
-    components.backend.storage ? await ctx.runQuery(components.backend.storage.quotaUsage, { holder: entityId }) : {}
+    await ctx.runQuery(components.backend.storage.quotaUsage, { holder: entityId })
 
   /** The claims the app counted itself, in the sharded counter. */
   const claimedOf = async (ctx: RunQueryCtx, entityId: string, quota: string): Promise<number> =>

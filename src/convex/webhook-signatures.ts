@@ -22,17 +22,6 @@ export interface WebhookSignatureHeaders {
   'webhook-signature': string
 }
 
-/** What a delivery is verified with beside its secrets. */
-export interface WebhookVerifyOptions {
-  /**
-   * Also accept the key reading Polar signed with before it moved to
-   * Standard Webhooks (secrets created before 2026-09-08): the HMAC keyed
-   * with the UTF-8 bytes of the whole secret, where the spec base64-decodes
-   * it after its `whsec_` prefix. The billing route's alone.
-   */
-  legacyKey?: boolean
-}
-
 type HeaderSource = Headers | Readonly<Record<string, string>>
 
 function headerOf(headers: HeaderSource, name: string): string | undefined {
@@ -83,7 +72,7 @@ const SECRET_PREFIX = 'whsec_'
  */
 const MIN_KEY_BYTES = 16
 
-/** A secret without its `whsec_` prefix: the key material either reading starts from. */
+/** A secret without its `whsec_` prefix: the key material the spec reads. */
 function materialOf(secret: string): string {
   return secret.startsWith(SECRET_PREFIX) ? secret.slice(SECRET_PREFIX.length) : secret
 }
@@ -96,27 +85,20 @@ function decodedLength(encoded: string): number {
 }
 
 /**
- * The verifiers a secret yields: the spec's reading (the `whsec_` prefix
- * dropped and the rest base64-decoded), and, with `legacyKey`, Polar's
- * earlier one (the whole secret's UTF-8 bytes). A reading with fewer than
- * {@link MIN_KEY_BYTES} bytes of key material yields no verifier, and a
- * secret no reading can use yields none, and so only fails to verify.
+ * The verifier a secret yields under the spec's reading (the `whsec_`
+ * prefix dropped and the rest base64-decoded). A secret with fewer than
+ * {@link MIN_KEY_BYTES} bytes of key material, or one that is not base64
+ * after its prefix, yields none, and so only fails to verify.
  */
-function verifiersOf(secret: string, legacyKey: boolean): Webhook[] {
-  const verifiers: Webhook[] = []
-  const material = materialOf(secret)
-  if (decodedLength(material) >= MIN_KEY_BYTES) {
-    try {
-      verifiers.push(new Webhook(secret))
-    }
-    catch {
-      // Not base64 after its prefix: the spec's reading has no key.
-    }
+function verifierOf(secret: string): Webhook | null {
+  if (decodedLength(materialOf(secret)) < MIN_KEY_BYTES) return null
+  try {
+    return new Webhook(secret)
   }
-  if (legacyKey && new TextEncoder().encode(material).length >= MIN_KEY_BYTES) {
-    verifiers.push(new Webhook(new TextEncoder().encode(secret), { format: 'raw' }))
+  catch {
+    // Not base64 after its prefix: the spec's reading has no key.
+    return null
   }
-  return verifiers
 }
 
 /** A delivery timestamp as the spec writes it: Unix seconds, digits only. */
@@ -151,10 +133,12 @@ export function timestampFresh(timestamp: string, now = Date.now()): boolean {
  *
  * @internal
  */
-export function verifyWebhookSignature(secrets: readonly string[], body: string, headers: HeaderSource, { legacyKey = false }: WebhookVerifyOptions = {}): boolean {
+export function verifyWebhookSignature(secrets: readonly string[], body: string, headers: HeaderSource): boolean {
   const signed = signatureHeaders(headers)
   if (!signed || !timestampFresh(signed['webhook-timestamp'])) return false
-  return secrets.some(secret => verifiersOf(secret, legacyKey).some((verifier) => {
+  return secrets.some((secret) => {
+    const verifier = verifierOf(secret)
+    if (!verifier) return false
     try {
       verifier.verify(body, { ...signed }, { jsonParse: false })
       return true
@@ -163,5 +147,5 @@ export function verifyWebhookSignature(secrets: readonly string[], body: string,
       // Not this key: the next one may be the other half of a rotation.
       return false
     }
-  }))
+  })
 }

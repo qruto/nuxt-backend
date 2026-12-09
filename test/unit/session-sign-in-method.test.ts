@@ -46,7 +46,7 @@ describe('a session\'s sign-in method', () => {
 })
 
 describe('ctx.user.signInMethod', () => {
-  const authorization = createAuthorization({ backend: { adapter: { findOne: {}, updateOne: {} } } })
+  const authorization = createAuthorization({ backend: { adapter: { findOne: {}, updateOne: {} }, audit: { record: {} } } })
   const ctxWith = (claims: Record<string, unknown>) => ({ auth: { getUserIdentity: async () => ({ subject: 'u1', ...claims }) }, runQuery: vi.fn() }) as never
 
   it('reads the session\'s method from its token', async () => {

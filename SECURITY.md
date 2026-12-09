@@ -804,8 +804,8 @@ what was decided:
   closed and never throws: no secret, a missing header, a header family mixed from `webhook-*` and
   `svix-*`, a stale or future timestamp, or a signature no accepted secret matches is a refusal.
   Each secret of the rotation list is tried under the spec's key reading (the base64 after
-  `whsec_`), and, for the billing route alone, under the provider's earlier reading (the whole
-  secret's UTF-8 bytes) for secrets created before 2026-09-08. The billing route no longer hands
+  `whsec_`) alone: the provider's earlier reading (the whole secret's UTF-8 bytes, Polar's for
+  secrets created before 2026-09-08) was dropped in 0.7, so such a secret is rotated. The billing route no longer hands
   the body to the provider component's own route: after the check, the provider SDK parses the
   verified body (a type it does not know is logged as unknown, never handled) and the package
   writes the provider component's subscriptions and products itself. `svix` left the
@@ -1090,12 +1090,12 @@ what was decided:
   customers, so the package records one trial per owner user id itself.
 - **DevTools** (2026-09-17). The Backend tab and its RPC run only under `nuxt dev`, on Vite's
   middleware — reachable exactly as far as Nuxt DevTools itself. **Accepted.**
-- **App layers** (`nuxt-backend status`, the DevTools Overview's layer console, `capabilityHealth`;
+- **App layers** (`nuxt-backend doctor`'s capability lines, the DevTools Overview's layer console, `capabilityHealth`;
   2026-10-19). Detection reads one value only, to tell a provider's mode apart
   (`BACKEND_ENVIRONMENT`), and reports states, env names and finding messages,
   never a value: the DevTools RPC carries the console with the same guarantee as the rest of the
   panel, pinned by the sentinel test in `test/unit/devtools-info.test.ts`. The panel reads no value
-  off the deployment. `status` lists the deployment's env names once, runs `doctor`'s checks, and
+  off the deployment. `doctor` lists the deployment's env names once, runs its checks, and
   reads the two switches with `convex env get` where the deployment sets them: `deploymentSwitch`
   takes no other name, keeps only the values the backend tells apart and never prints one. A
   switch it cannot read counts as its safe mode, so no layer reads live from a name alone.
@@ -1103,8 +1103,8 @@ what was decided:
   preview deploy key as `doctor --prod` does. `capabilityHealth`'s coarse form, the one a public
   health endpoint may serve, holds the summary and each layer's state and no env name or
   finding; the detail form is for admins only. **Accepted.** Pinned by `test/unit/capabilities.test.ts`
-  and `test/unit/cli-status.test.ts`.
-- **Production posture and live probes** (`doctor --prod`, `status --prod`; 2026-10-19). Beside
+  and `test/unit/cli-doctor-capabilities.test.ts`.
+- **Production posture and live probes** (`doctor --prod`; 2026-10-19). Beside
   the two switches, the CLI reads one more value off production, `SITE_URL`, and keeps only its
   origin (`deploymentSiteOrigin`): the app's public origin, which every emailed link names. A name
   production does not set is never read. The email facts come from `posture:email`, an internal

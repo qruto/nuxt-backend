@@ -492,7 +492,7 @@ const ROUTE_CHECKS: Readonly<Record<string, {
  * confirmation link of an earlier release, or no instance to schedule with.
  */
 async function deferAccountDeletion<DM extends GenericDataModel>(runtime: AuthRuntime<DM> | undefined, request: AuthHookCtx): Promise<{ success: true, scheduled: true, requestedAt: number, deletesAt: number } | null> {
-  if (request.path !== '/delete-user' || !runtime?.account?.scheduleDeletion) return null
+  if (request.path !== '/delete-user' || !runtime?.account.scheduleDeletion) return null
   const { confirmation } = bodyOf(request)
   if (typeof confirmation !== 'string' || confirmation === '') return null
   const ctx = asMutationCtx(runtime.ctx)
@@ -505,11 +505,9 @@ async function deferAccountDeletion<DM extends GenericDataModel>(runtime: AuthRu
 /**
  * Refuse deleting an account that is the only owner of a workspace others
  * belong to (`forbidden`, reason `sole_owner`): ownership moves first, or
- * the others leave. Nothing to check without the account instance (a
- * component built before export and erasure).
+ * the others leave.
  */
 async function assertNotSoleOwner<DM extends GenericDataModel>({ runtime, ctx }: Pick<Guarded<DM>, 'runtime' | 'ctx'>, userId: string): Promise<void> {
-  if (!runtime.account) return
   if ((await runtime.account.soleOwnerships(ctx as never, userId)).length > 0) throw authRefusal('forbidden', { reason: 'sole_owner' })
 }
 

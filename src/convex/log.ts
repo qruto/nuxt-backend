@@ -91,7 +91,6 @@ export const LOG_CODES = {
   'billing.resync_failed': 'billing resync gave up on one billing entity after its tries (the provider\'s rate limit, or another refusal): its entitlements were not read again. The line names its id.',
   'billing.resync_done': 'A billing resync finished: how many billing entities were read again, left to an erasure, and given up on, with the ids given up on.',
   'billing.customer_mapping_stale': 'A billing entity is mapped onto a customer the billing provider does not know: BILLING_ACCESS_TOKEN names another organization than the one the mapping was made in. Its billing calls are refused (`unavailable`, reason `customer_unknown`) until the deployment\'s billing data is reset.',
-  'billing.customer_mapping_shared': 'A billing entity is mapped onto a customer keyed to another entity, from before 0.2; it is refused until the deployment\'s billing data is reset.',
   'protection.refused': 'A request or call behind the bot check carried no proof or challenge answer that passed, and was refused as forbidden (bot_check).',
   'protection.challenge_unavailable': 'The challenge provider could not be reached to verify an answer, so the request or call was refused.',
   'ai.cost_over_reservation': 'A metered action finished above the credits it reserved, or its finalized cost was not an amount; the reservation was charged.',

@@ -1,8 +1,9 @@
 /**
- * The project-state tools: what `doctor`, `status`, the env registry,
- * `billing sync --dry-run` and the function contract say, as data. Each
- * runs the same code as its command, against the dev deployment, or
- * production's with `--prod`, and none of them writes anything.
+ * The project-state tools: what `doctor` (its findings and each capability's
+ * state), the env registry, `billing sync --dry-run` and the function
+ * contract say, as data. Each runs the same code as its command, against
+ * the dev deployment, or production's with `--prod`, and none of them
+ * writes anything.
  */
 import { z } from 'zod'
 import { capabilityOfEnv, CAPABILITY_NAMES, type CapabilityName } from '../capabilities'
@@ -110,7 +111,7 @@ export function projectTools(): DevTool[] {
     defineTool({
       name: 'status',
       title: 'Capability status',
-      description: 'Each capability\'s state, `live`, `test`, `missing` or `failing`, with its providers, its unset env and its most pressing finding: what `npx nuxt-backend status --json` prints.',
+      description: 'Each capability\'s state, `live`, `test`, `missing` or `failing`, with its providers, its unset env and its most pressing finding: the lines `npx nuxt-backend doctor` opens with, as JSON.',
       input: z.object({}),
       run: async (_args, { rootDir, prod }) => collectStatus(rootDir, { prod }),
     }),

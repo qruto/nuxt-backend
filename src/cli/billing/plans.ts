@@ -20,36 +20,12 @@ export interface ListedProduct {
   name?: string
 }
 
-/** A plan as 0.1 wrote it: one `interval` and one `price`, and no `prices`. */
-interface LegacyPlan { interval?: unknown, price?: unknown, prices?: unknown, credits?: { units?: unknown } }
-
 /**
- * What to write instead of a plan in the 0.1 shape, or `undefined` for a
- * plan in today's. A number of `units` was a cycle's grant and is now a
- * month's: a yearly plan keeps its grant by naming the year's.
- */
-function legacyPlanLine(plan: LegacyPlan): string | undefined {
-  if (plan.prices !== undefined || (plan.interval === undefined && plan.price === undefined)) return undefined
-  const interval = plan.interval === 'year' ? 'year' : 'month'
-  const price = typeof plan.price === 'number' ? plan.price : 0
-  const units = plan.credits?.units
-  const credits = interval === 'year' && typeof units === 'number'
-    ? `, and \`credits: { …, units: { year: ${units} } }\` (a number of units is a month's allowance now)`
-    : ''
-  return `\`prices: { ${interval}: ${price} }\`${credits}`
-}
-
-/**
- * Refuse a catalog still shaped as 0.1 wrote it — a plan with `interval`
- * and `price` — or a plan priced at no interval at all, before the provider
- * hears of anything: the generated map would otherwise lose the plan.
+ * Refuse a plan priced at no interval at all, before the provider hears of
+ * anything: the generated map would otherwise lose the plan.
  */
 export function refuseUnpricedPlans(catalog: BillingCatalog): void {
   for (const [key, plan] of Object.entries(catalog.plans ?? {})) {
-    const line = legacyPlanLine(plan as unknown as LegacyPlan)
-    if (line) {
-      throw new Error(`[nuxt-backend] billing sync: plans.${key} has \`interval\` and \`price\`, which became \`prices: { month, year }\` — write ${line} (https://nuxt-backend.dev/docs/build/billing/catalog#declare has the rest).`)
-    }
     if (pricedIntervals(plan).length === 0) {
       throw new Error(`[nuxt-backend] billing sync: plans.${key} has no price — give it \`prices: { month }\`, \`prices: { year }\` or both.`)
     }

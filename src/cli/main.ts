@@ -25,7 +25,7 @@ import { email } from './email'
 import { repairProjectFiles } from './repair'
 import { inbox } from './inbox'
 import { mcp } from './mcp'
-import { collectStatus, formatStatus, terminalShowsColor } from './status'
+import { collectStatus, diagnose, formatCapabilities, terminalShowsColor } from './status'
 import { ejectCommand } from './eject'
 import { upgrade } from './upgrade'
 import { runDoctorChecks } from '../doctor'
@@ -408,7 +408,7 @@ const doctor = withContract('doctor', {
     1: 'a finding failed, the flags were refused, or with `--fix`, `email sync` was refused or failed',
   },
 }, defineCommand({
-  meta: { name: 'doctor', description: 'Check the project + deployment configuration' },
+  meta: { name: 'doctor', description: 'Show each capability\'s state — live, test, missing or failing — then check the project + deployment configuration' },
   args: {
     ...cwdArg,
     json: { type: 'boolean', description: 'Machine-readable output', default: false },
@@ -427,12 +427,20 @@ const doctor = withContract('doctor', {
     const interactive = !args.json && Boolean(process.stdin.isTTY)
     const deployedNames = args.fix ? await repairProject(rootDir, args.prod, progress(args.json), { interactive, yes: args.yes, only }) : undefined
 
-    const reported = await runDoctorChecks(rootDir, { prod: args.prod, ...(only ? { only } : {}), ...(deployedNames !== undefined ? { deployedNames } : {}) })
-
+    const scope = { prod: args.prod, ...(only ? { only } : {}), ...(deployedNames !== undefined ? { deployedNames } : {}) }
+    let reported: Awaited<ReturnType<typeof runDoctorChecks>>
     if (args.json) {
+      reported = await runDoctorChecks(rootDir, scope)
       console.log(JSON.stringify(doctorReport(reported), null, 2))
     }
     else {
+      if (only) reported = await runDoctorChecks(rootDir, scope)
+      else {
+        // A run of every check opens with each capability's state, read from it.
+        const { findings, report } = await diagnose(rootDir, scope)
+        reported = findings
+        console.log(`${formatCapabilities(report, { color: terminalShowsColor() }).join('\n')}\n`)
+      }
       const icon = { pass: '✓', warn: '⚠', fail: '✗' } as const
       for (const finding of reported) {
         console.log(`${icon[finding.status]} ${finding.title}: ${finding.message}${finding.fixHint ? `\n    ↳ ${finding.fixHint}` : ''}`)
@@ -445,6 +453,11 @@ const doctor = withContract('doctor', {
   },
 }))
 
+/**
+ * `status`, deprecated: the capability lines `doctor` opens with, alone,
+ * or as JSON. Kept so a script that reads `status --json` keeps working
+ * until a later release removes it.
+ */
 const status = withContract('status', {
   sideEffects: ['reads only'],
   json: '`{ deployment, status, capabilities: [{ name, title, state, reason, providers, missingEnv, findings, top, docsUrl, devtools }], summary }`: `state` is `live`, `test`, `missing` or `failing`, `status` is `ok`, `degraded` or `failing`',
@@ -453,7 +466,7 @@ const status = withContract('status', {
     1: 'a capability is failing, or --prod was refused',
   },
 }, defineCommand({
-  meta: { name: 'status', description: 'Show each capability\'s state — live, test, missing or failing — with its providers, unset env and most pressing finding' },
+  meta: { name: 'status', description: 'Deprecated: `doctor` opens with each capability\'s state. Prints those lines alone, or with --json as one document' },
   args: {
     ...cwdArg,
     json: { type: 'boolean', description: 'Machine-readable output', default: false },
@@ -462,9 +475,10 @@ const status = withContract('status', {
   async run({ args }) {
     const rootDir = projectRoot(args)
     if (refuseNonProductionKey(args.prod, rootDir)) return
+    console.error('[nuxt-backend] `status` is deprecated: `doctor` opens with these lines, and a later release removes `status`.')
     const report = await collectStatus(rootDir, { prod: args.prod })
     if (args.json) console.log(JSON.stringify(report, null, 2))
-    else console.log(formatStatus(report, { prod: args.prod, color: terminalShowsColor() }).join('\n'))
+    else console.log(formatCapabilities(report, { color: terminalShowsColor() }).join('\n'))
     if (report.status === 'failing') process.exitCode = 1
   },
 }))

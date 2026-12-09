@@ -16,7 +16,7 @@ Once your app is live, a few places tell you how it is doing, each for one kind 
 
 | You want to know | Look at | Set up in |
 |---|---|---|
-| Whether every capability is configured | `npx nuxt-backend status --prod`, or the admin console's System tab | [Capabilities](/docs/start/concepts/capabilities) |
+| Whether every capability is configured | `npx nuxt-backend doctor --prod`, or the admin console's System tab | [Capabilities](/docs/start/concepts/capabilities) |
 | Whether the app is up | An uptime check on `/api/backend/health` | [Monitoring](/docs/ship/operate/monitoring#the-health-endpoint) |
 | What failed, where, and for whom | Error reports in Sentry, tagged with the function and the error code | [Monitoring](/docs/ship/operate/monitoring#what-gets-reported) |
 | Whether the scheduled jobs ran | Cron monitors: the backend's own `backend-maintenance`, and yours | [Monitoring](/docs/ship/operate/monitoring#check-jobs-in) |
@@ -29,10 +29,10 @@ Once your app is live, a few places tell you how it is doing, each for one kind 
 ## Check the capabilities
 
 ```bash
-npx nuxt-backend status --prod
+npx nuxt-backend doctor --prod
 ```
 
-It shows each [capability](/docs/start/concepts/capabilities) of production with its state and the findings behind it. It reads production's mode off the deployment, so a capability left in a provider's test mode never reads as live. The admin console's System tab shows the same states from the health endpoint, with why each is in its state. Run `npx nuxt-backend doctor --prod` after every env change: it also probes the live site.
+It shows each [capability](/docs/start/concepts/capabilities) of production with its state, then the findings behind it. It reads production's mode off the deployment, so a capability left in a provider's test mode never reads as live. The admin console's System tab shows the same states from the health endpoint, with why each is in its state. Run it after every env change: it also probes the live site.
 
 ## Watch errors and uptime
 
@@ -89,6 +89,6 @@ Some incidents are best met by switching something off while you fix it. The kil
 ## Related
 
 - [Prepare for launch](/docs/ship/checklist): what to check before the first real visitor.
-- [Diagnostics](/docs/reference/cli/diagnostics): every finding `doctor` and `status` report.
+- [Diagnostics](/docs/reference/cli/diagnostics): every finding `doctor` reports.
 - [Service map](/docs/services): each provider's own dashboard, and what it holds.
 - [HTTP routes](/docs/reference/backend/http-routes): the health routes, beside every other route.

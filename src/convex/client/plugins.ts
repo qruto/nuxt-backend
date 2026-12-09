@@ -147,19 +147,6 @@ export function defaultPasskey() {
 }
 
 /**
- * Names a code sign-in (`/sign-in/email-otp`, which also signs a new
- * account up) `email-otp`, and nothing else.
- *
- * @deprecated Better Auth 1.7 names a code sign-in `email-otp` itself, so
- * `lastLoginMethod` needs no `customResolveMethod` for it. Drop
- * `customResolveMethod: resolveSignInMethod` from your own plugin. It keeps
- * working until it is removed in a later minor release.
- */
-export function resolveSignInMethod(ctx: { path?: string }): string | null {
-  return ctx.path === '/sign-in/email-otp' ? 'email-otp' : null
-}
-
-/**
  * Whether the browser that signs in allowed the `preferences` purpose of
  * optional storage: its choice rides in a first-party cookie of the consent
  * manager (`backend.storage`), which the request carries. Without that

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { runCommand } from 'citty'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { main } from '../../src/cli/main'
-import type { StatusReport } from '../../src/cli/status'
+import { collectStatus } from '../../src/cli/status'
 import type { EmailPosture } from '../../src/convex/email-posture'
 import { runConvex } from '#hub/convex-cli'
 
@@ -261,10 +261,9 @@ describe('production\'s site', () => {
     expect(gets().map(args => args.at(-1))).toEqual(['BACKEND_ENVIRONMENT'])
   })
 
-  it('shows the same in status --prod', async () => {
+  it('shows the same in production\'s capabilities', async () => {
     site.open = true
-    await runCommand(main, { rawArgs: ['status', '--json', '--prod', '--cwd', rootDir] })
-    const report = JSON.parse(vi.mocked(console.log).mock.calls.flat().join('\n')) as StatusReport
+    const report = await collectStatus(rootDir, { prod: true })
     expect(report.capabilities.find(capability => capability.name === 'monitoring')).toMatchObject({ state: 'failing', top: { id: 'monitoring-health', status: 'fail' } })
     expect(report.status).toBe('failing')
   })
@@ -391,11 +390,10 @@ describe('billing\'s launch on production', () => {
     expect(bare['deployment-billing-access-token']).toMatchObject({ status: 'fail' })
   })
 
-  it('shows billing as not launched in status --prod: missing, not failing', async () => {
+  it('shows billing as not launched in production\'s capabilities: missing, not failing', async () => {
     catalog()
     deployed.names = BEFORE_TOKEN
-    await runCommand(main, { rawArgs: ['status', '--json', '--prod', '--cwd', rootDir] })
-    const report = JSON.parse(vi.mocked(console.log).mock.calls.flat().join('\n')) as StatusReport
+    const report = await collectStatus(rootDir, { prod: true })
     const billing = report.capabilities.find(capability => capability.name === 'billing')
     expect(billing).toMatchObject({ state: 'missing', reason: expect.stringContaining('not launched on production yet'), top: { id: 'billing-launch', status: 'warn' } })
     expect(report.capabilities.find(capability => capability.name === 'ai')!.state).not.toBe('failing')

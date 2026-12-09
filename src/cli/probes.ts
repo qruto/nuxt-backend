@@ -301,7 +301,7 @@ async function readHealth(url: string, fetcher: typeof fetch): Promise<{ found: 
 function shapedHealthFinding(url: string, body: Record<string, unknown>, capabilities: Record<string, string>): PreflightFinding {
   if ('detail' in body) return finding('monitoring-health', 'fail', `${url} shows the capabilities' detail to an anonymous caller: their env names and findings.`, 'Production names itself development (BACKEND_ENVIRONMENT), which shows the detail to everyone: name it production with npx nuxt-backend env push --prod --force BACKEND_ENVIRONMENT (env push leaves a value already set unless forced).')
   const failing = Object.entries(capabilities).filter(([, state]) => state === 'failing').map(([name]) => name)
-  if (body.status === 'failing') return finding('monitoring-health', 'warn', `${url} answers its public shape, and reports the app failing (${failing.join(', ') || 'the backend unreachable'}).`, 'npx nuxt-backend status --prod says why.')
+  if (body.status === 'failing') return finding('monitoring-health', 'warn', `${url} answers its public shape, and reports the app failing (${failing.join(', ') || 'the backend unreachable'}).`, 'npx nuxt-backend doctor --prod says why.')
   return finding('monitoring-health', 'pass', `${url} answers its public shape: ${body.status as string}, ${Object.keys(capabilities).length} capabilities, no detail.`)
 }
 

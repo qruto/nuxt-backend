@@ -45,7 +45,7 @@ const down = () => later({ ok: false, error: Object.assign(new Error('down'), { 
 function makeBilling() {
   const components = {
     polar: { lib: { insertCustomer: 'ref:insertCustomer' } },
-    backend: { adapter: { findOne: 'ref:findOne' }, billing: api.billing, gifts: {} },
+    backend: { adapter: { findOne: 'ref:findOne' }, billing: api.billing, gifts: {}, flags: api.flags, referrals: api.referrals, account: api.account, audit: { record: 'ref:audit.record' } },
   }
   return setupBilling(components as never, {
     email: { sendTemplate: async () => null },

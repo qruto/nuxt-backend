@@ -448,8 +448,7 @@ export function createCheckout(
     if (!userId) return undefined
     const profile = await profileOf(ctx, entity.userId)
     if (!(profile ? profile.owner?.userId === userId : entity.userId === userId)) return undefined
-    const offerFor = components.backend.referrals?.offerFor
-    const offer = offerFor ? await ctx.runQuery(offerFor, { userId }) : null
+    const offer = await ctx.runQuery(components.backend.referrals.offerFor, { userId })
     if (!offer) return undefined
     if (offer.trialDays !== undefined) {
       return options.trial === undefined && await sellsPlan(ctx, options) ? { trial: { interval: 'day', count: offer.trialDays } } : undefined

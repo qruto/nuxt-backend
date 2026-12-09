@@ -134,8 +134,8 @@ export interface AuthorizationComponents {
       findOne: unknown
       updateOne: unknown
     }
-    /** The activity trail `setUserRole` records a role change on; absent from a component built before it. */
-    audit?: {
+    /** The activity trail `setUserRole` records a role change on. */
+    audit: {
       record: unknown
     }
   }
@@ -336,7 +336,7 @@ export function createAuthorization(components: AuthorizationComponents): Author
 export function defineSetUserRole(components: AuthorizationComponents): RegisteredMutation<'internal', { email: string, role: string }, Promise<null>> {
   const findOne = components.backend.adapter.findOne as AdapterFindOne
   const updateOne = components.backend.adapter.updateOne as AdapterUpdateOne
-  const recordEvent = components.backend.audit?.record as AuditRecord | undefined
+  const recordEvent = components.backend.audit.record as AuditRecord
   return internalMutationGeneric({
     args: { email: v.string(), role: v.string() },
     returns: v.null(),
@@ -352,7 +352,7 @@ export function defineSetUserRole(components: AuthorizationComponents): Register
       // On the activity trail, by the app (no one signed in runs it), when
       // it changes the role. Recording never fails the role it records.
       const changed = eventRole(role)
-      if (recordEvent && changed && changed !== (eventRole(user.role) ?? 'user')) {
+      if (changed && changed !== (eventRole(user.role) ?? 'user')) {
         try {
           await ctx.runMutation(recordEvent, { event: { type: 'admin.role_changed', subjectId: user._id, data: { role: changed } } })
         }

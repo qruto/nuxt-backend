@@ -89,8 +89,7 @@ Common guesses that don't exist here; write the name after the arrow. Older name
 |---|---|
 | `npx nuxt-backend init` | Scaffolds `backend/`, `convex.json`, `.env.example` and the agent files (`AGENTS.md`, `.mcp.json`, these skills in `.agents/skills/`), and adds the module to `nuxt.config`. `--agents`: only the agent files, after an upgrade |
 | `npx nuxt-backend dev` | The `dev` script: creates a dev deployment on first run, pushes its env, runs Convex and Nuxt together. `--anonymous`: an account-free local deployment |
-| `npx nuxt-backend doctor` | Checks env, codegen, routes, the function contract, webhooks, the catalog and agent files. `--fix` repairs what it can, `--prod` checks production, `--only <capability>` one capability |
-| `npx nuxt-backend status` | Each capability as live, test, missing or failing. `--prod` checks production |
+| `npx nuxt-backend doctor` | Each capability as live, test, missing or failing, then checks env, codegen, routes, the function contract, webhooks, the catalog and agent files. `--fix` repairs what it can, `--prod` checks production, `--only <capability>` one capability |
 | `npx nuxt-backend env push` | Syncs `.env` and `.env.local` to the deployment |
 | `npx nuxt-backend billing sync` | Turns `backend/billing.catalog.ts` into products and `backend/billing.generated.ts` |
 | `npx nuxt-backend inbox [address]` | Prints the codes a dev deployment sent to a test address |
@@ -115,7 +114,7 @@ name, [references/surface.json](references/surface.json) the same as data.
 
 <!-- generated:api -->
 - `nuxt-backend`
-- `nuxt-backend/auth`: `resolveSignInMethod`, `storesLastSignInCookie`
+- `nuxt-backend/auth`: `storesLastSignInCookie`, `setupAuth`
 - `nuxt-backend/http`: `registerBackendRoutes`
 - `nuxt-backend/functions`: `backendError`, `getBackendError`
 - `nuxt-backend/app`: `backendEnvironment`
