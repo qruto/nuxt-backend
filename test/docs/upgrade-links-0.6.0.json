@@ -1,0 +1,27 @@
+{
+  "$comment": "Every Upgrade page section the published nuxt-backend 0.3.0 to 0.6.0 link by its anchor (their skills: references/renames.json and the upgrade skill's references/upgrade.md, at the v0.3.0, v0.4.0, v0.5.0, v0.5.1 and v0.6.0 tags), frozen 2026-12-09. An installed release keeps them after the page moves on. test/docs/docs-structure.test.ts requires each to keep its heading on the page, under \"Before 0.7.0\", with a link to the section as 0.6.0 published it.",
+  "links": [
+    "/docs/ship/releases/upgrade#a-composable-falls-back-when-the-app-lacks-its-backend-file",
+    "/docs/ship/releases/upgrade#a-job-joins-on-a-balance-never-read",
+    "/docs/ship/releases/upgrade#a-job-step-stops-its-model-calls-at-its-timeout",
+    "/docs/ship/releases/upgrade#a-job-waits-for-billing-to-catch-up-and-owes-a-charge-the-provider-refuses-for-now",
+    "/docs/ship/releases/upgrade#a-production-checkout-waits-for-billing-to-launch-and-welcome-credits-come-from-the-catalog",
+    "/docs/ship/releases/upgrade#a-replaced-page-follows-its-shape-and-nuxt-dev-serves-its-modules-from-a-path-of-their-own",
+    "/docs/ship/releases/upgrade#an-apps-own-error-sentence-keeps-winning-and-the-browsers-install-banner-stays",
+    "/docs/ship/releases/upgrade#better-auth-17-and-a-deploy-for-the-backends-schema",
+    "/docs/ship/releases/upgrade#billing-sync-prices-every-product-in-the-organizations-currency-and-attaches-the-benefits-a-product-lacks",
+    "/docs/ship/releases/upgrade#browser-error-reports-go-through-a-tunnel-on-the-apps-own-origin",
+    "/docs/ship/releases/upgrade#doctor---fix-asks-before-it-syncs-email-and-a-deploy-runs-the-packages-migrations",
+    "/docs/ship/releases/upgrade#emails-and-notifications-read-the-labels-app-config-sets",
+    "/docs/ship/releases/upgrade#member-tickets-credit-their-member-as-a-referral-and-tokens-leave-the-address-bar",
+    "/docs/ship/releases/upgrade#members-bring-friends-with-a-ticket-of-their-own-and-the-waitlist-records-the-campaign",
+    "/docs/ship/releases/upgrade#moderation-verdicts-name-shared-categories",
+    "/docs/ship/releases/upgrade#passkeys-check-the-person-and-a-ban-says-when-it-ends",
+    "/docs/ship/releases/upgrade#plan-switches-ask-first-and-prices-keep-their-currencys-own-digits",
+    "/docs/ship/releases/upgrade#report-forms-send-notices-and-the-legal-pages-fill-your-own",
+    "/docs/ship/releases/upgrade#the-better-auth-client-loads-on-first-use-and-a-failed-server-call-names-its-function",
+    "/docs/ship/releases/upgrade#the-module-requires-nuxt-470",
+    "/docs/ship/releases/upgrade#the-packaged-ui-reads-its-faces-lines-and-shadows-from-tokens",
+    "/docs/ship/releases/upgrade#the-upload-field-retries-a-failure-and-prepares-a-file-before-it-uploads"
+  ]
+}
