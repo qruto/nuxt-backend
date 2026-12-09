@@ -115,7 +115,7 @@ Listing `nuxt-backend` in `modules` registers everything below — nothing needs
 
 **SaaS layer (this package)**
 
-<!-- generated:readme-composables (pnpm docs:lookups, from src/nuxt/registry.ts) -->
+<!-- generated:readme-composables (pnpm docs:lookups, from src/nuxt/registry/) -->
 
 - `useAccessAdmin` — the admin console's Access tab, as data: the launch phase and its change, the invite codes and access links, the member tickets, and the invitations by address, through `backend/access.ts`
 - `useAccessPhase` — the app's launch phase, so a page offers what a visitor can do now: join the waitlist in early access, bring an invite code while invite only, sign up once public
@@ -193,7 +193,7 @@ Listing `nuxt-backend` in `modules` registers everything below — nothing needs
 
 ### Components
 
-<!-- generated:readme-components (pnpm docs:lookups, from src/nuxt/registry.ts) -->
+<!-- generated:readme-components (pnpm docs:lookups, from src/nuxt/registry/) -->
 
 - `<AcceptInvitation>` — Accept/decline UI for a workspace-invitation link (`/accept-invitation?id=<invitationId>` — the URL invitation emails point at)
 - `<AccessDenied>` — what a signed-in person sees when a page is not open to them: the page guard's 403 (`definePageMeta({ auth: { role, workspace, feature } })`) on the module's error page or your app's `error.vue`, or a refusal of your own

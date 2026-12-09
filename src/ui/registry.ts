@@ -28,7 +28,7 @@ export interface UiEntry {
   capability: UiCapability
   /** A part's component. */
   parent?: string
-  /** Registered lazily: its code is fetched when one first renders (src/nuxt/registry.ts, `lazily`). */
+  /** Registered lazily: its code is fetched when one first renders (src/nuxt/registry/ui.ts, `lazily`). */
   lazy?: true
   /** It has no stylesheet of its own. */
   unstyled?: true

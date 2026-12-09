@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { $fetch, createPage, setup, useTestContext } from '@nuxt/test-utils/e2e'
 
-// `lazily` (src/nuxt/registry.ts), in a real production build: a component
+// `lazily` (src/nuxt/registry/ui.ts), in a real production build: a component
 // registered through it is server-rendered (the server waits for it), its
 // code sits in a chunk of its own outside the client entry, fetched when it
 // first renders, and the browser hydrates the server's markup once that

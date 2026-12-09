@@ -146,7 +146,7 @@ A notice shows nothing when it has nothing to say (empty): what stays is an empt
 
 Each component has a section on its family's page: the page that renders it, its props, its slots, events and states, and its accessibility guarantee. The table below is generated from the module's registry; the forms have a page of their own.
 
-<!-- generated:families (pnpm docs:lookups, from src/nuxt/registry.ts) -->
+<!-- generated:families (pnpm docs:lookups, from src/nuxt/registry/) -->
 
 | Component | Page | What it is |
 |---|---|---|

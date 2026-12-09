@@ -55,9 +55,9 @@ export const LOOKUPS = [
   // The package and the Nuxt app
   { file: `${REFERENCE}/01.capabilities.md`, region: 'capabilities', source: 'src/capabilities/registry.ts', render: capabilitiesPage },
   { file: `${REFERENCE}/02.cheat-sheet.md`, region: 'cheat-sheet', source: 'the registries', render: cheatSheet },
-  { file: `${REFERENCE}/04.entrypoints.md`, region: 'import-tree', source: 'package.json and src/nuxt/registry.ts', render: importTree },
+  { file: `${REFERENCE}/04.entrypoints.md`, region: 'import-tree', source: 'package.json and src/nuxt/registry/', render: importTree },
   { file: `${REFERENCE}/04.entrypoints.md`, region: 'entrypoints', source: 'package.json', render: entrypointsTable },
-  { file: `${REFERENCE}/06.nuxt/1.composables.md`, region: 'composables', source: 'src/nuxt/registry.ts', render: composablesTable },
+  { file: `${REFERENCE}/06.nuxt/1.composables.md`, region: 'composables', source: 'src/nuxt/registry/', render: composablesTable },
   { file: `${REFERENCE}/06.nuxt/1.composables.md`, region: 'base-composables', source: 'nuxt-convex-module', render: baseComposablesList },
   { file: `${REFERENCE}/06.nuxt/2.conventions.md`, region: 'conventions', source: 'the composables\' return types', render: conventionsTable },
   { file: `${REFERENCE}/06.nuxt/1.composables.md`, region: 'bindings', source: 'the composables\' return types', render: bindingsTable },
@@ -65,7 +65,7 @@ export const LOOKUPS = [
   { file: 'website/content/docs/04.build/1.auth/3.access/4.step-up.md', region: 'sensitive-actions', source: 'src/convex/sensitive-actions.ts', render: sensitiveActionsTable },
   // Components
   { file: `${COMPONENTS}/index.md`, region: 'contract', source: 'test/nuxt/component-contract.ts', render: contractTable },
-  { file: `${COMPONENTS}/index.md`, region: 'families', source: 'src/nuxt/registry.ts', render: familyTable },
+  { file: `${COMPONENTS}/index.md`, region: 'families', source: 'src/nuxt/registry/', render: familyTable },
   ...Object.keys(FAMILY_PAGES).map((family, index) => ({ file: `${COMPONENTS}/${index + 1}.${family}.md`, region: `family-${family}`, source: 'src/runtime/vue/components', render: () => familySections(family) })),
   { file: `${COMPONENTS}/5.theme-tokens.md`, region: 'tokens', source: 'src/runtime/vue/components/tokens.css', render: tokensTable },
   { file: `${COMPONENTS}/5.theme-tokens.md`, region: 'families', source: 'test/nuxt/component-contract.ts', render: familiesTable },
@@ -100,8 +100,8 @@ export const LOOKUPS = [
   { file: DOCS_MCP_LOOKUPS_FILE, source: 'the registries', render: docsMcpLookups },
   // Every tab landing, and the README
   { file: WHAT_YOU_GET_FILE, source: 'scripts/docs-lookups/areas.mjs', render: whatYouGet },
-  { file: 'README.md', region: 'readme-composables', source: 'src/nuxt/registry.ts', render: readmeComposables },
-  { file: 'README.md', region: 'readme-components', source: 'src/nuxt/registry.ts', render: readmeComponents },
+  { file: 'README.md', region: 'readme-composables', source: 'src/nuxt/registry/', render: readmeComposables },
+  { file: 'README.md', region: 'readme-components', source: 'src/nuxt/registry/', render: readmeComponents },
 ]
 
 /** The site route of a content file: numeric prefixes and `.md` dropped, `index` folded into its folder. */

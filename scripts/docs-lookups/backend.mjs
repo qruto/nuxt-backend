@@ -23,7 +23,7 @@ import { BACKEND_PAGE_DEFS } from '../../src/pages/registry.ts'
 import { BACKEND_FILE_TEMPLATES } from '../../src/templates.ts'
 import { HELPER_AREAS, tagOf } from './areas.mjs'
 import { code, codes, link, table } from './markdown.mjs'
-import { entrypoints } from '../lib/surface.mjs'
+import { constDeclaration, entrypoints } from '../lib/surface.mjs'
 import { apiPageOf, pathSlug, areaTitle } from './registry.mjs'
 import { declarationOf, docOf, docText, firstSentence, interfaceFields, namedImports, sourceOf, ts, valueExports } from './source.mjs'
 
@@ -280,7 +280,7 @@ export function limitsTable() {
 
 /** A top-level `const` of a source file, evaluated: a number, or an object of numbers. */
 function constantOf(file, name) {
-  const declaration = sourceOf(file).statements.filter(ts.isVariableStatement).flatMap(statement => statement.declarationList.declarations).find(candidate => candidate.name.getText() === name)
+  const declaration = constDeclaration(sourceOf(file), name)
   if (!declaration) throw new Error(`${file} has no const ${name}: update RETENTION in scripts/docs-lookups/backend.mjs`)
   const evaluate = (node) => {
     if (ts.isNumericLiteral(node)) return Number(node.text.replace(/_/g, ''))

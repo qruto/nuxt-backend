@@ -1,7 +1,7 @@
 /**
  * The package surface an app imports or gets auto-imported: the exports map
  * (package.json, with each entry's value exports read from its source), the
- * composables the module registers (src/nuxt/registry.ts) and the ones the
+ * composables the module registers (src/nuxt/registry/) and the ones the
  * base module passes through, and the README's inventory of both.
  */
 import { baseModuleSurface, bindingsOf, entrypoints, typeMembers } from '../lib/surface.mjs'

@@ -425,7 +425,7 @@ Two rules keep the starter budget:
   `dynamicAccessControl` options, once workspaces get custom roles) stays in the eager client:
   `checkRolePermission` answers from it synchronously.
 - **Heavy components are lazy.** A component that brings a library of its own, or whose own code
-  passes 10 kB gzipped, is registered through `lazily` (`src/nuxt/registry.ts`):
+  passes 10 kB gzipped, is registered through `lazily` (`src/nuxt/registry/ui.ts`):
   `addComponent(lazily({ name, export, filePath }))`. The module registers it as an async
   component over its file: its chunk loads when one first renders, the server awaits it and the
   browser's hydration waits for it, and its type still comes from its own file. Nothing
