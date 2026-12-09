@@ -19,7 +19,7 @@ import { GAPS } from './authorization-gaps'
 // attacker would: signed out, as someone else, as someone who no longer
 // belongs, through an impersonation, and with inputs
 // only the server may choose. Each must refuse exactly what its policy
-// (authorization-policies.ts) refuses, bar the known gaps of the ratchet
+// (authorization-policies/) refuses, bar the known gaps of the ratchet
 // (authorization-gaps.ts). The scaffold runs as is: test/helpers/
 // scaffold-backend.ts resolves its imports, so there is no codegen and no
 // deployment.
