@@ -2,54 +2,15 @@
   "$schema": "https://json.schemastore.org/tsconfig",
   // The `types` vitest project's program. It extends the root config (Nuxt's
   // generated one, the same the `nuxt` project's tests typecheck under) and
-  // points every published subpath at its source, so `import 'nuxt-backend/x'`
-  // in a type test is the source file — the assertions hold before any build
-  // and cannot pass against a stale dist. The map is package.json `exports`
-  // read backwards, and it has to stay complete by hand: a subpath missing
-  // here does not fail, it resolves through the package's own `exports` to
-  // `dist/` and is tested there. The `Tested` list in subpaths.test-d.ts is
-  // the one checked against `exports` — add a subpath to both.
+  // inherits its `paths`, which carry the tests' alias map (test/aliases.ts,
+  // written in by the root nuxt.config.ts): every published subpath points at
+  // its source, so `import 'nuxt-backend/x'` in a type test is the source
+  // file — the assertions hold before any build and cannot pass against a
+  // stale dist. The map is package.json `exports` read backwards, so a new
+  // subpath needs no edit here; the `Tested` list in subpaths.test-d.ts is
+  // checked against `exports` — add the subpath there. No `paths` of its own:
+  // they would replace the inherited map wholesale.
   "extends": "../../tsconfig.json",
-  "compilerOptions": {
-    "paths": {
-      // `paths` replaces the inherited map wholesale, which is Nuxt's, so the
-      // aliases the sources use are spelled out again: the same targets
-      // .nuxt/tsconfig.json generates for them.
-      "#imports": ["../../.nuxt/imports"],
-      "#app": ["../../node_modules/nuxt/dist/app"],
-      "#app/*": ["../../node_modules/nuxt/dist/app/*"],
-      // nuxt-convex-module types the Better Auth session from the app's auth
-      // client (`BetterAuthSession`, 0.11+); unresolved, it is `unknown`.
-      "#convex/auth-client": ["../../src/runtime/vue/auth-client.ts"],
-      "#backend/api": ["../../website/backend/_generated/api"],
-      "#backend/_generated/api": ["../../website/backend/_generated/api"],
-      "nuxt-backend": ["../../src/module.ts"],
-      "nuxt-backend/auth": ["../../src/convex/client/index.ts"],
-      "nuxt-backend/http": ["../../src/convex/integrations/http.ts"],
-      "nuxt-backend/functions": ["../../src/convex/integrations/functions.ts"],
-      "nuxt-backend/app": ["../../src/convex/app.ts"],
-      "nuxt-backend/billing": ["../../src/convex/integrations/billing.ts"],
-      "nuxt-backend/email": ["../../src/convex/integrations/email.ts"],
-      "nuxt-backend/rate-limit": ["../../src/convex/integrations/rate-limit.ts"],
-      "nuxt-backend/search": ["../../src/convex/integrations/search.ts"],
-      "nuxt-backend/workflows": ["../../src/convex/integrations/workflows.ts"],
-      "nuxt-backend/audit": ["../../src/convex/integrations/audit.ts"],
-      "nuxt-backend/access": ["../../src/convex/integrations/launch.ts"],
-      "nuxt-backend/account": ["../../src/convex/integrations/account.ts"],
-      "nuxt-backend/admin": ["../../src/convex/integrations/admin.ts"],
-      "nuxt-backend/flags": ["../../src/convex/integrations/flags.ts"],
-      "nuxt-backend/storage": ["../../src/convex/integrations/storage.ts"],
-      "nuxt-backend/notifications": ["../../src/convex/integrations/notifications.ts"],
-      "nuxt-backend/ai": ["../../src/convex/integrations/ai.ts"],
-      "nuxt-backend/monitoring": ["../../src/convex/integrations/monitoring.ts"],
-      "nuxt-backend/mcp": ["../../src/runtime/server/mcp/index.ts"],
-      "nuxt-backend/convex.config": ["../../src/convex/components/backend/convex.config.ts"],
-      "nuxt-backend/auth.config": ["../../src/convex/auth.config.ts"],
-      "nuxt-backend/test": ["../../src/convex/test.ts"],
-      "nuxt-backend/test-utils": ["../../src/runtime/test-utils/index.ts"],
-      "nuxt-backend/eslint": ["../../src/eslint.ts"]
-    }
-  },
   // Nuxt's two declaration entries carry the module augmentations the sources
   // rely on (`nuxt.options.nitro`, nuxt-security's `security`); the root
   // config includes them by the same names.

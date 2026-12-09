@@ -2,10 +2,10 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import { asUser, defineBackendTestApp } from '../../src/convex/test'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
+import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { confirmationToken, DAY_MS, unsubscribeToken } from '../../src/convex/email-preferences'
-import { setupEmail } from '../../src/convex/integrations/email'
+import { setupEmail } from 'nuxt-backend/email'
 
 // The preference center's edges, past email-preferences.test.ts: each
 // contact's write to the provider (found there already, its segment, its

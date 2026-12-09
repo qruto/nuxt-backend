@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { useRuntimeConfig } from '#imports'
-import { createBackendMock, resetBackendMock } from '../../src/runtime/test-utils'
+import { createBackendMock, resetBackendMock } from 'nuxt-backend/test-utils'
 import { ADMIN_TABS } from '../../src/runtime/vue/components/admin/admin-tabs'
 import { registerComponents } from '../helpers/register-components'
 

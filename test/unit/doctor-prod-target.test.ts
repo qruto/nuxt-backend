@@ -4,14 +4,14 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runCommand } from 'citty'
 import { main } from '../../src/cli/main'
-import { runConvex } from '../../src/convex-cli'
+import { runConvex } from '#hub/convex-cli'
 
 // `doctor --prod` checks the production deployment, while `.env.local` names
 // a dev one. Every Convex CLI read has to say `--prod`, and the routes it
 // probes have to be production's — taken from the function spec, not from
 // the dev URLs in `.env.local`.
 const deployed = vi.hoisted(() => ({ authConfig: {} as Record<string, unknown>, previewDefaults: 'AUTH_SECRET\nSITE_URL\n' as string | null }))
-vi.mock('../../src/convex-cli', () => ({
+vi.mock('#hub/convex-cli', () => ({
   runConvex: vi.fn(async (_rootDir: string, args: string[]) => {
     if (args[0] === 'env' && args[1] === 'default') {
       if (deployed.previewDefaults === null) throw new Error('convex env exited with code 1')

@@ -4,12 +4,12 @@ import { defineSchema, makeFunctionReference, type FunctionReference } from 'con
 import type { TestConvex } from 'convex-test'
 import { PolarCore } from '@polar-sh/sdk/core.js'
 import { benefitsUpdate } from '@polar-sh/sdk/funcs/benefitsUpdate.js'
-import { syncBillingCatalog } from '../../src/cli/billing/sync'
+import { syncBillingCatalog } from '#hub/billing-sync'
 import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-fake/server'
-import type { BillingCatalog } from '../../src/convex/catalog'
-import { getBackendError } from '../../src/convex/errors'
-import type { Pricing } from '../../src/convex/integrations/billing/types/records'
-import { asUser, defineBackendTestApp } from '../../src/convex/test'
+import type { BillingCatalog } from '#hub/catalog'
+import { getBackendError } from '#hub/errors'
+import type { Pricing } from '#hub/billing-records'
+import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
 
 // Pricing on the fake provider, end to end: a catalog with monthly and

@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { backendError } from '../../src/convex/errors'
+import { backendError } from '#hub/errors'
 
 // The dev-only plugin that copies what the browser captures to the dev
 // server's local error log (DevTools › Monitoring): a composable's failed

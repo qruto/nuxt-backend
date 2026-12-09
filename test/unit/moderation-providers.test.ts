@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { getBackendError } from '../../src/convex/errors'
+import { getBackendError } from '#hub/errors'
 import { arachnidShield, azureContentSafety, azureReading, imageSize, openAiReading, TEST_MODERATION_PROVIDERS } from '../../src/convex/integrations/ai/moderation-providers'
 import { classifierReading, combineReadings, DEFAULT_THRESHOLDS, flaggedCategories, inGrayBand, requireThresholds, thresholdsFor } from '../../src/convex/integrations/ai/moderation-taxonomy'
 

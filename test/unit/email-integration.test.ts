@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Resend } from 'resend'
-import { setupEmail } from '../../src/convex/integrations/email'
-import type { EmailComponents } from '../../src/convex/integrations/email'
+import { setupEmail } from 'nuxt-backend/email'
+import type { EmailComponents } from 'nuxt-backend/email'
 
 // Mock the marketing Resend SDK. The factory's segment/contact/broadcast
 // objects are stable across `new Resend()` calls, so `new Resend().segments.*`

@@ -2,14 +2,14 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, makeFunctionReference, type FunctionReference } from 'convex/server'
 import type { TestConvex } from 'convex-test'
-import { syncBillingCatalog } from '../../src/cli/billing/sync'
+import { syncBillingCatalog } from '#hub/billing-sync'
 import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-fake/server'
-import type { BillingCatalog } from '../../src/convex/catalog'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
+import type { BillingCatalog } from '#hub/catalog'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import type { Billing } from '../../src/convex/integrations/billing/types/surface'
 import type { ReferralsView } from '../../src/convex/integrations/referrals'
 import { addMonths } from '../../src/convex/integrations/billing/passes'
-import { asUser, defineBackendTestApp } from '../../src/convex/test'
+import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
 
 // A program that pays in time: trial days for the person referred and free
@@ -61,8 +61,8 @@ const testApp = defineBackendTestApp(defineSchema({}), {
   ...scaffold,
   [`${SCAFFOLD}_generated/api.js`]: () => Promise.resolve({}),
   [`${SCAFFOLD}referrals.ts`]: async () => {
-    const { setupReferrals } = await import('nuxt-backend/billing')
-    // The fixture is typed from the built package, whose `Billing` leaves out the @internal members.
+    const { setupReferrals } = await import('#dist/billing')
+    // The fixture runs the build; its `billing` is typed as the sources' `Billing`, as every `nuxt-backend/*` import is here.
     const { billing } = await import('../fixtures/registration/backend/billing') as unknown as { billing: Billing }
     return { ...setupReferrals(components as never, { billing, rewards: { referred: { trialDays: 14 }, referrer: { months: 1 } }, hold: 14 * DAY }).api }
   },

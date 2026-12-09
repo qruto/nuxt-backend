@@ -2,7 +2,7 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
-import { backendError } from '../../src/convex/errors'
+import { backendError } from '#hub/errors'
 import * as testEmail from '../../website/utils/testEmail'
 import { component, NuxtLink } from './sfc'
 
@@ -15,7 +15,7 @@ import { component, NuxtLink } from './sfc'
 // with /login.
 
 const auth = vi.hoisted(() => ({ current: undefined as unknown }))
-vi.mock('../../src/runtime/vue/utils/auth-session', () => ({ useAuthSession: () => auth.current }))
+vi.mock('#hub/auth-session', () => ({ useAuthSession: () => auth.current }))
 // The flow's runner keeps its failures off the app's error hook; there is no app here.
 vi.mock('../../src/runtime/vue/utils/action-state', () => ({ quietly: <T>(start: () => T): T => start() }))
 // No hydration to follow either: the page opened where it opened.

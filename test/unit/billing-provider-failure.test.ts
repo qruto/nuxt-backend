@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { backendError } from '../../src/convex/errors'
+import { backendError } from '#hub/errors'
 import { markPassing, providerFailurePasses, providerRefusesForGood } from '../../src/convex/integrations/billing/provider-failure'
 
 // Whether a provider failure may pass on a retry, as the package's refusal

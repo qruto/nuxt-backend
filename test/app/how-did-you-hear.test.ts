@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
-import { createBackendMock } from '../../src/runtime/test-utils'
+import { createBackendMock } from 'nuxt-backend/test-utils'
 import HowDidYouHear from '../../src/runtime/vue/components/account/HowDidYouHear.vue'
 
 // <HowDidYouHear> on the backend mock. The deployment updates the live

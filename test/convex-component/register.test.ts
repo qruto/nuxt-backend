@@ -2,8 +2,8 @@
 import { beforeEach, describe, expect, test } from 'vitest'
 import { convexTest } from 'convex-test'
 import { componentsGeneric, defineSchema } from 'convex/server'
-import component from '../../src/convex/test'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
+import component from 'nuxt-backend/test'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
 
 // The consumer path of `nuxt-backend/test`: an app mounts the component under
 // a name (`app.use(backend)` in convex.config.ts) and calls it through

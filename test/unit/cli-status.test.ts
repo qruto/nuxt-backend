@@ -7,7 +7,7 @@ import { renderGenerated } from '../../src/cli/billing/generated'
 import { main } from '../../src/cli/main'
 import { formatStatus, terminalShowsColor, type StatusReport } from '../../src/cli/status'
 import { REQUIRED_FUNCTION_EXPORTS } from '../../src/contract'
-import { runConvex } from '../../src/convex-cli'
+import { runConvex } from '#hub/convex-cli'
 import { CAPABILITY_NAMES } from '../../src/capabilities'
 import { scaffoldBackendFiles } from '../../src/scaffold'
 import { BACKEND_FILE_TEMPLATES } from '../../src/templates'
@@ -20,7 +20,7 @@ import { contentFile, read } from '../docs/helpers'
 // test mode on, and no billing token. The two mode switches are the only
 // values it reads, and only where the deployment sets them.
 const deployed = vi.hoisted(() => ({ names: [] as string[], values: {} as Record<string, string>, unreadable: false }))
-vi.mock('../../src/convex-cli', () => ({
+vi.mock('#hub/convex-cli', () => ({
   runConvex: vi.fn(async (_rootDir: string, args: string[]) => {
     if (args[0] === 'env' && args[1] === 'default') return { stdout: 'AUTH_SECRET\nSITE_URL\n', stderr: '' }
     if (args[0] === 'env' && args[1] === 'get') return { stdout: `${deployed.values[args.at(-1)!] ?? ''}\n`, stderr: '' }

@@ -775,7 +775,7 @@ describe('AuthForm heading', () => {
   })
 })
 
-const { useAuthSession: useAuth } = await import('../../src/runtime/vue/utils/auth-session')
+const { useAuthSession: useAuth } = await import('#hub/auth-session')
 
 /** A browser that signed in on this site before, as the cookie that sign-in set says. */
 function signedInBefore(method: string) {

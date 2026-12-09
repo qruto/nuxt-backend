@@ -12,7 +12,7 @@ import { PREVIEW_EXPORT, readEmailPreviews, sendEmailPreview } from '../../src/d
 
 // The Convex CLI, which the email previews run: no test here reaches a deployment.
 const cli = vi.hoisted(() => ({ runConvex: vi.fn() }))
-vi.mock('../../src/convex-cli', async original => ({ ...await original<typeof import('../../src/convex-cli')>(), runConvex: cli.runConvex }))
+vi.mock('#hub/convex-cli', async original => ({ ...await original<typeof import('#hub/convex-cli')>(), runConvex: cli.runConvex }))
 
 let rootDir: string
 let clock: number

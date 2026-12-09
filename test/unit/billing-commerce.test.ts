@@ -1,8 +1,8 @@
 import { describe, expect, test, vi } from 'vitest'
-import type { BillingCatalog } from '../../src/convex/catalog'
+import type { BillingCatalog } from '#hub/catalog'
 import { adapterCatalogIds, applyCommerceUpdate, catalogProductOf, catalogProductRows, commerceFailure, commerceModeOf, type CommerceMode, localPlanProductId, refusingPolarClient, serveCatalogProducts } from '../../src/convex/integrations/billing/commerce'
 import { ProviderHttpError, ProviderUnsupportedError, type CommerceProvider } from '../../src/convex/integrations/billing/providers/types'
-import { getBackendError } from '../../src/convex/errors'
+import { getBackendError } from '#hub/errors'
 
 // Adapter mode's pure parts (commerce.ts): the id map and the product rows
 // it derives from the catalog definition, what a product id sells, the

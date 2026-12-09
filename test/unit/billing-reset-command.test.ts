@@ -11,7 +11,7 @@ import type { BillingSyncReport } from '../../src/cli/billing'
 // the backend's entitlement cache, and queues the free plan again.
 
 const deployment = vi.hoisted(() => ({ calls: [] as string[][], imported: [] as string[], failing: null as string | null }))
-vi.mock('../../src/convex-cli', () => ({
+vi.mock('#hub/convex-cli', () => ({
   runConvex: vi.fn(async (_rootDir: string, args: string[]) => {
     deployment.calls.push(args)
     if (deployment.failing && args.includes(deployment.failing)) throw new Error(`convex ${args[0]} exited with code 1`)

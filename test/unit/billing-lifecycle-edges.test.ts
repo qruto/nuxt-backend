@@ -5,7 +5,7 @@ import { customersGet } from '@polar-sh/sdk/funcs/customersGet.js'
 import { customersGetExternal } from '@polar-sh/sdk/funcs/customersGetExternal.js'
 import { customersGetStateExternal } from '@polar-sh/sdk/funcs/customersGetStateExternal.js'
 import { subscriptionsUpdate } from '@polar-sh/sdk/funcs/subscriptionsUpdate.js'
-import { setupBilling, type SetupBillingConfig } from '../../src/convex/integrations/billing'
+import { setupBilling, type SetupBillingConfig } from 'nuxt-backend/billing'
 import { remindsItself } from '../../src/convex/integrations/billing/lifecycle'
 
 // The lifecycle's edges, against a mocked provider and component (as

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { applyProviderChanges, billingEndpointFindings, planEndpointChanges, planSettingChanges, providerClient, type ProviderOrganization } from '../../src/cli/billing/settings'
 import { changeConfirmation, fixProviderSettings, syncEmailOnFix } from '../../src/cli/provider-fix'
-import { BILLING_WEBHOOK_PROVISION_EVENTS, type BillingCatalog } from '../../src/convex/catalog'
+import { BILLING_WEBHOOK_PROVISION_EVENTS, type BillingCatalog } from '#hub/catalog'
 import type { EmailSyncReport } from '../../src/convex/integrations/email-sync'
 import type { InboundSyncReport } from '../../src/convex/integrations/inbound'
 

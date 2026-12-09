@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fixProviderSettings } from '../../src/cli/provider-fix'
-import { BILLING_WEBHOOK_PROVISION_EVENTS } from '../../src/convex/catalog'
+import { BILLING_WEBHOOK_PROVISION_EVENTS } from '#hub/catalog'
 import type { EmailSyncReport } from '../../src/convex/integrations/email-sync'
 import { createPolarFake, type PolarFake } from '../fixtures/polar-fake/server'
 
@@ -16,8 +16,8 @@ import { createPolarFake, type PolarFake } from '../fixtures/polar-fake/server'
 const CLOUD = 'https://happy-otter-123.convex.cloud'
 const ENDPOINT = 'https://happy-otter-123.convex.site/billing/events'
 
-vi.mock('../../src/convex-cli', async importOriginal => ({
-  ...await importOriginal<typeof import('../../src/convex-cli')>(),
+vi.mock('#hub/convex-cli', async importOriginal => ({
+  ...await importOriginal<typeof import('#hub/convex-cli')>(),
   runConvex: vi.fn(async (_rootDir: string, args: string[]) => {
     if (args[0] === 'function-spec') return { stdout: JSON.stringify({ url: CLOUD, functions: [] }), stderr: '' }
     if (args[0] === 'env' && args[1] === 'list') return { stdout: 'AUTH_SECRET\nBILLING_ACCESS_TOKEN\nBILLING_WEBHOOK_SECRET\n', stderr: '' }

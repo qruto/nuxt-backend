@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { useNuxtApp } from '#imports'
-import { backendError } from '../../src/convex/errors'
+import { backendError } from '#hub/errors'
 
 // The monitoring layer's capture plugin over a stand-in for the SDK: an
 // event about a refusal from the error catalog is dropped, one about a

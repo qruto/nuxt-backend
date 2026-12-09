@@ -2,10 +2,10 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { actionGeneric, componentsGeneric, defineSchema, defineTable, type FunctionReference, httpActionGeneric, httpRouter, makeFunctionReference, mutationGeneric, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import backendTest, { asUser, defineBackendTestApp, seedWorkspace } from '../../src/convex/test'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import { backendError, getBackendError } from '../../src/convex/errors'
-import { setupStorage } from '../../src/convex/integrations/storage'
+import backendTest, { asUser, defineBackendTestApp, seedWorkspace } from 'nuxt-backend/test'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { backendError, getBackendError } from '#hub/errors'
+import { setupStorage } from 'nuxt-backend/storage'
 import { exifJpeg, jpegSegments, orientationOf } from '../helpers/images'
 
 // setupStorage over the mounted component, the way backend/storage.ts and a

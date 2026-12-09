@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { useRuntimeConfig } from '#imports'
-import { createBackendMock, type BackendMock } from '../../src/runtime/test-utils'
+import { createBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
 import LoginPage from '../../src/runtime/vue/pages/login.vue'
 import { registerComponents } from '../helpers/register-components'
 

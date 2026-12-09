@@ -232,6 +232,11 @@ test/                 # Vitest unit, Convex component, Nuxt and end-to-end tests
 website/              # Nuxt app: product homepage · docs (Docus) · interactive playground
 ```
 
+A test imports a public entry's source as `nuxt-backend/<subpath>` and a module many tests share
+as its `#hub/<name>`; any other file in `src/` by its relative path. [`test/aliases.ts`](./test/aliases.ts)
+maps each name to its file for Vitest and both type checks, so moving one is a line there, and
+`test/unit/test-aliases.test.ts` fails on a relative import of a file the map names.
+
 `templates/` and `examples/` are **standalone apps of the published package**, deliberately
 outside the pnpm workspace (`pnpm-workspace.yaml` excludes them): each depends on
 `nuxt-backend: latest` and on plain version ranges — no `workspace:*`, no `catalog:` — so

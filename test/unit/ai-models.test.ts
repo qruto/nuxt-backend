@@ -4,8 +4,8 @@ import { fileURLToPath } from 'node:url'
 import { generateImage, generateText, simulateReadableStream, streamText } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { setupAi, type AiComponents } from '../../src/convex/integrations/ai'
-import type { Billing, SpendReservation } from '../../src/convex/integrations/billing'
+import { setupAi, type AiComponents } from 'nuxt-backend/ai'
+import type { Billing, SpendReservation } from 'nuxt-backend/billing'
 import { convexGatewayPossible, failedRun, modelRefusal, modelStatusOf, refusalRouting, reportedUsd, routeModel, routingOf, TEST_EMBEDDING_MODELS, TEST_IMAGE_MODELS, TEST_MODELS, type ModelCall } from '../../src/convex/integrations/ai/models'
 import { embeddingReachable } from '../../src/convex/integrations/ai/embeddings'
 import { createModeration, DEFAULT_MODERATION_MODEL, VERCEL_MODERATION_MODEL } from '../../src/convex/integrations/ai/moderation'
@@ -13,7 +13,7 @@ import { meteredImageModel, routeImage } from '../../src/convex/integrations/ai/
 import { priceModelCalls } from '../../src/convex/integrations/ai/pricing'
 import { TEST_IMAGE_PNG, TEST_MODEL_USD, TEST_UNSAFE_CODE, TEST_UNSAFE_MARKER, testModel } from '../../src/convex/test-models'
 import { classifyStepError } from '../../src/convex/integrations/ai/job-errors'
-import { getBackendError } from '../../src/convex/errors'
+import { getBackendError } from '#hub/errors'
 
 // Models by id, through the AI Gateway: where an id goes on each kind of
 // deployment, and the credits a run settles at from the cost each call

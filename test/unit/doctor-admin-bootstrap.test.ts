@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 // for an address and runs the scaffold's setUserRole for it.
 
 const deployment = vi.hoisted(() => ({ hasAdmin: 'false' as string, setRole: null as Error | null, calls: [] as string[][] }))
-vi.mock('../../src/convex-cli', () => ({
+vi.mock('#hub/convex-cli', () => ({
   runConvex: vi.fn(async (_rootDir: string, args: string[]) => {
     deployment.calls.push(args)
     if (args[0] === 'env' && args[1] === 'default') return { stdout: 'AUTH_SECRET\nSITE_URL\n', stderr: '' }

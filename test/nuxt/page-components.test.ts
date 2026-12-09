@@ -3,8 +3,8 @@ import { computed, h, nextTick, reactive, ref, toValue, type MaybeRefOrGetter } 
 import { flushPromises, mount } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { ConvexError } from 'convex/values'
-import type { PricedPack, PricedPlan, PricedPlanPrice, PricedPromotion, PricedTrial } from '../../src/convex/integrations/billing/types/records'
-import type { MeterUnit } from '../../src/convex/catalog'
+import type { PricedPack, PricedPlan, PricedPlanPrice, PricedPromotion, PricedTrial } from '#hub/billing-records'
+import type { MeterUnit } from '#hub/catalog'
 
 // ── Controllable composable state ───────────────────────────────────────────
 
@@ -351,7 +351,7 @@ const gifts = {
 }
 vi.mock('../../src/runtime/vue/composables/use-gifts', () => ({ useGifts: () => gifts }))
 vi.mock('../../src/runtime/vue/composables/use-workspace', () => ({ useWorkspace: () => organization }))
-vi.mock('../../src/runtime/vue/utils/auth-session', () => ({ useAuthSession: () => auth }))
+vi.mock('#hub/auth-session', () => ({ useAuthSession: () => auth }))
 // The frame's banner region reads the session as the base module holds it: a person's own, here.
 vi.mock('nuxt-convex-module/better-auth/client', async () => ({
   // The real redirect check: the module itself would pull in the app's auth client.

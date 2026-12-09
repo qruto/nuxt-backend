@@ -3,9 +3,9 @@ import { defineComponent, h } from 'vue'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { clearNuxtData, useState } from '#app'
-import { backendError } from '../../src/convex/errors'
-import type { PricedPack, PricedPlan, Pricing } from '../../src/convex/integrations/billing/types/records'
-import { createBackendMock, resetBackendMock, type BackendMock } from '../../src/runtime/test-utils'
+import { backendError } from '#hub/errors'
+import type { PricedPack, PricedPlan, Pricing } from '#hub/billing-records'
+import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
 import { usePricing, type UsePricingOptions, type UsePricingReturn } from '../../src/runtime/vue/composables/use-pricing'
 
 // Where the provider's page opens: nowhere, here.

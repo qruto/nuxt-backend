@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { betterAuth } from 'better-auth'
 import { memoryAdapter } from 'better-auth/adapters/memory'
 import { buildAuthOptions, sessionClaims } from '../../src/convex/client/better-auth-options'
-import { tables } from '../../src/convex/components/backend/schema'
-import { asUser } from '../../src/convex/test'
+import { tables } from '#hub/component-schema'
+import { asUser } from 'nuxt-backend/test'
 import { sameCodeBrowser } from '../helpers/auth-flow'
 
 // nuxt-backend/test's callers against the tokens they stand in for. A real

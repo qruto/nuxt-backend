@@ -10,7 +10,7 @@ import { useRuntimeConfig } from '#imports'
 
 const authed = ref(true)
 const signOut = vi.fn(async () => {})
-vi.mock('../../src/runtime/vue/utils/auth-session', () => ({ useAuthSession: () => ({
+vi.mock('#hub/auth-session', () => ({ useAuthSession: () => ({
   isAuthenticated: computed(() => authed.value),
   user: computed(() => (authed.value ? { email: 'ada@example.com' } : null)),
   signOut,

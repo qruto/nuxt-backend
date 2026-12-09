@@ -2,11 +2,11 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import { asUser, defineBackendTestApp } from '../../src/convex/test'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import { setupAudit } from '../../src/convex/integrations/audit'
-import { setupEmail } from '../../src/convex/integrations/email'
-import { type NotificationsPage, setupNotifications } from '../../src/convex/integrations/notifications'
+import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { setupAudit } from 'nuxt-backend/audit'
+import { setupEmail } from 'nuxt-backend/email'
+import { type NotificationsPage, setupNotifications } from 'nuxt-backend/notifications'
 import { base64urlEncode, generatePushKeys } from '../../src/convex/web-push'
 
 // What the email and push channels decide past the happy path, as

@@ -11,7 +11,7 @@ interface Started { roomId: MaybeRefOrGetter<string>, userId: string, interval: 
 const started: Started[] = []
 const rooms = new Map<string, Array<{ userId: string, online: boolean, lastDisconnected: number, name?: string }>>()
 
-vi.mock('../../src/runtime/vue/utils/auth-session', () => ({ useAuthSession: () => ({
+vi.mock('#hub/auth-session', () => ({ useAuthSession: () => ({
   user: computed(() => (userId.value ? { id: userId.value } : null)),
 }),
 }))

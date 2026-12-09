@@ -7,7 +7,7 @@ import vue from '@vitejs/plugin-vue'
 import { build } from 'vite'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { STORAGE_COOKIE } from '../../src/convex/consent-rules'
-import { LAST_SIGN_IN_COOKIE } from '../../src/convex/constants'
+import { LAST_SIGN_IN_COOKIE } from '#hub/constants'
 import { authFlow, SECRET } from '../helpers/auth-flow'
 
 // Passkey autofill (WebAuthn conditional mediation) in a real Chromium,

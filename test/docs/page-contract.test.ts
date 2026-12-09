@@ -2,7 +2,7 @@ import { readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { sentenceCase, styled, styledFiles } from '../../scripts/docs-style.mjs'
-import { LABELS } from '../../src/convex/labels'
+import { LABELS } from '#hub/labels'
 import { aheadOfCode, at, contentFile, contentRoute, frontmatter, GENERATED_REFERENCE, read, readModuleSources, walk } from './helpers'
 
 // The page contract: what every docs page owes a reader whatever it covers —

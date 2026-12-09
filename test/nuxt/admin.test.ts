@@ -3,17 +3,17 @@ import { computed, defineComponent, h, nextTick, reactive, ref, toValue, type Ma
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { useNuxtApp } from '#imports'
-import type { AdminUser, AdminUserDetail, AdminUserPage, AdminWorkspaceDetail, AdminWorkspacePage } from '../../src/convex/integrations/admin'
+import type { AdminUser, AdminUserDetail, AdminUserPage, AdminWorkspaceDetail, AdminWorkspacePage } from 'nuxt-backend/admin'
 import { ConvexError } from 'convex/values'
 import { withoutComments } from '../helpers/html'
-import type { AdminFlag, ExperimentResult } from '../../src/convex/integrations/flags'
-import type { AccessConsole } from '../../src/convex/integrations/launch'
+import type { AdminFlag, ExperimentResult } from 'nuxt-backend/flags'
+import type { AccessConsole } from 'nuxt-backend/access'
 import type { WaitlistConsole } from '../../src/convex/integrations/waitlist'
 import type { InboxConsole } from '../../src/convex/integrations/inbound'
 import type { AiCosts } from '../../src/convex/integrations/ai/config'
 import type { RevenueReport, RevenueValues } from '../../src/convex/integrations/billing/types/revenue'
 import { type FunnelReport, WEEK_MS, weekOf } from '../../src/convex/funnel-rules'
-import type { BillingConsole } from '../../src/convex/integrations/billing'
+import type { BillingConsole } from 'nuxt-backend/billing'
 
 // The admin console over a stand-in for `backend/admin.ts` and the auth
 // client: useAdmin's pages, search and actions; <AdminUsers> and its drawer,

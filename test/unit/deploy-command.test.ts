@@ -29,8 +29,8 @@ const production = vi.hoisted(() => ({
   /** Answers to those calls ahead of `migrations`, the first first. */
   migrationAnswers: [] as unknown[][],
 }))
-vi.mock('../../src/convex-cli', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../../src/convex-cli')>()
+vi.mock('#hub/convex-cli', async (importOriginal) => {
+  const original = await importOriginal<typeof import('#hub/convex-cli')>()
   return {
     ...original,
     runConvex: vi.fn(async (_rootDir: string, args: string[], options: { input?: string } = {}) => {

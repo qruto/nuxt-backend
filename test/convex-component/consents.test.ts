@@ -2,11 +2,11 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import { asUser, defineBackendTestApp } from '../../src/convex/test'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import { getBackendError } from '../../src/convex/errors'
-import { setupAccount } from '../../src/convex/integrations/account'
-import { setupAudit } from '../../src/convex/integrations/audit'
+import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { getBackendError } from '#hub/errors'
+import { setupAccount } from 'nuxt-backend/account'
+import { setupAudit } from 'nuxt-backend/audit'
 import { LAUNCH_NEWS_KIND } from '../../src/convex/consent-rules'
 
 // The consent ledger through `setupAccount({ consents, minimumAge })`: what

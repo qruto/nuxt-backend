@@ -28,8 +28,8 @@ const deployment = vi.hoisted(() => ({
   functions: {} as Record<string, (args: Record<string, unknown>) => unknown>,
   calls: [] as Array<{ args: string[], input?: string }>,
 }))
-vi.mock('../../src/convex-cli', async importOriginal => ({
-  ...await importOriginal<typeof import('../../src/convex-cli')>(),
+vi.mock('#hub/convex-cli', async importOriginal => ({
+  ...await importOriginal<typeof import('#hub/convex-cli')>(),
   runConvex: vi.fn(async (_rootDir: string, args: string[], options: { input?: string } = {}) => {
     deployment.calls.push({ args, ...(options.input === undefined ? {} : { input: options.input }) })
     const words = args.filter(arg => arg !== '--prod')

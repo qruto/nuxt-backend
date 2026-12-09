@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { syncBillingCatalog } from '../../src/cli/billing'
 import { DISCOUNT_LIMIT_API_VERSION } from '../../src/cli/billing/discount-limit'
-import type { BillingCatalog, CatalogDiscount } from '../../src/convex/catalog'
+import type { BillingCatalog, CatalogDiscount } from '#hub/catalog'
 import { createPolarFake, type PolarFake } from '../fixtures/polar-fake/server'
 import { stableId } from '../fixtures/polar-fake/state'
 

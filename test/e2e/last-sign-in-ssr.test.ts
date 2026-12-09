@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { $fetch, createPage, setup, url } from '@nuxt/test-utils/e2e'
 import type { Page } from 'playwright-core'
-import { LAST_SIGN_IN_COOKIE } from '../../src/convex/constants'
+import { LAST_SIGN_IN_COOKIE } from '#hub/constants'
 
 // How this browser last signed in, in a real production build: the server
 // render reads the request's cookie and hands it to the browser with the

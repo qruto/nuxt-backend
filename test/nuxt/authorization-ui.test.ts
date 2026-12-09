@@ -71,7 +71,7 @@ vi.mock('nuxt-convex-module/client', () => ({
   ConvexAuthStateKey: Symbol('convex-auth-state'),
 }))
 
-const { useAuthSession: useAuth } = await import('../../src/runtime/vue/utils/auth-session')
+const { useAuthSession: useAuth } = await import('#hub/auth-session')
 const { useWorkspace } = await import('../../src/runtime/vue/composables/use-workspace')
 const { useLoginFlow } = await import('../../src/runtime/vue/composables/use-login-flow')
 const { useActionState } = await import('../../src/runtime/vue/utils/action-state')

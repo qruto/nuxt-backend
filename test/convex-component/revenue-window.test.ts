@@ -2,16 +2,16 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, makeFunctionReference, type FunctionReference } from 'convex/server'
 import type { TestConvex } from 'convex-test'
-import { syncBillingCatalog } from '../../src/cli/billing/sync'
+import { syncBillingCatalog } from '#hub/billing-sync'
 import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-fake/server'
 import { type OrderRecord, stableId } from '../fixtures/polar-fake/state'
-import type { BillingCatalog } from '../../src/convex/catalog'
-import { getBackendError } from '../../src/convex/errors'
-import { setupBilling } from '../../src/convex/integrations/billing'
-import type { BillingCatalogIds } from '../../src/convex/integrations/billing/types/records'
+import type { BillingCatalog } from '#hub/catalog'
+import { getBackendError } from '#hub/errors'
+import { setupBilling } from 'nuxt-backend/billing'
+import type { BillingCatalogIds } from '#hub/billing-records'
 import type { RevenueReport } from '../../src/convex/integrations/billing/types/revenue'
-import { setupEmail } from '../../src/convex/integrations/email'
-import { asUser, defineBackendTestApp } from '../../src/convex/test'
+import { setupEmail } from 'nuxt-backend/email'
+import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 
 // The window the Revenue view reads, as an administrator asks for it: whole
 // UTC days from `since` to `until`, cut at today and at most a year long,

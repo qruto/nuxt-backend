@@ -3,9 +3,9 @@ import { defineComponent, h, nextTick } from 'vue'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { makeFunctionReference } from 'convex/server'
-import { backendError } from '../../src/convex/errors'
+import { backendError } from '#hub/errors'
 import type { LiveAnnouncement } from '../../src/convex/integrations/announcements'
-import { createBackendMock, resetBackendMock } from '../../src/runtime/test-utils'
+import { createBackendMock, resetBackendMock } from 'nuxt-backend/test-utils'
 import { useAnnouncements, useAnnouncementsAdmin, type AnnouncementsApiRefs, type UseAnnouncementsReturn } from '../../src/runtime/vue/composables/use-announcements'
 
 // useAnnouncements over the backend mock: the notices an administrator

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { priceTokens, setupAi, type AiComponents, type CreditsBalanceEvent } from '../../src/convex/integrations/ai'
-import type { Billing, SpendReservation } from '../../src/convex/integrations/billing'
-import { backendError } from '../../src/convex/errors'
+import { priceTokens, setupAi, type AiComponents, type CreditsBalanceEvent } from 'nuxt-backend/ai'
+import type { Billing, SpendReservation } from 'nuxt-backend/billing'
+import { backendError } from '#hub/errors'
 
 const components = {
   backend: {

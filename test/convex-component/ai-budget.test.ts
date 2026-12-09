@@ -1,12 +1,12 @@
 /// <reference types="vite/client" />
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, type FunctionReference, makeFunctionReference } from 'convex/server'
-import { asUser, defineBackendTestApp } from '../../src/convex/test'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import { backendError, getBackendError } from '../../src/convex/errors'
-import { setupAi } from '../../src/convex/integrations/ai'
-import type { Billing } from '../../src/convex/integrations/billing'
-import { setupRateLimiter } from '../../src/convex/integrations/rate-limit'
+import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { backendError, getBackendError } from '#hub/errors'
+import { setupAi } from 'nuxt-backend/ai'
+import type { Billing } from 'nuxt-backend/billing'
+import { setupRateLimiter } from 'nuxt-backend/rate-limit'
 
 // `setupAi({ budget })` on the real rate limiter and the component's real
 // credit cache: a call counts its estimate, and the window gets back what the

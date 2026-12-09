@@ -3,11 +3,11 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi 
 import { componentsGeneric, defineSchema, defineTable, type FunctionReference, internalMutationGeneric, makeFunctionReference } from 'convex/server'
 import { v } from 'convex/values'
 import type { TestConvex } from 'convex-test'
-import { asUser, defineBackendTestApp, type TestUser, type TestUserOptions } from '../../src/convex/test'
-import { RECENT_SIGN_IN_SECONDS } from '../../src/convex/constants'
-import { type BackendErrorCode, getBackendError } from '../../src/convex/errors'
-import { setupBilling } from '../../src/convex/integrations/billing'
-import { setupEmail } from '../../src/convex/integrations/email'
+import { asUser, defineBackendTestApp, type TestUser, type TestUserOptions } from 'nuxt-backend/test'
+import { RECENT_SIGN_IN_SECONDS } from '#hub/constants'
+import { type BackendErrorCode, getBackendError } from '#hub/errors'
+import { setupBilling } from 'nuxt-backend/billing'
+import { setupEmail } from 'nuxt-backend/email'
 import { confirmationToken, unsubscribeToken } from '../../src/convex/email-preferences'
 import { catalog } from '../fixtures/registration/backend/billing.generated'
 import { SENSITIVE_ACTIONS, type SensitiveAction } from '../../src/convex/sensitive-actions'
@@ -655,10 +655,10 @@ const optInSetups = (() => {
 async function createOptInSetups() {
   type Scaffold = Record<string, { api: Record<string, unknown> }>
   const [{ setupAdmin }, { setupAccess, setupWaitlist }, { setupStorage }, { setupReferrals }] = await Promise.all([
-    import('nuxt-backend/admin'),
-    import('nuxt-backend/access'),
-    import('nuxt-backend/storage'),
-    import('nuxt-backend/billing'),
+    import('#dist/admin'),
+    import('#dist/access'),
+    import('#dist/storage'),
+    import('#dist/billing'),
   ])
   const own = {
     ...await import('../fixtures/registration/backend/account'),

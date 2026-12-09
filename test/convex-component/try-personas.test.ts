@@ -1,8 +1,8 @@
 /// <reference types="vite/client" />
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, makeFunctionReference } from 'convex/server'
-import { defineBackendTestApp } from '../../src/convex/test'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
+import { defineBackendTestApp } from 'nuxt-backend/test'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { PERSONAS } from '../../scripts/try/personas.mjs'
 import { fixturePanels } from '../../scripts/try/seeds.mjs'
 import schema from '../../website/backend/schema'

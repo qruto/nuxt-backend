@@ -2,11 +2,11 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { actionGeneric, componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import { asUser, defineBackendTestApp } from '../../src/convex/test'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import { getBackendError } from '../../src/convex/errors'
-import { type AdminUserPage, setupAdmin } from '../../src/convex/integrations/admin'
-import { createFunctions } from '../../src/convex/integrations/functions'
+import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { getBackendError } from '#hub/errors'
+import { type AdminUserPage, setupAdmin } from 'nuxt-backend/admin'
+import { createFunctions } from 'nuxt-backend/functions'
 
 // A sandbox deployment is a public demo whose dev inbox anyone may read: an
 // administrator there must be passkey-only and signed in to this session with

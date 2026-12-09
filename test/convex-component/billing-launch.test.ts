@@ -1,10 +1,10 @@
 /// <reference types="vite/client" />
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
 import { defineSchema, makeFunctionReference, type FunctionReference } from 'convex/server'
-import { getBackendError } from '../../src/convex/errors'
-import type { Pricing } from '../../src/convex/integrations/billing/types/records'
+import { getBackendError } from '#hub/errors'
+import type { Pricing } from '#hub/billing-records'
 import type { Billing } from '../../src/convex/integrations/billing/types/surface'
-import { asUser, defineBackendTestApp } from '../../src/convex/test'
+import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 
 // Billing not launched yet: a production deployment with no provider token
 // (the provider's account review comes after early access), through the
@@ -53,7 +53,7 @@ afterAll(() => {
 
 describe('billing not launched on production', () => {
   test('the instance names the state and why', async () => {
-    // The fixture is typed from the built package; `launch` is new in it.
+    // The fixture runs the build; its `billing` is typed as the sources' `Billing`, as every `nuxt-backend/*` import is here.
     const { billing } = await import('../fixtures/registration/backend/billing') as unknown as { billing: Billing }
     expect(billing.launch).toEqual({ launched: false, reason: 'no_access_token' })
   })

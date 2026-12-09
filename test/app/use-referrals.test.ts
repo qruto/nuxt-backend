@@ -2,9 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
-import { backendError } from '../../src/convex/errors'
+import { backendError } from '#hub/errors'
 import type { ReferralProgram } from '../../src/convex/integrations/referrals'
-import { createBackendMock, resetBackendMock, type BackendMock } from '../../src/runtime/test-utils'
+import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
 import { useReferrals, type UseReferralsReturn } from '../../src/runtime/vue/composables/use-referrals'
 
 // useReferrals over the backend mock: the person's code, made on the first

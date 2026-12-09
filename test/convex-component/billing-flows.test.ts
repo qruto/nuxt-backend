@@ -6,14 +6,14 @@ import type { TestConvex } from 'convex-test'
 import { PolarCore } from '@polar-sh/sdk/core.js'
 import { benefitsCreate } from '@polar-sh/sdk/funcs/benefitsCreate.js'
 import { productsUpdateBenefits } from '@polar-sh/sdk/funcs/productsUpdateBenefits.js'
-import { syncBillingCatalog } from '../../src/cli/billing/sync'
+import { syncBillingCatalog } from '#hub/billing-sync'
 import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-fake/server'
-import type { BillingCatalog } from '../../src/convex/catalog'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import { getBackendError } from '../../src/convex/errors'
+import type { BillingCatalog } from '#hub/catalog'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { getBackendError } from '#hub/errors'
 import type { Billing } from '../../src/convex/integrations/billing/types/surface'
-import type { createFunctions } from '../../src/convex/integrations/functions'
-import { asUser, defineBackendTestApp } from '../../src/convex/test'
+import type { createFunctions } from 'nuxt-backend/functions'
+import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
 
 // The billing flows end to end on the fake provider: the scaffold an app
@@ -85,7 +85,7 @@ const testApp = defineBackendTestApp(defineSchema({}), {
   },
   // Functions behind a plan's feature, on the withFeature tier the scaffold's functions.ts ships.
   [`${SCAFFOLD}gated.ts`]: async () => {
-    // The fixture is typed from the built package, whose `Billing` leaves out the @internal members.
+    // The fixture runs the build; its `billing` is typed as the sources' `Billing`, as every `nuxt-backend/*` import is here.
     const { billing } = await import('../fixtures/registration/backend/billing') as unknown as { billing: Billing }
     const { withFeature } = await import('../fixtures/registration/backend/functions') as { withFeature: ReturnType<typeof createFunctions>['withFeature'] }
     return {
@@ -106,7 +106,7 @@ const testApp = defineBackendTestApp(defineSchema({}), {
   },
   // A plan's quotas, counted where an app makes and removes the thing.
   [`${SCAFFOLD}projects.ts`]: async () => {
-    // The fixture is typed from the built package, whose `Billing` leaves out the @internal members.
+    // The fixture runs the build; its `billing` is typed as the sources' `Billing`, as every `nuxt-backend/*` import is here.
     const { billing } = await import('../fixtures/registration/backend/billing') as unknown as { billing: Billing }
     const vQuota = { quota: v.optional(v.string()), amount: v.optional(v.number()) }
     return {

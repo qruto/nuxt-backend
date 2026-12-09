@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { backendEnv } from '../../src/convex/app'
+import { backendEnv } from 'nuxt-backend/app'
 import { collectPreflightFindings, formatPreflightSummary, needsSetup, OPTIONAL_DEPLOYMENT_ENV, REQUIRED_DEPLOYMENT_ENV, type PreflightFinding } from '../../src/preflight'
 
 function byId(findings: PreflightFinding[], id: string): PreflightFinding {

@@ -4,13 +4,13 @@ import { componentsGeneric, defineSchema, defineTable, type FunctionReference, i
 import { v } from 'convex/values'
 import { generateImage, generateText } from 'ai'
 import { MockImageModelV4 } from 'ai/test'
-import backendTest, { asUser, defineBackendTestApp } from '../../src/convex/test'
+import backendTest, { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import { sweep } from '../../src/convex/components/backend/jobs'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import { backendError, getBackendError } from '../../src/convex/errors'
-import { defineJobQueue, type OnJobEnd, retryable, setupAi, vJobEnd } from '../../src/convex/integrations/ai'
-import type { Billing } from '../../src/convex/integrations/billing'
-import { setupRateLimiter } from '../../src/convex/integrations/rate-limit'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { backendError, getBackendError } from '#hub/errors'
+import { defineJobQueue, type OnJobEnd, retryable, setupAi, vJobEnd } from 'nuxt-backend/ai'
+import type { Billing } from 'nuxt-backend/billing'
+import { setupRateLimiter } from 'nuxt-backend/rate-limit'
 
 // defineJobQueue where it refuses and where a job goes wrong, the way
 // backend/jobs.ts and a strips module use it: a queue it cannot build, a job

@@ -10,9 +10,9 @@ import { eventsIngest } from '@polar-sh/sdk/funcs/eventsIngest.js'
 import { checkoutsCreate } from '@polar-sh/sdk/funcs/checkoutsCreate.js'
 import { customerSessionsCreate } from '@polar-sh/sdk/funcs/customerSessionsCreate.js'
 import { productsList } from '@polar-sh/sdk/funcs/productsList.js'
-import { type Billing, type BillingEntityCtx, setupBilling, type SpendReservation } from '../../src/convex/integrations/billing'
-import { setupEmail } from '../../src/convex/integrations/email'
-import { backendError, getBackendError } from '../../src/convex/errors'
+import { type Billing, type BillingEntityCtx, setupBilling, type SpendReservation } from 'nuxt-backend/billing'
+import { setupEmail } from 'nuxt-backend/email'
+import { backendError, getBackendError } from '#hub/errors'
 
 // Stub the standalone provider SDK functions the billing helpers call so
 // nothing hits the network. `provider.getCustomerByUserId` is spied per-test

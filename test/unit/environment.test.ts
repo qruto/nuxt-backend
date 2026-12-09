@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { backendEnvironment as appEnvironment } from '../../src/convex/app'
+import { backendEnvironment as appEnvironment } from 'nuxt-backend/app'
 import { backendEnvironment, contactMailbox, logsOtp, undeliverableReason } from '../../src/convex/delivery'
 import { BACKEND_ENVIRONMENTS, billingEnvironment, isLive, logsSignInCodes, parseBackendEnvironment, publishesDevInbox, trustsLocalOrigins } from '../../src/convex/environment'
 import { devInboxFinding, type ProductionPosture } from '../../src/cli/posture'

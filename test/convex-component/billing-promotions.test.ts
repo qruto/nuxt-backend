@@ -3,13 +3,13 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi 
 import { actionGeneric, componentsGeneric, defineSchema, internalActionGeneric, makeFunctionReference, type FunctionReference } from 'convex/server'
 import { v } from 'convex/values'
 import type { TestConvex } from 'convex-test'
-import { syncBillingCatalog } from '../../src/cli/billing/sync'
+import { syncBillingCatalog } from '#hub/billing-sync'
 import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-fake/server'
-import type { BillingCatalog } from '../../src/convex/catalog'
-import { getBackendError } from '../../src/convex/errors'
+import type { BillingCatalog } from '#hub/catalog'
+import { getBackendError } from '#hub/errors'
 import type { Billing } from '../../src/convex/integrations/billing/types/surface'
-import type { Pricing } from '../../src/convex/integrations/billing/types/records'
-import { asUser, defineBackendTestApp } from '../../src/convex/test'
+import type { Pricing } from '#hub/billing-records'
+import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
 
 // Promotions end to end on the fake provider: the catalog's discounts
@@ -76,7 +76,7 @@ const testApp = defineBackendTestApp(defineSchema({}), {
   // The app's own server code: a checkout with a discount only the server
   // applies, and a discount put on a subscription.
   [`${SCAFFOLD}promotions.ts`]: async () => {
-    // The fixture is typed from the built package, whose `Billing` leaves out the @internal members.
+    // The fixture runs the build; its `billing` is typed as the sources' `Billing`, as every `nuxt-backend/*` import is here.
     const { billing } = await import('../fixtures/registration/backend/billing') as unknown as { billing: Billing }
     const urls = { origin: SITE, successUrl: `${SITE}/billing` }
     return {
@@ -89,7 +89,7 @@ const testApp = defineBackendTestApp(defineSchema({}), {
   },
   // Another billing setup with the cohort hook: every Pro checkout gets founder pricing.
   [`${SCAFFOLD}cohort.ts`]: async () => {
-    const { setupBilling } = await import('../../src/convex/integrations/billing')
+    const { setupBilling } = await import('nuxt-backend/billing')
     const { email } = await import('../fixtures/registration/backend/email') as { email: Parameters<typeof setupBilling>[1]['email'] }
     const { catalog } = await import('../fixtures/registration/backend/billing.generated') as { catalog: Parameters<typeof setupBilling>[1]['catalog'] }
     const cohort = setupBilling(componentsGeneric() as never, {

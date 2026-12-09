@@ -17,7 +17,7 @@ import { createDodoProvider, dodoOrder, dodoSubscription, readDodoEvent } from '
 import { hmacSha256Hex, idOf, millis, providerClient, sha256Hex, stringMetadata } from '../../src/convex/integrations/billing/providers/http'
 import { createStripeProvider, readStripeEvent, STRIPE_API_VERSION, stripeInvoiceOrder, stripeSessionOrder, stripeSubscription, verifyStripeSignature } from '../../src/convex/integrations/billing/providers/stripe'
 import { providerFailurePasses, markPassing } from '../../src/convex/integrations/billing/provider-failure'
-import { backendError } from '../../src/convex/errors'
+import { backendError } from '#hub/errors'
 import { signingSecret } from '../helpers/secrets'
 
 // The commerce adapters for Stripe Managed Payments, Dodo Payments and

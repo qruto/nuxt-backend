@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runCommand } from 'citty'
 import { main } from '../../src/cli/main'
 import type { AccessAdmitReport } from '../../src/cli/admin'
-import { ConvexCliError, runConvex } from '../../src/convex-cli'
+import { ConvexCliError, runConvex } from '#hub/convex-cli'
 
 // `nuxt-backend access admit`: an invitation by address for each address
 // named, through the backend component's `access:admit`, cleaned as the
@@ -14,7 +14,7 @@ import { ConvexCliError, runConvex } from '../../src/convex-cli'
 // at sign-up runs in the access suites; the deployment here is a stub of
 // `convex run`.
 
-vi.mock('../../src/convex-cli', async importOriginal => ({ ...await importOriginal<typeof import('../../src/convex-cli')>(), runConvex: vi.fn() }))
+vi.mock('#hub/convex-cli', async importOriginal => ({ ...await importOriginal<typeof import('#hub/convex-cli')>(), runConvex: vi.fn() }))
 
 const DAY = 24 * 60 * 60 * 1000
 let dir: string

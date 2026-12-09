@@ -2,11 +2,11 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
 import { actionGeneric, componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import { asUser, defineBackendTestApp } from '../../src/convex/test'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
+import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { confirmationToken, DAY_MS, unsubscribeToken } from '../../src/convex/email-preferences'
-import { getBackendError } from '../../src/convex/errors'
-import { type EmailLinkView, type EmailTopicPreference, setupEmail } from '../../src/convex/integrations/email'
+import { getBackendError } from '#hub/errors'
+import { type EmailLinkView, type EmailTopicPreference, setupEmail } from 'nuxt-backend/email'
 
 // The preference center end to end: the app's setupEmail (topics, caps and
 // a postal address, as `backend/email.ts` declares them) over the mounted

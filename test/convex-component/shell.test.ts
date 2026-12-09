@@ -2,11 +2,11 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import { asUser, defineBackendTestApp, seedWorkspace } from '../../src/convex/test'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import { getBackendError } from '../../src/convex/errors'
-import { setupAccount } from '../../src/convex/integrations/account'
-import { defineActivation, setupAudit } from '../../src/convex/integrations/audit'
+import { asUser, defineBackendTestApp, seedWorkspace } from 'nuxt-backend/test'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { getBackendError } from '#hub/errors'
+import { setupAccount } from 'nuxt-backend/account'
+import { defineActivation, setupAudit } from 'nuxt-backend/audit'
 
 // The app shell's backend: the first run's mark on the account, and the
 // activation checklist, whose tasks tick off from the events the audit trail

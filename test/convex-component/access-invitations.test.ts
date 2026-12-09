@@ -1,12 +1,12 @@
 /// <reference types="vite/client" />
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric } from 'convex/server'
-import { asUser, defineBackendTestApp } from '../../src/convex/test'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import { getBackendError } from '../../src/convex/errors'
-import { setupAudit } from '../../src/convex/integrations/audit'
-import { setupEmail } from '../../src/convex/integrations/email'
-import { type AdmitResult, setupAccess } from '../../src/convex/integrations/launch'
+import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { getBackendError } from '#hub/errors'
+import { setupAudit } from 'nuxt-backend/audit'
+import { setupEmail } from 'nuxt-backend/email'
+import { type AdmitResult, setupAccess } from 'nuxt-backend/access'
 
 // "Email them" on the Access tab: an invitation by address, emailed. The
 // email goes from an action of its own, by the invitations' ids, in the

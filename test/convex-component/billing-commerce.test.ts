@@ -1,13 +1,13 @@
 /// <reference types="vite/client" />
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, makeFunctionReference, type FunctionReference } from 'convex/server'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import type { TestConvex } from 'convex-test'
-import type { BillingCatalog } from '../../src/convex/catalog'
+import type { BillingCatalog } from '#hub/catalog'
 import { hmacSha256Hex } from '../../src/convex/integrations/billing/providers/http'
 import type { Billing } from '../../src/convex/integrations/billing/types/surface'
-import { asUser, defineBackendTestApp } from '../../src/convex/test'
-import { getBackendError } from '../../src/convex/errors'
+import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import { getBackendError } from '#hub/errors'
 
 // Billing on Stripe Managed Payments, end to end from the package's
 // sources: `BILLING_PROVIDER=stripe` and the catalog definition in
@@ -39,8 +39,8 @@ const PRICES = { 'pro': 'price_pro_month', 'pro:year': 'price_pro_year', 'credit
 
 const built = vi.hoisted(() => ({ billing: undefined as Billing | undefined }))
 
-vi.mock('nuxt-backend/billing', async () => {
-  const source = await import('../../src/convex/integrations/billing')
+vi.mock('#dist/billing', async () => {
+  const source = await import('nuxt-backend/billing')
   const setupBilling: typeof source.setupBilling = (components, config) => {
     built.billing = source.setupBilling(components, { ...config, catalog: undefined, commerce: { definition: CATALOG, products: { sandbox: PRICES } } })
     return built.billing

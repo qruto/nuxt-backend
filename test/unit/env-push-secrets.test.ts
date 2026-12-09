@@ -6,7 +6,7 @@ import { runCommand } from 'citty'
 import { runBillingSync } from '../../src/cli/billing'
 import { main } from '../../src/cli/main'
 import { runDev } from '../../src/cli/dev'
-import { resolveConvexCli } from '../../src/convex-cli'
+import { resolveConvexCli } from '#hub/convex-cli'
 import { runEnvPush } from '../../src/env-push'
 import { fakeCredential } from '../helpers/secrets'
 

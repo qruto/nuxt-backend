@@ -3,8 +3,8 @@ import { defineComponent, h } from 'vue'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { clearNuxtData, useState } from '#app'
-import type { Pricing } from '../../src/convex/integrations/billing/types/records'
-import { createBackendMock } from '../../src/runtime/test-utils'
+import type { Pricing } from '#hub/billing-records'
+import { createBackendMock } from 'nuxt-backend/test-utils'
 import { usePricing, type UsePricingReturn } from '../../src/runtime/vue/composables/use-pricing'
 
 // The currency usePricing reads the pricing in, over the backend mock: the

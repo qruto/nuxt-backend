@@ -3,7 +3,7 @@ import { computed, defineComponent, h, toValue } from 'vue'
 import { mount } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { useRuntimeConfig } from '#imports'
-import type { PricedPack, PricedPlan } from '../../src/convex/integrations/billing/types/records'
+import type { PricedPack, PricedPlan } from '#hub/billing-records'
 import { pricingStructuredData } from '../../src/runtime/vue/utils/pricing-seo'
 
 // The pricing page's head: its meta description always, and with an SEO

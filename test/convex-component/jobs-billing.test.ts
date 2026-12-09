@@ -3,11 +3,11 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, defineTable, type FunctionReference, internalMutationGeneric, makeFunctionReference, mutationGeneric, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
 import { generateText } from 'ai'
-import { asUser, defineBackendTestApp, drain, seedBilling, stubBillingProvider, TEST_UNSAFE_CODE, type TestBillingProvider } from '../../src/convex/test'
-import type { ComponentApi } from '../../src/convex/components/backend/_generated/component'
-import { defineJobQueue, setupAi, type StepJob, vJobEnd, vOwedCharge } from '../../src/convex/integrations/ai'
-import { setupBilling } from '../../src/convex/integrations/billing'
-import { setupRateLimiter } from '../../src/convex/integrations/rate-limit'
+import { asUser, defineBackendTestApp, drain, seedBilling, stubBillingProvider, TEST_UNSAFE_CODE, type TestBillingProvider } from 'nuxt-backend/test'
+import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { defineJobQueue, setupAi, type StepJob, vJobEnd, vOwedCharge } from 'nuxt-backend/ai'
+import { setupBilling } from 'nuxt-backend/billing'
+import { setupRateLimiter } from 'nuxt-backend/rate-limit'
 
 // A print shop on the package's own billing, end to end: a comic is printed
 // page by page and charged for the pages it made (`charge: 'output'`), with

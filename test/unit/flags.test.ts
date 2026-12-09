@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { LABELS } from '../../src/convex/labels'
+import { LABELS } from '#hub/labels'
 import { BACKEND_FLAG_KEYS, BACKEND_FLAGS, defineFlags, evaluateFlag, FLAG_TARGETS_MAX, flagBucket, isOverrideProblem, MAINTENANCE_MESSAGE_MAX, normalizeOverride, PAUSE_FLAGS, ROLLOUT_BUCKETS } from '../../src/convex/flags'
 
 // The flags' rules, runtime-neutral: how a flag is declared, how it is

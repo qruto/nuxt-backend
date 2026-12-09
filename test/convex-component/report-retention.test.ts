@@ -2,9 +2,9 @@
 
 import { beforeEach, describe, expect, test } from 'vitest'
 import { convexTest } from 'convex-test'
-import component from '../../src/convex/test'
-import schema from '../../src/convex/components/backend/schema'
-import { APPEAL_WINDOW_MS } from '../../src/convex/constants'
+import component from 'nuxt-backend/test'
+import schema from '#hub/component-schema'
+import { APPEAL_WINDOW_MS } from '#hub/constants'
 import { MAINTENANCE_TASKS, REPORT_RETENTION_MS } from '../../src/convex/components/backend/maintenance'
 import { ACCOUNT_DATA_SOURCES } from '../../src/convex/account-data'
 

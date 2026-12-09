@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
 import { defineVitestProject } from '@nuxt/test-utils/config'
 import { scaffoldBackend } from './test/helpers/scaffold-backend.ts'
+import { testAliases } from './test/aliases.ts'
 import { backendTestAliases } from './src/runtime/test-utils/aliases.ts'
 
 const nuxtImportsTestAlias = fileURLToPath(new URL('./test/helpers/nuxt-imports.ts', import.meta.url))
@@ -61,6 +62,10 @@ export default defineConfig({
     },
     projects: [
       {
+        // In every project: the names a test imports instead of a relative
+        // path into src/ (`nuxt-backend/<subpath>`, `#hub/<name>`; see
+        // test/aliases.ts).
+        plugins: [testAliases()],
         resolve: {
           alias: {
             '#imports': nuxtImportsTestAlias,
@@ -86,8 +91,9 @@ export default defineConfig({
         // website's functions, and website/tsconfig.json extends a .nuxt/ that
         // only exists after `nuxt prepare website`, which this job skips.
         tsconfig: 'tsconfig.convex.json',
-        // The authorization probes run the scaffold's own backend files.
-        plugins: [scaffoldBackend()],
+        // The authorization probes run the scaffold's own backend files, on
+        // the build; the aliases answer the tests' own imports.
+        plugins: [scaffoldBackend(), testAliases()],
         test: {
           name: 'convex-component',
           include: ['test/convex-component/**/*.test.ts'],
@@ -99,6 +105,7 @@ export default defineConfig({
         // import read website/shared/, whose tsconfig extends a `.nuxt/`
         // this job never generates.
         tsconfig: 'tsconfig.json',
+        plugins: [testAliases()],
         test: {
           name: 'nuxt',
           include: ['test/nuxt/**/*.{test,spec}.ts'],
@@ -119,6 +126,7 @@ export default defineConfig({
         // so none of them mocks a module. The real client's tests stay in the
         // `nuxt` project above, which has no aliases.
         tsconfig: 'tsconfig.json',
+        plugins: [testAliases()],
         resolve: {
           alias: backendTestAliases(),
         },
@@ -148,6 +156,7 @@ export default defineConfig({
         // tsconfig: the website's extends a `.nuxt/` only its own job
         // generates, and without it nothing under website/ would transform.
         tsconfig: 'tsconfig.json',
+        plugins: [testAliases()],
         test: {
           name: 'docs',
           include: ['test/docs/**/*.{test,spec}.ts'],
@@ -177,6 +186,7 @@ export default defineConfig({
         },
       },
       {
+        plugins: [testAliases()],
         test: {
           // Boots real Nuxt instances against test/fixtures/registration
           // (`loadNuxt`, no build) and inspects the registration surface —
@@ -190,6 +200,7 @@ export default defineConfig({
         },
       },
       {
+        plugins: [testAliases()],
         test: {
           // Full builds of the example apps: one at a time, and a build can
           // legitimately take minutes on a cold cache.

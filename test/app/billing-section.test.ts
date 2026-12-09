@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
-import { createBackendMock, type BackendMock } from '../../src/runtime/test-utils'
+import { createBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
 import WorkspaceSettings from '../../src/runtime/vue/components/workspaces/WorkspaceSettings.vue'
 import { registerComponents } from '../helpers/register-components'
 

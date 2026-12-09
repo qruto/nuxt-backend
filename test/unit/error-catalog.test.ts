@@ -5,8 +5,8 @@ import { APIError } from 'better-auth/api'
 import { ConvexError } from 'convex/values'
 import { describe, expect, it } from 'vitest'
 import { authRefusal } from '../../src/convex/client/refusals'
-import { BACKEND_ERRORS, backendError, type BackendErrorCode, getBackendError, translateBackendError } from '../../src/convex/errors'
-import { createTranslate, LABELS } from '../../src/convex/labels'
+import { BACKEND_ERRORS, backendError, type BackendErrorCode, getBackendError, translateBackendError } from '#hub/errors'
+import { createTranslate, LABELS } from '#hub/labels'
 
 // The error catalog against everything that leans on it: every refusal the
 // package throws names a code the catalog holds, every code has a label, a
