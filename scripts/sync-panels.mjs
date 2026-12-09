@@ -64,6 +64,9 @@ export const TEMPLATE_ONLY = [
   // The catalog's ids for the template's own Polar organization; the site
   // syncs its own (`billing sync`), and owns the file.
   /^backend\/billing\.generated\.ts$/,
+  // The ids of the products the template sells at Stripe, Dodo or Creem: the
+  // site keeps its own sandbox's there, so it owns the file too.
+  /^backend\/billing\.products\.ts$/,
   // The pages' paths, which the module writes from each app's `backend.pages`.
   /^backend\/paths\.generated\.ts$/,
   // Tests run against the template (vitest.config.ts there); the site has no
@@ -92,6 +95,7 @@ export const OWNED = [
   /^backend\/counter\.ts$/,
   /^backend\/personas\.ts$/,
   /^backend\/billing\.generated\.ts$/,
+  /^backend\/billing\.products\.ts$/,
   /^backend\/paths\.generated\.ts$/,
 ]
 
