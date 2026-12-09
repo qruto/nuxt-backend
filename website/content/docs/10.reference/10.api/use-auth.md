@@ -14,23 +14,21 @@ navigation:
 
 ### UseAuthReturn
 
-Defined in: [src/runtime/vue/composables/use-auth.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-auth.ts)
-
 What `useAuth()` returns: the session, the role, an administrator's visit, and signing out.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="user"></a> `user` | `ComputedRef`\<[`BackendUser`](#backenduser) \| `null`\> | The signed-in account, or `null` when signed out or still loading. | [src/runtime/vue/composables/use-auth.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-auth.ts) |
-| <a id="session"></a> `session` | `ComputedRef`\<`any`\> | The session this browser holds, or `null`. | [src/runtime/vue/composables/use-auth.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-auth.ts) |
-| <a id="role"></a> `role` | `ComputedRef`\<`string`\> | The app-wide role; `'user'` when signed out or unset. | [src/runtime/vue/composables/use-auth.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-auth.ts) |
-| <a id="hasrole"></a> `hasRole` | (`role`) => `boolean` | Whether the account holds the app-wide role, or any one of several. | [src/runtime/vue/composables/use-auth.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-auth.ts) |
-| <a id="issignedin"></a> `isSignedIn` | `ComputedRef`\<`boolean`\> | Whether someone is signed in, read from the base module's auth state. | [src/runtime/vue/composables/use-auth.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-auth.ts) |
-| <a id="isready"></a> `isReady` | `ComputedRef`\<`boolean`\> | Whether a signed-in read can go: someone is signed in, and the backend connection holds their token. On every page load `isSignedIn` turns `true` a moment sooner, from the session, while the token is still on its way, and a query of a signed-in tier (`authed`, `workspace`, `admin`) started in that moment is refused `unauthenticated`. Skip such a query until this is `true`: `useQuery(api.strips.list, () => (isReady.value ? {} : 'skip'))`. | [src/runtime/vue/composables/use-auth.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-auth.ts) |
-| <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` while the session is still resolving. | [src/runtime/vue/composables/use-auth.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-auth.ts) |
-| <a id="impersonating"></a> `impersonating` | `ComputedRef`\<`boolean`\> | `true` while an administrator is visiting the account: `user` is the account visited, and every sensitive action is refused. The `impersonation` notice of `<BackendNotices>` says so on every page, and `useAdmin().stopImpersonating()` ends the visit. | [src/runtime/vue/composables/use-auth.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-auth.ts) |
-| <a id="signout"></a> `signOut` | () => `Promise`\<`void`\> | Sign this browser out. Rejects on failure. The app navigates after it on its own: a sign-out made here never sends the person to the sign-in page with `?redirect=`, as a session that ends elsewhere does. | [src/runtime/vue/composables/use-auth.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-auth.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="user"></a> `user` | `ComputedRef`\<[`BackendUser`](#backenduser) \| `null`\> | The signed-in account, or `null` when signed out or still loading. |
+| <a id="session"></a> `session` | `ComputedRef`\<`any`\> | The session this browser holds, or `null`. |
+| <a id="role"></a> `role` | `ComputedRef`\<`string`\> | The app-wide role; `'user'` when signed out or unset. |
+| <a id="hasrole"></a> `hasRole` | (`role`) => `boolean` | Whether the account holds the app-wide role, or any one of several. |
+| <a id="issignedin"></a> `isSignedIn` | `ComputedRef`\<`boolean`\> | Whether someone is signed in, read from the base module's auth state. |
+| <a id="isready"></a> `isReady` | `ComputedRef`\<`boolean`\> | Whether a signed-in read can go: someone is signed in, and the backend connection holds their token. On every page load `isSignedIn` turns `true` a moment sooner, from the session, while the token is still on its way, and a query of a signed-in tier (`authed`, `workspace`, `admin`) started in that moment is refused `unauthenticated`. Skip such a query until this is `true`: `useQuery(api.strips.list, () => (isReady.value ? {} : 'skip'))`. |
+| <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` while the session is still resolving. |
+| <a id="impersonating"></a> `impersonating` | `ComputedRef`\<`boolean`\> | `true` while an administrator is visiting the account: `user` is the account visited, and every sensitive action is refused. The `impersonation` notice of `<BackendNotices>` says so on every page, and `useAdmin().stopImpersonating()` ends the visit. |
+| <a id="signout"></a> `signOut` | () => `Promise`\<`void`\> | Sign this browser out. Rejects on failure. The app navigates after it on its own: a sign-out made here never sends the person to the sign-in page with `?redirect=`, as a session that ends elsewhere does. |
 
 ## Type Aliases
 
@@ -42,15 +40,13 @@ type BackendUser = BetterAuthUser & {
 };
 ```
 
-Defined in: [src/runtime/vue/composables/use-auth.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-auth.ts)
-
 The signed-in account, as the session carries it: `id`, `email`, `name`, `role`, `banned`, `image`, `locale`, …
 
 #### Type Declaration
 
-| Name | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| `banned?` | `boolean` \| `null` | Whether the account is banned. | [src/runtime/vue/composables/use-auth.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-auth.ts) |
+| Name | Type | Description |
+| ------ | ------ | ------ |
+| `banned?` | `boolean` \| `null` | Whether the account is banned. |
 
 ***
 
@@ -59,8 +55,6 @@ The signed-in account, as the session carries it: `id`, `email`, `name`, `role`,
 ```ts
 type BackendSession = NonNullable<NonNullable<BetterAuthSession["value"]["data"]>["session"]>;
 ```
-
-Defined in: [src/runtime/vue/composables/use-auth.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-auth.ts)
 
 The session this browser holds: its `id`, `expiresAt`, the active workspace, and who opened it.
 
@@ -71,8 +65,6 @@ The session this browser holds: its `id`, `expiresAt`, the active workspace, and
 ```ts
 function useAuth(): UseAuthReturn;
 ```
-
-Defined in: [src/runtime/vue/composables/use-auth.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-auth.ts)
 
 Who is signed in: the session, the app-wide role, whether an
 administrator is visiting, and signing out. Nothing else: sign-in is

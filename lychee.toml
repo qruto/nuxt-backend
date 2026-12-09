@@ -66,12 +66,12 @@ exclude = [
   # GitHub settings pages answer a logged-out client with 404, not 403, so
   # `accept` below cannot cover them (RELEASE.md links the Actions settings).
   "^https?://github\\.com/.*/settings(/|$)",
-  # This repository's own files on main: the API reference's "Defined in"
-  # links (about 1,400, which TypeDoc writes from this checkout) and the docs'
-  # links to the policy files and the examples. Each names a path in the very
-  # checkout this job runs on, and test/docs/docs-contract.test.ts fails on a
-  # path that does not exist. Asking github.com for them all in one run is
-  # what got answered with 503s (issue #96).
+  # This repository's own files on main: the docs' links to the policy
+  # files and the examples. Each names a path in the very checkout this job
+  # runs on, and test/docs/docs-contract.test.ts fails on a path that does
+  # not exist. Asking github.com for them all in one run is what got answered
+  # with 503s (issue #96), back when the API reference linked each symbol's
+  # source as well.
   "^https://github\\.com/qruto/nuxt-backend/(blob|tree)/main/",
   # The docs site's own pages (and their Markdown twins). They are the pages
   # under website/content in this checkout, which the same docs test holds

@@ -42,24 +42,20 @@ stable, as are the health routes.
 
 ### ReportErrorOptions
 
-Defined in: [src/convex/integrations/monitoring.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/monitoring.ts)
-
 **`Experimental`**
 
 What a report says about where an error happened.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="function"></a> `function?` | `string` | **`Experimental`** The function it happened in, `digest:send`, or the route, `imports webhook`. | [src/convex/integrations/monitoring.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/monitoring.ts) |
-| <a id="tags"></a> `tags?` | `Record`\<`string`, `string`\> | **`Experimental`** More tags to search the report by. | [src/convex/integrations/monitoring.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/monitoring.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="function"></a> `function?` | `string` | **`Experimental`** The function it happened in, `digest:send`, or the route, `imports webhook`. |
+| <a id="tags"></a> `tags?` | `Record`\<`string`, `string`\> | **`Experimental`** More tags to search the report by. |
 
 ***
 
 ### CheckInOptions
-
-Defined in: [src/convex/integrations/monitoring.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/monitoring.ts)
 
 **`Experimental`**
 
@@ -67,11 +63,11 @@ A check-in's status, and what keeps its monitor in step with the code.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="status"></a> `status?` | [`CheckInStatus`](#checkinstatus) | **`Experimental`** Default `ok`. `in_progress` when a long job starts, then `ok` or `error` when it ends. | [src/convex/integrations/monitoring.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/monitoring.ts) |
-| <a id="schedule"></a> `schedule?` | [`BackendCronSchedule`](#backendcronschedule) | **`Experimental`** The job's schedule, `every` an interval or on a `cron` expression. Given, the first check-in creates the monitor, and every later one keeps its schedule in step with the code. | [src/convex/integrations/monitoring.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/monitoring.ts) |
-| <a id="durationms"></a> `durationMs?` | `number` | **`Experimental`** How long the run took, in milliseconds. | [src/convex/integrations/monitoring.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/monitoring.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="status"></a> `status?` | [`CheckInStatus`](#checkinstatus) | **`Experimental`** Default `ok`. `in_progress` when a long job starts, then `ok` or `error` when it ends. |
+| <a id="schedule"></a> `schedule?` | [`BackendCronSchedule`](#backendcronschedule) | **`Experimental`** The job's schedule, `every` an interval or on a `cron` expression. Given, the first check-in creates the monitor, and every later one keeps its schedule in step with the code. |
+| <a id="durationms"></a> `durationMs?` | `number` | **`Experimental`** How long the run took, in milliseconds. |
 
 ## Type Aliases
 
@@ -80,8 +76,6 @@ A check-in's status, and what keeps its monitor in step with the code.
 ```ts
 type CronInterval = Parameters<Crons["interval"]>[1];
 ```
-
-Defined in: [src/convex/monitoring.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/monitoring.ts)
 
 **`Experimental`**
 
@@ -103,8 +97,6 @@ type BackendCronSchedule =
 };
 ```
 
-Defined in: [src/convex/monitoring.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/monitoring.ts)
-
 **`Experimental`**
 
 When a monitored job runs, as its monitor expects it: `every` an
@@ -117,8 +109,6 @@ interval, or on a `cron` expression (five fields, UTC).
 ```ts
 type CheckInStatus = "ok" | "error" | "in_progress";
 ```
-
-Defined in: [src/convex/monitoring.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/monitoring.ts)
 
 **`Experimental`**
 
@@ -137,8 +127,6 @@ const MONITORING_TAGS: {
 };
 ```
 
-Defined in: [src/convex/monitoring.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/monitoring.ts)
-
 **`Experimental`**
 
 The tags an event about a backend call carries. Brand-neutral, so a search
@@ -147,12 +135,12 @@ browser, the Nuxt server or the backend itself.
 
 #### Type Declaration
 
-| Name | Type | Default value | Description | Defined in |
-| ------ | ------ | ------ | ------ | ------ |
-| <a id="property-function"></a> `function` | `"backend.function"` | `'backend.function'` | The function the call ran, `billing:checkout`, or the webhook it came in on, `billing webhook`. | [src/convex/monitoring.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/monitoring.ts) |
-| <a id="property-code"></a> `code` | `"backend.code"` | `'backend.code'` | Its catalog code (`unavailable`), or `none` for a crash or an app's own error. | [src/convex/monitoring.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/monitoring.ts) |
-| <a id="property-reason"></a> `reason` | `"backend.reason"` | `'backend.reason'` | An `unavailable` refusal's `service` and `reason`, as `billing/provider_refused`. | [src/convex/monitoring.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/monitoring.ts) |
-| <a id="property-source"></a> `source` | `"backend.source"` | `'backend.source'` | Where it was reported from: `browser`, `server` or `backend`. | [src/convex/monitoring.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/monitoring.ts) |
+| Name | Type | Default value | Description |
+| ------ | ------ | ------ | ------ |
+| <a id="property-function"></a> `function` | `"backend.function"` | `'backend.function'` | The function the call ran, `billing:checkout`, or the webhook it came in on, `billing webhook`. |
+| <a id="property-code"></a> `code` | `"backend.code"` | `'backend.code'` | Its catalog code (`unavailable`), or `none` for a crash or an app's own error. |
+| <a id="property-reason"></a> `reason` | `"backend.reason"` | `'backend.reason'` | An `unavailable` refusal's `service` and `reason`, as `billing/provider_refused`. |
+| <a id="property-source"></a> `source` | `"backend.source"` | `'backend.source'` | Where it was reported from: `browser`, `server` or `backend`. |
 
 ## Functions
 
@@ -161,8 +149,6 @@ browser, the Nuxt server or the backend itself.
 ```ts
 function reportError(error, options?): Promise<boolean>;
 ```
-
-Defined in: [src/convex/integrations/monitoring.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/monitoring.ts)
 
 **`Experimental`**
 
@@ -210,8 +196,6 @@ export const send = internalAction({
 ```ts
 function checkIn(job, options?): Promise<boolean>;
 ```
-
-Defined in: [src/convex/integrations/monitoring.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/monitoring.ts)
 
 **`Experimental`**
 
@@ -281,8 +265,6 @@ export const pruneCheckIn = internalAction({
 function reportingErrors<Ctx, Args, Result>(handler, options?): (ctx, ...args) => Promise<Result>;
 ```
 
-Defined in: [src/convex/integrations/monitoring.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/monitoring.ts)
-
 **`Experimental`**
 
 An action handler that reports what it throws ([reportError](#reporterror)), then
@@ -329,8 +311,6 @@ function checkingIn<Ctx, Args, Result>(
    handler
 ): (ctx, ...args) => Promise<Result>;
 ```
-
-Defined in: [src/convex/integrations/monitoring.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/monitoring.ts)
 
 **`Experimental`**
 
@@ -380,8 +360,6 @@ export const send = internalAction({
 ```ts
 function isReportable(error): boolean;
 ```
-
-Defined in: [src/convex/monitoring.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/monitoring.ts)
 
 **`Experimental`**
 

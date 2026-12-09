@@ -24,8 +24,6 @@ const default: ComponentDefinition<any, {
 }>;
 ```
 
-Defined in: [src/convex/components/backend/convex.config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/components/backend/convex.config.ts)
-
 The all-in-one `backend` Convex component: auth tables + adapter, transactional
 email (with the Resend component nested inside), the billing entitlement cache,
 and gift purchases — one mount, one dashboard entry.

@@ -14,42 +14,38 @@ navigation:
 
 ### UseBillingSectionOptions
 
-Defined in: [src/runtime/vue/composables/use-billing-section.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing-section.ts)
-
 Options for [useBillingSection](#usebillingsection).
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="labels"></a> `labels?` | `MaybeRefOrGetter`\< \| [`LabelOverrides`](/docs/reference/api/use-labels#labeloverrides)\<\{ `title`: `string`; `emailNotice`: `string`; `emailOptOut`: `string`; `description`: `string`; `period`: \{ `month`: `string`; `year`: `string`; \}; `interval`: `string`; `intervals`: \{ `month`: `string`; `year`: `string`; \}; `save`: `string`; `currency`: `string`; `loading`: `string`; `empty`: `string`; `soon`: `string`; `credits`: \{ `month`: `string`; `year`: `string`; \}; `welcome`: `string`; `retired`: `string`; `packCredits`: `string`; `perCredit`: `string`; `lessPerCredit`: `string`; `bestValue`: `string`; `promotion`: \{ `once`: `string`; `months`: `string`; `forever`: `string`; `pack`: `string`; `ends`: `string`; \}; `contact`: `string`; `subscribe`: `string`; `switch`: `string`; `upgrade`: `string`; `downgrade`: `string`; `switchInterval`: \{ `month`: `string`; `year`: `string`; \}; `scheduled`: `string`; `cancel`: `string`; `uncancel`: `string`; `trial`: \{ `day`: `string`; `week`: `string`; `month`: `string`; `year`: `string`; \}; `current`: `string`; `signIn`: `string`; `signInFree`: `string`; `returnsToFree`: `string`; `topUp`: `string`; `portal`: `string`; `checkingOut`: `string`; `changing`: `string`; `canceling`: `string`; `uncanceling`: `string`; `openingPortal`: `string`; `managed`: `string`; `finishingPurchase`: `string`; `confirmTitle`: `string`; `confirmEnds`: `string`; `confirmEndsPeriod`: `string`; `confirmCancel`: `string`; `changeTitle`: `string`; `billedAt`: \{ `month`: `string`; `year`: `string`; \}; `changeNow`: `string`; `changeLater`: `string`; `changeLaterPeriod`: `string`; `changeTrial`: `string`; `changeTrialEnds`: `string`; `changeTrialLater`: `string`; `changeGifted`: `string`; `confirmChange`: `string`; `switchingPlan`: `string`; `keepCurrent`: `string`; \}\> \| `undefined`\> | Copy for the switch's confirmation (`change`), over `appConfig.backend.labels.pricing` and the translations. | [src/runtime/vue/composables/use-billing-section.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing-section.ts) |
-| <a id="enabled"></a> `enabled?` | `MaybeRefOrGetter`\<`boolean`\> | While this is `false` no pricing is read for a switch, and none is offered (default `true`). | [src/runtime/vue/composables/use-billing-section.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing-section.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="labels"></a> `labels?` | `MaybeRefOrGetter`\< \| [`LabelOverrides`](/docs/reference/api/use-labels#labeloverrides)\<\{ `title`: `string`; `emailNotice`: `string`; `emailOptOut`: `string`; `description`: `string`; `period`: \{ `month`: `string`; `year`: `string`; \}; `interval`: `string`; `intervals`: \{ `month`: `string`; `year`: `string`; \}; `save`: `string`; `currency`: `string`; `loading`: `string`; `empty`: `string`; `soon`: `string`; `credits`: \{ `month`: `string`; `year`: `string`; \}; `welcome`: `string`; `retired`: `string`; `packCredits`: `string`; `perCredit`: `string`; `lessPerCredit`: `string`; `bestValue`: `string`; `promotion`: \{ `once`: `string`; `months`: `string`; `forever`: `string`; `pack`: `string`; `ends`: `string`; \}; `contact`: `string`; `subscribe`: `string`; `switch`: `string`; `upgrade`: `string`; `downgrade`: `string`; `switchInterval`: \{ `month`: `string`; `year`: `string`; \}; `scheduled`: `string`; `cancel`: `string`; `uncancel`: `string`; `trial`: \{ `day`: `string`; `week`: `string`; `month`: `string`; `year`: `string`; \}; `current`: `string`; `signIn`: `string`; `signInFree`: `string`; `returnsToFree`: `string`; `topUp`: `string`; `portal`: `string`; `checkingOut`: `string`; `changing`: `string`; `canceling`: `string`; `uncanceling`: `string`; `openingPortal`: `string`; `managed`: `string`; `finishingPurchase`: `string`; `confirmTitle`: `string`; `confirmEnds`: `string`; `confirmEndsPeriod`: `string`; `confirmCancel`: `string`; `changeTitle`: `string`; `billedAt`: \{ `month`: `string`; `year`: `string`; \}; `changeNow`: `string`; `changeLater`: `string`; `changeLaterPeriod`: `string`; `changeTrial`: `string`; `changeTrialEnds`: `string`; `changeTrialLater`: `string`; `changeGifted`: `string`; `confirmChange`: `string`; `switchingPlan`: `string`; `keepCurrent`: `string`; \}\> \| `undefined`\> | Copy for the switch's confirmation (`change`), over `appConfig.backend.labels.pricing` and the translations. |
+| <a id="enabled"></a> `enabled?` | `MaybeRefOrGetter`\<`boolean`\> | While this is `false` no pricing is read for a switch, and none is offered (default `true`). |
 
 ***
 
 ### UseBillingSectionReturn
 
-Defined in: [src/runtime/vue/composables/use-billing-section.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing-section.ts)
-
 What [useBillingSection](#usebillingsection) returns.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="state"></a> `state` | `ComputedRef`\<[`BillingSectionState`](#billingsectionstate)\> | The state the section shows (see [BillingSectionState](#billingsectionstate)). | [src/runtime/vue/composables/use-billing-section.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing-section.ts) |
-| <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` until the plan is known, unless its read failed, and while a return from checkout is being finished (`useBilling().isFinishingCheckout`): mark the section busy. | [src/runtime/vue/composables/use-billing-section.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing-section.ts) |
-| <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while a pause or a gifted plan's checkout is on its way. | [src/runtime/vue/composables/use-billing-section.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing-section.ts) |
-| <a id="error"></a> `error` | `ComputedRef`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last action failed, else why the plan could not be read, else `null`. | [src/runtime/vue/composables/use-billing-section.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing-section.ts) |
-| <a id="actions"></a> `actions` | `ComputedRef`\<[`BillingSectionAction`](#billingsectionaction)[]\> | What the state calls for, in the order the section offers it: on a failed payment the portal first, then the plan's ways back (resume, keep, cancel the scheduled change), the portal, then a switch, a pause and a cancellation where each is open. A gifted plan's one offer is to keep it. Empty for anyone who does not manage the billing (`useBilling().canManage`), on the free plan, while loading and after a failed read. | [src/runtime/vue/composables/use-billing-section.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing-section.ts) |
-| <a id="switchable"></a> `switchable` | `ComputedRef`\<`boolean`\> | Whether a switch is offered: a running plan, not gifted, set to end, paused or already changing, with a price to switch to (`change.targets`). | [src/runtime/vue/composables/use-billing-section.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing-section.ts) |
-| <a id="pausable"></a> `pausable` | `ComputedRef`\<`boolean`\> | Whether a pause is offered: a running plan, not gifted, set to end, paused, past due or in its trial (the provider pauses only an active subscription), with no pause scheduled (`resumesAt` is `null`), on a provider that pauses until a date (`useBilling().canPause`). | [src/runtime/vue/composables/use-billing-section.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing-section.ts) |
-| <a id="cancellable"></a> `cancellable` | `ComputedRef`\<`boolean`\> | Whether a cancellation is offered: a running plan, not gifted, set to end already or paused, which the provider would refuse a second one for. | [src/runtime/vue/composables/use-billing-section.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing-section.ts) |
-| <a id="pauselengths"></a> `pauseLengths` | readonly `number`[] | The lengths a pause is offered for, in months: [PAUSE\_MONTHS](#pause_months). | [src/runtime/vue/composables/use-billing-section.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing-section.ts) |
-| <a id="resumesafter"></a> `resumesAfter` | (`months`) => `Date` \| `null` | When a pause of `months` from the period's end resumes: the period's end moved on by whole months in UTC the way the provider counts them, the same day of the month, or its last when the month is shorter (a period ending January 31 paused for a month resumes February 28). `null` while the period's end is not known. | [src/runtime/vue/composables/use-billing-section.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing-section.ts) |
-| <a id="pause"></a> `pause` | (`months`) => `Promise`\<`void`\> | Pause the plan from the period's end for `months`, resuming by itself on `resumesAfter(months)`. Rejects as `useBilling().pause` does. | [src/runtime/vue/composables/use-billing-section.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing-section.ts) |
-| <a id="keepgifted"></a> `keepGifted` | (`options?`) => `Promise`\<`void`\> | Keep a gifted plan: an ordinary checkout of its plan (`options` go with it, `{ redirect: true }` by default), which moves the pass to the paid plan in place. | [src/runtime/vue/composables/use-billing-section.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing-section.ts) |
-| <a id="change"></a> `change` | [`UsePlanChangeReturn`](/docs/reference/api/use-plan-change#useplanchangereturn) | The switch to another plan or billing period, and its confirmation (`usePlanChange`). | [src/runtime/vue/composables/use-billing-section.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing-section.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="state"></a> `state` | `ComputedRef`\<[`BillingSectionState`](#billingsectionstate)\> | The state the section shows (see [BillingSectionState](#billingsectionstate)). |
+| <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` until the plan is known, unless its read failed, and while a return from checkout is being finished (`useBilling().isFinishingCheckout`): mark the section busy. |
+| <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while a pause or a gifted plan's checkout is on its way. |
+| <a id="error"></a> `error` | `ComputedRef`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last action failed, else why the plan could not be read, else `null`. |
+| <a id="actions"></a> `actions` | `ComputedRef`\<[`BillingSectionAction`](#billingsectionaction)[]\> | What the state calls for, in the order the section offers it: on a failed payment the portal first, then the plan's ways back (resume, keep, cancel the scheduled change), the portal, then a switch, a pause and a cancellation where each is open. A gifted plan's one offer is to keep it. Empty for anyone who does not manage the billing (`useBilling().canManage`), on the free plan, while loading and after a failed read. |
+| <a id="switchable"></a> `switchable` | `ComputedRef`\<`boolean`\> | Whether a switch is offered: a running plan, not gifted, set to end, paused or already changing, with a price to switch to (`change.targets`). |
+| <a id="pausable"></a> `pausable` | `ComputedRef`\<`boolean`\> | Whether a pause is offered: a running plan, not gifted, set to end, paused, past due or in its trial (the provider pauses only an active subscription), with no pause scheduled (`resumesAt` is `null`), on a provider that pauses until a date (`useBilling().canPause`). |
+| <a id="cancellable"></a> `cancellable` | `ComputedRef`\<`boolean`\> | Whether a cancellation is offered: a running plan, not gifted, set to end already or paused, which the provider would refuse a second one for. |
+| <a id="pauselengths"></a> `pauseLengths` | readonly `number`[] | The lengths a pause is offered for, in months: [PAUSE\_MONTHS](#pause_months). |
+| <a id="resumesafter"></a> `resumesAfter` | (`months`) => `Date` \| `null` | When a pause of `months` from the period's end resumes: the period's end moved on by whole months in UTC the way the provider counts them, the same day of the month, or its last when the month is shorter (a period ending January 31 paused for a month resumes February 28). `null` while the period's end is not known. |
+| <a id="pause"></a> `pause` | (`months`) => `Promise`\<`void`\> | Pause the plan from the period's end for `months`, resuming by itself on `resumesAfter(months)`. Rejects as `useBilling().pause` does. |
+| <a id="keepgifted"></a> `keepGifted` | (`options?`) => `Promise`\<`void`\> | Keep a gifted plan: an ordinary checkout of its plan (`options` go with it, `{ redirect: true }` by default), which moves the pass to the paid plan in place. |
+| <a id="change"></a> `change` | [`UsePlanChangeReturn`](/docs/reference/api/use-plan-change#useplanchangereturn) | The switch to another plan or billing period, and its confirmation (`usePlanChange`). |
 
 ## Type Aliases
 
@@ -58,8 +54,6 @@ What [useBillingSection](#usebillingsection) returns.
 ```ts
 type PlanState = typeof PLAN_STATES[number];
 ```
-
-Defined in: [src/runtime/vue/composables/use-billing-section.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing-section.ts)
 
 The state a running plan is in: the first of [PLAN\_STATES](#plan_states) that holds.
 
@@ -70,8 +64,6 @@ The state a running plan is in: the first of [PLAN\_STATES](#plan_states) that h
 ```ts
 type BillingSectionState = "loading" | "error" | "free" | PlanState;
 ```
-
-Defined in: [src/runtime/vue/composables/use-billing-section.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing-section.ts)
 
 The state the billing section shows: `'loading'` until the plan is known,
 `'error'` when it could not be read (never a plan it might not be),
@@ -93,8 +85,6 @@ type BillingSectionAction =
   | "cancel";
 ```
 
-Defined in: [src/runtime/vue/composables/use-billing-section.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing-section.ts)
-
 One thing a billing manager can do with the plan, as the billing section
 offers it: keep a gifted plan by checking it out, open the portal (to
 update the payment method first when one failed), resume a pause, keep a
@@ -108,8 +98,6 @@ billing period, pause it, cancel it.
 ```ts
 const PLAN_STATES: readonly ["gifted", "past_due", "paused", "canceling", "changing", "trialing", "active"];
 ```
-
-Defined in: [src/runtime/vue/composables/use-billing-section.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing-section.ts)
 
 The states a running plan can be in, in the order they are tried: the
 first that holds is the one shown. A plan pass gifted until its end date,
@@ -125,8 +113,6 @@ page lists them in this order (test/docs pins it).
 const PAUSE_MONTHS: readonly [1, 2, 3];
 ```
 
-Defined in: [src/runtime/vue/composables/use-billing-section.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing-section.ts)
-
 The lengths of a pause the section offers, in months from the period's end.
 
 ## Functions
@@ -136,8 +122,6 @@ The lengths of a pause the section offers, in months from the period's end.
 ```ts
 function useBillingSection(options?): UseBillingSectionReturn;
 ```
-
-Defined in: [src/runtime/vue/composables/use-billing-section.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-billing-section.ts)
 
 The billing section of `/settings` without its markup: the state the
 plan is in, in the order the section tries them (a gifted plan, a failed

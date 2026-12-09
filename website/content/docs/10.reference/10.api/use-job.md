@@ -14,111 +14,99 @@ navigation:
 
 ### JobProgress
 
-Defined in: [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts)
-
 How far a job got, as `job.progress` reports it.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="done"></a> `done` | `number` | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="total"></a> `total` | `number` | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="label"></a> `label?` | `string` | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="done"></a> `done` | `number` |
+| <a id="total"></a> `total` | `number` |
+| <a id="label"></a> `label?` | `string` |
 
 ***
 
 ### JobView
 
-Defined in: [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts)
-
 A job as `getJob` reads it, for `useJob`.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="id"></a> `id` | `string` | - | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="kind"></a> `kind` | `string` | - | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="status"></a> `status` | `"failed"` \| `"canceled"` \| `"running"` \| `"queued"` \| `"done"` | - | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="waitingon"></a> `waitingOn?` | `"owner"` \| `"paused"` \| `"line"` | - | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="position"></a> `position?` | `number` \| `null` | - | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="estimatedwait"></a> `estimatedWait?` | `number` | - | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="progress"></a> `progress?` | [`JobProgress`](#jobprogress) | - | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="result"></a> `result?` | `unknown` | - | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="error"></a> `error?` | `Record`\<`string`, `unknown`\> | Why it failed, as a catalog error payload: `{ code, ...fields }`. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="joinedat"></a> `joinedAt` | `number` | - | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="startedat"></a> `startedAt?` | `number` | - | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="endedat"></a> `endedAt?` | `number` | - | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="cancancel"></a> `canCancel` | `boolean` | Whether the caller may cancel it. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="provenance"></a> `provenance?` | [`JobProvenance`](#jobprovenance) | What made its result, once it is `done` and `setupAi({ provenance })` is on: the models its steps called, when it finished, and the ids of the inputs its `ctx.storeImage` calls named. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="charged"></a> `charged` | `number` | The credits it was charged so far: its `cost` once charged at start, what `job.charge` charged for a kind charged by output, `0` before a charge. A failed or canceled job's refund may still be on its way. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="free"></a> `free` | `boolean` | Put in line `{ free: true }`: it holds, charges and counts nothing. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
-| <a id="owed"></a> `owed?` | [`JobOwed`](/docs/reference/api/ai#jobowed) | A charge it still owes, for a kind charged by output whose `job.charge` the provider refused: the credits, and whether the queue gave up trying (`givenUp`, after its last try or at once for a refusal no try changes) or still tries. `charged` reads `0` until it lands. Absent when nothing is owed. | [src/convex/integrations/ai/jobs.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/jobs.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="id"></a> `id` | `string` | - |
+| <a id="kind"></a> `kind` | `string` | - |
+| <a id="status"></a> `status` | `"failed"` \| `"canceled"` \| `"running"` \| `"queued"` \| `"done"` | - |
+| <a id="waitingon"></a> `waitingOn?` | `"owner"` \| `"paused"` \| `"line"` | - |
+| <a id="position"></a> `position?` | `number` \| `null` | - |
+| <a id="estimatedwait"></a> `estimatedWait?` | `number` | - |
+| <a id="progress"></a> `progress?` | [`JobProgress`](#jobprogress) | - |
+| <a id="result"></a> `result?` | `unknown` | - |
+| <a id="error"></a> `error?` | `Record`\<`string`, `unknown`\> | Why it failed, as a catalog error payload: `{ code, ...fields }`. |
+| <a id="joinedat"></a> `joinedAt` | `number` | - |
+| <a id="startedat"></a> `startedAt?` | `number` | - |
+| <a id="endedat"></a> `endedAt?` | `number` | - |
+| <a id="cancancel"></a> `canCancel` | `boolean` | Whether the caller may cancel it. |
+| <a id="provenance"></a> `provenance?` | [`JobProvenance`](#jobprovenance) | What made its result, once it is `done` and `setupAi({ provenance })` is on: the models its steps called, when it finished, and the ids of the inputs its `ctx.storeImage` calls named. |
+| <a id="charged"></a> `charged` | `number` | The credits it was charged so far: its `cost` once charged at start, what `job.charge` charged for a kind charged by output, `0` before a charge. A failed or canceled job's refund may still be on its way. |
+| <a id="free"></a> `free` | `boolean` | Put in line `{ free: true }`: it holds, charges and counts nothing. |
+| <a id="owed"></a> `owed?` | [`JobOwed`](/docs/reference/api/ai#jobowed) | A charge it still owes, for a kind charged by output whose `job.charge` the provider refused: the credits, and whether the queue gave up trying (`givenUp`, after its last try or at once for a refusal no try changes) or still tries. `charged` reads `0` until it lands. Absent when nothing is owed. |
 
 ***
 
 ### JobProvenance
 
-Defined in: [src/convex/integrations/ai/provenance.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/provenance.ts)
-
 What made a result: the models its calls went to, when it finished, and the ids of its inputs.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="models"></a> `models` | `string`[] | - | [src/convex/integrations/ai/provenance.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/provenance.ts) |
-| <a id="finishedat"></a> `finishedAt` | `number` | - | [src/convex/integrations/ai/provenance.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/provenance.ts) |
-| <a id="inputs"></a> `inputs` | `string`[] | Ids of your own rows and files it was made from, never their content. | [src/convex/integrations/ai/provenance.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/ai/provenance.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="models"></a> `models` | `string`[] | - |
+| <a id="finishedat"></a> `finishedAt` | `number` | - |
+| <a id="inputs"></a> `inputs` | `string`[] | Ids of your own rows and files it was made from, never their content. |
 
 ***
 
 ### JobApiRefs
 
-Defined in: [src/runtime/vue/composables/use-job.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-job.ts)
-
 The job functions re-exported from your `backend/jobs.ts`.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="getjob"></a> `getJob?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, \{ `jobId`: `string`; \}, [`JobView`](#jobview) \| `null`\> | [src/runtime/vue/composables/use-job.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-job.ts) |
-| <a id="canceljob"></a> `cancelJob?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"public"`, \{ `jobId`: `string`; `refund?`: `boolean`; \}, `null`\> | [src/runtime/vue/composables/use-job.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-job.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="getjob"></a> `getJob?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, \{ `jobId`: `string`; \}, [`JobView`](#jobview) \| `null`\> |
+| <a id="canceljob"></a> `cancelJob?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"public"`, \{ `jobId`: `string`; `refund?`: `boolean`; \}, `null`\> |
 
 ***
 
 ### UseJobOptions
 
-Defined in: [src/runtime/vue/composables/use-job.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-job.ts)
-
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="api"></a> `api?` | [`JobApiRefs`](#jobapirefs) | Override the injected `api.jobs` namespace. | [src/runtime/vue/composables/use-job.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-job.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="api"></a> `api?` | [`JobApiRefs`](#jobapirefs) | Override the injected `api.jobs` namespace. |
 
 ***
 
 ### UseJobReturn
 
-Defined in: [src/runtime/vue/composables/use-job.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-job.ts)
-
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="status-1"></a> `status` | `ComputedRef`\<`"failed"` \| `"canceled"` \| `"running"` \| `"queued"` \| `"done"` \| `undefined`\> | Where the job is; `undefined` while it loads, and for a job the caller may not read. | [src/runtime/vue/composables/use-job.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-job.ts) |
-| <a id="waitingon-1"></a> `waitingOn` | `ComputedRef`\<`"owner"` \| `"paused"` \| `"line"` \| `undefined`\> | What holds a waiting job: a slot (`'line'`), its owner's other jobs (`'owner'`) or a paused queue (`'paused'`); `undefined` once it runs. | [src/runtime/vue/composables/use-job.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-job.ts) |
-| <a id="position-1"></a> `position` | `ComputedRef`\<`number` \| `null` \| `undefined`\> | About its place in line while it waits, `1` starts next; `null` past 100 jobs ahead, while `'owner'` or `'paused'`, and once it runs. | [src/runtime/vue/composables/use-job.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-job.ts) |
-| <a id="estimatedwait-1"></a> `estimatedWait` | `ComputedRef`\<`number` \| `undefined`\> | About how long until it starts, in ms; `undefined` while paused, once it runs, and before any job has finished. | [src/runtime/vue/composables/use-job.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-job.ts) |
-| <a id="progress-1"></a> `progress` | `ComputedRef`\<[`JobProgress`](#jobprogress) \| `undefined`\> | What the job last reported with `job.progress`. | [src/runtime/vue/composables/use-job.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-job.ts) |
-| <a id="result-1"></a> `result` | `ComputedRef`\<`unknown`\> | What its handler returned, once it is `done`. | [src/runtime/vue/composables/use-job.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-job.ts) |
-| <a id="provenance-1"></a> `provenance` | `ComputedRef`\<[`JobProvenance`](#jobprovenance) \| `undefined`\> | What made the result, once it is `done` and `setupAi({ provenance })` is on: the models its steps called, when it finished, and the ids of its inputs. `<AiLabel :provenance>` shows it. | [src/runtime/vue/composables/use-job.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-job.ts) |
-| <a id="error-1"></a> `error` | `ComputedRef`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why it failed, as a catalog error whose message is safe to show; `null` otherwise. | [src/runtime/vue/composables/use-job.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-job.ts) |
-| <a id="cancancel-1"></a> `canCancel` | `ComputedRef`\<`boolean`\> | Whether the caller may cancel it now. | [src/runtime/vue/composables/use-job.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-job.ts) |
-| <a id="cancel"></a> `cancel` | () => `Promise`\<`void`\> | Take it out of line and release its hold; a running job stops after its current step, and stays charged. | [src/runtime/vue/composables/use-job.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-job.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="status-1"></a> `status` | `ComputedRef`\<`"failed"` \| `"canceled"` \| `"running"` \| `"queued"` \| `"done"` \| `undefined`\> | Where the job is; `undefined` while it loads, and for a job the caller may not read. |
+| <a id="waitingon-1"></a> `waitingOn` | `ComputedRef`\<`"owner"` \| `"paused"` \| `"line"` \| `undefined`\> | What holds a waiting job: a slot (`'line'`), its owner's other jobs (`'owner'`) or a paused queue (`'paused'`); `undefined` once it runs. |
+| <a id="position-1"></a> `position` | `ComputedRef`\<`number` \| `null` \| `undefined`\> | About its place in line while it waits, `1` starts next; `null` past 100 jobs ahead, while `'owner'` or `'paused'`, and once it runs. |
+| <a id="estimatedwait-1"></a> `estimatedWait` | `ComputedRef`\<`number` \| `undefined`\> | About how long until it starts, in ms; `undefined` while paused, once it runs, and before any job has finished. |
+| <a id="progress-1"></a> `progress` | `ComputedRef`\<[`JobProgress`](#jobprogress) \| `undefined`\> | What the job last reported with `job.progress`. |
+| <a id="result-1"></a> `result` | `ComputedRef`\<`unknown`\> | What its handler returned, once it is `done`. |
+| <a id="provenance-1"></a> `provenance` | `ComputedRef`\<[`JobProvenance`](#jobprovenance) \| `undefined`\> | What made the result, once it is `done` and `setupAi({ provenance })` is on: the models its steps called, when it finished, and the ids of its inputs. `<AiLabel :provenance>` shows it. |
+| <a id="error-1"></a> `error` | `ComputedRef`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why it failed, as a catalog error whose message is safe to show; `null` otherwise. |
+| <a id="cancancel-1"></a> `canCancel` | `ComputedRef`\<`boolean`\> | Whether the caller may cancel it now. |
+| <a id="cancel"></a> `cancel` | () => `Promise`\<`void`\> | Take it out of line and release its hold; a running job stops after its current step, and stays charged. |
 
 ## Functions
 
@@ -127,8 +115,6 @@ Defined in: [src/runtime/vue/composables/use-job.ts](https://github.com/qruto/nu
 ```ts
 function useJob(jobId, options?): UseJobReturn;
 ```
-
-Defined in: [src/runtime/vue/composables/use-job.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-job.ts)
 
 **`Experimental`**
 

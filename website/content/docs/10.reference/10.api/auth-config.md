@@ -14,16 +14,14 @@ navigation:
 
 ### DefineBackendAuthConfigOptions
 
-Defined in: [src/convex/auth.config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/auth.config.ts)
-
 Where the backend's tokens come from.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="paths"></a> `paths?` | `Partial`\<[`BackendPaths`](/docs/reference/api/auth#backendpaths)\> | The app's paths, from the `paths.generated.ts` the Nuxt module writes: `authRoute`, where the token signer's JWKS is served, is the one read here. Default `/api/auth`. | [src/convex/auth.config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/auth.config.ts) |
-| <a id="jwks"></a> `jwks?` | `string` | A static JWKS, for a deployment that sets its signing keys itself instead of storing them. | [src/convex/auth.config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/auth.config.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="paths"></a> `paths?` | `Partial`\<[`BackendPaths`](/docs/reference/api/auth#backendpaths)\> | The app's paths, from the `paths.generated.ts` the Nuxt module writes: `authRoute`, where the token signer's JWKS is served, is the one read here. Default `/api/auth`. |
+| <a id="jwks"></a> `jwks?` | `string` | A static JWKS, for a deployment that sets its signing keys itself instead of storing them. |
 
 ## Variables
 
@@ -33,8 +31,6 @@ Where the backend's tokens come from.
 default: AuthConfig;
 ```
 
-Defined in: [src/convex/auth.config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/auth.config.ts)
-
 ## Functions
 
 ### defineBackendAuthConfig()
@@ -42,8 +38,6 @@ Defined in: [src/convex/auth.config.ts](https://github.com/qruto/nuxt-backend/bl
 ```ts
 function defineBackendAuthConfig(options?): AuthConfig;
 ```
-
-Defined in: [src/convex/auth.config.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/auth.config.ts)
 
 The Convex auth config that trusts the backend's tokens: the session JWTs
 the `backend` component signs, verified against its JWKS on the

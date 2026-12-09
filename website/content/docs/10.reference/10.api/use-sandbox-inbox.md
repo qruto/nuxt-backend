@@ -14,62 +14,54 @@ navigation:
 
 ### SandboxMessage
 
-Defined in: [src/runtime/vue/composables/use-sandbox-inbox.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-sandbox-inbox.ts)
-
 A message in the dev inbox (mirrors the component `inbox` action).
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="from"></a> `from` | `string` | - | [src/runtime/vue/composables/use-sandbox-inbox.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-sandbox-inbox.ts) |
-| <a id="subject"></a> `subject` | `string` | - | [src/runtime/vue/composables/use-sandbox-inbox.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-sandbox-inbox.ts) |
-| <a id="text"></a> `text?` | `string` | Only the newest message carries its body. | [src/runtime/vue/composables/use-sandbox-inbox.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-sandbox-inbox.ts) |
-| <a id="html"></a> `html?` | `string` | - | [src/runtime/vue/composables/use-sandbox-inbox.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-sandbox-inbox.ts) |
-| <a id="receivedat"></a> `receivedAt` | `number` | When the provider accepted it, as epoch ms. | [src/runtime/vue/composables/use-sandbox-inbox.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-sandbox-inbox.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="from"></a> `from` | `string` | - |
+| <a id="subject"></a> `subject` | `string` | - |
+| <a id="text"></a> `text?` | `string` | Only the newest message carries its body. |
+| <a id="html"></a> `html?` | `string` | - |
+| <a id="receivedat"></a> `receivedAt` | `number` | When the provider accepted it, as epoch ms. |
 
 ***
 
 ### SandboxInboxApi
 
-Defined in: [src/runtime/vue/composables/use-sandbox-inbox.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-sandbox-inbox.ts)
-
 The `email` function group re-exported from your `backend/email.ts`.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="getsandboxinbox"></a> `getSandboxInbox?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `address`: `string`; \}, [`SandboxMessage`](#sandboxmessage)[]\> | [src/runtime/vue/composables/use-sandbox-inbox.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-sandbox-inbox.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="getsandboxinbox"></a> `getSandboxInbox?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `address`: `string`; \}, [`SandboxMessage`](#sandboxmessage)[]\> |
 
 ***
 
 ### UseSandboxInboxOptions
 
-Defined in: [src/runtime/vue/composables/use-sandbox-inbox.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-sandbox-inbox.ts)
-
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="address"></a> `address` | `MaybeRefOrGetter`\<`string` \| `null` \| `undefined`\> | The test address to read (a value, ref or getter). Reading pauses while it is `undefined` or blank. | [src/runtime/vue/composables/use-sandbox-inbox.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-sandbox-inbox.ts) |
-| <a id="api"></a> `api?` | [`SandboxInboxApi`](#sandboxinboxapi) | Override the injected `api.email` namespace (or the `getSandboxInbox` ref). | [src/runtime/vue/composables/use-sandbox-inbox.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-sandbox-inbox.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="address"></a> `address` | `MaybeRefOrGetter`\<`string` \| `null` \| `undefined`\> | The test address to read (a value, ref or getter). Reading pauses while it is `undefined` or blank. |
+| <a id="api"></a> `api?` | [`SandboxInboxApi`](#sandboxinboxapi) | Override the injected `api.email` namespace (or the `getSandboxInbox` ref). |
 
 ***
 
 ### UseSandboxInboxReturn
 
-Defined in: [src/runtime/vue/composables/use-sandbox-inbox.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-sandbox-inbox.ts)
-
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="messages"></a> `messages` | `ComputedRef`\<[`SandboxMessage`](#sandboxmessage)[] \| `undefined`\> | The inbox, newest first: `undefined` until the first read lands, without an address, and after a failed read. | [src/runtime/vue/composables/use-sandbox-inbox.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-sandbox-inbox.ts) |
-| <a id="latest"></a> `latest` | `ComputedRef`\<[`SandboxMessage`](#sandboxmessage) \| `undefined`\> | The newest message, if any. | [src/runtime/vue/composables/use-sandbox-inbox.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-sandbox-inbox.ts) |
-| <a id="code"></a> `code` | `ComputedRef`\<`string` \| `undefined`\> | The first six-digit code in the newest message — a sign-in code, typically. | [src/runtime/vue/composables/use-sandbox-inbox.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-sandbox-inbox.ts) |
-| <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` until the first read for the current address lands; `false` without one. | [src/runtime/vue/composables/use-sandbox-inbox.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-sandbox-inbox.ts) |
-| <a id="error"></a> `error` | `ComputedRef`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the inbox could not be read, or `null`. | [src/runtime/vue/composables/use-sandbox-inbox.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-sandbox-inbox.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="messages"></a> `messages` | `ComputedRef`\<[`SandboxMessage`](#sandboxmessage)[] \| `undefined`\> | The inbox, newest first: `undefined` until the first read lands, without an address, and after a failed read. |
+| <a id="latest"></a> `latest` | `ComputedRef`\<[`SandboxMessage`](#sandboxmessage) \| `undefined`\> | The newest message, if any. |
+| <a id="code"></a> `code` | `ComputedRef`\<`string` \| `undefined`\> | The first six-digit code in the newest message — a sign-in code, typically. |
+| <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` until the first read for the current address lands; `false` without one. |
+| <a id="error"></a> `error` | `ComputedRef`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the inbox could not be read, or `null`. |
 
 ## Functions
 
@@ -78,8 +70,6 @@ Defined in: [src/runtime/vue/composables/use-sandbox-inbox.ts](https://github.co
 ```ts
 function useSandboxInbox(options): UseSandboxInboxReturn;
 ```
-
-Defined in: [src/runtime/vue/composables/use-sandbox-inbox.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-sandbox-inbox.ts)
 
 **`Experimental`**
 

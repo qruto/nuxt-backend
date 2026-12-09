@@ -14,8 +14,6 @@ navigation:
 
 ### ProviderUnsupportedError
 
-Defined in: [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts)
-
 **`Experimental`**
 
 A call a provider's API does not offer: the app shows the dashboard or the portal instead.
@@ -35,8 +33,6 @@ new ProviderUnsupportedError(
    hint
 ): ProviderUnsupportedError;
 ```
-
-Defined in: [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts)
 
 **`Experimental`**
 
@@ -58,20 +54,18 @@ Defined in: [src/convex/integrations/billing/providers/types.ts](https://github.
 
 #### Properties
 
-| Property | Modifier | Type | Default value | Description | Overrides | Inherited from | Defined in |
-| ------ | ------ | ------ | ------ | ------ | ------ | ------ | ------ |
-| <a id="name-5"></a> `name` | `readonly` | `"ProviderUnsupportedError"` | `'ProviderUnsupportedError'` | **`Experimental`** | `Error.name` | - | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="provider-1"></a> `provider` | `readonly` | [`BillingProviderName`](#billingprovidername-3) | `undefined` | **`Experimental`** | - | - | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="operation"></a> `operation` | `readonly` | `string` | `undefined` | **`Experimental`** | - | - | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="cause"></a> `cause?` | `public` | `unknown` | `undefined` | **`Experimental`** | - | `Error.cause` | node\_modules/typescript/lib/lib.es2022.error.d.ts:24 |
-| <a id="message"></a> `message` | `public` | `string` | `undefined` | **`Experimental`** | - | `Error.message` | node\_modules/typescript/lib/lib.es5.d.ts:1075 |
-| <a id="stack"></a> `stack?` | `public` | `string` | `undefined` | **`Experimental`** | - | `Error.stack` | node\_modules/typescript/lib/lib.es5.d.ts:1076 |
+| Property | Modifier | Type | Default value | Description | Overrides | Inherited from |
+| ------ | ------ | ------ | ------ | ------ | ------ | ------ |
+| <a id="name-5"></a> `name` | `readonly` | `"ProviderUnsupportedError"` | `'ProviderUnsupportedError'` | **`Experimental`** | `Error.name` | - |
+| <a id="provider-1"></a> `provider` | `readonly` | [`BillingProviderName`](#billingprovidername-3) | `undefined` | **`Experimental`** | - | - |
+| <a id="operation"></a> `operation` | `readonly` | `string` | `undefined` | **`Experimental`** | - | - |
+| <a id="cause"></a> `cause?` | `public` | `unknown` | `undefined` | **`Experimental`** | - | `Error.cause` |
+| <a id="message"></a> `message` | `public` | `string` | `undefined` | **`Experimental`** | - | `Error.message` |
+| <a id="stack"></a> `stack?` | `public` | `string` | `undefined` | **`Experimental`** | - | `Error.stack` |
 
 ***
 
 ### ProviderHttpError
-
-Defined in: [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts)
 
 **`Experimental`**
 
@@ -96,8 +90,6 @@ new ProviderHttpError(
 ): ProviderHttpError;
 ```
 
-Defined in: [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts)
-
 **`Experimental`**
 
 ###### Parameters
@@ -119,38 +111,34 @@ Defined in: [src/convex/integrations/billing/providers/types.ts](https://github.
 
 #### Properties
 
-| Property | Modifier | Type | Default value | Description | Overrides | Inherited from | Defined in |
-| ------ | ------ | ------ | ------ | ------ | ------ | ------ | ------ |
-| <a id="name-6"></a> `name` | `readonly` | `"ProviderHttpError"` | `'ProviderHttpError'` | **`Experimental`** | `Error.name` | - | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="provider-2"></a> `provider` | `readonly` | [`BillingProviderName`](#billingprovidername-3) | `undefined` | **`Experimental`** | - | - | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="operation-1"></a> `operation` | `readonly` | `string` | `undefined` | **`Experimental`** | - | - | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="statuscode"></a> `statusCode` | `readonly` | `number` | `undefined` | **`Experimental`** | - | - | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="code-1"></a> `code` | `readonly` | `string` \| `undefined` | `undefined` | **`Experimental`** | - | - | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="cause-1"></a> `cause?` | `public` | `unknown` | `undefined` | **`Experimental`** | - | `Error.cause` | node\_modules/typescript/lib/lib.es2022.error.d.ts:24 |
-| <a id="message-1"></a> `message` | `public` | `string` | `undefined` | **`Experimental`** | - | `Error.message` | node\_modules/typescript/lib/lib.es5.d.ts:1075 |
-| <a id="stack-1"></a> `stack?` | `public` | `string` | `undefined` | **`Experimental`** | - | `Error.stack` | node\_modules/typescript/lib/lib.es5.d.ts:1076 |
+| Property | Modifier | Type | Default value | Description | Overrides | Inherited from |
+| ------ | ------ | ------ | ------ | ------ | ------ | ------ |
+| <a id="name-6"></a> `name` | `readonly` | `"ProviderHttpError"` | `'ProviderHttpError'` | **`Experimental`** | `Error.name` | - |
+| <a id="provider-2"></a> `provider` | `readonly` | [`BillingProviderName`](#billingprovidername-3) | `undefined` | **`Experimental`** | - | - |
+| <a id="operation-1"></a> `operation` | `readonly` | `string` | `undefined` | **`Experimental`** | - | - |
+| <a id="statuscode"></a> `statusCode` | `readonly` | `number` | `undefined` | **`Experimental`** | - | - |
+| <a id="code-1"></a> `code` | `readonly` | `string` \| `undefined` | `undefined` | **`Experimental`** | - | - |
+| <a id="cause-1"></a> `cause?` | `public` | `unknown` | `undefined` | **`Experimental`** | - | `Error.cause` |
+| <a id="message-1"></a> `message` | `public` | `string` | `undefined` | **`Experimental`** | - | `Error.message` |
+| <a id="stack-1"></a> `stack?` | `public` | `string` | `undefined` | **`Experimental`** | - | `Error.stack` |
 
 ## Interfaces
 
 ### CatalogCreditGrant
 
-Defined in: [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts)
-
 A credit grant a plan or pack carries (a provider meter-credit benefit).
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="meter"></a> `meter` | `string` | The catalog meter key the credits land on. | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
-| <a id="units"></a> `units` | `number` | Units granted (per cycle for plans, once for packs). | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
-| <a id="rollover"></a> `rollover?` | `boolean` | Carry unused credits into the next cycle. Defaults to `false` for plan grants (use-it-or-lose-it monthly allowances) and `true` for packs (purchased credits keep). | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="meter"></a> `meter` | `string` | The catalog meter key the credits land on. |
+| <a id="units"></a> `units` | `number` | Units granted (per cycle for plans, once for packs). |
+| <a id="rollover"></a> `rollover?` | `boolean` | Carry unused credits into the next cycle. Defaults to `false` for plan grants (use-it-or-lose-it monthly allowances) and `true` for packs (purchased credits keep). |
 
 ***
 
 ### MeterUnit
-
-Defined in: [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts)
 
 What a meter counts, as the packaged labels name it: its word for each
 plural category of the language (`Intl.PluralRules`), `one` and
@@ -160,37 +148,33 @@ leaves out reads as `other`, and a heading as `other` with a capital.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="one"></a> `one` | `string` | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
-| <a id="other"></a> `other` | `string` | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
-| <a id="zero"></a> `zero?` | `string` | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
-| <a id="two"></a> `two?` | `string` | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
-| <a id="few"></a> `few?` | `string` | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
-| <a id="many"></a> `many?` | `string` | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="one"></a> `one` | `string` |
+| <a id="other"></a> `other` | `string` |
+| <a id="zero"></a> `zero?` | `string` |
+| <a id="two"></a> `two?` | `string` |
+| <a id="few"></a> `few?` | `string` |
+| <a id="many"></a> `many?` | `string` |
 
 ***
 
 ### CatalogMeter
 
-Defined in: [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts)
-
 A usage meter, keyed by the event name spends use (`spendCredits({ meter })`).
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="aggregation"></a> `aggregation?` | `"count"` \| `"sum"` | How events aggregate: `'sum'` (default) sums `property` across events — multi-credit spends in one event; `'count'` counts events (1 credit per event, not refundable). | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
-| <a id="property"></a> `property?` | `string` | The metadata property summed by `'sum'` meters. Default `'amount'`. | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
-| <a id="eventname"></a> `eventName?` | `string` | Event name the meter filters on. Defaults to the catalog key. | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
-| <a id="unit"></a> `unit?` | [`MeterUnit`](#meterunit) | The unit it counts in, for the packaged labels ("Buy pages", "120 pages left."): `billing sync` writes it to the generated map, and the balance, pricing and usage reads carry it. Without it they say "credits", in every language the package speaks. | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="aggregation"></a> `aggregation?` | `"count"` \| `"sum"` | How events aggregate: `'sum'` (default) sums `property` across events — multi-credit spends in one event; `'count'` counts events (1 credit per event, not refundable). |
+| <a id="property"></a> `property?` | `string` | The metadata property summed by `'sum'` meters. Default `'amount'`. |
+| <a id="eventname"></a> `eventName?` | `string` | Event name the meter filters on. Defaults to the catalog key. |
+| <a id="unit"></a> `unit?` | [`MeterUnit`](#meterunit) | The unit it counts in, for the packaged labels ("Buy pages", "120 pages left."): `billing sync` writes it to the generated map, and the balance, pricing and usage reads carry it. Without it they say "credits", in every language the package speaks. |
 
 ***
 
 ### CatalogPlanPrices
-
-Defined in: [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts)
 
 A plan's prices in cents, one per billing interval it is sold at. Each
 becomes a product of its own at the provider, tagged with the plan's key
@@ -200,16 +184,14 @@ catalog's free plan (see [CatalogPlan.prices](#prices)).
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="month"></a> `month?` | `number` | Billed every month. | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
-| <a id="year"></a> `year?` | `number` | Billed every year. | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="month"></a> `month?` | `number` | Billed every month. |
+| <a id="year"></a> `year?` | `number` | Billed every year. |
 
 ***
 
 ### CatalogPlanCreditGrant
-
-Defined in: [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts)
 
 A plan's credit grant, given every billing cycle — a month on the monthly
 price, a year on the yearly one. `units` as a number is the monthly
@@ -222,77 +204,69 @@ allowance, and the yearly product grants twelve times it once a year;
 
 #### Properties
 
-| Property | Type | Description | Inherited from | Defined in |
-| ------ | ------ | ------ | ------ | ------ |
-| <a id="meter-1"></a> `meter` | `string` | The catalog meter key the credits land on. | [`CatalogCreditGrant`](#catalogcreditgrant).[`meter`](#meter) | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
-| <a id="rollover-1"></a> `rollover?` | `boolean` | Carry unused credits into the next cycle. Defaults to `false` for plan grants (use-it-or-lose-it monthly allowances) and `true` for packs (purchased credits keep). | [`CatalogCreditGrant`](#catalogcreditgrant).[`rollover`](#rollover) | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
-| <a id="units-1"></a> `units` | \| `number` \| `Partial`\<`Record`\<[`CatalogInterval`](#cataloginterval), `number`\>\> | - | - | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
-| <a id="once"></a> `once?` | `boolean` | Grant the credits once, as welcome credits, instead of every cycle: the free plan's alone. Each person gets `units` (a whole number) once, when the first billing entity they own first starts on the free plan, as soon as the reverse trial begins if the catalog has one (not when it ends), and never again: not for a second workspace, an account made again with their address, a retry or a concurrent start. The person is the owner's address, tags and dots taken out, kept as a hash, as the reverse trial counts it (outside production, a `delivered+<label>@resend.dev` sandbox address whole). `billing sync` pushes no credit benefit for them: they land as a refund-shaped usage event on a sum meter (`meter` needs a `property`), keyed `welcome:<entityId>`. | - | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
+| Property | Type | Description | Inherited from |
+| ------ | ------ | ------ | ------ |
+| <a id="meter-1"></a> `meter` | `string` | The catalog meter key the credits land on. | [`CatalogCreditGrant`](#catalogcreditgrant).[`meter`](#meter) |
+| <a id="rollover-1"></a> `rollover?` | `boolean` | Carry unused credits into the next cycle. Defaults to `false` for plan grants (use-it-or-lose-it monthly allowances) and `true` for packs (purchased credits keep). | [`CatalogCreditGrant`](#catalogcreditgrant).[`rollover`](#rollover) |
+| <a id="units-1"></a> `units` | \| `number` \| `Partial`\<`Record`\<[`CatalogInterval`](#cataloginterval), `number`\>\> | - | - |
+| <a id="once"></a> `once?` | `boolean` | Grant the credits once, as welcome credits, instead of every cycle: the free plan's alone. Each person gets `units` (a whole number) once, when the first billing entity they own first starts on the free plan, as soon as the reverse trial begins if the catalog has one (not when it ends), and never again: not for a second workspace, an account made again with their address, a retry or a concurrent start. The person is the owner's address, tags and dots taken out, kept as a hash, as the reverse trial counts it (outside production, a `delivered+<label>@resend.dev` sandbox address whole). `billing sync` pushes no credit benefit for them: they land as a refund-shaped usage event on a sum meter (`meter` needs a `property`), keyed `welcome:<entityId>`. | - |
 
 ***
 
 ### CatalogPlanGift
 
-Defined in: [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts)
-
 A plan's gift as a pass: the lengths it is sold for.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="months"></a> `months` | readonly (`1` \| `3` \| `12`)[] | Which of 1, 3 and 12 months the plan can be gifted for. | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="months"></a> `months` | readonly (`1` \| `3` \| `12`)[] | Which of 1, 3 and 12 months the plan can be gifted for. |
 
 ***
 
 ### CatalogPlan
 
-Defined in: [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts)
-
 A subscription plan: one recurring product per priced interval.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="name"></a> `name` | `string` | - | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
-| <a id="description"></a> `description?` | `string` | - | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
-| <a id="prices"></a> `prices` | \| [`CatalogPlanPrices`](#catalogplanprices) \| [`CatalogCurrencyPrices`](#catalogcurrencyprices) | Price in cents per interval: `{ month: 2900, year: 29000 }`, in the catalog's [BillingCatalog.currency](#currency); or per currency, `{ usd: { month: 2900 }, eur: { month: 2700 } }`. `{ month: 0 }` makes the plan the catalog's free plan: a real subscription the provider holds, started for every new billing entity and again whenever a paid plan ends, so its credits and features are granted like any plan's. A catalog has at most one, priced by the month only, with no trial and no `usage`; it is never checked out, and a checkout of a paid plan upgrades it in place. | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
-| <a id="credits"></a> `credits?` | [`CatalogPlanCreditGrant`](#catalogplancreditgrant) | Credits included with the plan, granted every cycle (see [CatalogPlanCreditGrant](#catalogplancreditgrant)). | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
-| <a id="features"></a> `features?` | `string`[] | Feature-benefit keys (from [BillingCatalog.features](#features-1)) this plan grants. | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
-| <a id="trial"></a> `trial?` | `CatalogTrial` | Free trial before the first charge, on every interval. `billing sync` pushes a change to it. `{ pass: true }` makes it a reverse trial: a pass every new workspace starts on, with no card. | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
-| <a id="metercycle"></a> `meterCycle?` | `"month"` | Run the plan's meters on a monthly cycle on every price: a yearly price then charges once a year while its credits are granted, and its usage invoiced, every month (the provider's meter cycle). `billing sync` sets it on the plan's yearly product as it creates it; the provider never changes a product's meter cycle afterwards. | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
-| <a id="usage"></a> `usage?` | `CatalogUsagePrice`[] | Metered prices charged on top of the fixed price (pay-as-you-go overage), every cycle. | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
-| <a id="gift"></a> `gift?` | [`CatalogPlanGift`](#catalogplangift) | **`Experimental`** Make the plan giftable as a pass, for these lengths: someone buys it once and a workspace on the free plan holds it for that long, with no card and no renewal. `billing sync` makes two private products for it: a one-time purchase product per length (the months at the monthly price, 12 at the yearly one when the plan has it) and one free pass product carrying the plan's benefits. Needs a free plan to return to. | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
-| <a id="taxbehavior"></a> `taxBehavior?` | `CatalogTaxBehavior` | Tax treatment of the price. Defaults to the organization's setting. | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
-| <a id="customfields"></a> `customFields?` | `string`[] | Checkout field keys (from [BillingCatalog.customFields](#customfields-2)) to collect. | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
-| <a id="retired"></a> `retired?` | `boolean` | Retire the plan: `billing sync` archives its products, so nobody new can check out or switch to it, while everyone subscribed keeps it, renews on it and can switch away. Keep a retired plan in the catalog — its ids stay in the generated map, so a subscriber's plan still reads back by its key. | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
-| <a id="quotas"></a> `quotas?` | `Record`\<`string`, `number` \| `"unlimited"`\> | **`Experimental`** How many of each quota (keys from [BillingCatalog.quotas](#quotas-1)) the plan allows: a whole number, or `'unlimited'`. A quota the plan leaves out allows none. `billing sync` pushes them as one feature-flag benefit on the plan's products, `<plan>-quotas`, and pushes a change to them; a plan that drops them all keeps the benefit, its limits cleared. | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="name"></a> `name` | `string` | - |
+| <a id="description"></a> `description?` | `string` | - |
+| <a id="prices"></a> `prices` | \| [`CatalogPlanPrices`](#catalogplanprices) \| [`CatalogCurrencyPrices`](#catalogcurrencyprices) | Price in cents per interval: `{ month: 2900, year: 29000 }`, in the catalog's [BillingCatalog.currency](#currency); or per currency, `{ usd: { month: 2900 }, eur: { month: 2700 } }`. `{ month: 0 }` makes the plan the catalog's free plan: a real subscription the provider holds, started for every new billing entity and again whenever a paid plan ends, so its credits and features are granted like any plan's. A catalog has at most one, priced by the month only, with no trial and no `usage`; it is never checked out, and a checkout of a paid plan upgrades it in place. |
+| <a id="credits"></a> `credits?` | [`CatalogPlanCreditGrant`](#catalogplancreditgrant) | Credits included with the plan, granted every cycle (see [CatalogPlanCreditGrant](#catalogplancreditgrant)). |
+| <a id="features"></a> `features?` | `string`[] | Feature-benefit keys (from [BillingCatalog.features](#features-1)) this plan grants. |
+| <a id="trial"></a> `trial?` | `CatalogTrial` | Free trial before the first charge, on every interval. `billing sync` pushes a change to it. `{ pass: true }` makes it a reverse trial: a pass every new workspace starts on, with no card. |
+| <a id="metercycle"></a> `meterCycle?` | `"month"` | Run the plan's meters on a monthly cycle on every price: a yearly price then charges once a year while its credits are granted, and its usage invoiced, every month (the provider's meter cycle). `billing sync` sets it on the plan's yearly product as it creates it; the provider never changes a product's meter cycle afterwards. |
+| <a id="usage"></a> `usage?` | `CatalogUsagePrice`[] | Metered prices charged on top of the fixed price (pay-as-you-go overage), every cycle. |
+| <a id="gift"></a> `gift?` | [`CatalogPlanGift`](#catalogplangift) | **`Experimental`** Make the plan giftable as a pass, for these lengths: someone buys it once and a workspace on the free plan holds it for that long, with no card and no renewal. `billing sync` makes two private products for it: a one-time purchase product per length (the months at the monthly price, 12 at the yearly one when the plan has it) and one free pass product carrying the plan's benefits. Needs a free plan to return to. |
+| <a id="taxbehavior"></a> `taxBehavior?` | `CatalogTaxBehavior` | Tax treatment of the price. Defaults to the organization's setting. |
+| <a id="customfields"></a> `customFields?` | `string`[] | Checkout field keys (from [BillingCatalog.customFields](#customfields-2)) to collect. |
+| <a id="retired"></a> `retired?` | `boolean` | Retire the plan: `billing sync` archives its products, so nobody new can check out or switch to it, while everyone subscribed keeps it, renews on it and can switch away. Keep a retired plan in the catalog — its ids stay in the generated map, so a subscriber's plan still reads back by its key. |
+| <a id="quotas"></a> `quotas?` | `Record`\<`string`, `number` \| `"unlimited"`\> | **`Experimental`** How many of each quota (keys from [BillingCatalog.quotas](#quotas-1)) the plan allows: a whole number, or `'unlimited'`. A quota the plan leaves out allows none. `billing sync` pushes them as one feature-flag benefit on the plan's products, `<plan>-quotas`, and pushes a change to them; a plan that drops them all keeps the benefit, its limits cleared. |
 
 ***
 
 ### CatalogPack
 
-Defined in: [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts)
-
 A one-time credit pack.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="name-1"></a> `name` | `string` | - | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
-| <a id="description-1"></a> `description?` | `string` | - | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
-| <a id="price"></a> `price` | `number` \| [`CatalogPackPrices`](#catalogpackprices) | Price in cents, in the catalog's [BillingCatalog.currency](#currency); or per currency, `{ usd: 2000, eur: 1800 }`. A pack's gift twin carries every one of them. | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
-| <a id="credits-1"></a> `credits` | [`CatalogCreditGrant`](#catalogcreditgrant) | Credits granted once at purchase. | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
-| <a id="taxbehavior-1"></a> `taxBehavior?` | `CatalogTaxBehavior` | Tax treatment of the price. Defaults to the organization's setting. | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
-| <a id="customfields-1"></a> `customFields?` | `string`[] | Checkout field keys (from [BillingCatalog.customFields](#customfields-2)) to collect. | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="name-1"></a> `name` | `string` | - |
+| <a id="description-1"></a> `description?` | `string` | - |
+| <a id="price"></a> `price` | `number` \| [`CatalogPackPrices`](#catalogpackprices) | Price in cents, in the catalog's [BillingCatalog.currency](#currency); or per currency, `{ usd: 2000, eur: 1800 }`. A pack's gift twin carries every one of them. |
+| <a id="credits-1"></a> `credits` | [`CatalogCreditGrant`](#catalogcreditgrant) | Credits granted once at purchase. |
+| <a id="taxbehavior-1"></a> `taxBehavior?` | `CatalogTaxBehavior` | Tax treatment of the price. Defaults to the organization's setting. |
+| <a id="customfields-1"></a> `customFields?` | `string`[] | Checkout field keys (from [BillingCatalog.customFields](#customfields-2)) to collect. |
 
 ***
 
 ### CatalogFeature
-
-Defined in: [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts)
 
 A feature benefit, gated by its key: in a function with
 `billing.requireFeature(ctx, key)` or the `withFeature(key)` tier, in the
@@ -302,15 +276,13 @@ in the benefit metadata, which is what every gate matches on.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="description-2"></a> `description` | `string` | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="description-2"></a> `description` | `string` |
 
 ***
 
 ### CatalogQuota
-
-Defined in: [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts)
 
 **`Experimental`**
 
@@ -324,15 +296,13 @@ guests or people is refused, since a plan here is never priced per seat.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="description-3"></a> `description` | `string` | **`Experimental`** What it counts, as a sentence names it: `'projects'`, `'team boards'`. `billing sync` writes it to the generated map, `getFeatures` reports it with the quota, `<Gate quota>` says it ("You have used 3 of 3 projects") unless given a `name`, and DevTools shows it. | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="description-3"></a> `description` | `string` | **`Experimental`** What it counts, as a sentence names it: `'projects'`, `'team boards'`. `billing sync` writes it to the generated map, `getFeatures` reports it with the quota, `<Gate quota>` says it ("You have used 3 of 3 projects") unless given a `name`, and DevTools shows it. |
 
 ***
 
 ### CatalogDiscountProducts
-
-Defined in: [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts)
 
 What a discount applies to: the catalog's plans and packs, by key. Never
 every product: one the discount does not list is never discounted, and
@@ -340,58 +310,52 @@ a product created later is not either.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="plans"></a> `plans?` | `string`[] | Plan keys. Their prices at every interval, or at `interval` only. | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
-| <a id="interval"></a> `interval?` | [`CatalogInterval`](#cataloginterval) | Only the plans' prices at this interval. | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
-| <a id="packs"></a> `packs?` | `string`[] | Pack keys. | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="plans"></a> `plans?` | `string`[] | Plan keys. Their prices at every interval, or at `interval` only. |
+| <a id="interval"></a> `interval?` | [`CatalogInterval`](#cataloginterval) | Only the plans' prices at this interval. |
+| <a id="packs"></a> `packs?` | `string`[] | Pack keys. |
 
 ***
 
 ### CatalogDiscountTerms
 
-Defined in: [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts)
-
 What every catalog discount says beside its amount (see [CatalogDiscount](#catalogdiscount)).
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="name-2"></a> `name` | `string` | The name the customer sees at checkout and on the invoice. | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
-| <a id="duration"></a> `duration` | [`CatalogDiscountDuration`](#catalogdiscountduration) | How long it takes money off (see [CatalogDiscountDuration](#catalogdiscountduration)). | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
-| <a id="code"></a> `code?` | `string` | A code customers type at checkout and a campaign link carries: 3 to 64 letters and digits, unique among the catalog's discounts. A discount with a code is public: anyone who knows the code can use it, and a client may name it by key (`useBilling().checkout(id, { discount })`). One without a code is the server's alone: `billing.checkout(ctx, { discount })` or the `checkoutDiscount` hook applies it. | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
-| <a id="maxredemptions"></a> `maxRedemptions?` | `number` | How many times it may be redeemed in all. | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
-| <a id="percustomer"></a> `perCustomer?` | `number` | How many times one customer may redeem it. | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
-| <a id="startsat"></a> `startsAt?` | `string` \| `Date` | When it can first be redeemed: an ISO date-time (a date alone is the start of that day, UTC). | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
-| <a id="endsat"></a> `endsAt?` | `string` \| `Date` | When it can no longer be redeemed: the real end of the offer, which `<PricingTable>` shows as a date. Customers who redeemed it keep it for its duration. | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
-| <a id="products"></a> `products` | [`CatalogDiscountProducts`](#catalogdiscountproducts) | The plans and packs it applies to: at least one. | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
-| <a id="retired-1"></a> `retired?` | `boolean` | Retire it: `billing sync` ends it now and frees its code, so nobody new redeems it, while everyone who did keeps it for its duration. A changed amount or duration after the first redemption is published this way: retire the key and declare the new terms under another. | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="name-2"></a> `name` | `string` | The name the customer sees at checkout and on the invoice. |
+| <a id="duration"></a> `duration` | [`CatalogDiscountDuration`](#catalogdiscountduration) | How long it takes money off (see [CatalogDiscountDuration](#catalogdiscountduration)). |
+| <a id="code"></a> `code?` | `string` | A code customers type at checkout and a campaign link carries: 3 to 64 letters and digits, unique among the catalog's discounts. A discount with a code is public: anyone who knows the code can use it, and a client may name it by key (`useBilling().checkout(id, { discount })`). One without a code is the server's alone: `billing.checkout(ctx, { discount })` or the `checkoutDiscount` hook applies it. |
+| <a id="maxredemptions"></a> `maxRedemptions?` | `number` | How many times it may be redeemed in all. |
+| <a id="percustomer"></a> `perCustomer?` | `number` | How many times one customer may redeem it. |
+| <a id="startsat"></a> `startsAt?` | `string` \| `Date` | When it can first be redeemed: an ISO date-time (a date alone is the start of that day, UTC). |
+| <a id="endsat"></a> `endsAt?` | `string` \| `Date` | When it can no longer be redeemed: the real end of the offer, which `<PricingTable>` shows as a date. Customers who redeemed it keep it for its duration. |
+| <a id="products"></a> `products` | [`CatalogDiscountProducts`](#catalogdiscountproducts) | The plans and packs it applies to: at least one. |
+| <a id="retired-1"></a> `retired?` | `boolean` | Retire it: `billing sync` ends it now and frees its code, so nobody new redeems it, while everyone who did keeps it for its duration. A changed amount or duration after the first redemption is published this way: retire the key and declare the new terms under another. |
 
 ***
 
 ### BillingCatalog
 
-Defined in: [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts)
-
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="currency"></a> `currency?` | `string` | ISO 4217 currency every single-currency `price` is created in, lowercase (`'usd'`, `'eur'`), and the one a visitor pays in when the catalog does not price their own. Defaults to the organization's default presentment currency, which the provider requires on every product: a per-currency price names it too. | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
-| <a id="meters"></a> `meters?` | `Record`\<`string`, [`CatalogMeter`](#catalogmeter)\> | - | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
-| <a id="plans-1"></a> `plans?` | `Record`\<`string`, [`CatalogPlan`](#catalogplan)\> | - | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
-| <a id="packs-1"></a> `packs?` | `Record`\<`string`, [`CatalogPack`](#catalogpack)\> | - | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
-| <a id="features-1"></a> `features?` | `Record`\<`string`, [`CatalogFeature`](#catalogfeature)\> | - | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
-| <a id="quotas-1"></a> `quotas?` | `Record`\<`string`, [`CatalogQuota`](#catalogquota)\> | **`Experimental`** The quotas plans set, keyed by what `billing.requireQuota`, `useFeatures().quota()` and `<Gate quota>` name them by. | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
-| <a id="customfields-2"></a> `customFields?` | `Record`\<`string`, `CatalogCustomField`\> | Checkout fields plans and packs can collect, keyed by catalog key. | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
-| <a id="discounts"></a> `discounts?` | `Record`\<`string`, [`CatalogDiscount`](#catalogdiscount)\> | Promotions: the provider's own discounts, declared here and kept in line by `billing sync`, keyed by what checkout names them by (`billing.checkout(ctx, { discount: 'launch' })`). | [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="currency"></a> `currency?` | `string` | ISO 4217 currency every single-currency `price` is created in, lowercase (`'usd'`, `'eur'`), and the one a visitor pays in when the catalog does not price their own. Defaults to the organization's default presentment currency, which the provider requires on every product: a per-currency price names it too. |
+| <a id="meters"></a> `meters?` | `Record`\<`string`, [`CatalogMeter`](#catalogmeter)\> | - |
+| <a id="plans-1"></a> `plans?` | `Record`\<`string`, [`CatalogPlan`](#catalogplan)\> | - |
+| <a id="packs-1"></a> `packs?` | `Record`\<`string`, [`CatalogPack`](#catalogpack)\> | - |
+| <a id="features-1"></a> `features?` | `Record`\<`string`, [`CatalogFeature`](#catalogfeature)\> | - |
+| <a id="quotas-1"></a> `quotas?` | `Record`\<`string`, [`CatalogQuota`](#catalogquota)\> | **`Experimental`** The quotas plans set, keyed by what `billing.requireQuota`, `useFeatures().quota()` and `<Gate quota>` name them by. |
+| <a id="customfields-2"></a> `customFields?` | `Record`\<`string`, `CatalogCustomField`\> | Checkout fields plans and packs can collect, keyed by catalog key. |
+| <a id="discounts"></a> `discounts?` | `Record`\<`string`, [`CatalogDiscount`](#catalogdiscount)\> | Promotions: the provider's own discounts, declared here and kept in line by `billing sync`, keyed by what checkout names them by (`billing.checkout(ctx, { discount: 'launch' })`). |
 
 ***
 
 ### CommerceWebhookOptions
-
-Defined in: [src/convex/integrations/billing/commerce-webhooks.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/commerce-webhooks.ts)
 
 The options of [createCommerceWebhookHandler](#createcommercewebhookhandler).
 
@@ -403,278 +367,250 @@ The options of [createCommerceWebhookHandler](#createcommercewebhookhandler).
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="provider"></a> `provider` | [`CommerceProvider`](#commerceprovider) | - | [src/convex/integrations/billing/commerce-webhooks.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/commerce-webhooks.ts) |
-| <a id="secrets"></a> `secrets` | readonly `string`[] | The accepted signing secrets, first entry primary (`BILLING_WEBHOOK_SECRET`, comma-separated while rotating). | [src/convex/integrations/billing/commerce-webhooks.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/commerce-webhooks.ts) |
-| <a id="webhooklog"></a> `webhookLog` | `WebhookLogRefs` | `components.backend.webhooks`: the delivery log the dedupe reads. | [src/convex/integrations/billing/commerce-webhooks.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/commerce-webhooks.ts) |
-| <a id="onevent"></a> `onEvent` | [`CommerceEventHandler`](#commerceeventhandler)\<`Ctx`\> | - | [src/convex/integrations/billing/commerce-webhooks.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/commerce-webhooks.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="provider"></a> `provider` | [`CommerceProvider`](#commerceprovider) | - |
+| <a id="secrets"></a> `secrets` | readonly `string`[] | The accepted signing secrets, first entry primary (`BILLING_WEBHOOK_SECRET`, comma-separated while rotating). |
+| <a id="webhooklog"></a> `webhookLog` | `WebhookLogRefs` | `components.backend.webhooks`: the delivery log the dedupe reads. |
+| <a id="onevent"></a> `onEvent` | [`CommerceEventHandler`](#commerceeventhandler)\<`Ctx`\> | - |
 
 ***
 
 ### DigitalContentConsent
 
-Defined in: [src/convex/integrations/billing/providers/consent.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/consent.ts)
-
 What the buyer agreed to, as a checkout records it.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="at"></a> `at` | `number` | When they ticked it, in Unix milliseconds. | [src/convex/integrations/billing/providers/consent.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/consent.ts) |
-| <a id="version"></a> `version` | `string` | - | [src/convex/integrations/billing/providers/consent.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/consent.ts) |
-| <a id="texthash"></a> `textHash` | `string` | The SHA-256 hex of the exact text shown, in the language shown. | [src/convex/integrations/billing/providers/consent.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/consent.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="at"></a> `at` | `number` | When they ticked it, in Unix milliseconds. |
+| <a id="version"></a> `version` | `string` | - |
+| <a id="texthash"></a> `textHash` | `string` | The SHA-256 hex of the exact text shown, in the language shown. |
 
 ***
 
 ### ProviderCapabilities
 
-Defined in: [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts)
-
 What one provider can do through its API, for the doctor, the docs and a refusal that names what is missing.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="onetime"></a> `oneTime` | `boolean` | One-time purchases (a comic issue, a credit pack). | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="subscriptions"></a> `subscriptions` | `boolean` | Renewing subscriptions. | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="customerportal"></a> `customerPortal` | `boolean` | A hosted page where customers manage payment methods, invoices and cancellation. | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="changeplan"></a> `changePlan` | `boolean` | Moving a subscription to another product, with proration. | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="cancelatperiodend"></a> `cancelAtPeriodEnd` | `boolean` | Cancelling at period end, and taking that back before it ends. | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="uncancel"></a> `uncancel` | `boolean` | Taking a scheduled cancellation back through the API. | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="pause"></a> `pause` | `boolean` | Pausing and resuming a subscription. | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="refundapi"></a> `refundApi` | `boolean` | Refunding an order through the API (every provider refunds from its dashboard). | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="invoices"></a> `invoices` | `boolean` | A link to, or the bytes of, an order's invoice or receipt. | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="discountcodes"></a> `discountCodes` | `boolean` | Discount or promotion codes at checkout. | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="signedredirect"></a> `signedRedirect` | `boolean` | The provider signs the query it appends to the success URL, so the success page can trust its ids. | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="merchantofrecord"></a> `merchantOfRecord` | `boolean` | The provider sells as merchant of record: it is the seller, and files and remits sales tax and VAT. | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="sendsreceipts"></a> `sendsReceipts` | `boolean` | The provider emails receipts and invoices itself. | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="onetime"></a> `oneTime` | `boolean` | One-time purchases (a comic issue, a credit pack). |
+| <a id="subscriptions"></a> `subscriptions` | `boolean` | Renewing subscriptions. |
+| <a id="customerportal"></a> `customerPortal` | `boolean` | A hosted page where customers manage payment methods, invoices and cancellation. |
+| <a id="changeplan"></a> `changePlan` | `boolean` | Moving a subscription to another product, with proration. |
+| <a id="cancelatperiodend"></a> `cancelAtPeriodEnd` | `boolean` | Cancelling at period end, and taking that back before it ends. |
+| <a id="uncancel"></a> `uncancel` | `boolean` | Taking a scheduled cancellation back through the API. |
+| <a id="pause"></a> `pause` | `boolean` | Pausing and resuming a subscription. |
+| <a id="refundapi"></a> `refundApi` | `boolean` | Refunding an order through the API (every provider refunds from its dashboard). |
+| <a id="invoices"></a> `invoices` | `boolean` | A link to, or the bytes of, an order's invoice or receipt. |
+| <a id="discountcodes"></a> `discountCodes` | `boolean` | Discount or promotion codes at checkout. |
+| <a id="signedredirect"></a> `signedRedirect` | `boolean` | The provider signs the query it appends to the success URL, so the success page can trust its ids. |
+| <a id="merchantofrecord"></a> `merchantOfRecord` | `boolean` | The provider sells as merchant of record: it is the seller, and files and remits sales tax and VAT. |
+| <a id="sendsreceipts"></a> `sendsReceipts` | `boolean` | The provider emails receipts and invoices itself. |
 
 ***
 
 ### CheckoutCustomer
 
-Defined in: [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts)
-
 A checkout's buyer, as the app knows them.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="entityid"></a> `entityId` | `string` | The billing entity id the order belongs to (the workspace or the user): stored on the provider as metadata and as the external reference. | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="email"></a> `email?` | `string` | - | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="name-3"></a> `name?` | `string` | - | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="providercustomerid"></a> `providerCustomerId?` | `string` | The provider's own customer id, once one exists: the checkout reuses it instead of making another. | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="entityid"></a> `entityId` | `string` | The billing entity id the order belongs to (the workspace or the user): stored on the provider as metadata and as the external reference. |
+| <a id="email"></a> `email?` | `string` | - |
+| <a id="name-3"></a> `name?` | `string` | - |
+| <a id="providercustomerid"></a> `providerCustomerId?` | `string` | The provider's own customer id, once one exists: the checkout reuses it instead of making another. |
 
 ***
 
 ### CheckoutRequest
 
-Defined in: [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts)
-
 What a checkout sells.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="productid"></a> `productId` | `string` | The provider's product id (Dodo, Creem, Polar) or price id (Stripe). | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="kind"></a> `kind` | `"one_time"` \| `"subscription"` | Whether the product renews: Stripe needs to know (`mode`), the others read it off the product. | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="quantity"></a> `quantity?` | `number` | - | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="customer"></a> `customer` | [`CheckoutCustomer`](#checkoutcustomer) | - | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="successurl"></a> `successUrl` | `string` | Where the provider sends the buyer after paying. | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="cancelurl"></a> `cancelUrl?` | `string` | Where it sends a buyer who leaves (Stripe, Dodo). | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="discountcode"></a> `discountCode?` | `string` | A discount or promotion code the buyer entered. | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="allowdiscountcodes"></a> `allowDiscountCodes?` | `boolean` | `false` keeps the buyer from entering a code on the hosted page (Dodo's `allow_discount_code`). Stripe takes a code only when one is passed, and Creem's page has no switch for it. | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="locale"></a> `locale?` | `string` | The checkout page's language, as a BCP 47 tag (Stripe). | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="trialdays"></a> `trialDays?` | `number` | Free trial length in days, for a subscription (Stripe, Dodo). | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="metadata"></a> `metadata?` | `Record`\<`string`, `string`\> | Metadata carried through to the order, the subscription and their events (refund and dispute events carry only the order's or the subscription's id). The adapter adds `entity_id` (and Stripe `product_id`, the price, which its session does not echo) and no consent: to keep the digital-content consent with the sale, record the buyer's explicit acceptance with `recordDigitalContentConsent` and pass `consentMetadata(...)` in here. Keys and values stay short: Stripe caps a key at 40 characters and a value at 500. | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="idempotencykey"></a> `idempotencyKey?` | `string` | A key that makes a retried create return the first checkout instead of a second one. Only Stripe honors it (`Idempotency-Key`). Creem keeps it as `request_id`, a reference it echoes, not a dedupe; Dodo takes none. On those two a retry can open a second checkout, and a buyer could pay both: keep the open checkout's URL and send the buyer back to it, and refund a second `order.paid` for the same purchase. | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="productid"></a> `productId` | `string` | The provider's product id (Dodo, Creem, Polar) or price id (Stripe). |
+| <a id="kind"></a> `kind` | `"one_time"` \| `"subscription"` | Whether the product renews: Stripe needs to know (`mode`), the others read it off the product. |
+| <a id="quantity"></a> `quantity?` | `number` | - |
+| <a id="customer"></a> `customer` | [`CheckoutCustomer`](#checkoutcustomer) | - |
+| <a id="successurl"></a> `successUrl` | `string` | Where the provider sends the buyer after paying. |
+| <a id="cancelurl"></a> `cancelUrl?` | `string` | Where it sends a buyer who leaves (Stripe, Dodo). |
+| <a id="discountcode"></a> `discountCode?` | `string` | A discount or promotion code the buyer entered. |
+| <a id="allowdiscountcodes"></a> `allowDiscountCodes?` | `boolean` | `false` keeps the buyer from entering a code on the hosted page (Dodo's `allow_discount_code`). Stripe takes a code only when one is passed, and Creem's page has no switch for it. |
+| <a id="locale"></a> `locale?` | `string` | The checkout page's language, as a BCP 47 tag (Stripe). |
+| <a id="trialdays"></a> `trialDays?` | `number` | Free trial length in days, for a subscription (Stripe, Dodo). |
+| <a id="metadata"></a> `metadata?` | `Record`\<`string`, `string`\> | Metadata carried through to the order, the subscription and their events (refund and dispute events carry only the order's or the subscription's id). The adapter adds `entity_id` (and Stripe `product_id`, the price, which its session does not echo) and no consent: to keep the digital-content consent with the sale, record the buyer's explicit acceptance with `recordDigitalContentConsent` and pass `consentMetadata(...)` in here. Keys and values stay short: Stripe caps a key at 40 characters and a value at 500. |
+| <a id="idempotencykey"></a> `idempotencyKey?` | `string` | A key that makes a retried create return the first checkout instead of a second one. Only Stripe honors it (`Idempotency-Key`). Creem keeps it as `request_id`, a reference it echoes, not a dedupe; Dodo takes none. On those two a retry can open a second checkout, and a buyer could pay both: keep the open checkout's URL and send the buyer back to it, and refund a second `order.paid` for the same purchase. |
 
 ***
 
 ### CheckoutSession
 
-Defined in: [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts)
-
 A created checkout: the page to send the buyer to.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="id"></a> `id` | `string` | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="url"></a> `url` | `string` | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="id"></a> `id` | `string` |
+| <a id="url"></a> `url` | `string` |
 
 ***
 
 ### NeutralSubscription
 
-Defined in: [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts)
-
 A subscription as every provider reports it, in the package's words.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="id-1"></a> `id` | `string` | - | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="customerid"></a> `customerId` | `string` \| `null` | - | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="entityid-1"></a> `entityId` | `string` \| `null` | The billing entity id the checkout carried in its metadata, when it did. | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="productid-1"></a> `productId` | `string` \| `null` | - | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="status"></a> `status` | [`NeutralSubscriptionStatus`](#neutralsubscriptionstatus) | - | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="cancelatperiodend-1"></a> `cancelAtPeriodEnd` | `boolean` | Whether it ends at the end of the current period instead of renewing. | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="currentperiodstart"></a> `currentPeriodStart?` | `number` \| `null` | When the current period started, in Unix milliseconds, where the provider says: a change of interval starts a new period there, never at the old one's end. Without it, a later end reads as a renewal. | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="currentperiodend"></a> `currentPeriodEnd` | `number` \| `null` | When the current period ends (and the next charge falls), in Unix milliseconds. | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="amount"></a> `amount?` | `number` \| `null` | What each renewal charges before tax, in the minor unit of [currency](#currency-1), as the provider holds it: the price it bills, which can differ from the catalog's (another currency for the buyer's country, or a price edited in the dashboard). Absent where the delivery does not say. | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="currency-1"></a> `currency?` | `string` \| `null` | The currency [amount](#amount) is in, ISO 4217 lowercase. | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="scheduledchange"></a> `scheduledChange?` | \| \{ `productId`: `string`; `appliesAt`: `number`; \} \| `null` | The plan change the provider has scheduled for a later date (a downgrade at the period's end): `null` when it holds none, absent when the delivery does not say (a Stripe webhook names its schedule by id only). | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="observedat"></a> `observedAt?` | `number` | When the provider held what a delivery says, in Unix milliseconds: its event's time, or its read's for one read whole. Orders the delivery's [scheduledChange](#scheduledchange) against a lifecycle answer, so a late or retried delivery never undoes a newer change. Absent where the delivery does not say. | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="metadata-1"></a> `metadata` | `Record`\<`string`, `string`\> | - | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="id-1"></a> `id` | `string` | - |
+| <a id="customerid"></a> `customerId` | `string` \| `null` | - |
+| <a id="entityid-1"></a> `entityId` | `string` \| `null` | The billing entity id the checkout carried in its metadata, when it did. |
+| <a id="productid-1"></a> `productId` | `string` \| `null` | - |
+| <a id="status"></a> `status` | [`NeutralSubscriptionStatus`](#neutralsubscriptionstatus) | - |
+| <a id="cancelatperiodend-1"></a> `cancelAtPeriodEnd` | `boolean` | Whether it ends at the end of the current period instead of renewing. |
+| <a id="currentperiodstart"></a> `currentPeriodStart?` | `number` \| `null` | When the current period started, in Unix milliseconds, where the provider says: a change of interval starts a new period there, never at the old one's end. Without it, a later end reads as a renewal. |
+| <a id="currentperiodend"></a> `currentPeriodEnd` | `number` \| `null` | When the current period ends (and the next charge falls), in Unix milliseconds. |
+| <a id="amount"></a> `amount?` | `number` \| `null` | What each renewal charges before tax, in the minor unit of [currency](#currency-1), as the provider holds it: the price it bills, which can differ from the catalog's (another currency for the buyer's country, or a price edited in the dashboard). Absent where the delivery does not say. |
+| <a id="currency-1"></a> `currency?` | `string` \| `null` | The currency [amount](#amount) is in, ISO 4217 lowercase. |
+| <a id="scheduledchange"></a> `scheduledChange?` | \| \{ `productId`: `string`; `appliesAt`: `number`; \} \| `null` | The plan change the provider has scheduled for a later date (a downgrade at the period's end): `null` when it holds none, absent when the delivery does not say (a Stripe webhook names its schedule by id only). |
+| <a id="observedat"></a> `observedAt?` | `number` | When the provider held what a delivery says, in Unix milliseconds: its event's time, or its read's for one read whole. Orders the delivery's [scheduledChange](#scheduledchange) against a lifecycle answer, so a late or retried delivery never undoes a newer change. Absent where the delivery does not say. |
+| <a id="metadata-1"></a> `metadata` | `Record`\<`string`, `string`\> | - |
 
 ***
 
 ### NeutralOrder
 
-Defined in: [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts)
-
 An order (a one-time purchase or a subscription's charge) in neutral words.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="id-2"></a> `id` | `string` | - | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="customerid-1"></a> `customerId` | `string` \| `null` | - | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="entityid-2"></a> `entityId` | `string` \| `null` | - | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="productid-2"></a> `productId` | `string` \| `null` | - | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="subscriptionid"></a> `subscriptionId` | `string` \| `null` | - | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="amount-1"></a> `amount` | `number` | The amount charged in the currency's minor unit, tax included. | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="taxamount"></a> `taxAmount` | `number` \| `null` | The tax in it, in the minor unit, when the provider reports it. | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="currency-2"></a> `currency` | `string` | ISO 4217, lowercase. | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="metadata-2"></a> `metadata` | `Record`\<`string`, `string`\> | - | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="id-2"></a> `id` | `string` | - |
+| <a id="customerid-1"></a> `customerId` | `string` \| `null` | - |
+| <a id="entityid-2"></a> `entityId` | `string` \| `null` | - |
+| <a id="productid-2"></a> `productId` | `string` \| `null` | - |
+| <a id="subscriptionid"></a> `subscriptionId` | `string` \| `null` | - |
+| <a id="amount-1"></a> `amount` | `number` | The amount charged in the currency's minor unit, tax included. |
+| <a id="taxamount"></a> `taxAmount` | `number` \| `null` | The tax in it, in the minor unit, when the provider reports it. |
+| <a id="currency-2"></a> `currency` | `string` | ISO 4217, lowercase. |
+| <a id="metadata-2"></a> `metadata` | `Record`\<`string`, `string`\> | - |
 
 ***
 
 ### NeutralRefund
 
-Defined in: [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts)
-
 A refund in neutral words.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="id-3"></a> `id` | `string` | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="orderid"></a> `orderId` | `string` \| `null` | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="subscriptionid-1"></a> `subscriptionId` | `string` \| `null` | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="amount-2"></a> `amount` | `number` \| `null` | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="currency-3"></a> `currency` | `string` \| `null` | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="status-1"></a> `status` | `"failed"` \| `"pending"` \| `"succeeded"` | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="id-3"></a> `id` | `string` |
+| <a id="orderid"></a> `orderId` | `string` \| `null` |
+| <a id="subscriptionid-1"></a> `subscriptionId` | `string` \| `null` |
+| <a id="amount-2"></a> `amount` | `number` \| `null` |
+| <a id="currency-3"></a> `currency` | `string` \| `null` |
+| <a id="status-1"></a> `status` | `"failed"` \| `"pending"` \| `"succeeded"` |
 
 ***
 
 ### VerifiedDelivery
 
-Defined in: [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts)
-
 A verified delivery: its id (for the redelivery dedupe) and what it means.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="id-4"></a> `id` | `string` | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="event"></a> `event` | [`NeutralBillingEvent`](#neutralbillingevent) | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="id-4"></a> `id` | `string` |
+| <a id="event"></a> `event` | [`NeutralBillingEvent`](#neutralbillingevent) |
 
 ***
 
 ### ChangePlanRequest
 
-Defined in: [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts)
-
 Changing a subscription's product.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="subscriptionid-2"></a> `subscriptionId` | `string` | - | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="productid-3"></a> `productId` | `string` | - | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="proration"></a> `proration` | `"next_period"` \| `"immediately"` | Charge (or credit) the difference now, or schedule the change for the period's end, the old plan kept until then and the new one billed from the renewal: a Stripe subscription schedule, Dodo's `effective_at: next_billing_date`. Creem has no schedule: its `next_period` switches at once and bills the new price from the renewal. | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="quantity-1"></a> `quantity?` | `number` | The new quantity. Creem refuses it: its plan change takes a product only. | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="subscriptionid-2"></a> `subscriptionId` | `string` | - |
+| <a id="productid-3"></a> `productId` | `string` | - |
+| <a id="proration"></a> `proration` | `"next_period"` \| `"immediately"` | Charge (or credit) the difference now, or schedule the change for the period's end, the old plan kept until then and the new one billed from the renewal: a Stripe subscription schedule, Dodo's `effective_at: next_billing_date`. Creem has no schedule: its `next_period` switches at once and bills the new price from the renewal. |
+| <a id="quantity-1"></a> `quantity?` | `number` | The new quantity. Creem refuses it: its plan change takes a product only. |
 
 ***
 
 ### RefundRequest
 
-Defined in: [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts)
-
 Refunding an order, in full or in part.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="orderid-1"></a> `orderId` | `string` | - | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="amount-3"></a> `amount?` | `number` | In the minor unit; the whole order without one. | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="reason"></a> `reason?` | `string` | - | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="idempotencykey-1"></a> `idempotencyKey?` | `string` | - | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="orderid-1"></a> `orderId` | `string` | - |
+| <a id="amount-3"></a> `amount?` | `number` | In the minor unit; the whole order without one. |
+| <a id="reason"></a> `reason?` | `string` | - |
+| <a id="idempotencykey-1"></a> `idempotencyKey?` | `string` | - |
 
 ***
 
 ### CommerceProvider
 
-Defined in: [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts)
-
 The calls every commerce provider answers. A call its API lacks throws [ProviderUnsupportedError](#providerunsupportederror).
 
 #### Properties
 
-| Property | Modifier | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ | ------ |
-| <a id="name-4"></a> `name` | `readonly` | [`BillingProviderName`](#billingprovidername-3) | - | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="environment"></a> `environment` | `readonly` | [`ProviderEnvironment`](#providerenvironment) | - | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="capabilities"></a> `capabilities` | `readonly` | [`ProviderCapabilities`](#providercapabilities) | - | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="createcheckout"></a> `createCheckout` | `public` | (`request`) => `Promise`\<[`CheckoutSession`](#checkoutsession)\> | - | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="customerportalurl"></a> `customerPortalUrl` | `public` | (`providerCustomerId`, `options?`) => `Promise`\<`string`\> | The customer portal's link for one of the provider's customers. | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="getsubscription"></a> `getSubscription` | `public` | (`subscriptionId`) => `Promise`\<[`NeutralSubscription`](#neutralsubscription)\> | - | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="changeplan-1"></a> `changePlan` | `public` | (`request`) => `Promise`\<`void`\> | - | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="cancelscheduledchange"></a> `cancelScheduledChange` | `public` | (`subscriptionId`) => `Promise`\<`void`\> | Take back a plan change scheduled for the period's end; nothing when none is scheduled. | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="cancelsubscription"></a> `cancelSubscription` | `public` | (`subscriptionId`, `options?`) => `Promise`\<`void`\> | Cancel now (`immediately`), or at the end of the period. | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="uncancelsubscription"></a> `uncancelSubscription` | `public` | (`subscriptionId`) => `Promise`\<`void`\> | Take a scheduled cancellation back. | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="pausesubscription"></a> `pauseSubscription` | `public` | (`subscriptionId`) => `Promise`\<`void`\> | Stop billing (and access) until resumed. | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="resumesubscription"></a> `resumeSubscription` | `public` | (`subscriptionId`) => `Promise`\<`void`\> | - | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="refundorder"></a> `refundOrder` | `public` | (`request`) => `Promise`\<[`NeutralRefund`](#neutralrefund)\> | - | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="invoice"></a> `invoice` | `public` | (`orderId`) => `Promise`\<[`InvoiceAnswer`](#invoiceanswer)\> | - | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="verifycheckoutredirect"></a> `verifyCheckoutRedirect` | `public` | (`search`) => `Promise`\<`boolean`\> | Whether the query the provider appended to the success URL is its own (`capabilities.signedRedirect`; the others throw `ProviderUnsupportedError`). It lets a success page trust the ids it shows; access is still granted by `order.paid`, never by the redirect. | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="verifywebhook"></a> `verifyWebhook` | `public` | (`body`, `headers`, `secrets`, `now?`) => `Promise`\<[`VerifiedDelivery`](#verifieddelivery) \| `null`\> | Verify a delivery against the accepted secrets (a rotation accept-list, first entry primary) and read it. `null` when no secret verifies it: the route answers 401 and reads nothing of the body. | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
+| Property | Modifier | Type | Description |
+| ------ | ------ | ------ | ------ |
+| <a id="name-4"></a> `name` | `readonly` | [`BillingProviderName`](#billingprovidername-3) | - |
+| <a id="environment"></a> `environment` | `readonly` | [`ProviderEnvironment`](#providerenvironment) | - |
+| <a id="capabilities"></a> `capabilities` | `readonly` | [`ProviderCapabilities`](#providercapabilities) | - |
+| <a id="createcheckout"></a> `createCheckout` | `public` | (`request`) => `Promise`\<[`CheckoutSession`](#checkoutsession)\> | - |
+| <a id="customerportalurl"></a> `customerPortalUrl` | `public` | (`providerCustomerId`, `options?`) => `Promise`\<`string`\> | The customer portal's link for one of the provider's customers. |
+| <a id="getsubscription"></a> `getSubscription` | `public` | (`subscriptionId`) => `Promise`\<[`NeutralSubscription`](#neutralsubscription)\> | - |
+| <a id="changeplan-1"></a> `changePlan` | `public` | (`request`) => `Promise`\<`void`\> | - |
+| <a id="cancelscheduledchange"></a> `cancelScheduledChange` | `public` | (`subscriptionId`) => `Promise`\<`void`\> | Take back a plan change scheduled for the period's end; nothing when none is scheduled. |
+| <a id="cancelsubscription"></a> `cancelSubscription` | `public` | (`subscriptionId`, `options?`) => `Promise`\<`void`\> | Cancel now (`immediately`), or at the end of the period. |
+| <a id="uncancelsubscription"></a> `uncancelSubscription` | `public` | (`subscriptionId`) => `Promise`\<`void`\> | Take a scheduled cancellation back. |
+| <a id="pausesubscription"></a> `pauseSubscription` | `public` | (`subscriptionId`) => `Promise`\<`void`\> | Stop billing (and access) until resumed. |
+| <a id="resumesubscription"></a> `resumeSubscription` | `public` | (`subscriptionId`) => `Promise`\<`void`\> | - |
+| <a id="refundorder"></a> `refundOrder` | `public` | (`request`) => `Promise`\<[`NeutralRefund`](#neutralrefund)\> | - |
+| <a id="invoice"></a> `invoice` | `public` | (`orderId`) => `Promise`\<[`InvoiceAnswer`](#invoiceanswer)\> | - |
+| <a id="verifycheckoutredirect"></a> `verifyCheckoutRedirect` | `public` | (`search`) => `Promise`\<`boolean`\> | Whether the query the provider appended to the success URL is its own (`capabilities.signedRedirect`; the others throw `ProviderUnsupportedError`). It lets a success page trust the ids it shows; access is still granted by `order.paid`, never by the redirect. |
+| <a id="verifywebhook"></a> `verifyWebhook` | `public` | (`body`, `headers`, `secrets`, `now?`) => `Promise`\<[`VerifiedDelivery`](#verifieddelivery) \| `null`\> | Verify a delivery against the accepted secrets (a rotation accept-list, first entry primary) and read it. `null` when no secret verifies it: the route answers 401 and reads nothing of the body. |
 
 ***
 
 ### ProviderOptions
 
-Defined in: [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts)
-
 What every adapter is built with.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="apikey"></a> `apiKey` | `string` | The provider's secret API key (Stripe `sk_…`/`rk_…`, Dodo `dodo_…`, Creem `creem_…`). | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="environment-1"></a> `environment` | [`ProviderEnvironment`](#providerenvironment) | - | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
-| <a id="fetch"></a> `fetch?` | \{ (`input`, `init?`): `Promise`\<`Response`\>; (`input`, `init?`): `Promise`\<`Response`\>; \} | A `fetch` to call the provider with: the global one by default, a fake in tests. | [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="apikey"></a> `apiKey` | `string` | The provider's secret API key (Stripe `sk_…`/`rk_…`, Dodo `dodo_…`, Creem `creem_…`). |
+| <a id="environment-1"></a> `environment` | [`ProviderEnvironment`](#providerenvironment) | - |
+| <a id="fetch"></a> `fetch?` | \{ (`input`, `init?`): `Promise`\<`Response`\>; (`input`, `init?`): `Promise`\<`Response`\>; \} | A `fetch` to call the provider with: the global one by default, a fake in tests. |
 
 ***
 
 ### BillingRateLimiter
-
-Defined in: [src/convex/integrations/billing/types/base.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/base.ts)
 
 A structural rate limiter for throttling `syncEntitlements` — satisfied by
 `setupRateLimiter(...)` from `nuxt-backend/rate-limit`, which seeds the
@@ -695,8 +631,6 @@ limit(
   retryAfter?: number;
 }>;
 ```
-
-Defined in: [src/convex/integrations/billing/types/base.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/base.ts)
 
 ###### Parameters
 
@@ -719,25 +653,21 @@ Defined in: [src/convex/integrations/billing/types/base.ts](https://github.com/q
 
 ### BillingLifecycle
 
-Defined in: [src/convex/integrations/billing/types/lifecycle.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/lifecycle.ts)
-
 `setupBilling({ lifecycle })`: what the package does around a
 subscription's life beyond the provider's own.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="saveoffers"></a> `saveOffers?` | `Partial`\<`Record`\<[`CancellationReason`](#cancellationreason), [`SaveOfferRule`](#saveofferrule)\>\> | Save offers by cancellation reason: cancelling stays one step, and a reason with an entry gets one optional step first, its offer. None in the withdrawal period, on a past-due plan or a trial, and one per billing entity in 12 months. | [src/convex/integrations/billing/types/lifecycle.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/lifecycle.ts) |
-| <a id="abandonedcheckout"></a> `abandonedCheckout?` | `boolean` | Record `billing.checkout_abandoned` once per checkout that expired unpaid, which the `checkoutAbandoned` lifecycle email starts from. | [src/convex/integrations/billing/types/lifecycle.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/lifecycle.ts) |
-| <a id="renewalreminders"></a> `renewalReminders?` | `boolean` | Email the billing managers a yearly reminder of a renewing subscription's terms, as California's automatic renewal law asks, on cycles the provider's own reminder does not cover (under six months). | [src/convex/integrations/billing/types/lifecycle.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/lifecycle.ts) |
-| <a id="withdrawal"></a> `withdrawal?` | `boolean` | The EU withdrawal button (Art. 11a of the Consumer Rights Directive): `getWithdrawal` and `withdraw`, which `<WithdrawalButton>` calls, and the `withdrawalReceipt` email. For where the provider does not offer it. | [src/convex/integrations/billing/types/lifecycle.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/lifecycle.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="saveoffers"></a> `saveOffers?` | `Partial`\<`Record`\<[`CancellationReason`](#cancellationreason), [`SaveOfferRule`](#saveofferrule)\>\> | Save offers by cancellation reason: cancelling stays one step, and a reason with an entry gets one optional step first, its offer. None in the withdrawal period, on a past-due plan or a trial, and one per billing entity in 12 months. |
+| <a id="abandonedcheckout"></a> `abandonedCheckout?` | `boolean` | Record `billing.checkout_abandoned` once per checkout that expired unpaid, which the `checkoutAbandoned` lifecycle email starts from. |
+| <a id="renewalreminders"></a> `renewalReminders?` | `boolean` | Email the billing managers a yearly reminder of a renewing subscription's terms, as California's automatic renewal law asks, on cycles the provider's own reminder does not cover (under six months). |
+| <a id="withdrawal"></a> `withdrawal?` | `boolean` | The EU withdrawal button (Art. 11a of the Consumer Rights Directive): `getWithdrawal` and `withdraw`, which `<WithdrawalButton>` calls, and the `withdrawalReceipt` email. For where the provider does not offer it. |
 
 ***
 
 ### BillingConsole
-
-Defined in: [src/convex/integrations/billing/types/lifecycle.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/lifecycle.ts)
 
 The billing lifecycle's records as the admin console's Billing tab
 reads them (`getBillingConsole`), newest first, the latest 50 of each.
@@ -746,17 +676,15 @@ Each names the billing entity: a workspace's id, or an account's with
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="saveoffers-1"></a> `saveOffers` | \{ `id`: `string`; `entityId`: `string`; `subscriptionId`: `string`; `reason`: `string`; `kind`: `"downgrade"` \| `"pause"` \| `"discount"`; `months`: `number` \| `null`; `plan`: `string` \| `null`; `discount`: `string` \| `null`; `madeAt`: `number`; `acceptedAt`: `number` \| `null`; \}[] | The save offers the cancel flow made: for which reason, what, and whether it was taken. | [src/convex/integrations/billing/types/lifecycle.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/lifecycle.ts) |
-| <a id="withdrawals"></a> `withdrawals` | \{ `entityId`: `string`; `subscriptionId`: `string`; `userId`: `string`; `plan`: `string`; `at`: `number`; \}[] | The EU withdrawals: who withdrew from which plan, and when. | [src/convex/integrations/billing/types/lifecycle.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/lifecycle.ts) |
-| <a id="consents"></a> `consents` | \{ `entityId`: `string`; `subscriptionId`: `string` \| `null`; `userId`: `string` \| `null`; `plan`: `string`; `amount`: `number`; `currency`: `string`; `interval`: `string`; `intervalCount`: `number`; `termsVersion`: `string` \| `null`; `consentedAt`: `number`; \}[] | The confirmed renewal consent proofs: what the checkout showed (the plan, the price and its interval, the terms version), who agreed and when. | [src/convex/integrations/billing/types/lifecycle.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/lifecycle.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="saveoffers-1"></a> `saveOffers` | \{ `id`: `string`; `entityId`: `string`; `subscriptionId`: `string`; `reason`: `string`; `kind`: `"downgrade"` \| `"pause"` \| `"discount"`; `months`: `number` \| `null`; `plan`: `string` \| `null`; `discount`: `string` \| `null`; `madeAt`: `number`; `acceptedAt`: `number` \| `null`; \}[] | The save offers the cancel flow made: for which reason, what, and whether it was taken. |
+| <a id="withdrawals"></a> `withdrawals` | \{ `entityId`: `string`; `subscriptionId`: `string`; `userId`: `string`; `plan`: `string`; `at`: `number`; \}[] | The EU withdrawals: who withdrew from which plan, and when. |
+| <a id="consents"></a> `consents` | \{ `entityId`: `string`; `subscriptionId`: `string` \| `null`; `userId`: `string` \| `null`; `plan`: `string`; `amount`: `number`; `currency`: `string`; `interval`: `string`; `intervalCount`: `number`; `termsVersion`: `string` \| `null`; `consentedAt`: `number`; \}[] | The confirmed renewal consent proofs: what the checkout showed (the plan, the price and its interval, the terms version), who agreed and when. |
 
 ***
 
 ### SubscriptionTarget
-
-Defined in: [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts)
 
 Shared addressing for the subscription-lifecycle operations.
 
@@ -768,15 +696,13 @@ Shared addressing for the subscription-lifecycle operations.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="subscriptionid-3"></a> `subscriptionId?` | `string` | Which subscription to act on. Omit for the account's single live subscription — required once `multipleSubscriptions` ([SetupBillingConfig](#setupbillingconfig)) is on and an entity can hold several at once. | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="subscriptionid-3"></a> `subscriptionId?` | `string` | Which subscription to act on. Omit for the account's single live subscription — required once `multipleSubscriptions` ([SetupBillingConfig](#setupbillingconfig)) is on and an entity can hold several at once. |
 
 ***
 
 ### UpdateSubscriptionOptions
-
-Defined in: [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts)
 
 Options for [Billing.updateSubscription](#updatesubscription) (upgrade / downgrade).
 
@@ -786,17 +712,15 @@ Options for [Billing.updateSubscription](#updatesubscription) (upgrade / downgra
 
 #### Properties
 
-| Property | Type | Description | Inherited from | Defined in |
-| ------ | ------ | ------ | ------ | ------ |
-| <a id="subscriptionid-4"></a> `subscriptionId?` | `string` | Which subscription to act on. Omit for the account's single live subscription — required once `multipleSubscriptions` ([SetupBillingConfig](#setupbillingconfig)) is on and an entity can hold several at once. | [`SubscriptionTarget`](#subscriptiontarget).[`subscriptionId`](#subscriptionid-3) | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="productid-4"></a> `productId?` | `string` | The product to switch to. | - | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="proration-1"></a> `proration?` | [`ProrationBehavior`](#prorationbehavior) | How to settle the mid-period money difference. | - | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
+| Property | Type | Description | Inherited from |
+| ------ | ------ | ------ | ------ |
+| <a id="subscriptionid-4"></a> `subscriptionId?` | `string` | Which subscription to act on. Omit for the account's single live subscription — required once `multipleSubscriptions` ([SetupBillingConfig](#setupbillingconfig)) is on and an entity can hold several at once. | [`SubscriptionTarget`](#subscriptiontarget).[`subscriptionId`](#subscriptionid-3) |
+| <a id="productid-4"></a> `productId?` | `string` | The product to switch to. | - |
+| <a id="proration-1"></a> `proration?` | [`ProrationBehavior`](#prorationbehavior) | How to settle the mid-period money difference. | - |
 
 ***
 
 ### CancelSubscriptionOptions
-
-Defined in: [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts)
 
 Options for [Billing.cancelSubscription](#cancelsubscription-1).
 
@@ -806,18 +730,16 @@ Options for [Billing.cancelSubscription](#cancelsubscription-1).
 
 #### Properties
 
-| Property | Type | Description | Inherited from | Defined in |
-| ------ | ------ | ------ | ------ | ------ |
-| <a id="subscriptionid-5"></a> `subscriptionId?` | `string` | Which subscription to act on. Omit for the account's single live subscription — required once `multipleSubscriptions` ([SetupBillingConfig](#setupbillingconfig)) is on and an entity can hold several at once. | [`SubscriptionTarget`](#subscriptiontarget).[`subscriptionId`](#subscriptionid-3) | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="atperiodend"></a> `atPeriodEnd?` | `boolean` | Keep the subscription running until the period it is paid for ends (default). `false` revokes it immediately — benefits are withdrawn on the spot and the remainder is not refunded. | - | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="reason-1"></a> `reason?` | [`CancellationReason`](#cancellationreason) | The customer's own churn reason. | - | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="comment"></a> `comment?` | `string` | The customer's own words. Never an internal note — they can read it back. | - | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
+| Property | Type | Description | Inherited from |
+| ------ | ------ | ------ | ------ |
+| <a id="subscriptionid-5"></a> `subscriptionId?` | `string` | Which subscription to act on. Omit for the account's single live subscription — required once `multipleSubscriptions` ([SetupBillingConfig](#setupbillingconfig)) is on and an entity can hold several at once. | [`SubscriptionTarget`](#subscriptiontarget).[`subscriptionId`](#subscriptionid-3) |
+| <a id="atperiodend"></a> `atPeriodEnd?` | `boolean` | Keep the subscription running until the period it is paid for ends (default). `false` revokes it immediately — benefits are withdrawn on the spot and the remainder is not refunded. | - |
+| <a id="reason-1"></a> `reason?` | [`CancellationReason`](#cancellationreason) | The customer's own churn reason. | - |
+| <a id="comment"></a> `comment?` | `string` | The customer's own words. Never an internal note — they can read it back. | - |
 
 ***
 
 ### PauseSubscriptionOptions
-
-Defined in: [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts)
 
 Options for [Billing.pauseSubscription](#pausesubscription-1).
 
@@ -827,32 +749,28 @@ Options for [Billing.pauseSubscription](#pausesubscription-1).
 
 #### Properties
 
-| Property | Type | Description | Inherited from | Defined in |
-| ------ | ------ | ------ | ------ | ------ |
-| <a id="subscriptionid-6"></a> `subscriptionId?` | `string` | Which subscription to act on. Omit for the account's single live subscription — required once `multipleSubscriptions` ([SetupBillingConfig](#setupbillingconfig)) is on and an entity can hold several at once. | [`SubscriptionTarget`](#subscriptiontarget).[`subscriptionId`](#subscriptionid-3) | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="resumesat"></a> `resumesAt?` | `Date` | When the paused subscription resumes by itself (must be after the current period ends). Omit to pause until it is resumed by hand. | - | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
+| Property | Type | Description | Inherited from |
+| ------ | ------ | ------ | ------ |
+| <a id="subscriptionid-6"></a> `subscriptionId?` | `string` | Which subscription to act on. Omit for the account's single live subscription — required once `multipleSubscriptions` ([SetupBillingConfig](#setupbillingconfig)) is on and an entity can hold several at once. | [`SubscriptionTarget`](#subscriptiontarget).[`subscriptionId`](#subscriptionid-3) |
+| <a id="resumesat"></a> `resumesAt?` | `Date` | When the paused subscription resumes by itself (must be after the current period ends). Omit to pause until it is resumed by hand. | - |
 
 ***
 
 ### OrdersOptions
 
-Defined in: [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts)
-
 Options for [Billing.getOrders](#getorders).
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="limit-1"></a> `limit?` | `number` | Orders per page (1–100, default 10). | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="cursor"></a> `cursor?` | `string` | An opaque page token from a previous page's `nextCursor`. | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="page"></a> `page?` | `number` | The provider's 1-based page number — the raw form of `cursor`. | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="limit-1"></a> `limit?` | `number` | Orders per page (1–100, default 10). |
+| <a id="cursor"></a> `cursor?` | `string` | An opaque page token from a previous page's `nextCursor`. |
+| <a id="page"></a> `page?` | `number` | The provider's 1-based page number — the raw form of `cursor`. |
 
 ***
 
 ### BillingPage
-
-Defined in: [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts)
 
 A page of provider records, plus the token that reads the next one.
 
@@ -864,92 +782,82 @@ A page of provider records, plus the token that reads the next one.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="items"></a> `items` | `Item`[] | - | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="pagination"></a> `pagination` | \{ `totalCount`: `number`; `maxPage`: `number`; \} | - | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| `pagination.totalCount` | `number` | - | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| `pagination.maxPage` | `number` | - | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="nextcursor"></a> `nextCursor?` | `string` | Pass back as `cursor` to read the next page; absent on the last one. | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="items"></a> `items` | `Item`[] | - |
+| <a id="pagination"></a> `pagination` | \{ `totalCount`: `number`; `maxPage`: `number`; \} | - |
+| `pagination.totalCount` | `number` | - |
+| `pagination.maxPage` | `number` | - |
+| <a id="nextcursor"></a> `nextCursor?` | `string` | Pass back as `cursor` to read the next page; absent on the last one. |
 
 ***
 
 ### UsageHistoryOptions
 
-Defined in: [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts)
-
 Options for [Billing.getUsageHistory](#getusagehistory).
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="meter-2"></a> `meter?` | `string` | Which meter's consumption to read: a configured credit-meter name (`'credits'`) or a raw meter id. Omit for every ingested event on the account. | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="limit-2"></a> `limit?` | `number` | Events per page (1–100, default 10). | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="cursor-1"></a> `cursor?` | `string` | An opaque page token from a previous page's `nextCursor`. | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="page-1"></a> `page?` | `number` | The provider's 1-based page number — the raw form of `cursor`. | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="starttimestamp"></a> `startTimestamp?` | `Date` | Only events at or after this moment. | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="endtimestamp"></a> `endTimestamp?` | `Date` | Only events at or before this moment. | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="meter-2"></a> `meter?` | `string` | Which meter's consumption to read: a configured credit-meter name (`'credits'`) or a raw meter id. Omit for every ingested event on the account. |
+| <a id="limit-2"></a> `limit?` | `number` | Events per page (1–100, default 10). |
+| <a id="cursor-1"></a> `cursor?` | `string` | An opaque page token from a previous page's `nextCursor`. |
+| <a id="page-1"></a> `page?` | `number` | The provider's 1-based page number — the raw form of `cursor`. |
+| <a id="starttimestamp"></a> `startTimestamp?` | `Date` | Only events at or after this moment. |
+| <a id="endtimestamp"></a> `endTimestamp?` | `Date` | Only events at or before this moment. |
 
 ***
 
 ### RefundOrderOptions
 
-Defined in: [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts)
-
 Options for [Billing.refundOrder](#refundorder-1).
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="orderid-2"></a> `orderId` | `string` | - | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="amount-4"></a> `amount?` | `number` | Amount to refund in the currency's minor unit (cents). Omit to refund everything still refundable on the order. | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="reason-2"></a> `reason` | [`RefundReason`](#refundreason) | - | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="revokebenefits"></a> `revokeBenefits?` | `boolean` | Withdraw the order's benefits as well. The provider only allows this for one-time purchases — a subscription's benefits are withdrawn when the subscription itself is revoked. | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="metadata-3"></a> `metadata?` | `Record`\<`string`, `string` \| `number` \| `boolean`\> | Extra key-value data stored on the refund. | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="orderid-2"></a> `orderId` | `string` | - |
+| <a id="amount-4"></a> `amount?` | `number` | Amount to refund in the currency's minor unit (cents). Omit to refund everything still refundable on the order. |
+| <a id="reason-2"></a> `reason` | [`RefundReason`](#refundreason) | - |
+| <a id="revokebenefits"></a> `revokeBenefits?` | `boolean` | Withdraw the order's benefits as well. The provider only allows this for one-time purchases — a subscription's benefits are withdrawn when the subscription itself is revoked. |
+| <a id="metadata-3"></a> `metadata?` | `Record`\<`string`, `string` \| `number` \| `boolean`\> | Extra key-value data stored on the refund. |
 
 ***
 
 ### RefundRecord
 
-Defined in: [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts)
-
 The outcome of [Billing.refundOrder](#refundorder-1), JSON-normalized.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="id-5"></a> `id` | `string` | - | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="orderid-3"></a> `orderId` | `string` | - | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="status-2"></a> `status` | `string` | - | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="reason-3"></a> `reason` | `string` | - | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="amount-5"></a> `amount` | `number` | Refunded amount in the currency's minor unit (cents). | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="currency-4"></a> `currency` | `string` | - | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="revokebenefits-1"></a> `revokeBenefits` | `boolean` | - | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="id-5"></a> `id` | `string` | - |
+| <a id="orderid-3"></a> `orderId` | `string` | - |
+| <a id="status-2"></a> `status` | `string` | - |
+| <a id="reason-3"></a> `reason` | `string` | - |
+| <a id="amount-5"></a> `amount` | `number` | Refunded amount in the currency's minor unit (cents). |
+| <a id="currency-4"></a> `currency` | `string` | - |
+| <a id="revokebenefits-1"></a> `revokeBenefits` | `boolean` | - |
 
 ***
 
 ### DiscountListOptions
 
-Defined in: [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts)
-
 Filters for [BillingDiscounts.list](#list).
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="query"></a> `query?` | `string` | Match against the discount's name. The provider matches part of its code too, letter case aside, though it documents the name only: to find one by its code, compare `code` on what comes back. | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="limit-3"></a> `limit?` | `number` | Discounts per page (1–100, default 10). | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="page-2"></a> `page?` | `number` | The provider's 1-based page number. | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="query"></a> `query?` | `string` | Match against the discount's name. The provider matches part of its code too, letter case aside, though it documents the name only: to find one by its code, compare `code` on what comes back. |
+| <a id="limit-3"></a> `limit?` | `number` | Discounts per page (1–100, default 10). |
+| <a id="page-2"></a> `page?` | `number` | The provider's 1-based page number. |
 
 ***
 
 ### BillingDiscounts
-
-Defined in: [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts)
 
 Discount (coupon) management. Privileged by design — a public action that
 mints discounts would let anyone create a 100%-off code — so these are
@@ -958,59 +866,53 @@ server-side methods, not registered functions: call them from an
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="create"></a> `create` | (`discount`) => `Promise`\<\{ `id`: `string`; `code`: `string` \| `null`; \}\> | Create a discount / coupon. Accepts the full provider shape (fixed or percentage). | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="list"></a> `list` | (`options?`) => `Promise`\<[`BillingPage`](#billingpage)\<`Discount`\>\> | List discounts (newest provider order), one page at a time. | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="remove"></a> `remove` | (`discountId`) => `Promise`\<`void`\> | Delete a discount: nobody redeems it any more, and its code is free for another. The provider keeps it for the subscriptions that hold it: they keep taking it off for its duration. | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="create"></a> `create` | (`discount`) => `Promise`\<\{ `id`: `string`; `code`: `string` \| `null`; \}\> | Create a discount / coupon. Accepts the full provider shape (fixed or percentage). |
+| <a id="list"></a> `list` | (`options?`) => `Promise`\<[`BillingPage`](#billingpage)\<`Discount`\>\> | List discounts (newest provider order), one page at a time. |
+| <a id="remove"></a> `remove` | (`discountId`) => `Promise`\<`void`\> | Delete a discount: nobody redeems it any more, and its code is free for another. The provider keeps it for the subscriptions that hold it: they keep taking it off for its duration. |
 
 ***
 
 ### ApplyDiscountOptions
 
-Defined in: [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts)
-
 What [Billing.applyDiscount](#applydiscount) takes.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="entityid-3"></a> `entityId` | `string` | The billing entity whose subscription takes the discount, by id: the workspace id (`billTo: 'workspace'`, the default) or the user id. Server code that passes it has decided the entity qualifies; never pass an id a caller sent. | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="discount"></a> `discount` | `string` \| `null` | A catalog discount's key, or `null` to remove the subscription's discount. | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="subscriptionid-7"></a> `subscriptionId?` | `string` | The subscription, when the entity holds several (`multipleSubscriptions`). | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="entityid-3"></a> `entityId` | `string` | The billing entity whose subscription takes the discount, by id: the workspace id (`billTo: 'workspace'`, the default) or the user id. Server code that passes it has decided the entity qualifies; never pass an id a caller sent. |
+| <a id="discount"></a> `discount` | `string` \| `null` | A catalog discount's key, or `null` to remove the subscription's discount. |
+| <a id="subscriptionid-7"></a> `subscriptionId?` | `string` | The subscription, when the entity holds several (`multipleSubscriptions`). |
 
 ***
 
 ### CheckoutPrefill
-
-Defined in: [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts)
 
 Pre-filled customer details for a checkout session. Every field is only a
 default the customer can still change — the provider owns the form.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="name-7"></a> `name?` | `string` | - | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="email-1"></a> `email?` | `string` | - | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="billingname"></a> `billingName?` | `string` | The name that should appear on the invoice, when it differs from `name`. | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="billingaddress"></a> `billingAddress?` | \{ `country`: `string`; `line1?`: `string`; `line2?`: `string`; `postalCode?`: `string`; `city?`: `string`; `state?`: `string`; \} | - | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| `billingAddress.country` | `string` | ISO 3166-1 alpha-2 country code — the one field the provider requires. | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| `billingAddress.line1?` | `string` | - | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| `billingAddress.line2?` | `string` | - | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| `billingAddress.postalCode?` | `string` | - | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| `billingAddress.city?` | `string` | - | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| `billingAddress.state?` | `string` | - | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="taxid"></a> `taxId?` | `string` | VAT / tax identification number. | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="business"></a> `business?` | `boolean` | Bill a business rather than an individual. Turning this on makes the provider require a full billing address and billing name. | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="name-7"></a> `name?` | `string` | - |
+| <a id="email-1"></a> `email?` | `string` | - |
+| <a id="billingname"></a> `billingName?` | `string` | The name that should appear on the invoice, when it differs from `name`. |
+| <a id="billingaddress"></a> `billingAddress?` | \{ `country`: `string`; `line1?`: `string`; `line2?`: `string`; `postalCode?`: `string`; `city?`: `string`; `state?`: `string`; \} | - |
+| `billingAddress.country` | `string` | ISO 3166-1 alpha-2 country code — the one field the provider requires. |
+| `billingAddress.line1?` | `string` | - |
+| `billingAddress.line2?` | `string` | - |
+| `billingAddress.postalCode?` | `string` | - |
+| `billingAddress.city?` | `string` | - |
+| `billingAddress.state?` | `string` | - |
+| <a id="taxid"></a> `taxId?` | `string` | VAT / tax identification number. |
+| <a id="business"></a> `business?` | `boolean` | Bill a business rather than an individual. Turning this on makes the provider require a full billing address and billing name. |
 
 ***
 
 ### CampaignAttribution
-
-Defined in: [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts)
 
 Campaign attribution a checkout carries, as a campaign link's UTM
 parameters. Stored on the order or subscription as flat `utm_source`,
@@ -1019,19 +921,17 @@ it; each value is trimmed and cut to 100 characters.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="source"></a> `source?` | `string` | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="medium"></a> `medium?` | `string` | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="campaign"></a> `campaign?` | `string` | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="term"></a> `term?` | `string` | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="content"></a> `content?` | `string` | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="source"></a> `source?` | `string` |
+| <a id="medium"></a> `medium?` | `string` |
+| <a id="campaign"></a> `campaign?` | `string` |
+| <a id="term"></a> `term?` | `string` |
+| <a id="content"></a> `content?` | `string` |
 
 ***
 
 ### CheckoutTrial
-
-Defined in: [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts)
 
 A trial the server grants at checkout in place of the product's own: 1 to
 30 days, in days or weeks. No months: the provider counts a month as a
@@ -1039,93 +939,83 @@ calendar month, up to 31 days.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="interval-1"></a> `interval` | `"day"` \| `"week"` | - | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="count"></a> `count?` | `number` | Number of intervals. Defaults to 1. | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="interval-1"></a> `interval` | `"day"` \| `"week"` | - |
+| <a id="count"></a> `count?` | `number` | Number of intervals. Defaults to 1. |
 
 ***
 
 ### FeatureCheckOptions
-
-Defined in: [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts)
 
 What [Billing.hasFeature](#hasfeature) and [Billing.requireFeature](#requirefeature) take
 beside the feature, and the quota reads and counts beside the quota.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="userid"></a> `userId?` | `string` | The billing entity to check, by id: the workspace id (`billTo: 'workspace'`, the default) or the user id. Server code that passes it has decided whose features these are, so nobody is checked: never pass an id a caller sent, which would tell anyone whether any entity has the feature. Omit it to check the caller's own entity, checked the way the billing reads check it: signed in, an account not banned, a member of the workspace that pays (read fresh). | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="userid"></a> `userId?` | `string` | The billing entity to check, by id: the workspace id (`billTo: 'workspace'`, the default) or the user id. Server code that passes it has decided whose features these are, so nobody is checked: never pass an id a caller sent, which would tell anyone whether any entity has the feature. Omit it to check the caller's own entity, checked the way the billing reads check it: signed in, an account not banned, a member of the workspace that pays (read fresh). |
 
 ***
 
 ### EntitlementBenefit
 
-Defined in: [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts)
-
 A single granted benefit (entitlement) in a customer's billing state.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="id-6"></a> `id` | `string` | The grant's id. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="benefitid"></a> `benefitId` | `string` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="type"></a> `type` | `string` | The provider's own benefit type; `kind` says the same in neutral words. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="kind-1"></a> `kind?` | [`BenefitKind`](#benefitkind) | What the benefit gives (see [BenefitKind](#benefitkind)). | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="name-8"></a> `name?` | `string` | The benefit's name, as the provider lists it to the customer. Absent until the benefit was read once. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="grantedat"></a> `grantedAt?` | `number` | When it was granted (epoch ms). | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="licensekey"></a> `licenseKey?` | `string` | A license key's display key: masked but for its last characters. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="files"></a> `files?` | `number` | How many files a download benefit grants. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="repository"></a> `repository?` | `string` | The repository a repository benefit opens, as `owner/name`. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="metadata-5"></a> `metadata?` | `Record`\<`string`, `string` \| `number` \| `boolean`\> | The benefit's **live** provider metadata (read from the benefit, not the grant-time snapshot in customer state). Lets consumers feature-gate by a friendly key — set e.g. `{ key: 'premium' }` on the benefit and check `useFeatures().has('premium')`. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="id-6"></a> `id` | `string` | The grant's id. |
+| <a id="benefitid"></a> `benefitId` | `string` | - |
+| <a id="type"></a> `type` | `string` | The provider's own benefit type; `kind` says the same in neutral words. |
+| <a id="kind-1"></a> `kind?` | [`BenefitKind`](#benefitkind) | What the benefit gives (see [BenefitKind](#benefitkind)). |
+| <a id="name-8"></a> `name?` | `string` | The benefit's name, as the provider lists it to the customer. Absent until the benefit was read once. |
+| <a id="grantedat"></a> `grantedAt?` | `number` | When it was granted (epoch ms). |
+| <a id="licensekey"></a> `licenseKey?` | `string` | A license key's display key: masked but for its last characters. |
+| <a id="files"></a> `files?` | `number` | How many files a download benefit grants. |
+| <a id="repository"></a> `repository?` | `string` | The repository a repository benefit opens, as `owner/name`. |
+| <a id="metadata-5"></a> `metadata?` | `Record`\<`string`, `string` \| `number` \| `boolean`\> | The benefit's **live** provider metadata (read from the benefit, not the grant-time snapshot in customer state). Lets consumers feature-gate by a friendly key — set e.g. `{ key: 'premium' }` on the benefit and check `useFeatures().has('premium')`. |
 
 ***
 
 ### EntitlementMeter
 
-Defined in: [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts)
-
 A credit-meter balance in a customer's billing state (prepaid credits).
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="meterid"></a> `meterId` | `string` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="unit-1"></a> `unit?` | [`MeterUnit`](#meterunit) | What the meter counts, when the catalog names its unit (`getCredits` adds it). | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="consumedunits"></a> `consumedUnits` | `number` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="creditedunits"></a> `creditedUnits` | `number` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="balance"></a> `balance` | `number` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="cyclestart"></a> `cycleStart?` | `number` | The granting subscription's current period (epoch ms) — a meter has no period of its own in the provider's model. Absent for meters granted only by one-time credit packs. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="cycleend"></a> `cycleEnd?` | `number` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="rollover-2"></a> `rollover?` | `boolean` | Whether unspent credited units carry into the next cycle. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="meterid"></a> `meterId` | `string` | - |
+| <a id="unit-1"></a> `unit?` | [`MeterUnit`](#meterunit) | What the meter counts, when the catalog names its unit (`getCredits` adds it). |
+| <a id="consumedunits"></a> `consumedUnits` | `number` | - |
+| <a id="creditedunits"></a> `creditedUnits` | `number` | - |
+| <a id="balance"></a> `balance` | `number` | - |
+| <a id="cyclestart"></a> `cycleStart?` | `number` | The granting subscription's current period (epoch ms) — a meter has no period of its own in the provider's model. Absent for meters granted only by one-time credit packs. |
+| <a id="cycleend"></a> `cycleEnd?` | `number` | - |
+| <a id="rollover-2"></a> `rollover?` | `boolean` | Whether unspent credited units carry into the next cycle. |
 
 ***
 
 ### CustomerEntitlements
-
-Defined in: [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts)
 
 A user's full billing entitlement state — active plans, granted benefits, and
 credit-meter balances — normalized for caching into the reactive component table.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="customerid-2"></a> `customerId` | `string` \| `null` | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="activeproductids"></a> `activeProductIds` | `string`[] | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="benefits"></a> `benefits` | [`EntitlementBenefit`](#entitlementbenefit)[] | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="meters-1"></a> `meters` | [`EntitlementMeter`](#entitlementmeter)[] | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="customerid-2"></a> `customerId` | `string` \| `null` |
+| <a id="activeproductids"></a> `activeProductIds` | `string`[] |
+| <a id="benefits"></a> `benefits` | [`EntitlementBenefit`](#entitlementbenefit)[] |
+| <a id="meters-1"></a> `meters` | [`EntitlementMeter`](#entitlementmeter)[] |
 
 ***
 
 ### CreditMeterConfig
-
-Defined in: [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts)
 
 A named credit meter: how a spend by friendly name (`meter: 'credits'`)
 resolves to the provider meter and its ingestion shape. Declared in
@@ -1134,18 +1024,16 @@ resolves to the provider meter and its ingestion shape. Declared in
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="meterid-1"></a> `meterId` | `string` | The provider meter id the balance guard runs against. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="eventname-1"></a> `eventName?` | `string` | Event name the meter's filter matches. Defaults to the config key. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="property-1"></a> `property?` | `string` | For sum-aggregation meters: the metadata property carrying the amount — ingested as `metadata[property] = value`. Omit for count meters (which count events, so each spend is exactly 1 credit). | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="unit-2"></a> `unit?` | [`MeterUnit`](#meterunit) | What the meter counts, as the catalog's `unit` names it: the packaged labels' word for its units. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="meterid-1"></a> `meterId` | `string` | The provider meter id the balance guard runs against. |
+| <a id="eventname-1"></a> `eventName?` | `string` | Event name the meter's filter matches. Defaults to the config key. |
+| <a id="property-1"></a> `property?` | `string` | For sum-aggregation meters: the metadata property carrying the amount — ingested as `metadata[property] = value`. Omit for count meters (which count events, so each spend is exactly 1 credit). |
+| <a id="unit-2"></a> `unit?` | [`MeterUnit`](#meterunit) | What the meter counts, as the catalog's `unit` names it: the packaged labels' word for its units. |
 
 ***
 
 ### BillingCatalogDiscount
-
-Defined in: [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts)
 
 A catalog discount as `billing sync` left it at the provider: its id and
 its terms, which checkout applies by key and `getPricing` shows. Dates
@@ -1153,89 +1041,81 @@ are ISO strings, amounts in the currency's smallest unit.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="id-7"></a> `id` | `string` | The provider's discount id. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="name-9"></a> `name` | `string` | The name the customer sees at checkout. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="code-2"></a> `code?` | `string` | Its code: a public promotion. Absent on one only the server applies. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="percentoff"></a> `percentOff?` | `number` | Percent off, `20` for 20%. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="amountoff"></a> `amountOff?` | `Record`\<`string`, `number`\> | A fixed amount off per currency, lower-case ISO 4217 code → cents. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="duration-1"></a> `duration` | `"once"` \| `"forever"` \| `"repeating"` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="months-1"></a> `months?` | `number` | The months a `repeating` discount lasts. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="startsat-1"></a> `startsAt?` | `string` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="endsat-1"></a> `endsAt?` | `string` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="productids-1"></a> `productIds` | `string`[] | The products it applies to: every one a checkout may take it on. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="id-7"></a> `id` | `string` | The provider's discount id. |
+| <a id="name-9"></a> `name` | `string` | The name the customer sees at checkout. |
+| <a id="code-2"></a> `code?` | `string` | Its code: a public promotion. Absent on one only the server applies. |
+| <a id="percentoff"></a> `percentOff?` | `number` | Percent off, `20` for 20%. |
+| <a id="amountoff"></a> `amountOff?` | `Record`\<`string`, `number`\> | A fixed amount off per currency, lower-case ISO 4217 code → cents. |
+| <a id="duration-1"></a> `duration` | `"once"` \| `"forever"` \| `"repeating"` | - |
+| <a id="months-1"></a> `months?` | `number` | The months a `repeating` discount lasts. |
+| <a id="startsat-1"></a> `startsAt?` | `string` | - |
+| <a id="endsat-1"></a> `endsAt?` | `string` | - |
+| <a id="productids-1"></a> `productIds` | `string`[] | The products it applies to: every one a checkout may take it on. |
 
 ***
 
 ### CatalogPassIds
 
-Defined in: [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts)
-
 A plan's pass products in the generated map, and the length of its reverse trial when it has one.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="pass"></a> `pass` | `string` | The free pass product that carries the plan's benefits. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="months-2"></a> `months` | `Record`\<`string`, `string`\> | The private purchase product per gift length in months, keyed `'3'`. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="trialdays-1"></a> `trialDays?` | `number` | Days of the reverse trial every new workspace starts on this pass for. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="pass"></a> `pass` | `string` | The free pass product that carries the plan's benefits. |
+| <a id="months-2"></a> `months` | `Record`\<`string`, `string`\> | The private purchase product per gift length in months, keyed `'3'`. |
+| <a id="trialdays-1"></a> `trialDays?` | `number` | Days of the reverse trial every new workspace starts on this pass for. |
 
 ***
 
 ### BillingCatalogIds
 
-Defined in: [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts)
-
 The environment-keyed id map `nuxt-backend billing sync` generates.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="products-1"></a> `products?` | `Record`\<`string`, `string`\> | Product key → provider product id: packs by their catalog key, a plan's monthly price by the plan's key and its yearly one as `<plan>:year`. A retired plan's products stay listed, so a subscriber's plan still reads back by its key; the checkout never sells them. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="plans-2"></a> `plans?` | `Record`\<`string`, `Partial`\<`Record`\<[`CatalogInterval`](#cataloginterval), `string`\>\>\> | Plan key → its product per priced interval, retired plans included. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="retired-2"></a> `retired?` | `string`[] | The keys of retired plans: archived at the provider, never sold again. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="packs-2"></a> `packs?` | `string`[] | The catalog keys of `products` that are credit packs: what a gift may buy. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="gifts"></a> `gifts?` | `Record`\<`string`, `string`\> | Pack key → the provider id of its private gift product: the same prices, no benefits, bought by a purchaser for someone else. Never sold on its own, so it is outside `products` and the checkout allow-list. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="passes"></a> `passes?` | `Record`\<`string`, [`CatalogPassIds`](#catalogpassids)\> | Plan key → its gift as a plan pass: the private purchase product per length in months (`months`, keyed `'3'`) and the one free pass product that carries the plan's benefits (`pass`). Neither is sold on its own. `trialDays` marks the plan whose trial is a reverse trial: every new workspace starts on its pass for that many days. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="meters-2"></a> `meters?` | `Record`\<`string`, [`CreditMeterConfig`](#creditmeterconfig)\> | Catalog key → credit meter config. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="quotas-2"></a> `quotas?` | `Record`\<`string`, `string`\> | **`Experimental`** Quota key → what it counts, as the catalog's `description` says it: each one is reported by `getFeatures` (as `useFeatures().quota()` reads it), granted or not. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="free"></a> `free?` | `string` | The free plan's key (`plans` holds its product): every billing entity starts on it, and returns to it when a paid plan ends. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="welcome"></a> `welcome?` | \{ `meter`: `string`; `units`: `number`; \} | The free plan's welcome credits (`credits: { once: true }` in the catalog): the meter they land on and how many, granted once per person as the first billing entity they own first starts on the free plan. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| `welcome.meter` | `string` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| `welcome.units` | `number` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="currency-6"></a> `currency?` | `string` | The currency a visitor pays in when the catalog does not price theirs, lower-case ISO 4217: written for a catalog that prices more than one. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="discounts-1"></a> `discounts?` | `Record`\<`string`, [`BillingCatalogDiscount`](#billingcatalogdiscount)\> | Discount key → the discount and its terms. A retired one is left out: nothing applies it again. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="products-1"></a> `products?` | `Record`\<`string`, `string`\> | Product key → provider product id: packs by their catalog key, a plan's monthly price by the plan's key and its yearly one as `<plan>:year`. A retired plan's products stay listed, so a subscriber's plan still reads back by its key; the checkout never sells them. |
+| <a id="plans-2"></a> `plans?` | `Record`\<`string`, `Partial`\<`Record`\<[`CatalogInterval`](#cataloginterval), `string`\>\>\> | Plan key → its product per priced interval, retired plans included. |
+| <a id="retired-2"></a> `retired?` | `string`[] | The keys of retired plans: archived at the provider, never sold again. |
+| <a id="packs-2"></a> `packs?` | `string`[] | The catalog keys of `products` that are credit packs: what a gift may buy. |
+| <a id="gifts"></a> `gifts?` | `Record`\<`string`, `string`\> | Pack key → the provider id of its private gift product: the same prices, no benefits, bought by a purchaser for someone else. Never sold on its own, so it is outside `products` and the checkout allow-list. |
+| <a id="passes"></a> `passes?` | `Record`\<`string`, [`CatalogPassIds`](#catalogpassids)\> | Plan key → its gift as a plan pass: the private purchase product per length in months (`months`, keyed `'3'`) and the one free pass product that carries the plan's benefits (`pass`). Neither is sold on its own. `trialDays` marks the plan whose trial is a reverse trial: every new workspace starts on its pass for that many days. |
+| <a id="meters-2"></a> `meters?` | `Record`\<`string`, [`CreditMeterConfig`](#creditmeterconfig)\> | Catalog key → credit meter config. |
+| <a id="quotas-2"></a> `quotas?` | `Record`\<`string`, `string`\> | **`Experimental`** Quota key → what it counts, as the catalog's `description` says it: each one is reported by `getFeatures` (as `useFeatures().quota()` reads it), granted or not. |
+| <a id="free"></a> `free?` | `string` | The free plan's key (`plans` holds its product): every billing entity starts on it, and returns to it when a paid plan ends. |
+| <a id="welcome"></a> `welcome?` | \{ `meter`: `string`; `units`: `number`; \} | The free plan's welcome credits (`credits: { once: true }` in the catalog): the meter they land on and how many, granted once per person as the first billing entity they own first starts on the free plan. |
+| `welcome.meter` | `string` | - |
+| `welcome.units` | `number` | - |
+| <a id="currency-6"></a> `currency?` | `string` | The currency a visitor pays in when the catalog does not price theirs, lower-case ISO 4217: written for a catalog that prices more than one. |
+| <a id="discounts-1"></a> `discounts?` | `Record`\<`string`, [`BillingCatalogDiscount`](#billingcatalogdiscount)\> | Discount key → the discount and its terms. A retired one is left out: nothing applies it again. |
 
 ***
 
 ### SpendCreditsEvent
 
-Defined in: [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts)
-
 A prepaid-credit consumption event (drawn from the customer's meter balance).
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="userid-1"></a> `userId?` | `string` | The billing entity id — the workspace id (`billTo: 'workspace'`, the default) or the auth user id (`billTo: 'user'`). Omit to resolve it from the caller's identity (the active workspace / signed-in user). | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="meter-3"></a> `meter?` | `string` | A configured credit meter name (`setupBilling({ credits })` / catalog key) — the preferred spend target: resolves the meter id, event name, and ingestion shape in one word. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="name-10"></a> `name?` | `string` | The meter event name. Defaults to the configured meter's `eventName`/key. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="meterid-2"></a> `meterId?` | `string` | A raw credit meter id to guard against (escape hatch when no named meter config exists). When a meter resolves (by `meter` or `meterId`), the spend is **reserved** against the cached balance first and **blocked** (throws) if it is below `value` — keeping credits strictly prepaid (never billed as overage). The reservation settles after the provider event ingests, or releases on failure, so a failed run never consumes credits. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="value"></a> `value?` | `number` | Credits required for this spend (default `1`): a finite number above zero. Anything else is refused before the balance or the provider sees it. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="allowoverage"></a> `allowOverage?` | `boolean` | Let the balance go negative instead of refusing the spend — the pay-as-you-go case: the meter has no credit benefit behind it, so every unit is overage the provider invoices at the end of the cycle. Off by default: credits stay strictly prepaid. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="metadata-6"></a> `metadata?` | `Record`\<`string`, `string` \| `number` \| `boolean`\> | Event properties used by the meter's aggregation/filter. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="externalid"></a> `externalId?` | `string` | Idempotency key to prevent double-counting (defaults to a random UUID). | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="timestamp"></a> `timestamp?` | `Date` | Event time (defaults to now). | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="userid-1"></a> `userId?` | `string` | The billing entity id — the workspace id (`billTo: 'workspace'`, the default) or the auth user id (`billTo: 'user'`). Omit to resolve it from the caller's identity (the active workspace / signed-in user). |
+| <a id="meter-3"></a> `meter?` | `string` | A configured credit meter name (`setupBilling({ credits })` / catalog key) — the preferred spend target: resolves the meter id, event name, and ingestion shape in one word. |
+| <a id="name-10"></a> `name?` | `string` | The meter event name. Defaults to the configured meter's `eventName`/key. |
+| <a id="meterid-2"></a> `meterId?` | `string` | A raw credit meter id to guard against (escape hatch when no named meter config exists). When a meter resolves (by `meter` or `meterId`), the spend is **reserved** against the cached balance first and **blocked** (throws) if it is below `value` — keeping credits strictly prepaid (never billed as overage). The reservation settles after the provider event ingests, or releases on failure, so a failed run never consumes credits. |
+| <a id="value"></a> `value?` | `number` | Credits required for this spend (default `1`): a finite number above zero. Anything else is refused before the balance or the provider sees it. |
+| <a id="allowoverage"></a> `allowOverage?` | `boolean` | Let the balance go negative instead of refusing the spend — the pay-as-you-go case: the meter has no credit benefit behind it, so every unit is overage the provider invoices at the end of the cycle. Off by default: credits stay strictly prepaid. |
+| <a id="metadata-6"></a> `metadata?` | `Record`\<`string`, `string` \| `number` \| `boolean`\> | Event properties used by the meter's aggregation/filter. |
+| <a id="externalid"></a> `externalId?` | `string` | Idempotency key to prevent double-counting (defaults to a random UUID). |
+| <a id="timestamp"></a> `timestamp?` | `Date` | Event time (defaults to now). |
 
 ***
 
 ### SpendReservation
-
-Defined in: [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts)
 
 A credit reservation's addressing data — serializable, so a spend can
 reserve in one function and settle/release in another (the streaming HTTP
@@ -1244,138 +1124,128 @@ settles: a `value` that is not a finite number above zero is refused.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="entityid-4"></a> `entityId` | `string` | The billing entity the spend belongs to. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="externalid-1"></a> `externalId` | `string` | Idempotency key shared by the reservation and the provider event. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="reserved"></a> `reserved` | `boolean` | Whether a meter guard actually reserved cached balance. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="meter-4"></a> `meter?` | `string` | The configured meter name (when reserved via one). | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="meterid-3"></a> `meterId?` | `string` | The raw meter id (when reserved). | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="value-1"></a> `value` | `number` | Credits reserved. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="entityid-4"></a> `entityId` | `string` | The billing entity the spend belongs to. |
+| <a id="externalid-1"></a> `externalId` | `string` | Idempotency key shared by the reservation and the provider event. |
+| <a id="reserved"></a> `reserved` | `boolean` | Whether a meter guard actually reserved cached balance. |
+| <a id="meter-4"></a> `meter?` | `string` | The configured meter name (when reserved via one). |
+| <a id="meterid-3"></a> `meterId?` | `string` | The raw meter id (when reserved). |
+| <a id="value-1"></a> `value` | `number` | Credits reserved. |
 
 ***
 
 ### CostReport
 
-Defined in: [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts)
-
 What some work cost the app, for the billing provider's cost insights ([Billing.reportCost](#reportcost)).
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="userid-2"></a> `userId` | `string` | The billing entity the work was for. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="name-11"></a> `name` | `string` | The event's name. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="externalid-2"></a> `externalId` | `string` | Idempotency key: the same report sent twice counts once. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="parentid"></a> `parentId?` | `string` | The charge this cost belongs to, by its `externalId`. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="cents"></a> `cents?` | `number` | What the work cost, in US cents; left out when nothing reported a cost. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="llm"></a> `llm?` | \{ `vendor`: `string`; `model`: `string`; `inputTokens`: `number`; `outputTokens`: `number`; `cachedInputTokens?`: `number`; \} | The model the work called, and the tokens it used. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| `llm.vendor` | `string` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| `llm.model` | `string` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| `llm.inputTokens` | `number` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| `llm.outputTokens` | `number` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| `llm.cachedInputTokens?` | `number` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="memberid"></a> `memberId?` | `string` | The member who started the work. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="userid-2"></a> `userId` | `string` | The billing entity the work was for. |
+| <a id="name-11"></a> `name` | `string` | The event's name. |
+| <a id="externalid-2"></a> `externalId` | `string` | Idempotency key: the same report sent twice counts once. |
+| <a id="parentid"></a> `parentId?` | `string` | The charge this cost belongs to, by its `externalId`. |
+| <a id="cents"></a> `cents?` | `number` | What the work cost, in US cents; left out when nothing reported a cost. |
+| <a id="llm"></a> `llm?` | \{ `vendor`: `string`; `model`: `string`; `inputTokens`: `number`; `outputTokens`: `number`; `cachedInputTokens?`: `number`; \} | The model the work called, and the tokens it used. |
+| `llm.vendor` | `string` | - |
+| `llm.model` | `string` | - |
+| `llm.inputTokens` | `number` | - |
+| `llm.outputTokens` | `number` | - |
+| `llm.cachedInputTokens?` | `number` | - |
+| <a id="memberid"></a> `memberId?` | `string` | The member who started the work. |
 
 ***
 
 ### RefundCreditsEvent
 
-Defined in: [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts)
-
 A prepaid-credit refund (compensating event on a sum meter).
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="userid-3"></a> `userId?` | `string` | The billing entity id; omit to resolve from the caller's identity. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="meter-5"></a> `meter` | `string` | The configured credit meter name to refund on (must be a sum meter). | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="value-2"></a> `value` | `number` | Credits to give back: a finite number above zero. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="metadata-7"></a> `metadata?` | `Record`\<`string`, `string` \| `number` \| `boolean`\> | Extra event properties. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="externalid-3"></a> `externalId?` | `string` | Idempotency key (defaults to a random UUID). | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="userid-3"></a> `userId?` | `string` | The billing entity id; omit to resolve from the caller's identity. |
+| <a id="meter-5"></a> `meter` | `string` | The configured credit meter name to refund on (must be a sum meter). |
+| <a id="value-2"></a> `value` | `number` | Credits to give back: a finite number above zero. |
+| <a id="metadata-7"></a> `metadata?` | `Record`\<`string`, `string` \| `number` \| `boolean`\> | Extra event properties. |
+| <a id="externalid-3"></a> `externalId?` | `string` | Idempotency key (defaults to a random UUID). |
 
 ***
 
 ### GiftRecord
-
-Defined in: [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts)
 
 A gift purchase record, as stored by the `backend` component
 (`components.backend.gifts.*`).
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="id-8"></a> `id` | `string` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="recipientemail"></a> `recipientEmail` | `string` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="purchaseruserid"></a> `purchaserUserId` | `string` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="purchaseremail"></a> `purchaserEmail?` | `string` | Before 0.2 only: gifts no longer keep the purchaser's email. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="purchasername"></a> `purchaserName?` | `string` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="productids-2"></a> `productIds` | `string`[] | The credit pack's provider product: what the recipient's claim grants. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="message-2"></a> `message?` | `string` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="status-3"></a> `status` | `string` | `'pending'` (the purchaser's checkout is open) → `'paid'` (the purchase is paid and claimable) → `'claimed'`, or `'refunded'` when the purchase was refunded before the claim. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="billingcustomerid"></a> `billingCustomerId?` | `string` | Before 0.2 only: the customer keyed by the recipient's email that the purchase was billed to. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="billingorderid"></a> `billingOrderId?` | `string` | The purchase order, on the purchaser's own customer. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="purchaserentityid"></a> `purchaserEntityId?` | `string` | The billing entity that paid. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="pack"></a> `pack?` | `string` | The pack's catalog key. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="giftproductid"></a> `giftProductId?` | `string` | The private gift product the purchaser bought. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="packcredits"></a> `packCredits?` | \{ `meter`: `string`; `units`: `number`; `rollover`: `boolean`; \} | On an adapter provider, the pack's credits as bought: what the claim grants, whatever the catalog says by then. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| `packCredits.meter` | `string` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| `packCredits.units` | `number` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| `packCredits.rollover` | `boolean` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="amount-6"></a> `amount?` | `number` | What the purchase charged, in the currency's smallest unit. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="currency-7"></a> `currency?` | `string` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="discountid"></a> `discountId?` | `string` | The single-use 100% discount the recipient claims the pack with. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="claimingentityid"></a> `claimingEntityId?` | `string` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="claiminguserid"></a> `claimingUserId?` | `string` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="claimorderid"></a> `claimOrderId?` | `string` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="claimedbyuserid"></a> `claimedByUserId?` | `string` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="claimedentityid"></a> `claimedEntityId?` | `string` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="createdat"></a> `createdAt` | `number` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="paidat"></a> `paidAt?` | `number` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="notifiedat"></a> `notifiedAt?` | `number` | When the recipient's notification email went out — stamped only after the send succeeded. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="claimedat"></a> `claimedAt?` | `number` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="refundedat"></a> `refundedAt?` | `number` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="refundfailedat"></a> `refundFailedAt?` | `number` | When an adapter provider refused a cancellation's refund at once: the next cancellation asks under a new key. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="plan"></a> `plan?` | `string` | A plan pass: the plan's catalog key, and the months the purchaser paid for. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="months-3"></a> `months?` | `number` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="deliverat"></a> `deliverAt?` | `number` | The date the purchaser chose for the notice (the payment's own moment when none), and when it went out: the recipient sees and claims the gift from then. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="deliveredat"></a> `deliveredAt?` | `number` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="noticedat"></a> `noticedAt?` | `number` | The last notice sent (the first, the reminder or a resend), and how many. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="noticecount"></a> `noticeCount?` | `number` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="recipientchanges"></a> `recipientChanges?` | `number` | How many times the purchaser changed the address: each address's notices carry their own idempotency keys. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="remindedat"></a> `remindedAt?` | `number` | The one reminder, a week after delivery. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="passsubscriptionid"></a> `passSubscriptionId?` | `string` | A claimed pass: the subscription it switched, its start and end, and the steps taken toward the end. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="passstartedat"></a> `passStartedAt?` | `number` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="passendsat"></a> `passEndsAt?` | `number` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="passreturnscheduledat"></a> `passReturnScheduledAt?` | `number` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="passnoticedat"></a> `passNoticedAt?` | `number` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="passendedat"></a> `passEndedAt?` | `number` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="reversetrial"></a> `reverseTrial?` | `boolean` | A reverse trial's pass, which nobody bought: the workspace started on it. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="id-8"></a> `id` | `string` | - |
+| <a id="recipientemail"></a> `recipientEmail` | `string` | - |
+| <a id="purchaseruserid"></a> `purchaserUserId` | `string` | - |
+| <a id="purchaseremail"></a> `purchaserEmail?` | `string` | Before 0.2 only: gifts no longer keep the purchaser's email. |
+| <a id="purchasername"></a> `purchaserName?` | `string` | - |
+| <a id="productids-2"></a> `productIds` | `string`[] | The credit pack's provider product: what the recipient's claim grants. |
+| <a id="message-2"></a> `message?` | `string` | - |
+| <a id="status-3"></a> `status` | `string` | `'pending'` (the purchaser's checkout is open) → `'paid'` (the purchase is paid and claimable) → `'claimed'`, or `'refunded'` when the purchase was refunded before the claim. |
+| <a id="billingcustomerid"></a> `billingCustomerId?` | `string` | Before 0.2 only: the customer keyed by the recipient's email that the purchase was billed to. |
+| <a id="billingorderid"></a> `billingOrderId?` | `string` | The purchase order, on the purchaser's own customer. |
+| <a id="purchaserentityid"></a> `purchaserEntityId?` | `string` | The billing entity that paid. |
+| <a id="pack"></a> `pack?` | `string` | The pack's catalog key. |
+| <a id="giftproductid"></a> `giftProductId?` | `string` | The private gift product the purchaser bought. |
+| <a id="packcredits"></a> `packCredits?` | \{ `meter`: `string`; `units`: `number`; `rollover`: `boolean`; \} | On an adapter provider, the pack's credits as bought: what the claim grants, whatever the catalog says by then. |
+| `packCredits.meter` | `string` | - |
+| `packCredits.units` | `number` | - |
+| `packCredits.rollover` | `boolean` | - |
+| <a id="amount-6"></a> `amount?` | `number` | What the purchase charged, in the currency's smallest unit. |
+| <a id="currency-7"></a> `currency?` | `string` | - |
+| <a id="discountid"></a> `discountId?` | `string` | The single-use 100% discount the recipient claims the pack with. |
+| <a id="claimingentityid"></a> `claimingEntityId?` | `string` | - |
+| <a id="claiminguserid"></a> `claimingUserId?` | `string` | - |
+| <a id="claimorderid"></a> `claimOrderId?` | `string` | - |
+| <a id="claimedbyuserid"></a> `claimedByUserId?` | `string` | - |
+| <a id="claimedentityid"></a> `claimedEntityId?` | `string` | - |
+| <a id="createdat"></a> `createdAt` | `number` | - |
+| <a id="paidat"></a> `paidAt?` | `number` | - |
+| <a id="notifiedat"></a> `notifiedAt?` | `number` | When the recipient's notification email went out — stamped only after the send succeeded. |
+| <a id="claimedat"></a> `claimedAt?` | `number` | - |
+| <a id="refundedat"></a> `refundedAt?` | `number` | - |
+| <a id="refundfailedat"></a> `refundFailedAt?` | `number` | When an adapter provider refused a cancellation's refund at once: the next cancellation asks under a new key. |
+| <a id="plan"></a> `plan?` | `string` | A plan pass: the plan's catalog key, and the months the purchaser paid for. |
+| <a id="months-3"></a> `months?` | `number` | - |
+| <a id="deliverat"></a> `deliverAt?` | `number` | The date the purchaser chose for the notice (the payment's own moment when none), and when it went out: the recipient sees and claims the gift from then. |
+| <a id="deliveredat"></a> `deliveredAt?` | `number` | - |
+| <a id="noticedat"></a> `noticedAt?` | `number` | The last notice sent (the first, the reminder or a resend), and how many. |
+| <a id="noticecount"></a> `noticeCount?` | `number` | - |
+| <a id="recipientchanges"></a> `recipientChanges?` | `number` | How many times the purchaser changed the address: each address's notices carry their own idempotency keys. |
+| <a id="remindedat"></a> `remindedAt?` | `number` | The one reminder, a week after delivery. |
+| <a id="passsubscriptionid"></a> `passSubscriptionId?` | `string` | A claimed pass: the subscription it switched, its start and end, and the steps taken toward the end. |
+| <a id="passstartedat"></a> `passStartedAt?` | `number` | - |
+| <a id="passendsat"></a> `passEndsAt?` | `number` | - |
+| <a id="passreturnscheduledat"></a> `passReturnScheduledAt?` | `number` | - |
+| <a id="passnoticedat"></a> `passNoticedAt?` | `number` | - |
+| <a id="passendedat"></a> `passEndedAt?` | `number` | - |
+| <a id="reversetrial"></a> `reverseTrial?` | `boolean` | A reverse trial's pass, which nobody bought: the workspace started on it. |
 
 ***
 
 ### GiftTask
 
-Defined in: [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts)
-
 A task the gift sweep found due.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="kind-2"></a> `kind` | `"deliver"` \| `"remind"` \| `"schedule_return"` \| `"end_pass"` \| `"pass_notice"` | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="giftid"></a> `giftId` | `string` | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="kind-2"></a> `kind` | `"deliver"` \| `"remind"` \| `"schedule_return"` \| `"end_pass"` \| `"pass_notice"` |
+| <a id="giftid"></a> `giftId` | `string` |
 
 ***
 
 ### PricedGiftLength
-
-Defined in: [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts)
 
 **`Experimental`**
 
@@ -1385,19 +1255,17 @@ priced in it.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="months-4"></a> `months` | `number` | **`Experimental`** How many months the pass holds the plan: 1, 3 or 12. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="amount-7"></a> `amount` | `number` | **`Experimental`** What the gift costs, in the currency's smallest unit. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="currency-8"></a> `currency` | `string` | **`Experimental`** Lower-case ISO 4217 code. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="monthly"></a> `monthly` | `number` | **`Experimental`** The same per month: the amount divided by the months, unrounded. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="savings"></a> `savings?` | `number` | **`Experimental`** How many percent it saves against as many months at the plan's monthly price in the same currency, rounded down; absent when it saves nothing. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="months-4"></a> `months` | `number` | **`Experimental`** How many months the pass holds the plan: 1, 3 or 12. |
+| <a id="amount-7"></a> `amount` | `number` | **`Experimental`** What the gift costs, in the currency's smallest unit. |
+| <a id="currency-8"></a> `currency` | `string` | **`Experimental`** Lower-case ISO 4217 code. |
+| <a id="monthly"></a> `monthly` | `number` | **`Experimental`** The same per month: the amount divided by the months, unrounded. |
+| <a id="savings"></a> `savings?` | `number` | **`Experimental`** How many percent it saves against as many months at the plan's monthly price in the same currency, rounded down; absent when it saves nothing. |
 
 ***
 
 ### PricedPlanGift
-
-Defined in: [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts)
 
 **`Experimental`**
 
@@ -1405,15 +1273,13 @@ A plan's gift as a pass: the lengths it is sold for.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="lengths"></a> `lengths` | [`PricedGiftLength`](#pricedgiftlength)[] | **`Experimental`** One entry per length on sale, shortest first. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="lengths"></a> `lengths` | [`PricedGiftLength`](#pricedgiftlength)[] | **`Experimental`** One entry per length on sale, shortest first. |
 
 ***
 
 ### RevenuePeriod
-
-Defined in: [src/convex/integrations/billing/types/revenue.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/revenue.ts)
 
 One period of a read: when it starts, and its values.
 
@@ -1423,122 +1289,110 @@ One period of a read: when it starts, and its values.
 
 #### Properties
 
-| Property | Type | Description | Inherited from | Defined in |
-| ------ | ------ | ------ | ------ | ------ |
-| <a id="costs"></a> `costs` | `number` \| `null` | - | `RevenueValues.costs` |  |
-| <a id="revenue"></a> `revenue` | `number` \| `null` | - | `RevenueValues.revenue` |  |
-| <a id="activesubscriptions"></a> `activeSubscriptions` | `number` \| `null` | - | `RevenueValues.activeSubscriptions` |  |
-| <a id="churnrate"></a> `churnRate` | `number` \| `null` | - | `RevenueValues.churnRate` |  |
-| <a id="lifetimevalue"></a> `lifetimeValue` | `number` \| `null` | - | `RevenueValues.lifetimeValue` |  |
-| <a id="newsubscriptions"></a> `newSubscriptions` | `number` \| `null` | - | `RevenueValues.newSubscriptions` |  |
-| <a id="renewedsubscriptions"></a> `renewedSubscriptions` | `number` \| `null` | - | `RevenueValues.renewedSubscriptions` |  |
-| <a id="churnedsubscriptions"></a> `churnedSubscriptions` | `number` \| `null` | - | `RevenueValues.churnedSubscriptions` |  |
-| <a id="checkouts"></a> `checkouts` | `number` \| `null` | - | `RevenueValues.checkouts` |  |
-| <a id="costperuser"></a> `costPerUser` | `number` \| `null` | - | `RevenueValues.costPerUser` |  |
-| <a id="grossmargin"></a> `grossMargin` | `number` \| `null` | - | `RevenueValues.grossMargin` |  |
-| <a id="monthlyrecurringrevenue"></a> `monthlyRecurringRevenue` | `number` \| `null` | - | `RevenueValues.monthlyRecurringRevenue` |  |
-| <a id="annualrecurringrevenue"></a> `annualRecurringRevenue` | `number` \| `null` | - | `RevenueValues.annualRecurringRevenue` |  |
-| <a id="netrevenue"></a> `netRevenue` | `number` \| `null` | - | `RevenueValues.netRevenue` |  |
-| <a id="canceledsubscriptions"></a> `canceledSubscriptions` | `number` \| `null` | - | `RevenueValues.canceledSubscriptions` |  |
-| <a id="succeededcheckouts"></a> `succeededCheckouts` | `number` \| `null` | - | `RevenueValues.succeededCheckouts` |  |
-| <a id="checkoutsconversion"></a> `checkoutsConversion` | `number` \| `null` | - | `RevenueValues.checkoutsConversion` |  |
-| <a id="grossmarginpercentage"></a> `grossMarginPercentage` | `number` \| `null` | - | `RevenueValues.grossMarginPercentage` |  |
-| <a id="at-1"></a> `at` | `number` | The period's first moment, in epoch milliseconds. | - | [src/convex/integrations/billing/types/revenue.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/revenue.ts) |
+| Property | Type | Description | Inherited from |
+| ------ | ------ | ------ | ------ |
+| <a id="costs"></a> `costs` | `number` \| `null` | - | `RevenueValues.costs` |
+| <a id="revenue"></a> `revenue` | `number` \| `null` | - | `RevenueValues.revenue` |
+| <a id="activesubscriptions"></a> `activeSubscriptions` | `number` \| `null` | - | `RevenueValues.activeSubscriptions` |
+| <a id="churnrate"></a> `churnRate` | `number` \| `null` | - | `RevenueValues.churnRate` |
+| <a id="lifetimevalue"></a> `lifetimeValue` | `number` \| `null` | - | `RevenueValues.lifetimeValue` |
+| <a id="newsubscriptions"></a> `newSubscriptions` | `number` \| `null` | - | `RevenueValues.newSubscriptions` |
+| <a id="renewedsubscriptions"></a> `renewedSubscriptions` | `number` \| `null` | - | `RevenueValues.renewedSubscriptions` |
+| <a id="churnedsubscriptions"></a> `churnedSubscriptions` | `number` \| `null` | - | `RevenueValues.churnedSubscriptions` |
+| <a id="checkouts"></a> `checkouts` | `number` \| `null` | - | `RevenueValues.checkouts` |
+| <a id="costperuser"></a> `costPerUser` | `number` \| `null` | - | `RevenueValues.costPerUser` |
+| <a id="grossmargin"></a> `grossMargin` | `number` \| `null` | - | `RevenueValues.grossMargin` |
+| <a id="monthlyrecurringrevenue"></a> `monthlyRecurringRevenue` | `number` \| `null` | - | `RevenueValues.monthlyRecurringRevenue` |
+| <a id="annualrecurringrevenue"></a> `annualRecurringRevenue` | `number` \| `null` | - | `RevenueValues.annualRecurringRevenue` |
+| <a id="netrevenue"></a> `netRevenue` | `number` \| `null` | - | `RevenueValues.netRevenue` |
+| <a id="canceledsubscriptions"></a> `canceledSubscriptions` | `number` \| `null` | - | `RevenueValues.canceledSubscriptions` |
+| <a id="succeededcheckouts"></a> `succeededCheckouts` | `number` \| `null` | - | `RevenueValues.succeededCheckouts` |
+| <a id="checkoutsconversion"></a> `checkoutsConversion` | `number` \| `null` | - | `RevenueValues.checkoutsConversion` |
+| <a id="grossmarginpercentage"></a> `grossMarginPercentage` | `number` \| `null` | - | `RevenueValues.grossMarginPercentage` |
+| <a id="at-1"></a> `at` | `number` | The period's first moment, in epoch milliseconds. | - |
 
 ***
 
 ### MeterUsage
 
-Defined in: [src/convex/integrations/billing/types/revenue.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/revenue.ts)
-
 What one metered feature consumed over a read's window.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="meter-6"></a> `meter` | `string` | The meter's key in the billing catalog: `credits`. | [src/convex/integrations/billing/types/revenue.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/revenue.ts) |
-| <a id="total"></a> `total` | `number` | What it consumed over the whole window, in the meter's own units. | [src/convex/integrations/billing/types/revenue.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/revenue.ts) |
-| <a id="periods"></a> `periods` | \{ `at`: `number`; `quantity`: `number`; \}[] | What it consumed in each period. | [src/convex/integrations/billing/types/revenue.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/revenue.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="meter-6"></a> `meter` | `string` | The meter's key in the billing catalog: `credits`. |
+| <a id="total"></a> `total` | `number` | What it consumed over the whole window, in the meter's own units. |
+| <a id="periods"></a> `periods` | \{ `at`: `number`; `quantity`: `number`; \}[] | What it consumed in each period. |
 
 ***
 
 ### RevenueCancellations
 
-Defined in: [src/convex/integrations/billing/types/revenue.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/revenue.ts)
-
 Why people cancelled over the window, and what the cancel flow saved.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="reasons"></a> `reasons` | `Record`\<[`CancellationReason`](#cancellationreason), `number`\> | Cancellations per reason the cancel flow asks about, as the provider counted them. | [src/convex/integrations/billing/types/revenue.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/revenue.ts) |
-| <a id="saveoffers-2"></a> `saveOffers` | \{ `made`: `number`; `accepted`: `number`; `truncated`: `boolean`; \} | The cancel flow's save offers made in the window, and how many of them were accepted. | [src/convex/integrations/billing/types/revenue.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/revenue.ts) |
-| `saveOffers.made` | `number` | - | [src/convex/integrations/billing/types/revenue.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/revenue.ts) |
-| `saveOffers.accepted` | `number` | - | [src/convex/integrations/billing/types/revenue.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/revenue.ts) |
-| `saveOffers.truncated` | `boolean` | The window held more offers than one read counts: the counts cover its oldest ones. | [src/convex/integrations/billing/types/revenue.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/revenue.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="reasons"></a> `reasons` | `Record`\<[`CancellationReason`](#cancellationreason), `number`\> | Cancellations per reason the cancel flow asks about, as the provider counted them. |
+| <a id="saveoffers-2"></a> `saveOffers` | \{ `made`: `number`; `accepted`: `number`; `truncated`: `boolean`; \} | The cancel flow's save offers made in the window, and how many of them were accepted. |
+| `saveOffers.made` | `number` | - |
+| `saveOffers.accepted` | `number` | - |
+| `saveOffers.truncated` | `boolean` | The window held more offers than one read counts: the counts cover its oldest ones. |
 
 ***
 
 ### RevenueReport
 
-Defined in: [src/convex/integrations/billing/types/revenue.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/revenue.ts)
-
 What `getRevenue` answers: the provider's metrics over a window, per period and in total.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="since"></a> `since` | `number` | The window's first moment, in epoch milliseconds: the start of its first UTC day. | [src/convex/integrations/billing/types/revenue.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/revenue.ts) |
-| <a id="until"></a> `until` | `number` | The window's end: the end of its last UTC day. | [src/convex/integrations/billing/types/revenue.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/revenue.ts) |
-| <a id="interval-2"></a> `interval` | [`RevenueInterval`](#revenueinterval) | - | [src/convex/integrations/billing/types/revenue.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/revenue.ts) |
-| <a id="totals"></a> `totals` | [`RevenueValues`](#revenuevalues) | Each metric over the whole window. | [src/convex/integrations/billing/types/revenue.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/revenue.ts) |
-| <a id="periods-1"></a> `periods` | [`RevenuePeriod`](#revenueperiod)[] | Each metric per period, oldest first. | [src/convex/integrations/billing/types/revenue.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/revenue.ts) |
-| <a id="cancellations"></a> `cancellations` | [`RevenueCancellations`](#revenuecancellations) | - | [src/convex/integrations/billing/types/revenue.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/revenue.ts) |
-| <a id="meters-3"></a> `meters` | [`MeterUsage`](#meterusage)[] | Usage per meter of the billing catalog, credits included. | [src/convex/integrations/billing/types/revenue.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/revenue.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="since"></a> `since` | `number` | The window's first moment, in epoch milliseconds: the start of its first UTC day. |
+| <a id="until"></a> `until` | `number` | The window's end: the end of its last UTC day. |
+| <a id="interval-2"></a> `interval` | [`RevenueInterval`](#revenueinterval) | - |
+| <a id="totals"></a> `totals` | [`RevenueValues`](#revenuevalues) | Each metric over the whole window. |
+| <a id="periods-1"></a> `periods` | [`RevenuePeriod`](#revenueperiod)[] | Each metric per period, oldest first. |
+| <a id="cancellations"></a> `cancellations` | [`RevenueCancellations`](#revenuecancellations) | - |
+| <a id="meters-3"></a> `meters` | [`MeterUsage`](#meterusage)[] | Usage per meter of the billing catalog, credits included. |
 
 ***
 
 ### RevenueOptions
 
-Defined in: [src/convex/integrations/billing/types/revenue.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/revenue.ts)
-
 What `getRevenue` takes.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="since-1"></a> `since` | `number` | The window's start, in epoch milliseconds: read from the start of its UTC day. | [src/convex/integrations/billing/types/revenue.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/revenue.ts) |
-| <a id="until-1"></a> `until?` | `number` | The window's end, in epoch milliseconds: read to the end of its UTC day. Default: now. | [src/convex/integrations/billing/types/revenue.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/revenue.ts) |
-| <a id="interval-3"></a> `interval?` | [`RevenueInterval`](#revenueinterval) | How the periods are cut. Default `day`. | [src/convex/integrations/billing/types/revenue.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/revenue.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="since-1"></a> `since` | `number` | The window's start, in epoch milliseconds: read from the start of its UTC day. |
+| <a id="until-1"></a> `until?` | `number` | The window's end, in epoch milliseconds: read to the end of its UTC day. Default: now. |
+| <a id="interval-3"></a> `interval?` | [`RevenueInterval`](#revenueinterval) | How the periods are cut. Default `day`. |
 
 ***
 
 ### SaveOfferTerms
 
-Defined in: [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts)
-
 A save offer's terms as the component keeps them.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="kind-3"></a> `kind` | `"downgrade"` \| `"pause"` \| `"discount"` | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| <a id="months-5"></a> `months?` | `number` | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| <a id="resumesat-1"></a> `resumesAt?` | `number` | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| <a id="plan-1"></a> `plan?` | `string` | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| <a id="productid-5"></a> `productId?` | `string` | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| <a id="discount-2"></a> `discount?` | `string` | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="kind-3"></a> `kind` | `"downgrade"` \| `"pause"` \| `"discount"` |
+| <a id="months-5"></a> `months?` | `number` |
+| <a id="resumesat-1"></a> `resumesAt?` | `number` |
+| <a id="plan-1"></a> `plan?` | `string` |
+| <a id="productid-5"></a> `productId?` | `string` |
+| <a id="discount-2"></a> `discount?` | `string` |
 
 ***
 
 ### BillingComponents
-
-Defined in: [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts)
 
 The component handles `setupBilling` reads from your generated `components`
 object. Pass the whole object — each key is picked structurally:
@@ -1556,122 +1410,120 @@ object. Pass the whole object — each key is picked structurally:
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="polar"></a> `polar` | `ComponentApi` | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| <a id="workpool"></a> `workpool?` | `WorkpoolComponent` | The workpool component the scaffold mounts. The free plan is started through it, so a wave of sign-ups queues its provider requests and retries a refused one; without it, through the scheduler. | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| <a id="shardedcounter"></a> `shardedCounter?` | `ComponentApi` | **`Experimental`** The sharded counter component the scaffold mounts: it keeps how many of each plan quota a billing entity holds (`billing.requireQuota` and `releaseQuota`). Without it, `getQuota` and `getFeatures` read every quota as nothing used, and counting one throws, naming the mount. | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| <a id="backend"></a> `backend` | \{ `adapter`: \{ `findOne`: `unknown`; `findMany?`: `unknown`; \}; `billing`: \{ `getByUser`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; \}, `CachedEntitlements` \| `null`\>; `upsert`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `customerId?`: `string`; `activeProductIds`: `string`[]; `benefits`: [`EntitlementBenefit`](#entitlementbenefit)[]; `meters`: [`EntitlementMeter`](#entitlementmeter)[]; \}, `null`\>; `userByCustomer`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `customerId`: `string`; \}, `string` \| `null`\>; `entityProfile`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; \}, [`EntityProfile`](#entityprofile) \| `null`\>; `claimTrial`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `ownerUserId`: `string`; `entityId`: `string`; `holdMs`: `number`; \}, `boolean`\>; `markTrialUsed`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `ownerUserId`: `string`; `entityId`: `string`; \}, `null`\>; `claimWelcome`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `address`: `string`; `entityId`: `string`; \}, `boolean`\>; `reserveDiscountCode`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `max`: `number`; `windowMs`: `number`; \}, \| \{ `reserved`: `true`; `windowStart`: `number`; \} \| \{ `reserved`: `false`; `retryAfter`: `number`; \}\>; `releaseDiscountCode`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `windowStart`: `number`; \}, `null`\>; `debit`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `meterId`: `string`; `amount`: `number`; `externalId`: `string`; `allowOverage?`: `boolean`; \}, \{ `ok`: `boolean`; `balance`: `number`; `reason?`: `"no-row"` \| `"no-meter"` \| `"insufficient"`; \}\>; `settle`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `finalAmount?`: `number`; \}, `null`\>; `finalize`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `finalAmount?`: `number`; \}, \{ `settled`: `boolean`; `released`: `number`; `balance`: `number`; `balanceBefore`: `number`; `releaseJobId?`: `string`; \}\>; `release`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `keep?`: `number`; \}, `null`\>; `credit`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `meterId`: `string`; `amount`: `number`; `externalId?`: `string`; \}, `null`\>; `clearPendingSpends`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; \}, `null`\>; `deleteByUser`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; \}, `null`\>; `recordQuotaKey`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `key`: `string`; \}, `null`\>; `quotaKeys`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; \}, `string`[]\>; `getBenefitMetadata`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `benefitIds`: `string`[]; \}, \{ `benefitId`: `string`; `metadata`: `Record`\<`string`, `string` \| `number` \| `boolean`\>; `description?`: `string`; `updatedAt`: `number`; \}[]\>; `upsertBenefitMetadata`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `entries`: \{ `benefitId`: `string`; `metadata`: `Record`\<`string`, `string` \| `number` \| `boolean`\>; `description?`: `string`; \}[]; \}, `null`\>; `recordSubscriptionChange`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `subscriptionId`: `string`; `userId`: `string`; `pendingChange`: \| \{ `productId`: `string`; `appliesAt`: `number`; \} \| `null`; `resumesAt`: `number` \| `null`; `modifiedAt`: `number`; \}, `null`\>; `noteSubscriptionState`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `subscriptionId`: `string`; `userId`: `string`; `state`: \| \{ `status`: `string`; `ending`: `boolean`; `ended`: `boolean`; \} \| `null`; \}, `null`\>; `swapSubscriptionState`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `subscriptionId`: `string`; `userId`: `string`; `state`: \{ `status`: `string`; `ending`: `boolean`; `ended`: `boolean`; \}; \}, \| \{ `status`: `string`; `ending`: `boolean`; `ended`: `boolean`; \} \| `null`\>; `subscriptionChanges`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `subscriptionIds`: `string`[]; \}, \{ `subscriptionId`: `string`; `pendingChange`: \| \{ `productId`: `string`; `appliesAt`: `number`; \} \| `null`; `resumesAt`: `number` \| `null`; `modifiedAt`: `number`; \}[]\>; \}; `referrals?`: \{ `offerFor`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; \}, \| \{ `id`: `string`; `discount?`: `string`; `trialDays?`: `number`; \} \| `null`\>; `orderPaid`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `ownerId`: `string`; `entityId`: `string`; `orderId`: `string`; \}, \| \{ `id`: `string`; `holdUntil`: `number`; \} \| `null`\>; `orderRefunded`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `orderId`: `string`; \}, `string` \| `null`\>; \}; `gifts`: \{ `create`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `recipientEmail`: `string`; `purchaserUserId`: `string`; `purchaserEntityId?`: `string`; `purchaserName?`: `string`; `pack?`: `string`; `plan?`: `string`; `months?`: `number`; `deliverAt?`: `number`; `productIds`: `string`[]; `giftProductId?`: `string`; `packCredits?`: \{ `meter`: `string`; `units`: `number`; `rollover`: `boolean`; \}; `message?`: `string`; \}, `string`\>; `markPaid`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `billingOrderId?`: `string`; `amount?`: `number`; `currency?`: `string`; \}, `null`\>; `setDiscount`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `discountId`: `string`; \}, `boolean`\>; `markNotified`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; \}, `boolean`\>; `startClaim`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `userId`: `string`; `entityId`: `string`; \}, `boolean`\>; `reservePass`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `userId`: `string`; `entityId`: `string`; `until`: `number`; \}, `"reserved"` \| `"closed"` \| `"busy"` \| `"taken"`\>; `releasePass`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `userId`: `string`; `entityId`: `string`; `until`: `number`; \}, `null`\>; `beginCancel`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `until`: `number`; \}, `boolean`\>; `endCancel`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; \}, `null`\>; `refuseCancel`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; \}, `null`\>; `markClaimed`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `userId`: `string`; `entityId`: `string`; `claimOrderId?`: `string`; \}, `null`\>; `markRefunded`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; \}, `boolean`\>; `listByEmail`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `email`: `string`; `status?`: `"claimed"` \| `"paid"`; \}, [`GiftRecord`](#giftrecord)[]\>; `countBought`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `purchaserUserId`: `string`; `since`: `number`; `pendingSince`: `number`; `excludeGiftId?`: `string`; \}, \{ `count`: `number`; `oldest`: `number` \| `null`; \}\>; `get`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `giftId`: `string`; \}, [`GiftRecord`](#giftrecord) \| `null`\>; `getByOrder`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `billingOrderId`: `string`; \}, [`GiftRecord`](#giftrecord) \| `null`\>; `personalEntity`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; \}, `string` \| `null`\>; `listByPurchaser`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `purchaserUserId`: `string`; \}, [`GiftRecord`](#giftrecord)[]\>; `countToAddress`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `email`: `string`; `since`: `number`; `pendingSince`: `number`; `excludeGiftId?`: `string`; \}, `number`\>; `markDelivered`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; \}, `boolean`\>; `noteNotice`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `reminder?`: `boolean`; \}, `null`\>; `setRecipient`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `recipientEmail`: `string`; \}, `boolean`\>; `setDeliverAt`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `deliverAt`: `number`; \}, `boolean`\>; `startPass`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `userId`: `string`; `entityId`: `string`; `until`: `number`; `subscriptionId`: `string`; `endsAt`: `number`; `returnFrom`: `number`; \}, `boolean`\>; `notePass`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `step`: `"ended"` \| `"return_scheduled"` \| `"noticed"`; \}, `boolean`\>; `activePass`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; \}, \| \{ `id`: `string`; `plan`: `string`; `months?`: `number`; `startedAt`: `number`; `endsAt`: `number`; `subscriptionId?`: `string`; `trial?`: `true`; `rewardId?`: `string`; \} \| `null`\>; `startTrialPass`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `address`: `string`; `userId`: `string`; `entityId`: `string`; `plan`: `string`; `productId`: `string`; `subscriptionId`: `string`; `endsAt`: `number`; `returnFrom`: `number`; \}, `boolean`\>; `startRewardPass`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `rewardId`: `string`; `userId`: `string`; `entityId`: `string`; `plan`: `string`; `months`: `number`; `productId`: `string`; `subscriptionId`: `string`; `endsAt`: `number`; `returnFrom`: `number`; \}, `boolean`\>; `trialPassTaken`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `address`: `string`; \}, `boolean`\>; `due`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `now`: `number`; `limit?`: `number`; \}, \{ `tasks`: [`GiftTask`](#gifttask)[]; `more`: `boolean`; \}\>; `registerSweep`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `wake`: `string`; \}, `null`\>; \}; `webhooks`: `WebhookLogRefs`; `subscriptions`: \{ `recordOffer`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `entityId`: `string`; `subscriptionId`: `string`; `reason`: `string`; `offer`: [`SaveOfferTerms`](#saveofferterms); `since`: `number`; \}, `string` \| `null`\>; `lastOffer`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; `since`: `number`; \}, `number` \| `null`\>; `takeOffer`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `offerId`: `string`; `entityId`: `string`; \}, \| \{ `id`: `string`; `entityId`: `string`; `subscriptionId`: `string`; `reason`: `string`; `offer`: [`SaveOfferTerms`](#saveofferterms); `madeAt`: `number`; `acceptedAt?`: `number`; \} \| `null`\>; `releaseOffer`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `offerId`: `string`; \}, `null`\>; `offerCounts`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `since`: `number`; `until`: `number`; \}, \{ `made`: `number`; `accepted`: `number`; `truncated`: `boolean`; \}\>; `recordConsent`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `checkoutId`: `string`; `entityId`: `string`; `userId?`: `string`; `productId`: `string`; `amount`: `number`; `currency`: `string`; `interval`: `string`; `intervalCount`: `number`; `termsVersion?`: `string`; \}, `null`\>; `confirmConsent`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `checkoutId`: `string`; `subscriptionId`: `string`; `at`: `number`; \}, `boolean`\>; `purchasedAt`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `subscriptionId`: `string`; \}, `number` \| `null`\>; `markOnce`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `key`: `string`; `every?`: `number`; \}, `boolean`\>; `recordWithdrawal`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `entityId`: `string`; `subscriptionId`: `string`; `userId`: `string`; `productId`: `string`; `at`: `number`; \}, `boolean`\>; `withdrawalOf`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `subscriptionId`: `string`; \}, \| \{ `at`: `number`; `userId`: `string`; \} \| `null`\>; `lifecycleConsole`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId?`: `string`; \}, \{ `saveOffers`: \{ `id`: `string`; `entityId`: `string`; `subscriptionId`: `string`; `reason`: `string`; `offer`: [`SaveOfferTerms`](#saveofferterms); `madeAt`: `number`; `acceptedAt?`: `number`; \}[]; `withdrawals`: \{ `entityId`: `string`; `subscriptionId`: `string`; `userId`: `string`; `productId`: `string`; `at`: `number`; \}[]; `consents`: \{ `entityId`: `string`; `subscriptionId?`: `string`; `productId`: `string`; `amount`: `number`; `currency`: `string`; `interval`: `string`; `intervalCount`: `number`; `termsVersion?`: `string`; `userId?`: `string`; `consentedAt`: `number`; \}[]; \}\>; \}; `consents`: \{ `latest`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; `kind`: `string`; \}, \| \{ `kind`: `string`; `version`: `string`; `granted`: `boolean`; `at`: `number`; \} \| `null`\>; \}; `commerce?`: \{ `customerOf`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; `provider`: `string`; \}, `string` \| `null`, `string` \| `undefined`\>; `disputeOrder`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `orderId`: `string`; \}, \| \{ `amount`: `number`; `createdAt`: `number`; `currency`: `string`; `entityId`: `string`; `orderId`: `string`; `productId?`: `string`; `provider`: `string`; `refundedAmount`: `number`; `status`: `"refunded"` \| `"paid"` \| `"partially_refunded"` \| `"disputed"`; `subscriptionId?`: `string`; `taxAmount?`: `number`; \} \| `null`, `string` \| `undefined`\>; `entityOfCustomer`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `customerId`: `string`; `provider`: `string`; \}, `string` \| `null`, `string` \| `undefined`\>; `failRefund`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `amount?`: `number`; `orderId`: `string`; `refundId`: `string`; \}, \| \{ `order`: \{ `amount`: `number`; `createdAt`: `number`; `currency`: `string`; `entityId`: `string`; `orderId`: `string`; `productId?`: `string`; `provider`: `string`; `refundedAmount`: `number`; `status`: `"refunded"` \| `"paid"` \| `"partially_refunded"` \| `"disputed"`; `subscriptionId?`: `string`; `taxAmount?`: `number`; \}; `restored`: `number`; `undone`: `boolean`; \} \| `null`, `string` \| `undefined`\>; `forgetEntity`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `entityId`: `string`; \}, `null`, `string` \| `undefined`\>; `getOrder`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `orderId`: `string`; \}, \| \{ `amount`: `number`; `createdAt`: `number`; `currency`: `string`; `entityId`: `string`; `orderId`: `string`; `productId?`: `string`; `provider`: `string`; `refundedAmount`: `number`; `status`: `"refunded"` \| `"paid"` \| `"partially_refunded"` \| `"disputed"`; `subscriptionId?`: `string`; `taxAmount?`: `number`; \} \| `null`, `string` \| `undefined`\>; `grantCredits`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `amount`: `number`; `cycleEnd?`: `number`; `cycleStart?`: `number`; `externalId`: `string`; `keep?`: `string`[]; `meterId`: `string`; `orderId?`: `string`; `paidBy?`: \{ `since`: `number`; `subscriptionId`: `string`; \}; `rollover`: `boolean`; `source`: `"plan"` \| `"pack"` \| `"grant"`; `userId`: `string`; \}, \{ `balance`: `number`; `granted`: `boolean`; \}, `string` \| `undefined`\>; `grantedTo`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `externalId`: `string`; \}, `string` \| `null`, `string` \| `undefined`\>; `holdReversal`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `amount?`: `number`; `kind`: `"refund"` \| `"dispute"`; `orderId`: `string`; `refundId?`: `string`; \}, `boolean`, `string` \| `undefined`\>; `lapseSubscriptionGrants`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `subscriptionId`: `string`; `userId`: `string`; \}, `number`, `string` \| `undefined`\>; `linkCustomer`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `customerId`: `string`; `entityId`: `string`; `provider`: `string`; \}, `null`, `string` \| `undefined`\>; `linkGrants`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `externalIds`: `string`[]; `from?`: `number`; `orderId`: `string`; `until?`: `number`; `userId`: `string`; \}, `null`, `string` \| `undefined`\>; `listOrders`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; `paginationOpts`: \{ `cursor`: `string` \| `null`; `endCursor?`: `string` \| `null`; `id?`: `number`; `maximumBytesRead?`: `number`; `maximumRowsRead?`: `number`; `numItems`: `number`; \}; \}, \{ `continueCursor`: `string`; `isDone`: `boolean`; `page`: \{ `amount`: `number`; `createdAt`: `number`; `currency`: `string`; `entityId`: `string`; `orderId`: `string`; `productId?`: `string`; `provider`: `string`; `refundedAmount`: `number`; `status`: `"refunded"` \| `"paid"` \| `"partially_refunded"` \| `"disputed"`; `subscriptionId?`: `string`; `taxAmount?`: `number`; \}[]; \}, `string` \| `undefined`\>; `recordOrder`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `amount`: `number`; `currency`: `string`; `entityId`: `string`; `orderId`: `string`; `productId?`: `string`; `provider`: `string`; `subscriptionId?`: `string`; `taxAmount?`: `number`; \}, `boolean`, `string` \| `undefined`\>; `refundAttempt`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `orderId`: `string`; `refused?`: `number`; \}, `number`, `string` \| `undefined`\>; `refundOrder`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `amount?`: `number`; `orderId`: `string`; `refundId`: `string`; \}, \| \{ `counted`: `boolean`; `order`: \{ `amount`: `number`; `createdAt`: `number`; `currency`: `string`; `entityId`: `string`; `orderId`: `string`; `productId?`: `string`; `provider`: `string`; `refundedAmount`: `number`; `status`: `"refunded"` \| `"paid"` \| `"partially_refunded"` \| `"disputed"`; `subscriptionId?`: `string`; `taxAmount?`: `number`; \}; \} \| `null`, `string` \| `undefined`\>; `revokeGrant`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `externalId`: `string`; `userId`: `string`; \}, `number`, `string` \| `undefined`\>; `revokeOrderGrants`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `orderId`: `string`; `userId`: `string`; \}, `number`, `string` \| `undefined`\>; `setPlanState`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `activeProductIds`: `string`[]; `benefits`: \{ `benefitId`: `string`; `files?`: `number`; `grantedAt?`: `number`; `id`: `string`; `licenseKey?`: `string`; `metadata?`: `Record`\<`string`, `string` \| `number` \| `boolean`\>; `repository?`: `string`; `type`: `string`; \}[]; `customerId?`: `string`; `userId`: `string`; \}, `null`, `string` \| `undefined`\>; \}; `storage?`: \{ `quotaUsage`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `holder`: `string`; \}, `Record`\<`string`, `number`\>\>; \}; `account?`: \{ `isDeleting`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; \}, `boolean`\>; \}; \} | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.adapter` | \{ `findOne`: `unknown`; `findMany?`: `unknown`; \} | The auth tables' adapter: a member's role and an account's role are read through `findOne`; the free plan's backfill pages the workspaces (or the users) through `findMany`. | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.adapter.findOne` | `unknown` | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.adapter.findMany?` | `unknown` | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.billing` | \{ `getByUser`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; \}, `CachedEntitlements` \| `null`\>; `upsert`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `customerId?`: `string`; `activeProductIds`: `string`[]; `benefits`: [`EntitlementBenefit`](#entitlementbenefit)[]; `meters`: [`EntitlementMeter`](#entitlementmeter)[]; \}, `null`\>; `userByCustomer`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `customerId`: `string`; \}, `string` \| `null`\>; `entityProfile`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; \}, [`EntityProfile`](#entityprofile) \| `null`\>; `claimTrial`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `ownerUserId`: `string`; `entityId`: `string`; `holdMs`: `number`; \}, `boolean`\>; `markTrialUsed`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `ownerUserId`: `string`; `entityId`: `string`; \}, `null`\>; `claimWelcome`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `address`: `string`; `entityId`: `string`; \}, `boolean`\>; `reserveDiscountCode`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `max`: `number`; `windowMs`: `number`; \}, \| \{ `reserved`: `true`; `windowStart`: `number`; \} \| \{ `reserved`: `false`; `retryAfter`: `number`; \}\>; `releaseDiscountCode`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `windowStart`: `number`; \}, `null`\>; `debit`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `meterId`: `string`; `amount`: `number`; `externalId`: `string`; `allowOverage?`: `boolean`; \}, \{ `ok`: `boolean`; `balance`: `number`; `reason?`: `"no-row"` \| `"no-meter"` \| `"insufficient"`; \}\>; `settle`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `finalAmount?`: `number`; \}, `null`\>; `finalize`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `finalAmount?`: `number`; \}, \{ `settled`: `boolean`; `released`: `number`; `balance`: `number`; `balanceBefore`: `number`; `releaseJobId?`: `string`; \}\>; `release`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `keep?`: `number`; \}, `null`\>; `credit`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `meterId`: `string`; `amount`: `number`; `externalId?`: `string`; \}, `null`\>; `clearPendingSpends`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; \}, `null`\>; `deleteByUser`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; \}, `null`\>; `recordQuotaKey`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `key`: `string`; \}, `null`\>; `quotaKeys`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; \}, `string`[]\>; `getBenefitMetadata`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `benefitIds`: `string`[]; \}, \{ `benefitId`: `string`; `metadata`: `Record`\<`string`, `string` \| `number` \| `boolean`\>; `description?`: `string`; `updatedAt`: `number`; \}[]\>; `upsertBenefitMetadata`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `entries`: \{ `benefitId`: `string`; `metadata`: `Record`\<`string`, `string` \| `number` \| `boolean`\>; `description?`: `string`; \}[]; \}, `null`\>; `recordSubscriptionChange`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `subscriptionId`: `string`; `userId`: `string`; `pendingChange`: \| \{ `productId`: `string`; `appliesAt`: `number`; \} \| `null`; `resumesAt`: `number` \| `null`; `modifiedAt`: `number`; \}, `null`\>; `noteSubscriptionState`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `subscriptionId`: `string`; `userId`: `string`; `state`: \| \{ `status`: `string`; `ending`: `boolean`; `ended`: `boolean`; \} \| `null`; \}, `null`\>; `swapSubscriptionState`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `subscriptionId`: `string`; `userId`: `string`; `state`: \{ `status`: `string`; `ending`: `boolean`; `ended`: `boolean`; \}; \}, \| \{ `status`: `string`; `ending`: `boolean`; `ended`: `boolean`; \} \| `null`\>; `subscriptionChanges`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `subscriptionIds`: `string`[]; \}, \{ `subscriptionId`: `string`; `pendingChange`: \| \{ `productId`: `string`; `appliesAt`: `number`; \} \| `null`; `resumesAt`: `number` \| `null`; `modifiedAt`: `number`; \}[]\>; \} | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.billing.getByUser` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; \}, `CachedEntitlements` \| `null`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.billing.upsert` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `customerId?`: `string`; `activeProductIds`: `string`[]; `benefits`: [`EntitlementBenefit`](#entitlementbenefit)[]; `meters`: [`EntitlementMeter`](#entitlementmeter)[]; \}, `null`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.billing.userByCustomer` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `customerId`: `string`; \}, `string` \| `null`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.billing.entityProfile` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; \}, [`EntityProfile`](#entityprofile) \| `null`\> | Who stands behind a workspace entity: its name, whether it is personal, its owner and the workspaces that owner owns; `null` for anything else. | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.billing.claimTrial` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `ownerUserId`: `string`; `entityId`: `string`; `holdMs`: `number`; \}, `boolean`\> | Hold the owner's one trial for this entity's checkout, or say no when it is spent or held for another entity. | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.billing.markTrialUsed` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `ownerUserId`: `string`; `entityId`: `string`; \}, `null`\> | Record that a subscription of this entity started its owner's trial. | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.billing.claimWelcome` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `address`: `string`; `entityId`: `string`; \}, `boolean`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.billing.reserveDiscountCode` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `max`: `number`; `windowMs`: `number`; \}, \| \{ `reserved`: `true`; `windowStart`: `number`; \} \| \{ `reserved`: `false`; `retryAfter`: `number`; \}\> | Count one discount-code attempt for an entity before the provider is asked, in a fixed window of at most `max`: the window's start, or the wait once `max` are counted. | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.billing.releaseDiscountCode` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `windowStart`: `number`; \}, `null`\> | Give back an attempt `reserveDiscountCode` counted, in the window it was counted in. | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.billing.debit` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `meterId`: `string`; `amount`: `number`; `externalId`: `string`; `allowOverage?`: `boolean`; \}, \{ `ok`: `boolean`; `balance`: `number`; `reason?`: `"no-row"` \| `"no-meter"` \| `"insufficient"`; \}\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.billing.settle` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `finalAmount?`: `number`; \}, `null`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.billing.finalize` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `finalAmount?`: `number`; \}, \{ `settled`: `boolean`; `released`: `number`; `balance`: `number`; `balanceBefore`: `number`; `releaseJobId?`: `string`; \}\> | settle, reporting whether a reservation was still there to close. | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.billing.release` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `keep?`: `number`; \}, `null`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.billing.credit` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `meterId`: `string`; `amount`: `number`; `externalId?`: `string`; \}, `null`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.billing.clearPendingSpends` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; \}, `null`\> | Drop every in-flight spend reservation for one entity, without re-crediting: used after a refund, where the provider's balance is already the truth and re-subtracting local reservations would push the cache below it. | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.billing.deleteByUser` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; \}, `null`\> | Delete one entity's entitlement cache row (account erasure). | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.billing.recordQuotaKey` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `key`: `string`; \}, `null`\> | Note that an entity counts a plan quota, once per entity and key. | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.billing.quotaKeys` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; \}, `string`[]\> | Every plan quota an entity has counted, by key. | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.billing.getBenefitMetadata` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `benefitIds`: `string`[]; \}, \{ `benefitId`: `string`; `metadata`: `Record`\<`string`, `string` \| `number` \| `boolean`\>; `description?`: `string`; `updatedAt`: `number`; \}[]\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.billing.upsertBenefitMetadata` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `entries`: \{ `benefitId`: `string`; `metadata`: `Record`\<`string`, `string` \| `number` \| `boolean`\>; `description?`: `string`; \}[]; \}, `null`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.billing.recordSubscriptionChange` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `subscriptionId`: `string`; `userId`: `string`; `pendingChange`: \| \{ `productId`: `string`; `appliesAt`: `number`; \} \| `null`; `resumesAt`: `number` \| `null`; `modifiedAt`: `number`; \}, `null`\> | Record a subscription's scheduled plan change and resume date (epoch ms), unless a newer state is stored. | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.billing.noteSubscriptionState` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `subscriptionId`: `string`; `userId`: `string`; `state`: \| \{ `status`: `string`; `ending`: `boolean`; `ended`: `boolean`; \} \| `null`; \}, `null`\> | On Stripe, Dodo or Creem: note the state a subscription is in before a delivery saves it (`null` for none yet), unless one is noted already. | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.billing.swapSubscriptionState` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `subscriptionId`: `string`; `userId`: `string`; `state`: \{ `status`: `string`; `ending`: `boolean`; `ended`: `boolean`; \}; \}, \| \{ `status`: `string`; `ending`: `boolean`; `ended`: `boolean`; \} \| `null`\> | On Stripe, Dodo or Creem: note the state a delivery leaves a subscription in, answering the one noted before it (`null` for none), in one transaction. | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.billing.subscriptionChanges` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `subscriptionIds`: `string`[]; \}, \{ `subscriptionId`: `string`; `pendingChange`: \| \{ `productId`: `string`; `appliesAt`: `number`; \} \| `null`; `resumesAt`: `number` \| `null`; `modifiedAt`: `number`; \}[]\> | The recorded plan changes and resume dates (epoch ms) of these subscriptions, with the provider time each was recorded at. | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.referrals?` | \{ `offerFor`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; \}, \| \{ `id`: `string`; `discount?`: `string`; `trialDays?`: `number`; \} \| `null`\>; `orderPaid`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `ownerId`: `string`; `entityId`: `string`; `orderId`: `string`; \}, \| \{ `id`: `string`; `holdUntil`: `number`; \} \| `null`\>; `orderRefunded`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `orderId`: `string`; \}, `string` \| `null`\>; \} | The referral program: what the first paid checkout and the order webhooks ask of it. Absent from a component built before it. | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.referrals.offerFor` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; \}, \| \{ `id`: `string`; `discount?`: `string`; `trialDays?`: `number`; \} \| `null`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.referrals.orderPaid` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `ownerId`: `string`; `entityId`: `string`; `orderId`: `string`; \}, \| \{ `id`: `string`; `holdUntil`: `number`; \} \| `null`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.referrals.orderRefunded` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `orderId`: `string`; \}, `string` \| `null`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.gifts` | \{ `create`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `recipientEmail`: `string`; `purchaserUserId`: `string`; `purchaserEntityId?`: `string`; `purchaserName?`: `string`; `pack?`: `string`; `plan?`: `string`; `months?`: `number`; `deliverAt?`: `number`; `productIds`: `string`[]; `giftProductId?`: `string`; `packCredits?`: \{ `meter`: `string`; `units`: `number`; `rollover`: `boolean`; \}; `message?`: `string`; \}, `string`\>; `markPaid`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `billingOrderId?`: `string`; `amount?`: `number`; `currency?`: `string`; \}, `null`\>; `setDiscount`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `discountId`: `string`; \}, `boolean`\>; `markNotified`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; \}, `boolean`\>; `startClaim`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `userId`: `string`; `entityId`: `string`; \}, `boolean`\>; `reservePass`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `userId`: `string`; `entityId`: `string`; `until`: `number`; \}, `"reserved"` \| `"closed"` \| `"busy"` \| `"taken"`\>; `releasePass`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `userId`: `string`; `entityId`: `string`; `until`: `number`; \}, `null`\>; `beginCancel`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `until`: `number`; \}, `boolean`\>; `endCancel`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; \}, `null`\>; `refuseCancel`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; \}, `null`\>; `markClaimed`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `userId`: `string`; `entityId`: `string`; `claimOrderId?`: `string`; \}, `null`\>; `markRefunded`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; \}, `boolean`\>; `listByEmail`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `email`: `string`; `status?`: `"claimed"` \| `"paid"`; \}, [`GiftRecord`](#giftrecord)[]\>; `countBought`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `purchaserUserId`: `string`; `since`: `number`; `pendingSince`: `number`; `excludeGiftId?`: `string`; \}, \{ `count`: `number`; `oldest`: `number` \| `null`; \}\>; `get`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `giftId`: `string`; \}, [`GiftRecord`](#giftrecord) \| `null`\>; `getByOrder`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `billingOrderId`: `string`; \}, [`GiftRecord`](#giftrecord) \| `null`\>; `personalEntity`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; \}, `string` \| `null`\>; `listByPurchaser`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `purchaserUserId`: `string`; \}, [`GiftRecord`](#giftrecord)[]\>; `countToAddress`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `email`: `string`; `since`: `number`; `pendingSince`: `number`; `excludeGiftId?`: `string`; \}, `number`\>; `markDelivered`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; \}, `boolean`\>; `noteNotice`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `reminder?`: `boolean`; \}, `null`\>; `setRecipient`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `recipientEmail`: `string`; \}, `boolean`\>; `setDeliverAt`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `deliverAt`: `number`; \}, `boolean`\>; `startPass`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `userId`: `string`; `entityId`: `string`; `until`: `number`; `subscriptionId`: `string`; `endsAt`: `number`; `returnFrom`: `number`; \}, `boolean`\>; `notePass`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `step`: `"ended"` \| `"return_scheduled"` \| `"noticed"`; \}, `boolean`\>; `activePass`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; \}, \| \{ `id`: `string`; `plan`: `string`; `months?`: `number`; `startedAt`: `number`; `endsAt`: `number`; `subscriptionId?`: `string`; `trial?`: `true`; `rewardId?`: `string`; \} \| `null`\>; `startTrialPass`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `address`: `string`; `userId`: `string`; `entityId`: `string`; `plan`: `string`; `productId`: `string`; `subscriptionId`: `string`; `endsAt`: `number`; `returnFrom`: `number`; \}, `boolean`\>; `startRewardPass`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `rewardId`: `string`; `userId`: `string`; `entityId`: `string`; `plan`: `string`; `months`: `number`; `productId`: `string`; `subscriptionId`: `string`; `endsAt`: `number`; `returnFrom`: `number`; \}, `boolean`\>; `trialPassTaken`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `address`: `string`; \}, `boolean`\>; `due`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `now`: `number`; `limit?`: `number`; \}, \{ `tasks`: [`GiftTask`](#gifttask)[]; `more`: `boolean`; \}\>; `registerSweep`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `wake`: `string`; \}, `null`\>; \} | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.gifts.create` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `recipientEmail`: `string`; `purchaserUserId`: `string`; `purchaserEntityId?`: `string`; `purchaserName?`: `string`; `pack?`: `string`; `plan?`: `string`; `months?`: `number`; `deliverAt?`: `number`; `productIds`: `string`[]; `giftProductId?`: `string`; `packCredits?`: \{ `meter`: `string`; `units`: `number`; `rollover`: `boolean`; \}; `message?`: `string`; \}, `string`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.gifts.markPaid` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `billingOrderId?`: `string`; `amount?`: `number`; `currency?`: `string`; \}, `null`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.gifts.setDiscount` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `discountId`: `string`; \}, `boolean`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.gifts.markNotified` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; \}, `boolean`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.gifts.startClaim` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `userId`: `string`; `entityId`: `string`; \}, `boolean`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.gifts.reservePass` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `userId`: `string`; `entityId`: `string`; `until`: `number`; \}, `"reserved"` \| `"closed"` \| `"busy"` \| `"taken"`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.gifts.releasePass` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `userId`: `string`; `entityId`: `string`; `until`: `number`; \}, `null`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.gifts.beginCancel` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `until`: `number`; \}, `boolean`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.gifts.endCancel` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; \}, `null`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.gifts.refuseCancel` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; \}, `null`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.gifts.markClaimed` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `userId`: `string`; `entityId`: `string`; `claimOrderId?`: `string`; \}, `null`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.gifts.markRefunded` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; \}, `boolean`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.gifts.listByEmail` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `email`: `string`; `status?`: `"claimed"` \| `"paid"`; \}, [`GiftRecord`](#giftrecord)[]\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.gifts.countBought` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `purchaserUserId`: `string`; `since`: `number`; `pendingSince`: `number`; `excludeGiftId?`: `string`; \}, \{ `count`: `number`; `oldest`: `number` \| `null`; \}\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.gifts.get` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `giftId`: `string`; \}, [`GiftRecord`](#giftrecord) \| `null`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.gifts.getByOrder` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `billingOrderId`: `string`; \}, [`GiftRecord`](#giftrecord) \| `null`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.gifts.personalEntity` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; \}, `string` \| `null`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.gifts.listByPurchaser` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `purchaserUserId`: `string`; \}, [`GiftRecord`](#giftrecord)[]\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.gifts.countToAddress` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `email`: `string`; `since`: `number`; `pendingSince`: `number`; `excludeGiftId?`: `string`; \}, `number`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.gifts.markDelivered` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; \}, `boolean`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.gifts.noteNotice` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `reminder?`: `boolean`; \}, `null`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.gifts.setRecipient` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `recipientEmail`: `string`; \}, `boolean`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.gifts.setDeliverAt` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `deliverAt`: `number`; \}, `boolean`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.gifts.startPass` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `userId`: `string`; `entityId`: `string`; `until`: `number`; `subscriptionId`: `string`; `endsAt`: `number`; `returnFrom`: `number`; \}, `boolean`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.gifts.notePass` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `step`: `"ended"` \| `"return_scheduled"` \| `"noticed"`; \}, `boolean`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.gifts.activePass` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; \}, \| \{ `id`: `string`; `plan`: `string`; `months?`: `number`; `startedAt`: `number`; `endsAt`: `number`; `subscriptionId?`: `string`; `trial?`: `true`; `rewardId?`: `string`; \} \| `null`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.gifts.startTrialPass` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `address`: `string`; `userId`: `string`; `entityId`: `string`; `plan`: `string`; `productId`: `string`; `subscriptionId`: `string`; `endsAt`: `number`; `returnFrom`: `number`; \}, `boolean`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.gifts.startRewardPass` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `rewardId`: `string`; `userId`: `string`; `entityId`: `string`; `plan`: `string`; `months`: `number`; `productId`: `string`; `subscriptionId`: `string`; `endsAt`: `number`; `returnFrom`: `number`; \}, `boolean`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.gifts.trialPassTaken` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `address`: `string`; \}, `boolean`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.gifts.due` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `now`: `number`; `limit?`: `number`; \}, \{ `tasks`: [`GiftTask`](#gifttask)[]; `more`: `boolean`; \}\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.gifts.registerSweep` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `wake`: `string`; \}, `null`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.webhooks` | `WebhookLogRefs` | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.subscriptions` | \{ `recordOffer`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `entityId`: `string`; `subscriptionId`: `string`; `reason`: `string`; `offer`: [`SaveOfferTerms`](#saveofferterms); `since`: `number`; \}, `string` \| `null`\>; `lastOffer`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; `since`: `number`; \}, `number` \| `null`\>; `takeOffer`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `offerId`: `string`; `entityId`: `string`; \}, \| \{ `id`: `string`; `entityId`: `string`; `subscriptionId`: `string`; `reason`: `string`; `offer`: [`SaveOfferTerms`](#saveofferterms); `madeAt`: `number`; `acceptedAt?`: `number`; \} \| `null`\>; `releaseOffer`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `offerId`: `string`; \}, `null`\>; `offerCounts`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `since`: `number`; `until`: `number`; \}, \{ `made`: `number`; `accepted`: `number`; `truncated`: `boolean`; \}\>; `recordConsent`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `checkoutId`: `string`; `entityId`: `string`; `userId?`: `string`; `productId`: `string`; `amount`: `number`; `currency`: `string`; `interval`: `string`; `intervalCount`: `number`; `termsVersion?`: `string`; \}, `null`\>; `confirmConsent`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `checkoutId`: `string`; `subscriptionId`: `string`; `at`: `number`; \}, `boolean`\>; `purchasedAt`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `subscriptionId`: `string`; \}, `number` \| `null`\>; `markOnce`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `key`: `string`; `every?`: `number`; \}, `boolean`\>; `recordWithdrawal`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `entityId`: `string`; `subscriptionId`: `string`; `userId`: `string`; `productId`: `string`; `at`: `number`; \}, `boolean`\>; `withdrawalOf`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `subscriptionId`: `string`; \}, \| \{ `at`: `number`; `userId`: `string`; \} \| `null`\>; `lifecycleConsole`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId?`: `string`; \}, \{ `saveOffers`: \{ `id`: `string`; `entityId`: `string`; `subscriptionId`: `string`; `reason`: `string`; `offer`: [`SaveOfferTerms`](#saveofferterms); `madeAt`: `number`; `acceptedAt?`: `number`; \}[]; `withdrawals`: \{ `entityId`: `string`; `subscriptionId`: `string`; `userId`: `string`; `productId`: `string`; `at`: `number`; \}[]; `consents`: \{ `entityId`: `string`; `subscriptionId?`: `string`; `productId`: `string`; `amount`: `number`; `currency`: `string`; `interval`: `string`; `intervalCount`: `number`; `termsVersion?`: `string`; `userId?`: `string`; `consentedAt`: `number`; \}[]; \}\>; \} | The billing lifecycle's records: save offers, consent proofs, once-marks and withdrawals. | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.subscriptions.recordOffer` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `entityId`: `string`; `subscriptionId`: `string`; `reason`: `string`; `offer`: [`SaveOfferTerms`](#saveofferterms); `since`: `number`; \}, `string` \| `null`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.subscriptions.lastOffer` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; `since`: `number`; \}, `number` \| `null`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.subscriptions.takeOffer` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `offerId`: `string`; `entityId`: `string`; \}, \| \{ `id`: `string`; `entityId`: `string`; `subscriptionId`: `string`; `reason`: `string`; `offer`: [`SaveOfferTerms`](#saveofferterms); `madeAt`: `number`; `acceptedAt?`: `number`; \} \| `null`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.subscriptions.releaseOffer` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `offerId`: `string`; \}, `null`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.subscriptions.offerCounts` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `since`: `number`; `until`: `number`; \}, \{ `made`: `number`; `accepted`: `number`; `truncated`: `boolean`; \}\> | The save offers made in a window, and how many were accepted: the Revenue view's count (analytics). | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.subscriptions.recordConsent` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `checkoutId`: `string`; `entityId`: `string`; `userId?`: `string`; `productId`: `string`; `amount`: `number`; `currency`: `string`; `interval`: `string`; `intervalCount`: `number`; `termsVersion?`: `string`; \}, `null`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.subscriptions.confirmConsent` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `checkoutId`: `string`; `subscriptionId`: `string`; `at`: `number`; \}, `boolean`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.subscriptions.purchasedAt` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `subscriptionId`: `string`; \}, `number` \| `null`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.subscriptions.markOnce` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `key`: `string`; `every?`: `number`; \}, `boolean`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.subscriptions.recordWithdrawal` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `entityId`: `string`; `subscriptionId`: `string`; `userId`: `string`; `productId`: `string`; `at`: `number`; \}, `boolean`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.subscriptions.withdrawalOf` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `subscriptionId`: `string`; \}, \| \{ `at`: `number`; `userId`: `string`; \} \| `null`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.subscriptions.lifecycleConsole` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId?`: `string`; \}, \{ `saveOffers`: \{ `id`: `string`; `entityId`: `string`; `subscriptionId`: `string`; `reason`: `string`; `offer`: [`SaveOfferTerms`](#saveofferterms); `madeAt`: `number`; `acceptedAt?`: `number`; \}[]; `withdrawals`: \{ `entityId`: `string`; `subscriptionId`: `string`; `userId`: `string`; `productId`: `string`; `at`: `number`; \}[]; `consents`: \{ `entityId`: `string`; `subscriptionId?`: `string`; `productId`: `string`; `amount`: `number`; `currency`: `string`; `interval`: `string`; `intervalCount`: `number`; `termsVersion?`: `string`; `userId?`: `string`; `consentedAt`: `number`; \}[]; \}\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.consents` | \{ `latest`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; `kind`: `string`; \}, \| \{ `kind`: `string`; `version`: `string`; `granted`: `boolean`; `at`: `number`; \} \| `null`\>; \} | The consent ledger: the terms version a renewal's consent proof names. | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.consents.latest` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; `kind`: `string`; \}, \| \{ `kind`: `string`; `version`: `string`; `granted`: `boolean`; `at`: `number`; \} \| `null`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.commerce?` | \{ `customerOf`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; `provider`: `string`; \}, `string` \| `null`, `string` \| `undefined`\>; `disputeOrder`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `orderId`: `string`; \}, \| \{ `amount`: `number`; `createdAt`: `number`; `currency`: `string`; `entityId`: `string`; `orderId`: `string`; `productId?`: `string`; `provider`: `string`; `refundedAmount`: `number`; `status`: `"refunded"` \| `"paid"` \| `"partially_refunded"` \| `"disputed"`; `subscriptionId?`: `string`; `taxAmount?`: `number`; \} \| `null`, `string` \| `undefined`\>; `entityOfCustomer`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `customerId`: `string`; `provider`: `string`; \}, `string` \| `null`, `string` \| `undefined`\>; `failRefund`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `amount?`: `number`; `orderId`: `string`; `refundId`: `string`; \}, \| \{ `order`: \{ `amount`: `number`; `createdAt`: `number`; `currency`: `string`; `entityId`: `string`; `orderId`: `string`; `productId?`: `string`; `provider`: `string`; `refundedAmount`: `number`; `status`: `"refunded"` \| `"paid"` \| `"partially_refunded"` \| `"disputed"`; `subscriptionId?`: `string`; `taxAmount?`: `number`; \}; `restored`: `number`; `undone`: `boolean`; \} \| `null`, `string` \| `undefined`\>; `forgetEntity`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `entityId`: `string`; \}, `null`, `string` \| `undefined`\>; `getOrder`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `orderId`: `string`; \}, \| \{ `amount`: `number`; `createdAt`: `number`; `currency`: `string`; `entityId`: `string`; `orderId`: `string`; `productId?`: `string`; `provider`: `string`; `refundedAmount`: `number`; `status`: `"refunded"` \| `"paid"` \| `"partially_refunded"` \| `"disputed"`; `subscriptionId?`: `string`; `taxAmount?`: `number`; \} \| `null`, `string` \| `undefined`\>; `grantCredits`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `amount`: `number`; `cycleEnd?`: `number`; `cycleStart?`: `number`; `externalId`: `string`; `keep?`: `string`[]; `meterId`: `string`; `orderId?`: `string`; `paidBy?`: \{ `since`: `number`; `subscriptionId`: `string`; \}; `rollover`: `boolean`; `source`: `"plan"` \| `"pack"` \| `"grant"`; `userId`: `string`; \}, \{ `balance`: `number`; `granted`: `boolean`; \}, `string` \| `undefined`\>; `grantedTo`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `externalId`: `string`; \}, `string` \| `null`, `string` \| `undefined`\>; `holdReversal`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `amount?`: `number`; `kind`: `"refund"` \| `"dispute"`; `orderId`: `string`; `refundId?`: `string`; \}, `boolean`, `string` \| `undefined`\>; `lapseSubscriptionGrants`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `subscriptionId`: `string`; `userId`: `string`; \}, `number`, `string` \| `undefined`\>; `linkCustomer`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `customerId`: `string`; `entityId`: `string`; `provider`: `string`; \}, `null`, `string` \| `undefined`\>; `linkGrants`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `externalIds`: `string`[]; `from?`: `number`; `orderId`: `string`; `until?`: `number`; `userId`: `string`; \}, `null`, `string` \| `undefined`\>; `listOrders`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; `paginationOpts`: \{ `cursor`: `string` \| `null`; `endCursor?`: `string` \| `null`; `id?`: `number`; `maximumBytesRead?`: `number`; `maximumRowsRead?`: `number`; `numItems`: `number`; \}; \}, \{ `continueCursor`: `string`; `isDone`: `boolean`; `page`: \{ `amount`: `number`; `createdAt`: `number`; `currency`: `string`; `entityId`: `string`; `orderId`: `string`; `productId?`: `string`; `provider`: `string`; `refundedAmount`: `number`; `status`: `"refunded"` \| `"paid"` \| `"partially_refunded"` \| `"disputed"`; `subscriptionId?`: `string`; `taxAmount?`: `number`; \}[]; \}, `string` \| `undefined`\>; `recordOrder`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `amount`: `number`; `currency`: `string`; `entityId`: `string`; `orderId`: `string`; `productId?`: `string`; `provider`: `string`; `subscriptionId?`: `string`; `taxAmount?`: `number`; \}, `boolean`, `string` \| `undefined`\>; `refundAttempt`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `orderId`: `string`; `refused?`: `number`; \}, `number`, `string` \| `undefined`\>; `refundOrder`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `amount?`: `number`; `orderId`: `string`; `refundId`: `string`; \}, \| \{ `counted`: `boolean`; `order`: \{ `amount`: `number`; `createdAt`: `number`; `currency`: `string`; `entityId`: `string`; `orderId`: `string`; `productId?`: `string`; `provider`: `string`; `refundedAmount`: `number`; `status`: `"refunded"` \| `"paid"` \| `"partially_refunded"` \| `"disputed"`; `subscriptionId?`: `string`; `taxAmount?`: `number`; \}; \} \| `null`, `string` \| `undefined`\>; `revokeGrant`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `externalId`: `string`; `userId`: `string`; \}, `number`, `string` \| `undefined`\>; `revokeOrderGrants`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `orderId`: `string`; `userId`: `string`; \}, `number`, `string` \| `undefined`\>; `setPlanState`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `activeProductIds`: `string`[]; `benefits`: \{ `benefitId`: `string`; `files?`: `number`; `grantedAt?`: `number`; `id`: `string`; `licenseKey?`: `string`; `metadata?`: `Record`\<`string`, `string` \| `number` \| `boolean`\>; `repository?`: `string`; `type`: `string`; \}[]; `customerId?`: `string`; `userId`: `string`; \}, `null`, `string` \| `undefined`\>; \} | The records of a provider on the neutral adapters (`BILLING_PROVIDER` stripe, dodo or creem): customers, orders and credit grants. Absent on a component built before them, which sells through Polar only. | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.commerce.customerOf` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; `provider`: `string`; \}, `string` \| `null`, `string` \| `undefined`\> | - | [src/convex/components/backend/\_generated/component.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/components/backend/_generated/component.ts) |
-| `backend.commerce.disputeOrder` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `orderId`: `string`; \}, \| \{ `amount`: `number`; `createdAt`: `number`; `currency`: `string`; `entityId`: `string`; `orderId`: `string`; `productId?`: `string`; `provider`: `string`; `refundedAmount`: `number`; `status`: `"refunded"` \| `"paid"` \| `"partially_refunded"` \| `"disputed"`; `subscriptionId?`: `string`; `taxAmount?`: `number`; \} \| `null`, `string` \| `undefined`\> | - | [src/convex/components/backend/\_generated/component.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/components/backend/_generated/component.ts) |
-| `backend.commerce.entityOfCustomer` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `customerId`: `string`; `provider`: `string`; \}, `string` \| `null`, `string` \| `undefined`\> | - | [src/convex/components/backend/\_generated/component.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/components/backend/_generated/component.ts) |
-| `backend.commerce.failRefund` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `amount?`: `number`; `orderId`: `string`; `refundId`: `string`; \}, \| \{ `order`: \{ `amount`: `number`; `createdAt`: `number`; `currency`: `string`; `entityId`: `string`; `orderId`: `string`; `productId?`: `string`; `provider`: `string`; `refundedAmount`: `number`; `status`: `"refunded"` \| `"paid"` \| `"partially_refunded"` \| `"disputed"`; `subscriptionId?`: `string`; `taxAmount?`: `number`; \}; `restored`: `number`; `undone`: `boolean`; \} \| `null`, `string` \| `undefined`\> | - | [src/convex/components/backend/\_generated/component.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/components/backend/_generated/component.ts) |
-| `backend.commerce.forgetEntity` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `entityId`: `string`; \}, `null`, `string` \| `undefined`\> | - | [src/convex/components/backend/\_generated/component.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/components/backend/_generated/component.ts) |
-| `backend.commerce.getOrder` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `orderId`: `string`; \}, \| \{ `amount`: `number`; `createdAt`: `number`; `currency`: `string`; `entityId`: `string`; `orderId`: `string`; `productId?`: `string`; `provider`: `string`; `refundedAmount`: `number`; `status`: `"refunded"` \| `"paid"` \| `"partially_refunded"` \| `"disputed"`; `subscriptionId?`: `string`; `taxAmount?`: `number`; \} \| `null`, `string` \| `undefined`\> | - | [src/convex/components/backend/\_generated/component.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/components/backend/_generated/component.ts) |
-| `backend.commerce.grantCredits` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `amount`: `number`; `cycleEnd?`: `number`; `cycleStart?`: `number`; `externalId`: `string`; `keep?`: `string`[]; `meterId`: `string`; `orderId?`: `string`; `paidBy?`: \{ `since`: `number`; `subscriptionId`: `string`; \}; `rollover`: `boolean`; `source`: `"plan"` \| `"pack"` \| `"grant"`; `userId`: `string`; \}, \{ `balance`: `number`; `granted`: `boolean`; \}, `string` \| `undefined`\> | - | [src/convex/components/backend/\_generated/component.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/components/backend/_generated/component.ts) |
-| `backend.commerce.grantedTo` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `externalId`: `string`; \}, `string` \| `null`, `string` \| `undefined`\> | - | [src/convex/components/backend/\_generated/component.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/components/backend/_generated/component.ts) |
-| `backend.commerce.holdReversal` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `amount?`: `number`; `kind`: `"refund"` \| `"dispute"`; `orderId`: `string`; `refundId?`: `string`; \}, `boolean`, `string` \| `undefined`\> | - | [src/convex/components/backend/\_generated/component.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/components/backend/_generated/component.ts) |
-| `backend.commerce.lapseSubscriptionGrants` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `subscriptionId`: `string`; `userId`: `string`; \}, `number`, `string` \| `undefined`\> | - | [src/convex/components/backend/\_generated/component.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/components/backend/_generated/component.ts) |
-| `backend.commerce.linkCustomer` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `customerId`: `string`; `entityId`: `string`; `provider`: `string`; \}, `null`, `string` \| `undefined`\> | - | [src/convex/components/backend/\_generated/component.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/components/backend/_generated/component.ts) |
-| `backend.commerce.linkGrants` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `externalIds`: `string`[]; `from?`: `number`; `orderId`: `string`; `until?`: `number`; `userId`: `string`; \}, `null`, `string` \| `undefined`\> | - | [src/convex/components/backend/\_generated/component.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/components/backend/_generated/component.ts) |
-| `backend.commerce.listOrders` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; `paginationOpts`: \{ `cursor`: `string` \| `null`; `endCursor?`: `string` \| `null`; `id?`: `number`; `maximumBytesRead?`: `number`; `maximumRowsRead?`: `number`; `numItems`: `number`; \}; \}, \{ `continueCursor`: `string`; `isDone`: `boolean`; `page`: \{ `amount`: `number`; `createdAt`: `number`; `currency`: `string`; `entityId`: `string`; `orderId`: `string`; `productId?`: `string`; `provider`: `string`; `refundedAmount`: `number`; `status`: `"refunded"` \| `"paid"` \| `"partially_refunded"` \| `"disputed"`; `subscriptionId?`: `string`; `taxAmount?`: `number`; \}[]; \}, `string` \| `undefined`\> | - | [src/convex/components/backend/\_generated/component.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/components/backend/_generated/component.ts) |
-| `backend.commerce.recordOrder` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `amount`: `number`; `currency`: `string`; `entityId`: `string`; `orderId`: `string`; `productId?`: `string`; `provider`: `string`; `subscriptionId?`: `string`; `taxAmount?`: `number`; \}, `boolean`, `string` \| `undefined`\> | - | [src/convex/components/backend/\_generated/component.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/components/backend/_generated/component.ts) |
-| `backend.commerce.refundAttempt` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `orderId`: `string`; `refused?`: `number`; \}, `number`, `string` \| `undefined`\> | - | [src/convex/components/backend/\_generated/component.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/components/backend/_generated/component.ts) |
-| `backend.commerce.refundOrder` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `amount?`: `number`; `orderId`: `string`; `refundId`: `string`; \}, \| \{ `counted`: `boolean`; `order`: \{ `amount`: `number`; `createdAt`: `number`; `currency`: `string`; `entityId`: `string`; `orderId`: `string`; `productId?`: `string`; `provider`: `string`; `refundedAmount`: `number`; `status`: `"refunded"` \| `"paid"` \| `"partially_refunded"` \| `"disputed"`; `subscriptionId?`: `string`; `taxAmount?`: `number`; \}; \} \| `null`, `string` \| `undefined`\> | - | [src/convex/components/backend/\_generated/component.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/components/backend/_generated/component.ts) |
-| `backend.commerce.revokeGrant` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `externalId`: `string`; `userId`: `string`; \}, `number`, `string` \| `undefined`\> | - | [src/convex/components/backend/\_generated/component.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/components/backend/_generated/component.ts) |
-| `backend.commerce.revokeOrderGrants` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `orderId`: `string`; `userId`: `string`; \}, `number`, `string` \| `undefined`\> | - | [src/convex/components/backend/\_generated/component.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/components/backend/_generated/component.ts) |
-| `backend.commerce.setPlanState` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `activeProductIds`: `string`[]; `benefits`: \{ `benefitId`: `string`; `files?`: `number`; `grantedAt?`: `number`; `id`: `string`; `licenseKey?`: `string`; `metadata?`: `Record`\<`string`, `string` \| `number` \| `boolean`\>; `repository?`: `string`; `type`: `string`; \}[]; `customerId?`: `string`; `userId`: `string`; \}, `null`, `string` \| `undefined`\> | - | [src/convex/components/backend/\_generated/component.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/components/backend/_generated/component.ts) |
-| `backend.storage?` | \{ `quotaUsage`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `holder`: `string`; \}, `Record`\<`string`, `number`\>\>; \} | What the storage module counts by billing quota key (a holder's files and bytes): a quota read adds it to the count the app claims itself, so a quota shows one number. Absent on a component built before it. | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.storage.quotaUsage` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `holder`: `string`; \}, `Record`\<`string`, `number`\>\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.account?` | \{ `isDeleting`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; \}, `boolean`\>; \} | Export and erasure: a billing entity an account's erasure is deleting starts no free plan again. Absent on a component built before it. | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `backend.account.isDeleting` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; \}, `boolean`\> | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="polar"></a> `polar` | `ComponentApi` | - |
+| <a id="workpool"></a> `workpool?` | `WorkpoolComponent` | The workpool component the scaffold mounts. The free plan is started through it, so a wave of sign-ups queues its provider requests and retries a refused one; without it, through the scheduler. |
+| <a id="shardedcounter"></a> `shardedCounter?` | `ComponentApi` | **`Experimental`** The sharded counter component the scaffold mounts: it keeps how many of each plan quota a billing entity holds (`billing.requireQuota` and `releaseQuota`). Without it, `getQuota` and `getFeatures` read every quota as nothing used, and counting one throws, naming the mount. |
+| <a id="backend"></a> `backend` | \{ `adapter`: \{ `findOne`: `unknown`; `findMany?`: `unknown`; \}; `billing`: \{ `getByUser`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; \}, `CachedEntitlements` \| `null`\>; `upsert`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `customerId?`: `string`; `activeProductIds`: `string`[]; `benefits`: [`EntitlementBenefit`](#entitlementbenefit)[]; `meters`: [`EntitlementMeter`](#entitlementmeter)[]; \}, `null`\>; `userByCustomer`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `customerId`: `string`; \}, `string` \| `null`\>; `entityProfile`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; \}, [`EntityProfile`](#entityprofile) \| `null`\>; `claimTrial`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `ownerUserId`: `string`; `entityId`: `string`; `holdMs`: `number`; \}, `boolean`\>; `markTrialUsed`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `ownerUserId`: `string`; `entityId`: `string`; \}, `null`\>; `claimWelcome`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `address`: `string`; `entityId`: `string`; \}, `boolean`\>; `reserveDiscountCode`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `max`: `number`; `windowMs`: `number`; \}, \| \{ `reserved`: `true`; `windowStart`: `number`; \} \| \{ `reserved`: `false`; `retryAfter`: `number`; \}\>; `releaseDiscountCode`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `windowStart`: `number`; \}, `null`\>; `debit`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `meterId`: `string`; `amount`: `number`; `externalId`: `string`; `allowOverage?`: `boolean`; \}, \{ `ok`: `boolean`; `balance`: `number`; `reason?`: `"no-row"` \| `"no-meter"` \| `"insufficient"`; \}\>; `settle`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `finalAmount?`: `number`; \}, `null`\>; `finalize`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `finalAmount?`: `number`; \}, \{ `settled`: `boolean`; `released`: `number`; `balance`: `number`; `balanceBefore`: `number`; `releaseJobId?`: `string`; \}\>; `release`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `keep?`: `number`; \}, `null`\>; `credit`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `meterId`: `string`; `amount`: `number`; `externalId?`: `string`; \}, `null`\>; `clearPendingSpends`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; \}, `null`\>; `deleteByUser`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; \}, `null`\>; `recordQuotaKey`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `key`: `string`; \}, `null`\>; `quotaKeys`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; \}, `string`[]\>; `getBenefitMetadata`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `benefitIds`: `string`[]; \}, \{ `benefitId`: `string`; `metadata`: `Record`\<`string`, `string` \| `number` \| `boolean`\>; `description?`: `string`; `updatedAt`: `number`; \}[]\>; `upsertBenefitMetadata`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `entries`: \{ `benefitId`: `string`; `metadata`: `Record`\<`string`, `string` \| `number` \| `boolean`\>; `description?`: `string`; \}[]; \}, `null`\>; `recordSubscriptionChange`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `subscriptionId`: `string`; `userId`: `string`; `pendingChange`: \| \{ `productId`: `string`; `appliesAt`: `number`; \} \| `null`; `resumesAt`: `number` \| `null`; `modifiedAt`: `number`; \}, `null`\>; `noteSubscriptionState`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `subscriptionId`: `string`; `userId`: `string`; `state`: \| \{ `status`: `string`; `ending`: `boolean`; `ended`: `boolean`; \} \| `null`; \}, `null`\>; `swapSubscriptionState`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `subscriptionId`: `string`; `userId`: `string`; `state`: \{ `status`: `string`; `ending`: `boolean`; `ended`: `boolean`; \}; \}, \| \{ `status`: `string`; `ending`: `boolean`; `ended`: `boolean`; \} \| `null`\>; `subscriptionChanges`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `subscriptionIds`: `string`[]; \}, \{ `subscriptionId`: `string`; `pendingChange`: \| \{ `productId`: `string`; `appliesAt`: `number`; \} \| `null`; `resumesAt`: `number` \| `null`; `modifiedAt`: `number`; \}[]\>; \}; `referrals?`: \{ `offerFor`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; \}, \| \{ `id`: `string`; `discount?`: `string`; `trialDays?`: `number`; \} \| `null`\>; `orderPaid`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `ownerId`: `string`; `entityId`: `string`; `orderId`: `string`; \}, \| \{ `id`: `string`; `holdUntil`: `number`; \} \| `null`\>; `orderRefunded`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `orderId`: `string`; \}, `string` \| `null`\>; \}; `gifts`: \{ `create`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `recipientEmail`: `string`; `purchaserUserId`: `string`; `purchaserEntityId?`: `string`; `purchaserName?`: `string`; `pack?`: `string`; `plan?`: `string`; `months?`: `number`; `deliverAt?`: `number`; `productIds`: `string`[]; `giftProductId?`: `string`; `packCredits?`: \{ `meter`: `string`; `units`: `number`; `rollover`: `boolean`; \}; `message?`: `string`; \}, `string`\>; `markPaid`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `billingOrderId?`: `string`; `amount?`: `number`; `currency?`: `string`; \}, `null`\>; `setDiscount`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `discountId`: `string`; \}, `boolean`\>; `markNotified`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; \}, `boolean`\>; `startClaim`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `userId`: `string`; `entityId`: `string`; \}, `boolean`\>; `reservePass`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `userId`: `string`; `entityId`: `string`; `until`: `number`; \}, `"reserved"` \| `"closed"` \| `"busy"` \| `"taken"`\>; `releasePass`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `userId`: `string`; `entityId`: `string`; `until`: `number`; \}, `null`\>; `beginCancel`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `until`: `number`; \}, `boolean`\>; `endCancel`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; \}, `null`\>; `refuseCancel`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; \}, `null`\>; `markClaimed`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `userId`: `string`; `entityId`: `string`; `claimOrderId?`: `string`; \}, `null`\>; `markRefunded`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; \}, `boolean`\>; `listByEmail`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `email`: `string`; `status?`: `"claimed"` \| `"paid"`; \}, [`GiftRecord`](#giftrecord)[]\>; `countBought`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `purchaserUserId`: `string`; `since`: `number`; `pendingSince`: `number`; `excludeGiftId?`: `string`; \}, \{ `count`: `number`; `oldest`: `number` \| `null`; \}\>; `get`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `giftId`: `string`; \}, [`GiftRecord`](#giftrecord) \| `null`\>; `getByOrder`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `billingOrderId`: `string`; \}, [`GiftRecord`](#giftrecord) \| `null`\>; `personalEntity`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; \}, `string` \| `null`\>; `listByPurchaser`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `purchaserUserId`: `string`; \}, [`GiftRecord`](#giftrecord)[]\>; `countToAddress`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `email`: `string`; `since`: `number`; `pendingSince`: `number`; `excludeGiftId?`: `string`; \}, `number`\>; `markDelivered`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; \}, `boolean`\>; `noteNotice`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `reminder?`: `boolean`; \}, `null`\>; `setRecipient`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `recipientEmail`: `string`; \}, `boolean`\>; `setDeliverAt`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `deliverAt`: `number`; \}, `boolean`\>; `startPass`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `userId`: `string`; `entityId`: `string`; `until`: `number`; `subscriptionId`: `string`; `endsAt`: `number`; `returnFrom`: `number`; \}, `boolean`\>; `notePass`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `step`: `"ended"` \| `"return_scheduled"` \| `"noticed"`; \}, `boolean`\>; `activePass`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; \}, \| \{ `id`: `string`; `plan`: `string`; `months?`: `number`; `startedAt`: `number`; `endsAt`: `number`; `subscriptionId?`: `string`; `trial?`: `true`; `rewardId?`: `string`; \} \| `null`\>; `startTrialPass`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `address`: `string`; `userId`: `string`; `entityId`: `string`; `plan`: `string`; `productId`: `string`; `subscriptionId`: `string`; `endsAt`: `number`; `returnFrom`: `number`; \}, `boolean`\>; `startRewardPass`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `rewardId`: `string`; `userId`: `string`; `entityId`: `string`; `plan`: `string`; `months`: `number`; `productId`: `string`; `subscriptionId`: `string`; `endsAt`: `number`; `returnFrom`: `number`; \}, `boolean`\>; `trialPassTaken`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `address`: `string`; \}, `boolean`\>; `due`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `now`: `number`; `limit?`: `number`; \}, \{ `tasks`: [`GiftTask`](#gifttask)[]; `more`: `boolean`; \}\>; `registerSweep`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `wake`: `string`; \}, `null`\>; \}; `webhooks`: `WebhookLogRefs`; `subscriptions`: \{ `recordOffer`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `entityId`: `string`; `subscriptionId`: `string`; `reason`: `string`; `offer`: [`SaveOfferTerms`](#saveofferterms); `since`: `number`; \}, `string` \| `null`\>; `lastOffer`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; `since`: `number`; \}, `number` \| `null`\>; `takeOffer`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `offerId`: `string`; `entityId`: `string`; \}, \| \{ `id`: `string`; `entityId`: `string`; `subscriptionId`: `string`; `reason`: `string`; `offer`: [`SaveOfferTerms`](#saveofferterms); `madeAt`: `number`; `acceptedAt?`: `number`; \} \| `null`\>; `releaseOffer`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `offerId`: `string`; \}, `null`\>; `offerCounts`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `since`: `number`; `until`: `number`; \}, \{ `made`: `number`; `accepted`: `number`; `truncated`: `boolean`; \}\>; `recordConsent`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `checkoutId`: `string`; `entityId`: `string`; `userId?`: `string`; `productId`: `string`; `amount`: `number`; `currency`: `string`; `interval`: `string`; `intervalCount`: `number`; `termsVersion?`: `string`; \}, `null`\>; `confirmConsent`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `checkoutId`: `string`; `subscriptionId`: `string`; `at`: `number`; \}, `boolean`\>; `purchasedAt`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `subscriptionId`: `string`; \}, `number` \| `null`\>; `markOnce`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `key`: `string`; `every?`: `number`; \}, `boolean`\>; `recordWithdrawal`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `entityId`: `string`; `subscriptionId`: `string`; `userId`: `string`; `productId`: `string`; `at`: `number`; \}, `boolean`\>; `withdrawalOf`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `subscriptionId`: `string`; \}, \| \{ `at`: `number`; `userId`: `string`; \} \| `null`\>; `lifecycleConsole`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId?`: `string`; \}, \{ `saveOffers`: \{ `id`: `string`; `entityId`: `string`; `subscriptionId`: `string`; `reason`: `string`; `offer`: [`SaveOfferTerms`](#saveofferterms); `madeAt`: `number`; `acceptedAt?`: `number`; \}[]; `withdrawals`: \{ `entityId`: `string`; `subscriptionId`: `string`; `userId`: `string`; `productId`: `string`; `at`: `number`; \}[]; `consents`: \{ `entityId`: `string`; `subscriptionId?`: `string`; `productId`: `string`; `amount`: `number`; `currency`: `string`; `interval`: `string`; `intervalCount`: `number`; `termsVersion?`: `string`; `userId?`: `string`; `consentedAt`: `number`; \}[]; \}\>; \}; `consents`: \{ `latest`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; `kind`: `string`; \}, \| \{ `kind`: `string`; `version`: `string`; `granted`: `boolean`; `at`: `number`; \} \| `null`\>; \}; `commerce?`: \{ `customerOf`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; `provider`: `string`; \}, `string` \| `null`, `string` \| `undefined`\>; `disputeOrder`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `orderId`: `string`; \}, \| \{ `amount`: `number`; `createdAt`: `number`; `currency`: `string`; `entityId`: `string`; `orderId`: `string`; `productId?`: `string`; `provider`: `string`; `refundedAmount`: `number`; `status`: `"refunded"` \| `"paid"` \| `"partially_refunded"` \| `"disputed"`; `subscriptionId?`: `string`; `taxAmount?`: `number`; \} \| `null`, `string` \| `undefined`\>; `entityOfCustomer`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `customerId`: `string`; `provider`: `string`; \}, `string` \| `null`, `string` \| `undefined`\>; `failRefund`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `amount?`: `number`; `orderId`: `string`; `refundId`: `string`; \}, \| \{ `order`: \{ `amount`: `number`; `createdAt`: `number`; `currency`: `string`; `entityId`: `string`; `orderId`: `string`; `productId?`: `string`; `provider`: `string`; `refundedAmount`: `number`; `status`: `"refunded"` \| `"paid"` \| `"partially_refunded"` \| `"disputed"`; `subscriptionId?`: `string`; `taxAmount?`: `number`; \}; `restored`: `number`; `undone`: `boolean`; \} \| `null`, `string` \| `undefined`\>; `forgetEntity`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `entityId`: `string`; \}, `null`, `string` \| `undefined`\>; `getOrder`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `orderId`: `string`; \}, \| \{ `amount`: `number`; `createdAt`: `number`; `currency`: `string`; `entityId`: `string`; `orderId`: `string`; `productId?`: `string`; `provider`: `string`; `refundedAmount`: `number`; `status`: `"refunded"` \| `"paid"` \| `"partially_refunded"` \| `"disputed"`; `subscriptionId?`: `string`; `taxAmount?`: `number`; \} \| `null`, `string` \| `undefined`\>; `grantCredits`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `amount`: `number`; `cycleEnd?`: `number`; `cycleStart?`: `number`; `externalId`: `string`; `keep?`: `string`[]; `meterId`: `string`; `orderId?`: `string`; `paidBy?`: \{ `since`: `number`; `subscriptionId`: `string`; \}; `rollover`: `boolean`; `source`: `"plan"` \| `"pack"` \| `"grant"`; `userId`: `string`; \}, \{ `balance`: `number`; `granted`: `boolean`; \}, `string` \| `undefined`\>; `grantedTo`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `externalId`: `string`; \}, `string` \| `null`, `string` \| `undefined`\>; `holdReversal`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `amount?`: `number`; `kind`: `"refund"` \| `"dispute"`; `orderId`: `string`; `refundId?`: `string`; \}, `boolean`, `string` \| `undefined`\>; `lapseSubscriptionGrants`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `subscriptionId`: `string`; `userId`: `string`; \}, `number`, `string` \| `undefined`\>; `linkCustomer`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `customerId`: `string`; `entityId`: `string`; `provider`: `string`; \}, `null`, `string` \| `undefined`\>; `linkGrants`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `externalIds`: `string`[]; `from?`: `number`; `orderId`: `string`; `until?`: `number`; `userId`: `string`; \}, `null`, `string` \| `undefined`\>; `listOrders`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; `paginationOpts`: \{ `cursor`: `string` \| `null`; `endCursor?`: `string` \| `null`; `id?`: `number`; `maximumBytesRead?`: `number`; `maximumRowsRead?`: `number`; `numItems`: `number`; \}; \}, \{ `continueCursor`: `string`; `isDone`: `boolean`; `page`: \{ `amount`: `number`; `createdAt`: `number`; `currency`: `string`; `entityId`: `string`; `orderId`: `string`; `productId?`: `string`; `provider`: `string`; `refundedAmount`: `number`; `status`: `"refunded"` \| `"paid"` \| `"partially_refunded"` \| `"disputed"`; `subscriptionId?`: `string`; `taxAmount?`: `number`; \}[]; \}, `string` \| `undefined`\>; `recordOrder`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `amount`: `number`; `currency`: `string`; `entityId`: `string`; `orderId`: `string`; `productId?`: `string`; `provider`: `string`; `subscriptionId?`: `string`; `taxAmount?`: `number`; \}, `boolean`, `string` \| `undefined`\>; `refundAttempt`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `orderId`: `string`; `refused?`: `number`; \}, `number`, `string` \| `undefined`\>; `refundOrder`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `amount?`: `number`; `orderId`: `string`; `refundId`: `string`; \}, \| \{ `counted`: `boolean`; `order`: \{ `amount`: `number`; `createdAt`: `number`; `currency`: `string`; `entityId`: `string`; `orderId`: `string`; `productId?`: `string`; `provider`: `string`; `refundedAmount`: `number`; `status`: `"refunded"` \| `"paid"` \| `"partially_refunded"` \| `"disputed"`; `subscriptionId?`: `string`; `taxAmount?`: `number`; \}; \} \| `null`, `string` \| `undefined`\>; `revokeGrant`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `externalId`: `string`; `userId`: `string`; \}, `number`, `string` \| `undefined`\>; `revokeOrderGrants`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `orderId`: `string`; `userId`: `string`; \}, `number`, `string` \| `undefined`\>; `setPlanState`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `activeProductIds`: `string`[]; `benefits`: \{ `benefitId`: `string`; `files?`: `number`; `grantedAt?`: `number`; `id`: `string`; `licenseKey?`: `string`; `metadata?`: `Record`\<`string`, `string` \| `number` \| `boolean`\>; `repository?`: `string`; `type`: `string`; \}[]; `customerId?`: `string`; `userId`: `string`; \}, `null`, `string` \| `undefined`\>; \}; `storage?`: \{ `quotaUsage`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `holder`: `string`; \}, `Record`\<`string`, `number`\>\>; \}; `account?`: \{ `isDeleting`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; \}, `boolean`\>; \}; \} | - |
+| `backend.adapter` | \{ `findOne`: `unknown`; `findMany?`: `unknown`; \} | The auth tables' adapter: a member's role and an account's role are read through `findOne`; the free plan's backfill pages the workspaces (or the users) through `findMany`. |
+| `backend.adapter.findOne` | `unknown` | - |
+| `backend.adapter.findMany?` | `unknown` | - |
+| `backend.billing` | \{ `getByUser`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; \}, `CachedEntitlements` \| `null`\>; `upsert`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `customerId?`: `string`; `activeProductIds`: `string`[]; `benefits`: [`EntitlementBenefit`](#entitlementbenefit)[]; `meters`: [`EntitlementMeter`](#entitlementmeter)[]; \}, `null`\>; `userByCustomer`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `customerId`: `string`; \}, `string` \| `null`\>; `entityProfile`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; \}, [`EntityProfile`](#entityprofile) \| `null`\>; `claimTrial`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `ownerUserId`: `string`; `entityId`: `string`; `holdMs`: `number`; \}, `boolean`\>; `markTrialUsed`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `ownerUserId`: `string`; `entityId`: `string`; \}, `null`\>; `claimWelcome`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `address`: `string`; `entityId`: `string`; \}, `boolean`\>; `reserveDiscountCode`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `max`: `number`; `windowMs`: `number`; \}, \| \{ `reserved`: `true`; `windowStart`: `number`; \} \| \{ `reserved`: `false`; `retryAfter`: `number`; \}\>; `releaseDiscountCode`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `windowStart`: `number`; \}, `null`\>; `debit`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `meterId`: `string`; `amount`: `number`; `externalId`: `string`; `allowOverage?`: `boolean`; \}, \{ `ok`: `boolean`; `balance`: `number`; `reason?`: `"no-row"` \| `"no-meter"` \| `"insufficient"`; \}\>; `settle`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `finalAmount?`: `number`; \}, `null`\>; `finalize`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `finalAmount?`: `number`; \}, \{ `settled`: `boolean`; `released`: `number`; `balance`: `number`; `balanceBefore`: `number`; `releaseJobId?`: `string`; \}\>; `release`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `keep?`: `number`; \}, `null`\>; `credit`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `meterId`: `string`; `amount`: `number`; `externalId?`: `string`; \}, `null`\>; `clearPendingSpends`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; \}, `null`\>; `deleteByUser`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; \}, `null`\>; `recordQuotaKey`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `key`: `string`; \}, `null`\>; `quotaKeys`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; \}, `string`[]\>; `getBenefitMetadata`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `benefitIds`: `string`[]; \}, \{ `benefitId`: `string`; `metadata`: `Record`\<`string`, `string` \| `number` \| `boolean`\>; `description?`: `string`; `updatedAt`: `number`; \}[]\>; `upsertBenefitMetadata`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `entries`: \{ `benefitId`: `string`; `metadata`: `Record`\<`string`, `string` \| `number` \| `boolean`\>; `description?`: `string`; \}[]; \}, `null`\>; `recordSubscriptionChange`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `subscriptionId`: `string`; `userId`: `string`; `pendingChange`: \| \{ `productId`: `string`; `appliesAt`: `number`; \} \| `null`; `resumesAt`: `number` \| `null`; `modifiedAt`: `number`; \}, `null`\>; `noteSubscriptionState`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `subscriptionId`: `string`; `userId`: `string`; `state`: \| \{ `status`: `string`; `ending`: `boolean`; `ended`: `boolean`; \} \| `null`; \}, `null`\>; `swapSubscriptionState`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `subscriptionId`: `string`; `userId`: `string`; `state`: \{ `status`: `string`; `ending`: `boolean`; `ended`: `boolean`; \}; \}, \| \{ `status`: `string`; `ending`: `boolean`; `ended`: `boolean`; \} \| `null`\>; `subscriptionChanges`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `subscriptionIds`: `string`[]; \}, \{ `subscriptionId`: `string`; `pendingChange`: \| \{ `productId`: `string`; `appliesAt`: `number`; \} \| `null`; `resumesAt`: `number` \| `null`; `modifiedAt`: `number`; \}[]\>; \} | - |
+| `backend.billing.getByUser` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; \}, `CachedEntitlements` \| `null`\> | - |
+| `backend.billing.upsert` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `customerId?`: `string`; `activeProductIds`: `string`[]; `benefits`: [`EntitlementBenefit`](#entitlementbenefit)[]; `meters`: [`EntitlementMeter`](#entitlementmeter)[]; \}, `null`\> | - |
+| `backend.billing.userByCustomer` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `customerId`: `string`; \}, `string` \| `null`\> | - |
+| `backend.billing.entityProfile` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; \}, [`EntityProfile`](#entityprofile) \| `null`\> | Who stands behind a workspace entity: its name, whether it is personal, its owner and the workspaces that owner owns; `null` for anything else. |
+| `backend.billing.claimTrial` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `ownerUserId`: `string`; `entityId`: `string`; `holdMs`: `number`; \}, `boolean`\> | Hold the owner's one trial for this entity's checkout, or say no when it is spent or held for another entity. |
+| `backend.billing.markTrialUsed` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `ownerUserId`: `string`; `entityId`: `string`; \}, `null`\> | Record that a subscription of this entity started its owner's trial. |
+| `backend.billing.claimWelcome` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `address`: `string`; `entityId`: `string`; \}, `boolean`\> | - |
+| `backend.billing.reserveDiscountCode` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `max`: `number`; `windowMs`: `number`; \}, \| \{ `reserved`: `true`; `windowStart`: `number`; \} \| \{ `reserved`: `false`; `retryAfter`: `number`; \}\> | Count one discount-code attempt for an entity before the provider is asked, in a fixed window of at most `max`: the window's start, or the wait once `max` are counted. |
+| `backend.billing.releaseDiscountCode` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `windowStart`: `number`; \}, `null`\> | Give back an attempt `reserveDiscountCode` counted, in the window it was counted in. |
+| `backend.billing.debit` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `meterId`: `string`; `amount`: `number`; `externalId`: `string`; `allowOverage?`: `boolean`; \}, \{ `ok`: `boolean`; `balance`: `number`; `reason?`: `"no-row"` \| `"no-meter"` \| `"insufficient"`; \}\> | - |
+| `backend.billing.settle` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `finalAmount?`: `number`; \}, `null`\> | - |
+| `backend.billing.finalize` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `finalAmount?`: `number`; \}, \{ `settled`: `boolean`; `released`: `number`; `balance`: `number`; `balanceBefore`: `number`; `releaseJobId?`: `string`; \}\> | settle, reporting whether a reservation was still there to close. |
+| `backend.billing.release` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `keep?`: `number`; \}, `null`\> | - |
+| `backend.billing.credit` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `meterId`: `string`; `amount`: `number`; `externalId?`: `string`; \}, `null`\> | - |
+| `backend.billing.clearPendingSpends` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; \}, `null`\> | Drop every in-flight spend reservation for one entity, without re-crediting: used after a refund, where the provider's balance is already the truth and re-subtracting local reservations would push the cache below it. |
+| `backend.billing.deleteByUser` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; \}, `null`\> | Delete one entity's entitlement cache row (account erasure). |
+| `backend.billing.recordQuotaKey` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `key`: `string`; \}, `null`\> | Note that an entity counts a plan quota, once per entity and key. |
+| `backend.billing.quotaKeys` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; \}, `string`[]\> | Every plan quota an entity has counted, by key. |
+| `backend.billing.getBenefitMetadata` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `benefitIds`: `string`[]; \}, \{ `benefitId`: `string`; `metadata`: `Record`\<`string`, `string` \| `number` \| `boolean`\>; `description?`: `string`; `updatedAt`: `number`; \}[]\> | - |
+| `backend.billing.upsertBenefitMetadata` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `entries`: \{ `benefitId`: `string`; `metadata`: `Record`\<`string`, `string` \| `number` \| `boolean`\>; `description?`: `string`; \}[]; \}, `null`\> | - |
+| `backend.billing.recordSubscriptionChange` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `subscriptionId`: `string`; `userId`: `string`; `pendingChange`: \| \{ `productId`: `string`; `appliesAt`: `number`; \} \| `null`; `resumesAt`: `number` \| `null`; `modifiedAt`: `number`; \}, `null`\> | Record a subscription's scheduled plan change and resume date (epoch ms), unless a newer state is stored. |
+| `backend.billing.noteSubscriptionState` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `subscriptionId`: `string`; `userId`: `string`; `state`: \| \{ `status`: `string`; `ending`: `boolean`; `ended`: `boolean`; \} \| `null`; \}, `null`\> | On Stripe, Dodo or Creem: note the state a subscription is in before a delivery saves it (`null` for none yet), unless one is noted already. |
+| `backend.billing.swapSubscriptionState` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `subscriptionId`: `string`; `userId`: `string`; `state`: \{ `status`: `string`; `ending`: `boolean`; `ended`: `boolean`; \}; \}, \| \{ `status`: `string`; `ending`: `boolean`; `ended`: `boolean`; \} \| `null`\> | On Stripe, Dodo or Creem: note the state a delivery leaves a subscription in, answering the one noted before it (`null` for none), in one transaction. |
+| `backend.billing.subscriptionChanges` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `subscriptionIds`: `string`[]; \}, \{ `subscriptionId`: `string`; `pendingChange`: \| \{ `productId`: `string`; `appliesAt`: `number`; \} \| `null`; `resumesAt`: `number` \| `null`; `modifiedAt`: `number`; \}[]\> | The recorded plan changes and resume dates (epoch ms) of these subscriptions, with the provider time each was recorded at. |
+| `backend.referrals?` | \{ `offerFor`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; \}, \| \{ `id`: `string`; `discount?`: `string`; `trialDays?`: `number`; \} \| `null`\>; `orderPaid`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `ownerId`: `string`; `entityId`: `string`; `orderId`: `string`; \}, \| \{ `id`: `string`; `holdUntil`: `number`; \} \| `null`\>; `orderRefunded`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `orderId`: `string`; \}, `string` \| `null`\>; \} | The referral program: what the first paid checkout and the order webhooks ask of it. Absent from a component built before it. |
+| `backend.referrals.offerFor` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; \}, \| \{ `id`: `string`; `discount?`: `string`; `trialDays?`: `number`; \} \| `null`\> | - |
+| `backend.referrals.orderPaid` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `ownerId`: `string`; `entityId`: `string`; `orderId`: `string`; \}, \| \{ `id`: `string`; `holdUntil`: `number`; \} \| `null`\> | - |
+| `backend.referrals.orderRefunded` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `orderId`: `string`; \}, `string` \| `null`\> | - |
+| `backend.gifts` | \{ `create`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `recipientEmail`: `string`; `purchaserUserId`: `string`; `purchaserEntityId?`: `string`; `purchaserName?`: `string`; `pack?`: `string`; `plan?`: `string`; `months?`: `number`; `deliverAt?`: `number`; `productIds`: `string`[]; `giftProductId?`: `string`; `packCredits?`: \{ `meter`: `string`; `units`: `number`; `rollover`: `boolean`; \}; `message?`: `string`; \}, `string`\>; `markPaid`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `billingOrderId?`: `string`; `amount?`: `number`; `currency?`: `string`; \}, `null`\>; `setDiscount`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `discountId`: `string`; \}, `boolean`\>; `markNotified`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; \}, `boolean`\>; `startClaim`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `userId`: `string`; `entityId`: `string`; \}, `boolean`\>; `reservePass`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `userId`: `string`; `entityId`: `string`; `until`: `number`; \}, `"reserved"` \| `"closed"` \| `"busy"` \| `"taken"`\>; `releasePass`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `userId`: `string`; `entityId`: `string`; `until`: `number`; \}, `null`\>; `beginCancel`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `until`: `number`; \}, `boolean`\>; `endCancel`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; \}, `null`\>; `refuseCancel`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; \}, `null`\>; `markClaimed`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `userId`: `string`; `entityId`: `string`; `claimOrderId?`: `string`; \}, `null`\>; `markRefunded`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; \}, `boolean`\>; `listByEmail`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `email`: `string`; `status?`: `"claimed"` \| `"paid"`; \}, [`GiftRecord`](#giftrecord)[]\>; `countBought`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `purchaserUserId`: `string`; `since`: `number`; `pendingSince`: `number`; `excludeGiftId?`: `string`; \}, \{ `count`: `number`; `oldest`: `number` \| `null`; \}\>; `get`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `giftId`: `string`; \}, [`GiftRecord`](#giftrecord) \| `null`\>; `getByOrder`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `billingOrderId`: `string`; \}, [`GiftRecord`](#giftrecord) \| `null`\>; `personalEntity`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; \}, `string` \| `null`\>; `listByPurchaser`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `purchaserUserId`: `string`; \}, [`GiftRecord`](#giftrecord)[]\>; `countToAddress`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `email`: `string`; `since`: `number`; `pendingSince`: `number`; `excludeGiftId?`: `string`; \}, `number`\>; `markDelivered`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; \}, `boolean`\>; `noteNotice`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `reminder?`: `boolean`; \}, `null`\>; `setRecipient`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `recipientEmail`: `string`; \}, `boolean`\>; `setDeliverAt`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `deliverAt`: `number`; \}, `boolean`\>; `startPass`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `userId`: `string`; `entityId`: `string`; `until`: `number`; `subscriptionId`: `string`; `endsAt`: `number`; `returnFrom`: `number`; \}, `boolean`\>; `notePass`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `step`: `"ended"` \| `"return_scheduled"` \| `"noticed"`; \}, `boolean`\>; `activePass`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; \}, \| \{ `id`: `string`; `plan`: `string`; `months?`: `number`; `startedAt`: `number`; `endsAt`: `number`; `subscriptionId?`: `string`; `trial?`: `true`; `rewardId?`: `string`; \} \| `null`\>; `startTrialPass`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `address`: `string`; `userId`: `string`; `entityId`: `string`; `plan`: `string`; `productId`: `string`; `subscriptionId`: `string`; `endsAt`: `number`; `returnFrom`: `number`; \}, `boolean`\>; `startRewardPass`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `rewardId`: `string`; `userId`: `string`; `entityId`: `string`; `plan`: `string`; `months`: `number`; `productId`: `string`; `subscriptionId`: `string`; `endsAt`: `number`; `returnFrom`: `number`; \}, `boolean`\>; `trialPassTaken`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `address`: `string`; \}, `boolean`\>; `due`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `now`: `number`; `limit?`: `number`; \}, \{ `tasks`: [`GiftTask`](#gifttask)[]; `more`: `boolean`; \}\>; `registerSweep`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `wake`: `string`; \}, `null`\>; \} | - |
+| `backend.gifts.create` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `recipientEmail`: `string`; `purchaserUserId`: `string`; `purchaserEntityId?`: `string`; `purchaserName?`: `string`; `pack?`: `string`; `plan?`: `string`; `months?`: `number`; `deliverAt?`: `number`; `productIds`: `string`[]; `giftProductId?`: `string`; `packCredits?`: \{ `meter`: `string`; `units`: `number`; `rollover`: `boolean`; \}; `message?`: `string`; \}, `string`\> | - |
+| `backend.gifts.markPaid` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `billingOrderId?`: `string`; `amount?`: `number`; `currency?`: `string`; \}, `null`\> | - |
+| `backend.gifts.setDiscount` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `discountId`: `string`; \}, `boolean`\> | - |
+| `backend.gifts.markNotified` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; \}, `boolean`\> | - |
+| `backend.gifts.startClaim` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `userId`: `string`; `entityId`: `string`; \}, `boolean`\> | - |
+| `backend.gifts.reservePass` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `userId`: `string`; `entityId`: `string`; `until`: `number`; \}, `"reserved"` \| `"closed"` \| `"busy"` \| `"taken"`\> | - |
+| `backend.gifts.releasePass` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `userId`: `string`; `entityId`: `string`; `until`: `number`; \}, `null`\> | - |
+| `backend.gifts.beginCancel` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `until`: `number`; \}, `boolean`\> | - |
+| `backend.gifts.endCancel` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; \}, `null`\> | - |
+| `backend.gifts.refuseCancel` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; \}, `null`\> | - |
+| `backend.gifts.markClaimed` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `userId`: `string`; `entityId`: `string`; `claimOrderId?`: `string`; \}, `null`\> | - |
+| `backend.gifts.markRefunded` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; \}, `boolean`\> | - |
+| `backend.gifts.listByEmail` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `email`: `string`; `status?`: `"claimed"` \| `"paid"`; \}, [`GiftRecord`](#giftrecord)[]\> | - |
+| `backend.gifts.countBought` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `purchaserUserId`: `string`; `since`: `number`; `pendingSince`: `number`; `excludeGiftId?`: `string`; \}, \{ `count`: `number`; `oldest`: `number` \| `null`; \}\> | - |
+| `backend.gifts.get` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `giftId`: `string`; \}, [`GiftRecord`](#giftrecord) \| `null`\> | - |
+| `backend.gifts.getByOrder` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `billingOrderId`: `string`; \}, [`GiftRecord`](#giftrecord) \| `null`\> | - |
+| `backend.gifts.personalEntity` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; \}, `string` \| `null`\> | - |
+| `backend.gifts.listByPurchaser` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `purchaserUserId`: `string`; \}, [`GiftRecord`](#giftrecord)[]\> | - |
+| `backend.gifts.countToAddress` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `email`: `string`; `since`: `number`; `pendingSince`: `number`; `excludeGiftId?`: `string`; \}, `number`\> | - |
+| `backend.gifts.markDelivered` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; \}, `boolean`\> | - |
+| `backend.gifts.noteNotice` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `reminder?`: `boolean`; \}, `null`\> | - |
+| `backend.gifts.setRecipient` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `recipientEmail`: `string`; \}, `boolean`\> | - |
+| `backend.gifts.setDeliverAt` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `deliverAt`: `number`; \}, `boolean`\> | - |
+| `backend.gifts.startPass` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `userId`: `string`; `entityId`: `string`; `until`: `number`; `subscriptionId`: `string`; `endsAt`: `number`; `returnFrom`: `number`; \}, `boolean`\> | - |
+| `backend.gifts.notePass` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `step`: `"ended"` \| `"return_scheduled"` \| `"noticed"`; \}, `boolean`\> | - |
+| `backend.gifts.activePass` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; \}, \| \{ `id`: `string`; `plan`: `string`; `months?`: `number`; `startedAt`: `number`; `endsAt`: `number`; `subscriptionId?`: `string`; `trial?`: `true`; `rewardId?`: `string`; \} \| `null`\> | - |
+| `backend.gifts.startTrialPass` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `address`: `string`; `userId`: `string`; `entityId`: `string`; `plan`: `string`; `productId`: `string`; `subscriptionId`: `string`; `endsAt`: `number`; `returnFrom`: `number`; \}, `boolean`\> | - |
+| `backend.gifts.startRewardPass` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `rewardId`: `string`; `userId`: `string`; `entityId`: `string`; `plan`: `string`; `months`: `number`; `productId`: `string`; `subscriptionId`: `string`; `endsAt`: `number`; `returnFrom`: `number`; \}, `boolean`\> | - |
+| `backend.gifts.trialPassTaken` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `address`: `string`; \}, `boolean`\> | - |
+| `backend.gifts.due` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `now`: `number`; `limit?`: `number`; \}, \{ `tasks`: [`GiftTask`](#gifttask)[]; `more`: `boolean`; \}\> | - |
+| `backend.gifts.registerSweep` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `wake`: `string`; \}, `null`\> | - |
+| `backend.webhooks` | `WebhookLogRefs` | - |
+| `backend.subscriptions` | \{ `recordOffer`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `entityId`: `string`; `subscriptionId`: `string`; `reason`: `string`; `offer`: [`SaveOfferTerms`](#saveofferterms); `since`: `number`; \}, `string` \| `null`\>; `lastOffer`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; `since`: `number`; \}, `number` \| `null`\>; `takeOffer`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `offerId`: `string`; `entityId`: `string`; \}, \| \{ `id`: `string`; `entityId`: `string`; `subscriptionId`: `string`; `reason`: `string`; `offer`: [`SaveOfferTerms`](#saveofferterms); `madeAt`: `number`; `acceptedAt?`: `number`; \} \| `null`\>; `releaseOffer`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `offerId`: `string`; \}, `null`\>; `offerCounts`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `since`: `number`; `until`: `number`; \}, \{ `made`: `number`; `accepted`: `number`; `truncated`: `boolean`; \}\>; `recordConsent`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `checkoutId`: `string`; `entityId`: `string`; `userId?`: `string`; `productId`: `string`; `amount`: `number`; `currency`: `string`; `interval`: `string`; `intervalCount`: `number`; `termsVersion?`: `string`; \}, `null`\>; `confirmConsent`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `checkoutId`: `string`; `subscriptionId`: `string`; `at`: `number`; \}, `boolean`\>; `purchasedAt`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `subscriptionId`: `string`; \}, `number` \| `null`\>; `markOnce`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `key`: `string`; `every?`: `number`; \}, `boolean`\>; `recordWithdrawal`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `entityId`: `string`; `subscriptionId`: `string`; `userId`: `string`; `productId`: `string`; `at`: `number`; \}, `boolean`\>; `withdrawalOf`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `subscriptionId`: `string`; \}, \| \{ `at`: `number`; `userId`: `string`; \} \| `null`\>; `lifecycleConsole`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId?`: `string`; \}, \{ `saveOffers`: \{ `id`: `string`; `entityId`: `string`; `subscriptionId`: `string`; `reason`: `string`; `offer`: [`SaveOfferTerms`](#saveofferterms); `madeAt`: `number`; `acceptedAt?`: `number`; \}[]; `withdrawals`: \{ `entityId`: `string`; `subscriptionId`: `string`; `userId`: `string`; `productId`: `string`; `at`: `number`; \}[]; `consents`: \{ `entityId`: `string`; `subscriptionId?`: `string`; `productId`: `string`; `amount`: `number`; `currency`: `string`; `interval`: `string`; `intervalCount`: `number`; `termsVersion?`: `string`; `userId?`: `string`; `consentedAt`: `number`; \}[]; \}\>; \} | The billing lifecycle's records: save offers, consent proofs, once-marks and withdrawals. |
+| `backend.subscriptions.recordOffer` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `entityId`: `string`; `subscriptionId`: `string`; `reason`: `string`; `offer`: [`SaveOfferTerms`](#saveofferterms); `since`: `number`; \}, `string` \| `null`\> | - |
+| `backend.subscriptions.lastOffer` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; `since`: `number`; \}, `number` \| `null`\> | - |
+| `backend.subscriptions.takeOffer` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `offerId`: `string`; `entityId`: `string`; \}, \| \{ `id`: `string`; `entityId`: `string`; `subscriptionId`: `string`; `reason`: `string`; `offer`: [`SaveOfferTerms`](#saveofferterms); `madeAt`: `number`; `acceptedAt?`: `number`; \} \| `null`\> | - |
+| `backend.subscriptions.releaseOffer` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `offerId`: `string`; \}, `null`\> | - |
+| `backend.subscriptions.offerCounts` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `since`: `number`; `until`: `number`; \}, \{ `made`: `number`; `accepted`: `number`; `truncated`: `boolean`; \}\> | The save offers made in a window, and how many were accepted: the Revenue view's count (analytics). |
+| `backend.subscriptions.recordConsent` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `checkoutId`: `string`; `entityId`: `string`; `userId?`: `string`; `productId`: `string`; `amount`: `number`; `currency`: `string`; `interval`: `string`; `intervalCount`: `number`; `termsVersion?`: `string`; \}, `null`\> | - |
+| `backend.subscriptions.confirmConsent` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `checkoutId`: `string`; `subscriptionId`: `string`; `at`: `number`; \}, `boolean`\> | - |
+| `backend.subscriptions.purchasedAt` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `subscriptionId`: `string`; \}, `number` \| `null`\> | - |
+| `backend.subscriptions.markOnce` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `key`: `string`; `every?`: `number`; \}, `boolean`\> | - |
+| `backend.subscriptions.recordWithdrawal` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `entityId`: `string`; `subscriptionId`: `string`; `userId`: `string`; `productId`: `string`; `at`: `number`; \}, `boolean`\> | - |
+| `backend.subscriptions.withdrawalOf` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `subscriptionId`: `string`; \}, \| \{ `at`: `number`; `userId`: `string`; \} \| `null`\> | - |
+| `backend.subscriptions.lifecycleConsole` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId?`: `string`; \}, \{ `saveOffers`: \{ `id`: `string`; `entityId`: `string`; `subscriptionId`: `string`; `reason`: `string`; `offer`: [`SaveOfferTerms`](#saveofferterms); `madeAt`: `number`; `acceptedAt?`: `number`; \}[]; `withdrawals`: \{ `entityId`: `string`; `subscriptionId`: `string`; `userId`: `string`; `productId`: `string`; `at`: `number`; \}[]; `consents`: \{ `entityId`: `string`; `subscriptionId?`: `string`; `productId`: `string`; `amount`: `number`; `currency`: `string`; `interval`: `string`; `intervalCount`: `number`; `termsVersion?`: `string`; `userId?`: `string`; `consentedAt`: `number`; \}[]; \}\> | - |
+| `backend.consents` | \{ `latest`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; `kind`: `string`; \}, \| \{ `kind`: `string`; `version`: `string`; `granted`: `boolean`; `at`: `number`; \} \| `null`\>; \} | The consent ledger: the terms version a renewal's consent proof names. |
+| `backend.consents.latest` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; `kind`: `string`; \}, \| \{ `kind`: `string`; `version`: `string`; `granted`: `boolean`; `at`: `number`; \} \| `null`\> | - |
+| `backend.commerce?` | \{ `customerOf`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; `provider`: `string`; \}, `string` \| `null`, `string` \| `undefined`\>; `disputeOrder`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `orderId`: `string`; \}, \| \{ `amount`: `number`; `createdAt`: `number`; `currency`: `string`; `entityId`: `string`; `orderId`: `string`; `productId?`: `string`; `provider`: `string`; `refundedAmount`: `number`; `status`: `"refunded"` \| `"paid"` \| `"partially_refunded"` \| `"disputed"`; `subscriptionId?`: `string`; `taxAmount?`: `number`; \} \| `null`, `string` \| `undefined`\>; `entityOfCustomer`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `customerId`: `string`; `provider`: `string`; \}, `string` \| `null`, `string` \| `undefined`\>; `failRefund`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `amount?`: `number`; `orderId`: `string`; `refundId`: `string`; \}, \| \{ `order`: \{ `amount`: `number`; `createdAt`: `number`; `currency`: `string`; `entityId`: `string`; `orderId`: `string`; `productId?`: `string`; `provider`: `string`; `refundedAmount`: `number`; `status`: `"refunded"` \| `"paid"` \| `"partially_refunded"` \| `"disputed"`; `subscriptionId?`: `string`; `taxAmount?`: `number`; \}; `restored`: `number`; `undone`: `boolean`; \} \| `null`, `string` \| `undefined`\>; `forgetEntity`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `entityId`: `string`; \}, `null`, `string` \| `undefined`\>; `getOrder`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `orderId`: `string`; \}, \| \{ `amount`: `number`; `createdAt`: `number`; `currency`: `string`; `entityId`: `string`; `orderId`: `string`; `productId?`: `string`; `provider`: `string`; `refundedAmount`: `number`; `status`: `"refunded"` \| `"paid"` \| `"partially_refunded"` \| `"disputed"`; `subscriptionId?`: `string`; `taxAmount?`: `number`; \} \| `null`, `string` \| `undefined`\>; `grantCredits`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `amount`: `number`; `cycleEnd?`: `number`; `cycleStart?`: `number`; `externalId`: `string`; `keep?`: `string`[]; `meterId`: `string`; `orderId?`: `string`; `paidBy?`: \{ `since`: `number`; `subscriptionId`: `string`; \}; `rollover`: `boolean`; `source`: `"plan"` \| `"pack"` \| `"grant"`; `userId`: `string`; \}, \{ `balance`: `number`; `granted`: `boolean`; \}, `string` \| `undefined`\>; `grantedTo`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `externalId`: `string`; \}, `string` \| `null`, `string` \| `undefined`\>; `holdReversal`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `amount?`: `number`; `kind`: `"refund"` \| `"dispute"`; `orderId`: `string`; `refundId?`: `string`; \}, `boolean`, `string` \| `undefined`\>; `lapseSubscriptionGrants`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `subscriptionId`: `string`; `userId`: `string`; \}, `number`, `string` \| `undefined`\>; `linkCustomer`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `customerId`: `string`; `entityId`: `string`; `provider`: `string`; \}, `null`, `string` \| `undefined`\>; `linkGrants`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `externalIds`: `string`[]; `from?`: `number`; `orderId`: `string`; `until?`: `number`; `userId`: `string`; \}, `null`, `string` \| `undefined`\>; `listOrders`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; `paginationOpts`: \{ `cursor`: `string` \| `null`; `endCursor?`: `string` \| `null`; `id?`: `number`; `maximumBytesRead?`: `number`; `maximumRowsRead?`: `number`; `numItems`: `number`; \}; \}, \{ `continueCursor`: `string`; `isDone`: `boolean`; `page`: \{ `amount`: `number`; `createdAt`: `number`; `currency`: `string`; `entityId`: `string`; `orderId`: `string`; `productId?`: `string`; `provider`: `string`; `refundedAmount`: `number`; `status`: `"refunded"` \| `"paid"` \| `"partially_refunded"` \| `"disputed"`; `subscriptionId?`: `string`; `taxAmount?`: `number`; \}[]; \}, `string` \| `undefined`\>; `recordOrder`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `amount`: `number`; `currency`: `string`; `entityId`: `string`; `orderId`: `string`; `productId?`: `string`; `provider`: `string`; `subscriptionId?`: `string`; `taxAmount?`: `number`; \}, `boolean`, `string` \| `undefined`\>; `refundAttempt`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `orderId`: `string`; `refused?`: `number`; \}, `number`, `string` \| `undefined`\>; `refundOrder`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `amount?`: `number`; `orderId`: `string`; `refundId`: `string`; \}, \| \{ `counted`: `boolean`; `order`: \{ `amount`: `number`; `createdAt`: `number`; `currency`: `string`; `entityId`: `string`; `orderId`: `string`; `productId?`: `string`; `provider`: `string`; `refundedAmount`: `number`; `status`: `"refunded"` \| `"paid"` \| `"partially_refunded"` \| `"disputed"`; `subscriptionId?`: `string`; `taxAmount?`: `number`; \}; \} \| `null`, `string` \| `undefined`\>; `revokeGrant`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `externalId`: `string`; `userId`: `string`; \}, `number`, `string` \| `undefined`\>; `revokeOrderGrants`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `orderId`: `string`; `userId`: `string`; \}, `number`, `string` \| `undefined`\>; `setPlanState`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `activeProductIds`: `string`[]; `benefits`: \{ `benefitId`: `string`; `files?`: `number`; `grantedAt?`: `number`; `id`: `string`; `licenseKey?`: `string`; `metadata?`: `Record`\<`string`, `string` \| `number` \| `boolean`\>; `repository?`: `string`; `type`: `string`; \}[]; `customerId?`: `string`; `userId`: `string`; \}, `null`, `string` \| `undefined`\>; \} | The records of a provider on the neutral adapters (`BILLING_PROVIDER` stripe, dodo or creem): customers, orders and credit grants. Absent on a component built before them, which sells through Polar only. |
+| `backend.commerce.customerOf` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; `provider`: `string`; \}, `string` \| `null`, `string` \| `undefined`\> | - |
+| `backend.commerce.disputeOrder` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `orderId`: `string`; \}, \| \{ `amount`: `number`; `createdAt`: `number`; `currency`: `string`; `entityId`: `string`; `orderId`: `string`; `productId?`: `string`; `provider`: `string`; `refundedAmount`: `number`; `status`: `"refunded"` \| `"paid"` \| `"partially_refunded"` \| `"disputed"`; `subscriptionId?`: `string`; `taxAmount?`: `number`; \} \| `null`, `string` \| `undefined`\> | - |
+| `backend.commerce.entityOfCustomer` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `customerId`: `string`; `provider`: `string`; \}, `string` \| `null`, `string` \| `undefined`\> | - |
+| `backend.commerce.failRefund` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `amount?`: `number`; `orderId`: `string`; `refundId`: `string`; \}, \| \{ `order`: \{ `amount`: `number`; `createdAt`: `number`; `currency`: `string`; `entityId`: `string`; `orderId`: `string`; `productId?`: `string`; `provider`: `string`; `refundedAmount`: `number`; `status`: `"refunded"` \| `"paid"` \| `"partially_refunded"` \| `"disputed"`; `subscriptionId?`: `string`; `taxAmount?`: `number`; \}; `restored`: `number`; `undone`: `boolean`; \} \| `null`, `string` \| `undefined`\> | - |
+| `backend.commerce.forgetEntity` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `entityId`: `string`; \}, `null`, `string` \| `undefined`\> | - |
+| `backend.commerce.getOrder` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `orderId`: `string`; \}, \| \{ `amount`: `number`; `createdAt`: `number`; `currency`: `string`; `entityId`: `string`; `orderId`: `string`; `productId?`: `string`; `provider`: `string`; `refundedAmount`: `number`; `status`: `"refunded"` \| `"paid"` \| `"partially_refunded"` \| `"disputed"`; `subscriptionId?`: `string`; `taxAmount?`: `number`; \} \| `null`, `string` \| `undefined`\> | - |
+| `backend.commerce.grantCredits` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `amount`: `number`; `cycleEnd?`: `number`; `cycleStart?`: `number`; `externalId`: `string`; `keep?`: `string`[]; `meterId`: `string`; `orderId?`: `string`; `paidBy?`: \{ `since`: `number`; `subscriptionId`: `string`; \}; `rollover`: `boolean`; `source`: `"plan"` \| `"pack"` \| `"grant"`; `userId`: `string`; \}, \{ `balance`: `number`; `granted`: `boolean`; \}, `string` \| `undefined`\> | - |
+| `backend.commerce.grantedTo` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `externalId`: `string`; \}, `string` \| `null`, `string` \| `undefined`\> | - |
+| `backend.commerce.holdReversal` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `amount?`: `number`; `kind`: `"refund"` \| `"dispute"`; `orderId`: `string`; `refundId?`: `string`; \}, `boolean`, `string` \| `undefined`\> | - |
+| `backend.commerce.lapseSubscriptionGrants` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `subscriptionId`: `string`; `userId`: `string`; \}, `number`, `string` \| `undefined`\> | - |
+| `backend.commerce.linkCustomer` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `customerId`: `string`; `entityId`: `string`; `provider`: `string`; \}, `null`, `string` \| `undefined`\> | - |
+| `backend.commerce.linkGrants` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `externalIds`: `string`[]; `from?`: `number`; `orderId`: `string`; `until?`: `number`; `userId`: `string`; \}, `null`, `string` \| `undefined`\> | - |
+| `backend.commerce.listOrders` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; `paginationOpts`: \{ `cursor`: `string` \| `null`; `endCursor?`: `string` \| `null`; `id?`: `number`; `maximumBytesRead?`: `number`; `maximumRowsRead?`: `number`; `numItems`: `number`; \}; \}, \{ `continueCursor`: `string`; `isDone`: `boolean`; `page`: \{ `amount`: `number`; `createdAt`: `number`; `currency`: `string`; `entityId`: `string`; `orderId`: `string`; `productId?`: `string`; `provider`: `string`; `refundedAmount`: `number`; `status`: `"refunded"` \| `"paid"` \| `"partially_refunded"` \| `"disputed"`; `subscriptionId?`: `string`; `taxAmount?`: `number`; \}[]; \}, `string` \| `undefined`\> | - |
+| `backend.commerce.recordOrder` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `amount`: `number`; `currency`: `string`; `entityId`: `string`; `orderId`: `string`; `productId?`: `string`; `provider`: `string`; `subscriptionId?`: `string`; `taxAmount?`: `number`; \}, `boolean`, `string` \| `undefined`\> | - |
+| `backend.commerce.refundAttempt` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `orderId`: `string`; `refused?`: `number`; \}, `number`, `string` \| `undefined`\> | - |
+| `backend.commerce.refundOrder` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `amount?`: `number`; `orderId`: `string`; `refundId`: `string`; \}, \| \{ `counted`: `boolean`; `order`: \{ `amount`: `number`; `createdAt`: `number`; `currency`: `string`; `entityId`: `string`; `orderId`: `string`; `productId?`: `string`; `provider`: `string`; `refundedAmount`: `number`; `status`: `"refunded"` \| `"paid"` \| `"partially_refunded"` \| `"disputed"`; `subscriptionId?`: `string`; `taxAmount?`: `number`; \}; \} \| `null`, `string` \| `undefined`\> | - |
+| `backend.commerce.revokeGrant` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `externalId`: `string`; `userId`: `string`; \}, `number`, `string` \| `undefined`\> | - |
+| `backend.commerce.revokeOrderGrants` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `orderId`: `string`; `userId`: `string`; \}, `number`, `string` \| `undefined`\> | - |
+| `backend.commerce.setPlanState` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `activeProductIds`: `string`[]; `benefits`: \{ `benefitId`: `string`; `files?`: `number`; `grantedAt?`: `number`; `id`: `string`; `licenseKey?`: `string`; `metadata?`: `Record`\<`string`, `string` \| `number` \| `boolean`\>; `repository?`: `string`; `type`: `string`; \}[]; `customerId?`: `string`; `userId`: `string`; \}, `null`, `string` \| `undefined`\> | - |
+| `backend.storage?` | \{ `quotaUsage`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `holder`: `string`; \}, `Record`\<`string`, `number`\>\>; \} | What the storage module counts by billing quota key (a holder's files and bytes): a quota read adds it to the count the app claims itself, so a quota shows one number. Absent on a component built before it. |
+| `backend.storage.quotaUsage` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `holder`: `string`; \}, `Record`\<`string`, `number`\>\> | - |
+| `backend.account?` | \{ `isDeleting`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; \}, `boolean`\>; \} | Export and erasure: a billing entity an account's erasure is deleting starts no free plan again. Absent on a component built before it. |
+| `backend.account.isDeleting` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; \}, `boolean`\> | - |
 
 ***
 
 ### EntityProfile
-
-Defined in: [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts)
 
 A workspace entity as its provider customer needs it: the team customer is
 named after the workspace and owned by its owner, a personal workspace may
@@ -1680,18 +1532,16 @@ workspace the owner owns.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="name-12"></a> `name` | `string` | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| <a id="personal"></a> `personal` | `boolean` | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| <a id="owner"></a> `owner` | \| \{ `userId`: `string`; `email`: `string`; `name`: `string`; `emailVerified`: `boolean`; \} \| `null` | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| <a id="ownedentityids"></a> `ownedEntityIds` | `string`[] | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="name-12"></a> `name` | `string` |
+| <a id="personal"></a> `personal` | `boolean` |
+| <a id="owner"></a> `owner` | \| \{ `userId`: `string`; `email`: `string`; `name`: `string`; `emailVerified`: `boolean`; \} \| `null` |
+| <a id="ownedentityids"></a> `ownedEntityIds` | `string`[] |
 
 ***
 
 ### BillingEntity
-
-Defined in: [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts)
 
 Who a billing operation runs for: the entity that owns the subscription and
 the credits — a workspace, or a user with `billTo: 'user'` — and the email
@@ -1700,16 +1550,14 @@ way.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="userid-4"></a> `userId` | `string` | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| <a id="email-2"></a> `email` | `string` | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="userid-4"></a> `userId` | `string` |
+| <a id="email-2"></a> `email` | `string` |
 
 ***
 
 ### BillingAccessRule
-
-Defined in: [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts)
 
 Who a billing call is for, as each of the package's own functions names
 it, and as `billing.requireEntity` takes it from your own:
@@ -1730,18 +1578,16 @@ session an administrator opened as the caller.
 
 #### Properties
 
-| Property | Type | Description | Inherited from | Defined in |
-| ------ | ------ | ------ | ------ | ------ |
-| <a id="impersonation"></a> `impersonation?` | `"refused"` \| `"allowed"` | A session an administrator opened by impersonating the caller: `'allowed'` unless refused. | [`CallerRule`](/docs/reference/api/functions#callerrule).[`impersonation`](/docs/reference/api/functions#impersonation) | [src/convex/integrations/access.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/access.ts) |
-| <a id="recentsignin"></a> `recentSignIn?` | `number` | How recent a sign-in it takes, in seconds since the person signed in to the session (`RECENT_SIGN_IN_SECONDS`, the package's ten minutes, for its own). An older one is refused as `reauthentication_required`, and so is a token that names no session or carries no `authTime`; an administrator's visit is refused as `forbidden` (reason `impersonating`): no sign-in of the person's own stands behind it. A mutation's or an action's rule only: a query is not rerun as time passes. | [`CallerRule`](/docs/reference/api/functions#callerrule).[`recentSignIn`](/docs/reference/api/functions#recentsignin) | [src/convex/integrations/access.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/access.ts) |
-| <a id="access"></a> `access` | `"member"` \| `"manage"` | - | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| <a id="reread"></a> `reread?` | `boolean` | Read the member table and the account again even when this call already did: after the same call changed the caller's membership or role. | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
+| Property | Type | Description | Inherited from |
+| ------ | ------ | ------ | ------ |
+| <a id="impersonation"></a> `impersonation?` | `"refused"` \| `"allowed"` | A session an administrator opened by impersonating the caller: `'allowed'` unless refused. | [`CallerRule`](/docs/reference/api/functions#callerrule).[`impersonation`](/docs/reference/api/functions#impersonation) |
+| <a id="recentsignin"></a> `recentSignIn?` | `number` | How recent a sign-in it takes, in seconds since the person signed in to the session (`RECENT_SIGN_IN_SECONDS`, the package's ten minutes, for its own). An older one is refused as `reauthentication_required`, and so is a token that names no session or carries no `authTime`; an administrator's visit is refused as `forbidden` (reason `impersonating`): no sign-in of the person's own stands behind it. A mutation's or an action's rule only: a query is not rerun as time passes. | [`CallerRule`](/docs/reference/api/functions#callerrule).[`recentSignIn`](/docs/reference/api/functions#recentsignin) |
+| <a id="access"></a> `access` | `"member"` \| `"manage"` | - | - |
+| <a id="reread"></a> `reread?` | `boolean` | Read the member table and the account again even when this call already did: after the same call changed the caller's membership or role. | - |
 
 ***
 
 ### BillingEntityCtx
-
-Defined in: [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts)
 
 The context [SetupBillingConfig.resolveEntity](#resolveentity) receives: the caller's
 auth, and `runQuery` to read the app's own tables. Queries, mutations and
@@ -1751,16 +1597,14 @@ caller has a `null` identity.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="auth"></a> `auth` | `Auth` | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| <a id="runquery"></a> `runQuery` | \<`Query`\>(`query`, ...`args`) => `Promise`\<`FunctionReturnType`\<`Query`\>\> | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="auth"></a> `auth` | `Auth` |
+| <a id="runquery"></a> `runQuery` | \<`Query`\>(`query`, ...`args`) => `Promise`\<`FunctionReturnType`\<`Query`\>\> |
 
 ***
 
 ### CommerceConfig
-
-Defined in: [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts)
 
 **`Experimental`**
 
@@ -1769,260 +1613,238 @@ What billing sells through a provider on the neutral adapters: see
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="definition"></a> `definition` | [`BillingCatalog`](#billingcatalog) | **`Experimental`** The catalog, as `billing.catalog.ts` defines it. | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| <a id="products-2"></a> `products` | `Partial`\<`Record`\<`"sandbox"` \| `"production"`, `Record`\<`string`, `string`\>\>\> | **`Experimental`** Catalog key → the provider's id for what its checkout sells (a product id, or a price id where the provider sells prices), per billing environment: packs by their key, a plan's monthly price by the plan's key and its yearly one as `<plan>:year`. The free plan needs none: it is the app's own. | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| <a id="onevent-1"></a> `onEvent?` | (`ctx`, `event`, `delivery`) => `Promise`\<`void`\> | **`Experimental`** What the app does with each verified event, in neutral words, after the package kept its records: the place for the app's own reaction to a paid order or a subscription's change. It must be idempotent: a provider sends an event again until it gets a 2xx. | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="definition"></a> `definition` | [`BillingCatalog`](#billingcatalog) | **`Experimental`** The catalog, as `billing.catalog.ts` defines it. |
+| <a id="products-2"></a> `products` | `Partial`\<`Record`\<`"sandbox"` \| `"production"`, `Record`\<`string`, `string`\>\>\> | **`Experimental`** Catalog key → the provider's id for what its checkout sells (a product id, or a price id where the provider sells prices), per billing environment: packs by their key, a plan's monthly price by the plan's key and its yearly one as `<plan>:year`. The free plan needs none: it is the app's own. |
+| <a id="onevent-1"></a> `onEvent?` | (`ctx`, `event`, `delivery`) => `Promise`\<`void`\> | **`Experimental`** What the app does with each verified event, in neutral words, after the package kept its records: the place for the app's own reaction to a paid order or a subscription's change. It must be idempotent: a provider sends an event again until it gets a 2xx. |
 
 ***
 
 ### SetupBillingConfig
 
-Defined in: [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts)
-
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="email-3"></a> `email` | [`BillingEmail`](#billingemail) | The app's `setupEmail` instance. A gift's recipient hears of it through its `gift` template once the purchase is paid; restyle it there, with `setupEmail(components, { templates: { gift } })`. Checked when `setupBilling` runs: an import cycle through `email.ts` can hand it over as `undefined` despite the type, and that fails the deploy instead of the first paid gift. | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| <a id="audit"></a> `audit?` | [`BillingAudit`](#billingaudit) | The app's `setupAudit` instance (`backend/audit.ts`): billing records its events through it — a checkout opened, the plan changed, a webhook's subscription, order, refund and benefit, a gift, a credit balance at its mark — so they reach its `onEvent` too. Without it they are recorded on the component's own trail. A free plan's own events record nothing. | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| <a id="paths"></a> `paths?` | `Partial`\<[`BackendPaths`](/docs/reference/api/auth#backendpaths)\> | The app's paths, from the `paths.generated.ts` the Nuxt module writes from nuxt.config: the plan-pass and renewal emails link billing managers to `{SITE_URL}{paths.settings}` (`pages.settings`, `/settings` by default). | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| <a id="accesstoken"></a> `accessToken?` | `string` | Provider access token. Defaults to the required `BILLING_ACCESS_TOKEN` env var. | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| <a id="webhooksecret"></a> `webhookSecret?` | `string` | Webhook signature secret. Defaults to the required `BILLING_WEBHOOK_SECRET` env var. | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| <a id="products-3"></a> `products?` | `Record`\<`string`, `string`\> | Friendly product keys → provider product ids (`{ pro: '…' }`), so a current subscription reads with its `productKey`. Usually supplied via `catalog`; an explicit map wins. Not with `commerce`, whose `products` is the map. | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| <a id="trustedorigins"></a> `trustedOrigins?` | `string`[] | Origins, besides `SITE_URL`'s, a checkout, a gift checkout or the customer portal may send the buyer back to (`['https://app.example.com']`) — a second domain the app is served from, say. Every other return or embed URL is refused as `invalid_input`. On a `development` `BACKEND_ENVIRONMENT` local origins are trusted too: loopback on any port, and `.localhost` names over https. | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| <a id="billto"></a> `billTo?` | `"user"` \| `"workspace"` | Who owns subscriptions and credits: the active workspace (`'workspace'`, the default — members share the workspace's plan and credits) or the individual user (`'user'`, for B2C apps without shared billing). With `'workspace'` the entity is a workspace, and every call checks the caller's membership and role in it, read fresh from the member table: members read and spend, its owner and admins also buy and manage (see [BillingAccessRule](#billingaccessrule)). With `'user'` the caller manages their own billing, or whatever entity your `resolveEntity` returns for them. | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| <a id="resolveentity"></a> `resolveEntity?` | (`ctx`, `rule?`) => `Promise`\<[`BillingEntity`](#billingentity) \| `null`\> | Resolve the billing entity yourself, in place of the identity claims `billTo` reads. One resolver for every context: the reactive reads (`getCurrentSubscription`, `getFeatures`, `getCredits`), checkout and the portal, spends and the subscription lifecycle. It is called with every context, signed in or not, so it must return `null` when `ctx.auth.getUserIdentity()` does: reads then answer `null`, and provider operations refuse. With `billTo: 'workspace'` what it returns must be a workspace the caller belongs to: every billing call, the gifts included, reads their membership and role in it fresh; an entity of your own (a team in your own tables) goes with `billTo: 'user'`, where your resolver is the check. When a call checks its caller it hands the resolver its [BillingAccessRule](#billingaccessrule) too: refuse a caller who may not have that access by throwing a refusal (`backendError('forbidden', { reason: 'not_billing_manager' })`), which the reads answer as `null`, or by returning `null`. Treat a missing rule as the strictest case: refuse anything but `access: 'member'` to a caller who may only read. `billing.resolveEntity`, which checks nobody, passes none. **Guarantee** - Runs: in every billing function's ctx: a query, a mutation or an action - Delivery: on every billing call, the reads included - Order: before the call reads or writes anything - When it throws: a refusal it throws answers the reads with `null` and refuses the rest - Idempotency: a read only; return `null` when there is no identity | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| <a id="ratelimiter"></a> `rateLimiter?` | [`BillingRateLimiter`](#billingratelimiter) | Throttle every client-callable function that reaches the live provider — `syncEntitlements`, `syncProducts`, checkout, the subscription-lifecycle actions, order history and invoices. Pass your `setupRateLimiter(...)` limiter and each authenticated call is checked against the `billingSync` limit (10/min, keyed by the workspace/user), so a caller can't loop one to amplify the provider fan-out. `giftCheckout` burns the same limit keyed by the purchaser. Omit to leave them unthrottled. | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| <a id="multiplesubscriptions"></a> `multipleSubscriptions?` | `boolean` | Let one billing entity hold several live subscriptions at once (a plan plus add-ons, say). The upstream single-subscription read throws the moment a second one exists, so this switches `getCurrentSubscription` to the subscriptions-array-first shape ([CurrentSubscriptions](#currentsubscriptions)) and makes `subscriptionId` the way lifecycle actions pick their target. | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| <a id="requireadmin"></a> `requireAdmin?` | (`ctx`) => `Promise`\<`void`\> | Gate the admin-tier billing functions (`refundOrder` — moving real money — and the webhook delivery log). Throw from here to refuse. The default requires the `admin` role on the account, read fresh from the user table (the admin plugin's role), so a demoted admin is refused on their next call; supply your own to check permissions, a workspace role, or an allowlist. `refundOrder` refuses an impersonated session before either gate runs. **Guarantee** - Runs: in the admin-tier function's ctx (`refundOrder`, the webhook log) - Delivery: on every admin-tier call - Order: after the impersonation refusal, before the call - When it throws: the call is refused - Idempotency: a read only | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| <a id="events"></a> `events?` | `Partial`\<`WebhookEventHandlers`\> | React to billing webhook events, keyed by the provider's own event names (`'order.paid'`, `'subscription.active'`, …). Your handler runs **after** the built-in entitlement-cache refresh (and gift fulfilment), so features/credits read fresh inside it. Events outside the built-in refresh set are mounted too. **Guarantee** - Runs: in the webhook's HTTP action, after the built-in entitlement refresh and gift fulfilment - Delivery: at least once: a delivery already processed answers 200 without running it again, but one that threw is redelivered - Order: as the provider delivers: no order across events - When it throws: logged as `handler_error`, answered 500, and the provider retries - Idempotency: key what it writes on the event's id | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| <a id="cangift"></a> `canGift?` | (`ctx`, `input`) => \| `true` \| `Promise`\< \| `true` \| \{ `allowed`: `false`; `message?`: `string`; \}\> \| \{ `allowed`: `false`; `message?`: `string`; \} | Decide who may receive a gift, before `giftCheckout` opens the purchaser's checkout — only addresses on your own domain, say, or only sandbox addresses on a public demo. It adds to the package's own rules, which always hold: no gift to the purchaser's own address, an earlier paid order of the purchaser's first, and [SetupBillingConfig.giftLimit](#giftlimit). Return `true` to allow, or a refusal whose `message` `giftCheckout` throws as a `ConvexError`, so it reaches the purchaser even where production redacts other errors (default: "This address can't receive gifts."). Called with the action ctx, so it can read your own tables; `recipientEmail` is lower-cased, and `purchaserEntityId` is the billing entity that pays. **Guarantee** - Runs: in `giftCheckout`'s action ctx, after the package's own gift rules - Delivery: once per gift checkout - Order: before the purchaser's checkout opens - When it throws: the error fails the gift checkout; return a refusal instead, whose message reaches the purchaser as `forbidden`, reason `gift_refused` - Idempotency: a read only | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| <a id="giftlimit"></a> `giftLimit?` | \{ `max?`: `number`; `days?`: `number`; \} | How many gifts one purchaser may buy in a window: `max` paid gifts in `days` days (default 10 in 30). A stolen card that can buy gifts for strangers is a way to cash it out, and a claimed gift can't be taken back, so the cap holds whatever rate limiter the app passes. A further purchase is `rate_limited` (`limit: 'gifts'`). | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `giftLimit.max?` | `number` | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| `giftLimit.days?` | `number` | - | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| <a id="checkoutdiscount"></a> `checkoutDiscount?` | (`ctx`, `input`) => \| `string` \| `Promise`\<`string` \| `null` \| `undefined`\> \| `null` \| `undefined` | Pick a server-side discount for a plan's checkout: the key of a catalog discount, or `null` for none. It runs on every checkout of a catalog plan that names no discount of its own (no `discount`, `discountCode` or `discountId`), from `<PricingTable>`, `useBilling().checkout` and `billing.checkout` alike: the place to give a cohort its price, such as founder pricing for accounts made before a launch. It decides who qualifies; the provider still checks the discount's dates, caps and per-customer limit, and one it no longer redeems (ended, used up) is dropped: the checkout opens again without it, at the regular price. A discount that applies to none of the checkout's products is never sent. A key the catalog does not have throws, naming it. `userId` is the person checking out, `entityId` the billing entity that pays (the workspace, with `billTo: 'workspace'`). **Guarantee** - Runs: in the checkout's action ctx, after the caller and every input are checked - Delivery: once per checkout of a catalog plan that names no discount of its own - Order: before the provider checkout is created - When it throws: the checkout fails with the error - Idempotency: a read only | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| <a id="credits-2"></a> `credits?` | `Record`\<`string`, [`CreditMeterConfig`](#creditmeterconfig)\> | Named credit meters: spend by friendly name (`spendCredits({ meter: 'credits' })`, `useCredits({ meter: 'credits' })`) instead of provider meter ids. Usually supplied via `catalog`; explicit entries here win. | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| <a id="catalog"></a> `catalog?` | `Partial`\<`Record`\<`"sandbox"` \| `"production"`, [`BillingCatalogIds`](#billingcatalogids) \| `undefined`\>\> | The environment-keyed id map generated by `nuxt-backend billing sync` (`backend/billing.generated.ts`): fills `products` and `credits` for the deployment's billing environment, so provider UUIDs live in exactly one generated file. Explicit `products`/`credits` config wins. | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| <a id="commerce"></a> `commerce?` | [`CommerceConfig`](#commerceconfig) | **`Experimental`** What billing sells through a provider on the neutral adapters, read when `BILLING_PROVIDER` is `stripe`, `dodo` or `creem` (and refused without it there): the catalog itself (`billing.catalog.ts`'s default export), whose plans, packs, features, quotas and credit grants the app keeps where no provider holds them, and the provider's id for each of its products, by catalog key and billing environment. `billing sync` writes Polar's ids only: create the products in the provider's dashboard and name them here. **Example** `import definition from './billing.catalog' setupBilling(components, { email, commerce: { definition, products: { sandbox: { 'studio': 'price_123', 'studio:year': 'price_456', 'credits100': 'price_789' }, }, }, })` | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| <a id="lifecycle"></a> `lifecycle?` | [`BillingLifecycle`](#billinglifecycle) | The billing lifecycle beyond the provider's own: save offers by cancellation reason for the cancel flow, the abandoned-checkout hand-off, the annual renewal reminder for short cycles, and the EU withdrawal button. Each is off until named. **Example** `setupBilling(components, { catalog, email, lifecycle: { saveOffers: { too_expensive: { discount: 'stay30' }, unused: { pause: { months: 2 } } }, abandonedCheckout: true, renewalReminders: true, withdrawal: true, }, })` | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
-| <a id="onunknownevent"></a> `onUnknownEvent?` | (`ctx`, `event`) => `Promise`\<`void`\> | Called for an **authentic** (signature-verified) webhook event whose type this package's provider SDK cannot parse — e.g. an event newer than the installed package. The delivery is acknowledged with 202 when it returns, so an unknown type never puts the endpoint into a retry loop; a throw answers 500, and the provider redelivers. **Guarantee** - Runs: in the webhook's HTTP action, for a verified event of a type this package does not know - Delivery: at least once: answered 202 when it returns, and redelivered when it throws - Order: as the provider delivers: no order across events - When it throws: logged as `handler_error`, answered 500, and the provider retries - Idempotency: key what it writes on the event's id | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="email-3"></a> `email` | [`BillingEmail`](#billingemail) | The app's `setupEmail` instance. A gift's recipient hears of it through its `gift` template once the purchase is paid; restyle it there, with `setupEmail(components, { templates: { gift } })`. Checked when `setupBilling` runs: an import cycle through `email.ts` can hand it over as `undefined` despite the type, and that fails the deploy instead of the first paid gift. |
+| <a id="audit"></a> `audit?` | [`BillingAudit`](#billingaudit) | The app's `setupAudit` instance (`backend/audit.ts`): billing records its events through it — a checkout opened, the plan changed, a webhook's subscription, order, refund and benefit, a gift, a credit balance at its mark — so they reach its `onEvent` too. Without it they are recorded on the component's own trail. A free plan's own events record nothing. |
+| <a id="paths"></a> `paths?` | `Partial`\<[`BackendPaths`](/docs/reference/api/auth#backendpaths)\> | The app's paths, from the `paths.generated.ts` the Nuxt module writes from nuxt.config: the plan-pass and renewal emails link billing managers to `{SITE_URL}{paths.settings}` (`pages.settings`, `/settings` by default). |
+| <a id="accesstoken"></a> `accessToken?` | `string` | Provider access token. Defaults to the required `BILLING_ACCESS_TOKEN` env var. |
+| <a id="webhooksecret"></a> `webhookSecret?` | `string` | Webhook signature secret. Defaults to the required `BILLING_WEBHOOK_SECRET` env var. |
+| <a id="products-3"></a> `products?` | `Record`\<`string`, `string`\> | Friendly product keys → provider product ids (`{ pro: '…' }`), so a current subscription reads with its `productKey`. Usually supplied via `catalog`; an explicit map wins. Not with `commerce`, whose `products` is the map. |
+| <a id="trustedorigins"></a> `trustedOrigins?` | `string`[] | Origins, besides `SITE_URL`'s, a checkout, a gift checkout or the customer portal may send the buyer back to (`['https://app.example.com']`) — a second domain the app is served from, say. Every other return or embed URL is refused as `invalid_input`. On a `development` `BACKEND_ENVIRONMENT` local origins are trusted too: loopback on any port, and `.localhost` names over https. |
+| <a id="billto"></a> `billTo?` | `"user"` \| `"workspace"` | Who owns subscriptions and credits: the active workspace (`'workspace'`, the default — members share the workspace's plan and credits) or the individual user (`'user'`, for B2C apps without shared billing). With `'workspace'` the entity is a workspace, and every call checks the caller's membership and role in it, read fresh from the member table: members read and spend, its owner and admins also buy and manage (see [BillingAccessRule](#billingaccessrule)). With `'user'` the caller manages their own billing, or whatever entity your `resolveEntity` returns for them. |
+| <a id="resolveentity"></a> `resolveEntity?` | (`ctx`, `rule?`) => `Promise`\<[`BillingEntity`](#billingentity) \| `null`\> | Resolve the billing entity yourself, in place of the identity claims `billTo` reads. One resolver for every context: the reactive reads (`getCurrentSubscription`, `getFeatures`, `getCredits`), checkout and the portal, spends and the subscription lifecycle. It is called with every context, signed in or not, so it must return `null` when `ctx.auth.getUserIdentity()` does: reads then answer `null`, and provider operations refuse. With `billTo: 'workspace'` what it returns must be a workspace the caller belongs to: every billing call, the gifts included, reads their membership and role in it fresh; an entity of your own (a team in your own tables) goes with `billTo: 'user'`, where your resolver is the check. When a call checks its caller it hands the resolver its [BillingAccessRule](#billingaccessrule) too: refuse a caller who may not have that access by throwing a refusal (`backendError('forbidden', { reason: 'not_billing_manager' })`), which the reads answer as `null`, or by returning `null`. Treat a missing rule as the strictest case: refuse anything but `access: 'member'` to a caller who may only read. `billing.resolveEntity`, which checks nobody, passes none. **Guarantee** - Runs: in every billing function's ctx: a query, a mutation or an action - Delivery: on every billing call, the reads included - Order: before the call reads or writes anything - When it throws: a refusal it throws answers the reads with `null` and refuses the rest - Idempotency: a read only; return `null` when there is no identity |
+| <a id="ratelimiter"></a> `rateLimiter?` | [`BillingRateLimiter`](#billingratelimiter) | Throttle every client-callable function that reaches the live provider — `syncEntitlements`, `syncProducts`, checkout, the subscription-lifecycle actions, order history and invoices. Pass your `setupRateLimiter(...)` limiter and each authenticated call is checked against the `billingSync` limit (10/min, keyed by the workspace/user), so a caller can't loop one to amplify the provider fan-out. `giftCheckout` burns the same limit keyed by the purchaser. Omit to leave them unthrottled. |
+| <a id="multiplesubscriptions"></a> `multipleSubscriptions?` | `boolean` | Let one billing entity hold several live subscriptions at once (a plan plus add-ons, say). The upstream single-subscription read throws the moment a second one exists, so this switches `getCurrentSubscription` to the subscriptions-array-first shape ([CurrentSubscriptions](#currentsubscriptions)) and makes `subscriptionId` the way lifecycle actions pick their target. |
+| <a id="requireadmin"></a> `requireAdmin?` | (`ctx`) => `Promise`\<`void`\> | Gate the admin-tier billing functions (`refundOrder` — moving real money — and the webhook delivery log). Throw from here to refuse. The default requires the `admin` role on the account, read fresh from the user table (the admin plugin's role), so a demoted admin is refused on their next call; supply your own to check permissions, a workspace role, or an allowlist. `refundOrder` refuses an impersonated session before either gate runs. **Guarantee** - Runs: in the admin-tier function's ctx (`refundOrder`, the webhook log) - Delivery: on every admin-tier call - Order: after the impersonation refusal, before the call - When it throws: the call is refused - Idempotency: a read only |
+| <a id="events"></a> `events?` | `Partial`\<`WebhookEventHandlers`\> | React to billing webhook events, keyed by the provider's own event names (`'order.paid'`, `'subscription.active'`, …). Your handler runs **after** the built-in entitlement-cache refresh (and gift fulfilment), so features/credits read fresh inside it. Events outside the built-in refresh set are mounted too. **Guarantee** - Runs: in the webhook's HTTP action, after the built-in entitlement refresh and gift fulfilment - Delivery: at least once: a delivery already processed answers 200 without running it again, but one that threw is redelivered - Order: as the provider delivers: no order across events - When it throws: logged as `handler_error`, answered 500, and the provider retries - Idempotency: key what it writes on the event's id |
+| <a id="cangift"></a> `canGift?` | (`ctx`, `input`) => \| `true` \| `Promise`\< \| `true` \| \{ `allowed`: `false`; `message?`: `string`; \}\> \| \{ `allowed`: `false`; `message?`: `string`; \} | Decide who may receive a gift, before `giftCheckout` opens the purchaser's checkout — only addresses on your own domain, say, or only sandbox addresses on a public demo. It adds to the package's own rules, which always hold: no gift to the purchaser's own address, an earlier paid order of the purchaser's first, and [SetupBillingConfig.giftLimit](#giftlimit). Return `true` to allow, or a refusal whose `message` `giftCheckout` throws as a `ConvexError`, so it reaches the purchaser even where production redacts other errors (default: "This address can't receive gifts."). Called with the action ctx, so it can read your own tables; `recipientEmail` is lower-cased, and `purchaserEntityId` is the billing entity that pays. **Guarantee** - Runs: in `giftCheckout`'s action ctx, after the package's own gift rules - Delivery: once per gift checkout - Order: before the purchaser's checkout opens - When it throws: the error fails the gift checkout; return a refusal instead, whose message reaches the purchaser as `forbidden`, reason `gift_refused` - Idempotency: a read only |
+| <a id="giftlimit"></a> `giftLimit?` | \{ `max?`: `number`; `days?`: `number`; \} | How many gifts one purchaser may buy in a window: `max` paid gifts in `days` days (default 10 in 30). A stolen card that can buy gifts for strangers is a way to cash it out, and a claimed gift can't be taken back, so the cap holds whatever rate limiter the app passes. A further purchase is `rate_limited` (`limit: 'gifts'`). |
+| `giftLimit.max?` | `number` | - |
+| `giftLimit.days?` | `number` | - |
+| <a id="checkoutdiscount"></a> `checkoutDiscount?` | (`ctx`, `input`) => \| `string` \| `Promise`\<`string` \| `null` \| `undefined`\> \| `null` \| `undefined` | Pick a server-side discount for a plan's checkout: the key of a catalog discount, or `null` for none. It runs on every checkout of a catalog plan that names no discount of its own (no `discount`, `discountCode` or `discountId`), from `<PricingTable>`, `useBilling().checkout` and `billing.checkout` alike: the place to give a cohort its price, such as founder pricing for accounts made before a launch. It decides who qualifies; the provider still checks the discount's dates, caps and per-customer limit, and one it no longer redeems (ended, used up) is dropped: the checkout opens again without it, at the regular price. A discount that applies to none of the checkout's products is never sent. A key the catalog does not have throws, naming it. `userId` is the person checking out, `entityId` the billing entity that pays (the workspace, with `billTo: 'workspace'`). **Guarantee** - Runs: in the checkout's action ctx, after the caller and every input are checked - Delivery: once per checkout of a catalog plan that names no discount of its own - Order: before the provider checkout is created - When it throws: the checkout fails with the error - Idempotency: a read only |
+| <a id="credits-2"></a> `credits?` | `Record`\<`string`, [`CreditMeterConfig`](#creditmeterconfig)\> | Named credit meters: spend by friendly name (`spendCredits({ meter: 'credits' })`, `useCredits({ meter: 'credits' })`) instead of provider meter ids. Usually supplied via `catalog`; explicit entries here win. |
+| <a id="catalog"></a> `catalog?` | `Partial`\<`Record`\<`"sandbox"` \| `"production"`, [`BillingCatalogIds`](#billingcatalogids) \| `undefined`\>\> | The environment-keyed id map generated by `nuxt-backend billing sync` (`backend/billing.generated.ts`): fills `products` and `credits` for the deployment's billing environment, so provider UUIDs live in exactly one generated file. Explicit `products`/`credits` config wins. |
+| <a id="commerce"></a> `commerce?` | [`CommerceConfig`](#commerceconfig) | **`Experimental`** What billing sells through a provider on the neutral adapters, read when `BILLING_PROVIDER` is `stripe`, `dodo` or `creem` (and refused without it there): the catalog itself (`billing.catalog.ts`'s default export), whose plans, packs, features, quotas and credit grants the app keeps where no provider holds them, and the provider's id for each of its products, by catalog key and billing environment. `billing sync` writes Polar's ids only: create the products in the provider's dashboard and name them here. **Example** `import definition from './billing.catalog' setupBilling(components, { email, commerce: { definition, products: { sandbox: { 'studio': 'price_123', 'studio:year': 'price_456', 'credits100': 'price_789' }, }, }, })` |
+| <a id="lifecycle"></a> `lifecycle?` | [`BillingLifecycle`](#billinglifecycle) | The billing lifecycle beyond the provider's own: save offers by cancellation reason for the cancel flow, the abandoned-checkout hand-off, the annual renewal reminder for short cycles, and the EU withdrawal button. Each is off until named. **Example** `setupBilling(components, { catalog, email, lifecycle: { saveOffers: { too_expensive: { discount: 'stay30' }, unused: { pause: { months: 2 } } }, abandonedCheckout: true, renewalReminders: true, withdrawal: true, }, })` |
+| <a id="onunknownevent"></a> `onUnknownEvent?` | (`ctx`, `event`) => `Promise`\<`void`\> | Called for an **authentic** (signature-verified) webhook event whose type this package's provider SDK cannot parse — e.g. an event newer than the installed package. The delivery is acknowledged with 202 when it returns, so an unknown type never puts the endpoint into a retry loop; a throw answers 500, and the provider redelivers. **Guarantee** - Runs: in the webhook's HTTP action, for a verified event of a type this package does not know - Delivery: at least once: answered 202 when it returns, and redelivered when it throws - Order: as the provider delivers: no order across events - When it throws: logged as `handler_error`, answered 500, and the provider retries - Idempotency: key what it writes on the event's id |
 
 ***
 
 ### AccountBillingErasureInput
 
-Defined in: [src/convex/integrations/billing/types/surface.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/surface.ts)
-
 What an account's erasure hands billing: the account, the workspaces that go with it, and the ones it leaves.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="userid-5"></a> `userId` | `string` | - | [src/convex/integrations/billing/types/surface.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/surface.ts) |
-| <a id="deleted"></a> `deleted` | readonly `string`[] | The workspaces deleted with the account. | [src/convex/integrations/billing/types/surface.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/surface.ts) |
-| <a id="left"></a> `left` | readonly `string`[] | The workspaces the account leaves, others staying. | [src/convex/integrations/billing/types/surface.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/surface.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="userid-5"></a> `userId` | `string` | - |
+| <a id="deleted"></a> `deleted` | readonly `string`[] | The workspaces deleted with the account. |
+| <a id="left"></a> `left` | readonly `string`[] | The workspaces the account leaves, others staying. |
 
 ***
 
 ### AccountBillingRecord
 
-Defined in: [src/convex/integrations/billing/types/surface.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/surface.ts)
-
 One billing entity's part of an account's export.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="entityid-5"></a> `entityId` | `string` | - | [src/convex/integrations/billing/types/surface.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/surface.ts) |
-| <a id="subscriptions-1"></a> `subscriptions` | `unknown`[] | Its subscriptions, as the app synced them from the provider. | [src/convex/integrations/billing/types/surface.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/surface.ts) |
-| <a id="orders"></a> `orders` | \| \{ `id`: `string`; `createdAt`: `string`; `status`: `string`; `productId`: `string` \| `null`; `amount`: `number`; `currency`: `string`; `billingReason`: `string`; \}[] \| `null` | Its newest orders at the provider; `null` when the provider could not be read. | [src/convex/integrations/billing/types/surface.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/surface.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="entityid-5"></a> `entityId` | `string` | - |
+| <a id="subscriptions-1"></a> `subscriptions` | `unknown`[] | Its subscriptions, as the app synced them from the provider. |
+| <a id="orders"></a> `orders` | \| \{ `id`: `string`; `createdAt`: `string`; `status`: `string`; `productId`: `string` \| `null`; `amount`: `number`; `currency`: `string`; `billingReason`: `string`; \}[] \| `null` | Its newest orders at the provider; `null` when the provider could not be read. |
 
 ***
 
 ### Billing
 
-Defined in: [src/convex/integrations/billing/types/surface.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/surface.ts)
-
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="api"></a> `api` | `Pick`\<\{ `changeCurrentSubscription`: `RegisteredAction`\<`"public"`, \{ `productId`: `string`; \}, `Promise`\<`void`\>\>; `cancelCurrentSubscription`: `RegisteredAction`\<`"public"`, \{ `revokeImmediately?`: `boolean`; \}, `Promise`\<`void`\>\>; `getConfiguredProducts`: `RegisteredQuery`\<`"public"`, \{ \}, `Promise`\<\{ \[`key`: `string`\]: \| \{ `benefits?`: \{ `createdAt`: ...; `deletable`: ...; `description`: ...; `id`: ...; `metadata?`: ...; `modifiedAt`: ...; `organizationId`: ...; `properties?`: ...; `selectable`: ...; `type`: ...; \}[]; `createdAt`: `string`; `description`: `string` \| `null`; `id`: `string`; `isArchived`: `boolean`; `isRecurring`: `boolean`; `medias`: \{ `checksumEtag`: ... \| ...; `checksumSha256Base64`: ... \| ...; `checksumSha256Hex`: ... \| ...; `createdAt`: `string`; `id`: `string`; `isUploaded`: `boolean`; `lastModifiedAt`: ... \| ...; `mimeType`: `string`; `name`: `string`; `organizationId`: `string`; `path`: `string`; `publicUrl`: `string`; `service?`: ... \| ...; `size`: `number`; `sizeReadable`: `string`; `storageVersion`: ... \| ...; `version`: ... \| ...; \}[]; `metadata?`: `Record`\<`string`, `any`\>; `modifiedAt`: `string` \| `null`; `name`: `string`; `organizationId`: `string`; `priceAmount?`: `number`; `prices`: \{ `amountType?`: ... \| ...; `capAmount?`: ... \| ... \| ...; `createdAt`: `string`; `id`: `string`; `isArchived`: `boolean`; `maximumAmount?`: ... \| ... \| ...; `meter?`: ... \| ...; `meterId?`: ... \| ...; `minimumAmount?`: ... \| ... \| ...; `modifiedAt`: ... \| ...; `presetAmount?`: ... \| ... \| ...; `priceAmount?`: ... \| ...; `priceCurrency?`: ... \| ...; `productId`: `string`; `recurringInterval?`: ... \| ... \| ...; `seatTiers?`: ... \| ...; `source?`: ... \| ...; `type?`: ... \| ...; `unitAmount?`: ... \| ...; \}[]; `recurringInterval?`: `string` \| `null`; `recurringIntervalCount?`: `number` \| `null`; `trialInterval?`: `string` \| `null`; `trialIntervalCount?`: `number` \| `null`; \} \| `undefined`; \}\>\>; `listAllProducts`: `RegisteredQuery`\<`"public"`, \{ \}, `Promise`\<\{ `benefits?`: \{ `createdAt`: `string`; `deletable`: `boolean`; `description`: `string`; `id`: `string`; `metadata?`: ... \| ...; `modifiedAt`: ... \| ...; `organizationId`: `string`; `properties?`: `any`; `selectable`: `boolean`; `type`: `string`; \}[]; `createdAt`: `string`; `description`: `string` \| `null`; `id`: `string`; `isArchived`: `boolean`; `isRecurring`: `boolean`; `medias`: \{ `checksumEtag`: `string` \| `null`; `checksumSha256Base64`: `string` \| `null`; `checksumSha256Hex`: `string` \| `null`; `createdAt`: `string`; `id`: `string`; `isUploaded`: `boolean`; `lastModifiedAt`: `string` \| `null`; `mimeType`: `string`; `name`: `string`; `organizationId`: `string`; `path`: `string`; `publicUrl`: `string`; `service?`: `string`; `size`: `number`; `sizeReadable`: `string`; `storageVersion`: `string` \| `null`; `version`: `string` \| `null`; \}[]; `metadata?`: `Record`\<`string`, `any`\>; `modifiedAt`: `string` \| `null`; `name`: `string`; `organizationId`: `string`; `priceAmount?`: `number`; `prices`: \{ `amountType?`: `string`; `capAmount?`: `number` \| `null`; `createdAt`: `string`; `id`: `string`; `isArchived`: `boolean`; `maximumAmount?`: `number` \| `null`; `meter?`: \{ `id`: ...; `name`: ...; \}; `meterId?`: `string`; `minimumAmount?`: `number` \| `null`; `modifiedAt`: `string` \| `null`; `presetAmount?`: `number` \| `null`; `priceAmount?`: `number`; `priceCurrency?`: `string`; `productId`: `string`; `recurringInterval?`: `string` \| `null`; `seatTiers?`: ...[]; `source?`: `string`; `type?`: `string`; `unitAmount?`: `string`; \}[]; `recurringInterval?`: `string` \| `null`; `recurringIntervalCount?`: `number` \| `null`; `trialInterval?`: `string` \| `null`; `trialIntervalCount?`: `number` \| `null`; \}[]\>\>; `listAllSubscriptions`: `RegisteredQuery`\<`"public"`, \{ \}, `Promise`\<\{ `amount`: `number` \| `null`; `cancelAtPeriodEnd`: `boolean`; `canceledAt?`: `string` \| `null`; `checkoutId`: `string` \| `null`; `createdAt`: `string`; `currency`: `string` \| `null`; `currentPeriodEnd`: `string` \| `null`; `currentPeriodStart`: `string`; `customFieldData?`: `Record`\<`string`, `any`\>; `customerCancellationComment?`: `string` \| `null`; `customerCancellationReason?`: `string` \| `null`; `customerId`: `string`; `discountId?`: `string` \| `null`; `endedAt`: `string` \| `null`; `endsAt?`: `string` \| `null`; `id`: `string`; `metadata`: `Record`\<`string`, `any`\>; `modifiedAt`: `string` \| `null`; `priceId?`: `string`; `product`: \| \{ `benefits?`: ...[]; `createdAt`: `string`; `description`: `string` \| `null`; `id`: `string`; `isArchived`: `boolean`; `isRecurring`: `boolean`; `medias`: \{ `checksumEtag`: ...; `checksumSha256Base64`: ...; `checksumSha256Hex`: ...; `createdAt`: ...; `id`: ...; `isUploaded`: ...; `lastModifiedAt`: ...; `mimeType`: ...; `name`: ...; `organizationId`: ...; `path`: ...; `publicUrl`: ...; `service?`: ...; `size`: ...; `sizeReadable`: ...; `storageVersion`: ...; `version`: ...; \}[]; `metadata?`: `Record`\<..., ...\>; `modifiedAt`: `string` \| `null`; `name`: `string`; `organizationId`: `string`; `prices`: \{ `amountType?`: ...; `capAmount?`: ...; `createdAt`: ...; `id`: ...; `isArchived`: ...; `maximumAmount?`: ...; `meter?`: ...; `meterId?`: ...; `minimumAmount?`: ...; `modifiedAt`: ...; `presetAmount?`: ...; `priceAmount?`: ...; `priceCurrency?`: ...; `productId`: ...; `recurringInterval?`: ...; `seatTiers?`: ...; `source?`: ...; `type?`: ...; `unitAmount?`: ...; \}[]; `recurringInterval?`: `string` \| `null`; `recurringIntervalCount?`: `number` \| `null`; `trialInterval?`: `string` \| `null`; `trialIntervalCount?`: `number` \| `null`; \} \| `null`; `productId`: `string`; `recurringInterval`: `string` \| `null`; `recurringIntervalCount?`: `number`; `seats?`: `number` \| `null`; `startedAt`: `string` \| `null`; `status`: `string`; `trialEnd?`: `string` \| `null`; `trialStart?`: `string` \| `null`; \}[]\>\>; `generateCheckoutLink`: `RegisteredAction`\<`"public"`, \{ `metadata?`: `Record`\<`string`, `string`\>; `trialInterval?`: `string` \| `null`; `trialIntervalCount?`: `number` \| `null`; `subscriptionId?`: `string`; `locale?`: `string`; `productIds`: `string`[]; `origin`: `string`; `successUrl`: `string`; \}, `Promise`\<\{ `url`: `string`; \}\>\>; `generateCustomerPortalUrl`: `RegisteredAction`\<`"public"`, \{ `returnUrl?`: `string`; \}, `Promise`\<\{ `url`: `string`; \}\>\>; \}, `"getConfiguredProducts"`\> & \{ `getPricing`: `RegisteredQuery`\<`"public"`, \{ `currency?`: `string`; `discount?`: `string`; \}, `Promise`\<[`Pricing`](/docs/reference/api/use-pricing#pricing)\>\>; `listAllSubscriptions`: `RegisteredQuery`\<`"public"`\>; `giftCheckout`: `RegisteredAction`\<`"public"`\>; `generateCheckoutLink`: `RegisteredAction`\<`"public"`, [`CheckoutOptions`](#checkoutoptions), `Promise`\<\{ `url`: `string`; \}\>\>; `generateCustomerPortalUrl`: `RegisteredAction`\<`"public"`, \{ `returnUrl?`: `string`; \}, `Promise`\<\{ `url`: `string`; \}\>\>; `getCurrentSubscription`: `RegisteredQuery`\<`"public"`\>; `getFeatures`: `RegisteredQuery`\<`"public"`\>; `getCredits`: `RegisteredQuery`\<`"public"`\>; `getBillingAccess`: `RegisteredQuery`\<`"public"`\>; `syncEntitlements`: `RegisteredAction`\<`"public"`\>; `syncProducts`: `RegisteredAction`\<`"internal"`\>; `startFreePlan`: `RegisteredAction`\<`"internal"`\>; `resyncEntitlements`: `RegisteredAction`\<`"internal"`\>; `getReceivedGifts`: `RegisteredQuery`\<`"public"`\>; `claimGift`: `RegisteredAction`\<`"public"`\>; `getSentGifts`: `RegisteredQuery`\<`"public"`\>; `resendGift`: `RegisteredAction`\<`"public"`\>; `changeGiftRecipient`: `RegisteredAction`\<`"public"`\>; `rescheduleGift`: `RegisteredAction`\<`"public"`\>; `cancelGift`: `RegisteredAction`\<`"public"`\>; `runGiftSweep`: `RegisteredAction`\<`"internal"`\>; `getBillingConsole`: `RegisteredQuery`\<`"public"`, \{ `entityId?`: `string`; \}, `Promise`\<[`BillingConsole`](#billingconsole) \| `null`\>\>; `updateSubscription`: `RegisteredAction`\<`"public"`\>; `cancelSubscription`: `RegisteredAction`\<`"public"`, \{ `subscriptionId?`: `string`; `atPeriodEnd?`: `boolean`; `reason?`: [`CancellationReason`](#cancellationreason); `comment?`: `string`; `offer?`: `false`; \}, `Promise`\<[`CancelOutcome`](/docs/reference/api/use-billing#canceloutcome)\>\>; `getCancelFlow`: `RegisteredQuery`\<`"public"`, \{ `subscriptionId?`: `string`; \}, `Promise`\< \| [`CancelFlowState`](/docs/reference/api/use-billing#cancelflowstate) \| `null`\>\>; `acceptSaveOffer`: `RegisteredAction`\<`"public"`, \{ `offerId`: `string`; \}, `Promise`\<`null`\>\>; `getWithdrawal`: `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\< \| \{ `period`: \| [`WithdrawalPeriod`](/docs/reference/api/use-billing#withdrawalperiod) \| `null`; \} \| `null`\>\>; `withdraw`: `RegisteredAction`\<`"public"`, \{ `subscriptionId?`: `string`; \}, `Promise`\<\{ `withdrawnAt`: `number`; \}\>\>; `uncancelSubscription`: `RegisteredAction`\<`"public"`\>; `cancelPendingChange`: `RegisteredAction`\<`"public"`\>; `pauseSubscription`: `RegisteredAction`\<`"public"`\>; `resumeSubscription`: `RegisteredAction`\<`"public"`\>; `getOrders`: `RegisteredAction`\<`"public"`\>; `getInvoiceUrl`: `RegisteredAction`\<`"public"`\>; `getUsageHistory`: `RegisteredAction`\<`"public"`\>; `refundOrder`: `RegisteredAction`\<`"public"`\>; `getRevenue`: `RegisteredAction`\<`"public"`, \{ `since`: `number`; `until?`: `number`; `interval?`: [`RevenueInterval`](#revenueinterval); \}, `Promise`\<[`RevenueReport`](#revenuereport)\>\>; \} | Every client-callable function billing gives your app, the one bag to re-export from `backend/billing.ts`: the composables call each by name. The checkout, portal, price-list and gift functions first. Of the provider's own `api()` only `getConfiguredProducts` (the product of each catalog key) is kept; the rest are this package's, and refuse with catalog codes (see `backendError`): - `getPricing` is the catalog as a pricing page shows it — plans with their monthly and yearly prices, packs with their price per credit, and a public promotion when asked for one (`discount`, its key or code) — public, so `/pricing` renders on the server for any visitor. - `generateCheckoutLink` sells only the app's catalog, returns only to the site (`SITE_URL` or `trustedOrigins`), refuses the metadata keys the package reads back, and takes a discount code, a public promotion by key and campaign attribution; the trial, a promotion without a code and a discount by id are [Billing.checkout](#checkout)'s. - `generateCustomerPortalUrl` returns only to the site. - `giftCheckout` gifts a catalog credit pack by its key, or a plan as a pass by its key and a length in months; `deliverAt` dates it. - `getSentGifts`, `resendGift`, `changeGiftRecipient`, `rescheduleGift` and `cancelGift` are the purchaser's side of a gift until it is claimed (a cancel refunds the purchase, behind a recent sign-in); `runGiftSweep` is internal, woken by the component's cron. - `listAllSubscriptions` resolves the billing entity like the reactive reads do: `null` instead of a throw for claimless callers. | [src/convex/integrations/billing/types/surface.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/surface.ts) |
-| <a id="webhookevents"></a> `webhookEvents` | [`BillingWebhookEventHandlers`](#billingwebhookeventhandlers) | Typed billing webhook handlers for `registerBackendRoutes` (mounted at `/billing/events`) that keep the reactive cache fresh (subscriptions, benefit grants, credit balances) and fulfil paid gifts. | [src/convex/integrations/billing/types/surface.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/surface.ts) |
-| <a id="webhookhandler"></a> `webhookHandler` | (`ctx`, `request`) => `Promise`\<`Response`\> | The guarded `/billing/events` endpoint `registerBackendRoutes` mounts: fail-closed (503 while the secret is unset, 413 over the size cap, 403 on bad signatures across the rotation list, 200 on redeliveries of processed ids, 202 for authentic-but-unknown types) with every delivery outcome recorded in the component's delivery log. | [src/convex/integrations/billing/types/surface.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/surface.ts) |
-| <a id="getcustomerstate"></a> `getCustomerState` | (`ctx`, `args`) => `Promise`\<[`CustomerEntitlements`](#customerentitlements)\> | Resolve a user's full billing entitlement state (active plans, benefits, and credit-meter balances) live from the provider. Call from an **action**; the ready-made `syncEntitlements` already caches the result for you. | [src/convex/integrations/billing/types/surface.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/surface.ts) |
-| <a id="checkout"></a> `checkout` | (`ctx`, `options`) => `Promise`\<\{ `url`: `string`; \}\> | A checkout for the caller's billing entity, from server code — the `generateCheckoutLink` checks, plus what only the server chooses: a `trial` of at most 30 days (or `false` to remove the product's own), a `discount` of the catalog by key (one without a code included) and a `discountId`. Call it from your own action, after deciding the caller qualifies. A discount the provider no longer redeems is refused as `invalid_input` (`discount`): check out again without it to sell at the regular price. **Example** `// A 30-day trial for people who came through a partner. The product is // still checked against the catalog, and the URLs against the site. export const partnerCheckout = action({ args: { productId: v.string(), origin: v.string(), successUrl: v.string() }, handler: async (ctx, { productId, ...urls }) => { if (!(await cameThroughPartner(ctx))) throw backendError('forbidden', { reason: 'permission' }) return billing.checkout(ctx, { productIds: [productId], ...urls, trial: { interval: 'day', count: 30 } }) }, })` | [src/convex/integrations/billing/types/surface.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/surface.ts) |
-| <a id="portal"></a> `portal` | (`ctx`, `options?`) => `Promise`\<\{ `url`: `string`; \}\> | A customer-portal session for the caller's billing entity, from server code — what `generateCustomerPortalUrl` returns. With workspaces the session is the caller's own member of the workspace's billing customer, and only its owner or a billing manager gets one: anyone else is `forbidden` (reason `not_billing_manager`). An entity that never paid is `not_ready` (reason `no_customer`). `returnUrl` must be on the site's own origin or a `trustedOrigins` entry. **Example** `export const openBilling = action({ args: {}, handler: ctx => billing.portal(ctx, { returnUrl: `${process.env.SITE_URL}/app/billing` }), })` | [src/convex/integrations/billing/types/surface.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/surface.ts) |
-| <a id="spendcredits"></a> `spendCredits` | (`ctx`, `event`) => `Promise`\<`void`\> | Spend prepaid credits — call from your own **server** action when a metered feature is used. The billing entity (workspace or user, per `billTo`) resolves from the caller's identity; pass `userId` to spend for a specific entity. With a configured `meter` (or raw `meterId`), the spend reserves against the cached balance atomically (strictly prepaid — two concurrent spends can never both pass), ingests the provider event, then settles; a failed run releases the reservation and consumes nothing. | [src/convex/integrations/billing/types/surface.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/surface.ts) |
-| <a id="refundcredits"></a> `refundCredits` | (`ctx`, `event`) => `Promise`\<`void`\> | Give credits back on a **sum** meter (compensating negative-value event + optimistic cache re-credit). Count meters cannot be refunded. The cache holds the credit for five minutes, through any read of the provider that does not count the event yet; a second refund under the same `externalId` is dropped by the provider and credits the cache once. | [src/convex/integrations/billing/types/surface.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/surface.ts) |
-| <a id="reservecredits"></a> `reserveCredits` | (`ctx`, `event`) => `Promise`\<[`SpendReservation`](#spendreservation)\> | The reserve step of a spend, alone — for flows that run work between the guard and the charge (`setupAi().meteredAction` / streaming). Atomically reserves against the cached balance (throws when insufficient) and returns serializable addressing data for [Billing.settleSpend](#settlespend) / [Billing.releaseSpend](#releasespend). `allowRefresh: false` skips the cold-cache self-heal (required from mutation contexts — the refresh fetches). `hold`, in ms, keeps the reservation that long instead of ten minutes (a week at most): a queued job's credits, held until it starts. | [src/convex/integrations/billing/types/surface.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/surface.ts) |
-| <a id="settlespend"></a> `settleSpend` | (`ctx`, `reservation`, `options?`) => `Promise`\<`void`\> | Ingest the provider event for a reservation and finalize the spend. A refused event releases the reservation and rethrows; with `keepReservation`, it keeps what the settle would have charged held instead, under the same id, and lets only the rest go, in one transaction, for a caller that tries the settle again under the same key: let it go with [Billing.releaseSpend](#releasespend) once you stop trying. | [src/convex/integrations/billing/types/surface.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/surface.ts) |
-| <a id="releasespend"></a> `releaseSpend` | (`ctx`, `reservation`) => `Promise`\<`void`\> | Undo a reservation whose work failed — nothing is charged. | [src/convex/integrations/billing/types/surface.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/surface.ts) |
-| <a id="reportcost"></a> `reportCost` | (`ctx`, `event`) => `Promise`\<`void`\> | Send what some work cost you to the billing provider's cost insights: one event for the billing entity, with the cost in US cents (sub-cent precision kept) and the model and tokens it used, as a child of the charge it belongs to (`parentId`, that charge's `externalId`). It moves no credits. The job queue sends one per finished job. | [src/convex/integrations/billing/types/surface.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/surface.ts) |
-| <a id="resolveentity-1"></a> `resolveEntity` | (`ctx`) => `Promise`\<[`BillingEntity`](#billingentity) \| `null`\> | Resolve the caller's billing entity the way every billing function does: `setupBilling`'s `resolveEntity` when given, else identity claims — the active workspace (`billTo: 'workspace'`) or the signed-in user. `null` when signed out. Any query, mutation or action context will do. It checks nobody: to act for the entity, check the caller with [Billing.requireEntity](#requireentity). | [src/convex/integrations/billing/types/surface.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/surface.ts) |
-| <a id="requireentity"></a> `requireEntity` | (`ctx`, `rule`) => `Promise`\<[`BillingEntity`](#billingentity)\> | The caller's billing entity, checked the way the package's own functions check it, for a function of yours: signed in, an account not banned, a member of the workspace that pays, its owner or an admin for `access: 'manage'` — each read fresh, once per call (`reread: true` reads again) — and no impersonated session where the rule refuses one. Throws the refusal: `unauthenticated`, `no_workspace`, or `forbidden` with reason `banned`, `not_member`, `not_billing_manager` or `impersonating`. **Example** `// Only the billing managers of the workspace that pays set its invoice // address, and only in person. export const setInvoiceAddress = mutation({ args: { address: v.string() }, handler: async (ctx, { address }) => { const { userId: workspaceId } = await billing.requireEntity(ctx, { access: 'manage', impersonation: 'refused' }) await ctx.db.insert('invoiceAddresses', { workspaceId, address }) }, })` | [src/convex/integrations/billing/types/surface.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/surface.ts) |
-| <a id="launch"></a> `launch` | [`BillingLaunch`](#billinglaunch) | Whether billing sells on this deployment yet, read once as the backend loads: `{ launched: false, reason }` on a production deployment with no `BILLING_ACCESS_TOKEN` (`no_access_token`) or no production catalog (`no_catalog`), `{ launched: true }` everywhere else. While it is not, `getPricing` answers `launched: false` and every checkout is refused as `unavailable`, reason `not_launched`. For server code that hides a page or a link of its own. **Example** `export const salesOpen = query({ args: {}, handler: () => billing.launch.launched })` | [src/convex/integrations/billing/types/surface.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/surface.ts) |
-| <a id="startfreeplan"></a> `startFreePlan` | (`ctx`, `entityId`) => `Promise`\<`void`\> | Queue the catalog's free plan for one billing entity: a real subscription at the provider, started through the scaffold's workpool (else the scheduler) by `billing:startFreePlan`. Nothing happens for an entity that holds a plan already, or when the catalog has no free plan. Every workspace (or user, with `billTo: 'user'`) the auth layer makes is queued — through `registerBackendRoutes` where the auth routes are mounted, by the function's name anywhere else — and a subscription that ends queues it again; call it yourself for a billing entity the auth layer did not make (one your own code writes, or a migration's), or run the backfill, `npx convex run billing:startFreePlan '{}'`. **Guarantee** - Runs: in the mutation or action that calls it; the start runs later, as an internal action - Delivery: through the scaffold's workpool, retried up to five attempts until the provider takes it; without one, once through the scheduler (re-run the backfill for any it missed) - Order: after the entity exists; whether it holds a plan is read from the provider, never from the synced table a late webhook leaves behind - When it throws: only when the queue can't be written to; the caller's work is not undone by a failed start - Idempotency: safe to repeat; an entity on a plan, free or paid, is left as it is | [src/convex/integrations/billing/types/surface.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/surface.ts) |
-| <a id="hasfeature"></a> `hasFeature` | (`ctx`, `feature`, `options?`) => `Promise`\<`boolean`\> | Whether the billing entity's plan grants `feature`: its catalog key (the `key` in a benefit's metadata), or the benefit id of a benefit that has no key — the one match `useFeatures().has()` makes, read from the same entitlement cache. In any query, mutation or action. Without `userId` it checks the caller's entity, and answers `false` for a caller with none (signed out, no workspace, no member of it) instead of refusing: for a function that shows more to a plan that has more. An empty `feature` is none: `false`. **Example** `export const report = workspace.query({ args: {}, handler: async ctx => ({ totals: await totalsOf(ctx), breakdown: await billing.hasFeature(ctx, 'reports') ? await breakdownOf(ctx) : null, }), })` | [src/convex/integrations/billing/types/surface.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/surface.ts) |
-| <a id="requirefeature"></a> `requireFeature` | (`ctx`, `feature`, `options?`) => `Promise`\<`void`\> | Refuse the call unless the billing entity's plan grants `feature` (matched as [Billing.hasFeature](#hasfeature) matches it): `feature_required`, whose `plans` names the catalog plans on sale that include it, in pricing order, for `<UpgradePrompt :plans>` to offer. Without `userId` the caller is checked first, as `requireEntity` checks a member, and refused as it refuses. An empty `feature` is refused as `invalid_input` (field `feature`). The `withFeature(key)` tier of `createFunctions` runs it for a whole function. **Guarantee** Reads the entitlement cache and the products table only: no provider call, on any path. **Guarantee** A caller who may not read the entity's billing is refused for that, never as `feature_required`. **Example** `export const exportReport = action({ args: {}, handler: async (ctx) => { await billing.requireFeature(ctx, 'reports') return await buildExport(ctx) }, })` | [src/convex/integrations/billing/types/surface.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/surface.ts) |
-| <a id="activeplans"></a> `activePlans` | (`ctx`, `options?`) => `Promise`\<`string`[]\> | The catalog plan keys the billing entity is subscribed to now (`pro`, never `pro:year`), read from the entitlement cache: retired plans included, products outside the catalog left out. In any query, mutation or action. Without `userId` it reads the caller's entity, checked as `hasFeature` checks it, and answers `[]` for a caller with none instead of refusing. What a feature flag's plan targets match (`setupFlags({ billing })`). **Guarantee** Reads the entitlement cache only: no provider call. | [src/convex/integrations/billing/types/surface.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/surface.ts) |
-| <a id="getquota"></a> `getQuota` | (`ctx`, `quota`, `options?`) => `Promise`\<[`QuotaUsage`](/docs/reference/api/use-features#quotausage)\> | **`Experimental`** How many of `quota` the billing entity's plan allows, and how many it holds: the most any of its grants allows (`0` when none names it, `'unlimited'` when one says so), and the count `requireQuota` and `releaseQuota` keep. In any query, mutation or action. Without `userId` it reads the caller's entity, and answers `{ limit: 0, used: 0 }` for a caller with none instead of refusing, as `hasFeature` answers `false`. A quota that counts people (members, seats, users, …) is a `TypeError`: no plan here is priced per seat. **Guarantee** Reads the entitlement cache and the counter only: no provider call. | [src/convex/integrations/billing/types/surface.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/surface.ts) |
-| <a id="requirequota"></a> `requireQuota` | (`ctx`, `quota`, `amount?`, `options?`) => `Promise`\<[`QuotaUsage`](/docs/reference/api/use-features#quotausage)\> | **`Experimental`** Count `amount` (default 1) against the billing entity's `quota`, or refuse the call when it does not fit what the plan allows: `quota_exceeded`, with the `limit`, how many are `used`, the `amount` asked for, and the catalog plans on sale that allow enough (`plans`, in pricing order, for `<UpgradePrompt :plans>` to offer). Call it in the mutation that makes the thing, before writing it: the check, the count and the write are one transaction, so a refused call, or one that fails after it, counts nothing, and two calls at once never overshoot the limit. A quota no grant names allows none. Without `userId` the caller is checked first, as `requireEntity` checks a member. Resolves with the quota as it now stands. Refuses any context but a mutation's with a `TypeError` (an action's read and write could not be one transaction, and a query writes nothing); an empty `quota` or an `amount` that is not a whole number above zero is `invalid_input`. **Guarantee** Reads the entitlement cache, the products table and the counter only: no provider call. **Guarantee** Counts nothing on a refusal, and a limit is never overshot by calls at once. **Example** `export const createProject = workspace.mutation({ args: { name: v.string() }, handler: async (ctx, { name }) => { await billing.requireQuota(ctx, 'projects') return ctx.db.insert('projects', { name, workspaceId: ctx.workspace.id }) }, })` | [src/convex/integrations/billing/types/surface.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/surface.ts) |
-| <a id="releasequota"></a> `releaseQuota` | (`ctx`, `quota`, `amount?`, `options?`) => `Promise`\<[`QuotaUsage`](/docs/reference/api/use-features#quotausage)\> | **`Experimental`** Give back `amount` (default 1) of the billing entity's `quota`, in the mutation that removes the thing: the count never goes below zero. Checked like [Billing.requireQuota](#requirequota); resolves with the quota as it now stands. **Example** `export const deleteProject = workspace.mutation({ args: { projectId: v.id('projects') }, handler: async (ctx, { projectId }) => { await ctx.db.delete(projectId) await billing.releaseQuota(ctx, 'projects') }, })` | [src/convex/integrations/billing/types/surface.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/surface.ts) |
-| <a id="forgetentity"></a> `forgetEntity` | (`ctx`, `userId`) => `Promise`\<`void`\> | Forget a billing entity: drop its cached entitlements (plans, benefits, credit balances, in-flight reservations) and its quota counts. The provider's customer record is untouched — this is the app-side erasure step, e.g. from the `onUserDeleted` auth hook with the deleted user's id (`billTo: 'user'`) or a dissolved workspace's id. A no-op for an unknown entity. | [src/convex/integrations/billing/types/surface.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/surface.ts) |
-| <a id="forgetaccount"></a> `forgetAccount` | [`AccountBillingErasure`](#accountbillingerasure) | Billing's part of an account's erasure, which `setupAccount` runs in the app: the provider customer of every billing entity that goes with the account (its personal workspace and any it was the only member of, or the account itself with `billTo: 'user'`) is deleted and anonymized at the provider, which keeps its orders for its books, and its quota counts and cache are forgotten; in a workspace the account leaves, only its member of the team customer is removed. Safe to run again: a customer or a member already gone is fine. | [src/convex/integrations/billing/types/surface.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/surface.ts) |
-| <a id="exportaccount"></a> `exportAccount` | [`AccountBillingExport`](#accountbillingexport) | Billing's part of an account's export, which `setupAccount` runs: the subscriptions and the newest orders of every billing entity the account owns alone. `orders` is `null` when the provider could not be read. | [src/convex/integrations/billing/types/surface.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/surface.ts) |
-| <a id="discounts-2"></a> `discounts` | [`BillingDiscounts`](#billingdiscounts) | Discount (coupon) management: `create`, `list`, `remove`. Server-side by design — minting discounts is privileged, so wire it through an `internalAction` or your own admin-tier action. | [src/convex/integrations/billing/types/surface.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/surface.ts) |
-| <a id="applydiscount"></a> `applyDiscount` | (`ctx`, `options`) => `Promise`\<`Subscription`\> | Put a catalog discount on a billing entity's subscription, by key, from server code that decided the entity qualifies: a win-back offer, a referral reward, a code a subscriber redeems in your own UI. The provider takes it off from the next payment, replacing any discount the subscription had (one at a time; `null` removes it). It checks the dates, the total cap and the plan, never the per-customer limit: keep your own record of who got it. A `once` discount, or one of 12 months or less, covers a whole yearly payment, and a discount follows the subscription across plan changes. Refused as `invalid_input`: a key the catalog does not have or one that does not apply to the plan (`discount`), and the free plan (`subscriptionId`, reason `free_plan`). Call from an action; no client can reach it. **Example** `export const winBack = internalAction({ args: { workspaceId: v.string() }, handler: (ctx, { workspaceId }) => billing.applyDiscount(ctx, { entityId: workspaceId, discount: 'winback' }), })` | [src/convex/integrations/billing/types/surface.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/surface.ts) |
-| <a id="updatesubscription"></a> `updateSubscription` | (`ctx`, `options?`) => `Promise`\<`Subscription`\> | Switch a subscription to another product (upgrade / downgrade), optionally choosing how the mid-period difference is settled. A switch from a yearly price to a monthly one is scheduled for the paid year's end (`next_period`) whatever `proration` says: the yearly price granted the year's credits up front, so an immediate switch would refund most of the year while those credits stay spent. Call from an **action**; the ready-made `updateSubscription` function does it for the caller. | [src/convex/integrations/billing/types/surface.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/surface.ts) |
-| <a id="cancelsubscription-1"></a> `cancelSubscription` | (`ctx`, `options?`) => `Promise`\<`Subscription`\> | Cancel a subscription — at period end by default, immediately with `atPeriodEnd: false`. The reason and comment are the customer's own words and are visible to them; the comment is trimmed and refused as `invalid_input` (`comment`) over 500 characters. A period-end cancel of a subscription already set to cancel is refused as `invalid_input` (`subscriptionId`, reason `cancel_scheduled`) before the provider, which takes one cancellation per period, is asked. | [src/convex/integrations/billing/types/surface.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/surface.ts) |
-| <a id="uncancelsubscription-1"></a> `uncancelSubscription` | (`ctx`, `options?`) => `Promise`\<`Subscription`\> | Undo a scheduled cancellation, putting the subscription back on renewal. Refused as `invalid_input` (`subscriptionId`, reason `no_cancel_scheduled`) when none is scheduled. | [src/convex/integrations/billing/types/surface.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/surface.ts) |
-| <a id="cancelpendingchange"></a> `cancelPendingChange` | (`ctx`, `options?`) => `Promise`\<`Subscription`\> | Undo a plan change scheduled for the start of the next period, so the subscription renews on the plan it has. Refused as `invalid_input` (`subscriptionId`, reason `no_change_scheduled`) when none is scheduled. | [src/convex/integrations/billing/types/surface.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/surface.ts) |
-| <a id="pausesubscription-1"></a> `pauseSubscription` | (`ctx`, `options?`) => `Promise`\<`Subscription`\> | Pause a subscription at the end of the current period, optionally with an automatic resume date. Pause/resume are newer than the rest of the lifecycle: the provider's `subscription.paused` / `subscription.resumed` webhooks are known to the installed SDK but not confirmed live here, so entitlement reads treat a paused subscription as still live rather than assuming an event will arrive to say so. | [src/convex/integrations/billing/types/surface.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/surface.ts) |
-| <a id="resumesubscription-1"></a> `resumeSubscription` | (`ctx`, `options?`) => `Promise`\<`Subscription`\> | Resume a paused subscription immediately, starting a new billing period. | [src/convex/integrations/billing/types/surface.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/surface.ts) |
-| <a id="getorders"></a> `getOrders` | (`ctx`, `options?`) => `Promise`\<[`BillingPage`](#billingpage)\<[`BillingOrder`](#billingorder)\> \| `null`\> | The billing entity's order history, read **live** from the provider — this package keeps no local order table (that would be a ledger, and the provider already is one). `null` when no access token is configured. The history lists charges: a subscription's order that charged nothing (a free plan's cycle, a trial's start, a cycle a full discount brought to nothing) is left out, while the provider's pages and `pagination` still count it, so a page may list fewer than `limit`. | [src/convex/integrations/billing/types/surface.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/surface.ts) |
-| <a id="getinvoiceurl"></a> `getInvoiceUrl` | (`ctx`, `orderId`) => `Promise`\< \| \{ `url`: `string`; \} \| `null`\> | A URL to one of the entity's own invoices. `null` when no access token is configured, and `null` while the provider is still generating the PDF (the call asks for generation, then the next call returns the URL). Throws if the order belongs to a different billing account. | [src/convex/integrations/billing/types/surface.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/surface.ts) |
-| <a id="getusagehistory"></a> `getUsageHistory` | (`ctx`, `options?`) => `Promise`\<[`BillingPage`](#billingpage)\<[`UsageEvent`](#usageevent)\> \| `null`\> | The billing entity's metered consumption history, read **live** from the provider's events API. There is no local usage ledger by design: the events this package ingests when it spends credits *are* the record, and the provider bills from them. `null` when no access token is configured. | [src/convex/integrations/billing/types/surface.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/surface.ts) |
-| <a id="refundorder-1"></a> `refundOrder` | (`ctx`, `options`) => `Promise`\<[`RefundRecord`](#refundrecord)\> | Refund an order — admin-tier, gated by `requireAdmin` ([SetupBillingConfig](#setupbillingconfig)). Omit `amount` to refund whatever is still refundable. Credits are **not** reversed here: meter credits come from the provider's own benefit grants, so the refund's `order.refunded` webhook is what reverses them. This package only drops the entity's in-flight spend reservations and re-reads the provider's balance. | [src/convex/integrations/billing/types/surface.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/surface.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="api"></a> `api` | `Pick`\<\{ `changeCurrentSubscription`: `RegisteredAction`\<`"public"`, \{ `productId`: `string`; \}, `Promise`\<`void`\>\>; `cancelCurrentSubscription`: `RegisteredAction`\<`"public"`, \{ `revokeImmediately?`: `boolean`; \}, `Promise`\<`void`\>\>; `getConfiguredProducts`: `RegisteredQuery`\<`"public"`, \{ \}, `Promise`\<\{ \[`key`: `string`\]: \| \{ `benefits?`: \{ `createdAt`: ...; `deletable`: ...; `description`: ...; `id`: ...; `metadata?`: ...; `modifiedAt`: ...; `organizationId`: ...; `properties?`: ...; `selectable`: ...; `type`: ...; \}[]; `createdAt`: `string`; `description`: `string` \| `null`; `id`: `string`; `isArchived`: `boolean`; `isRecurring`: `boolean`; `medias`: \{ `checksumEtag`: ... \| ...; `checksumSha256Base64`: ... \| ...; `checksumSha256Hex`: ... \| ...; `createdAt`: `string`; `id`: `string`; `isUploaded`: `boolean`; `lastModifiedAt`: ... \| ...; `mimeType`: `string`; `name`: `string`; `organizationId`: `string`; `path`: `string`; `publicUrl`: `string`; `service?`: ... \| ...; `size`: `number`; `sizeReadable`: `string`; `storageVersion`: ... \| ...; `version`: ... \| ...; \}[]; `metadata?`: `Record`\<`string`, `any`\>; `modifiedAt`: `string` \| `null`; `name`: `string`; `organizationId`: `string`; `priceAmount?`: `number`; `prices`: \{ `amountType?`: ... \| ...; `capAmount?`: ... \| ... \| ...; `createdAt`: `string`; `id`: `string`; `isArchived`: `boolean`; `maximumAmount?`: ... \| ... \| ...; `meter?`: ... \| ...; `meterId?`: ... \| ...; `minimumAmount?`: ... \| ... \| ...; `modifiedAt`: ... \| ...; `presetAmount?`: ... \| ... \| ...; `priceAmount?`: ... \| ...; `priceCurrency?`: ... \| ...; `productId`: `string`; `recurringInterval?`: ... \| ... \| ...; `seatTiers?`: ... \| ...; `source?`: ... \| ...; `type?`: ... \| ...; `unitAmount?`: ... \| ...; \}[]; `recurringInterval?`: `string` \| `null`; `recurringIntervalCount?`: `number` \| `null`; `trialInterval?`: `string` \| `null`; `trialIntervalCount?`: `number` \| `null`; \} \| `undefined`; \}\>\>; `listAllProducts`: `RegisteredQuery`\<`"public"`, \{ \}, `Promise`\<\{ `benefits?`: \{ `createdAt`: `string`; `deletable`: `boolean`; `description`: `string`; `id`: `string`; `metadata?`: ... \| ...; `modifiedAt`: ... \| ...; `organizationId`: `string`; `properties?`: `any`; `selectable`: `boolean`; `type`: `string`; \}[]; `createdAt`: `string`; `description`: `string` \| `null`; `id`: `string`; `isArchived`: `boolean`; `isRecurring`: `boolean`; `medias`: \{ `checksumEtag`: `string` \| `null`; `checksumSha256Base64`: `string` \| `null`; `checksumSha256Hex`: `string` \| `null`; `createdAt`: `string`; `id`: `string`; `isUploaded`: `boolean`; `lastModifiedAt`: `string` \| `null`; `mimeType`: `string`; `name`: `string`; `organizationId`: `string`; `path`: `string`; `publicUrl`: `string`; `service?`: `string`; `size`: `number`; `sizeReadable`: `string`; `storageVersion`: `string` \| `null`; `version`: `string` \| `null`; \}[]; `metadata?`: `Record`\<`string`, `any`\>; `modifiedAt`: `string` \| `null`; `name`: `string`; `organizationId`: `string`; `priceAmount?`: `number`; `prices`: \{ `amountType?`: `string`; `capAmount?`: `number` \| `null`; `createdAt`: `string`; `id`: `string`; `isArchived`: `boolean`; `maximumAmount?`: `number` \| `null`; `meter?`: \{ `id`: ...; `name`: ...; \}; `meterId?`: `string`; `minimumAmount?`: `number` \| `null`; `modifiedAt`: `string` \| `null`; `presetAmount?`: `number` \| `null`; `priceAmount?`: `number`; `priceCurrency?`: `string`; `productId`: `string`; `recurringInterval?`: `string` \| `null`; `seatTiers?`: ...[]; `source?`: `string`; `type?`: `string`; `unitAmount?`: `string`; \}[]; `recurringInterval?`: `string` \| `null`; `recurringIntervalCount?`: `number` \| `null`; `trialInterval?`: `string` \| `null`; `trialIntervalCount?`: `number` \| `null`; \}[]\>\>; `listAllSubscriptions`: `RegisteredQuery`\<`"public"`, \{ \}, `Promise`\<\{ `amount`: `number` \| `null`; `cancelAtPeriodEnd`: `boolean`; `canceledAt?`: `string` \| `null`; `checkoutId`: `string` \| `null`; `createdAt`: `string`; `currency`: `string` \| `null`; `currentPeriodEnd`: `string` \| `null`; `currentPeriodStart`: `string`; `customFieldData?`: `Record`\<`string`, `any`\>; `customerCancellationComment?`: `string` \| `null`; `customerCancellationReason?`: `string` \| `null`; `customerId`: `string`; `discountId?`: `string` \| `null`; `endedAt`: `string` \| `null`; `endsAt?`: `string` \| `null`; `id`: `string`; `metadata`: `Record`\<`string`, `any`\>; `modifiedAt`: `string` \| `null`; `priceId?`: `string`; `product`: \| \{ `benefits?`: ...[]; `createdAt`: `string`; `description`: `string` \| `null`; `id`: `string`; `isArchived`: `boolean`; `isRecurring`: `boolean`; `medias`: \{ `checksumEtag`: ...; `checksumSha256Base64`: ...; `checksumSha256Hex`: ...; `createdAt`: ...; `id`: ...; `isUploaded`: ...; `lastModifiedAt`: ...; `mimeType`: ...; `name`: ...; `organizationId`: ...; `path`: ...; `publicUrl`: ...; `service?`: ...; `size`: ...; `sizeReadable`: ...; `storageVersion`: ...; `version`: ...; \}[]; `metadata?`: `Record`\<..., ...\>; `modifiedAt`: `string` \| `null`; `name`: `string`; `organizationId`: `string`; `prices`: \{ `amountType?`: ...; `capAmount?`: ...; `createdAt`: ...; `id`: ...; `isArchived`: ...; `maximumAmount?`: ...; `meter?`: ...; `meterId?`: ...; `minimumAmount?`: ...; `modifiedAt`: ...; `presetAmount?`: ...; `priceAmount?`: ...; `priceCurrency?`: ...; `productId`: ...; `recurringInterval?`: ...; `seatTiers?`: ...; `source?`: ...; `type?`: ...; `unitAmount?`: ...; \}[]; `recurringInterval?`: `string` \| `null`; `recurringIntervalCount?`: `number` \| `null`; `trialInterval?`: `string` \| `null`; `trialIntervalCount?`: `number` \| `null`; \} \| `null`; `productId`: `string`; `recurringInterval`: `string` \| `null`; `recurringIntervalCount?`: `number`; `seats?`: `number` \| `null`; `startedAt`: `string` \| `null`; `status`: `string`; `trialEnd?`: `string` \| `null`; `trialStart?`: `string` \| `null`; \}[]\>\>; `generateCheckoutLink`: `RegisteredAction`\<`"public"`, \{ `metadata?`: `Record`\<`string`, `string`\>; `trialInterval?`: `string` \| `null`; `trialIntervalCount?`: `number` \| `null`; `subscriptionId?`: `string`; `locale?`: `string`; `productIds`: `string`[]; `origin`: `string`; `successUrl`: `string`; \}, `Promise`\<\{ `url`: `string`; \}\>\>; `generateCustomerPortalUrl`: `RegisteredAction`\<`"public"`, \{ `returnUrl?`: `string`; \}, `Promise`\<\{ `url`: `string`; \}\>\>; \}, `"getConfiguredProducts"`\> & \{ `getPricing`: `RegisteredQuery`\<`"public"`, \{ `currency?`: `string`; `discount?`: `string`; \}, `Promise`\<[`Pricing`](/docs/reference/api/use-pricing#pricing)\>\>; `listAllSubscriptions`: `RegisteredQuery`\<`"public"`\>; `giftCheckout`: `RegisteredAction`\<`"public"`\>; `generateCheckoutLink`: `RegisteredAction`\<`"public"`, [`CheckoutOptions`](#checkoutoptions), `Promise`\<\{ `url`: `string`; \}\>\>; `generateCustomerPortalUrl`: `RegisteredAction`\<`"public"`, \{ `returnUrl?`: `string`; \}, `Promise`\<\{ `url`: `string`; \}\>\>; `getCurrentSubscription`: `RegisteredQuery`\<`"public"`\>; `getFeatures`: `RegisteredQuery`\<`"public"`\>; `getCredits`: `RegisteredQuery`\<`"public"`\>; `getBillingAccess`: `RegisteredQuery`\<`"public"`\>; `syncEntitlements`: `RegisteredAction`\<`"public"`\>; `syncProducts`: `RegisteredAction`\<`"internal"`\>; `startFreePlan`: `RegisteredAction`\<`"internal"`\>; `resyncEntitlements`: `RegisteredAction`\<`"internal"`\>; `getReceivedGifts`: `RegisteredQuery`\<`"public"`\>; `claimGift`: `RegisteredAction`\<`"public"`\>; `getSentGifts`: `RegisteredQuery`\<`"public"`\>; `resendGift`: `RegisteredAction`\<`"public"`\>; `changeGiftRecipient`: `RegisteredAction`\<`"public"`\>; `rescheduleGift`: `RegisteredAction`\<`"public"`\>; `cancelGift`: `RegisteredAction`\<`"public"`\>; `runGiftSweep`: `RegisteredAction`\<`"internal"`\>; `getBillingConsole`: `RegisteredQuery`\<`"public"`, \{ `entityId?`: `string`; \}, `Promise`\<[`BillingConsole`](#billingconsole) \| `null`\>\>; `updateSubscription`: `RegisteredAction`\<`"public"`\>; `cancelSubscription`: `RegisteredAction`\<`"public"`, \{ `subscriptionId?`: `string`; `atPeriodEnd?`: `boolean`; `reason?`: [`CancellationReason`](#cancellationreason); `comment?`: `string`; `offer?`: `false`; \}, `Promise`\<[`CancelOutcome`](/docs/reference/api/use-billing#canceloutcome)\>\>; `getCancelFlow`: `RegisteredQuery`\<`"public"`, \{ `subscriptionId?`: `string`; \}, `Promise`\< \| [`CancelFlowState`](/docs/reference/api/use-billing#cancelflowstate) \| `null`\>\>; `acceptSaveOffer`: `RegisteredAction`\<`"public"`, \{ `offerId`: `string`; \}, `Promise`\<`null`\>\>; `getWithdrawal`: `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\< \| \{ `period`: \| [`WithdrawalPeriod`](/docs/reference/api/use-billing#withdrawalperiod) \| `null`; \} \| `null`\>\>; `withdraw`: `RegisteredAction`\<`"public"`, \{ `subscriptionId?`: `string`; \}, `Promise`\<\{ `withdrawnAt`: `number`; \}\>\>; `uncancelSubscription`: `RegisteredAction`\<`"public"`\>; `cancelPendingChange`: `RegisteredAction`\<`"public"`\>; `pauseSubscription`: `RegisteredAction`\<`"public"`\>; `resumeSubscription`: `RegisteredAction`\<`"public"`\>; `getOrders`: `RegisteredAction`\<`"public"`\>; `getInvoiceUrl`: `RegisteredAction`\<`"public"`\>; `getUsageHistory`: `RegisteredAction`\<`"public"`\>; `refundOrder`: `RegisteredAction`\<`"public"`\>; `getRevenue`: `RegisteredAction`\<`"public"`, \{ `since`: `number`; `until?`: `number`; `interval?`: [`RevenueInterval`](#revenueinterval); \}, `Promise`\<[`RevenueReport`](#revenuereport)\>\>; \} | Every client-callable function billing gives your app, the one bag to re-export from `backend/billing.ts`: the composables call each by name. The checkout, portal, price-list and gift functions first. Of the provider's own `api()` only `getConfiguredProducts` (the product of each catalog key) is kept; the rest are this package's, and refuse with catalog codes (see `backendError`): - `getPricing` is the catalog as a pricing page shows it — plans with their monthly and yearly prices, packs with their price per credit, and a public promotion when asked for one (`discount`, its key or code) — public, so `/pricing` renders on the server for any visitor. - `generateCheckoutLink` sells only the app's catalog, returns only to the site (`SITE_URL` or `trustedOrigins`), refuses the metadata keys the package reads back, and takes a discount code, a public promotion by key and campaign attribution; the trial, a promotion without a code and a discount by id are [Billing.checkout](#checkout)'s. - `generateCustomerPortalUrl` returns only to the site. - `giftCheckout` gifts a catalog credit pack by its key, or a plan as a pass by its key and a length in months; `deliverAt` dates it. - `getSentGifts`, `resendGift`, `changeGiftRecipient`, `rescheduleGift` and `cancelGift` are the purchaser's side of a gift until it is claimed (a cancel refunds the purchase, behind a recent sign-in); `runGiftSweep` is internal, woken by the component's cron. - `listAllSubscriptions` resolves the billing entity like the reactive reads do: `null` instead of a throw for claimless callers. |
+| <a id="webhookevents"></a> `webhookEvents` | [`BillingWebhookEventHandlers`](#billingwebhookeventhandlers) | Typed billing webhook handlers for `registerBackendRoutes` (mounted at `/billing/events`) that keep the reactive cache fresh (subscriptions, benefit grants, credit balances) and fulfil paid gifts. |
+| <a id="webhookhandler"></a> `webhookHandler` | (`ctx`, `request`) => `Promise`\<`Response`\> | The guarded `/billing/events` endpoint `registerBackendRoutes` mounts: fail-closed (503 while the secret is unset, 413 over the size cap, 403 on bad signatures across the rotation list, 200 on redeliveries of processed ids, 202 for authentic-but-unknown types) with every delivery outcome recorded in the component's delivery log. |
+| <a id="getcustomerstate"></a> `getCustomerState` | (`ctx`, `args`) => `Promise`\<[`CustomerEntitlements`](#customerentitlements)\> | Resolve a user's full billing entitlement state (active plans, benefits, and credit-meter balances) live from the provider. Call from an **action**; the ready-made `syncEntitlements` already caches the result for you. |
+| <a id="checkout"></a> `checkout` | (`ctx`, `options`) => `Promise`\<\{ `url`: `string`; \}\> | A checkout for the caller's billing entity, from server code — the `generateCheckoutLink` checks, plus what only the server chooses: a `trial` of at most 30 days (or `false` to remove the product's own), a `discount` of the catalog by key (one without a code included) and a `discountId`. Call it from your own action, after deciding the caller qualifies. A discount the provider no longer redeems is refused as `invalid_input` (`discount`): check out again without it to sell at the regular price. **Example** `// A 30-day trial for people who came through a partner. The product is // still checked against the catalog, and the URLs against the site. export const partnerCheckout = action({ args: { productId: v.string(), origin: v.string(), successUrl: v.string() }, handler: async (ctx, { productId, ...urls }) => { if (!(await cameThroughPartner(ctx))) throw backendError('forbidden', { reason: 'permission' }) return billing.checkout(ctx, { productIds: [productId], ...urls, trial: { interval: 'day', count: 30 } }) }, })` |
+| <a id="portal"></a> `portal` | (`ctx`, `options?`) => `Promise`\<\{ `url`: `string`; \}\> | A customer-portal session for the caller's billing entity, from server code — what `generateCustomerPortalUrl` returns. With workspaces the session is the caller's own member of the workspace's billing customer, and only its owner or a billing manager gets one: anyone else is `forbidden` (reason `not_billing_manager`). An entity that never paid is `not_ready` (reason `no_customer`). `returnUrl` must be on the site's own origin or a `trustedOrigins` entry. **Example** `export const openBilling = action({ args: {}, handler: ctx => billing.portal(ctx, { returnUrl: `${process.env.SITE_URL}/app/billing` }), })` |
+| <a id="spendcredits"></a> `spendCredits` | (`ctx`, `event`) => `Promise`\<`void`\> | Spend prepaid credits — call from your own **server** action when a metered feature is used. The billing entity (workspace or user, per `billTo`) resolves from the caller's identity; pass `userId` to spend for a specific entity. With a configured `meter` (or raw `meterId`), the spend reserves against the cached balance atomically (strictly prepaid — two concurrent spends can never both pass), ingests the provider event, then settles; a failed run releases the reservation and consumes nothing. |
+| <a id="refundcredits"></a> `refundCredits` | (`ctx`, `event`) => `Promise`\<`void`\> | Give credits back on a **sum** meter (compensating negative-value event + optimistic cache re-credit). Count meters cannot be refunded. The cache holds the credit for five minutes, through any read of the provider that does not count the event yet; a second refund under the same `externalId` is dropped by the provider and credits the cache once. |
+| <a id="reservecredits"></a> `reserveCredits` | (`ctx`, `event`) => `Promise`\<[`SpendReservation`](#spendreservation)\> | The reserve step of a spend, alone — for flows that run work between the guard and the charge (`setupAi().meteredAction` / streaming). Atomically reserves against the cached balance (throws when insufficient) and returns serializable addressing data for [Billing.settleSpend](#settlespend) / [Billing.releaseSpend](#releasespend). `allowRefresh: false` skips the cold-cache self-heal (required from mutation contexts — the refresh fetches). `hold`, in ms, keeps the reservation that long instead of ten minutes (a week at most): a queued job's credits, held until it starts. |
+| <a id="settlespend"></a> `settleSpend` | (`ctx`, `reservation`, `options?`) => `Promise`\<`void`\> | Ingest the provider event for a reservation and finalize the spend. A refused event releases the reservation and rethrows; with `keepReservation`, it keeps what the settle would have charged held instead, under the same id, and lets only the rest go, in one transaction, for a caller that tries the settle again under the same key: let it go with [Billing.releaseSpend](#releasespend) once you stop trying. |
+| <a id="releasespend"></a> `releaseSpend` | (`ctx`, `reservation`) => `Promise`\<`void`\> | Undo a reservation whose work failed — nothing is charged. |
+| <a id="reportcost"></a> `reportCost` | (`ctx`, `event`) => `Promise`\<`void`\> | Send what some work cost you to the billing provider's cost insights: one event for the billing entity, with the cost in US cents (sub-cent precision kept) and the model and tokens it used, as a child of the charge it belongs to (`parentId`, that charge's `externalId`). It moves no credits. The job queue sends one per finished job. |
+| <a id="resolveentity-1"></a> `resolveEntity` | (`ctx`) => `Promise`\<[`BillingEntity`](#billingentity) \| `null`\> | Resolve the caller's billing entity the way every billing function does: `setupBilling`'s `resolveEntity` when given, else identity claims — the active workspace (`billTo: 'workspace'`) or the signed-in user. `null` when signed out. Any query, mutation or action context will do. It checks nobody: to act for the entity, check the caller with [Billing.requireEntity](#requireentity). |
+| <a id="requireentity"></a> `requireEntity` | (`ctx`, `rule`) => `Promise`\<[`BillingEntity`](#billingentity)\> | The caller's billing entity, checked the way the package's own functions check it, for a function of yours: signed in, an account not banned, a member of the workspace that pays, its owner or an admin for `access: 'manage'` — each read fresh, once per call (`reread: true` reads again) — and no impersonated session where the rule refuses one. Throws the refusal: `unauthenticated`, `no_workspace`, or `forbidden` with reason `banned`, `not_member`, `not_billing_manager` or `impersonating`. **Example** `// Only the billing managers of the workspace that pays set its invoice // address, and only in person. export const setInvoiceAddress = mutation({ args: { address: v.string() }, handler: async (ctx, { address }) => { const { userId: workspaceId } = await billing.requireEntity(ctx, { access: 'manage', impersonation: 'refused' }) await ctx.db.insert('invoiceAddresses', { workspaceId, address }) }, })` |
+| <a id="launch"></a> `launch` | [`BillingLaunch`](#billinglaunch) | Whether billing sells on this deployment yet, read once as the backend loads: `{ launched: false, reason }` on a production deployment with no `BILLING_ACCESS_TOKEN` (`no_access_token`) or no production catalog (`no_catalog`), `{ launched: true }` everywhere else. While it is not, `getPricing` answers `launched: false` and every checkout is refused as `unavailable`, reason `not_launched`. For server code that hides a page or a link of its own. **Example** `export const salesOpen = query({ args: {}, handler: () => billing.launch.launched })` |
+| <a id="startfreeplan"></a> `startFreePlan` | (`ctx`, `entityId`) => `Promise`\<`void`\> | Queue the catalog's free plan for one billing entity: a real subscription at the provider, started through the scaffold's workpool (else the scheduler) by `billing:startFreePlan`. Nothing happens for an entity that holds a plan already, or when the catalog has no free plan. Every workspace (or user, with `billTo: 'user'`) the auth layer makes is queued — through `registerBackendRoutes` where the auth routes are mounted, by the function's name anywhere else — and a subscription that ends queues it again; call it yourself for a billing entity the auth layer did not make (one your own code writes, or a migration's), or run the backfill, `npx convex run billing:startFreePlan '{}'`. **Guarantee** - Runs: in the mutation or action that calls it; the start runs later, as an internal action - Delivery: through the scaffold's workpool, retried up to five attempts until the provider takes it; without one, once through the scheduler (re-run the backfill for any it missed) - Order: after the entity exists; whether it holds a plan is read from the provider, never from the synced table a late webhook leaves behind - When it throws: only when the queue can't be written to; the caller's work is not undone by a failed start - Idempotency: safe to repeat; an entity on a plan, free or paid, is left as it is |
+| <a id="hasfeature"></a> `hasFeature` | (`ctx`, `feature`, `options?`) => `Promise`\<`boolean`\> | Whether the billing entity's plan grants `feature`: its catalog key (the `key` in a benefit's metadata), or the benefit id of a benefit that has no key — the one match `useFeatures().has()` makes, read from the same entitlement cache. In any query, mutation or action. Without `userId` it checks the caller's entity, and answers `false` for a caller with none (signed out, no workspace, no member of it) instead of refusing: for a function that shows more to a plan that has more. An empty `feature` is none: `false`. **Example** `export const report = workspace.query({ args: {}, handler: async ctx => ({ totals: await totalsOf(ctx), breakdown: await billing.hasFeature(ctx, 'reports') ? await breakdownOf(ctx) : null, }), })` |
+| <a id="requirefeature"></a> `requireFeature` | (`ctx`, `feature`, `options?`) => `Promise`\<`void`\> | Refuse the call unless the billing entity's plan grants `feature` (matched as [Billing.hasFeature](#hasfeature) matches it): `feature_required`, whose `plans` names the catalog plans on sale that include it, in pricing order, for `<UpgradePrompt :plans>` to offer. Without `userId` the caller is checked first, as `requireEntity` checks a member, and refused as it refuses. An empty `feature` is refused as `invalid_input` (field `feature`). The `withFeature(key)` tier of `createFunctions` runs it for a whole function. **Guarantee** Reads the entitlement cache and the products table only: no provider call, on any path. **Guarantee** A caller who may not read the entity's billing is refused for that, never as `feature_required`. **Example** `export const exportReport = action({ args: {}, handler: async (ctx) => { await billing.requireFeature(ctx, 'reports') return await buildExport(ctx) }, })` |
+| <a id="activeplans"></a> `activePlans` | (`ctx`, `options?`) => `Promise`\<`string`[]\> | The catalog plan keys the billing entity is subscribed to now (`pro`, never `pro:year`), read from the entitlement cache: retired plans included, products outside the catalog left out. In any query, mutation or action. Without `userId` it reads the caller's entity, checked as `hasFeature` checks it, and answers `[]` for a caller with none instead of refusing. What a feature flag's plan targets match (`setupFlags({ billing })`). **Guarantee** Reads the entitlement cache only: no provider call. |
+| <a id="getquota"></a> `getQuota` | (`ctx`, `quota`, `options?`) => `Promise`\<[`QuotaUsage`](/docs/reference/api/use-features#quotausage)\> | **`Experimental`** How many of `quota` the billing entity's plan allows, and how many it holds: the most any of its grants allows (`0` when none names it, `'unlimited'` when one says so), and the count `requireQuota` and `releaseQuota` keep. In any query, mutation or action. Without `userId` it reads the caller's entity, and answers `{ limit: 0, used: 0 }` for a caller with none instead of refusing, as `hasFeature` answers `false`. A quota that counts people (members, seats, users, …) is a `TypeError`: no plan here is priced per seat. **Guarantee** Reads the entitlement cache and the counter only: no provider call. |
+| <a id="requirequota"></a> `requireQuota` | (`ctx`, `quota`, `amount?`, `options?`) => `Promise`\<[`QuotaUsage`](/docs/reference/api/use-features#quotausage)\> | **`Experimental`** Count `amount` (default 1) against the billing entity's `quota`, or refuse the call when it does not fit what the plan allows: `quota_exceeded`, with the `limit`, how many are `used`, the `amount` asked for, and the catalog plans on sale that allow enough (`plans`, in pricing order, for `<UpgradePrompt :plans>` to offer). Call it in the mutation that makes the thing, before writing it: the check, the count and the write are one transaction, so a refused call, or one that fails after it, counts nothing, and two calls at once never overshoot the limit. A quota no grant names allows none. Without `userId` the caller is checked first, as `requireEntity` checks a member. Resolves with the quota as it now stands. Refuses any context but a mutation's with a `TypeError` (an action's read and write could not be one transaction, and a query writes nothing); an empty `quota` or an `amount` that is not a whole number above zero is `invalid_input`. **Guarantee** Reads the entitlement cache, the products table and the counter only: no provider call. **Guarantee** Counts nothing on a refusal, and a limit is never overshot by calls at once. **Example** `export const createProject = workspace.mutation({ args: { name: v.string() }, handler: async (ctx, { name }) => { await billing.requireQuota(ctx, 'projects') return ctx.db.insert('projects', { name, workspaceId: ctx.workspace.id }) }, })` |
+| <a id="releasequota"></a> `releaseQuota` | (`ctx`, `quota`, `amount?`, `options?`) => `Promise`\<[`QuotaUsage`](/docs/reference/api/use-features#quotausage)\> | **`Experimental`** Give back `amount` (default 1) of the billing entity's `quota`, in the mutation that removes the thing: the count never goes below zero. Checked like [Billing.requireQuota](#requirequota); resolves with the quota as it now stands. **Example** `export const deleteProject = workspace.mutation({ args: { projectId: v.id('projects') }, handler: async (ctx, { projectId }) => { await ctx.db.delete(projectId) await billing.releaseQuota(ctx, 'projects') }, })` |
+| <a id="forgetentity"></a> `forgetEntity` | (`ctx`, `userId`) => `Promise`\<`void`\> | Forget a billing entity: drop its cached entitlements (plans, benefits, credit balances, in-flight reservations) and its quota counts. The provider's customer record is untouched — this is the app-side erasure step, e.g. from the `onUserDeleted` auth hook with the deleted user's id (`billTo: 'user'`) or a dissolved workspace's id. A no-op for an unknown entity. |
+| <a id="forgetaccount"></a> `forgetAccount` | [`AccountBillingErasure`](#accountbillingerasure) | Billing's part of an account's erasure, which `setupAccount` runs in the app: the provider customer of every billing entity that goes with the account (its personal workspace and any it was the only member of, or the account itself with `billTo: 'user'`) is deleted and anonymized at the provider, which keeps its orders for its books, and its quota counts and cache are forgotten; in a workspace the account leaves, only its member of the team customer is removed. Safe to run again: a customer or a member already gone is fine. |
+| <a id="exportaccount"></a> `exportAccount` | [`AccountBillingExport`](#accountbillingexport) | Billing's part of an account's export, which `setupAccount` runs: the subscriptions and the newest orders of every billing entity the account owns alone. `orders` is `null` when the provider could not be read. |
+| <a id="discounts-2"></a> `discounts` | [`BillingDiscounts`](#billingdiscounts) | Discount (coupon) management: `create`, `list`, `remove`. Server-side by design — minting discounts is privileged, so wire it through an `internalAction` or your own admin-tier action. |
+| <a id="applydiscount"></a> `applyDiscount` | (`ctx`, `options`) => `Promise`\<`Subscription`\> | Put a catalog discount on a billing entity's subscription, by key, from server code that decided the entity qualifies: a win-back offer, a referral reward, a code a subscriber redeems in your own UI. The provider takes it off from the next payment, replacing any discount the subscription had (one at a time; `null` removes it). It checks the dates, the total cap and the plan, never the per-customer limit: keep your own record of who got it. A `once` discount, or one of 12 months or less, covers a whole yearly payment, and a discount follows the subscription across plan changes. Refused as `invalid_input`: a key the catalog does not have or one that does not apply to the plan (`discount`), and the free plan (`subscriptionId`, reason `free_plan`). Call from an action; no client can reach it. **Example** `export const winBack = internalAction({ args: { workspaceId: v.string() }, handler: (ctx, { workspaceId }) => billing.applyDiscount(ctx, { entityId: workspaceId, discount: 'winback' }), })` |
+| <a id="updatesubscription"></a> `updateSubscription` | (`ctx`, `options?`) => `Promise`\<`Subscription`\> | Switch a subscription to another product (upgrade / downgrade), optionally choosing how the mid-period difference is settled. A switch from a yearly price to a monthly one is scheduled for the paid year's end (`next_period`) whatever `proration` says: the yearly price granted the year's credits up front, so an immediate switch would refund most of the year while those credits stay spent. Call from an **action**; the ready-made `updateSubscription` function does it for the caller. |
+| <a id="cancelsubscription-1"></a> `cancelSubscription` | (`ctx`, `options?`) => `Promise`\<`Subscription`\> | Cancel a subscription — at period end by default, immediately with `atPeriodEnd: false`. The reason and comment are the customer's own words and are visible to them; the comment is trimmed and refused as `invalid_input` (`comment`) over 500 characters. A period-end cancel of a subscription already set to cancel is refused as `invalid_input` (`subscriptionId`, reason `cancel_scheduled`) before the provider, which takes one cancellation per period, is asked. |
+| <a id="uncancelsubscription-1"></a> `uncancelSubscription` | (`ctx`, `options?`) => `Promise`\<`Subscription`\> | Undo a scheduled cancellation, putting the subscription back on renewal. Refused as `invalid_input` (`subscriptionId`, reason `no_cancel_scheduled`) when none is scheduled. |
+| <a id="cancelpendingchange"></a> `cancelPendingChange` | (`ctx`, `options?`) => `Promise`\<`Subscription`\> | Undo a plan change scheduled for the start of the next period, so the subscription renews on the plan it has. Refused as `invalid_input` (`subscriptionId`, reason `no_change_scheduled`) when none is scheduled. |
+| <a id="pausesubscription-1"></a> `pauseSubscription` | (`ctx`, `options?`) => `Promise`\<`Subscription`\> | Pause a subscription at the end of the current period, optionally with an automatic resume date. Pause/resume are newer than the rest of the lifecycle: the provider's `subscription.paused` / `subscription.resumed` webhooks are known to the installed SDK but not confirmed live here, so entitlement reads treat a paused subscription as still live rather than assuming an event will arrive to say so. |
+| <a id="resumesubscription-1"></a> `resumeSubscription` | (`ctx`, `options?`) => `Promise`\<`Subscription`\> | Resume a paused subscription immediately, starting a new billing period. |
+| <a id="getorders"></a> `getOrders` | (`ctx`, `options?`) => `Promise`\<[`BillingPage`](#billingpage)\<[`BillingOrder`](#billingorder)\> \| `null`\> | The billing entity's order history, read **live** from the provider — this package keeps no local order table (that would be a ledger, and the provider already is one). `null` when no access token is configured. The history lists charges: a subscription's order that charged nothing (a free plan's cycle, a trial's start, a cycle a full discount brought to nothing) is left out, while the provider's pages and `pagination` still count it, so a page may list fewer than `limit`. |
+| <a id="getinvoiceurl"></a> `getInvoiceUrl` | (`ctx`, `orderId`) => `Promise`\< \| \{ `url`: `string`; \} \| `null`\> | A URL to one of the entity's own invoices. `null` when no access token is configured, and `null` while the provider is still generating the PDF (the call asks for generation, then the next call returns the URL). Throws if the order belongs to a different billing account. |
+| <a id="getusagehistory"></a> `getUsageHistory` | (`ctx`, `options?`) => `Promise`\<[`BillingPage`](#billingpage)\<[`UsageEvent`](#usageevent)\> \| `null`\> | The billing entity's metered consumption history, read **live** from the provider's events API. There is no local usage ledger by design: the events this package ingests when it spends credits *are* the record, and the provider bills from them. `null` when no access token is configured. |
+| <a id="refundorder-1"></a> `refundOrder` | (`ctx`, `options`) => `Promise`\<[`RefundRecord`](#refundrecord)\> | Refund an order — admin-tier, gated by `requireAdmin` ([SetupBillingConfig](#setupbillingconfig)). Omit `amount` to refund whatever is still refundable. Credits are **not** reversed here: meter credits come from the provider's own benefit grants, so the refund's `order.refunded` webhook is what reverses them. This package only drops the entity's in-flight spend reservations and re-reads the provider's balance. |
 
 ***
 
 ### ReferralRefs
 
-Defined in: [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts)
-
 The component functions the program calls (structural: the generated references satisfy it).
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="codefor"></a> `codeFor` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; \}, \{ `code`: `string`; `sharePages`: `boolean`; \}\> | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="peekcode"></a> `peekCode` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; \}, \| \{ `code`: `string`; `sharePages`: `boolean`; \} \| `null`\> | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="setsharing"></a> `setSharing` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `share`: `boolean`; \}, `null`\> | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="preview"></a> `preview` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `code`: `string`; \}, \| \{ `inviter`: `string` \| `null`; \} \| `null`\> | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="claim"></a> `claim` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `code`: `string`; `userId`: `string`; `terms`: [`StoredTerms`](#storedterms); \}, \| \{ `claimed`: `true`; `id`: `string`; `referrerId`: `string`; \} \| \{ `claimed`: `false`; `reason`: [`ClaimRefusal`](#claimrefusal); \}\> | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="mine"></a> `mine` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; \}, \{ `claimed`: `number`; `held`: `number`; `rewarded`: `number`; `referrals`: [`ReferralEntry`](#referralentry)[]; \}\> | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="consolerows"></a> `consoleRows` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `referrerId?`: `string`; \}, [`ReferralConsoleRows`](#referralconsolerows)\> | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="resolveflag"></a> `resolveFlag` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `id`: `string`; `resolution`: `"release"` \| `"void"`; \}, `boolean`\> | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="registersweep"></a> `registerSweep` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `wake`: `string`; \}, `null`\> | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="due"></a> `due` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `now`: `number`; `limit?`: `number`; \}, \{ `ids`: `string`[]; `more`: `boolean`; \}\> | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="get"></a> `get` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `id`: `string`; \}, [`DueReferral`](#duereferral) \| `null`\> | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="beginreward"></a> `beginReward` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `id`: `string`; `now`: `number`; \}, `"skip"` \| `"capped"` \| `"grant"`\> | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="notegrant"></a> `noteGrant` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `id`: `string`; `grant`: \{ `discountId?`: `string`; `endsAt?`: `number`; `done?`: `boolean`; \}; \}, `null`\> | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="finishreward"></a> `finishReward` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `id`: `string`; \}, `boolean`\> | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="deferreward"></a> `deferReward` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `id`: `string`; `until`: `number`; \}, `null`\> | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="closeunrewarded"></a> `closeUnrewarded` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `id`: `string`; `now`: `number`; \}, `boolean`\> | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="voidreferral"></a> `voidReferral` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `id`: `string`; `reason`: `"refunded"` \| `"administrator"` \| `"account_erased"`; \}, `boolean`\> | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="codefor"></a> `codeFor` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; \}, \{ `code`: `string`; `sharePages`: `boolean`; \}\> |
+| <a id="peekcode"></a> `peekCode` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; \}, \| \{ `code`: `string`; `sharePages`: `boolean`; \} \| `null`\> |
+| <a id="setsharing"></a> `setSharing` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `share`: `boolean`; \}, `null`\> |
+| <a id="preview"></a> `preview` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `code`: `string`; \}, \| \{ `inviter`: `string` \| `null`; \} \| `null`\> |
+| <a id="claim"></a> `claim` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `code`: `string`; `userId`: `string`; `terms`: [`StoredTerms`](#storedterms); \}, \| \{ `claimed`: `true`; `id`: `string`; `referrerId`: `string`; \} \| \{ `claimed`: `false`; `reason`: [`ClaimRefusal`](#claimrefusal); \}\> |
+| <a id="mine"></a> `mine` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; \}, \{ `claimed`: `number`; `held`: `number`; `rewarded`: `number`; `referrals`: [`ReferralEntry`](#referralentry)[]; \}\> |
+| <a id="consolerows"></a> `consoleRows` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `referrerId?`: `string`; \}, [`ReferralConsoleRows`](#referralconsolerows)\> |
+| <a id="resolveflag"></a> `resolveFlag` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `id`: `string`; `resolution`: `"release"` \| `"void"`; \}, `boolean`\> |
+| <a id="registersweep"></a> `registerSweep` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `wake`: `string`; \}, `null`\> |
+| <a id="due"></a> `due` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `now`: `number`; `limit?`: `number`; \}, \{ `ids`: `string`[]; `more`: `boolean`; \}\> |
+| <a id="get"></a> `get` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `id`: `string`; \}, [`DueReferral`](#duereferral) \| `null`\> |
+| <a id="beginreward"></a> `beginReward` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `id`: `string`; `now`: `number`; \}, `"skip"` \| `"capped"` \| `"grant"`\> |
+| <a id="notegrant"></a> `noteGrant` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `id`: `string`; `grant`: \{ `discountId?`: `string`; `endsAt?`: `number`; `done?`: `boolean`; \}; \}, `null`\> |
+| <a id="finishreward"></a> `finishReward` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `id`: `string`; \}, `boolean`\> |
+| <a id="deferreward"></a> `deferReward` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `id`: `string`; `until`: `number`; \}, `null`\> |
+| <a id="closeunrewarded"></a> `closeUnrewarded` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `id`: `string`; `now`: `number`; \}, `boolean`\> |
+| <a id="voidreferral"></a> `voidReferral` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `id`: `string`; `reason`: `"refunded"` \| `"administrator"` \| `"account_erased"`; \}, `boolean`\> |
 
 ***
 
 ### ReferralComponents
 
-Defined in: [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts)
-
 The components `setupReferrals` is given: the app's generated `components`.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="backend-1"></a> `backend` | \{ `referrals`: [`ReferralRefs`](#referralrefs); \} | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| `backend.referrals` | [`ReferralRefs`](#referralrefs) | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="backend-1"></a> `backend` | \{ `referrals`: [`ReferralRefs`](#referralrefs); \} |
+| `backend.referrals` | [`ReferralRefs`](#referralrefs) |
 
 ***
 
 ### StoredTerms
 
-Defined in: [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts)
-
 The terms a referral keeps from its claim.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="referred"></a> `referred?` | \| \{ `discount`: `string`; \} \| \{ `trialDays`: `number`; \} | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="referrer"></a> `referrer?` | \| \{ `pack`: `string`; \} \| \{ `months`: `number`; `plan?`: `string`; \} | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="holdms"></a> `holdMs` | `number` | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="caps"></a> `caps` | \{ `perReferrer`: `number` \| `null`; `perMonth`: `number` \| `null`; \} | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| `caps.perReferrer` | `number` \| `null` | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| `caps.perMonth` | `number` \| `null` | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="referred"></a> `referred?` | \| \{ `discount`: `string`; \} \| \{ `trialDays`: `number`; \} |
+| <a id="referrer"></a> `referrer?` | \| \{ `pack`: `string`; \} \| \{ `months`: `number`; `plan?`: `string`; \} |
+| <a id="holdms"></a> `holdMs` | `number` |
+| <a id="caps"></a> `caps` | \{ `perReferrer`: `number` \| `null`; `perMonth`: `number` \| `null`; \} |
+| `caps.perReferrer` | `number` \| `null` |
+| `caps.perMonth` | `number` \| `null` |
 
 ***
 
 ### ReferralEntry
 
-Defined in: [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts)
-
 One referral as its referrer reads it: a state and a time, never who the other person is.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="id-9"></a> `id` | `string` | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="state"></a> `state` | [`ReferralState`](#referralstate) | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="claimedat-1"></a> `claimedAt` | `number` | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="rewardedat"></a> `rewardedAt` | `number` \| `null` | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="id-9"></a> `id` | `string` |
+| <a id="state"></a> `state` | [`ReferralState`](#referralstate) |
+| <a id="claimedat-1"></a> `claimedAt` | `number` |
+| <a id="rewardedat"></a> `rewardedAt` | `number` \| `null` |
 
 ***
 
 ### DueReferral
 
-Defined in: [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts)
-
 A referral as the sweep grants it.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="id-10"></a> `id` | `string` | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="state-1"></a> `state` | `string` | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="referrerid"></a> `referrerId` | `string` | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="referredid"></a> `referredId` | `string` | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="orderid-4"></a> `orderId` | `string` | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="entityid-6"></a> `entityId` | `string` | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="terms"></a> `terms` | [`StoredTerms`](#storedterms) | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="grant"></a> `grant?` | \{ `discountId?`: `string`; `endsAt?`: `number`; `done?`: `boolean`; \} | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| `grant.discountId?` | `string` | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| `grant.endsAt?` | `number` | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| `grant.done?` | `boolean` | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="id-10"></a> `id` | `string` |
+| <a id="state-1"></a> `state` | `string` |
+| <a id="referrerid"></a> `referrerId` | `string` |
+| <a id="referredid"></a> `referredId` | `string` |
+| <a id="orderid-4"></a> `orderId` | `string` |
+| <a id="entityid-6"></a> `entityId` | `string` |
+| <a id="terms"></a> `terms` | [`StoredTerms`](#storedterms) |
+| <a id="grant"></a> `grant?` | \{ `discountId?`: `string`; `endsAt?`: `number`; `done?`: `boolean`; \} |
+| `grant.discountId?` | `string` |
+| `grant.endsAt?` | `number` |
+| `grant.done?` | `boolean` |
 
 ***
 
 ### ReferralConsoleRow
 
-Defined in: [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts)
-
 One referral row of the admin console.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="id-11"></a> `id` | `string` | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="referrerid-1"></a> `referrerId` | `string` | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="state-2"></a> `state` | [`ReferralState`](#referralstate) | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="claimedat-2"></a> `claimedAt` | `number` | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="paidat-1"></a> `paidAt` | `number` \| `null` | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="holduntil"></a> `holdUntil` | `number` \| `null` | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="rewardedat-1"></a> `rewardedAt` | `number` \| `null` | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="flags"></a> `flags` | `string`[] | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="released"></a> `released` | `boolean` | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="capped"></a> `capped` | `boolean` | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="voidedfor"></a> `voidedFor` | `string` \| `null` | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="id-11"></a> `id` | `string` |
+| <a id="referrerid-1"></a> `referrerId` | `string` |
+| <a id="state-2"></a> `state` | [`ReferralState`](#referralstate) |
+| <a id="claimedat-2"></a> `claimedAt` | `number` |
+| <a id="paidat-1"></a> `paidAt` | `number` \| `null` |
+| <a id="holduntil"></a> `holdUntil` | `number` \| `null` |
+| <a id="rewardedat-1"></a> `rewardedAt` | `number` \| `null` |
+| <a id="flags"></a> `flags` | `string`[] |
+| <a id="released"></a> `released` | `boolean` |
+| <a id="capped"></a> `capped` | `boolean` |
+| <a id="voidedfor"></a> `voidedFor` | `string` \| `null` |
 
 ***
 
 ### ReferralConsoleRows
-
-Defined in: [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts)
 
 What the component answers the console.
 
@@ -2032,24 +1854,22 @@ What the component answers the console.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="totals-1"></a> `totals` | \{ `claimed`: `number`; `held`: `number`; `rewarded`: `number`; `voided`: `number`; `capped`: `number`; `flagged`: `number`; \} | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| `totals.claimed` | `number` | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| `totals.held` | `number` | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| `totals.rewarded` | `number` | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| `totals.voided` | `number` | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| `totals.capped` | `number` | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| `totals.flagged` | `number` | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="top"></a> `top` | \{ `referrerId`: `string`; `name`: `string` \| `null`; `referrals`: `number`; `rewarded`: `number`; \}[] | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="flagged"></a> `flagged` | [`ReferralConsoleRow`](#referralconsolerow)[] | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="history"></a> `history` | [`ReferralConsoleRow`](#referralconsolerow)[] | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="totals-1"></a> `totals` | \{ `claimed`: `number`; `held`: `number`; `rewarded`: `number`; `voided`: `number`; `capped`: `number`; `flagged`: `number`; \} |
+| `totals.claimed` | `number` |
+| `totals.held` | `number` |
+| `totals.rewarded` | `number` |
+| `totals.voided` | `number` |
+| `totals.capped` | `number` |
+| `totals.flagged` | `number` |
+| <a id="top"></a> `top` | \{ `referrerId`: `string`; `name`: `string` \| `null`; `referrals`: `number`; `rewarded`: `number`; \}[] |
+| <a id="flagged"></a> `flagged` | [`ReferralConsoleRow`](#referralconsolerow)[] |
+| <a id="history"></a> `history` | [`ReferralConsoleRow`](#referralconsolerow)[] |
 
 ***
 
 ### ReferralConsole
-
-Defined in: [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts)
 
 The referrals view of the admin console.
 
@@ -2059,189 +1879,169 @@ The referrals view of the admin console.
 
 #### Properties
 
-| Property | Type | Description | Inherited from | Defined in |
-| ------ | ------ | ------ | ------ | ------ |
-| <a id="totals-2"></a> `totals` | \{ `claimed`: `number`; `held`: `number`; `rewarded`: `number`; `voided`: `number`; `capped`: `number`; `flagged`: `number`; \} | - | [`ReferralConsoleRows`](#referralconsolerows).[`totals`](#totals-1) | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| `totals.claimed` | `number` | - | - | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| `totals.held` | `number` | - | - | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| `totals.rewarded` | `number` | - | - | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| `totals.voided` | `number` | - | - | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| `totals.capped` | `number` | - | - | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| `totals.flagged` | `number` | - | - | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="top-1"></a> `top` | \{ `referrerId`: `string`; `name`: `string` \| `null`; `referrals`: `number`; `rewarded`: `number`; \}[] | - | [`ReferralConsoleRows`](#referralconsolerows).[`top`](#top) | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="flagged-1"></a> `flagged` | [`ReferralConsoleRow`](#referralconsolerow)[] | - | [`ReferralConsoleRows`](#referralconsolerows).[`flagged`](#flagged) | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="history-1"></a> `history` | [`ReferralConsoleRow`](#referralconsolerow)[] | - | [`ReferralConsoleRows`](#referralconsolerows).[`history`](#history) | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="program"></a> `program` | [`ReferralProgram`](#referralprogram) | The program's terms, as `setupReferrals` was given them. | - | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
+| Property | Type | Description | Inherited from |
+| ------ | ------ | ------ | ------ |
+| <a id="totals-2"></a> `totals` | \{ `claimed`: `number`; `held`: `number`; `rewarded`: `number`; `voided`: `number`; `capped`: `number`; `flagged`: `number`; \} | - | [`ReferralConsoleRows`](#referralconsolerows).[`totals`](#totals-1) |
+| `totals.claimed` | `number` | - | - |
+| `totals.held` | `number` | - | - |
+| `totals.rewarded` | `number` | - | - |
+| `totals.voided` | `number` | - | - |
+| `totals.capped` | `number` | - | - |
+| `totals.flagged` | `number` | - | - |
+| <a id="top-1"></a> `top` | \{ `referrerId`: `string`; `name`: `string` \| `null`; `referrals`: `number`; `rewarded`: `number`; \}[] | - | [`ReferralConsoleRows`](#referralconsolerows).[`top`](#top) |
+| <a id="flagged-1"></a> `flagged` | [`ReferralConsoleRow`](#referralconsolerow)[] | - | [`ReferralConsoleRows`](#referralconsolerows).[`flagged`](#flagged) |
+| <a id="history-1"></a> `history` | [`ReferralConsoleRow`](#referralconsolerow)[] | - | [`ReferralConsoleRows`](#referralconsolerows).[`history`](#history) |
+| <a id="program"></a> `program` | [`ReferralProgram`](#referralprogram) | The program's terms, as `setupReferrals` was given them. | - |
 
 ***
 
 ### ReferralProgram
 
-Defined in: [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts)
-
 The program a page describes: what each side gets. `null` for a side with no reward.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="referred-1"></a> `referred` | [`ReferredOffer`](#referredoffer) \| `null` | - | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="referrer-1"></a> `referrer` | [`ReferrerOffer`](#referreroffer) \| `null` | - | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="holddays"></a> `holdDays` | `number` | The hold, in days. | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="caps-1"></a> `caps` | \{ `perReferrer`: `number` \| `null`; `perMonth`: `number` \| `null`; \} | - | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| `caps.perReferrer` | `number` \| `null` | - | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| `caps.perMonth` | `number` \| `null` | - | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="referred-1"></a> `referred` | [`ReferredOffer`](#referredoffer) \| `null` | - |
+| <a id="referrer-1"></a> `referrer` | [`ReferrerOffer`](#referreroffer) \| `null` | - |
+| <a id="holddays"></a> `holdDays` | `number` | The hold, in days. |
+| <a id="caps-1"></a> `caps` | \{ `perReferrer`: `number` \| `null`; `perMonth`: `number` \| `null`; \} | - |
+| `caps.perReferrer` | `number` \| `null` | - |
+| `caps.perMonth` | `number` \| `null` | - |
 
 ***
 
 ### ReferralCodeView
 
-Defined in: [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts)
-
 A person's own code and the program it belongs to.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="code-3"></a> `code` | `string` | The code, `/r/<code>` or `?ref=<code>`. | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="sharepages"></a> `sharePages` | `boolean` | Whether the share pages the person's rows have carry the code. | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="program-1"></a> `program` | [`ReferralProgram`](#referralprogram) | - | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="code-3"></a> `code` | `string` | The code, `/r/<code>` or `?ref=<code>`. |
+| <a id="sharepages"></a> `sharePages` | `boolean` | Whether the share pages the person's rows have carry the code. |
+| <a id="program-1"></a> `program` | [`ReferralProgram`](#referralprogram) | - |
 
 ***
 
 ### ReferralsView
 
-Defined in: [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts)
-
 A person's referrals.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="claimed"></a> `claimed` | `number` | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="held"></a> `held` | `number` | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="rewarded"></a> `rewarded` | `number` | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="referrals"></a> `referrals` | [`ReferralEntry`](#referralentry)[] | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="claimed"></a> `claimed` | `number` |
+| <a id="held"></a> `held` | `number` |
+| <a id="rewarded"></a> `rewarded` | `number` |
+| <a id="referrals"></a> `referrals` | [`ReferralEntry`](#referralentry)[] |
 
 ***
 
 ### ReferralPreview
 
-Defined in: [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts)
-
 What a visitor reads on the page a referral link opens.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="inviter"></a> `inviter` | `string` \| `null` | The first name of the person who invited them, when they have one. | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="program-2"></a> `program` | [`ReferralProgram`](#referralprogram) | - | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="inviter"></a> `inviter` | `string` \| `null` | The first name of the person who invited them, when they have one. |
+| <a id="program-2"></a> `program` | [`ReferralProgram`](#referralprogram) | - |
 
 ***
 
 ### ReferralsApi
 
-Defined in: [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts)
-
 The public functions `backend/referrals.ts` re-exports.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="getreferralcode"></a> `getReferralCode` | `RegisteredMutation`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`ReferralCodeView`](#referralcodeview)\>\> | The signed-in person's code, made on the first call, and the program it belongs to. | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="getreferrals"></a> `getReferrals` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`ReferralsView`](#referralsview) \| `null`\>\> | The signed-in person's referrals: counts, and each one's state. `null` when signed out. | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="claimreferral"></a> `claimReferral` | `RegisteredMutation`\<`"public"`, \{ `code`: `string`; `fromSignIn?`: `boolean`; \}, `Promise`\< \| \{ `claimed`: `true`; \} \| \{ `claimed`: `false`; `reason`: [`ClaimRefusal`](#claimrefusal); \}\>\> | Claim a code for the signed-in account, the explicit step of a referral. A code that cannot be used is ignored, never an error: `claimed` is `false` and `reason` says why, and the sign-up goes on. `fromSignIn` is the claim a link's page runs on its own after the sign-in it sent the visitor to: it needs a sign-in from the last ten minutes (`reauthentication_required` else), so a crafted link opened by someone signed in earlier claims nothing by itself. | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="previewreferral"></a> `previewReferral` | `RegisteredQuery`\<`"public"`, \{ `code`: `string`; \}, `Promise`\<[`ReferralPreview`](#referralpreview) \| `null`\>\> | What a link's code offers, for the page it opens. Anyone may read it. `null` for a code that is none, or of someone who cannot invite. | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="setreferralsharing"></a> `setReferralSharing` | `RegisteredMutation`\<`"public"`, \{ `share`: `boolean`; \}, `Promise`\<`null`\>\> | Choose whether share pages carry the signed-in person's code. | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="getreferralconsole"></a> `getReferralConsole` | `RegisteredQuery`\<`"public"`, \{ `referrerId?`: `string`; \}, `Promise`\<[`ReferralConsole`](#referralconsole) \| `null`\>\> | The admin console's referrals view. `null` for anyone who is not an administrator now. | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="resolvereferral"></a> `resolveReferral` | `RegisteredMutation`\<`"public"`, \{ `id`: `string`; `resolution`: `"release"` \| `"void"`; \}, `Promise`\<\{ `resolved`: `boolean`; \}\>\> | Release or void a flagged referral's reward. An administrator's, in person, with a recent sign-in. | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="runreferralsweep"></a> `runReferralSweep` | `RegisteredAction`\<`"internal"`, \{ `op?`: `"sweep"`; `referralId?`: `string`; \}, `Promise`\<`null`\>\> | The sweep that rewards what is due; woken by the component's cron. Internal. | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="getreferralcode"></a> `getReferralCode` | `RegisteredMutation`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`ReferralCodeView`](#referralcodeview)\>\> | The signed-in person's code, made on the first call, and the program it belongs to. |
+| <a id="getreferrals"></a> `getReferrals` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`ReferralsView`](#referralsview) \| `null`\>\> | The signed-in person's referrals: counts, and each one's state. `null` when signed out. |
+| <a id="claimreferral"></a> `claimReferral` | `RegisteredMutation`\<`"public"`, \{ `code`: `string`; `fromSignIn?`: `boolean`; \}, `Promise`\< \| \{ `claimed`: `true`; \} \| \{ `claimed`: `false`; `reason`: [`ClaimRefusal`](#claimrefusal); \}\>\> | Claim a code for the signed-in account, the explicit step of a referral. A code that cannot be used is ignored, never an error: `claimed` is `false` and `reason` says why, and the sign-up goes on. `fromSignIn` is the claim a link's page runs on its own after the sign-in it sent the visitor to: it needs a sign-in from the last ten minutes (`reauthentication_required` else), so a crafted link opened by someone signed in earlier claims nothing by itself. |
+| <a id="previewreferral"></a> `previewReferral` | `RegisteredQuery`\<`"public"`, \{ `code`: `string`; \}, `Promise`\<[`ReferralPreview`](#referralpreview) \| `null`\>\> | What a link's code offers, for the page it opens. Anyone may read it. `null` for a code that is none, or of someone who cannot invite. |
+| <a id="setreferralsharing"></a> `setReferralSharing` | `RegisteredMutation`\<`"public"`, \{ `share`: `boolean`; \}, `Promise`\<`null`\>\> | Choose whether share pages carry the signed-in person's code. |
+| <a id="getreferralconsole"></a> `getReferralConsole` | `RegisteredQuery`\<`"public"`, \{ `referrerId?`: `string`; \}, `Promise`\<[`ReferralConsole`](#referralconsole) \| `null`\>\> | The admin console's referrals view. `null` for anyone who is not an administrator now. |
+| <a id="resolvereferral"></a> `resolveReferral` | `RegisteredMutation`\<`"public"`, \{ `id`: `string`; `resolution`: `"release"` \| `"void"`; \}, `Promise`\<\{ `resolved`: `boolean`; \}\>\> | Release or void a flagged referral's reward. An administrator's, in person, with a recent sign-in. |
+| <a id="runreferralsweep"></a> `runReferralSweep` | `RegisteredAction`\<`"internal"`, \{ `op?`: `"sweep"`; `referralId?`: `string`; \}, `Promise`\<`null`\>\> | The sweep that rewards what is due; woken by the component's cron. Internal. |
 
 ***
 
 ### SetupReferralsOptions
 
-Defined in: [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts)
-
 What `setupReferrals` takes.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="billing-1"></a> `billing` | [`Billing`](#billing) | The app's `setupBilling` instance: it grants the rewards and reports the payments and refunds. | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="rewards"></a> `rewards?` | [`ReferralRewards`](#referralrewards) | What each side gets. With none, the program still attributes sign-ups. | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="hold"></a> `hold?` | `number` | How long a reward waits after the first payment (milliseconds). 30 days by default, 14 at the least. | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="caps-2"></a> `caps?` | [`ReferralCaps`](#referralcaps) | How many rewards one referrer earns, and the program grants in a month. | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="billing-1"></a> `billing` | [`Billing`](#billing) | The app's `setupBilling` instance: it grants the rewards and reports the payments and refunds. |
+| <a id="rewards"></a> `rewards?` | [`ReferralRewards`](#referralrewards) | What each side gets. With none, the program still attributes sign-ups. |
+| <a id="hold"></a> `hold?` | `number` | How long a reward waits after the first payment (milliseconds). 30 days by default, 14 at the least. |
+| <a id="caps-2"></a> `caps?` | [`ReferralCaps`](#referralcaps) | How many rewards one referrer earns, and the program grants in a month. |
 
 ***
 
 ### Referrals
 
-Defined in: [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts)
-
 The app's referral program, from [setupReferrals](#setupreferrals).
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="api-1"></a> `api` | [`ReferralsApi`](#referralsapi) | The public functions `backend/referrals.ts` re-exports. | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="codefor-1"></a> `codeFor` | (`ctx`, `userId`) => `Promise`\<`string` \| `null`\> | A person's code, for a page that carries it (a share page's badge). Made on the first call from a mutation or an action; a query reads the code that exists. `null` when the person has none, or turned the code off for their share pages. | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="claimfor"></a> `claimFor` | (`ctx`, `input`) => `Promise`\< \| \{ `claimed`: `true`; \} \| \{ `claimed`: `false`; `reason`: [`ClaimRefusal`](#claimrefusal); \}\> | Claim a new account's referral for `referrerId` from server code, in a mutation or an action: what a member's ticket does for the friend it admits (`access.memberTickets({ referrals })`). The referrer's code is made if they have none. The checks are the claim's own: the first referral claimed wins, an account older than a day is past attribution, an address that is the referrer's is refused, and the reward still waits for the first paid order and the hold. Never an error for a referral that cannot be claimed: `claimed` is `false` and `reason` says why. | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
-| <a id="terms-1"></a> `terms` | [`ReferralTerms`](#referralterms) | The program's terms as checked, with their defaults. | [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="api-1"></a> `api` | [`ReferralsApi`](#referralsapi) | The public functions `backend/referrals.ts` re-exports. |
+| <a id="codefor-1"></a> `codeFor` | (`ctx`, `userId`) => `Promise`\<`string` \| `null`\> | A person's code, for a page that carries it (a share page's badge). Made on the first call from a mutation or an action; a query reads the code that exists. `null` when the person has none, or turned the code off for their share pages. |
+| <a id="claimfor"></a> `claimFor` | (`ctx`, `input`) => `Promise`\< \| \{ `claimed`: `true`; \} \| \{ `claimed`: `false`; `reason`: [`ClaimRefusal`](#claimrefusal); \}\> | Claim a new account's referral for `referrerId` from server code, in a mutation or an action: what a member's ticket does for the friend it admits (`access.memberTickets({ referrals })`). The referrer's code is made if they have none. The checks are the claim's own: the first referral claimed wins, an account older than a day is past attribution, an address that is the referrer's is refused, and the reward still waits for the first paid order and the hold. Never an error for a referral that cannot be claimed: `claimed` is `false` and `reason` says why. |
+| <a id="terms-1"></a> `terms` | [`ReferralTerms`](#referralterms) | The program's terms as checked, with their defaults. |
 
 ***
 
 ### ReferralRewards
 
-Defined in: [src/convex/referral-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/referral-rules.ts)
-
 The rewards of a program; either side may be left out.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="referred-2"></a> `referred?` | [`ReferredReward`](#referredreward) | [src/convex/referral-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/referral-rules.ts) |
-| <a id="referrer-2"></a> `referrer?` | [`ReferrerReward`](#referrerreward) | [src/convex/referral-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/referral-rules.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="referred-2"></a> `referred?` | [`ReferredReward`](#referredreward) |
+| <a id="referrer-2"></a> `referrer?` | [`ReferrerReward`](#referrerreward) |
 
 ***
 
 ### ReferralCaps
 
-Defined in: [src/convex/referral-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/referral-rules.ts)
-
 The caps of a program.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="perreferrer"></a> `perReferrer?` | `number` | The most rewards one referrer earns. | [src/convex/referral-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/referral-rules.ts) |
-| <a id="permonth"></a> `perMonth?` | `number` | The most rewards the program grants in a calendar month. | [src/convex/referral-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/referral-rules.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="perreferrer"></a> `perReferrer?` | `number` | The most rewards one referrer earns. |
+| <a id="permonth"></a> `perMonth?` | `number` | The most rewards the program grants in a calendar month. |
 
 ***
 
 ### ReferralTerms
 
-Defined in: [src/convex/referral-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/referral-rules.ts)
-
 A program's terms as `setupReferrals` checks them: the rewards, the hold in milliseconds and the caps (`null` for none).
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="rewards-1"></a> `rewards` | [`ReferralRewards`](#referralrewards) | [src/convex/referral-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/referral-rules.ts) |
-| <a id="holdms-1"></a> `holdMs` | `number` | [src/convex/referral-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/referral-rules.ts) |
-| <a id="caps-3"></a> `caps` | \{ `perReferrer`: `number` \| `null`; `perMonth`: `number` \| `null`; \} | [src/convex/referral-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/referral-rules.ts) |
-| `caps.perReferrer` | `number` \| `null` | [src/convex/referral-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/referral-rules.ts) |
-| `caps.perMonth` | `number` \| `null` | [src/convex/referral-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/referral-rules.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="rewards-1"></a> `rewards` | [`ReferralRewards`](#referralrewards) |
+| <a id="holdms-1"></a> `holdMs` | `number` |
+| <a id="caps-3"></a> `caps` | \{ `perReferrer`: `number` \| `null`; `perMonth`: `number` \| `null`; \} |
+| `caps.perReferrer` | `number` \| `null` |
+| `caps.perMonth` | `number` \| `null` |
 
 ## Type Aliases
 
@@ -2250,8 +2050,6 @@ A program's terms as `setupReferrals` checks them: the rewards, the hold in mill
 ```ts
 type BillingLaunchReason = "no_access_token" | "no_catalog";
 ```
-
-Defined in: [src/convex/billing-launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/billing-launch.ts)
 
 Why billing sells nothing yet on a production deployment: no provider
 token (`no_access_token`), or a catalog `billing sync` has not pushed to
@@ -2272,8 +2070,6 @@ type BillingLaunch =
 };
 ```
 
-Defined in: [src/convex/billing-launch.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/billing-launch.ts)
-
 Whether billing sells on a deployment. Billing is not launched while a
 production deployment has no provider token or no production catalog:
 the provider's account review can come after an app opens to its first
@@ -2289,8 +2085,6 @@ other deployment billing runs on the provider's sandbox, and is launched.
 type CatalogInterval = "month" | "year";
 ```
 
-Defined in: [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts)
-
 A billing interval a plan is sold at: a product per interval, each with its own price.
 
 ***
@@ -2300,8 +2094,6 @@ A billing interval a plan is sold at: a product per interval, each with its own 
 ```ts
 type CatalogCurrencyPrices = Record<string, CatalogPlanPrices>;
 ```
-
-Defined in: [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts)
 
 A plan's prices in several currencies: each lower-case ISO 4217 code to
 the plan's prices in it, `{ usd: { month: 2900 }, eur: { month: 2700 } }`.
@@ -2319,8 +2111,6 @@ currency and the subscription is the same plan.
 type CatalogPackPrices = Record<string, number>;
 ```
 
-Defined in: [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts)
-
 A pack's price in several currencies: each lower-case ISO 4217 code to
 the price in cents, `{ usd: 2000, eur: 1800 }`. One of them is the
 catalog's [BillingCatalog.currency](#currency).
@@ -2337,8 +2127,6 @@ type CatalogDiscountDuration =
   months: number;
 };
 ```
-
-Defined in: [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts)
 
 How long a discount takes money off: the first payment only (`'once'`),
 every payment while the subscription lasts (`'forever'`), or the payments
@@ -2361,8 +2149,6 @@ type CatalogDiscount = CatalogDiscountTerms & (
   percentOff?: never;
 });
 ```
-
-Defined in: [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts)
 
 A promotion: a discount declared in the catalog and pushed by `billing
 sync` as the provider's own discount, found again by its key. A
@@ -2390,8 +2176,6 @@ discounts: {
 type BillingAudit = Pick<Audit, "recordBackendEvent">;
 ```
 
-Defined in: [src/convex/integrations/billing/activity.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/activity.ts)
-
 Records events through the shared event path: the app's `setupAudit` instance, or the component's own.
 
 ***
@@ -2401,8 +2185,6 @@ Records events through the shared event path: the app's `setupAudit` instance, o
 ```ts
 type CommerceEventHandler<Ctx> = (ctx, event, delivery) => Promise<void>;
 ```
-
-Defined in: [src/convex/integrations/billing/commerce-webhooks.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/commerce-webhooks.ts)
 
 What the app does with a verified, neutral billing event. It must be idempotent: a provider retries until it gets a 2xx.
 
@@ -2433,8 +2215,6 @@ What the app does with a verified, neutral billing event. It must be idempotent:
 type BillingProviderName = "polar" | "stripe" | "dodo" | "creem";
 ```
 
-Defined in: [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts)
-
 The merchants of record the package sells through.
 
 ***
@@ -2445,8 +2225,6 @@ The merchants of record the package sells through.
 type ProviderEnvironment = "sandbox" | "production";
 ```
 
-Defined in: [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts)
-
 The provider's environment: its sandbox (test mode) or production (live mode).
 
 ***
@@ -2456,8 +2234,6 @@ The provider's environment: its sandbox (test mode) or production (live mode).
 ```ts
 type NeutralSubscriptionStatus = "trialing" | "active" | "past_due" | "paused" | "ended" | "incomplete";
 ```
-
-Defined in: [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts)
 
 A subscription's status in neutral words.
 
@@ -2495,8 +2271,6 @@ type NeutralBillingEvent =
 };
 ```
 
-Defined in: [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts)
-
 A verified delivery, read into what it means for the app. A provider's
 event that changes nothing the package keeps reads as `ignored`, with its
 own type kept for the delivery log. An `order.paid` carries its
@@ -2521,8 +2295,6 @@ type InvoiceAnswer =
 };
 ```
 
-Defined in: [src/convex/integrations/billing/providers/types.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/types.ts)
-
 Where a customer reads an order's invoice: a link, or the PDF itself (Dodo serves the bytes).
 
 ***
@@ -2533,8 +2305,6 @@ Where a customer reads an order's invoice: a link, or the PDF itself (Dodo serve
 type DiscountInput = Parameters<typeof discountsCreate>[1];
 ```
 
-Defined in: [src/convex/integrations/billing/types/base.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/base.ts)
-
 Full discount-create payload (derived from the provider SDK) — fixed or percentage.
 
 ***
@@ -2544,8 +2314,6 @@ Full discount-create payload (derived from the provider SDK) — fixed or percen
 ```ts
 type ProrationBehavior = "invoice" | "prorate" | "next_period" | "reset";
 ```
-
-Defined in: [src/convex/integrations/billing/types/base.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/base.ts)
 
 How the provider settles the money difference when a subscription switches
 product mid-period (`proration_behavior`). Omit to use the organization's
@@ -2558,8 +2326,6 @@ configured default.
 ```ts
 type ClientProrationBehavior = "invoice" | "prorate";
 ```
-
-Defined in: [src/convex/integrations/billing/types/base.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/base.ts)
 
 The subset of [ProrationBehavior](#prorationbehavior) a **client** may choose. `invoice`
 and `prorate` both settle the difference now; `next_period` and `reset`
@@ -2585,8 +2351,6 @@ type CancellationReason =
   | "other";
 ```
 
-Defined in: [src/convex/integrations/billing/types/base.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/base.ts)
-
 The provider's churn-reason enum, recorded with a cancellation. Only set it
 when the customer actually told you — it surfaces to them in their purchases
 library, so it is their words, not an internal note.
@@ -2604,8 +2368,6 @@ type RefundReason =
   | "satisfaction_guarantee"
   | "other";
 ```
-
-Defined in: [src/convex/integrations/billing/types/base.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/base.ts)
 
 Why an order was refunded (provider `refunds.create` reason).
 
@@ -2628,8 +2390,6 @@ type SaveOfferRule =
 };
 ```
 
-Defined in: [src/convex/integrations/billing/types/lifecycle.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/lifecycle.ts)
-
 The one offer the cancel flow makes for a cancellation reason: a pause of
 1 to 3 months at the period's end, a switch to a cheaper plan of the
 catalog at the period's end (its key), or a discount of the catalog
@@ -2645,8 +2405,6 @@ type CurrentSubscriptions = {
 } & Record<string, unknown>;
 ```
 
-Defined in: [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts)
-
 What `getCurrentSubscription` returns once `multipleSubscriptions`
 ([SetupBillingConfig](#setupbillingconfig)) is on: the array leads,
 because with add-ons there is no single "the" subscription. The primary
@@ -2658,9 +2416,9 @@ in the catalog, or not started yet).
 
 #### Type Declaration
 
-| Name | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| `subscriptions` | `Record`\<`string`, `unknown`\>[] | Every live subscription, in the provider's order. | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
+| Name | Type | Description |
+| ------ | ------ | ------ |
+| `subscriptions` | `Record`\<`string`, `unknown`\>[] | Every live subscription, in the provider's order. |
 
 ***
 
@@ -2679,8 +2437,6 @@ type BillingOrder = {
 } & Record<string, unknown>;
 ```
 
-Defined in: [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts)
-
 A past charge, normalized for a Convex action's return value: the provider's
 `Order` fields with every date rendered as an ISO string (Convex cannot
 serialize `Date`). The index signature keeps every other provider field
@@ -2688,16 +2444,16 @@ reachable without a cast.
 
 #### Type Declaration
 
-| Name | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| `id` | `string` | - | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| `createdAt` | `string` | - | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| `status` | `string` | - | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| `totalAmount` | `number` | Amount in the currency's minor unit (cents), after discounts and taxes. | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| `currency` | `string` | - | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| `paid` | `boolean` | - | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| `invoiceNumber` | `string` \| `null` | Assigned when the invoice is finalized; `null` on draft orders. | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| `isInvoiceGenerated` | `boolean` | Whether an invoice PDF exists yet — [Billing.getInvoiceUrl](#getinvoiceurl) needs one. | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
+| Name | Type | Description |
+| ------ | ------ | ------ |
+| `id` | `string` | - |
+| `createdAt` | `string` | - |
+| `status` | `string` | - |
+| `totalAmount` | `number` | Amount in the currency's minor unit (cents), after discounts and taxes. |
+| `currency` | `string` | - |
+| `paid` | `boolean` | - |
+| `invoiceNumber` | `string` \| `null` | Assigned when the invoice is finalized; `null` on draft orders. |
+| `isInvoiceGenerated` | `boolean` | Whether an invoice PDF exists yet — [Billing.getInvoiceUrl](#getinvoiceurl) needs one. |
 
 ***
 
@@ -2714,8 +2470,6 @@ type UsageEvent = {
 } & Record<string, unknown>;
 ```
 
-Defined in: [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts)
-
 One ingested usage event as the provider's events API returns it, normalized
 for a Convex action's return value (dates as ISO strings). `units` is
 resolved from the meter's value property — the same property a spend ingests
@@ -2725,14 +2479,14 @@ the catalog names it.
 
 #### Type Declaration
 
-| Name | Type | Defined in |
-| ------ | ------ | ------ |
-| `id` | `string` | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| `timestamp` | `string` | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| `name` | `string` | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| `units?` | `number` | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| `unit?` | [`MeterUnit`](#meterunit) | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| `metadata?` | `Record`\<`string`, `string` \| `number` \| `boolean`\> | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
+| Name | Type |
+| ------ | ------ |
+| `id` | `string` |
+| `timestamp` | `string` |
+| `name` | `string` |
+| `units?` | `number` |
+| `unit?` | [`MeterUnit`](#meterunit) |
+| `metadata?` | `Record`\<`string`, `string` \| `number` \| `boolean`\> |
 
 ***
 
@@ -2759,8 +2513,6 @@ type CheckoutOptions = {
 };
 ```
 
-Defined in: [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts)
-
 Everything [Billing.api](#api)'s `generateCheckoutLink` accepts from a
 client. A type alias rather than an interface so it can type the
 registered action itself (Convex's `DefaultFunctionArgs` needs an implicit
@@ -2776,24 +2528,24 @@ a discount by id are the server's choice, through [Billing.checkout](#checkout).
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="productids"></a> `productIds` | `string`[] | Provider product ids, each one from the app's catalog. | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="origin"></a> `origin` | `string` | The origin of the page embedding the checkout (for the iframe handshake). | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="successurl-1"></a> `successUrl` | `string` | Where the buyer lands after paying. | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="subscriptionid-8"></a> `subscriptionId?` | `string` | Upgrade one of the entity's own free subscriptions instead of starting a new one. A plan's checkout upgrades the entity's free plan without it: the server names it. | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="metadata-4"></a> `metadata?` | `Record`\<`string`, `string`\> | The app's own keys: none the package reads back (see `RESERVED_METADATA_KEYS`). | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="locale-1"></a> `locale?` | `string` | BCP-47 language tag for the checkout UI. | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="currency-5"></a> `currency?` | `string` | The currency to pay in, lower-case ISO 4217: one the catalog prices every product of the checkout in (`getPricing` lists them), else the checkout is refused as `invalid_input` (`currency`). Omit for the catalog's own. | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="customeripaddress"></a> `customerIpAddress?` | `string` | The visitor's IP address, for the provider's local pricing: it picks the currency and pre-fills the billing country from the address that creates the checkout, which is otherwise the deployment's. The `useBilling` checkout reads it from the app's server (`/api/backend/visitor-ip`) and sends it; nothing keeps it. | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="prefill"></a> `prefill?` | [`CheckoutPrefill`](#checkoutprefill) | Pre-filled customer details. | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="customfields-3"></a> `customFields?` | `Record`\<`string`, `string` \| `number` \| `boolean`\> | Values for the organization's custom checkout fields, keyed by field slug. | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="requirebillingaddress"></a> `requireBillingAddress?` | `boolean` | Require the full billing address, not just the country. | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="allowdiscountcodes-1"></a> `allowDiscountCodes?` | `boolean` | Let the customer type a discount code into the provider's own checkout (default `true`). The provider validates it against the live catalog. | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="discountcode-1"></a> `discountCode?` | `string` | A discount code to apply up front: a campaign link's code, say. The provider checks it like one the customer typed, and a code it does not know refuses the checkout as `invalid_input` (`discountCode`). | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="discount-1"></a> `discount?` | `string` | A public promotion of the catalog to apply, by its key (`'launch'`): one with a `code`, for a product it applies to. Any other key is refused as `invalid_input` (`discount`), and so is one the provider no longer redeems (ended, used up), so the caller can check out without it. One discount per checkout: not beside `discountCode`. | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="utm"></a> `utm?` | [`CampaignAttribution`](#campaignattribution) | Campaign attribution, stored as `utm_*` metadata. | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| <a id="emailoptout"></a> `emailOptOut?` | `boolean` | The EU soft opt-in's box, where the checkout showed one (a topic of `setupEmail` has `softOptIn`): `true` when the person ticked "Don't email me", `false` when they left it. Paid, a checkout with `false` joins the person who opened it to those topics, recorded on the consent ledger with the checkout. Omit it where no box was shown: the order then joins nothing. | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="productids"></a> `productIds` | `string`[] | Provider product ids, each one from the app's catalog. |
+| <a id="origin"></a> `origin` | `string` | The origin of the page embedding the checkout (for the iframe handshake). |
+| <a id="successurl-1"></a> `successUrl` | `string` | Where the buyer lands after paying. |
+| <a id="subscriptionid-8"></a> `subscriptionId?` | `string` | Upgrade one of the entity's own free subscriptions instead of starting a new one. A plan's checkout upgrades the entity's free plan without it: the server names it. |
+| <a id="metadata-4"></a> `metadata?` | `Record`\<`string`, `string`\> | The app's own keys: none the package reads back (see `RESERVED_METADATA_KEYS`). |
+| <a id="locale-1"></a> `locale?` | `string` | BCP-47 language tag for the checkout UI. |
+| <a id="currency-5"></a> `currency?` | `string` | The currency to pay in, lower-case ISO 4217: one the catalog prices every product of the checkout in (`getPricing` lists them), else the checkout is refused as `invalid_input` (`currency`). Omit for the catalog's own. |
+| <a id="customeripaddress"></a> `customerIpAddress?` | `string` | The visitor's IP address, for the provider's local pricing: it picks the currency and pre-fills the billing country from the address that creates the checkout, which is otherwise the deployment's. The `useBilling` checkout reads it from the app's server (`/api/backend/visitor-ip`) and sends it; nothing keeps it. |
+| <a id="prefill"></a> `prefill?` | [`CheckoutPrefill`](#checkoutprefill) | Pre-filled customer details. |
+| <a id="customfields-3"></a> `customFields?` | `Record`\<`string`, `string` \| `number` \| `boolean`\> | Values for the organization's custom checkout fields, keyed by field slug. |
+| <a id="requirebillingaddress"></a> `requireBillingAddress?` | `boolean` | Require the full billing address, not just the country. |
+| <a id="allowdiscountcodes-1"></a> `allowDiscountCodes?` | `boolean` | Let the customer type a discount code into the provider's own checkout (default `true`). The provider validates it against the live catalog. |
+| <a id="discountcode-1"></a> `discountCode?` | `string` | A discount code to apply up front: a campaign link's code, say. The provider checks it like one the customer typed, and a code it does not know refuses the checkout as `invalid_input` (`discountCode`). |
+| <a id="discount-1"></a> `discount?` | `string` | A public promotion of the catalog to apply, by its key (`'launch'`): one with a `code`, for a product it applies to. Any other key is refused as `invalid_input` (`discount`), and so is one the provider no longer redeems (ended, used up), so the caller can check out without it. One discount per checkout: not beside `discountCode`. |
+| <a id="utm"></a> `utm?` | [`CampaignAttribution`](#campaignattribution) | Campaign attribution, stored as `utm_*` metadata. |
+| <a id="emailoptout"></a> `emailOptOut?` | `boolean` | The EU soft opt-in's box, where the checkout showed one (a topic of `setupEmail` has `softOptIn`): `true` when the person ticked "Don't email me", `false` when they left it. Paid, a checkout with `false` joins the person who opened it to those topics, recorded on the consent ledger with the checkout. Omit it where no box was shown: the order then joins nothing. |
 
 ***
 
@@ -2806,18 +2558,16 @@ type ServerCheckoutOptions = CheckoutOptions & {
 };
 ```
 
-Defined in: [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts)
-
 What [Billing.checkout](#checkout) takes from server code: everything a client
 may send, plus what only the server chooses. Its `discount` may name any
 discount of the catalog, one without a code included.
 
 #### Type Declaration
 
-| Name | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| `trial?` | [`CheckoutTrial`](#checkouttrial) \| `false` | The trial for this checkout: `false` removes the product's own, an override grants at most 30 days. Omit to keep the product's own trial. | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
-| `discountId?` | `string` | Pre-apply a discount by **id** — the form the provider's checkout payload takes, and the server's to choose: a 100% discount minted for one claim must never be a client's to name. Prefer `discount` for a catalog promotion. | [src/convex/integrations/billing/types/options.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/options.ts) |
+| Name | Type | Description |
+| ------ | ------ | ------ |
+| `trial?` | [`CheckoutTrial`](#checkouttrial) \| `false` | The trial for this checkout: `false` removes the product's own, an override grants at most 30 days. Omit to keep the product's own trial. |
+| `discountId?` | `string` | Pre-apply a discount by **id** — the form the provider's checkout payload takes, and the server's to choose: a 100% discount minted for one claim must never be a client's to name. Prefer `discount` for a catalog promotion. |
 
 ***
 
@@ -2836,8 +2586,6 @@ type BenefitKind =
   | "other";
 ```
 
-Defined in: [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts)
-
 What a granted benefit gives, in the package's own words rather than the
 provider's benefit types: a license key, file downloads, a role in a
 community server, access to a code repository, a shared chat channel, a
@@ -2851,8 +2599,6 @@ catalog, or `other` for a type newer than the package.
 ```ts
 type RevenueInterval = "day" | "week" | "month";
 ```
-
-Defined in: [src/convex/integrations/billing/types/revenue.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/revenue.ts)
 
 How the periods of a read are cut: per day, week or month, as the provider counts them (in UTC).
 
@@ -2882,8 +2628,6 @@ type RevenueMetric =
   | "grossMarginPercentage";
 ```
 
-Defined in: [src/convex/integrations/billing/types/revenue.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/revenue.ts)
-
 One metric a read returns: money in cents, a count, or a rate as a fraction.
 
 ***
@@ -2894,8 +2638,6 @@ One metric a read returns: money in cents, a count, or a rate as a fraction.
 type RevenueValues = Record<RevenueMetric, number | null>;
 ```
 
-Defined in: [src/convex/integrations/billing/types/revenue.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/revenue.ts)
-
 A value of every metric; `null` where the provider has none (a margin before any cost was reported).
 
 ***
@@ -2905,8 +2647,6 @@ A value of every metric; `null` where the provider has none (a margin before any
 ```ts
 type BillingWebhookEventHandlers = WebhookEventHandlers;
 ```
-
-Defined in: [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts)
 
 Per-event billing webhook handlers, keyed by the provider's event names
 (`'order.paid'`, `'subscription.active'`, …). Service-neutral alias for the
@@ -2922,15 +2662,13 @@ type BillingEmail = Pick<Email, "sendTemplate"> & {
 };
 ```
 
-Defined in: [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts)
-
 What billing sends its email through: the app's `setupEmail` instance.
 
 #### Type Declaration
 
-| Name | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| `preferences?` | `Pick`\<[`Email`](/docs/reference/api/email#email-25)\[`"preferences"`\], `"softOptIn"` \| `"topics"`\> | The soft opt-in a paid checkout joins its customer to (`setupEmail({ topics: { <key>: { softOptIn: true } } })`). | [src/convex/integrations/billing/types/setup.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/setup.ts) |
+| Name | Type | Description |
+| ------ | ------ | ------ |
+| `preferences?` | `Pick`\<[`Email`](/docs/reference/api/email#email-25)\[`"preferences"`\], `"softOptIn"` \| `"topics"`\> | The soft opt-in a paid checkout joins its customer to (`setupEmail({ topics: { <key>: { softOptIn: true } } })`). |
 
 ***
 
@@ -2939,8 +2677,6 @@ What billing sends its email through: the app's `setupEmail` instance.
 ```ts
 type AccountBillingErasure = (ctx, erasure) => Promise<void>;
 ```
-
-Defined in: [src/convex/integrations/billing/types/surface.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/surface.ts)
 
 See [Billing.forgetAccount](#forgetaccount).
 
@@ -2962,8 +2698,6 @@ See [Billing.forgetAccount](#forgetaccount).
 ```ts
 type AccountBillingExport = (ctx, account) => Promise<AccountBillingRecord[]>;
 ```
-
-Defined in: [src/convex/integrations/billing/types/surface.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/surface.ts)
 
 See [Billing.exportAccount](#exportaccount).
 
@@ -2991,8 +2725,6 @@ type ClaimRefusal =
   | "self_referral";
 ```
 
-Defined in: [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts)
-
 Why a claim recorded nothing.
 
 ***
@@ -3013,8 +2745,6 @@ type ReferredOffer =
 };
 ```
 
-Defined in: [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts)
-
 What the person referred gets, in words a page can show.
 
 ***
@@ -3033,8 +2763,6 @@ type ReferrerOffer =
 };
 ```
 
-Defined in: [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts)
-
 What the referrer gets, in words a page can show.
 
 ***
@@ -3050,8 +2778,6 @@ type ReferredReward =
   trialDays: number;
 };
 ```
-
-Defined in: [src/convex/referral-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/referral-rules.ts)
 
 What the person referred gets: a catalog discount without a code, or trial days, on their first paid checkout.
 
@@ -3070,8 +2796,6 @@ type ReferrerReward =
 };
 ```
 
-Defined in: [src/convex/referral-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/referral-rules.ts)
-
 What the referrer gets: a credit pack, or free months of their plan.
 
 ***
@@ -3082,8 +2806,6 @@ What the referrer gets: a credit pack, or free months of their plan.
 type ReferralState = "claimed" | "held" | "rewarded" | "voided";
 ```
 
-Defined in: [src/convex/referral-rules.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/referral-rules.ts)
-
 The states a referral goes through: claimed, held (first payment made, waiting out the hold), rewarded, voided.
 
 ## Variables
@@ -3093,8 +2815,6 @@ The states a referral goes through: claimed, held (first payment made, waiting o
 ```ts
 const ALL_BILLING_EVENTS: readonly ["checkout.created", "checkout.updated", "checkout.expired", "customer.created", "customer.updated", "customer.deleted", "customer.state_changed", "customer_seat.assigned", "customer_seat.claimed", "customer_seat.revoked", "member.created", "member.updated", "member.deleted", "order.created", "order.updated", "order.paid", "order.refunded", "subscription.created", "subscription.updated", "subscription.active", "subscription.canceled", "subscription.uncanceled", "subscription.revoked", "subscription.past_due", "refund.created", "refund.updated", "product.created", "product.updated", "benefit.created", "benefit.updated", "benefit_grant.created", "benefit_grant.cycled", "benefit_grant.updated", "benefit_grant.revoked", "organization.updated", "subscription.paused", "subscription.resumed"];
 ```
-
-Defined in: [src/convex/integrations/billing/events.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/events.ts)
 
 The provider's full webhook catalog. The composed handler map covers every
 one of these, so any verified delivery gets logging, dedupe, and consumer
@@ -3108,8 +2828,6 @@ dispatch — events outside it (a newer provider than this package) land in
 ```ts
 const PROVIDER_CAPABILITIES: Readonly<Record<BillingProviderName, ProviderCapabilities>>;
 ```
-
-Defined in: [src/convex/integrations/billing/providers/capabilities.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/capabilities.ts)
 
 **`Experimental`**
 
@@ -3132,8 +2850,6 @@ The doctor and the docs read this table; a call a provider lacks throws
 const DIGITAL_CONTENT_CONSENT_VERSION: "2026-11-24" = '2026-11-24';
 ```
 
-Defined in: [src/convex/integrations/billing/providers/consent.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/consent.ts)
-
 **`Experimental`**
 
 The version of the wording below: bump it whenever the text changes, so a record names what was shown.
@@ -3146,8 +2862,6 @@ The version of the wording below: bump it whenever the text changes, so a record
 const DIGITAL_CONTENT_CONSENT_TEXT: "I want access to start right away, and I understand that I lose my right to withdraw from this purchase once it starts." = 'I want access to start right away, and I understand that I lose my right to withdraw from this purchase once it starts.';
 ```
 
-Defined in: [src/convex/integrations/billing/providers/consent.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/consent.ts)
-
 **`Experimental`**
 
 The checkbox's text, in English. Translate it with the app's labels; the record keeps the hash of what was shown.
@@ -3159,8 +2873,6 @@ The checkbox's text, in English. Translate it with the app's labels; the record 
 ```ts
 function defineBillingCatalog<Catalog>(catalog): Catalog;
 ```
-
-Defined in: [src/convex/catalog.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/catalog.ts)
 
 Declare the billing catalog (typed identity: its keys stay literal, so
 `keyof typeof catalog.discounts` names its promotions). Push it with
@@ -3207,8 +2919,6 @@ export default defineBillingCatalog({
 ```ts
 function setupBilling(components, config): Billing;
 ```
-
-Defined in: [src/convex/integrations/billing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing.ts)
 
 Configure billing for subscriptions, discounts, prepaid credits, and gift
 purchases — linked to your auth users and cached reactively inside the
@@ -3260,8 +2970,6 @@ export const {
 function createCommerceWebhookHandler<Ctx>(__namedParameters): (ctx, request) => Promise<Response>;
 ```
 
-Defined in: [src/convex/integrations/billing/commerce-webhooks.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/commerce-webhooks.ts)
-
 **`Experimental`**
 
 The handler an app passes as `billing.webhookHandler` to `registerBackendRoutes`
@@ -3291,8 +2999,6 @@ for an adapter provider. `BILLING_PROVIDER` does not mount it.
 function recordDigitalContentConsent(input): Promise<DigitalContentConsent>;
 ```
 
-Defined in: [src/convex/integrations/billing/providers/consent.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/consent.ts)
-
 **`Experimental`**
 
 The proof for a checkout of digital content, from what the page sent: it
@@ -3321,8 +3027,6 @@ missing field is no consent), and hashes the text the page showed.
 function consentMetadata(consent): Record<string, string>;
 ```
 
-Defined in: [src/convex/integrations/billing/providers/consent.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/consent.ts)
-
 **`Experimental`**
 
 The proof as checkout metadata.
@@ -3345,8 +3049,6 @@ The proof as checkout metadata.
 function consentFromMetadata(metadata): DigitalContentConsent | null;
 ```
 
-Defined in: [src/convex/integrations/billing/providers/consent.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/consent.ts)
-
 **`Experimental`**
 
 The proof an order's metadata carries back in a webhook, or `null` when the checkout had none.
@@ -3368,8 +3070,6 @@ The proof an order's metadata carries back in a webhook, or `null` when the chec
 ```ts
 function billingProviderName(value): BillingProviderName;
 ```
-
-Defined in: [src/convex/integrations/billing/providers/index.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/index.ts)
 
 **`Experimental`**
 
@@ -3394,8 +3094,6 @@ wrong provider.
 ```ts
 function createCommerceProvider(name, options): CommerceProvider;
 ```
-
-Defined in: [src/convex/integrations/billing/providers/index.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/index.ts)
 
 **`Experimental`**
 
@@ -3424,8 +3122,6 @@ function commerceProviderFromEnv(
 ): CommerceProvider | null;
 ```
 
-Defined in: [src/convex/integrations/billing/providers/index.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/index.ts)
-
 **`Experimental`**
 
 The adapter the deployment's env names: `BILLING_PROVIDER`, the key in
@@ -3452,8 +3148,6 @@ production. `null` for Polar, which the component path serves.
 function webhookSecretsFromEnv(env): string[];
 ```
 
-Defined in: [src/convex/integrations/billing/providers/index.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/providers/index.ts)
-
 **`Experimental`**
 
 The webhook secrets the env accepts: a rotation list, first entry primary.
@@ -3475,8 +3169,6 @@ The webhook secrets the env accepts: a rotation list, first entry primary.
 ```ts
 function setupReferrals(components, options): Referrals;
 ```
-
-Defined in: [src/convex/integrations/referrals.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/referrals.ts)
 
 Set the referral program up in its own backend file (`backend/referrals.ts`).
 Each person gets a code of their own, made the first time they ask. A

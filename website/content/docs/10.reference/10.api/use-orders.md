@@ -14,55 +14,49 @@ navigation:
 
 ### UseOrdersOptions
 
-Defined in: [src/runtime/vue/composables/use-orders.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-orders.ts)
-
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="api"></a> `api?` | [`BillingApi`](/docs/reference/api/use-billing#billingapi) | Override the injected `api.billing` namespace. | [src/runtime/vue/composables/use-orders.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-orders.ts) |
-| <a id="limit"></a> `limit?` | `MaybeRefOrGetter`\<`number` \| `undefined`\> | Orders per page (reactive). Defaults to the provider's own page size. | [src/runtime/vue/composables/use-orders.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-orders.ts) |
-| <a id="immediate"></a> `immediate?` | `boolean` | Load the first page on mount. Default `true`. | [src/runtime/vue/composables/use-orders.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-orders.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="api"></a> `api?` | [`BillingApi`](/docs/reference/api/use-billing#billingapi) | Override the injected `api.billing` namespace. |
+| <a id="limit"></a> `limit?` | `MaybeRefOrGetter`\<`number` \| `undefined`\> | Orders per page (reactive). Defaults to the provider's own page size. |
+| <a id="immediate"></a> `immediate?` | `boolean` | Load the first page on mount. Default `true`. |
 
 ***
 
 ### InvoiceOptions
 
-Defined in: [src/runtime/vue/composables/use-orders.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-orders.ts)
-
 Per-call options for [UseOrdersReturn.invoice](#invoice).
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="redirect"></a> `redirect?` | `boolean` | Open the invoice in the same tab instead of a new one. | [src/runtime/vue/composables/use-orders.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-orders.ts) |
-| <a id="open"></a> `open?` | `boolean` | Return the URL without opening it. | [src/runtime/vue/composables/use-orders.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-orders.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="redirect"></a> `redirect?` | `boolean` | Open the invoice in the same tab instead of a new one. |
+| <a id="open"></a> `open?` | `boolean` | Return the URL without opening it. |
 
 ***
 
 ### UseOrdersReturn
 
-Defined in: [src/runtime/vue/composables/use-orders.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-orders.ts)
-
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="orders"></a> `orders` | `Ref`\<[`BillingOrder`](/docs/reference/api/use-billing#billingorder)[] \| `undefined`\> | The current page of past charges — `undefined` until the first load. | [src/runtime/vue/composables/use-orders.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-orders.ts) |
-| <a id="page"></a> `page` | `Ref`\<`number`\> | The page being shown; provider page numbers start at 1. | [src/runtime/vue/composables/use-orders.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-orders.ts) |
-| <a id="total"></a> `total` | `ComputedRef`\<`number` \| `undefined`\> | Total orders across all pages, when the provider reported it: the provider's count, which includes the subscription orders that charged nothing (a free plan's cycle) the pages leave out. | [src/runtime/vue/composables/use-orders.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-orders.ts) |
-| <a id="pagecount"></a> `pageCount` | `ComputedRef`\<`number` \| `undefined`\> | Number of pages, when the provider reported it (counting those orders too: a page may list fewer than `limit`). | [src/runtime/vue/composables/use-orders.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-orders.ts) |
-| <a id="hasmore"></a> `hasMore` | `ComputedRef`\<`boolean`\> | Whether a further page exists. | [src/runtime/vue/composables/use-orders.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-orders.ts) |
-| <a id="hasprevious"></a> `hasPrevious` | `ComputedRef`\<`boolean`\> | Whether an earlier page exists. | [src/runtime/vue/composables/use-orders.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-orders.ts) |
-| <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | Whether a load is in flight. | [src/runtime/vue/composables/use-orders.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-orders.ts) |
-| <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while `invoice` runs. | [src/runtime/vue/composables/use-orders.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-orders.ts) |
-| <a id="error"></a> `error` | `ComputedRef`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last `invoice` failed, else why the last load failed, else `null`. Loads never reject. | [src/runtime/vue/composables/use-orders.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-orders.ts) |
-| <a id="refresh"></a> `refresh` | () => `Promise`\<`void`\> | Reload the current page. | [src/runtime/vue/composables/use-orders.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-orders.ts) |
-| <a id="next"></a> `next` | () => `Promise`\<`void`\> | Load the next page (no-op at the end). | [src/runtime/vue/composables/use-orders.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-orders.ts) |
-| <a id="previous"></a> `previous` | () => `Promise`\<`void`\> | Load the previous page (no-op on page 1). | [src/runtime/vue/composables/use-orders.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-orders.ts) |
-| <a id="goto"></a> `goTo` | (`page`) => `Promise`\<`void`\> | Jump to a page number. | [src/runtime/vue/composables/use-orders.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-orders.ts) |
-| <a id="invoice"></a> `invoice` | (`orderId`, `options?`) => `Promise`\<`string` \| `null`\> | Fetch the invoice link for an order and open it, returning the URL (`null` when the provider has no invoice for that order yet). Rejects on failure, which `error` also holds, and when the backend does not export `getInvoiceUrl`. | [src/runtime/vue/composables/use-orders.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-orders.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="orders"></a> `orders` | `Ref`\<[`BillingOrder`](/docs/reference/api/use-billing#billingorder)[] \| `undefined`\> | The current page of past charges — `undefined` until the first load. |
+| <a id="page"></a> `page` | `Ref`\<`number`\> | The page being shown; provider page numbers start at 1. |
+| <a id="total"></a> `total` | `ComputedRef`\<`number` \| `undefined`\> | Total orders across all pages, when the provider reported it: the provider's count, which includes the subscription orders that charged nothing (a free plan's cycle) the pages leave out. |
+| <a id="pagecount"></a> `pageCount` | `ComputedRef`\<`number` \| `undefined`\> | Number of pages, when the provider reported it (counting those orders too: a page may list fewer than `limit`). |
+| <a id="hasmore"></a> `hasMore` | `ComputedRef`\<`boolean`\> | Whether a further page exists. |
+| <a id="hasprevious"></a> `hasPrevious` | `ComputedRef`\<`boolean`\> | Whether an earlier page exists. |
+| <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | Whether a load is in flight. |
+| <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while `invoice` runs. |
+| <a id="error"></a> `error` | `ComputedRef`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last `invoice` failed, else why the last load failed, else `null`. Loads never reject. |
+| <a id="refresh"></a> `refresh` | () => `Promise`\<`void`\> | Reload the current page. |
+| <a id="next"></a> `next` | () => `Promise`\<`void`\> | Load the next page (no-op at the end). |
+| <a id="previous"></a> `previous` | () => `Promise`\<`void`\> | Load the previous page (no-op on page 1). |
+| <a id="goto"></a> `goTo` | (`page`) => `Promise`\<`void`\> | Jump to a page number. |
+| <a id="invoice"></a> `invoice` | (`orderId`, `options?`) => `Promise`\<`string` \| `null`\> | Fetch the invoice link for an order and open it, returning the URL (`null` when the provider has no invoice for that order yet). Rejects on failure, which `error` also holds, and when the backend does not export `getInvoiceUrl`. |
 
 ## Functions
 
@@ -71,8 +65,6 @@ Defined in: [src/runtime/vue/composables/use-orders.ts](https://github.com/qruto
 ```ts
 function useOrders(options?): UseOrdersReturn;
 ```
-
-Defined in: [src/runtime/vue/composables/use-orders.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-orders.ts)
 
 The signed-in customer's billing history — past charges straight from the
 provider's orders API, plus the per-order invoice link. Nothing is mirrored

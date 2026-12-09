@@ -37,8 +37,6 @@ type BackendPageKey =
   | "welcome";
 ```
 
-Defined in: [src/runtime/vue/composables/use-backend-page-path.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-backend-page-path.ts)
-
 A ready-made page, by its key under the `pages` module option.
 
 ## Functions
@@ -48,8 +46,6 @@ A ready-made page, by its key under the `pages` module option.
 ```ts
 function useBackendPagePath(page): ComputedRef<string | null>;
 ```
-
-Defined in: [src/runtime/vue/composables/use-backend-page-path.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-backend-page-path.ts)
 
 Where a ready-made page lives, for a link to it: the path the module
 mounted it at (the `pages` module option, else its default), in the

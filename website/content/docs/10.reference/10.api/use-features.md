@@ -14,8 +14,6 @@ navigation:
 
 ### QuotaUsage
 
-Defined in: [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts)
-
 **`Experimental`**
 
 One quota of a billing entity: how many its plan allows and how many it
@@ -24,43 +22,39 @@ quota, so a quota fails closed — or `'unlimited'`.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="limit"></a> `limit` | `number` \| `"unlimited"` | **`Experimental`** | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="used"></a> `used` | `number` | **`Experimental`** How many are counted: what `requireQuota` claimed, less what `releaseQuota` gave back. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="description"></a> `description?` | `string` | **`Experimental`** What the quota counts, as the catalog's `description` says it (`'projects'`): absent for a quota the catalog does not declare, which only a grant names. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="limit"></a> `limit` | `number` \| `"unlimited"` | **`Experimental`** |
+| <a id="used"></a> `used` | `number` | **`Experimental`** How many are counted: what `requireQuota` claimed, less what `releaseQuota` gave back. |
+| <a id="description"></a> `description?` | `string` | **`Experimental`** What the quota counts, as the catalog's `description` says it (`'projects'`): absent for a quota the catalog does not declare, which only a grant names. |
 
 ***
 
 ### UseFeaturesOptions
 
-Defined in: [src/runtime/vue/composables/use-features.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-features.ts)
-
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="api"></a> `api?` | [`BillingApi`](/docs/reference/api/use-billing#billingapi) | Override the injected `api.billing` namespace (or the `getFeatures` ref). | [src/runtime/vue/composables/use-features.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-features.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="api"></a> `api?` | [`BillingApi`](/docs/reference/api/use-billing#billingapi) | Override the injected `api.billing` namespace (or the `getFeatures` ref). |
 
 ***
 
 ### UseFeaturesReturn
 
-Defined in: [src/runtime/vue/composables/use-features.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-features.ts)
-
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="plans"></a> `plans` | `ComputedRef`\<`string`[] \| `undefined`\> | Active product ids the user is subscribed to, or `undefined` while loading. | [src/runtime/vue/composables/use-features.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-features.ts) |
-| <a id="benefits"></a> `benefits` | `ComputedRef`\<[`EntitlementBenefit`](/docs/reference/api/use-billing#entitlementbenefit)[] \| `undefined`\> | Granted benefits (entitlements), or `undefined` while loading. | [src/runtime/vue/composables/use-features.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-features.ts) |
-| <a id="quotas"></a> `quotas` | `ComputedRef`\<`Record`\<`string`, [`QuotaUsage`](#quotausage)\> \| `undefined`\> | **`Experimental`** Every quota the catalog declares or a grant names, by key, or `undefined` while loading. | [src/runtime/vue/composables/use-features.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-features.ts) |
-| <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` until features have loaded (`false` once the read failed). | [src/runtime/vue/composables/use-features.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-features.ts) |
-| <a id="error"></a> `error` | `ComputedRef`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the features could not be read, else `null`. While it is set, `has` and `hasPlan` say no. | [src/runtime/vue/composables/use-features.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-features.ts) |
-| <a id="has"></a> `has` | (`feature`) => `boolean` | Whether a granted benefit is `feature`: by its catalog key (the `key` in its metadata), or by its benefit id when it has no key. The match `billing.requireFeature` and the `withFeature` tier make on the server. | [src/runtime/vue/composables/use-features.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-features.ts) |
-| <a id="hasplan"></a> `hasPlan` | (`productId`) => `boolean` | Whether the user has an active subscription to the given product id. | [src/runtime/vue/composables/use-features.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-features.ts) |
-| <a id="quota"></a> `quota` | (`quota`) => [`QuotaUsage`](#quotausage) \| `undefined` | **`Experimental`** How many of `quota` the plan allows and how many are held, as `billing.getQuota` reads them on the server: `{ limit: 0, used: 0 }` for a quota no grant names, so it fails closed; `undefined` while loading or when the features could not be read. | [src/runtime/vue/composables/use-features.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-features.ts) |
-| <a id="remaining"></a> `remaining` | (`quota`) => `number` | **`Experimental`** How many more of `quota` fit: `Infinity` when the plan allows any number, and `0` while loading, when the features could not be read, or when none is left, so a gate fails closed. `billing.requireQuota` enforces it in the mutation. | [src/runtime/vue/composables/use-features.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-features.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="plans"></a> `plans` | `ComputedRef`\<`string`[] \| `undefined`\> | Active product ids the user is subscribed to, or `undefined` while loading. |
+| <a id="benefits"></a> `benefits` | `ComputedRef`\<[`EntitlementBenefit`](/docs/reference/api/use-billing#entitlementbenefit)[] \| `undefined`\> | Granted benefits (entitlements), or `undefined` while loading. |
+| <a id="quotas"></a> `quotas` | `ComputedRef`\<`Record`\<`string`, [`QuotaUsage`](#quotausage)\> \| `undefined`\> | **`Experimental`** Every quota the catalog declares or a grant names, by key, or `undefined` while loading. |
+| <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` until features have loaded (`false` once the read failed). |
+| <a id="error"></a> `error` | `ComputedRef`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the features could not be read, else `null`. While it is set, `has` and `hasPlan` say no. |
+| <a id="has"></a> `has` | (`feature`) => `boolean` | Whether a granted benefit is `feature`: by its catalog key (the `key` in its metadata), or by its benefit id when it has no key. The match `billing.requireFeature` and the `withFeature` tier make on the server. |
+| <a id="hasplan"></a> `hasPlan` | (`productId`) => `boolean` | Whether the user has an active subscription to the given product id. |
+| <a id="quota"></a> `quota` | (`quota`) => [`QuotaUsage`](#quotausage) \| `undefined` | **`Experimental`** How many of `quota` the plan allows and how many are held, as `billing.getQuota` reads them on the server: `{ limit: 0, used: 0 }` for a quota no grant names, so it fails closed; `undefined` while loading or when the features could not be read. |
+| <a id="remaining"></a> `remaining` | (`quota`) => `number` | **`Experimental`** How many more of `quota` fit: `Infinity` when the plan allows any number, and `0` while loading, when the features could not be read, or when none is left, so a gate fails closed. `billing.requireQuota` enforces it in the mutation. |
 
 ## Functions
 
@@ -69,8 +63,6 @@ Defined in: [src/runtime/vue/composables/use-features.ts](https://github.com/qru
 ```ts
 function useFeatures(options?): UseFeaturesReturn;
 ```
-
-Defined in: [src/runtime/vue/composables/use-features.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-features.ts)
 
 Reactive feature-gating for the current user — the SaaS access primitive.
 Backed by the `getFeatures` query (the component's webhook-synced cache), so it

@@ -72,25 +72,10 @@
   ],
   "entryPointStrategy": "resolve",
 
-  // Source links point at the branch, not the generating commit: the committed
-  // reference (`pnpm docs:reference`) would otherwise churn on every commit and
-  // the ci drift gate could never be green. The URL is spelled out rather than
-  // derived from the git remote, so a fork or a clone with a different remote
-  // name generates the same output. Git detection is off because TypeDoc only
-  // recognises a `.git` *directory*: in a worktree, where `.git` is a file,
-  // it finds no repository and drops every link, so the output would depend
-  // on how the checkout was made. Without git, `{path}` is relative to the
-  // entry points' common directory, `src/`, hence the prefix in the template.
-  // (`basePath` / `displayBasePath` would move that root, but TypeDoc names
-  // modules relative to them too, so every page would gain a `src/` prefix.)
-  // A symbol that lives in a dependency gets a link that climbs out of `src/`
-  // into `node_modules/`, which points at nothing on GitHub —
-  // scripts/typedoc-postprocess.mjs keeps its path text and drops the link.
-  // No `#L{line}` either: a line number moves with every edit above it, so
-  // the reference would change when the API had not. The post-processor drops
-  // the `:line` from the link text for the same reason.
-  "disableGit": true,
-  "sourceLinkTemplate": "https://github.com/qruto/nuxt-backend/blob/main/src/{path}",
+  // No "Defined in" line under each symbol: readers import a name, not a
+  // file, and a moved or renamed source file rewrote pages whose API had
+  // not changed.
+  "disableSources": true,
 
   // The reference is a release gate: a JSDoc `{@link}` that does not resolve
   // renders as a bare word, and a public type that references an unexported one

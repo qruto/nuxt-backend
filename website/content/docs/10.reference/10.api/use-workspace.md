@@ -14,8 +14,6 @@ navigation:
 
 ### Workspace
 
-Defined in: [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts)
-
 A workspace.
 
 #### Extended by
@@ -24,43 +22,39 @@ A workspace.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="id"></a> `id` | `string` | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="name"></a> `name` | `string` | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="slug"></a> `slug` | `string` | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="logo"></a> `logo?` | `string` \| `null` | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="createdat"></a> `createdAt` | `number` \| `Date` | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="metadata"></a> `metadata?` | `unknown` | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="id"></a> `id` | `string` |
+| <a id="name"></a> `name` | `string` |
+| <a id="slug"></a> `slug` | `string` |
+| <a id="logo"></a> `logo?` | `string` \| `null` |
+| <a id="createdat"></a> `createdAt` | `number` \| `Date` |
+| <a id="metadata"></a> `metadata?` | `unknown` |
 
 ***
 
 ### WorkspaceMember
 
-Defined in: [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts)
-
 A workspace member row.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="id-1"></a> `id` | `string` | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="workspaceid-1"></a> `workspaceId` | `string` | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="userid"></a> `userId` | `string` | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="role"></a> `role` | `string` | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="createdat-1"></a> `createdAt?` | `string` \| `number` \| `Date` | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="user"></a> `user?` | \{ `id?`: `string`; `email?`: `string`; `name?`: `string`; `image?`: `string` \| `null`; \} | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| `user.id?` | `string` | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| `user.email?` | `string` | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| `user.name?` | `string` | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| `user.image?` | `string` \| `null` | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="id-1"></a> `id` | `string` |
+| <a id="workspaceid-1"></a> `workspaceId` | `string` |
+| <a id="userid"></a> `userId` | `string` |
+| <a id="role"></a> `role` | `string` |
+| <a id="createdat-1"></a> `createdAt?` | `string` \| `number` \| `Date` |
+| <a id="user"></a> `user?` | \{ `id?`: `string`; `email?`: `string`; `name?`: `string`; `image?`: `string` \| `null`; \} |
+| `user.id?` | `string` |
+| `user.email?` | `string` |
+| `user.name?` | `string` |
+| `user.image?` | `string` \| `null` |
 
 ***
 
 ### ActiveWorkspace
-
-Defined in: [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts)
 
 The active workspace with its members and invitations.
 
@@ -70,22 +64,20 @@ The active workspace with its members and invitations.
 
 #### Properties
 
-| Property | Type | Inherited from | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="id-2"></a> `id` | `string` | [`Workspace`](#workspace).[`id`](#id) | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="name-1"></a> `name` | `string` | [`Workspace`](#workspace).[`name`](#name) | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="slug-1"></a> `slug` | `string` | [`Workspace`](#workspace).[`slug`](#slug) | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="logo-1"></a> `logo?` | `string` \| `null` | [`Workspace`](#workspace).[`logo`](#logo) | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="createdat-2"></a> `createdAt` | `number` \| `Date` | [`Workspace`](#workspace).[`createdAt`](#createdat) | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="metadata-1"></a> `metadata?` | `unknown` | [`Workspace`](#workspace).[`metadata`](#metadata) | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="members"></a> `members` | readonly [`WorkspaceMember`](#workspacemember)[] | - | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="invitations"></a> `invitations` | readonly [`WorkspaceInvitation`](#workspaceinvitation)[] | - | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
+| Property | Type | Inherited from |
+| ------ | ------ | ------ |
+| <a id="id-2"></a> `id` | `string` | [`Workspace`](#workspace).[`id`](#id) |
+| <a id="name-1"></a> `name` | `string` | [`Workspace`](#workspace).[`name`](#name) |
+| <a id="slug-1"></a> `slug` | `string` | [`Workspace`](#workspace).[`slug`](#slug) |
+| <a id="logo-1"></a> `logo?` | `string` \| `null` | [`Workspace`](#workspace).[`logo`](#logo) |
+| <a id="createdat-2"></a> `createdAt` | `number` \| `Date` | [`Workspace`](#workspace).[`createdAt`](#createdat) |
+| <a id="metadata-1"></a> `metadata?` | `unknown` | [`Workspace`](#workspace).[`metadata`](#metadata) |
+| <a id="members"></a> `members` | readonly [`WorkspaceMember`](#workspacemember)[] | - |
+| <a id="invitations"></a> `invitations` | readonly [`WorkspaceInvitation`](#workspaceinvitation)[] | - |
 
 ***
 
 ### WorkspaceInvitation
-
-Defined in: [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts)
 
 An invitation to a workspace.
 
@@ -95,21 +87,19 @@ An invitation to a workspace.
 
 #### Properties
 
-| Property | Type | Defined in |
-| ------ | ------ | ------ |
-| <a id="id-3"></a> `id` | `string` | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="email"></a> `email` | `string` | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="role-1"></a> `role?` | `string` \| `null` | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="status"></a> `status` | `string` | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="workspaceid-2"></a> `workspaceId` | `string` | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="inviterid"></a> `inviterId` | `string` | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="expiresat"></a> `expiresAt` | `string` \| `number` \| `Date` | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
+| Property | Type |
+| ------ | ------ |
+| <a id="id-3"></a> `id` | `string` |
+| <a id="email"></a> `email` | `string` |
+| <a id="role-1"></a> `role?` | `string` \| `null` |
+| <a id="status"></a> `status` | `string` |
+| <a id="workspaceid-2"></a> `workspaceId` | `string` |
+| <a id="inviterid"></a> `inviterId` | `string` |
+| <a id="expiresat"></a> `expiresAt` | `string` \| `number` \| `Date` |
 
 ***
 
 ### InvitationDetails
-
-Defined in: [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts)
 
 A single invitation with its workspace/inviter context (accept-page data).
 
@@ -119,50 +109,48 @@ A single invitation with its workspace/inviter context (accept-page data).
 
 #### Properties
 
-| Property | Type | Inherited from | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="id-4"></a> `id` | `string` | [`WorkspaceInvitation`](#workspaceinvitation).[`id`](#id-3) | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="email-1"></a> `email` | `string` | [`WorkspaceInvitation`](#workspaceinvitation).[`email`](#email) | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="role-2"></a> `role?` | `string` \| `null` | [`WorkspaceInvitation`](#workspaceinvitation).[`role`](#role-1) | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="status-1"></a> `status` | `string` | [`WorkspaceInvitation`](#workspaceinvitation).[`status`](#status) | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="workspaceid-3"></a> `workspaceId` | `string` | [`WorkspaceInvitation`](#workspaceinvitation).[`workspaceId`](#workspaceid-2) | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="inviterid-1"></a> `inviterId` | `string` | [`WorkspaceInvitation`](#workspaceinvitation).[`inviterId`](#inviterid) | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="expiresat-1"></a> `expiresAt` | `string` \| `number` \| `Date` | [`WorkspaceInvitation`](#workspaceinvitation).[`expiresAt`](#expiresat) | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="workspacename-1"></a> `workspaceName` | `string` | - | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="workspaceslug-1"></a> `workspaceSlug` | `string` | - | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="inviteremail"></a> `inviterEmail` | `string` | - | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
+| Property | Type | Inherited from |
+| ------ | ------ | ------ |
+| <a id="id-4"></a> `id` | `string` | [`WorkspaceInvitation`](#workspaceinvitation).[`id`](#id-3) |
+| <a id="email-1"></a> `email` | `string` | [`WorkspaceInvitation`](#workspaceinvitation).[`email`](#email) |
+| <a id="role-2"></a> `role?` | `string` \| `null` | [`WorkspaceInvitation`](#workspaceinvitation).[`role`](#role-1) |
+| <a id="status-1"></a> `status` | `string` | [`WorkspaceInvitation`](#workspaceinvitation).[`status`](#status) |
+| <a id="workspaceid-3"></a> `workspaceId` | `string` | [`WorkspaceInvitation`](#workspaceinvitation).[`workspaceId`](#workspaceid-2) |
+| <a id="inviterid-1"></a> `inviterId` | `string` | [`WorkspaceInvitation`](#workspaceinvitation).[`inviterId`](#inviterid) |
+| <a id="expiresat-1"></a> `expiresAt` | `string` \| `number` \| `Date` | [`WorkspaceInvitation`](#workspaceinvitation).[`expiresAt`](#expiresat) |
+| <a id="workspacename-1"></a> `workspaceName` | `string` | - |
+| <a id="workspaceslug-1"></a> `workspaceSlug` | `string` | - |
+| <a id="inviteremail"></a> `inviterEmail` | `string` | - |
 
 ***
 
 ### UseWorkspaceReturn
 
-Defined in: [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts)
-
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="workspaces"></a> `workspaces` | `ComputedRef`\<[`Workspace`](#workspace)[]\> | Every workspace the user belongs to. | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="current"></a> `current` | `ComputedRef`\<[`ActiveWorkspace`](#activeworkspace) \| `null`\> | The active workspace (with members + invitations), `null` when none. | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="member"></a> `member` | `ComputedRef`\<[`WorkspaceMember`](#workspacemember) \| `null`\> | The user's membership in the active workspace. | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="role-3"></a> `role` | `ComputedRef`\<`string` \| `null`\> | The user's role *within the active workspace* (owner/admin/member or custom). | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="members-1"></a> `members` | `ComputedRef`\<[`WorkspaceMember`](#workspacemember)[]\> | Members of the active workspace. | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="invitations-1"></a> `invitations` | `ComputedRef`\<[`WorkspaceInvitation`](#workspaceinvitation)[]\> | The active workspace's pending invitations, live. | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` while workspace state is loading. | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while an action runs. | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="error"></a> `error` | `ComputedRef`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last action failed, else why the workspace state could not be read, else `null`. An action clears its own failure when the next one starts, and signing out clears it. | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="setactive"></a> `setActive` | (`workspaceId`) => `Promise`\<`void`\> | Switch the active workspace. Refreshes the backend token (the active workspace rides on its claims) and re-authenticates the live connection, so all workspace-scoped queries re-run against the new workspace. | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="create"></a> `create` | (`args`) => `Promise`\<[`Workspace`](#workspace)\> | Create a workspace (users can own several); it becomes the active one. Resolves with it. | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="rename"></a> `rename` | (`name`, `workspaceId?`) => `Promise`\<`void`\> | Rename a workspace (the active one unless `workspaceId` names another), keeping its address. Owners and admins only. | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="invite"></a> `invite` | (`args`) => `Promise`\<[`WorkspaceInvitation`](#workspaceinvitation)\> | Invite someone to the active workspace (they receive an accept-link email). Resolves with the invitation. | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="leave"></a> `leave` | (`workspaceId?`) => `Promise`\<`void`\> | Leave a workspace (defaults to the active one). The last owner can't leave. | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="updatememberrole"></a> `updateMemberRole` | (`memberId`, `role`) => `Promise`\<`void`\> | Give a member of the active workspace another built-in role: `owner`, `admin` or `member` (owner and admins only). | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="removemember"></a> `removeMember` | (`memberId`) => `Promise`\<`void`\> | Take a member out of the active workspace (owner and admins only). | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="acceptinvitation"></a> `acceptInvitation` | (`invitationId`, `options?`) => `Promise`\<[`WorkspaceMember`](#workspacemember)\> | Accept a received invitation. Refreshes the workspace claim; with `activate: true` the joined workspace also becomes the active one. Resolves with the new membership once the server accepted: a switch that fails afterwards does not undo that, and shows in `error` instead. | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="declineinvitation"></a> `declineInvitation` | (`invitationId`) => `Promise`\<`void`\> | Decline a received invitation. | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="cancelinvitation"></a> `cancelInvitation` | (`invitationId`) => `Promise`\<`void`\> | Cancel a pending invitation you (or a teammate) sent — inviter side. | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="getinvitation"></a> `getInvitation` | (`invitationId`) => `Promise`\<[`InvitationDetails`](#invitationdetails) \| `null`\> | A single invitation with workspace/inviter context (for the accept page); `null` when there is no such invitation, or it is no longer pending. Any other refusal rejects. | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
-| <a id="listreceivedinvitations"></a> `listReceivedInvitations` | () => `Promise`\<[`WorkspaceInvitation`](#workspaceinvitation)[]\> | Invitations the signed-in user has received (across workspaces). | [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="workspaces"></a> `workspaces` | `ComputedRef`\<[`Workspace`](#workspace)[]\> | Every workspace the user belongs to. |
+| <a id="current"></a> `current` | `ComputedRef`\<[`ActiveWorkspace`](#activeworkspace) \| `null`\> | The active workspace (with members + invitations), `null` when none. |
+| <a id="member"></a> `member` | `ComputedRef`\<[`WorkspaceMember`](#workspacemember) \| `null`\> | The user's membership in the active workspace. |
+| <a id="role-3"></a> `role` | `ComputedRef`\<`string` \| `null`\> | The user's role *within the active workspace* (owner/admin/member or custom). |
+| <a id="members-1"></a> `members` | `ComputedRef`\<[`WorkspaceMember`](#workspacemember)[]\> | Members of the active workspace. |
+| <a id="invitations-1"></a> `invitations` | `ComputedRef`\<[`WorkspaceInvitation`](#workspaceinvitation)[]\> | The active workspace's pending invitations, live. |
+| <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` while workspace state is loading. |
+| <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while an action runs. |
+| <a id="error"></a> `error` | `ComputedRef`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last action failed, else why the workspace state could not be read, else `null`. An action clears its own failure when the next one starts, and signing out clears it. |
+| <a id="setactive"></a> `setActive` | (`workspaceId`) => `Promise`\<`void`\> | Switch the active workspace. Refreshes the backend token (the active workspace rides on its claims) and re-authenticates the live connection, so all workspace-scoped queries re-run against the new workspace. |
+| <a id="create"></a> `create` | (`args`) => `Promise`\<[`Workspace`](#workspace)\> | Create a workspace (users can own several); it becomes the active one. Resolves with it. |
+| <a id="rename"></a> `rename` | (`name`, `workspaceId?`) => `Promise`\<`void`\> | Rename a workspace (the active one unless `workspaceId` names another), keeping its address. Owners and admins only. |
+| <a id="invite"></a> `invite` | (`args`) => `Promise`\<[`WorkspaceInvitation`](#workspaceinvitation)\> | Invite someone to the active workspace (they receive an accept-link email). Resolves with the invitation. |
+| <a id="leave"></a> `leave` | (`workspaceId?`) => `Promise`\<`void`\> | Leave a workspace (defaults to the active one). The last owner can't leave. |
+| <a id="updatememberrole"></a> `updateMemberRole` | (`memberId`, `role`) => `Promise`\<`void`\> | Give a member of the active workspace another built-in role: `owner`, `admin` or `member` (owner and admins only). |
+| <a id="removemember"></a> `removeMember` | (`memberId`) => `Promise`\<`void`\> | Take a member out of the active workspace (owner and admins only). |
+| <a id="acceptinvitation"></a> `acceptInvitation` | (`invitationId`, `options?`) => `Promise`\<[`WorkspaceMember`](#workspacemember)\> | Accept a received invitation. Refreshes the workspace claim; with `activate: true` the joined workspace also becomes the active one. Resolves with the new membership once the server accepted: a switch that fails afterwards does not undo that, and shows in `error` instead. |
+| <a id="declineinvitation"></a> `declineInvitation` | (`invitationId`) => `Promise`\<`void`\> | Decline a received invitation. |
+| <a id="cancelinvitation"></a> `cancelInvitation` | (`invitationId`) => `Promise`\<`void`\> | Cancel a pending invitation you (or a teammate) sent — inviter side. |
+| <a id="getinvitation"></a> `getInvitation` | (`invitationId`) => `Promise`\<[`InvitationDetails`](#invitationdetails) \| `null`\> | A single invitation with workspace/inviter context (for the accept page); `null` when there is no such invitation, or it is no longer pending. Any other refusal rejects. |
+| <a id="listreceivedinvitations"></a> `listReceivedInvitations` | () => `Promise`\<[`WorkspaceInvitation`](#workspaceinvitation)[]\> | Invitations the signed-in user has received (across workspaces). |
 
 ## Type Aliases
 
@@ -171,8 +159,6 @@ Defined in: [src/runtime/vue/composables/use-workspace.ts](https://github.com/qr
 ```ts
 type ReceivedInvitation = WorkspaceInvitation;
 ```
-
-Defined in: [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts)
 
 An invitation the signed-in user has received.
 
@@ -183,8 +169,6 @@ An invitation the signed-in user has received.
 ```ts
 function useWorkspace(): UseWorkspaceReturn;
 ```
-
-Defined in: [src/runtime/vue/composables/use-workspace.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-workspace.ts)
 
 Workspace state and actions: the list, the switch, the members and the
 full invitation flow (invite / accept / decline / cancel — the packaged

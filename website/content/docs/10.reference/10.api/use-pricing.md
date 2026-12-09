@@ -14,76 +14,66 @@ navigation:
 
 ### PricedCredits
 
-Defined in: [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts)
-
 Credits a price grants, from the live product's meter-credit benefit.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="meter"></a> `meter?` | `string` | The catalog meter they land on; absent for a meter the catalog does not name. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="unit"></a> `unit?` | [`MeterUnit`](/docs/reference/api/billing#meterunit) | What that meter counts, when the catalog names its unit. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="units"></a> `units` | `number` | Units per billing cycle (a plan), or once (a pack). | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="rollover"></a> `rollover` | `boolean` | Whether unspent units carry over into the next cycle. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="meter"></a> `meter?` | `string` | The catalog meter they land on; absent for a meter the catalog does not name. |
+| <a id="unit"></a> `unit?` | [`MeterUnit`](/docs/reference/api/billing#meterunit) | What that meter counts, when the catalog names its unit. |
+| <a id="units"></a> `units` | `number` | Units per billing cycle (a plan), or once (a pack). |
+| <a id="rollover"></a> `rollover` | `boolean` | Whether unspent units carry over into the next cycle. |
 
 ***
 
 ### PricedTrial
 
-Defined in: [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts)
-
 A free trial a plan's price opens with, as the provider holds it.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="interval"></a> `interval` | `string` | `day` \| `week` \| `month` \| `year`. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="count"></a> `count` | `number` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="interval"></a> `interval` | `string` | `day` \| `week` \| `month` \| `year`. |
+| <a id="count"></a> `count` | `number` | - |
 
 ***
 
 ### PricedPlanPrice
 
-Defined in: [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts)
-
 One of a plan's prices: its product, at one billing interval.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="productid"></a> `productId` | `string` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="amount"></a> `amount` | `number` | What one interval costs, in the currency's smallest unit: in [Pricing.currency](#currency-2) when the product is priced in it. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="currency"></a> `currency` | `string` | Lower-case ISO 4217 code. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="monthly"></a> `monthly` | `number` | The same price per month (a year's divided by twelve, unrounded), so plans compare across intervals. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="savings"></a> `savings?` | `number` | How many percent a yearly price saves against twelve monthly ones of the same plan and currency, rounded down; absent when it saves nothing. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="credits"></a> `credits?` | [`PricedCredits`](#pricedcredits) | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="trial"></a> `trial?` | [`PricedTrial`](#pricedtrial) | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="archived"></a> `archived?` | `true` | This price's product is archived, or its plan retired: sold to nobody new. Listed so the people on it still see their card; nothing offers it to anyone else. Absent on a price that sells. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="promotion"></a> `promotion?` | [`PricedOffer`](#pricedoffer) | The asked-for promotion ([Pricing.promotion](#promotion-2)) on this price, when it applies to it. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="productid"></a> `productId` | `string` | - |
+| <a id="amount"></a> `amount` | `number` | What one interval costs, in the currency's smallest unit: in [Pricing.currency](#currency-2) when the product is priced in it. |
+| <a id="currency"></a> `currency` | `string` | Lower-case ISO 4217 code. |
+| <a id="monthly"></a> `monthly` | `number` | The same price per month (a year's divided by twelve, unrounded), so plans compare across intervals. |
+| <a id="savings"></a> `savings?` | `number` | How many percent a yearly price saves against twelve monthly ones of the same plan and currency, rounded down; absent when it saves nothing. |
+| <a id="credits"></a> `credits?` | [`PricedCredits`](#pricedcredits) | - |
+| <a id="trial"></a> `trial?` | [`PricedTrial`](#pricedtrial) | - |
+| <a id="archived"></a> `archived?` | `true` | This price's product is archived, or its plan retired: sold to nobody new. Listed so the people on it still see their card; nothing offers it to anyone else. Absent on a price that sells. |
+| <a id="promotion"></a> `promotion?` | [`PricedOffer`](#pricedoffer) | The asked-for promotion ([Pricing.promotion](#promotion-2)) on this price, when it applies to it. |
 
 ***
 
 ### PricedOffer
 
-Defined in: [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts)
-
 A price with a promotion: what one payment costs while it applies.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="amount-1"></a> `amount` | `number` | What one payment costs with it, in the price's currency: never below zero. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="off"></a> `off` | `number` | What it takes off one payment, in the price's currency. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="amount-1"></a> `amount` | `number` | What one payment costs with it, in the price's currency: never below zero. |
+| <a id="off"></a> `off` | `number` | What it takes off one payment, in the price's currency. |
 
 ***
 
 ### PricedPromotion
-
-Defined in: [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts)
 
 A public promotion as a pricing page shows it: the catalog discount's
 real terms, from what `billing sync` pushed. Never its code, and never
@@ -91,169 +81,155 @@ a countdown: the end is a date.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="key"></a> `key` | `string` | The catalog key. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="name"></a> `name` | `string` | The name the customer sees at checkout. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="percentoff"></a> `percentOff?` | `number` | Percent off, `20` for 20%; absent on a fixed amount off. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="duration"></a> `duration` | `"once"` \| `"forever"` \| `"repeating"` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="months"></a> `months?` | `number` | The months a `repeating` promotion lasts. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="startsat"></a> `startsAt?` | `string` | When it can first be redeemed (ISO); a page shows it from then on. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="endsat"></a> `endsAt?` | `string` | When it can no longer be redeemed (ISO): the offer's real end. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="key"></a> `key` | `string` | The catalog key. |
+| <a id="name"></a> `name` | `string` | The name the customer sees at checkout. |
+| <a id="percentoff"></a> `percentOff?` | `number` | Percent off, `20` for 20%; absent on a fixed amount off. |
+| <a id="duration"></a> `duration` | `"once"` \| `"forever"` \| `"repeating"` | - |
+| <a id="months"></a> `months?` | `number` | The months a `repeating` promotion lasts. |
+| <a id="startsat"></a> `startsAt?` | `string` | When it can first be redeemed (ISO); a page shows it from then on. |
+| <a id="endsat"></a> `endsAt?` | `string` | When it can no longer be redeemed (ISO): the offer's real end. |
 
 ***
 
 ### PricedPlan
 
-Defined in: [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts)
-
 A plan as a pricing page shows it, from its live products.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="key-1"></a> `key` | `string` | The catalog key. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="name-1"></a> `name` | `string` | The product's name at the provider. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="description"></a> `description` | `string` \| `null` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="retired"></a> `retired` | `boolean` | A retired plan: archived, sold to nobody new. Listed so its subscribers' card still shows; `<PricingTable>` shows it to them alone. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="free"></a> `free?` | `true` | The catalog's free plan: every billing entity is on it until it buys another, and back on it when that one ends. Never checked out. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="welcome"></a> `welcome?` | `Omit`\<[`PricedCredits`](#pricedcredits), `"rollover"`\> | The free plan's welcome credits: what each person gets once, as the first billing entity they own first starts on it (`credits: { once: true }` in the catalog). Only on the catalog's free plan, and only when it grants some. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="prices"></a> `prices` | `Partial`\<`Record`\<[`CatalogInterval`](/docs/reference/api/billing#cataloginterval), [`PricedPlanPrice`](#pricedplanprice)\>\> | One entry per interval the plan is priced at. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="features"></a> `features` | `string`[] | The names of the feature benefits the plan grants, at the provider. A benefit that carries quotas is listed in [PricedPlan.quotas](#quotas) instead. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="featurekeys"></a> `featureKeys` | `string`[] | The key of every benefit the plan grants, its credits included: what `billing.requireFeature`, `useFeatures().has()` and `<UpgradePrompt>` match a feature by (its `key` metadata, else its benefit id). From the prices that still sell, or from all of them for a retired plan. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="quotas"></a> `quotas?` | `Record`\<`string`, `number` \| `"unlimited"`\> | **`Experimental`** How many of each quota the plan allows, by quota key: a whole number, or `'unlimited'`. A quota the plan does not name allows none. From the live benefits' metadata, as the gate reads it, and from the prices that still sell (all of them for a retired plan). Absent from a backend older than plan quotas. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="gift"></a> `gift?` | [`PricedPlanGift`](/docs/reference/api/billing#pricedplangift) | **`Experimental`** The plan as a gift (`gift: { months }` in the catalog): each length a pass is sold for, at its live price. Absent for a plan that is not giftable, a retired one, and until `billing sync` has loaded the gift products. What `useGifts().send(plan, { months })` buys. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="key-1"></a> `key` | `string` | The catalog key. |
+| <a id="name-1"></a> `name` | `string` | The product's name at the provider. |
+| <a id="description"></a> `description` | `string` \| `null` | - |
+| <a id="retired"></a> `retired` | `boolean` | A retired plan: archived, sold to nobody new. Listed so its subscribers' card still shows; `<PricingTable>` shows it to them alone. |
+| <a id="free"></a> `free?` | `true` | The catalog's free plan: every billing entity is on it until it buys another, and back on it when that one ends. Never checked out. |
+| <a id="welcome"></a> `welcome?` | `Omit`\<[`PricedCredits`](#pricedcredits), `"rollover"`\> | The free plan's welcome credits: what each person gets once, as the first billing entity they own first starts on it (`credits: { once: true }` in the catalog). Only on the catalog's free plan, and only when it grants some. |
+| <a id="prices"></a> `prices` | `Partial`\<`Record`\<[`CatalogInterval`](/docs/reference/api/billing#cataloginterval), [`PricedPlanPrice`](#pricedplanprice)\>\> | One entry per interval the plan is priced at. |
+| <a id="features"></a> `features` | `string`[] | The names of the feature benefits the plan grants, at the provider. A benefit that carries quotas is listed in [PricedPlan.quotas](#quotas) instead. |
+| <a id="featurekeys"></a> `featureKeys` | `string`[] | The key of every benefit the plan grants, its credits included: what `billing.requireFeature`, `useFeatures().has()` and `<UpgradePrompt>` match a feature by (its `key` metadata, else its benefit id). From the prices that still sell, or from all of them for a retired plan. |
+| <a id="quotas"></a> `quotas?` | `Record`\<`string`, `number` \| `"unlimited"`\> | **`Experimental`** How many of each quota the plan allows, by quota key: a whole number, or `'unlimited'`. A quota the plan does not name allows none. From the live benefits' metadata, as the gate reads it, and from the prices that still sell (all of them for a retired plan). Absent from a backend older than plan quotas. |
+| <a id="gift"></a> `gift?` | [`PricedPlanGift`](/docs/reference/api/billing#pricedplangift) | **`Experimental`** The plan as a gift (`gift: { months }` in the catalog): each length a pass is sold for, at its live price. Absent for a plan that is not giftable, a retired one, and until `billing sync` has loaded the gift products. What `useGifts().send(plan, { months })` buys. |
 
 ***
 
 ### PricedPack
 
-Defined in: [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts)
-
 A credit pack as a pricing page shows it, from its live product.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="key-2"></a> `key` | `string` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="productid-1"></a> `productId` | `string` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="name-2"></a> `name` | `string` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="description-1"></a> `description` | `string` \| `null` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="amount-2"></a> `amount` | `number` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="currency-1"></a> `currency` | `string` | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="credits-1"></a> `credits?` | [`PricedCredits`](#pricedcredits) | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="percredit"></a> `perCredit?` | `number` | What one credit costs, in the currency's smallest unit (unrounded). Absent for a pack the comparison skips: no single credit benefit, a custom or $0 price, or credits that do not roll over. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="lesspercredit"></a> `lessPerCredit?` | `number` | How many percent less per credit than the costliest pack on the same meter and currency, rounded down; absent when it is no cheaper. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="isbestvalue"></a> `isBestValue` | `boolean` | The one pack whose credits cost least, among two or more comparable ones. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="promotion-1"></a> `promotion?` | [`PricedOffer`](#pricedoffer) | The asked-for promotion ([Pricing.promotion](#promotion-2)) on this pack, when it applies to it. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="key-2"></a> `key` | `string` | - |
+| <a id="productid-1"></a> `productId` | `string` | - |
+| <a id="name-2"></a> `name` | `string` | - |
+| <a id="description-1"></a> `description` | `string` \| `null` | - |
+| <a id="amount-2"></a> `amount` | `number` | - |
+| <a id="currency-1"></a> `currency` | `string` | - |
+| <a id="credits-1"></a> `credits?` | [`PricedCredits`](#pricedcredits) | - |
+| <a id="percredit"></a> `perCredit?` | `number` | What one credit costs, in the currency's smallest unit (unrounded). Absent for a pack the comparison skips: no single credit benefit, a custom or $0 price, or credits that do not roll over. |
+| <a id="lesspercredit"></a> `lessPerCredit?` | `number` | How many percent less per credit than the costliest pack on the same meter and currency, rounded down; absent when it is no cheaper. |
+| <a id="isbestvalue"></a> `isBestValue` | `boolean` | The one pack whose credits cost least, among two or more comparable ones. |
+| <a id="promotion-1"></a> `promotion?` | [`PricedOffer`](#pricedoffer) | The asked-for promotion ([Pricing.promotion](#promotion-2)) on this pack, when it applies to it. |
 
 ***
 
 ### Pricing
 
-Defined in: [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts)
-
 What `getPricing` answers: the plans and packs on sale, in catalog order.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="plans"></a> `plans` | [`PricedPlan`](#pricedplan)[] | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="packs"></a> `packs` | [`PricedPack`](#pricedpack)[] | - | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="currency-2"></a> `currency?` | `string` | The currency the prices are in, lower-case ISO 4217: the one asked for when the catalog prices it, else the catalog's own. A product with no price in it shows its price in the catalog's. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="currencies"></a> `currencies?` | `string`[] | Every currency the catalog prices its products in, its own first: what a currency switch offers. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="promotion-2"></a> `promotion?` | [`PricedPromotion`](#pricedpromotion) | The public promotion `getPricing` was asked for (`discount`: its key or its code), when the catalog has one by that name; each price and pack it applies to carries its [PricedOffer](#pricedoffer). Shown only between its `startsAt` and `endsAt`, which the page compares with its own clock. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
-| <a id="launched"></a> `launched?` | `boolean` | Whether billing sells on this deployment yet: `false` on a production deployment with no provider token or no production catalog, where a pricing page reads "Plans open soon" and every checkout is refused (`unavailable`, reason `not_launched`). `getPricing` always answers it; a backend older than 0.3 leaves it out, which reads as launched. | [src/convex/integrations/billing/types/records.ts](https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/billing/types/records.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="plans"></a> `plans` | [`PricedPlan`](#pricedplan)[] | - |
+| <a id="packs"></a> `packs` | [`PricedPack`](#pricedpack)[] | - |
+| <a id="currency-2"></a> `currency?` | `string` | The currency the prices are in, lower-case ISO 4217: the one asked for when the catalog prices it, else the catalog's own. A product with no price in it shows its price in the catalog's. |
+| <a id="currencies"></a> `currencies?` | `string`[] | Every currency the catalog prices its products in, its own first: what a currency switch offers. |
+| <a id="promotion-2"></a> `promotion?` | [`PricedPromotion`](#pricedpromotion) | The public promotion `getPricing` was asked for (`discount`: its key or its code), when the catalog has one by that name; each price and pack it applies to carries its [PricedOffer](#pricedoffer). Shown only between its `startsAt` and `endsAt`, which the page compares with its own clock. |
+| <a id="launched"></a> `launched?` | `boolean` | Whether billing sells on this deployment yet: `false` on a production deployment with no provider token or no production catalog, where a pricing page reads "Plans open soon" and every checkout is refused (`unavailable`, reason `not_launched`). `getPricing` always answers it; a backend older than 0.3 leaves it out, which reads as launched. |
 
 ***
 
 ### PricingSuccessUrls
 
-Defined in: [src/runtime/vue/composables/use-pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-pricing.ts)
-
 Where each kind of checkout returns to ([UsePricingOptions.successUrl](#successurl)).
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="plan"></a> `plan?` | [`PricingSuccessUrl`](#pricingsuccessurl)\<[`PricedPlan`](#pricedplan)\> | A plan's checkout. Default: back to the page it started on. | [src/runtime/vue/composables/use-pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-pricing.ts) |
-| <a id="pack"></a> `pack?` | [`PricingSuccessUrl`](#pricingsuccessurl)\<[`PricedPack`](#pricedpack)\> | A credit pack's checkout. Default: back to the page it started on. | [src/runtime/vue/composables/use-pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-pricing.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="plan"></a> `plan?` | [`PricingSuccessUrl`](#pricingsuccessurl)\<[`PricedPlan`](#pricedplan)\> | A plan's checkout. Default: back to the page it started on. |
+| <a id="pack"></a> `pack?` | [`PricingSuccessUrl`](#pricingsuccessurl)\<[`PricedPack`](#pricedpack)\> | A credit pack's checkout. Default: back to the page it started on. |
 
 ***
 
 ### UsePricingOptions
 
-Defined in: [src/runtime/vue/composables/use-pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-pricing.ts)
-
 Options for [usePricing](#usepricing).
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="api"></a> `api?` | \{ `getPricing?`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, \{ `currency?`: `string`; `discount?`: `string`; \}, [`Pricing`](#pricing)\>; \} | Override the injected `api.billing.getPricing` reference. | [src/runtime/vue/composables/use-pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-pricing.ts) |
-| `api.getPricing?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, \{ `currency?`: `string`; `discount?`: `string`; \}, [`Pricing`](#pricing)\> | - | [src/runtime/vue/composables/use-pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-pricing.ts) |
-| <a id="currency-3"></a> `currency?` | `MaybeRefOrGetter`\<`string` \| `undefined`\> | The currency to show prices in, lower-case ISO 4217, over the visitor's: what a page that knows it passes (`'eur'`). One the catalog does not price shows the catalog's own. | [src/runtime/vue/composables/use-pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-pricing.ts) |
-| <a id="discount"></a> `discount?` | `MaybeRefOrGetter`\<`string` \| `undefined`\> | A public promotion to show (`'launch'`): its key, or its code as a campaign link carries it. Its terms come back as `promotion`, and each price and pack it applies to carries its `promotion` offer. A name that is no public promotion of the catalog shows none. | [src/runtime/vue/composables/use-pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-pricing.ts) |
-| <a id="server"></a> `server?` | `boolean` | Read the pricing on the server too, so the page's HTML carries it (default `true`). `false` reads it in the browser only, without holding up the page: for something that only sometimes needs it, like a banner that sits in a layout — and for a pricing page served from a cache or prerendered, whose HTML would carry the currency guessed for the request that rendered it to every visitor. | [src/runtime/vue/composables/use-pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-pricing.ts) |
-| <a id="enabled"></a> `enabled?` | `MaybeRefOrGetter`\<`boolean`\> | While this is `false` the pricing is not read, nor kept live (default `true`): for something that needs it only some of the time, like a banner that shows only while the balance is low. | [src/runtime/vue/composables/use-pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-pricing.ts) |
-| <a id="successurl"></a> `successUrl?` | [`PricingSuccessUrls`](#pricingsuccessurls) | Where a checkout returns once paid, per kind: a plan's to a welcome page, a pack's to the credits, say. A path is on the site. Read by `bind.planAction`'s checkout and answered by `successUrlFor` for a checkout of your own. Default: back to the page it started on. | [src/runtime/vue/composables/use-pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-pricing.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="api"></a> `api?` | \{ `getPricing?`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, \{ `currency?`: `string`; `discount?`: `string`; \}, [`Pricing`](#pricing)\>; \} | Override the injected `api.billing.getPricing` reference. |
+| `api.getPricing?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, \{ `currency?`: `string`; `discount?`: `string`; \}, [`Pricing`](#pricing)\> | - |
+| <a id="currency-3"></a> `currency?` | `MaybeRefOrGetter`\<`string` \| `undefined`\> | The currency to show prices in, lower-case ISO 4217, over the visitor's: what a page that knows it passes (`'eur'`). One the catalog does not price shows the catalog's own. |
+| <a id="discount"></a> `discount?` | `MaybeRefOrGetter`\<`string` \| `undefined`\> | A public promotion to show (`'launch'`): its key, or its code as a campaign link carries it. Its terms come back as `promotion`, and each price and pack it applies to carries its `promotion` offer. A name that is no public promotion of the catalog shows none. |
+| <a id="server"></a> `server?` | `boolean` | Read the pricing on the server too, so the page's HTML carries it (default `true`). `false` reads it in the browser only, without holding up the page: for something that only sometimes needs it, like a banner that sits in a layout — and for a pricing page served from a cache or prerendered, whose HTML would carry the currency guessed for the request that rendered it to every visitor. |
+| <a id="enabled"></a> `enabled?` | `MaybeRefOrGetter`\<`boolean`\> | While this is `false` the pricing is not read, nor kept live (default `true`): for something that needs it only some of the time, like a banner that shows only while the balance is low. |
+| <a id="successurl"></a> `successUrl?` | [`PricingSuccessUrls`](#pricingsuccessurls) | Where a checkout returns once paid, per kind: a plan's to a welcome page, a pack's to the credits, say. A path is on the site. Read by `bind.planAction`'s checkout and answered by `successUrlFor` for a checkout of your own. Default: back to the page it started on. |
 
 ***
 
 ### UsePricingReturn
 
-Defined in: [src/runtime/vue/composables/use-pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-pricing.ts)
-
 What [usePricing](#usepricing) returns.
 
 #### Properties
 
-| Property | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ |
-| <a id="plans-1"></a> `plans` | `ComputedRef`\<[`PricedPlan`](#pricedplan)[] \| `undefined`\> | The plans, in catalog order, retired ones included and marked (their subscribers still see their card): `undefined` until the pricing loads. | [src/runtime/vue/composables/use-pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-pricing.ts) |
-| <a id="packs-1"></a> `packs` | `ComputedRef`\<[`PricedPack`](#pricedpack)[] \| `undefined`\> | The credit packs on sale, in catalog order: `undefined` until the pricing loads. | [src/runtime/vue/composables/use-pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-pricing.ts) |
-| <a id="intervals"></a> `intervals` | `ComputedRef`\<[`CatalogInterval`](/docs/reference/api/billing#cataloginterval)[]\> | The intervals a plan on sale is priced at by a price that still sells, monthly first: what a monthly / yearly switch offers. | [src/runtime/vue/composables/use-pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-pricing.ts) |
-| <a id="currency-4"></a> `currency` | `ComputedRef`\<`string` \| `undefined`\> | The currency the prices are in: the one chosen (`setCurrency`, a `?currency=` in the address, the `currency` option), else the visitor's — from the country their request comes from, else their language's region — when the catalog prices it, else the catalog's own. `undefined` until the pricing loads. | [src/runtime/vue/composables/use-pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-pricing.ts) |
-| <a id="currencies-1"></a> `currencies` | `ComputedRef`\<`string`[]\> | Every currency the catalog prices in, its own first: what a currency switch offers. | [src/runtime/vue/composables/use-pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-pricing.ts) |
-| <a id="promotion-3"></a> `promotion` | `ComputedRef`\<[`PricedPromotion`](#pricedpromotion) \| `undefined`\> | The promotion asked for (`discount`) with its real terms and dates; `undefined` without one, whether it runs now or not: `activePromotion` is the one that does. | [src/runtime/vue/composables/use-pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-pricing.ts) |
-| <a id="activepromotion"></a> `activePromotion` | `ComputedRef`\<[`PricedPromotion`](#pricedpromotion) \| `undefined`\> | The promotion asked for, while it runs: from its `startsAt` to its `endsAt`, by the page's clock — the moment the page rendered on the server while the browser hydrates it, so the server's HTML and the hydration agree on it, then the browser's own time once the page is on screen, and the time a client-side visit enters the page at. `undefined` before it starts, after it ends, and without one. | [src/runtime/vue/composables/use-pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-pricing.ts) |
-| <a id="requested"></a> `requested` | `ComputedRef`\<`string` \| `undefined`\> | The plan the address asks for (`?plan=<key>`, as `<UpgradePrompt>` links to it), when the pricing has a plan by that key: the card to mark and bring into view. `undefined` without one. | [src/runtime/vue/composables/use-pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-pricing.ts) |
-| <a id="successurlfor"></a> `successUrlFor` | (`kind`, `key`) => `string` \| `undefined` | Where a checkout of this kind returns, as an absolute URL on the site: the `successUrl` option's for it, else `undefined` (the checkout's own default, the current page). Pass it as `checkout`'s `successUrl`. | [src/runtime/vue/composables/use-pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-pricing.ts) |
-| <a id="launched-1"></a> `launched` | `ComputedRef`\<`boolean` \| `undefined`\> | Whether billing sells on this deployment yet: `false` on a production deployment whose billing is not launched (no provider token, or no production catalog), where `<PricingTable>` reads "Plans open soon" and every checkout is refused (`unavailable`, reason `not_launched`). Hide your own pricing and gift links on it. `undefined` until the pricing loads; a backend older than 0.3 reads as launched. | [src/runtime/vue/composables/use-pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-pricing.ts) |
-| <a id="welcome-1"></a> `welcome` | `ComputedRef`\<`Omit`\<[`PricedCredits`](#pricedcredits), `"rollover"`\> \| `undefined`\> | The free plan's welcome credits: what each person gets once (`credits: { once: true }` in the catalog), with the meter's unit. `undefined` while the pricing loads, or when the catalog grants none. | [src/runtime/vue/composables/use-pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-pricing.ts) |
-| <a id="setcurrency"></a> `setCurrency` | (`currency`) => `void` | Show the prices in another currency, for this visit; a checkout from the pricing table pays in it. | [src/runtime/vue/composables/use-pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-pricing.ts) |
-| <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` until the pricing has loaded (`false` once the read failed, and while it is not enabled). | [src/runtime/vue/composables/use-pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-pricing.ts) |
-| <a id="error"></a> `error` | `ComputedRef`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the pricing could not be read, else `null`. The read never throws. | [src/runtime/vue/composables/use-pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-pricing.ts) |
-| <a id="packfor"></a> `packFor` | (`units`, `meter?`) => [`PricedPack`](#pricedpack) \| `undefined` | The pack to offer someone short of `units` credits: the smallest that covers them, else the largest there is — on `meter` when one is named. `undefined` while the pricing loads, or with no pack on that meter. What an `insufficient_credits` refusal's call to action preselects (`need - balance`), and the low-credits notice too. | [src/runtime/vue/composables/use-pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-pricing.ts) |
-| <a id="refresh"></a> `refresh` | () => `Promise`\<`void`\> | Read the pricing again. It is live already; this is for a retry after a failure. | [src/runtime/vue/composables/use-pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-pricing.ts) |
-| <a id="checkout"></a> `checkout` | (`kind`, `key`, `options?`) => `Promise`\<`string`\> | Check a plan out, at the price its card shows (the `interval` shown, else the one it sells at), or a credit pack, the way `<PricingTable>` does: with the address's campaign (`useCampaign`), the promotion this pricing shows (`discount`) in the place of the campaign link's code on a price it is offered on, one discount per checkout, and, when the server refuses that discount, once more without it, so a dead code never blocks the purchase; in the currency the price shows in where the catalog prices more than one; back where `successUrl` says. A plan's promotion is not offered to a paying subscriber, whose plan changes rather than checks out (`usePlanChange`). `options` go with it, over what it picks; a discount of their own goes in the campaign's place. Resolves the checkout's URL, opened in this tab unless `options` say `redirect: false`. Rejects with what the call threw, and as `invalid_input` (`field` `plan` or `pack`) for a key nothing on sale has. A visitor signs in first: `bind.planAction` takes them there. | [src/runtime/vue/composables/use-pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-pricing.ts) |
-| <a id="structureddata"></a> `structuredData` | `ComputedRef`\<`Record`\<`string`, `unknown`\> \| `undefined`\> | The plans and packs on sale as schema.org `Product`s with an `Offer` per price, for a `<script type="application/ld+json">` of a pricing page of your own: each price in the currency's main unit with its own digits (19.99 USD, 1999 JPY), a plan's with its billing period. A retired plan and an archived price are left out, since nobody new can buy them. What the packaged `/pricing` page carries with an SEO module installed. `undefined` until the pricing loads. | [src/runtime/vue/composables/use-pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-pricing.ts) |
-| <a id="interval-1"></a> `interval` | `Ref`\<[`CatalogInterval`](/docs/reference/api/billing#cataloginterval)\> | The interval the plans show: the address's `?interval=` when a plan sells at it, else monthly when a plan is priced by the month, until `setInterval` picks another. | [src/runtime/vue/composables/use-pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-pricing.ts) |
-| <a id="setinterval"></a> `setInterval` | (`interval`) => `void` | Show the plans at another interval. | [src/runtime/vue/composables/use-pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-pricing.ts) |
-| <a id="pending"></a> `pending` | `Ref`\<`string` \| `null`\> | The key of the plan whose action runs (checkout or a plan change), else `null`. | [src/runtime/vue/composables/use-pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-pricing.ts) |
-| <a id="bind"></a> `bind` | [`PricingBindings`](#pricingbindings) | Attribute and handler bags for markup of your own: `periodSwitch`, `planCard(plan)`, `planAction(plan)` and `packCard(pack)`. Spread each with `v-bind`; they carry the accessibility attributes and the actions the packaged table has. `planAction` asks nothing first: a subscriber's press switches at once with `proration: 'invoice'`, the switch `useBilling().changeOf` describes and the packaged confirmations make, so a step of your own before it can say what it does; a gifted plan's holder checks the plan out, which ends the gift. | [src/runtime/vue/composables/use-pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-pricing.ts) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="plans-1"></a> `plans` | `ComputedRef`\<[`PricedPlan`](#pricedplan)[] \| `undefined`\> | The plans, in catalog order, retired ones included and marked (their subscribers still see their card): `undefined` until the pricing loads. |
+| <a id="packs-1"></a> `packs` | `ComputedRef`\<[`PricedPack`](#pricedpack)[] \| `undefined`\> | The credit packs on sale, in catalog order: `undefined` until the pricing loads. |
+| <a id="intervals"></a> `intervals` | `ComputedRef`\<[`CatalogInterval`](/docs/reference/api/billing#cataloginterval)[]\> | The intervals a plan on sale is priced at by a price that still sells, monthly first: what a monthly / yearly switch offers. |
+| <a id="currency-4"></a> `currency` | `ComputedRef`\<`string` \| `undefined`\> | The currency the prices are in: the one chosen (`setCurrency`, a `?currency=` in the address, the `currency` option), else the visitor's — from the country their request comes from, else their language's region — when the catalog prices it, else the catalog's own. `undefined` until the pricing loads. |
+| <a id="currencies-1"></a> `currencies` | `ComputedRef`\<`string`[]\> | Every currency the catalog prices in, its own first: what a currency switch offers. |
+| <a id="promotion-3"></a> `promotion` | `ComputedRef`\<[`PricedPromotion`](#pricedpromotion) \| `undefined`\> | The promotion asked for (`discount`) with its real terms and dates; `undefined` without one, whether it runs now or not: `activePromotion` is the one that does. |
+| <a id="activepromotion"></a> `activePromotion` | `ComputedRef`\<[`PricedPromotion`](#pricedpromotion) \| `undefined`\> | The promotion asked for, while it runs: from its `startsAt` to its `endsAt`, by the page's clock — the moment the page rendered on the server while the browser hydrates it, so the server's HTML and the hydration agree on it, then the browser's own time once the page is on screen, and the time a client-side visit enters the page at. `undefined` before it starts, after it ends, and without one. |
+| <a id="requested"></a> `requested` | `ComputedRef`\<`string` \| `undefined`\> | The plan the address asks for (`?plan=<key>`, as `<UpgradePrompt>` links to it), when the pricing has a plan by that key: the card to mark and bring into view. `undefined` without one. |
+| <a id="successurlfor"></a> `successUrlFor` | (`kind`, `key`) => `string` \| `undefined` | Where a checkout of this kind returns, as an absolute URL on the site: the `successUrl` option's for it, else `undefined` (the checkout's own default, the current page). Pass it as `checkout`'s `successUrl`. |
+| <a id="launched-1"></a> `launched` | `ComputedRef`\<`boolean` \| `undefined`\> | Whether billing sells on this deployment yet: `false` on a production deployment whose billing is not launched (no provider token, or no production catalog), where `<PricingTable>` reads "Plans open soon" and every checkout is refused (`unavailable`, reason `not_launched`). Hide your own pricing and gift links on it. `undefined` until the pricing loads; a backend older than 0.3 reads as launched. |
+| <a id="welcome-1"></a> `welcome` | `ComputedRef`\<`Omit`\<[`PricedCredits`](#pricedcredits), `"rollover"`\> \| `undefined`\> | The free plan's welcome credits: what each person gets once (`credits: { once: true }` in the catalog), with the meter's unit. `undefined` while the pricing loads, or when the catalog grants none. |
+| <a id="setcurrency"></a> `setCurrency` | (`currency`) => `void` | Show the prices in another currency, for this visit; a checkout from the pricing table pays in it. |
+| <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` until the pricing has loaded (`false` once the read failed, and while it is not enabled). |
+| <a id="error"></a> `error` | `ComputedRef`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the pricing could not be read, else `null`. The read never throws. |
+| <a id="packfor"></a> `packFor` | (`units`, `meter?`) => [`PricedPack`](#pricedpack) \| `undefined` | The pack to offer someone short of `units` credits: the smallest that covers them, else the largest there is — on `meter` when one is named. `undefined` while the pricing loads, or with no pack on that meter. What an `insufficient_credits` refusal's call to action preselects (`need - balance`), and the low-credits notice too. |
+| <a id="refresh"></a> `refresh` | () => `Promise`\<`void`\> | Read the pricing again. It is live already; this is for a retry after a failure. |
+| <a id="checkout"></a> `checkout` | (`kind`, `key`, `options?`) => `Promise`\<`string`\> | Check a plan out, at the price its card shows (the `interval` shown, else the one it sells at), or a credit pack, the way `<PricingTable>` does: with the address's campaign (`useCampaign`), the promotion this pricing shows (`discount`) in the place of the campaign link's code on a price it is offered on, one discount per checkout, and, when the server refuses that discount, once more without it, so a dead code never blocks the purchase; in the currency the price shows in where the catalog prices more than one; back where `successUrl` says. A plan's promotion is not offered to a paying subscriber, whose plan changes rather than checks out (`usePlanChange`). `options` go with it, over what it picks; a discount of their own goes in the campaign's place. Resolves the checkout's URL, opened in this tab unless `options` say `redirect: false`. Rejects with what the call threw, and as `invalid_input` (`field` `plan` or `pack`) for a key nothing on sale has. A visitor signs in first: `bind.planAction` takes them there. |
+| <a id="structureddata"></a> `structuredData` | `ComputedRef`\<`Record`\<`string`, `unknown`\> \| `undefined`\> | The plans and packs on sale as schema.org `Product`s with an `Offer` per price, for a `<script type="application/ld+json">` of a pricing page of your own: each price in the currency's main unit with its own digits (19.99 USD, 1999 JPY), a plan's with its billing period. A retired plan and an archived price are left out, since nobody new can buy them. What the packaged `/pricing` page carries with an SEO module installed. `undefined` until the pricing loads. |
+| <a id="interval-1"></a> `interval` | `Ref`\<[`CatalogInterval`](/docs/reference/api/billing#cataloginterval)\> | The interval the plans show: the address's `?interval=` when a plan sells at it, else monthly when a plan is priced by the month, until `setInterval` picks another. |
+| <a id="setinterval"></a> `setInterval` | (`interval`) => `void` | Show the plans at another interval. |
+| <a id="pending"></a> `pending` | `Ref`\<`string` \| `null`\> | The key of the plan whose action runs (checkout or a plan change), else `null`. |
+| <a id="bind"></a> `bind` | [`PricingBindings`](#pricingbindings) | Attribute and handler bags for markup of your own: `periodSwitch`, `planCard(plan)`, `planAction(plan)` and `packCard(pack)`. Spread each with `v-bind`; they carry the accessibility attributes and the actions the packaged table has. `planAction` asks nothing first: a subscriber's press switches at once with `proration: 'invoice'`, the switch `useBilling().changeOf` describes and the packaged confirmations make, so a step of your own before it can say what it does; a gifted plan's holder checks the plan out, which ends the gift. |
 
 ***
 
 ### PricingBindings
 
-Defined in: [src/runtime/vue/utils/pricing-bindings.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/utils/pricing-bindings.ts)
-
 The attribute and handler bags `usePricing().bind` holds.
 
 #### Properties
 
-| Property | Modifier | Type | Description | Defined in |
-| ------ | ------ | ------ | ------ | ------ |
-| <a id="periodswitch"></a> `periodSwitch` | `readonly` | `Record`\<`string`, `unknown`\> | A monthly / yearly toggle: `role="switch"`, `aria-checked` on yearly, and the click that flips it. | [src/runtime/vue/utils/pricing-bindings.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/utils/pricing-bindings.ts) |
-| <a id="plancard"></a> `planCard` | `public` | (`plan`) => `Record`\<`string`, `unknown`\> | One plan's container: `role="group"`, named by the plan, so a row of the same buttons reads apart. | [src/runtime/vue/utils/pricing-bindings.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/utils/pricing-bindings.ts) |
-| <a id="planaction"></a> `planAction` | `public` | (`plan`) => `Record`\<`string`, `unknown`\> | The plan's button: checkout, or a plan change for a subscriber, or the sign-in page for a visitor; `aria-disabled` while it opens, and hidden from a member who manages no billing. | [src/runtime/vue/utils/pricing-bindings.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/utils/pricing-bindings.ts) |
-| <a id="packcard"></a> `packCard` | `public` | (`pack`) => `Record`\<`string`, `unknown`\> | One credit pack's container: `role="group"`, named by the pack. | [src/runtime/vue/utils/pricing-bindings.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/utils/pricing-bindings.ts) |
+| Property | Modifier | Type | Description |
+| ------ | ------ | ------ | ------ |
+| <a id="periodswitch"></a> `periodSwitch` | `readonly` | `Record`\<`string`, `unknown`\> | A monthly / yearly toggle: `role="switch"`, `aria-checked` on yearly, and the click that flips it. |
+| <a id="plancard"></a> `planCard` | `public` | (`plan`) => `Record`\<`string`, `unknown`\> | One plan's container: `role="group"`, named by the plan, so a row of the same buttons reads apart. |
+| <a id="planaction"></a> `planAction` | `public` | (`plan`) => `Record`\<`string`, `unknown`\> | The plan's button: checkout, or a plan change for a subscriber, or the sign-in page for a visitor; `aria-disabled` while it opens, and hidden from a member who manages no billing. |
+| <a id="packcard"></a> `packCard` | `public` | (`pack`) => `Record`\<`string`, `unknown`\> | One credit pack's container: `role="group"`, named by the pack. |
 
 ## Type Aliases
 
@@ -262,8 +238,6 @@ The attribute and handler bags `usePricing().bind` holds.
 ```ts
 type PricingInterval = CatalogInterval;
 ```
-
-Defined in: [src/runtime/vue/composables/use-pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-pricing.ts)
 
 A billing interval a plan is priced at.
 
@@ -274,8 +248,6 @@ A billing interval a plan is priced at.
 ```ts
 type PricingSuccessUrl<Item> = string | ((item) => string);
 ```
-
-Defined in: [src/runtime/vue/composables/use-pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-pricing.ts)
 
 Where a checkout returns once paid: a path on the site (`/settings`) or a
 full URL on its own origin, or a function of what was bought that answers
@@ -294,8 +266,6 @@ one (`plan => '/welcome?plan=' + plan.key`).
 ```ts
 function usePricing(options?): UsePricingReturn;
 ```
-
-Defined in: [src/runtime/vue/composables/use-pricing.ts](https://github.com/qruto/nuxt-backend/blob/main/src/runtime/vue/composables/use-pricing.ts)
 
 The app's plans and credit packs as a pricing page shows them — every
 plan with its monthly and yearly price, what a year saves, its trial and
