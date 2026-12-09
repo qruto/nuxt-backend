@@ -11,7 +11,7 @@ import { englishLabels, registerLabels } from '../../src/runtime/vue/utils/label
 // read, and nothing in the Vue runtime imports every group at once.
 
 const src = fileURLToPath(new URL('../../src/', import.meta.url))
-const files = labelGroupFiles(join(src, 'convex/label-groups'))
+const files = labelGroupFiles(join(src, 'convex/labels/groups'))
 const groups = new Set(files.keys())
 
 describe('the label groups', () => {
@@ -26,7 +26,7 @@ describe('the label groups', () => {
   it('stay out of the Vue runtime but for the fallback, which an app\'s build empties', () => {
     const runtime = join(src, 'runtime')
     const sources = (readdirSync(runtime, { recursive: true }) as string[]).filter(file => /\.(?:ts|vue)$/.test(file))
-    const importers = sources.filter(file => /^import (?!type )[^\n]*convex\/labels\.js'/m.test(readFileSync(join(runtime, file), 'utf8')))
+    const importers = sources.filter(file => /^import (?!type )[^\n]*convex\/labels\/index\.js'/m.test(readFileSync(join(runtime, file), 'utf8')))
     expect(importers).toEqual([join('vue', 'utils', 'label-fallback.ts')])
   })
 })

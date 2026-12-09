@@ -6,19 +6,19 @@
  * limits and retention windows, each value read from the constant that
  * enforces it.
  */
-import { HUMAN_PROOF_ROUTE } from '../../src/convex/proof.ts'
-import { DEFAULT_AUTH_ROUTE, DEFAULT_HEALTH_PATH, HEALTH_ROUTE, LOCAL_LOG_ROUTE, VISITOR_IP_ROUTE } from '../../src/convex/constants.ts'
-import { PUSH_WORKER_URL } from '../../src/convex/web-push.ts'
+import { HUMAN_PROOF_ROUTE } from '../../src/convex/core/proof.ts'
+import { DEFAULT_AUTH_ROUTE, DEFAULT_HEALTH_PATH, HEALTH_ROUTE, LOCAL_LOG_ROUTE, VISITOR_IP_ROUTE } from '../../src/convex/core/constants.ts'
+import { PUSH_WORKER_URL } from '../../src/convex/email/notifications/web-push.ts'
 import { MANIFEST_ROUTE } from '../../src/installable.ts'
-import { BILLING_WEBHOOK_PROVISION_EVENTS } from '../../src/convex/catalog.ts'
-import { ALL_BILLING_EVENTS, refreshesEntitlements } from '../../src/convex/integrations/billing/events.ts'
-import { ALL_EMAIL_EVENTS } from '../../src/convex/integrations/email.ts'
-import { BACKEND_EVENTS, deriveDeliveries, eventReaders } from '../../src/convex/events.ts'
-import { ACCOUNT_DATA_SOURCES, NO_PERSONAL_DATA } from '../../src/convex/account-data.ts'
-import { BROWSER_STORAGE, dataMap, SUBPROCESSORS } from '../../src/convex/legal.ts'
+import { BILLING_WEBHOOK_PROVISION_EVENTS } from '../../src/convex/billing/catalog.ts'
+import { ALL_BILLING_EVENTS, refreshesEntitlements } from '../../src/convex/billing/events.ts'
+import { ALL_EMAIL_EVENTS } from '../../src/convex/email/index.ts'
+import { BACKEND_EVENTS, deriveDeliveries, eventReaders } from '../../src/convex/events/catalog.ts'
+import { ACCOUNT_DATA_SOURCES, NO_PERSONAL_DATA } from '../../src/convex/auth/account/data.ts'
+import { BROWSER_STORAGE, dataMap, SUBPROCESSORS } from '../../src/convex/core/legal.ts'
 import { CAPABILITIES } from '../../src/capabilities/registry.ts'
-import { DEFAULT_LIMITS } from '../../src/convex/integrations/rate-limit.ts'
-import { UNSUBSCRIBE_ROUTE } from '../../src/convex/integrations/email-preferences.ts'
+import { DEFAULT_LIMITS } from '../../src/convex/core/rate-limit.ts'
+import { UNSUBSCRIBE_ROUTE } from '../../src/convex/email/preferences/index.ts'
 import { BACKEND_PAGE_DEFS } from '../../src/pages/registry.ts'
 import { BACKEND_FILE_TEMPLATES } from '../../src/templates.ts'
 import { HELPER_AREAS, tagOf } from './areas.mjs'
@@ -137,7 +137,7 @@ export function componentTablesTable() {
 
 // --- HTTP routes -------------------------------------------------------------
 
-const HTTP = 'src/convex/integrations/http.ts'
+const HTTP = 'src/convex/http.ts'
 
 /** What each route option of `registerBackendRoutes` mounts: methods, who calls it, and what guards it. */
 export const DEPLOYMENT_ROUTES = {
@@ -248,7 +248,7 @@ export function backendEventsTable() {
 
 // --- Limits and retention ----------------------------------------------------
 
-const RATE_LIMIT = 'src/convex/integrations/rate-limit.ts'
+const RATE_LIMIT = 'src/convex/core/rate-limit.ts'
 
 /** A period in milliseconds, in words. */
 function duration(ms) {
@@ -300,20 +300,20 @@ const bytes = value => value % 1_048_576 === 0 ? `${value / 1_048_576} MiB` : `$
 
 /** The windows and lifetimes the package enforces: the constant behind each and how to read its value. */
 const RETENTION = [
-  ['src/convex/integrations/webhook-guard.ts', 'WEBHOOK_BODY_LIMIT', 'Webhook body', bytes],
+  ['src/convex/core/webhook-guard.ts', 'WEBHOOK_BODY_LIMIT', 'Webhook body', bytes],
   ['src/convex/components/backend/webhooks.ts', 'RING_CAP', 'Webhook delivery log', value => `${value} verified deliveries`],
   ['src/convex/components/backend/webhooks.ts', 'TRIM_INTERVAL_MS', 'Webhook log trim', duration],
-  ['src/convex/sandbox-inbox.ts', 'SANDBOX_INBOX_WINDOW_MS', 'Dev inbox window', duration],
-  ['src/convex/sandbox-inbox.ts', 'SANDBOX_INBOX_LIMIT', 'Dev inbox read', value => `${value} messages`],
-  ['src/convex/integrations/ai/context.ts', 'DEFAULT_STREAM_TIMEOUT_MS', 'Metered stream reservation', duration],
+  ['src/convex/email/sandbox-inbox.ts', 'SANDBOX_INBOX_WINDOW_MS', 'Dev inbox window', duration],
+  ['src/convex/email/sandbox-inbox.ts', 'SANDBOX_INBOX_LIMIT', 'Dev inbox read', value => `${value} messages`],
+  ['src/convex/ai/context.ts', 'DEFAULT_STREAM_TIMEOUT_MS', 'Metered stream reservation', duration],
   ['src/convex/components/backend/billing.ts', 'PENDING_SPEND_TTL_MS', 'Credit reservation', duration],
-  ['src/convex/integrations/ai/jobs.ts', 'HOLD_MS', 'Queued job credit hold', value => `until the job starts, ${duration(value)} at most`],
-  ['src/convex/integrations/billing/entitlements.ts', 'BENEFIT_METADATA_TTL_MS', 'Cached benefit metadata', duration],
-  ['src/convex/integrations/billing/checkout.ts', 'DISCOUNT_CODE_REFUSALS', 'Refused discount codes', value => `${value.max} per ${duration(value.windowMs).replace(/^1 /, '')}, per billing entity`],
-  ['src/convex/integrations/billing/customers.ts', 'TRIAL_HOLD_MS', 'Trial hold', duration],
-  ['src/convex/integrations/billing/purchase.ts', 'MAX_TRIAL_DAYS', 'Longest trial', value => `${value} days`],
-  ['src/convex/integrations/billing/gifts.ts', 'GIFT_LIMIT', 'Gifts per purchaser', value => `${value.max} in ${value.days} days`],
-  ['src/convex/integrations/billing/gifts.ts', 'OPEN_CHECKOUT_MS', 'Open gift checkout', duration],
+  ['src/convex/ai/jobs.ts', 'HOLD_MS', 'Queued job credit hold', value => `until the job starts, ${duration(value)} at most`],
+  ['src/convex/billing/entitlements.ts', 'BENEFIT_METADATA_TTL_MS', 'Cached benefit metadata', duration],
+  ['src/convex/billing/checkout.ts', 'DISCOUNT_CODE_REFUSALS', 'Refused discount codes', value => `${value.max} per ${duration(value.windowMs).replace(/^1 /, '')}, per billing entity`],
+  ['src/convex/billing/customers.ts', 'TRIAL_HOLD_MS', 'Trial hold', duration],
+  ['src/convex/billing/purchase.ts', 'MAX_TRIAL_DAYS', 'Longest trial', value => `${value} days`],
+  ['src/convex/billing/gifts.ts', 'GIFT_LIMIT', 'Gifts per purchaser', value => `${value.max} in ${value.days} days`],
+  ['src/convex/billing/gifts.ts', 'OPEN_CHECKOUT_MS', 'Open gift checkout', duration],
   ['src/convex/components/backend/gifts.ts', 'PENDING_TTL_MS', 'Unpaid gift', duration],
   ['src/convex/components/backend/maintenance.ts', 'MAINTENANCE_INTERVAL_MS', 'Maintenance pass', value => `every ${duration(value).replace(/^1 /, '')}`],
   ['src/convex/components/backend/maintenance.ts', 'MAINTENANCE_BATCH', 'Maintenance batch', value => `${value} rows per transaction`],
@@ -327,25 +327,25 @@ const RETENTION = [
   ['src/convex/components/backend/email.ts', 'SECRET_OUTBOX_TTL_MS', 'Secret email (sign-in code)', value => `no record; its message until the provider answers, ${duration(value)} at most`],
   ['src/convex/components/backend/maintenance.ts', 'EXPIRED_INVITATION_RETENTION_MS', 'Expired invitation', after('expiry')],
   ['src/convex/components/backend/access.ts', 'MEMBER_TICKET_RETENTION_MS', 'Ended member ticket', after('it ended')],
-  ['src/convex/integrations/account.ts', 'DEFAULT_GRACE_MS', 'Deletion grace period', value => `${duration(value)}, unless \`setupAccount({ graceMs })\` says otherwise`],
+  ['src/convex/auth/account/index.ts', 'DEFAULT_GRACE_MS', 'Deletion grace period', value => `${duration(value)}, unless \`setupAccount({ graceMs })\` says otherwise`],
   ['src/convex/components/backend/maintenance.ts', 'AUDIT_EVENT_RETENTION_MS', 'Audit event', after('it was recorded')],
   ['src/convex/components/backend/account.ts', 'ACCOUNT_EXPORT_LINK_MS', 'Account export link', value => `${duration(value)}, then its file is deleted`],
   ['src/convex/components/backend/account.ts', 'ACCOUNT_EXPORTS_PER_DAY', 'Account exports', value => `${value} per account in a day`],
   ['src/convex/components/backend/maintenance.ts', 'ACCOUNT_EXPORT_RETENTION_MS', 'Account export record', after('it was made')],
   ['src/convex/components/backend/account.ts', 'ERASURE_ATTEMPTS', 'Erasure retries', value => `${value} tries per participant, each wait twice the last, from ${duration(10_000)}`],
   ['src/convex/components/backend/maintenance.ts', 'FAILED_ERASURE_RETENTION_MS', 'Erasure that stopped at a failing participant', after('it stopped')],
-  ['src/convex/inbound-rules.ts', 'INBOUND_RETENTION_MS', 'Contact message and inbound mail', after('it was sent or received')],
-  ['src/convex/inbound-rules.ts', 'REPLY_ADDRESS_RETENTION_MS', 'Reply address', after('the last email it went out in')],
-  ['src/convex/inbound-rules.ts', 'CONTACT_MESSAGE_MAX', 'Contact message', value => `${10} to ${value} characters`],
+  ['src/convex/email/inbound/rules.ts', 'INBOUND_RETENTION_MS', 'Contact message and inbound mail', after('it was sent or received')],
+  ['src/convex/email/inbound/rules.ts', 'REPLY_ADDRESS_RETENTION_MS', 'Reply address', after('the last email it went out in')],
+  ['src/convex/email/inbound/rules.ts', 'CONTACT_MESSAGE_MAX', 'Contact message', value => `${10} to ${value} characters`],
   ['src/convex/components/backend/costs.ts', 'AI_COST_RETENTION_MS', 'A person\'s AI costs for a day', after('the day')],
   ['src/convex/components/backend/alerts.ts', 'ALERT_RETENTION_MS', 'Record of an alert sent', after('it was sent')],
   ['src/convex/components/backend/maintenance.ts', 'BILLING_DELETION_RETENTION_MS', 'Billing entity deletion mark', after('the erasure that set it')],
   ['src/convex/components/backend/maintenance.ts', 'REPORT_RETENTION_MS', 'Closed report, notice, decision and appeal', after('it was closed or made, once no appeal is open')],
-  ['src/convex/flags.ts', 'FLAG_KEY_MAX', 'Flag key', value => `${value} characters`],
-  ['src/convex/flags.ts', 'FLAG_TARGETS_MAX', 'Flag target list', value => `${value} account ids, workspace ids or plan keys per list`],
-  ['src/convex/flags.ts', 'FLAG_TARGET_MAX', 'Flag target', value => `${value} characters per id or plan key`],
-  ['src/convex/flags.ts', 'MAINTENANCE_MESSAGE_MAX', 'Maintenance banner message', value => `${value} characters`],
-  ['src/convex/flags.ts', 'FLAG_ROWS_MAX', 'Stored flag overrides', value => `${value} flags at once; another is refused until one is removed`],
+  ['src/convex/flags/rules.ts', 'FLAG_KEY_MAX', 'Flag key', value => `${value} characters`],
+  ['src/convex/flags/rules.ts', 'FLAG_TARGETS_MAX', 'Flag target list', value => `${value} account ids, workspace ids or plan keys per list`],
+  ['src/convex/flags/rules.ts', 'FLAG_TARGET_MAX', 'Flag target', value => `${value} characters per id or plan key`],
+  ['src/convex/flags/rules.ts', 'MAINTENANCE_MESSAGE_MAX', 'Maintenance banner message', value => `${value} characters`],
+  ['src/convex/flags/rules.ts', 'FLAG_ROWS_MAX', 'Stored flag overrides', value => `${value} flags at once; another is refused until one is removed`],
 ]
 
 /** One row per window or lifetime: its value, read from the constant, and what the constant's doc says. */

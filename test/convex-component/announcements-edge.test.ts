@@ -12,7 +12,7 @@ import { ANNOUNCEMENT_RETENTION_MS, LIVE_ANNOUNCEMENTS_MAX } from '../../src/con
 import { MAINTENANCE_BATCH } from '../../src/convex/components/backend/maintenance'
 import { ERASURE_BATCH } from '../../src/convex/components/backend/audit'
 import { getBackendError } from '#hub/errors'
-import type { AnnouncementsConsole, LiveAnnouncement } from '../../src/convex/integrations/announcements'
+import type { AnnouncementsConsole, LiveAnnouncement } from '../../src/convex/email/announcements/index'
 import { setupEmail } from 'nuxt-backend/email'
 
 // What announcements.test.ts leaves out: how many notices show at once,

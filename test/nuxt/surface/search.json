@@ -1,6 +1,6 @@
 {
   "entry": "./search",
-  "source": "src/convex/integrations/search.ts",
+  "source": "src/convex/data/search.ts",
   "kind": "convex",
   "exports": [
     "defineSearch",

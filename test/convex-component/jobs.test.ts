@@ -8,8 +8,8 @@ import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { backendError, getBackendError } from '#hub/errors'
 import { defineJobQueue, setupAi } from 'nuxt-backend/ai'
 import type { Billing } from 'nuxt-backend/billing'
-import { BILLING_METERS } from '../../src/convex/integrations/billing/context'
-import { windowStartOf } from '../../src/convex/jobs-policy'
+import { BILLING_METERS } from '../../src/convex/billing/context'
+import { windowStartOf } from '../../src/convex/ai/jobs-policy'
 import { setupRateLimiter } from 'nuxt-backend/rate-limit'
 
 // defineJobQueue end to end, the way backend/jobs.ts and a strips module use

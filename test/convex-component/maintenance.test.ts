@@ -10,7 +10,7 @@ import schema from '#hub/component-schema'
 import { api, components, internal } from '#hub/component-api'
 import { MAINTENANCE_BATCH, MAINTENANCE_TASKS } from '../../src/convex/components/backend/maintenance'
 import { LIFECYCLE_RUN_RETENTION_MS } from '../../src/convex/components/backend/lifecycle'
-import { NOTIFICATION_READ_RETENTION_MS, NOTIFICATION_UNREAD_RETENTION_MS } from '../../src/convex/notifications'
+import { NOTIFICATION_READ_RETENTION_MS, NOTIFICATION_UNREAD_RETENTION_MS } from '../../src/convex/email/notifications/rules'
 
 // The backend component's own housekeeping, run the way its cron runs it:
 // `maintenance.run` starts a pass, each task deletes a batch and schedules

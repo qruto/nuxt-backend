@@ -4,7 +4,7 @@ import { componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric
 import { v } from 'convex/values'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
-import { confirmationToken, DAY_MS, unsubscribeToken } from '../../src/convex/email-preferences'
+import { confirmationToken, DAY_MS, unsubscribeToken } from '../../src/convex/email/preferences/rules'
 import { setupEmail } from 'nuxt-backend/email'
 
 // The preference center's edges, past email-preferences.test.ts: each

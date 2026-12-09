@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { expandAiExport } from '../../src/convex/integrations/ai/account-export'
+import { expandAiExport } from '../../src/convex/ai/account-export'
 
 // An account export reads chat messages and knowledge passages through the
 // handles the backend component's rows carry, and never hands the handles on.

@@ -90,7 +90,7 @@ describe('eject', () => {
   })
 
   it('copies every email with imports an app resolves, each a name nuxt-backend/email exports', () => {
-    const entry = readFileSync(join(import.meta.dirname, '../../src/convex/integrations/email.ts'), 'utf8')
+    const entry = readFileSync(join(import.meta.dirname, '../../src/convex/email/index.ts'), 'utf8')
     const exported = new Set([...entry.matchAll(/export (?:type )?\{([^}]+)\}/g)].flatMap(([, names]) => names!.split(',').map(name => name.trim()).filter(Boolean)))
     for (const { target } of ejectables(root).filter(entry => entry.kind === 'email')) {
       const [written] = eject(root, target).written
@@ -128,8 +128,8 @@ describe('eject', () => {
 
 describe('the helpers eject is built on', () => {
   it('rewrites relative imports onto the package\'s aliases', () => {
-    const text = 'import a from \'../../a11y\'\nimport b from \'../../../../convex/locale.js\'\nimport c from \'./view\''
-    expect(rewriteImports(text, 'src/runtime/vue/components/account/X.vue')).toBe('import a from \'#backend/a11y\'\nimport b from \'#backend/runtime/../../convex/locale.js\'\nimport c from \'#backend/runtime/components/account/view\'')
+    const text = 'import a from \'../../a11y\'\nimport b from \'../../../../convex/core/locale.js\'\nimport c from \'./view\''
+    expect(rewriteImports(text, 'src/runtime/vue/components/account/X.vue')).toBe('import a from \'#backend/a11y\'\nimport b from \'#backend/runtime/../../convex/core/locale.js\'\nimport c from \'#backend/runtime/components/account/view\'')
   })
 
   it('adds a template to every shape of setupEmail it can edit, and says so when it cannot', () => {

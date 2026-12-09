@@ -7,8 +7,8 @@ import { customersGetStateExternal } from '@polar-sh/sdk/funcs/customersGetState
 import { subscriptionsUpdate } from '@polar-sh/sdk/funcs/subscriptionsUpdate.js'
 import { setupBilling, type SetupBillingConfig } from 'nuxt-backend/billing'
 import { getBackendError } from '#hub/errors'
-import { isIpAddress } from '../../src/convex/integrations/billing/checkout'
-import { refuseInvalidLifecycle, remindsItself, trialAddress, WITHDRAWAL_PERIOD_MS } from '../../src/convex/integrations/billing/lifecycle'
+import { isIpAddress } from '../../src/convex/billing/checkout'
+import { refuseInvalidLifecycle, remindsItself, trialAddress, WITHDRAWAL_PERIOD_MS } from '../../src/convex/billing/lifecycle'
 
 vi.mock('@polar-sh/sdk/funcs/checkoutsCreate.js', () => ({ checkoutsCreate: vi.fn() }))
 vi.mock('@polar-sh/sdk/funcs/customersGet.js', () => ({ customersGet: vi.fn() }))

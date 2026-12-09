@@ -1,6 +1,6 @@
 {
   "entry": "./rate-limit",
-  "source": "src/convex/integrations/rate-limit.ts",
+  "source": "src/convex/core/rate-limit.ts",
   "kind": "convex",
   "exports": [
     "DAY",

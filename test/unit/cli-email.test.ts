@@ -4,8 +4,8 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { inboundSyncLines, runEmailSyncCommand, runInboundSync } from '../../src/cli/email'
 import { runConvex } from '#hub/convex-cli'
-import type { EmailSyncReport } from '../../src/convex/integrations/email-sync'
-import type { InboundSyncReport } from '../../src/convex/integrations/inbound'
+import type { EmailSyncReport } from '../../src/convex/email/sync'
+import type { InboundSyncReport } from '../../src/convex/email/inbound/index'
 
 // `nuxt-backend email sync` runs the deployment's email sync, then its
 // support inbox's (`email:syncInbound`), and folds that report into its log

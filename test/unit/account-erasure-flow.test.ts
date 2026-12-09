@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { resolveIntegrations } from '../../src/convex/client/component'
+import { resolveIntegrations } from '../../src/convex/auth/component'
 import { RECENT_SIGN_IN_SECONDS } from '#hub/constants'
 import { authFlow } from '../helpers/auth-flow'
 

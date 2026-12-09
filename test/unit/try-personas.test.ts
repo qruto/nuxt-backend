@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { PERSONAS, type TryPersona } from '../../scripts/try/personas.mjs'
 import { fixturePanels, purchaseOf, type SeedContext, SEEDS, seedOrder, seedPersonas } from '../../scripts/try/seeds.mjs'
-import { SOURCE_ANSWERS } from '../../src/convex/funnel-rules'
+import { SOURCE_ANSWERS } from '../../src/convex/events/funnel'
 import declared from '../../website/backend/billing.catalog'
 import { flags } from '../../website/backend/flags'
 import { localDeploymentRefusal } from '../../website/backend/personas'

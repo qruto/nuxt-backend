@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { claimGuestJobs } from '../../src/convex/client/guest-claim'
-import { SECURE_VISITOR_COOKIE, signVisitor, VISITOR_COOKIE } from '../../src/convex/proof'
+import { claimGuestJobs } from '../../src/convex/auth/guest-claim'
+import { SECURE_VISITOR_COOKIE, signVisitor, VISITOR_COOKIE } from '../../src/convex/core/proof'
 
 // The claim at sign-up, on the auth side: the user-create hook reads the
 // visitor cookie the auth proxy forwarded with the sign-up request, and only

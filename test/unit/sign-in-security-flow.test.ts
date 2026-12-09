@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { releaseRecoverySession, userHandleOf } from '../../src/convex/client/passkey-only'
-import { requestOrigin } from '../../src/convex/client/request-origin'
+import { releaseRecoverySession, userHandleOf } from '../../src/convex/auth/passkey-only'
+import { requestOrigin } from '../../src/convex/auth/request-origin'
 import { authFlow, ORIGIN } from '../helpers/auth-flow'
 
 // Sign-in security against real Better Auth on a memory database

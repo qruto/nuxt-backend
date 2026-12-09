@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { APIError } from 'better-auth/api'
 import { ConvexError } from 'convex/values'
 import { describe, expect, it } from 'vitest'
-import { authRefusal } from '../../src/convex/client/refusals'
+import { authRefusal } from '../../src/convex/auth/refusals'
 import { BACKEND_ERRORS, backendError, type BackendErrorCode, getBackendError, translateBackendError } from '#hub/errors'
 import { createTranslate, LABELS } from '#hub/labels'
 
@@ -98,11 +98,11 @@ describe('the catalog', () => {
     // Any ConvexError outside the catalog's own module, whatever its argument;
     // an APIError by its status name, since `authRefusal` builds its own from a table.
     const bare = files.flatMap(({ path, text }) => [...text.replace(/^\s*(?:\*|\/\/).*$/gm, '').matchAll(/new (ConvexError)\b|new (APIError)\(\s*'(\w+)'/g)]
-      .filter(([, convex]) => !(convex && path === 'src/convex/errors.ts'))
+      .filter(([, convex]) => !(convex && path === 'src/convex/core/errors.ts'))
       .map(([, convex, api, status]) => convex ? `${path}: ConvexError` : `${path}: ${api}(${status})`))
     expect(bare).toEqual([
       // The 404s of routes that are off.
-      'src/convex/client/guards.ts: APIError(NOT_FOUND)',
+      'src/convex/auth/guards.ts: APIError(NOT_FOUND)',
     ])
   })
 

@@ -1,7 +1,7 @@
 import { Webhook } from 'standardwebhooks'
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 import { type Billing, type BillingComponents, setupBilling, type SetupBillingConfig } from 'nuxt-backend/billing'
-import { WEBHOOK_BODY_LIMIT, type WebhookLogRefs, type WebhookOutcome } from '../../src/convex/integrations/webhook-guard'
+import { WEBHOOK_BODY_LIMIT, type WebhookLogRefs, type WebhookOutcome } from '../../src/convex/core/webhook-guard'
 import { fakeCredential, signingSecret } from '../helpers/secrets'
 
 // The `/billing/events` edge, end to end with nothing of the route mocked: the

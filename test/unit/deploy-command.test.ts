@@ -5,7 +5,7 @@ import { PassThrough } from 'node:stream'
 import { runCommand } from 'citty'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { deploy } from '../../src/cli/deploy'
-import { PACKAGE_MIGRATIONS } from '../../src/convex/package-migrations'
+import { PACKAGE_MIGRATIONS } from '../../src/convex/core/package-migrations'
 import { createPolarFake } from '../fixtures/polar-fake/server'
 
 // `nuxt-backend deploy` as a person or a host's build runs it: the flags,

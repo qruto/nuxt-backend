@@ -1,6 +1,6 @@
 {
   "entry": "./storage",
-  "source": "src/convex/integrations/storage.ts",
+  "source": "src/convex/data/storage.ts",
   "kind": "convex",
   "exports": [
     "DEFAULT_ACCEPTED_TYPES",

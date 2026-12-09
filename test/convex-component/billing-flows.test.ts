@@ -11,7 +11,7 @@ import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-
 import type { BillingCatalog } from '#hub/catalog'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { getBackendError } from '#hub/errors'
-import type { Billing } from '../../src/convex/integrations/billing/types/surface'
+import type { Billing } from '../../src/convex/billing/types/surface'
 import type { createFunctions } from 'nuxt-backend/functions'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'

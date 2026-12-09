@@ -6,7 +6,7 @@ import { customersGetExternal } from '@polar-sh/sdk/funcs/customersGetExternal.j
 import { customersGetStateExternal } from '@polar-sh/sdk/funcs/customersGetStateExternal.js'
 import { subscriptionsUpdate } from '@polar-sh/sdk/funcs/subscriptionsUpdate.js'
 import { setupBilling, type SetupBillingConfig } from 'nuxt-backend/billing'
-import { remindsItself } from '../../src/convex/integrations/billing/lifecycle'
+import { remindsItself } from '../../src/convex/billing/lifecycle'
 
 // The lifecycle's edges, against a mocked provider and component (as
 // billing-lifecycle.test.ts runs it): the save offers the server declines

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { arePushKeys, base64urlDecode, base64urlEncode, encryptPushPayload, generatePushKeys, isPushTarget, PUSH_PAYLOAD_MAX, pushOutcome, sendPush, vapidAuthorization } from '../../src/convex/web-push'
+import { arePushKeys, base64urlDecode, base64urlEncode, encryptPushPayload, generatePushKeys, isPushTarget, PUSH_PAYLOAD_MAX, pushOutcome, sendPush, vapidAuthorization } from '../../src/convex/email/notifications/web-push'
 
 // The deployment's own Web Push sender: RFC 8291 message encryption, held to
 // the RFC's own worked example, and the RFC 8292 VAPID token, verified with

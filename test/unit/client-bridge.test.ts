@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { AnyComponents } from 'convex/server'
 import * as clientBridge from 'nuxt-backend/auth'
-import { buildAuthOptions } from '../../src/convex/client/better-auth-options'
+import { buildAuthOptions } from '../../src/convex/auth/better-auth-options'
 import { setupEmail } from 'nuxt-backend/email'
-import { DEFAULT_BACKEND_PATHS } from '../../src/convex/paths'
+import { DEFAULT_BACKEND_PATHS } from '../../src/convex/core/paths'
 
 const fakeComponent = {
   adapter: {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { billingLaunch } from '../../src/convex/billing-launch'
+import { billingLaunch } from '../../src/convex/billing/launch'
 
 // The one rule of "billing not launched yet", which the runtime and doctor share.
 

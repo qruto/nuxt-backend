@@ -6,20 +6,20 @@ import { MockLanguageModelV4 } from 'ai/test'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setupAi, type AiComponents } from 'nuxt-backend/ai'
 import type { Billing, SpendReservation } from 'nuxt-backend/billing'
-import { convexGatewayPossible, failedRun, modelRefusal, modelStatusOf, refusalRouting, reportedUsd, routeModel, routingOf, TEST_EMBEDDING_MODELS, TEST_IMAGE_MODELS, TEST_MODELS, type ModelCall } from '../../src/convex/integrations/ai/models'
-import { embeddingReachable } from '../../src/convex/integrations/ai/embeddings'
-import { createModeration, DEFAULT_MODERATION_MODEL, VERCEL_MODERATION_MODEL } from '../../src/convex/integrations/ai/moderation'
-import { meteredImageModel, routeImage } from '../../src/convex/integrations/ai/images'
-import { priceModelCalls } from '../../src/convex/integrations/ai/pricing'
-import { TEST_IMAGE_PNG, TEST_MODEL_USD, TEST_UNSAFE_CODE, TEST_UNSAFE_MARKER, testModel } from '../../src/convex/test-models'
-import { classifyStepError } from '../../src/convex/integrations/ai/job-errors'
+import { convexGatewayPossible, failedRun, modelRefusal, modelStatusOf, refusalRouting, reportedUsd, routeModel, routingOf, TEST_EMBEDDING_MODELS, TEST_IMAGE_MODELS, TEST_MODELS, type ModelCall } from '../../src/convex/ai/models'
+import { embeddingReachable } from '../../src/convex/ai/embeddings'
+import { createModeration, DEFAULT_MODERATION_MODEL, VERCEL_MODERATION_MODEL } from '../../src/convex/ai/moderation'
+import { meteredImageModel, routeImage } from '../../src/convex/ai/images'
+import { priceModelCalls } from '../../src/convex/ai/pricing'
+import { TEST_IMAGE_PNG, TEST_MODEL_USD, TEST_UNSAFE_CODE, TEST_UNSAFE_MARKER, testModel } from '../../src/convex/ai/test-models'
+import { classifyStepError } from '../../src/convex/ai/job-errors'
 import { getBackendError } from '#hub/errors'
 
 // Models by id, through the AI Gateway: where an id goes on each kind of
 // deployment, and the credits a run settles at from the cost each call
 // reports. Nothing here reaches a model: the gateway's own provider runs
 // against a stubbed fetch, and a model object of your own is the mock
-// `nuxt-backend/test` gives every id (src/convex/test-models.ts).
+// `nuxt-backend/test` gives every id (src/convex/ai/test-models.ts).
 
 const root = fileURLToPath(new URL('../..', import.meta.url))
 
@@ -928,11 +928,11 @@ describe('the model nuxt-backend/test gives every id', () => {
   })
 
   it('has no stand-in in the package: models.ts never loads a model of its own for an id', () => {
-    const models = readFileSync(join(root, 'src/convex/integrations/ai/models.ts'), 'utf8')
+    const models = readFileSync(join(root, 'src/convex/ai/models.ts'), 'utf8')
     expect(models).not.toMatch(/simulated|stand-in|SIMULATE_MODELS/i)
-    expect(readdirSync(join(root, 'src/convex/integrations/ai'))).not.toContain('simulated.ts')
+    expect(readdirSync(join(root, 'src/convex/ai'))).not.toContain('simulated.ts')
     // The AI SDK itself is an optional peer: only `import type` reaches it statically.
-    const files = readdirSync(join(root, 'src'), { recursive: true, encoding: 'utf8' }).filter(file => /\.(?:ts|vue)$/.test(file) && file.startsWith(join('convex', 'integrations', 'ai')))
+    const files = readdirSync(join(root, 'src'), { recursive: true, encoding: 'utf8' }).filter(file => /\.(?:ts|vue)$/.test(file) && file.startsWith(join('convex', 'ai')))
     for (const file of files) {
       expect(readFileSync(join(root, 'src', file), 'utf8'), file).not.toMatch(/^import (?!type )[^\n]*from 'ai(?:\/[^']*)?'/m)
     }

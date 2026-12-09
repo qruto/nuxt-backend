@@ -6,8 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { probeProof, protectionFindings, type ProtectionDoctorInput } from '../../src/cli/protection'
 import { getBackendError } from '#hub/errors'
 import { verifyHuman } from 'nuxt-backend/functions'
-import { CALL_METHOD, CLIENT_ADDRESS_HEADER, HUMAN_PROOF_ROUTE, PROOF_HEADER, readClientAddress, type ProofTarget, proofVisitor, signProof as signProofFor, signVisitor, TEST_CHALLENGE_SECRET_KEYS, TEST_CHALLENGE_SITE_KEYS, verifyProof as verifyProofFor, VISITOR_METHOD, withVisitor } from '../../src/convex/proof'
-import { provenVisitor, requestVisitor } from '../../src/convex/visitor'
+import { CALL_METHOD, CLIENT_ADDRESS_HEADER, HUMAN_PROOF_ROUTE, PROOF_HEADER, readClientAddress, type ProofTarget, proofVisitor, signProof as signProofFor, signVisitor, TEST_CHALLENGE_SECRET_KEYS, TEST_CHALLENGE_SITE_KEYS, verifyProof as verifyProofFor, VISITOR_METHOD, withVisitor } from '../../src/convex/core/proof'
+import { provenVisitor, requestVisitor } from '../../src/convex/core/visitor'
 import { authFlow, ORIGIN } from '../helpers/auth-flow'
 
 // Bot protection end to end, with every provider stood in for and no

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { buildAuthOptions } from '../../src/convex/client/better-auth-options'
-import { isLocalOrigin } from '../../src/convex/local-origins'
+import { buildAuthOptions } from '../../src/convex/auth/better-auth-options'
+import { isLocalOrigin } from '../../src/convex/core/local-origins'
 
 // A development BACKEND_ENVIRONMENT trusts the origins a dev
 // server on this machine answers on: loopback on any port, and the

@@ -5,8 +5,8 @@ import { v } from 'convex/values'
 import { defineBackendTestApp } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { setupEmail } from 'nuxt-backend/email'
-import { lifecycleSettings } from '../../src/convex/integrations/email-lifecycle'
-import type { EmailSyncReport } from '../../src/convex/integrations/email-sync'
+import { lifecycleSettings } from '../../src/convex/email/lifecycle/index'
+import type { EmailSyncReport } from '../../src/convex/email/sync'
 
 // `email sync` against an account the provider pages: every listing the sync
 // reads (topics, segments, contact properties, automations, domains) comes 20

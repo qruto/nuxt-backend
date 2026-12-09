@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { checkNewDevice, networkRange } from '../../src/convex/client/devices'
-import type { SeenDevice } from '../../src/convex/client/runtime'
+import { checkNewDevice, networkRange } from '../../src/convex/auth/devices'
+import type { SeenDevice } from '../../src/convex/auth/runtime'
 import { authFlow, ORIGIN } from '../helpers/auth-flow'
 
 // Suppression-aware sign-in and new-device alerts, against real Better Auth

@@ -5,8 +5,8 @@ import resendComponent from '@convex-dev/resend/test'
 import component from 'nuxt-backend/test'
 import schema from '#hub/component-schema'
 import { api, internal } from '#hub/component-api'
-import { resolveCaps } from '../../src/convex/email-preferences'
-import { lifecycleSettings } from '../../src/convex/integrations/email-lifecycle'
+import { resolveCaps } from '../../src/convex/email/preferences/rules'
+import { lifecycleSettings } from '../../src/convex/email/lifecycle/index'
 
 // The lifecycle flows' runs, as the backend component keeps them: a
 // sign-up, an event of the app's own and a billing event start and stop

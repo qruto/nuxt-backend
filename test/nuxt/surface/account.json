@@ -1,6 +1,6 @@
 {
   "entry": "./account",
-  "source": "src/convex/integrations/account.ts",
+  "source": "src/convex/auth/account/index.ts",
   "kind": "convex",
   "exports": [
     "ACCOUNT_DATA_SOURCES",

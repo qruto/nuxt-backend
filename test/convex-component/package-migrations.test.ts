@@ -9,7 +9,7 @@ import component from 'nuxt-backend/test'
 import schema from '#hub/component-schema'
 import { internal } from '#hub/component-api'
 import * as definitions from '../../src/convex/components/backend/migrations'
-import { PACKAGE_MIGRATIONS } from '../../src/convex/package-migrations'
+import { PACKAGE_MIGRATIONS } from '../../src/convex/core/package-migrations'
 
 // The package's own data migrations, run the way `nuxt-backend upgrade`
 // runs them: `migrations.run` starts the series on the migrations

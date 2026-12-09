@@ -7,7 +7,7 @@ import component from 'nuxt-backend/test'
 import schema from '#hub/component-schema'
 import { api, internal } from '#hub/component-api'
 import { DAY_MS } from '../../src/convex/components/backend/costs'
-import { costRecorder } from '../../src/convex/integrations/ai/costs'
+import { costRecorder } from '../../src/convex/ai/costs'
 
 // The daily AI spend limit (`setupAi({ spendLimit })`): every cost recorded
 // with the limit checks the UTC day's total apart, and once it reaches the

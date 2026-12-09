@@ -27,7 +27,7 @@ function sourceOf(target, rootDir) {
 
 /**
  * Every export of the package as a jiti alias: `nuxt-backend/billing` →
- * `<root>/src/convex/integrations/billing.ts`, and the package name itself →
+ * `<root>/src/convex/billing/index.ts`, and the package name itself →
  * its module entry (`src/module.ts`), which is what the exports map's `.`
  * builds from. Exports that are not source code are left out.
  */

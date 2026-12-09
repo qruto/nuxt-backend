@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PENDING_CREDIT_TTL_MS } from '#hub/constants'
 import { backendError } from '#hub/errors'
-import type { BillingContext } from '../../src/convex/integrations/billing/context'
-import { createWelcomeCredits, welcomeKey } from '../../src/convex/integrations/billing/welcome'
-import { sha256Hex } from '../../src/convex/tokens'
+import type { BillingContext } from '../../src/convex/billing/context'
+import { createWelcomeCredits, welcomeKey } from '../../src/convex/billing/welcome'
+import { sha256Hex } from '../../src/convex/core/tokens'
 
 // The welcome grant's every outcome, over stand-ins for the provider and the
 // cache: who it is claimed for, what it gives, what it leaves alone, what it

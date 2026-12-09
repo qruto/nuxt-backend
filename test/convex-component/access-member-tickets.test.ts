@@ -9,9 +9,9 @@ import { setupAudit } from 'nuxt-backend/audit'
 import { setupBilling, setupReferrals } from 'nuxt-backend/billing'
 import { setupEmail } from 'nuxt-backend/email'
 import { type AccessConsole, type MemberTicket, type MemberTicketsOptions, setupAccess } from 'nuxt-backend/access'
-import type { ReferralCodeView, ReferralsView } from '../../src/convex/integrations/referrals'
-import { formatAuthSecret } from '../../src/convex/auth-secrets'
-import { inviteHash, memberTicketToken } from '../../src/convex/access-tickets'
+import type { ReferralCodeView, ReferralsView } from '../../src/convex/billing/referrals/index'
+import { formatAuthSecret } from '../../src/convex/core/secrets'
+import { inviteHash, memberTicketToken } from '../../src/convex/access/tickets'
 
 // Member tickets (`access.memberTickets`) over the mounted component: while
 // the app is closed, each member holds one access link of `uses`, minted on

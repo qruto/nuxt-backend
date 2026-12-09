@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { runCommand } from 'citty'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { emailSync, emailSyncFindings, emailSyncLines, runEmailSyncCommand } from '../../src/cli/email'
-import type { EmailSyncReport } from '../../src/convex/integrations/email-sync'
+import type { EmailSyncReport } from '../../src/convex/email/sync'
 import { signingSecret } from '../helpers/secrets'
 
 // `nuxt-backend email sync` from the outside: the lines it prints for each

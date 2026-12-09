@@ -5,7 +5,7 @@ import { runCommand } from 'citty'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { main } from '../../src/cli/main'
 import { collectStatus } from '../../src/cli/status'
-import type { EmailPosture } from '../../src/convex/email-posture'
+import type { EmailPosture } from '../../src/convex/email/posture'
 import { runConvex } from '#hub/convex-cli'
 
 // `doctor --prod` reads what production's env names alone cannot say: the

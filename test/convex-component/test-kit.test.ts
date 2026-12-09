@@ -8,7 +8,7 @@ import { setupAi } from 'nuxt-backend/ai'
 import { setupStorage } from 'nuxt-backend/storage'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { setupEmail } from 'nuxt-backend/email'
-import { createAuthorization } from '../../src/convex/integrations/authorization'
+import { createAuthorization } from '../../src/convex/core/authorization'
 import { setupBilling } from 'nuxt-backend/billing'
 
 // nuxt-backend/test as an app uses it: the app's functions over every

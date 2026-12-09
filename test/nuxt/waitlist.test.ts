@@ -3,7 +3,7 @@ import { computed, defineComponent, h, nextTick, reactive, ref, toValue, type Co
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { ConvexError } from 'convex/values'
-import type { WaitlistStatusView } from '../../src/convex/integrations/waitlist'
+import type { WaitlistStatusView } from '../../src/convex/access/waitlist/index'
 
 // The waitlist on the page: useWaitlist's steps over the auth client and a
 // stand-in for `backend/waitlist.ts`, <WaitlistForm> and its slots, and the

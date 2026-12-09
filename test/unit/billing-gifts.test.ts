@@ -16,7 +16,7 @@ import { discountsUpdate } from '@polar-sh/sdk/funcs/discountsUpdate.js'
 import { ordersList } from '@polar-sh/sdk/funcs/ordersList.js'
 import { refundsCreate } from '@polar-sh/sdk/funcs/refundsCreate.js'
 import { type Billing, setupBilling } from 'nuxt-backend/billing'
-import { giftSenderName } from '../../src/convex/integrations/billing/gifts'
+import { giftSenderName } from '../../src/convex/billing/gifts'
 import { setupEmail } from 'nuxt-backend/email'
 import { backendError } from '#hub/errors'
 

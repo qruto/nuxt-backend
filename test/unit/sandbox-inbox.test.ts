@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createSandboxInboxCache, providerTime, readSandboxMail, SANDBOX_INBOX_BODIES, SANDBOX_INBOX_CACHE_MS, SANDBOX_INBOX_LIMIT, SandboxInboxError } from '../../src/convex/sandbox-inbox'
+import { createSandboxInboxCache, providerTime, readSandboxMail, SANDBOX_INBOX_BODIES, SANDBOX_INBOX_CACHE_MS, SANDBOX_INBOX_LIMIT, SandboxInboxError } from '../../src/convex/email/sandbox-inbox'
 
 // The dev inbox reads the mail a test address received from the email
 // provider's own log of sent email: one list of what was sent, and a

@@ -2,9 +2,9 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AUTH_SECRET_WINDOW_MS, parseAuthSecret } from '../../src/convex/auth-secrets'
+import { AUTH_SECRET_WINDOW_MS, parseAuthSecret } from '../../src/convex/core/secrets'
 import { runRotate, type RotateDeps } from '../../src/cli/rotate'
-import type { EmailSyncReport } from '../../src/convex/integrations/email-sync'
+import type { EmailSyncReport } from '../../src/convex/email/sync'
 
 // `nuxt-backend env rotate`, with the deployment's env, its component
 // functions and the providers replaced: the order of the writes, what each

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { backendError } from '#hub/errors'
-import { markPassing, providerFailurePasses, providerRefusesForGood } from '../../src/convex/integrations/billing/provider-failure'
+import { markPassing, providerFailurePasses, providerRefusesForGood } from '../../src/convex/billing/provider-failure'
 
 // Whether a provider failure may pass on a retry, as the package's refusal
 // carries it: the provider having trouble (no answer, 408, 429, 5xx) passes;

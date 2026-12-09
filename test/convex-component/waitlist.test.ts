@@ -9,8 +9,8 @@ import { setupAccount } from 'nuxt-backend/account'
 import { setupAudit } from 'nuxt-backend/audit'
 import { setupEmail } from 'nuxt-backend/email'
 import { type AccessConsole, setupAccess } from 'nuxt-backend/access'
-import { setupWaitlist, type WaitlistConsole, type WaitlistStatusView } from '../../src/convex/integrations/waitlist'
-import { readStatusToken, statusToken } from '../../src/convex/waitlist-rules'
+import { setupWaitlist, type WaitlistConsole, type WaitlistStatusView } from '../../src/convex/access/waitlist/index'
+import { readStatusToken, statusToken } from '../../src/convex/access/waitlist/rules'
 
 // The waitlist over the mounted component: a join staged by the action, the
 // entry made when the sign-in code checks (the gate), the order people wait

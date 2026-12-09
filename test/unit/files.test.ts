@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { isAcceptedType, isRasterImage, readsUrlClock, signedUrlExpiry, signFileUrl, SIGNED_URL_TTL_MAX_MS, sniffContentType, stripImageMetadata, verifyFileUrl } from '../../src/convex/files'
+import { isAcceptedType, isRasterImage, readsUrlClock, signedUrlExpiry, signFileUrl, SIGNED_URL_TTL_MAX_MS, sniffContentType, stripImageMetadata, verifyFileUrl } from '../../src/convex/data/files'
 import { exifJpeg, gpsPng, gpsWebp, jpegSegments, orientationOf, pngChunks, webpChunks } from '../helpers/images'
 
 // What the storage layer reads from a file's bytes: the type from its

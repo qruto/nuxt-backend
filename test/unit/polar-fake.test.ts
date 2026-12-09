@@ -48,8 +48,8 @@ import { webhooksResetWebhookEndpointSecret } from '@polar-sh/sdk/funcs/webhooks
 import { createPolarFake, type PolarFake } from '../fixtures/polar-fake/server'
 import { newWebhookSecret, stableId } from '../fixtures/polar-fake/state'
 import type { BillingCatalog } from '#hub/catalog'
-import { parseBillingEvent } from '../../src/convex/integrations/billing/provider-events'
-import { verifyWebhookSignature } from '../../src/convex/webhook-signatures'
+import { parseBillingEvent } from '../../src/convex/billing/provider-events'
+import { verifyWebhookSignature } from '../../src/convex/core/webhook-signatures'
 
 // The drift check: every provider call the package makes — the backend's,
 // the CLI's and the billing component's own — made through the provider

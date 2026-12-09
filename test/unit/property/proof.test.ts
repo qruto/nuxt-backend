@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { CALL_METHOD, isProofFormat, PROOF_TTL_MS, proofKeys, signProof, verifyProof } from '../../../src/convex/proof'
+import { CALL_METHOD, isProofFormat, PROOF_TTL_MS, proofKeys, signProof, verifyProof } from '../../../src/convex/core/proof'
 
 // Property tests (fast-check) for the bot check's proof: what the app's
 // server signs once its bot check passed, and the deployment verifies. For

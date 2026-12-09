@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
 import { defineSchema, makeFunctionReference, type FunctionReference } from 'convex/server'
 import { getBackendError } from '#hub/errors'
 import type { Pricing } from '#hub/billing-records'
-import type { Billing } from '../../src/convex/integrations/billing/types/surface'
+import type { Billing } from '../../src/convex/billing/types/surface'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 
 // Billing not launched yet: a production deployment with no provider token

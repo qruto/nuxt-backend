@@ -7,7 +7,7 @@ import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { setupAudit } from 'nuxt-backend/audit'
 import { setupEmail } from 'nuxt-backend/email'
 import { type NotificationsPage, setupNotifications } from 'nuxt-backend/notifications'
-import { base64urlEncode, generatePushKeys } from '../../src/convex/web-push'
+import { base64urlEncode, generatePushKeys } from '../../src/convex/email/notifications/web-push'
 
 // What the email and push channels decide past the happy path, as
 // notification-delivery.test.ts sets them up: how an event's fields become

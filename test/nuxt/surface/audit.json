@@ -1,6 +1,6 @@
 {
   "entry": "./audit",
-  "source": "src/convex/integrations/audit.ts",
+  "source": "src/convex/events/index.ts",
   "kind": "convex",
   "exports": [
     "BACKEND_EVENTS",

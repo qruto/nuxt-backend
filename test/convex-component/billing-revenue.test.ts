@@ -8,7 +8,7 @@ import type { OrderRecord, SubscriptionRecord } from '../fixtures/polar-fake/sta
 import type { BillingCatalog } from '#hub/catalog'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { getBackendError } from '#hub/errors'
-import type { RevenueReport } from '../../src/convex/integrations/billing/types/revenue'
+import type { RevenueReport } from '../../src/convex/billing/types/revenue'
 import schema from '#hub/component-schema'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'

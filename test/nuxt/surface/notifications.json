@@ -1,6 +1,6 @@
 {
   "entry": "./notifications",
-  "source": "src/convex/integrations/notifications.ts",
+  "source": "src/convex/email/notifications/index.ts",
   "kind": "convex",
   "exports": [
     "setupNotifications"

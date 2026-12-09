@@ -198,7 +198,7 @@ describe('useReportAppeal', () => {
   })
 
   it('reads a fragment that is not percent-encoded right, from a link cut short, as no token, and never throws', async () => {
-    const { appealTokenOf } = await import('../../src/convex/report-rules')
+    const { appealTokenOf } = await import('../../src/convex/ai/reports/rules')
     expect(appealTokenOf('#appeal=%E0%A4%A')).toBeNull()
     expect(appealTokenOf(`#appeal=${'d'.repeat(43)}`)).toBe('d'.repeat(43))
     expect(appealTokenOf('#appeal=')).toBeNull()

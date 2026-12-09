@@ -3,12 +3,12 @@
  * and the `.env.example` `init` writes), the app config keys
  * (BACKEND_APP_CONFIG_KEYS), every label (LABELS), the project files the
  * scaffold writes (BACKEND_FILE_TEMPLATES and the function contract), and the
- * billing catalog's fields (src/convex/catalog.ts). Also the agent skills
+ * billing catalog's fields (src/convex/billing/catalog.ts). Also the agent skills
  * `init` copies into a project (AGENT_SKILLS), for the Agents tab.
  */
 import { ENV_EXAMPLE } from '../../src/setup.ts'
 import { REQUIRED_FUNCTION_EXPORTS } from '../../src/contract.ts'
-import { LABELS } from '../../src/convex/labels.ts'
+import { LABELS } from '../../src/convex/labels/index.ts'
 import { BACKEND_ENV } from '../../src/env-registry.ts'
 import { AGENT_SKILLS } from '../../src/guidance/skills.ts'
 import { capabilityOfEnv } from '../../src/capabilities/index.ts'
@@ -116,13 +116,13 @@ function toGroup(constant) {
   return Object.hasOwn(LABELS, name) ? name : `${name}s`
 }
 
-/** Each label group's doc comment in src/convex/label-groups/<group>.ts (the comment over its `const`), by group. */
+/** Each label group's doc comment in src/convex/labels/groups/<group>.ts (the comment over its `const`), by group. */
 function groupDocs() {
-  const text = Object.keys(LABELS).map(group => readText(`src/convex/label-groups/${group}.ts`)).join('\n')
+  const text = Object.keys(LABELS).map(group => readText(`src/convex/labels/groups/${group}.ts`)).join('\n')
   const docs = Object.fromEntries([...text.matchAll(/\/\*\*((?:(?!\*\/)[\s\S])*)\*\/\s*const (\w+)_LABELS = \{/g)]
     .map(([, doc, constant]) => [toGroup(constant), firstSentence(doc.split('\n').map(line => line.replace(/^\s*\* ?/, '')).join('\n').trim())]))
   const missing = Object.keys(LABELS).filter(group => !docs[group])
-  if (missing.length) throw new Error(`src/convex/label-groups: read no doc comment over the label groups ${missing.join(', ')}`)
+  if (missing.length) throw new Error(`src/convex/labels/groups: read no doc comment over the label groups ${missing.join(', ')}`)
   return docs
 }
 
@@ -186,7 +186,7 @@ export function projectTree() {
 
 // --- Catalog files -----------------------------------------------------------
 
-const CATALOG = 'src/convex/catalog.ts'
+const CATALOG = 'src/convex/billing/catalog.ts'
 
 /** The catalog's types, in the order a catalog file nests them. */
 const CATALOG_TYPES = ['BillingCatalog', 'CatalogMeter', 'CatalogPlan', 'CatalogPack', 'CatalogCreditGrant', 'CatalogTrial', 'CatalogUsagePrice', 'CatalogFeature', 'CatalogQuota', 'CatalogCustomField']
@@ -215,7 +215,7 @@ export function catalogTypes() {
 
 /** The id map `billing sync` writes to `billing.generated.ts`, per environment. */
 export function catalogIds() {
-  return fieldTable('src/convex/integrations/billing/types/records.ts', 'BillingCatalogIds')
+  return fieldTable('src/convex/billing/types/records.ts', 'BillingCatalogIds')
 }
 
 // --- Agent skills ------------------------------------------------------------

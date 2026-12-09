@@ -7,7 +7,7 @@ import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { setupAudit } from 'nuxt-backend/audit'
 import { type NotificationEmailData, setupEmail } from 'nuxt-backend/email'
 import { type NotificationKindChoice, setupNotifications } from 'nuxt-backend/notifications'
-import { base64urlEncode, generatePushKeys } from '../../src/convex/web-push'
+import { base64urlEncode, generatePushKeys } from '../../src/convex/email/notifications/web-push'
 
 // Email and push notifications end to end: the event is recorded, the
 // component writes the inbox row and only enqueues the email and the push

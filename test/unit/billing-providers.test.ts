@@ -1,6 +1,6 @@
 import { Webhook } from 'standardwebhooks'
 import { describe, expect, it, vi } from 'vitest'
-import { createCommerceWebhookHandler } from '../../src/convex/integrations/billing/commerce-webhooks'
+import { createCommerceWebhookHandler } from '../../src/convex/billing/commerce-webhooks'
 import {
   billingProviderName,
   commerceProviderFromEnv,
@@ -11,12 +11,12 @@ import {
   ProviderUnsupportedError,
   recordDigitalContentConsent,
   webhookSecretsFromEnv,
-} from '../../src/convex/integrations/billing/providers'
-import { createCreemProvider, creemCheckoutOrder, creemRenewalOrder, creemSubscription, readCreemEvent } from '../../src/convex/integrations/billing/providers/creem'
-import { createDodoProvider, dodoOrder, dodoSubscription, readDodoEvent } from '../../src/convex/integrations/billing/providers/dodo'
-import { hmacSha256Hex, idOf, millis, providerClient, sha256Hex, stringMetadata } from '../../src/convex/integrations/billing/providers/http'
-import { createStripeProvider, readStripeEvent, STRIPE_API_VERSION, stripeInvoiceOrder, stripeSessionOrder, stripeSubscription, verifyStripeSignature } from '../../src/convex/integrations/billing/providers/stripe'
-import { providerFailurePasses, markPassing } from '../../src/convex/integrations/billing/provider-failure'
+} from '../../src/convex/billing/providers'
+import { createCreemProvider, creemCheckoutOrder, creemRenewalOrder, creemSubscription, readCreemEvent } from '../../src/convex/billing/providers/creem'
+import { createDodoProvider, dodoOrder, dodoSubscription, readDodoEvent } from '../../src/convex/billing/providers/dodo'
+import { hmacSha256Hex, idOf, millis, providerClient, sha256Hex, stringMetadata } from '../../src/convex/billing/providers/http'
+import { createStripeProvider, readStripeEvent, STRIPE_API_VERSION, stripeInvoiceOrder, stripeSessionOrder, stripeSubscription, verifyStripeSignature } from '../../src/convex/billing/providers/stripe'
+import { providerFailurePasses, markPassing } from '../../src/convex/billing/provider-failure'
 import { backendError } from '#hub/errors'
 import { signingSecret } from '../helpers/secrets'
 

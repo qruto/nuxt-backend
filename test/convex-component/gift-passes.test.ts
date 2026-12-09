@@ -8,7 +8,7 @@ import type { BillingCatalog } from '#hub/catalog'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { getBackendError } from '#hub/errors'
 import { AUTH_TIME_CLAIM } from '#hub/constants'
-import { addMonths, returnFrom } from '../../src/convex/integrations/billing/passes'
+import { addMonths, returnFrom } from '../../src/convex/billing/passes'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
 

@@ -6,7 +6,7 @@ import { HTTPClient } from '@polar-sh/sdk/lib/http.js'
 import { syncBillingCatalog } from '../../src/cli/billing/sync'
 import { createPolarFake } from './polar-fake/server'
 import { newWebhookSecret } from './polar-fake/state'
-import type { BillingCatalog } from '../../src/convex/catalog'
+import type { BillingCatalog } from '../../src/convex/billing/catalog'
 
 // The free plan's webhook deliveries, a $0 subscription's whole life, as the
 // billing fake signs and posts them: started without a checkout (the

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { backendEnvironment as appEnvironment } from 'nuxt-backend/app'
-import { backendEnvironment, contactMailbox, logsOtp, undeliverableReason } from '../../src/convex/delivery'
-import { BACKEND_ENVIRONMENTS, billingEnvironment, isLive, logsSignInCodes, parseBackendEnvironment, publishesDevInbox, trustsLocalOrigins } from '../../src/convex/environment'
+import { backendEnvironment, contactMailbox, logsOtp, undeliverableReason } from '../../src/convex/core/delivery'
+import { BACKEND_ENVIRONMENTS, billingEnvironment, isLive, logsSignInCodes, parseBackendEnvironment, publishesDevInbox, trustsLocalOrigins } from '../../src/convex/core/environment'
 import { devInboxFinding, type ProductionPosture } from '../../src/cli/posture'
 
 // BACKEND_ENVIRONMENT is the one variable that says what kind of deployment

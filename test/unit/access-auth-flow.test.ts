@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { CanSignIn } from '../../src/convex/client/auth-types'
-import type { AccessGate, AccessPhase, AccessTicket, InviteStatus, WaitlistRecord } from '../../src/convex/access-tickets'
+import type { CanSignIn } from '../../src/convex/auth/types'
+import type { AccessGate, AccessPhase, AccessTicket, InviteStatus, WaitlistRecord } from '../../src/convex/access/tickets'
 import { authFlow, wrong } from '../helpers/auth-flow'
 
 // The launch phase on real Better Auth routes, through a gate that answers

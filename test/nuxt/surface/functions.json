@@ -1,6 +1,6 @@
 {
   "entry": "./functions",
-  "source": "src/convex/integrations/functions.ts",
+  "source": "src/convex/core/functions.ts",
   "kind": "convex",
   "exports": [
     "BACKEND_ERRORS",

@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { APIError } from 'better-auth/api'
-import { buildAuthOptions } from '../../src/convex/client/better-auth-options'
-import { replaceEarlierCodes } from '../../src/convex/client/codes'
-import { disabledRoutes } from '../../src/convex/client/guards'
-import type { AuthAccount } from '../../src/convex/client/auth-types'
-import type { EmailMessage } from '../../src/convex/email-templates'
+import { buildAuthOptions } from '../../src/convex/auth/better-auth-options'
+import { replaceEarlierCodes } from '../../src/convex/auth/codes'
+import { disabledRoutes } from '../../src/convex/auth/guards'
+import type { AuthAccount } from '../../src/convex/auth/types'
+import type { EmailMessage } from '../../src/convex/email/templates'
 import { setupEmail } from 'nuxt-backend/email'
 
 /** The component's account instance: no workspace the user alone owns. */

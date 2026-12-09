@@ -9,7 +9,7 @@ import { backendError, getBackendError } from '#hub/errors'
 import { setupAi } from 'nuxt-backend/ai'
 import type { Billing } from 'nuxt-backend/billing'
 import { setupRateLimiter } from 'nuxt-backend/rate-limit'
-import { testEmbeddingModel } from '../../src/convex/test-models'
+import { testEmbeddingModel } from '../../src/convex/ai/test-models'
 
 // ai.knowledge at its edges, the way backend/knowledge.ts uses it: what a
 // store's definition refuses, what a document's title and text may be, who

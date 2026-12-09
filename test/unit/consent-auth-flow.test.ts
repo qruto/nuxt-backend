@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { UNDER_AGE_SECONDS } from '../../src/convex/consent-rules'
+import { UNDER_AGE_SECONDS } from '../../src/convex/auth/account/consent'
 import type { AccountGate } from 'nuxt-backend/account'
 import { authFlow, wrong } from '../helpers/auth-flow'
 

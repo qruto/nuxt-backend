@@ -8,8 +8,8 @@ import { RECENT_SIGN_IN_SECONDS } from '#hub/constants'
 import { getBackendError } from '#hub/errors'
 import { type AuditPage, setupAudit } from 'nuxt-backend/audit'
 import { type AccessConsole, type AccessPhaseState, type AdmitResult, setupAccess } from 'nuxt-backend/access'
-import { inviteHash, normalizeInvite } from '../../src/convex/access-tickets'
-import { formatAuthSecret } from '../../src/convex/auth-secrets'
+import { inviteHash, normalizeInvite } from '../../src/convex/access/tickets'
+import { formatAuthSecret } from '../../src/convex/core/secrets'
 
 // Launch access over the mounted component: the phase (stored, read, moved
 // by an administrator in person), invite codes and access links (shown once,

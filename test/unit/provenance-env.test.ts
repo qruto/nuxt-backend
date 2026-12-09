@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { readCredentials } from '../../src/convex/c2pa/manifest'
+import { readCredentials } from '../../src/convex/ai/provenance/manifest'
 import { parseEnvFile } from '../../src/deployment'
 import { runDoctorChecks } from '../../src/doctor'
 import { planEnvPush, provenanceToGenerate, writeLocalEnv } from '../../src/env-push'

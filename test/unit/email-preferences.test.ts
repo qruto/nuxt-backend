@@ -10,8 +10,8 @@ import {
   topicsProblem,
   unsubscribeToken,
   withTopicFooter,
-} from '../../src/convex/email-preferences'
-import { createEmailPreferences } from '../../src/convex/integrations/email-preferences'
+} from '../../src/convex/email/preferences/rules'
+import { createEmailPreferences } from '../../src/convex/email/preferences/index'
 
 // The rules behind email topics, run without a deployment: what setupEmail
 // refuses, the signed links, the quiet hours across midnight and time zones,

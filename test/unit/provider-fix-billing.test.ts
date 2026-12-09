@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fixProviderSettings } from '../../src/cli/provider-fix'
 import { BILLING_WEBHOOK_PROVISION_EVENTS } from '#hub/catalog'
-import type { EmailSyncReport } from '../../src/convex/integrations/email-sync'
+import type { EmailSyncReport } from '../../src/convex/email/sync'
 import { createPolarFake, type PolarFake } from '../fixtures/polar-fake/server'
 
 // `doctor --fix` at the billing provider, end to end: the catalog read from

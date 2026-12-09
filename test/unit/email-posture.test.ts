@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { emailPosture, senderDomain } from '../../src/convex/email-posture'
+import { emailPosture, senderDomain } from '../../src/convex/email/posture'
 
 // What a deployment reads of its own email for `doctor --prod`, through the
 // email provider's SDK, against its answers, mocked at the SDK's fetch: no
