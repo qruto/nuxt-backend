@@ -266,6 +266,9 @@ export const ERASURE_PARTICIPANTS = {
       await budget.remove(ctx, 'billingCheckouts', () => ctx.db.query('billingCheckouts').withIndex('entityId_productId_status', q => q.eq('entityId', entityId)).take(budget.left))
       await budget.remove(ctx, 'billingEffects', () => ctx.db.query('billingEffects').withIndex('entityId_createdAt', q => q.eq('entityId', entityId)).take(budget.left))
       await budget.remove(ctx, 'billingUsage', () => ctx.db.query('billingUsage').withIndex('userId_at', q => q.eq('userId', entityId)).take(budget.left))
+      // What 0.6's adapters kept, until the 0.7.0 data migrations delete it.
+      await budget.remove(ctx, 'billingCommerceCustomers', () => ctx.db.query('billingCommerceCustomers').withIndex('entityId_provider', q => q.eq('entityId', entityId)).take(budget.left))
+      await budget.remove(ctx, 'billingCommerceOrders', () => ctx.db.query('billingCommerceOrders').withIndex('entityId_createdAt', q => q.eq('entityId', entityId)).take(budget.left))
     }
     const { userId } = erasure
     if (userId) await budget.remove(ctx, 'billingTrials', () => ctx.db.query('billingTrials').withIndex('ownerUserId', q => q.eq('ownerUserId', userId)).take(budget.left))

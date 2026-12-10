@@ -7,7 +7,7 @@ import type { BillingProviderName } from '../../billing/providers/types.js'
 import type { Doc } from './_generated/dataModel.js'
 import { type MutationCtx, mutation, query, type QueryCtx } from './_generated/server.js'
 import { grantCreditsIn, lapsePlanGrants, restore, revoke } from './ledger.js'
-import { vBillingProvider } from './schema.js'
+import { billingEffectFields, vBillingProvider } from './schema.js'
 import { claimOf, logDelivery } from './webhooks.js'
 
 // The one mutation a verified billing delivery runs through
@@ -243,10 +243,10 @@ async function grantOrder(ctx: MutationCtx, provider: BillingProviderName, catal
  * slack before the period, as the cycle reads it.
  */
 async function payMonths(ctx: MutationCtx, entityId: string, subscriptionId: string, orderId: string, periodStart: number, periodEnd: number | null): Promise<void> {
-  const unpaid = await ctx.db.query('billingCreditGrants').withIndex('userId_orderId', q => q.eq('userId', entityId).eq('orderId', undefined)).collect()
-  for (const grant of unpaid) {
-    const inPeriod = grant.at >= periodStart - DAY_MS && (periodEnd === null || grant.at < periodEnd)
-    if (grant.source === 'plan' && grant.subscriptionId === subscriptionId && grant.closed === undefined && inPeriod) await ctx.db.patch('billingCreditGrants', grant._id, { orderId })
+  // The subscription's grants in the period alone: a yearly plan's twelve months at most, and a day's slack.
+  const months = ctx.db.query('billingCreditGrants').withIndex('subscriptionId_at', q => q.eq('subscriptionId', subscriptionId).gte('at', periodStart - DAY_MS).lt('at', periodEnd ?? Number.MAX_SAFE_INTEGER))
+  for await (const grant of months) {
+    if (grant.userId === entityId && grant.source === 'plan' && grant.orderId === undefined && grant.closed === undefined) await ctx.db.patch('billingCreditGrants', grant._id, { orderId })
   }
 }
 
@@ -299,9 +299,11 @@ export const applyDelivery = mutation({
     unreadable: v.optional(v.array(v.object({ providerType: v.string(), objectId: vNullableString, kind: v.optional(v.union(v.literal('subscription'), v.literal('order'), v.literal('refund'))) }))),
     catalog: v.object({ free: v.array(v.string()), credits: v.array(vProductCredits) }),
     runEffects: v.optional(v.string()),
+    /** A rebuild (`billing resync`): the rows and the ledger are written, and nothing goes into the outbox, as nothing happened that the app has not heard. */
+    quiet: v.optional(v.boolean()),
   },
   returns: vApplyDeliveryResult,
-  handler: async (ctx, { provider, type, catalog, runEffects, ...delivery }) => {
+  handler: async (ctx, { provider, type, catalog, runEffects, quiet, ...delivery }) => {
     const kinds = new Map<string, 'user' | 'workspace'>()
     const free = new Set(catalog.free)
     const { result, writes } = await planDelivery(tableStore(ctx, provider, kinds), { service: 'billing', provider, ...delivery }, productId => free.has(productId))
@@ -310,9 +312,9 @@ export const applyDelivery = mutation({
     await writeRows(ctx, provider, writes, now)
     for (const { customerId, entityId } of writes.links) await ctx.db.insert('billingCustomers', { provider, customerId, entityId, kind: kinds.get(entityId) ?? 'user', createdAt: now })
     for (const move of writes.ledger) await moveLedger(ctx, provider, catalog, move)
-    await writeEffects(ctx, writes.effects, now)
+    if (!quiet) await writeEffects(ctx, writes.effects, now)
     await writeNotices(ctx, provider, delivery.events, now)
-    if (writes.effects.length > 0 && runEffects) await ctx.scheduler.runAfter(0, runEffects as FunctionHandle<'action'>, {})
+    if (!quiet && writes.effects.length > 0 && runEffects) await scheduleRunner(ctx, runEffects, now)
     await logDelivery(ctx, { service: 'billing', deliveryId: delivery.deliveryId, ...(type === undefined ? {} : { type }), ...deliveryNote(result.outcomes, writes) }, now)
     return result
   },
@@ -357,14 +359,8 @@ const EFFECT_ATTEMPTS = BACKOFF_MS.length + 1
 const LEASE_MS = 10 * 60_000
 
 const vEffectRow = v.object({
-  effectId: v.string(),
-  kind: v.string(),
-  provider: vBillingProvider,
-  entityId: v.string(),
-  subscriptionId: v.optional(v.string()),
-  orderId: v.optional(v.string()),
-  refundId: v.optional(v.string()),
-  data: v.record(v.string(), v.union(v.string(), v.number(), v.boolean(), v.null())),
+  ...billingEffectFields,
+  done: v.array(v.string()),
   attempts: v.number(),
   createdAt: v.number(),
 })
@@ -386,8 +382,8 @@ export const leaseEffects = mutation({
       .withIndex('status_nextAttemptAt', q => q.eq('status', 'pending').lte('nextAttemptAt', now))
       .take(Math.min(Math.max(Math.trunc(limit), 1), 100))
     for (const row of rows) await ctx.db.patch('billingEffects', row._id, { leaseUntil, nextAttemptAt: leaseUntil })
-    const effects = rows.map(({ effectId, kind, provider, entityId, subscriptionId, orderId, refundId, data, attempts, createdAt }) => ({
-      effectId, kind, provider, entityId, data, attempts, createdAt,
+    const effects = rows.map(({ effectId, kind, provider, entityId, subscriptionId, orderId, refundId, data, attempts, createdAt, done = [] }) => ({
+      effectId, kind, provider, entityId, data, attempts, createdAt, done,
       ...(subscriptionId === undefined ? {} : { subscriptionId }),
       ...(orderId === undefined ? {} : { orderId }),
       ...(refundId === undefined ? {} : { refundId }),
@@ -423,7 +419,57 @@ export const settleEffect = mutation({
   },
 })
 
-/** When the next pending effect is due (a lease that runs out included), or `null` with none: when the runner is to run again. */
+/**
+ * Note a step of a leased effect's handlers as finished, so a retry of the
+ * effect skips it. A step under a lease no longer held is not noted: the
+ * runner that holds the effect now runs it as its own.
+ */
+export const markEffectStep = mutation({
+  args: { effectId: v.string(), leaseUntil: v.number(), step: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { effectId, leaseUntil, step }) => {
+    const row = await ctx.db.query('billingEffects').withIndex('effectId', q => q.eq('effectId', effectId)).first()
+    if (!row || row.status !== 'pending' || row.leaseUntil !== leaseUntil) return null
+    const done = row.done ?? []
+    if (!done.includes(step)) await ctx.db.patch('billingEffects', row._id, { done: [...done, step] })
+    return null
+  },
+})
+
+/**
+ * Run the outbox runner at `at`, or keep the run already waiting when it is
+ * due no later: one chain of runs, whoever asks. A waiting run due later is
+ * canceled for this one; a run that already started is no waiting run, so
+ * a delivery during it schedules the next.
+ */
+async function scheduleRunner(ctx: MutationCtx, handle: string, at: number): Promise<void> {
+  const marker = await ctx.db.query('billingEffectRunners').first()
+  const waiting = marker ? await ctx.db.system.get('_scheduled_functions', marker.scheduledId) : null
+  if (marker && waiting?.state.kind === 'pending') {
+    if (marker.at <= at) return
+    await ctx.scheduler.cancel(marker.scheduledId)
+  }
+  const scheduledId = await ctx.scheduler.runAt(Math.max(at, Date.now()), handle as FunctionHandle<'action'>, {})
+  if (marker) await ctx.db.patch('billingEffectRunners', marker._id, { scheduledId, at })
+  else await ctx.db.insert('billingEffectRunners', { scheduledId, at })
+}
+
+/** Schedule the outbox runner (`handle`) at `at`, unless a run already waits for that time or sooner: what a runner asks once it is done. */
+export const scheduleEffectRunner = mutation({
+  args: { handle: v.string(), at: v.number() },
+  returns: v.null(),
+  handler: async (ctx, { handle, at }) => {
+    await scheduleRunner(ctx, handle, at)
+    return null
+  },
+})
+
+/**
+ * When the next pending effect is due, or `null` with none: when the runner
+ * is to run again. A leased effect counts at its lease's end: a runner that
+ * died lets it go then, and the one chain of runs ({@link scheduleRunner})
+ * takes it up; a runner that lives settles it before.
+ */
 export const nextEffectAt = query({
   args: {},
   returns: v.union(v.number(), v.null()),

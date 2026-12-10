@@ -201,13 +201,14 @@ export function setupBilling(
   const { generateCheckoutLink, checkout } = createCheckout(context, rules, customers, freePlan, catalogDiscounts, lifecycle)
   const { giftCheckout, claimGift, getReceivedGifts, getSentGifts, resendGift, changeGiftRecipient, rescheduleGift, cancelGift, runGiftSweep } = gifts
   const functions = createBillingFunctions(context, entitlements, subscriptions, history, customers, quotas, freePlan, lifecycle, revenue, gifts)
-  const { resyncEntitlements } = createResync(context, entitlements)
   const referralOrders = createReferralOrders(context, rewards)
   // Where the backend keeps the records: the pipeline's route, its outbox runner, and the credit cycle the provider does not run.
   const ledgerEvents = context.adapter
     ? createLedgerEvents(context, context.adapter, { entitlements, customers, freePlan, gifts, lifecycle, referralOrders, hook: config.hooks?.['billing:event'] })
     : null
   if (ledgerEvents) freePlan.hooks.localStart = ledgerEvents.cycle
+  // Where the backend keeps the records, a resync reads the subscriptions back from the provider before the plan.
+  const { resyncEntitlements } = createResync(context, entitlements, ledgerEvents?.rebuildSubscriptions)
   // On Polar, until it moves onto the pipeline, nothing goes into the outbox: the runner has nothing to run.
   const idleEffectsRunner = internalActionGeneric({ args: {}, returns: v.null(), handler: async () => null })
   const { webhookEvents, webhookHandler: polarWebhookHandler } = createWebhooks(context, entitlements, gifts, customers, subscriptions, freePlan, lifecycle, referralOrders)

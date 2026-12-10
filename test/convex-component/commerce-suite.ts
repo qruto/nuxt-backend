@@ -16,8 +16,9 @@ import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 // refunded and disputed, the portal, a cancellation taken back and ended,
 // a pause, the invoice and the admin's refund. Each provider's suite
 // (billing-commerce-dodo, billing-commerce-creem) gives its fake, its
-// event payloads and what its API was asked; Stripe's runs in
-// billing-commerce.test.ts.
+// event payloads and what its API was asked. Stripe has no app-level suite
+// yet: its adapter is tested on its own, in
+// test/unit/billing-provider-stripe.test.ts.
 
 export const SITE = 'http://localhost:3000'
 
@@ -97,6 +98,29 @@ const SCAFFOLD = '../fixtures/registration/backend/'
 const scaffold = import.meta.glob(['../fixtures/registration/backend/*.ts', '!**/convex.config.ts', '!**/auth.config.ts'])
 const testApp = defineBackendTestApp(defineSchema({}), { ...scaffold, [`${SCAFFOLD}_generated/api.js`]: () => Promise.resolve({}) })
 
+/**
+ * The steps a paid order runs through (`consent`, `referral`, `gift`) and
+ * the app's hook (`hook`), each made to throw at its next run, once, by
+ * naming it here; `ran` records each step the wrapped module went on to run.
+ * The suites' mocks of the lifecycle, referral and gift modules wrap the
+ * steps with {@link step}.
+ */
+export const tripwires = { armed: new Set<string>(), ran: [] as string[] }
+
+/** Throw once when `name` is armed. */
+export function trip(name: string): void {
+  if (tripwires.armed.delete(name)) throw new Error(`${name} failed once`)
+}
+
+/** `run`, thrown once first when `name` is armed, and recorded when it runs. */
+export function step<Args extends unknown[], R>(name: string, run: (...args: Args) => Promise<R>): (...args: Args) => Promise<R> {
+  return async (...args) => {
+    trip(name)
+    tripwires.ran.push(name)
+    return run(...args)
+  }
+}
+
 /** Answer `value` as the providers answer JSON. */
 export const json = (value: unknown) => new Response(JSON.stringify(value), { status: 200, headers: { 'content-type': 'application/json' } })
 
@@ -149,6 +173,20 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
     if (!refused) throw error
     return refused
   })
+
+  /** The paid order's activity entries and notifications, as Ada's workspace and inbox hold them. */
+  const orderTrail = async (caller: Caller, orderId: string) => {
+    const audit = (await t.query(components.backend.audit.list, { view: { kind: 'workspace', workspaceId: caller.workspaceId!, viewerId: caller.userId }, paginationOpts: { numItems: 100, cursor: null } }))
+      .page.filter(entry => entry.type === 'billing.order_paid' && entry.targetId === orderId).length
+    const inbox = (await t.query(components.backend.notifications.list, { userId: caller.userId, paginationOpts: { numItems: 100, cursor: null } }))
+      .page.filter(entry => entry.type === 'billing.order_paid' && entry.targetId === orderId).length
+    return { audit, inbox }
+  }
+  /** Past the first retry's backoff (30 s), short of the second's, the outbox run again. */
+  const retry = async () => {
+    vi.setSystemTime(Date.now() + 60_000)
+    await t.action(internalFn('billing:runBillingEffects'), {})
+  }
 
   /** Ada on the free plan. */
   const freeAda = async () => {
@@ -247,6 +285,75 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         expect(built.heard![3]).toMatchObject({ refund: { orderId: 'order_pack_1', kind: 'refund', status: 'succeeded' }, order: { id: 'order_pack_1', amount: 500 } })
       })
     }
+
+    if (built.heard) {
+      describe('a retry of the outbox', () => {
+        beforeEach(() => {
+          vi.useFakeTimers({ toFake: ['Date'] })
+          tripwires.armed.clear()
+          tripwires.ran.splice(0)
+          onTestFinished(() => {
+            vi.useRealTimers()
+          })
+        })
+
+        test('gives each change its own `event.id`: two renewals of one subscription are two ids', async () => {
+          const day = 24 * 3600 * 1000
+          const { subscription } = await subscribedAda()
+          vi.setSystemTime(Date.now() + 31 * day)
+          const first = events.renewed(subscription, Date.now() + 30 * day)
+          await deliver(events.updated(first))
+          vi.setSystemTime(Date.now() + 31 * day)
+          await deliver(events.updated(events.renewed(first, Date.now() + 30 * day)))
+          const renewals = built.heard!.filter(event => event.change === 'subscription.renewed')
+          expect(renewals).toHaveLength(2)
+          expect(renewals[0]!.id).not.toBe(renewals[1]!.id)
+        })
+
+        test('runs a hook that threw again with the same `event.id`, and none of the steps before it: one activity entry, one notification', async () => {
+          const { ada } = await subscribedAda()
+          tripwires.ran.splice(0)
+          tripwires.armed.add('hook')
+          await deliver(events.pack(ada.workspaceId!, 'order_pack_1'))
+          const heard = () => built.heard!.filter(event => event.type === 'order.paid' && event.order.id === 'order_pack_1')
+          expect(heard()).toHaveLength(1)
+          await retry()
+          expect(heard()).toHaveLength(2)
+          expect(heard()[1]!.id).toBe(heard()[0]!.id)
+          expect(await orderTrail(ada, 'order_pack_1')).toEqual({ audit: 1, inbox: 1 })
+          expect(tripwires.ran.filter(name => name === 'consent' || name === 'referral')).toEqual(['consent', 'referral'])
+          expect(await credits(ada)).toBe(500)
+        })
+
+        test.each(['consent', 'referral'])('resumes a paid order at its %s step that threw: each step and the hook once, one activity entry, one notification', async (failing) => {
+          const { ada } = await subscribedAda()
+          built.heard!.splice(0)
+          tripwires.ran.splice(0)
+          tripwires.armed.add(failing)
+          await deliver(events.pack(ada.workspaceId!, 'order_pack_1'))
+          expect(built.heard).toEqual([])
+          await retry()
+          expect(tripwires.ran).toEqual(['consent', 'referral'])
+          expect(built.heard!.map(event => event.type)).toEqual(['order.paid'])
+          expect(await orderTrail(ada, 'order_pack_1')).toEqual({ audit: 1, inbox: 1 })
+        })
+      })
+    }
+
+    test('`billing resync` reads a subscription the records lack back from the provider, so the plan holds; the app hears nothing again', async () => {
+      const ada = await freeAda()
+      const subscription = events.subscription(ada.workspaceId!)
+      // At the provider alone, as 0.6's adapters left it: no row of it in the records, nor of its customer.
+      api.subscriptions[String(subscription.id ?? subscription.subscription_id)] = subscription
+      built.heard?.splice(0)
+      for (let run = 0; run < 2; run++) {
+        expect(await t.action(internalFn('billing:resyncEntitlements'), { entityId: ada.workspaceId! })).toBe('synced')
+        expect(await current(ada)).toMatchObject({ productId: fixture.ids.pro, status: 'active' })
+        expect((await features(ada))?.plans).toEqual([fixture.ids.pro])
+      }
+      expect(built.heard ?? []).toEqual([])
+      expect(await t.query(components.backend.pipeline.nextEffectAt, {})).toBeNull()
+    })
 
     test('reads the Revenue view and the usage history from the records the backend keeps', async () => {
       const { ada } = await subscribedAda()
@@ -500,6 +607,29 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
           await deliver(events.refund('order_gift', 'refund_gift'))
           expect(await credits(recipient)).toBe(100)
         })
+
+        if (built.heard) {
+          test('resumes the gift\'s paid order at the gift step that threw: the gift paid once, each step before it once', async () => {
+            vi.useFakeTimers({ toFake: ['Date'] })
+            onTestFinished(() => {
+              vi.useRealTimers()
+            })
+            const ada = await freeAda()
+            await deliver(events.pack(ada.workspaceId!, 'order_first'))
+            await ada.action(fn<'action'>('billing:giftCheckout'), { pack: 'credits100', recipientEmail: RECIPIENT, origin: SITE, successUrl: `${SITE}/gifts` })
+            const giftId = String((api.calls.filter(call => call.path === 'checkouts').at(-1)!.body.metadata as Record<string, string>).giftId)
+            tripwires.ran.splice(0)
+            tripwires.armed.add('gift')
+            await deliver(events.pack(ada.workspaceId!, 'order_gift', { giftId }))
+            expect(tripwires.ran).toEqual(['consent', 'referral'])
+            await retry()
+            expect(tripwires.ran).toEqual(['consent', 'referral', 'gift'])
+            const recipient = await asUser(t, { email: RECIPIENT })
+            expect(await recipient.query(fn<'query'>('billing:getReceivedGifts'), {})).toMatchObject([{ id: giftId, pack: 'credits100', status: 'paid' }])
+            expect(await orderTrail(ada, 'order_gift')).toEqual({ audit: 1, inbox: 1 })
+            expect(await credits(ada)).toBe(130)
+          })
+        }
 
         test('voids the gift on a refund before the claim', async () => {
           const { giftId } = await bought()

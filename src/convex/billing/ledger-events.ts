@@ -11,7 +11,8 @@ import type { BillingFreePlan, QueueCtx } from './free-plan.js'
 import type { BillingGifts } from './gifts.js'
 import { createLedgerCycle, deliveryCatalogOf } from './ledger-cycle.js'
 import type { BillingLifecycleOps } from './lifecycle.js'
-import { activityOf, type EffectHandler, type PendingEffect, runEffects } from './pipeline/effects.js'
+import { activityOf, type EffectHandler, type EffectHandlers, type PendingEffect, runEffects } from './pipeline/effects.js'
+import { resyncReads } from './pipeline/deliver.js'
 import { handleBillingDelivery } from './pipeline/route.js'
 import type { Order, Refund, Subscription } from './providers/records.js'
 import type { RewardOrders } from './referral-orders.js'
@@ -71,7 +72,7 @@ function refundOfRecord(row: NonNullable<EffectRecords['refund']>): Refund {
  * object is gone (an erasure since).
  */
 export function hookEventOf(effect: PendingEffect, records: EffectRecords): BillingEvent | null {
-  const about = { change: effect.kind, provider: effect.provider, entityId: effect.entityId }
+  const about = { id: effect.effectId, change: effect.kind, provider: effect.provider, entityId: effect.entityId }
   if (effect.kind.startsWith('subscription.')) return records.subscription ? { type: 'subscription.updated', subscription: subscriptionOfRecord(records.subscription), ...about } : null
   const order = records.order && orderOfRecord(records.order)
   if (effect.kind === 'order.paid') return order ? { type: 'order.paid', order, ...about } : null
@@ -159,13 +160,22 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     if (subscription) await kit.lifecycle.remindRenewal(ctx, effect.entityId, subscription)
   }
 
-  /** A paid order: its checkout's consent proof confirmed, the soft opt-in's topics joined, a referral's hold started, a gift fulfilled. */
-  const followOrderPaid = async (ctx: RunWriteCtx, effect: PendingEffect): Promise<void> => {
+  /** A step of a paid order, with the order as the records hold it: none once it is gone. */
+  type OrderRecord = NonNullable<EffectRecords['order']>
+  const withOrder = (step: (ctx: RunWriteCtx, order: OrderRecord) => Promise<void>) => async (ctx: RunWriteCtx, effect: PendingEffect): Promise<void> => {
     const { order } = await recordsOf(ctx, effect)
-    if (!order) return
-    await kit.lifecycle.confirmConsent(ctx, { subscriptionId: order.subscriptionId, checkoutId: order.checkoutId, at: order.paidAt })
-    await kit.lifecycle.softOptIn(ctx, { checkoutId: order.checkoutId, billingReason: order.reason, totalAmount: order.amount, metadata: order.metadata })
-    await kit.referralOrders(ctx, 'order.paid', { id: order.orderId, totalAmount: order.amount, status: order.status, metadata: order.metadata }, async () => order.entityId)
+    if (order) await step(ctx, order)
+  }
+
+  // A paid order's steps, each noted once it is through, so a retry after one failed runs none of them twice.
+  /** Its checkout's consent proof confirmed. */
+  const confirmConsent = withOrder((ctx, order) => kit.lifecycle.confirmConsent(ctx, { subscriptionId: order.subscriptionId, checkoutId: order.checkoutId, at: order.paidAt }))
+  /** The soft opt-in's topics joined. */
+  const softOptIn = withOrder((ctx, order) => kit.lifecycle.softOptIn(ctx, { checkoutId: order.checkoutId, billingReason: order.reason, totalAmount: order.amount, metadata: order.metadata }))
+  /** A referral's hold started. */
+  const holdReferral = withOrder((ctx, order) => kit.referralOrders(ctx, 'order.paid', { id: order.orderId, totalAmount: order.amount, status: order.status, metadata: order.metadata }, async () => order.entityId))
+  /** A gift fulfilled. */
+  const fulfilGift = withOrder(async (ctx, order) => {
     if (order.metadata.giftId === undefined) return
     // A gift's order the pipeline granted to nobody: the gift's, or the payer's when it bought no gift.
     await kit.gifts.ledgerOrderPaid(ctx, order, async () => {
@@ -173,7 +183,7 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
         await ctx.runMutation(ledger.grantCredits, { userId: order.entityId, meterId: credit.meterId, amount: credit.units, externalId: `order:${order.provider}:${order.orderId}:${credit.meterId}`, source: 'pack', rollover: credit.rollover, orderId: order.orderId })
       }
     })
-  }
+  })
 
   /** A refund or a dispute: the referral it holds voided, the gift it bought void before its claim. */
   const followReversal = async (ctx: RunWriteCtx, effect: PendingEffect): Promise<void> => {
@@ -203,20 +213,21 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     if (event) await kit.hook(ctx, event)
   }
 
-  /** Every handler of the outbox, by effect kind; `'*'` runs for each. */
-  const handlersOf = (ctx: RunWriteCtx): Record<string, EffectHandler[]> => {
+  /** Every step of the outbox, by effect kind and name; `'*'`'s run for each kind, after its own. */
+  const handlersOf = (ctx: RunWriteCtx): EffectHandlers => {
     const bind = (handler: (ctx: RunWriteCtx, effect: PendingEffect) => Promise<void>): EffectHandler => effect => handler(ctx, effect)
-    const subscription = [bind(followSubscription)]
+    const subscription = { plan: bind(followSubscription) }
+    const reversal = { reversal: bind(followReversal) }
     return {
-      'subscription.created': [...subscription, bind(remindRenewal)],
-      'subscription.renewed': [...subscription, bind(remindRenewal)],
+      'subscription.created': { ...subscription, reminder: bind(remindRenewal) },
+      'subscription.renewed': { ...subscription, reminder: bind(remindRenewal) },
       ...Object.fromEntries(['activated', 'plan_changed', 'past_due', 'recovered', 'paused', 'resumed', 'canceled', 'uncanceled', 'change_scheduled', 'change_canceled', 'ended'].map(kind => [`subscription.${kind}`, subscription])),
-      'order.paid': [bind(followOrderPaid)],
-      'order.refunded': [bind(followReversal)],
-      'order.disputed': [bind(followReversal)],
-      'order.dispute_lost': [bind(followReversal)],
-      'order.refund_failed': [bind(noteRefundFailed)],
-      '*': [bind(recordActivity), bind(callHook)],
+      'order.paid': { consent: bind(confirmConsent), optIn: bind(softOptIn), referral: bind(holdReferral), gift: bind(fulfilGift) },
+      'order.refunded': reversal,
+      'order.disputed': reversal,
+      'order.dispute_lost': reversal,
+      'order.refund_failed': { refundFailed: bind(noteRefundFailed) },
+      '*': { activity: bind(recordActivity), hook: bind(callHook) },
     }
   }
 
@@ -228,9 +239,13 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
       const run = await runEffects({
         lease: limit => ctx.runMutation(pipeline.leaseEffects, { limit }),
         settle: (effectId, leaseUntil, error) => ctx.runMutation(pipeline.settleEffect, { effectId, leaseUntil, ...(error === undefined ? {} : { error }) }),
+        progress: async (effectId, leaseUntil, step) => {
+          await ctx.runMutation(pipeline.markEffectStep, { effectId, leaseUntil, step })
+        },
         nextAt: () => ctx.runQuery(pipeline.nextEffectAt, {}),
         schedule: async (at) => {
-          await ctx.scheduler.runAt(Math.max(at, Date.now()), runnerReference, {})
+          const self = await runnerHandle()
+          if (self) await ctx.runMutation(pipeline.scheduleEffectRunner, { handle: self, at })
         },
       }, handlersOf(ctx))
       if (run.failed > 0) logBackend('error', 'billing.effect_failed', `${run.failed} billing effects ran out of attempts; \`nuxt-backend doctor\` lists them.`)
@@ -265,5 +280,35 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     })
   }
 
-  return { runBillingEffects, webhookHandler, cycle: cycle.cycle }
+  /**
+   * `billing resync`'s first read of an entity: its subscriptions as the
+   * provider holds them now, applied to the records as reads under a
+   * delivery id of their own, quietly (nothing goes into the outbox: the app
+   * heard of them when they happened), then the monthly cycle of the one
+   * that runs. The customer is the one a delivery linked, else the one the
+   * provider finds for the entity. What rebuilds the records 0.6's adapters
+   * kept, which 0.7 does not carry over.
+   */
+  const rebuildSubscriptions = async (ctx: RunWriteCtx, entityId: string): Promise<void> => {
+    const client = adapter.client()
+    let customerId = await ctx.runQuery(records.customerOf, { entityId, provider: adapter.name })
+    if (!customerId) {
+      const contact = await ctx.runQuery(records.entityContact, { entityId })
+      customerId = contact ? (await client.customers.find({ id: entityId, ...contact }))?.id ?? null : null
+    }
+    if (!customerId) return
+    const subscriptions = []
+    for (let cursor: string | undefined, page = 0; page === 0 || cursor; page++) {
+      const listed = await client.listSubscriptions(customerId, cursor)
+      subscriptions.push(...listed.items.map(subscription => ({ ...subscription, entityId: subscription.entityId ?? entityId })))
+      cursor = listed.next ?? undefined
+    }
+    if (subscriptions.length === 0) return
+    const startedAt = Date.now()
+    await ctx.runMutation(pipeline.applyDelivery, { provider: adapter.name, deliveryId: `resync:${entityId}:${startedAt}`, receivedAt: startedAt, type: 'resync', events: [], reads: resyncReads(adapter.name, { subscriptions }, startedAt), catalog, quiet: true })
+    const running = (await reads.subscriptions(ctx, entityId)).find(subscription => ['trialing', 'active', 'past_due'].includes(subscription.status))
+    if (running) await cycle.startCycle(ctx as QueueCtx, entityId, running.productId)
+  }
+
+  return { runBillingEffects, webhookHandler, rebuildSubscriptions, cycle: cycle.cycle }
 }

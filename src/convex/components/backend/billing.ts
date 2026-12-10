@@ -737,7 +737,7 @@ export const userByCustomer = query({
 })
 
 /** Whether a member row's role — comma-separated when it holds several — names the owner. */
-function isOwnerRole(role: string): boolean {
+export function isOwnerRole(role: string): boolean {
   return role.split(',').some(entry => entry.trim() === 'owner')
 }
 

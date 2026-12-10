@@ -242,8 +242,10 @@ export const grantedTo = query({
 
 /**
  * Forget a billing entity's records here (an account's erasure): its
- * customers, subscriptions, orders, refunds and grants. The provider, the merchant of record,
- * keeps what tax law has it keep.
+ * customers, subscriptions, orders, refunds, grants, usage, checkouts and
+ * the outbox's effects, and what 0.6's adapters kept of it until their
+ * migration ran. The provider, the merchant of record, keeps what tax law
+ * has it keep.
  */
 export const forgetEntity = mutation({
   args: { entityId: v.string() },
@@ -263,6 +265,21 @@ export const forgetEntity = mutation({
     }
     for await (const row of ctx.db.query('billingCreditGrants').withIndex('userId_meterId', q => q.eq('userId', entityId))) {
       await ctx.db.delete('billingCreditGrants', row._id)
+    }
+    for await (const row of ctx.db.query('billingUsage').withIndex('userId_at', q => q.eq('userId', entityId))) {
+      await ctx.db.delete('billingUsage', row._id)
+    }
+    for await (const row of ctx.db.query('billingCheckouts').withIndex('entityId_productId_status', q => q.eq('entityId', entityId))) {
+      await ctx.db.delete('billingCheckouts', row._id)
+    }
+    for await (const row of ctx.db.query('billingEffects').withIndex('entityId_createdAt', q => q.eq('entityId', entityId))) {
+      await ctx.db.delete('billingEffects', row._id)
+    }
+    for await (const row of ctx.db.query('billingCommerceCustomers').withIndex('entityId_provider', q => q.eq('entityId', entityId))) {
+      await ctx.db.delete('billingCommerceCustomers', row._id)
+    }
+    for await (const row of ctx.db.query('billingCommerceOrders').withIndex('entityId_createdAt', q => q.eq('entityId', entityId))) {
+      await ctx.db.delete('billingCommerceOrders', row._id)
     }
     return null
   },

@@ -17,12 +17,41 @@ const fixture = vi.hoisted(() => ({
   ids: { 'pro': 'pdt_pro_month', 'pro:year': 'pdt_pro_year', 'credits100': 'pdt_pack_100' },
 }))
 
+// A paid order's steps, each made to throw once on the suite's word (commerce-suite.ts `tripwires`).
+vi.mock('../../src/convex/billing/lifecycle', async (original) => {
+  const source = await original<typeof import('../../src/convex/billing/lifecycle')>()
+  const { step } = await import('./commerce-suite')
+  return { ...source, createLifecycle: (...args: Parameters<typeof source.createLifecycle>) => {
+    const made = source.createLifecycle(...args)
+    return { ...made, confirmConsent: step('consent', made.confirmConsent) }
+  } }
+})
+vi.mock('../../src/convex/billing/referral-orders', async (original) => {
+  const source = await original<typeof import('../../src/convex/billing/referral-orders')>()
+  const { step } = await import('./commerce-suite')
+  return { ...source, createReferralOrders: (...args: Parameters<typeof source.createReferralOrders>) => {
+    const made = source.createReferralOrders(...args)
+    return async (...call: Parameters<typeof made>) => call[1] === 'order.paid' ? step('referral', made)(...call) : made(...call)
+  } }
+})
+vi.mock('../../src/convex/billing/gifts', async (original) => {
+  const source = await original<typeof import('../../src/convex/billing/gifts')>()
+  const { step } = await import('./commerce-suite')
+  return { ...source, createGifts: (...args: Parameters<typeof source.createGifts>) => {
+    const made = source.createGifts(...args)
+    return { ...made, ledgerOrderPaid: step('gift', made.ledgerOrderPaid) }
+  } }
+})
+
 vi.mock('#dist/billing', async () => {
   const source = await import('nuxt-backend/billing')
-  const { CATALOG } = await import('./commerce-suite')
+  const { CATALOG, trip } = await import('./commerce-suite')
   const setupBilling: typeof source.setupBilling = (components, config) => {
     // The app's `billing:event` hook, as `defineBackend({ hooks })` hands it to billing.
-    const hooks = { 'billing:event': (_ctx: unknown, event: BillingEvent) => void fixture.heard.push(event) }
+    const hooks = { 'billing:event': (_ctx: unknown, event: BillingEvent) => {
+      fixture.heard.push(event)
+      trip('hook')
+    } }
     fixture.billing = source.setupBilling(components, { ...config, catalog: undefined, lifecycle: { ...config.lifecycle, withdrawal: true }, commerce: { definition: CATALOG, products: { sandbox: fixture.ids } }, hooks })
     return fixture.billing
   }
@@ -79,6 +108,14 @@ commerceSuite({
         const idKey = { payments: 'payment_id', refunds: 'refund_id', disputes: 'dispute_id' }[kind]!
         if (!held || !(idKey in held)) return undefined
         return lines ? json({ currency: 'USD', items: [{ items_id: LINES.get(objectId!) ?? null, amount: held.total_amount }] }) : json(held)
+      }
+      // `billing resync`'s reads: the customer found by its address and the entity in its metadata, then its subscriptions.
+      const holding = Object.values(state.subscriptions)
+      if (call.path === 'customers' && call.method === 'GET') {
+        return json({ items: holding.map(subscription => ({ ...subscription.customer as object, email: call.query.get('email'), metadata: subscription.metadata })) })
+      }
+      if (call.path === 'subscriptions' && call.method === 'GET') {
+        return json({ items: holding.filter(subscription => (subscription.customer as { customer_id: string }).customer_id === call.query.get('customer_id')) })
       }
       if (call.path.startsWith('invoices/payments/')) return new Response(new Uint8Array([0x25, 0x50, 0x44, 0x46]), { status: 200, headers: { 'content-type': 'application/pdf' } })
       const [, id, action] = /^subscriptions\/([^/]+)(?:\/(.+))?$/.exec(call.path) ?? []

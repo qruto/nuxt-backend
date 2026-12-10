@@ -130,4 +130,23 @@ describe('the credit grant ledger', () => {
     await t.mutation(ledger.forgetEntity, { entityId: 'w3' })
     expect(await t.query(ledger.grantedTo, { externalId: 'm1' })).toBeNull()
   })
+
+  test('forgets a dissolved workspace\'s usage, checkouts and outbox effects with its records, and 0.6\'s adapter rows of it; another entity\'s stay', async () => {
+    const rows = (entityId: string) => ({
+      billingUsage: { userId: entityId, meterId: 'credits', name: 'credits', amount: 1, externalId: `use-${entityId}`, at: 1 },
+      billingCheckouts: { provider: 'dodo' as const, entityId, productId: 'pdt_pro', key: `key-${entityId}`, fingerprint: 'f', status: 'completed' as const, createdAt: 1, expiresAt: 2 },
+      billingEffects: { effectId: `order:dodo:${entityId}:paid`, kind: 'order.paid', provider: 'dodo' as const, entityId, data: {}, status: 'done' as const, attempts: 1, nextAttemptAt: 1, createdAt: 1 },
+      billingCommerceCustomers: { entityId, provider: 'dodo', customerId: `cus-${entityId}` },
+      billingCommerceOrders: { orderId: `ord-${entityId}`, provider: 'dodo', entityId, amount: 500, currency: 'usd', status: 'paid' as const, refundedAmount: 0, refundIds: [], createdAt: 1 },
+    })
+    const tables = Object.keys(rows('')) as Array<keyof ReturnType<typeof rows>>
+    await t.run(async (ctx) => {
+      for (const entityId of ['w9', 'other']) {
+        for (const [table, row] of Object.entries(rows(entityId))) await ctx.db.insert(table as never, row as never)
+      }
+    })
+    await t.mutation(ledger.forgetEntity, { entityId: 'w9' })
+    const left = await t.run(async ctx => Object.fromEntries(await Promise.all(tables.map(async table => [table, (await ctx.db.query(table).collect() as Array<{ entityId?: string, userId?: string }>).map(row => row.entityId ?? row.userId)]))))
+    expect(left).toEqual(Object.fromEntries(tables.map(table => [table, ['other']])))
+  })
 })

@@ -65,10 +65,47 @@ export const activeWorkspaces = migrations.define({
   },
 })
 
+/**
+ * 0.7.0: 0.6's adapter mode on Stripe, Dodo and Creem was experimental, and
+ * the billing pipeline carries none of its data over: its customer links,
+ * orders and held refunds are deleted, and the state it noted on each
+ * subscription is removed. `billing resync` reads the subscriptions back
+ * from the provider; the credit grants are the pipeline's own table, kept.
+ */
+export const adapterCustomers = migrations.define({
+  table: 'billingCommerceCustomers',
+  migrateOne: async (ctx, row) => {
+    await ctx.db.delete('billingCommerceCustomers', row._id)
+  },
+})
+
+export const adapterOrders = migrations.define({
+  table: 'billingCommerceOrders',
+  migrateOne: async (ctx, row) => {
+    await ctx.db.delete('billingCommerceOrders', row._id)
+  },
+})
+
+export const adapterReversals = migrations.define({
+  table: 'billingCommerceReversals',
+  migrateOne: async (ctx, row) => {
+    await ctx.db.delete('billingCommerceReversals', row._id)
+  },
+})
+
+export const adapterSubscriptionStates = migrations.define({
+  table: 'billingSubscriptionChanges',
+  migrateOne: (_ctx, row) => row.state === undefined ? undefined : { state: undefined },
+})
+
 /** Each package migration's definition, by its registry name. */
 const DEFINED = {
   personalWorkspaces: internal.migrations.personalWorkspaces,
   activeWorkspaces: internal.migrations.activeWorkspaces,
+  adapterCustomers: internal.migrations.adapterCustomers,
+  adapterOrders: internal.migrations.adapterOrders,
+  adapterReversals: internal.migrations.adapterReversals,
+  adapterSubscriptionStates: internal.migrations.adapterSubscriptionStates,
 } satisfies Record<PackageMigrationName, unknown>
 
 const ORDER = PACKAGE_MIGRATIONS.map(migration => DEFINED[migration.name])

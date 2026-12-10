@@ -2,6 +2,7 @@ import { paginationOptsValidator } from 'convex/server'
 import { v } from 'convex/values'
 import type { Doc } from './_generated/dataModel.js'
 import { mutation, query } from './_generated/server.js'
+import { isOwnerRole } from './billing.js'
 import { billingOrderFields, billingReversalFields, billingSubscriptionFields, vBillingProvider, vOrderStatus } from './schema.js'
 
 // The billing records the app reads where the backend keeps them (Stripe,
@@ -111,6 +112,32 @@ export const effectRecords = query({
   },
 })
 
+/**
+ * Who a provider knows a billing entity as: its kind and the email its
+ * customer was made with (a user's own, a workspace's owner's). What
+ * `billing resync` finds the entity's customer by when no delivery linked
+ * one. `null` for an id that is neither, or a workspace with no owner.
+ */
+export const entityContact = query({
+  args: { entityId: v.string() },
+  returns: v.union(v.null(), v.object({ kind: v.union(v.literal('user'), v.literal('workspace')), email: v.string() })),
+  handler: async (ctx, { entityId }) => {
+    const userId = ctx.db.normalizeId('user', entityId)
+    if (userId) {
+      const user = await ctx.db.get('user', userId)
+      return user ? { kind: 'user' as const, email: user.email } : null
+    }
+    if (!ctx.db.normalizeId('organization', entityId)) return null
+    for await (const member of ctx.db.query('member').withIndex('organizationId', q => q.eq('organizationId', entityId))) {
+      if (!isOwnerRole(member.role)) continue
+      const ownerId = ctx.db.normalizeId('user', member.userId)
+      const owner = ownerId ? await ctx.db.get('user', ownerId) : null
+      return owner ? { kind: 'workspace' as const, email: owner.email } : null
+    }
+    return null
+  },
+})
+
 /** How long a checkout whose provider gives no expiry is counted open: a day. */
 const CHECKOUT_TTL_MS = 24 * 60 * 60 * 1000
 
@@ -160,8 +187,8 @@ export const usageOf = query({
 
 /**
  * What the revenue view sums over `[since, until)`: the orders paid in it,
- * with what was refunded of them; every subscription, by when it started
- * and ended; the checkouts opened in it and how many completed; and each
+ * with what was refunded of them; every subscription started before it
+ * ends, newest first, by when it started and ended; the checkouts opened in it and how many completed; and each
  * meter's settled spends. `truncated` names a table read past its cap.
  */
 export const revenueRows = query({
@@ -180,8 +207,9 @@ export const revenueRows = query({
       return rows.slice(0, REVENUE_ROWS)
     }
     const orders = capped('billingOrders', await ctx.db.query('billingOrders').withIndex('paidAt', q => q.gte('paidAt', since).lt('paidAt', until)).take(REVENUE_ROWS + 1))
-    const subscriptions = capped('billingSubscriptions', await ctx.db.query('billingSubscriptions').take(REVENUE_ROWS + 1))
-    const checkouts = capped('billingCheckouts', (await ctx.db.query('billingCheckouts').withIndex('expiresAt', q => q.gte('expiresAt', since)).take(REVENUE_ROWS + 1)).filter(row => row.createdAt >= since && row.createdAt < until))
+    // Every subscription started before the window ends, newest first: past the cap, the oldest are the ones left out.
+    const subscriptions = capped('billingSubscriptions', await ctx.db.query('billingSubscriptions').withIndex('createdAt', q => q.lt('createdAt', until)).order('desc').take(REVENUE_ROWS + 1))
+    const checkouts = capped('billingCheckouts', await ctx.db.query('billingCheckouts').withIndex('createdAt', q => q.gte('createdAt', since).lt('createdAt', until)).take(REVENUE_ROWS + 1))
     const usage: Array<{ meterId: string, at: number, amount: number }> = []
     for (const meterId of meterIds) {
       const rows = capped(`billingUsage:${meterId}`, await ctx.db.query('billingUsage').withIndex('meterId_at', q => q.eq('meterId', meterId).gte('at', since).lt('at', until)).take(REVENUE_ROWS + 1))

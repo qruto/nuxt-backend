@@ -331,7 +331,7 @@ describe('the data migrations', () => {
     deployment(statuses('pending'), statuses('running'), statuses('running'), statuses('done'))
     const lines: string[] = []
     expect(await migrateData(dir, { prod: false, dryRun: false, interval: 0, print: line => void lines.push(line) })).toMatchObject({ state: 'done' })
-    expect(lines).toEqual(['[nuxt-backend] upgrade: 0 of 2 package migrations done…', '[nuxt-backend] upgrade: 0 of 2 package migrations done…'])
+    expect(lines).toEqual(Array.from({ length: 2 }, () => `[nuxt-backend] upgrade: 0 of ${PACKAGE_MIGRATIONS.length} package migrations done…`))
     deployment(statuses('pending'), statuses('running'))
     expect(await migrateData(dir, { prod: false, dryRun: false, wait: 0 })).toMatchObject({ state: 'running' })
   })

@@ -65,6 +65,12 @@ commerceSuite({
       if (call.path === 'customers/billing') return json({ customer_portal_link: 'https://creem.io/test/portal/cust_1' })
       if (call.path === 'refunds') return json({ id: 'ref_1', object: 'refund', status: 'pending', refund_amount: 1440, refund_currency: 'USD', transaction: { id: call.body.transaction_id }, created_at: Date.now() })
       if (call.path === 'subscriptions') return state.subscriptions[call.query.get('subscription_id') ?? ''] ? json(state.subscriptions[call.query.get('subscription_id')!]) : undefined
+      // `billing resync`'s reads: the customer found by its address, then its subscriptions.
+      const customer = Object.values(state.subscriptions).map(subscription => subscription.customer as { id: string }).find(Boolean)
+      if (call.path === 'customers') return customer ? json({ ...customer, email: call.query.get('email') }) : undefined
+      if (call.path === 'subscriptions/search') {
+        return json({ items: Object.values(state.subscriptions).filter(subscription => (subscription.customer as { id: string }).id === call.query.get('customer_id')), pagination: { next_page: null } })
+      }
       if (call.path === 'transactions') return state.objects[call.query.get('transaction_id') ?? ''] ? json(state.objects[call.query.get('transaction_id')!]) : undefined
       const [, id, action] = /^subscriptions\/([^/]+)\/(.+)$/.exec(call.path) ?? []
       const held = id ? state.subscriptions[id] : undefined

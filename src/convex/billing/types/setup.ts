@@ -378,14 +378,17 @@ export interface CommerceConfig {
  * hold it now: `subscription.updated` for every change of a subscription,
  * and an order paid, refunded (or its refund failed) or disputed (opened,
  * won or lost). `change` names what changed (`subscription.renewed`,
- * `order.dispute_won`, …). A change can be heard more than once: key what
- * the hook starts on `change` and the object's id.
+ * `order.dispute_won`, …). A change can be heard more than once, after a
+ * throw: `id` is the same each time, and another for every change, so
+ * key what the hook starts on `event.id`.
  */
 export type BillingEvent = (
   | { type: 'subscription.updated', subscription: Subscription }
   | { type: 'order.paid', order: Order }
   | { type: 'order.refunded' | 'order.disputed', refund: Refund, order: Order | null }
 ) & {
+  /** The change's own id: the same however often the hook hears it, and another for each change (two renewals of a subscription are two). */
+  id: string
   change: string
   provider: BillingProviderName
   entityId: string

@@ -154,11 +154,32 @@ describe('the package migrations', () => {
     }
     const migrationsLib = (componentsGeneric() as unknown as { migrations: { lib: { cancel: FunctionReference<'mutation', 'internal'> } } }).migrations.lib
     await t.mutation(migrationsLib.cancel, { name: 'migrations:activeWorkspaces' })
-    expect((await status()).map(({ state }) => state)).toEqual(['done', 'failed'])
+    expect((await status()).map(({ state }) => state)).toEqual(['done', 'failed', ...PACKAGE_MIGRATIONS.slice(2).map(() => 'pending')])
 
     // The retry's batch runs in `run` itself (the 20 sessions left fit one): a series begun at the
     // finished first one would only schedule it, and report it failed still.
-    expect((await t.mutation(internal.migrations.run, {})).map(({ state }) => state)).toEqual(['done', 'done'])
+    expect((await t.mutation(internal.migrations.run, {})).slice(0, 2).map(({ state }) => state)).toEqual(['done', 'done'])
+  })
+
+  test('delete the rows 0.6\'s Stripe, Dodo and Creem adapters kept, and the state they noted on each subscription', async () => {
+    await t.run(async (ctx) => {
+      await ctx.db.insert('billingCommerceCustomers', { entityId: 'w1', provider: 'dodo', customerId: 'cus_1' })
+      await ctx.db.insert('billingCommerceOrders', { orderId: 'ord_1', provider: 'dodo', entityId: 'w1', amount: 1200, currency: 'usd', status: 'refunded', refundedAmount: 1200, refundIds: ['re_1'], createdAt: 0 })
+      await ctx.db.insert('billingCommerceReversals', { orderId: 'ord_2', kind: 'refund', refundId: 're_2', at: 0 })
+      await ctx.db.insert('billingSubscriptionChanges', { subscriptionId: 'sub_1', userId: 'w1', pendingChange: null, resumesAt: null, modifiedAt: 0, state: { status: 'active', ending: false, ended: false } })
+      await ctx.db.insert('billingSubscriptionChanges', { subscriptionId: 'sub_2', userId: 'w2', pendingChange: null, resumesAt: 5, modifiedAt: 0 })
+    })
+
+    await runAll()
+
+    const left = await t.run(async ctx => ({
+      customers: await ctx.db.query('billingCommerceCustomers').collect(),
+      orders: await ctx.db.query('billingCommerceOrders').collect(),
+      reversals: await ctx.db.query('billingCommerceReversals').collect(),
+      changes: (await ctx.db.query('billingSubscriptionChanges').collect()).map(({ subscriptionId, resumesAt, state }) => ({ subscriptionId, resumesAt, state })),
+    }))
+    expect(left).toEqual({ customers: [], orders: [], reversals: [], changes: [{ subscriptionId: 'sub_1', resumesAt: null, state: undefined }, { subscriptionId: 'sub_2', resumesAt: 5, state: undefined }] })
+    expect((await status()).map(({ state }) => state)).toEqual(PACKAGE_MIGRATIONS.map(() => 'done'))
   })
 
   test('change nothing when run again', async () => {

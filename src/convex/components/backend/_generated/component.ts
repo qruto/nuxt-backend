@@ -6139,6 +6139,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
               }
           >;
           provider: "polar" | "stripe" | "dodo" | "creem";
+          quiet?: boolean;
           reads?: Array<
             | {
                 entityId: null | string;
@@ -6294,6 +6295,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             attempts: number;
             createdAt: number;
             data: Record<string, string | number | boolean | null>;
+            done: Array<string>;
             effectId: string;
             entityId: string;
             kind: string;
@@ -6306,11 +6308,25 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         },
         Name
       >;
+      markEffectStep: FunctionReference<
+        "mutation",
+        "internal",
+        { effectId: string; leaseUntil: number; step: string },
+        null,
+        Name
+      >;
       nextEffectAt: FunctionReference<
         "query",
         "internal",
         {},
         number | null,
+        Name
+      >;
+      scheduleEffectRunner: FunctionReference<
+        "mutation",
+        "internal",
+        { at: number; handle: string },
+        null,
         Name
       >;
       settleEffect: FunctionReference<
@@ -6634,6 +6650,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             trialEnd: null | number;
           };
         },
+        Name
+      >;
+      entityContact: FunctionReference<
+        "query",
+        "internal",
+        { entityId: string },
+        null | { email: string; kind: "user" | "workspace" },
         Name
       >;
       orderOf: FunctionReference<

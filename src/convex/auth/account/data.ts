@@ -120,8 +120,8 @@ export const ACCOUNT_DATA_SOURCES = {
   billing: {
     capability: 'billing',
     where: 'component',
-    tables: ['billingEntitlements', 'billingSubscriptionChanges', 'billingDiscountAttempts', 'billingQuotaKeys', 'billingTrials', 'billingDeletions', 'billingSaveOffers', 'billingCreditGrants', 'billingUsage', 'billingCustomers', 'billingSubscriptions', 'billingOrders', 'billingReversals', 'billingCheckouts', 'billingEffects'],
-    holds: 'The cached plans, features and credit balances of the account\'s billing entities, their scheduled plan changes and quota keys, the save offers the cancel flow made them, and the trial the account used. On Stripe, Dodo or Creem also their customer ids at the provider, their subscriptions, paid orders and refunds (amounts, tax, currency, never a card), the credit grants those orders made and the credits they spent.',
+    tables: ['billingEntitlements', 'billingSubscriptionChanges', 'billingDiscountAttempts', 'billingQuotaKeys', 'billingTrials', 'billingDeletions', 'billingSaveOffers', 'billingCreditGrants', 'billingUsage', 'billingCustomers', 'billingSubscriptions', 'billingOrders', 'billingReversals', 'billingCheckouts', 'billingEffects', 'billingCommerceCustomers', 'billingCommerceOrders'],
+    holds: 'The cached plans, features and credit balances of the account\'s billing entities, their scheduled plan changes and quota keys, the save offers the cancel flow made them, and the trial the account used. On Stripe, Dodo or Creem also their customer ids at the provider, their subscriptions, paid orders and refunds (amounts, tax, currency, never a card), the credit grants those orders made and the credits they spent, and, until the 0.7.0 data migrations delete them, the customer ids and orders 0.6\'s adapters kept.',
     keyedBy: ['account', 'entity'],
     erasure: 'deleted',
     erasureNote: 'The cache of every billing entity deleted with the account is removed, and so is the record of its trial. Each entity is marked as deleting first, so no free plan starts for it again.',
@@ -516,4 +516,6 @@ export const NO_PERSONAL_DATA: Readonly<Record<string, string>> = {
   funnelValues: 'The values the growth funnel breaks its steps down by: campaign and answer names, invite labels, promotion keys and referral codes. A referral code points at its owner only while the referral program keeps it, which an erasure deletes there.',
   experiments: 'Each experiment\'s variants, goal and guardrails as the code declared them, and when it started.',
   experimentKinds: 'The event kinds each experiment counts.',
+  billingEffectRunners: 'The billing outbox runner\'s next scheduled run: one row for the whole app.',
+  billingCommerceReversals: '0.6\'s held refunds and disputes, by order and refund id, with no account or entity in them; a 0.7.0 data migration deletes them.',
 }

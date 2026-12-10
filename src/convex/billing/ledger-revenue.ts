@@ -120,6 +120,7 @@ export function createLedgerRevenue({ components, creditMeters }: BillingContext
       ...revenueOf(rows, window, currency, monthly),
       cancellations: { reasons: Object.fromEntries(REASONS.map(reason => [reason, 0])) as Record<CancellationReason, number>, saveOffers },
       meters: usageOf(rows.usage, meters, window),
+      ...(rows.truncated.length > 0 ? { capped: true } : {}),
     }
   }
 }

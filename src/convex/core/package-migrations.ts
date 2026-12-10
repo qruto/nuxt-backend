@@ -28,6 +28,34 @@ export const PACKAGE_MIGRATIONS = [
     since: '0.2.0',
     does: 'activates a workspace on each live session that has none, so a signed-in user need not sign in again',
   },
+  // 0.7.0: 0.6's adapter mode (Stripe, Dodo, Creem), experimental there, kept
+  // its own customers, orders and refunds; the billing pipeline keeps none
+  // of it (`billing resync` reads the subscriptions back from the provider).
+  // One migration a table, as each pages one.
+  {
+    name: 'adapterCustomers',
+    table: 'billingCommerceCustomers',
+    since: '0.7.0',
+    does: 'deletes the customer links 0.6\'s Stripe, Dodo and Creem adapters kept: the billing pipeline links a customer again from its next delivery or billing resync',
+  },
+  {
+    name: 'adapterOrders',
+    table: 'billingCommerceOrders',
+    since: '0.7.0',
+    does: 'deletes the orders 0.6\'s Stripe, Dodo and Creem adapters kept, which the billing pipeline does not carry over',
+  },
+  {
+    name: 'adapterReversals',
+    table: 'billingCommerceReversals',
+    since: '0.7.0',
+    does: 'deletes the held refunds and disputes 0.6\'s Stripe, Dodo and Creem adapters kept',
+  },
+  {
+    name: 'adapterSubscriptionStates',
+    table: 'billingSubscriptionChanges',
+    since: '0.7.0',
+    does: 'removes the delivery state 0.6\'s Stripe, Dodo and Creem adapters noted on each subscription, which nothing reads since 0.7',
+  },
 ] as const
 
 /** A package migration's name, the export that defines it. */

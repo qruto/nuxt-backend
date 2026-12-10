@@ -95,7 +95,7 @@ export interface BackendHooks {
    * After a change of the billing records on Stripe, Dodo or Creem, once
    * the package acted on it: a subscription's change, an order paid,
    * refunded or disputed. It runs from the outbox, so a throw runs it again
-   * later; key what it starts on `event.change` and the object's id.
+   * later with the same `event.id`: key what it starts on that id.
    */
   'billing:event'?: (ctx: GenericActionCtx<RegisteredDataModel>, event: BillingEvent) => unknown
 }
