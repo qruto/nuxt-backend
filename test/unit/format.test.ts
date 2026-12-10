@@ -108,7 +108,7 @@ describe('formatList', () => {
   it('joins a list the way the locale does', () => {
     expect(formatList(['Pro', 'Ultra', 'Team'], 'conjunction', 'en-US')).toBe('Pro, Ultra, and Team')
     expect(formatList(['Pro', 'Ultra'], 'disjunction', 'en-US')).toBe('Pro or Ultra')
-    expect(formatList(['Pro', 'Ultra'], 'disjunction', 'de-DE')).toBe('Pro oder Ultra')
+    expect(formatList(['Pro', 'Ultra'], 'disjunction', 'es-ES')).toBe('Pro o Ultra')
     expect(formatList(['Pro'], 'conjunction', 'en-US')).toBe('Pro')
     expect(formatList([], 'conjunction', 'en-US')).toBe('')
   })
