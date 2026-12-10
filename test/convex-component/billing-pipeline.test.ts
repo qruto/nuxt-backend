@@ -111,7 +111,7 @@ async function known(deliveryId: string, state: Subscription, version: number, e
 const row = () => t.run(async ctx => ctx.db.query('billingSubscriptions').first())
 const effects = () => t.run(async ctx => (await ctx.db.query('billingEffects').collect()).map(effect => effect.effectId))
 const log = () => t.run(async ctx => (await ctx.db.query('webhookDeliveries').collect()).map(entry => [entry.deliveryId, entry.outcome]))
-const balance = () => t.run(async ctx => (await ctx.db.query('billingEntitlements').first())?.meters.find(meter => meter.meterId === 'credits')?.balance ?? 0)
+const balance = () => t.run(async ctx => (await ctx.db.query('billingEntitlements').first())?.meters.find((meter: { meterId: string }) => meter.meterId === 'credits')?.balance ?? 0)
 
 describe('applyDelivery: the claim', () => {
   test('a delivery writes its rows, its effects and its claim at once; its redelivery is a duplicate that writes nothing', async () => {
@@ -278,7 +278,7 @@ describe('the outbox runner', () => {
     pending: limit => t.query(api.pipeline.pendingEffects, { limit }),
     settle: (effectId, error) => t.mutation(api.pipeline.settleEffect, { effectId, ...(error === undefined ? {} : { error }) }),
   }
-  const status = () => t.run(async ctx => Object.fromEntries((await ctx.db.query('billingEffects').collect()).map(row => [row.effectId, [row.status, row.attempts]])))
+  const status = (): Promise<Record<string, [string, number]>> => t.run(async ctx => Object.fromEntries((await ctx.db.query('billingEffects').collect()).map(row => [row.effectId, [row.status, row.attempts]])))
 
   test('runs each pending effect through its kind\'s handlers and the ones for any kind, once, oldest first', async () => {
     await known('wh_1', subscription(), T0, [paid(order(), T0)])

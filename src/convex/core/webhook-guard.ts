@@ -42,10 +42,12 @@ import { reportError } from './monitoring/index.js'
  * `unknown_type` verified but of a type the route does not parse,
  * `handler_error` a handler threw (the provider retries), and
  * `invalid_signature`, `oversized` and `missing_secret` refused before
- * any signature verified.
+ * any signature verified. A billing delivery is also `unreadable` (an
+ * event the adapter could not read, logged with its object) or `refused`
+ * (its entity is not its customer's, S15): logged, never a claim.
  */
 export type WebhookOutcome
-  = 'ok' | 'invalid_signature' | 'unknown_type' | 'handler_error' | 'duplicate' | 'oversized' | 'missing_secret'
+  = 'ok' | 'invalid_signature' | 'unknown_type' | 'handler_error' | 'duplicate' | 'oversized' | 'missing_secret' | 'unreadable' | 'refused'
 
 /** A row of the delivery log, as served to feeds. */
 export interface WebhookDeliveryRow {

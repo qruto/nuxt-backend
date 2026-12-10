@@ -8,6 +8,7 @@ import { api } from '#hub/component-api'
 import { type BillingRoute, handleBillingDelivery } from '../../src/convex/billing/pipeline/route'
 import type { BillingDelivery, BillingEvent, Subscription } from '../../src/convex/billing/providers/records'
 import { ProviderHttpError, ProviderUnsupportedError } from '../../src/convex/billing/providers/types'
+import { signingSecret } from '../helpers/secrets'
 
 // The one billing webhook route over the real component: the signature
 // before anything, the mutation's two phases, the reads under the deadline,
@@ -33,14 +34,14 @@ function provider(served: { subscription?: () => Promise<Subscription> }, events
       ? { provider: 'stripe', deliveryId: headers.get('webhook-id') ?? 'evt_1', sentAt: T0, ordering: 'refetch', events } satisfies BillingDelivery
       : null,
     getSubscription: async () => {
-      if (!served.subscription) throw new ProviderUnsupportedError('stripe', 'subscription read')
+      if (!served.subscription) throw new ProviderUnsupportedError('stripe', 'subscription read', 'a stand-in')
       return served.subscription()
     },
     getOrder: async () => {
-      throw new ProviderUnsupportedError('stripe', 'order read')
+      throw new ProviderUnsupportedError('stripe', 'order read', 'a stand-in')
     },
     getRefund: async () => {
-      throw new ProviderUnsupportedError('stripe', 'refund read')
+      throw new ProviderUnsupportedError('stripe', 'refund read', 'a stand-in')
     },
   }
 }
@@ -50,10 +51,12 @@ const updated: BillingEvent = { type: 'subscription.updated', subscription: stat
 function route(served: Parameters<typeof provider>[0], events: BillingEvent[] = [updated], patch: Partial<BillingRoute> = {}): BillingRoute {
   return {
     provider: provider(served, events),
-    secrets: ['whsec_made_up_for_tests_only'],
+    secrets: [signingSecret()],
     catalog: { free: [], credits: [] },
     apply: args => t.mutation(api.pipeline.applyDelivery, args),
-    refuse: (outcome, deliveryId) => t.mutation(api.webhooks.record, { service: 'billing', deliveryId, outcome }),
+    refuse: async (outcome, deliveryId) => {
+      await t.mutation(api.webhooks.record, { service: 'billing', deliveryId, outcome })
+    },
     ...patch,
   }
 }

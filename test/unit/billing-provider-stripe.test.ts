@@ -355,7 +355,7 @@ function harness(answer: (request: SentRequest) => unknown = () => undefined) {
     /** A body signed and verified as a delivery. */
     deliver: async (body: (delivery: DeliveryStamp) => string) => {
       const stamp = { id: `evt_${++count}`, at: NOW }
-      const signed = sign(body(stamp), { secret, ...stamp })
+      const signed = await sign(body(stamp), { secret, ...stamp })
       return adapter.verifyWebhook(signed.body, signed.headers, [secret], NOW)
     },
   }
