@@ -211,6 +211,14 @@ describe('the client field renames', () => {
       finds: ['const detail = useLegalDetail(() => props.field, () => props.labels)', 'useLegalDetail(field, overrides)'],
       skips: ['const detail = useLegalDetail(() => props.field, { labels: () => props.labels })', 'useLegalDetail(\'contact\')'],
     },
+    'useCancelFlow().error': {
+      finds: ['<p role="alert">{{ flow.error.value }}</p>', 'flow.error.value === \'Your plan could not be canceled\'', 'const text = `Failed: ${flow.error.value}`'],
+      skips: ['<p v-if="flow.error.value">{{ flow.errorText.value }}</p>', 'flow.error.value?.code === \'not_found\''],
+    },
+    'useWithdrawalButton().error': {
+      finds: ['{{ withdrawal.error.value }}', 'withdrawal.error.value + \'.\''],
+      skips: ['{{ withdrawal.errorText.value }}', 'if (withdrawal.error.value?.code === \'conflict\') retry()'],
+    },
     'useLegalVersion(kind, labels)': {
       finds: ['const version = useLegalVersion(() => props.kind, () => props.labels)'],
       skips: ['const { text } = useLegalVersion(() => props.kind, { labels: () => props.labels })', 'useLegalVersion(\'terms\')'],

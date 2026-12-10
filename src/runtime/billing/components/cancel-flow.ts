@@ -48,10 +48,10 @@ export interface CancelFlowSlots {
   end: (flow: UseCancelFlowReturn) => unknown
 }
 
-/** `useCancelFlow()`: the cancel flow's state, its actions and what its controls carry. Every part of `<CancelFlow>` receives it. */
 /** An action of the flow, as `busy` and `action` name it. */
 export type CancelFlowAction = 'continue' | 'cancel' | 'accept' | 'keep'
 
+/** `useCancelFlow()`: the cancel flow's state, its actions and what its controls carry. Every part of `<CancelFlow>` receives it. */
 export interface UseCancelFlowReturn {
   /** Where the flow stands. */
   step: Ref<CancelFlowStep>

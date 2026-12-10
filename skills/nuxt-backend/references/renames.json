@@ -1789,7 +1789,7 @@
         "app/**/CancelFlow*.vue",
         "components/**/CancelFlow*.vue"
       ],
-      "match": "\\bflow\\.error\\b",
+      "match": "(?:\\{\\{|\\$\\{)\\s*flow\\.error\\.value\\s*\\}|\\bflow\\.error\\.value\\s*(?:[!=]==?\\s*['\"`]|\\+)",
       "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
     },
     {
@@ -1804,7 +1804,7 @@
         "app/**/WithdrawalButton*.vue",
         "components/**/WithdrawalButton*.vue"
       ],
-      "match": "\\bwithdrawal\\.error\\b",
+      "match": "(?:\\{\\{|\\$\\{)\\s*withdrawal\\.error\\.value\\s*\\}|\\bwithdrawal\\.error\\.value\\s*(?:[!=]==?\\s*['\"`]|\\+)",
       "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
     },
     {

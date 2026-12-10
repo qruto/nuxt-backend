@@ -93,19 +93,22 @@ describe('<Gate feature>', () => {
   })
 })
 
-describe('<Gate> given a feature after it was set up', () => {
-  it('stays closed: nothing was set up to read it', async () => {
+describe('<Gate> bound to a feature not known yet', () => {
+  it('loads until the feature arrives, then shows the content, never the fallback', async () => {
     backend.state.queries['billing:getFeatures'] = features
     const feature = ref<string>()
+    const seen: Array<string | undefined> = []
     const wrapper = await mountSuspended(defineComponent({
       setup: () => () => h(Gate, { feature: feature.value }, {
-        default: () => h('p', { 'data-slot': 'allowed' }, 'allowed'),
-        fallback: () => h('p', { 'data-slot': 'fallback' }, 'fallback'),
+        default: () => (seen.push('allowed'), h('p', { 'data-slot': 'allowed' }, 'allowed')),
+        fallback: () => (seen.push('fallback'), h('p', { 'data-slot': 'fallback' }, 'fallback')),
+        loading: () => (seen.push('loading'), h('p', { 'data-slot': 'loading' }, 'loading')),
       }),
     }))
-    expect(shown(wrapper)).toBe('allowed')
+    expect(shown(wrapper)).toBe('loading')
     feature.value = 'premium'
     await flushPromises()
-    expect(shown(wrapper)).toBe('fallback')
+    expect(shown(wrapper)).toBe('allowed')
+    expect(seen).not.toContain('fallback')
   })
 })

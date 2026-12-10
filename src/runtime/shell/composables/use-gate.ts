@@ -1,4 +1,5 @@
-import { computed, type ComputedRef, isRef, type MaybeRefOrGetter, toValue } from 'vue'
+import { computed, type ComputedRef, effectScope, getCurrentInstance, isRef, type MaybeRefOrGetter, shallowRef, toValue, watch } from 'vue'
+import { useNuxtApp } from '#imports'
 import { useFeatures, type UseFeaturesReturn } from '../../billing/composables/use-features'
 import { useWorkspace, type UseWorkspaceReturn } from '../../auth/composables/use-workspace'
 import { useAuthSession } from '../../auth/utils/auth-session'
@@ -9,17 +10,22 @@ import type { GateContent } from '../components/gate'
 
 export type { GateContent } from '../components/gate'
 
+/**
+ * What a gate checks. A check given as a ref or a getter is named from the
+ * start: while it reads `undefined` it is not known yet, and the gate
+ * loads. `null`, or leaving the option out, names no check.
+ */
 export interface UseGateOptions {
   /** Only a signed-in account that is not banned. */
-  signedIn?: MaybeRefOrGetter<boolean | undefined>
+  signedIn?: MaybeRefOrGetter<boolean | null | undefined>
   /** An app-wide role, or several: any one passes. */
-  role?: MaybeRefOrGetter<string | string[] | undefined>
+  role?: MaybeRefOrGetter<string | string[] | null | undefined>
   /** `true`: the session has an active workspace. A built-in role or a list (`'owner'`, `['owner', 'admin']`): the person holds one of them there. */
-  workspace?: MaybeRefOrGetter<boolean | string | readonly string[] | undefined>
+  workspace?: MaybeRefOrGetter<boolean | string | readonly string[] | null | undefined>
   /** A feature of the active workspace's plan, by its catalog key, or several: any one passes. */
-  feature?: MaybeRefOrGetter<string | readonly string[] | undefined>
+  feature?: MaybeRefOrGetter<string | readonly string[] | null | undefined>
   /** A quota of the plan, by its catalog key: passes while it has room for `amount` more. */
-  quota?: MaybeRefOrGetter<string | undefined>
+  quota?: MaybeRefOrGetter<string | null | undefined>
   /** How many the content needs room for, with `quota`: a whole number, at least 1 (the default). */
   amount?: MaybeRefOrGetter<number | undefined>
   /** What the quota counts, as its sentence names it. Defaults to the catalog's `description`, else its key, in words. */
@@ -56,8 +62,13 @@ const anyOf = (value: string | readonly string[], check: (entry: string) => bool
   (typeof value === 'string' ? [value] : value).some(check)
 /** A quota's key as words when neither the app nor the catalog names it: `team_projects` → `team projects`. */
 const wordsOf = (quota: string) => quota.replace(/[_-]+/g, ' ')
-/** Whether an option may name a check: a ref or a getter, which can name one later, or a value that names one now. */
-const mayName = (option: unknown) => isRef(option) || typeof option === 'function' || (option !== undefined && option !== false)
+/** The checks a gate can name. */
+type CheckName = 'signedIn' | 'role' | 'workspace' | 'feature' | 'quota'
+const CHECKS: readonly CheckName[] = ['signedIn', 'role', 'workspace', 'feature', 'quota']
+/** What each check reads while its value is not known yet. */
+const READING = { signedIn: 'session', role: 'session', workspace: 'workspace', feature: 'plan', quota: 'plan' } as const
+/** Whether a value names a check: `null`, `undefined` and `false` name none. */
+const names = (value: unknown) => value !== undefined && value !== null && value !== false
 /** How many the content needs room for: a whole number, at least one, whatever the app passed. */
 const neededOf = (amount: number) => Math.max(1, Number.isFinite(amount) ? Math.ceil(amount) : 1)
 
@@ -65,11 +76,12 @@ const neededOf = (amount: number) => Math.max(1, Number.isFinite(amount) ? Math.
  * `<Gate>` without its markup: whether the checks it names admit the
  * person, and while they do not, why. Naming any check also asks for a
  * sign-in. It decides what the screen shows, never what a person may do:
- * the function behind the content checks the same rule. It reads what
- * its options may name: a ref or a getter, or a value that names a check
- * (a role check given as a value subscribes to no plan). Every value
- * follows its option, so a feature that arrives late is checked when it
- * does.
+ * the function behind the content checks the same rule. A check given as a
+ * ref or a getter loads while it reads `undefined`, so a feature that
+ * arrives late is checked when it does, and the gate shows neither the
+ * content nor the fallback before. The workspace and the plan are read
+ * from the first time a check names them: a role gate subscribes to no
+ * plan.
  *
  * @example
  * ```ts
@@ -79,43 +91,62 @@ const neededOf = (amount: number) => Math.max(1, Number.isFinite(amount) ? Math.
 export function useGate(options: UseGateOptions = {}): UseGateReturn {
   const auth = useAuthSession()
   const hydrated = useHydrated()
-  // Read what the options may name, set up now, since a composable reads
-  // only during setup: a role gate given as a value subscribes to no plan.
-  const workspaces: UseWorkspaceReturn | null = mayName(options.workspace) ? useWorkspace() : null
-  const features: UseFeaturesReturn | null = mayName(options.feature) || mayName(options.quota) ? useFeatures() : null
+  const nuxtApp = useNuxtApp()
 
-  const named = () => Boolean(toValue(options.signedIn)) || toValue(options.role) !== undefined || (toValue(options.workspace) ?? false) !== false || toValue(options.feature) !== undefined || toValue(options.quota) !== undefined
+  /** A check given as a ref or a getter that reads `undefined`: named, and not known yet. */
+  const unknown = () => CHECKS.find((check) => {
+    const option = options[check]
+    return (isRef(option) || typeof option === 'function') && toValue(option) === undefined
+  })
+  const named = () => CHECKS.some(check => names(toValue(options[check])))
+
+  // The workspace and the plan are read from the first time a check names
+  // them, in a scope of this composable's own, torn down with it: a gate
+  // that never names them subscribes to neither.
+  const scope = effectScope()
+  const workspaceRead = shallowRef<UseWorkspaceReturn | null>(null)
+  const planRead = shallowRef<UseFeaturesReturn | null>(null)
+  // During setup a read injects from the component, as any composable does;
+  // one named later has no component to inject from, and reads the app's.
+  const start = <T>(read: () => T): T => scope.run(() => (getCurrentInstance() ? read() : nuxtApp.runWithContext(read) as T))!
+  watch(() => [names(toValue(options.workspace)), names(toValue(options.feature)) || names(toValue(options.quota))], ([workspace, plan]) => {
+    if (workspace && !workspaceRead.value) workspaceRead.value = start(useWorkspace)
+    if (plan && !planRead.value) planRead.value = start(() => useFeatures())
+  }, { immediate: true, flush: 'sync' })
 
   /** Who is signed in, and the app-wide role. */
   function session(): GateState | undefined {
     if (!hydrated.value || auth.isLoading.value) return { kind: 'loading', reading: 'session' }
+    const pending = unknown()
+    if (pending) return { kind: 'loading', reading: READING[pending] }
     if (named() && (!auth.isAuthenticated.value || auth.banned.value)) return { kind: 'fallback' }
     const role = toValue(options.role)
-    if (role !== undefined && !auth.hasRole(role)) return { kind: 'fallback' }
+    if (names(role) && !auth.hasRole(role!)) return { kind: 'fallback' }
     return undefined
   }
 
   /** The active workspace, and a built-in role in it. */
   function workspaceCheck(content: GateContent): GateState | undefined {
     const required = toValue(options.workspace)
-    if (required === undefined || required === false) return undefined
-    // Nothing reads it (a value can't change, so this never happens): closed.
-    if (!workspaces) return { kind: 'fallback' }
-    if (workspaces.isLoading.value) return { kind: 'loading', reading: 'workspace' }
+    if (!names(required)) return undefined
+    const workspaces = workspaceRead.value
+    // Named a moment ago: its read is on its way.
+    if (!workspaces || workspaces.isLoading.value) return { kind: 'loading', reading: 'workspace' }
     const current = workspaces.current.value
     if (!current) return { kind: 'fallback' }
-    if (typeof required !== 'boolean' && required !== undefined && !anyOf(required, role => hasAnyRole(workspaces.role.value, role))) return { kind: 'fallback' }
+    if (typeof required !== 'boolean' && !anyOf(required!, role => hasAnyRole(workspaces.role.value, role))) return { kind: 'fallback' }
     content.workspace = current
     return undefined
   }
 
   /** The plan's feature and quota: room left, or the refusal. */
   function planCheck(content: GateContent): GateState | undefined {
-    const feature = toValue(options.feature)
-    const quota = toValue(options.quota)
+    const feature = toValue(options.feature) ?? undefined
+    const quota = toValue(options.quota) ?? undefined
     if (feature === undefined && quota === undefined) return undefined
-    if (!features) return { kind: 'fallback' }
-    if (features.isLoading.value) return { kind: 'loading', reading: 'plan' }
+    const features = planRead.value
+    // Named a moment ago: its read is on its way.
+    if (!features || features.isLoading.value) return { kind: 'loading', reading: 'plan' }
     const error = features.error.value
     if (error) return { kind: 'error', error }
     if (feature !== undefined && !anyOf(feature, key => features.has(key))) return { kind: 'fallback' }

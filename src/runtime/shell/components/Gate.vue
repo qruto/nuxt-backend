@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { camelize, computed, getCurrentInstance } from 'vue'
 import { useLabels, type BackendLabels, type LabelOverrides } from '../../core/composables/use-labels'
 import { useGate } from '../composables/use-gate'
 import type { GateSlots, GateVerdict } from './gate'
@@ -26,9 +26,9 @@ import GateQuota from './GateQuota.vue'
  * are the `quota` labels, and its states `data-quota` attributes.
  *
  * It decides what the screen shows, never what a person may do: the
- * function behind the content checks the same rule. The checks it reads
- * are the ones named when it mounts; their values follow the props, and a
- * check set only later keeps it closed.
+ * function behind the content checks the same rule. A check bound to a
+ * value not known yet (`:feature="tool?.feature"` while `tool` loads)
+ * keeps it loading until the value arrives; `null` names no check.
  *
  * @example
  * ```vue
@@ -62,25 +62,17 @@ const props = withDefaults(defineProps<{
 defineEmits({})
 const slots = defineSlots<GateSlots>()
 
-// The workspace and the plan are read only for a gate set up with those
-// checks, so a role gate subscribes to no plan. A check whose prop is set
-// only later has nothing to read it, and keeps the gate closed.
-const named = (value: unknown) => value !== undefined && value !== false
-const reads = { workspace: named(props.workspace), feature: named(props.feature), quota: named(props.quota) }
-const late = computed(() => (['workspace', 'feature', 'quota'] as const).find(check => !reads[check] && named(props[check])))
-if (import.meta.dev) {
-  const stop = watch(late, (check) => {
-    if (!check) return
-    console.warn(`[nuxt-backend] <Gate>: \`${check}\` was set after the gate was mounted, so nothing reads it and the gate stays closed. Set it from the start, or key the gate on it.`)
-    stop()
-  })
-}
+// A check is named by binding its prop, even to a value not known yet: the
+// gate loads until it arrives. One the parent never binds names no check,
+// so a role gate never reads the plan.
+const bound = new Set(Object.keys(getCurrentInstance()?.vnode.props ?? {}).map(camelize))
+const check = <K extends 'signedIn' | 'role' | 'workspace' | 'feature' | 'quota'>(key: K) => (bound.has(key) ? () => props[key] : undefined)
 const gate = useGate({
-  signedIn: () => props.signedIn,
-  role: () => props.role,
-  workspace: reads.workspace ? () => props.workspace : undefined,
-  feature: reads.feature ? () => props.feature : undefined,
-  quota: reads.quota ? () => props.quota : undefined,
+  signedIn: check('signedIn'),
+  role: check('role'),
+  workspace: check('workspace'),
+  feature: check('feature'),
+  quota: check('quota'),
   amount: () => props.amount,
   name: () => props.name,
 })
@@ -89,7 +81,6 @@ const { t } = useLabels('quota', () => props.labels)
 // The gate's state, as the slots it has: without a `loading` or an `error`
 // slot, a plan that loads or fails says so in the quota's words, or nothing.
 const verdict = computed<GateVerdict>(() => {
-  if (late.value) return { kind: 'fallback' }
   const state = gate.state.value
   if (state.kind === 'loading' && state.reading === 'plan' && slots.loading === undefined) return props.quota !== undefined ? { kind: 'quota-loading' } : { kind: 'nothing' }
   if (state.kind === 'error' && slots.error === undefined) return props.quota !== undefined ? { kind: 'quota-error' } : { kind: 'nothing' }
