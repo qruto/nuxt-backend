@@ -1550,6 +1550,7 @@
     "managed-files": "data",
     "api-lock": "data",
     "api-overrides": "data",
+    "api-exports": "data",
     "dev-script": "data",
     "convex-config": "data",
     "function-contract": "data",

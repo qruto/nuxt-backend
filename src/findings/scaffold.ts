@@ -13,10 +13,12 @@ export const SCAFFOLD_FINDINGS = {
   'backend-file': { title: 'backend.ts' },
   'config-file': { title: 'Generated config', fixable: true },
   'managed-files': { title: 'Managed files', fixable: true },
-  // `upgrade` rewrites the lock; `doctor --fix` never does.
+  // `upgrade` rewrites the lock; `doctor --fix` writes it only when it is missing.
   'api-lock': { title: 'API lock' },
   // A public packaged function replaced without the lock saying so is production's to refuse.
   'api-overrides': { title: 'Replaced functions', prod: 'fail' },
+  // What the override rule could not read, and stale `overrides` entries: never escalated.
+  'api-exports': { title: 'Unchecked exports' },
   'dev-script': { title: 'Dev script', fixable: true },
   'convex-config': { title: 'Mounts and routes', fixable: true },
   'function-contract': { title: 'Function contract', fixable: true },

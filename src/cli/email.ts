@@ -27,7 +27,7 @@ import type { InboundSyncReport } from '../convex/email/inbound/index'
 import { deployKeyType, deploymentFlags, executeEnvPush, readEnvFiles } from '../env-push'
 import { finding, type PreflightFinding } from '../findings'
 import { finish, progress, withContract } from './contract'
-import { BACKEND_MODULE, byLayout, functionPath, KEEP_THE_STAR } from '../layout'
+import { BACKEND_MODULE, byLayout, functionPath, keepTheStar } from '../layout'
 
 export type { EmailSyncReport } from '../convex/email/sync'
 
@@ -72,7 +72,7 @@ const EMAIL_SYNC_TIMEOUT_MS = 5 * 60_000
 export function noEmailSync(rootDir: string): string {
   return byLayout(
     rootDir,
-    `The deployment has no ${BACKEND_MODULE}:syncEmail: ${KEEP_THE_STAR}.`,
+    `The deployment has no ${BACKEND_MODULE}:syncEmail: ${keepTheStar(rootDir)}.`,
     'The deployment has no email:syncEmail. Re-export it from backend/email.ts (`export const { syncEmail } = email.api`), then push the backend.',
   )
 }

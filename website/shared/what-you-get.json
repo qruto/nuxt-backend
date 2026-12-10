@@ -106,6 +106,10 @@
           "to": "/docs/reference/cli/diagnostics#api-overrides"
         },
         {
+          "name": "api-exports",
+          "to": "/docs/reference/cli/diagnostics#api-exports"
+        },
+        {
           "name": "dev-script",
           "to": "/docs/reference/cli/diagnostics#dev-script"
         },
@@ -1745,9 +1749,9 @@
       "kind": "Findings",
       "items": [
         {
-          "name": "121 in all",
+          "name": "122 in all",
           "to": "/docs/reference/cli/diagnostics",
-          "label": "121 findings in all"
+          "label": "122 findings in all"
         }
       ]
     }

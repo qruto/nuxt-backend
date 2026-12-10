@@ -29,7 +29,7 @@ export async function styledCapabilities(rootDir: string): Promise<Set<UiCapabil
     // No backend yet: the sign-in pages are all there is to style.
     if (!existsSync(join(rootDir, resolveFunctionsDir(rootDir), BACKEND_FILE))) return capabilities
     const file = await backendFileOf(rootDir)
-    if (!file?.options || setsOption(file, 'billing')) capabilities.add('billing')
+    if (setsOption(file, 'billing') !== false) capabilities.add('billing')
     return capabilities.add('notifications')
   }
   const functionsDir = join(rootDir, resolveFunctionsDir(rootDir))

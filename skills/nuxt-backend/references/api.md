@@ -668,7 +668,7 @@ Types: `BackendEslintOptions`.
 Scaffold the backend files, .env.example, and nuxt.config wiring (re-run to restore missing files; --force to reset).
 
 - `--cwd`: Project directory
-- `--force`: Overwrite existing scaffold files and .env.example, replace AGENTS.md's nuxt-backend section, and replace or remove agent skill copies another version wrote
+- `--force`: Overwrite backend.ts, the lock, a managed file edited under its marker (one without the marker is yours and kept) and .env.example, replace AGENTS.md's nuxt-backend section, and replace or remove agent skill copies another version wrote
 - `--agents`: Coding-agent files: --agents rewrites only AGENTS.md's nuxt-backend section, .mcp.json and the agent skills in .agents/skills for the installed version, and adds the MCP SDK to devDependencies when missing; --no-agents skips them all
 - `--no-agents`: Coding-agent files: --agents rewrites only AGENTS.md's nuxt-backend section, .mcp.json and the agent skills in .agents/skills for the installed version, and adds the MCP SDK to devDependencies when missing; --no-agents skips them all
 - `--json`: Machine-readable output
@@ -932,6 +932,7 @@ The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx n
 | `managed-files` | data | Managed files |
 | `api-lock` | data | API lock |
 | `api-overrides` | data | Replaced functions |
+| `api-exports` | data | Unchecked exports |
 | `dev-script` | data | Dev script |
 | `convex-config` | data | Mounts and routes |
 | `function-contract` | data | Function contract |

@@ -63,15 +63,17 @@ export async function repairProjectFiles(rootDir: string, print: (line: string) 
   }
   // The lock as it was, before the scaffolder writes one where there is none.
   const held = lock ? readLock(rootDir) : null
-  const layout = move ? moveManagedFiles(rootDir) : undefined
-  for (const file of layout?.replaced ?? []) changed(`${file} → the managed file (it held 0.6's scaffold text)`)
-  const written = scaffoldBackendFiles(rootDir, { log: print, move })
+  // backend.ts first: the managed files import it, and a watching `convex dev` pushes between writes.
+  const { created, ...layout } = move ? moveManagedFiles(rootDir) : { created: [], moved: false, replaced: [], kept: [] }
+  for (const name of created) print(`[nuxt-backend] Created ${name}`)
+  for (const file of layout.replaced) changed(`${file} → the managed file (it held 0.6's scaffold text)`)
+  const written = [...created, ...scaffoldBackendFiles(rootDir, { log: print, move })]
   for (const change of await fixConvexConfig(rootDir)) changed(change)
   const parts = await configPartsOf(config as Parameters<typeof configPartsOf>[0])
   if (parts && syncConfigFile(rootDir, parts) === 'written') changed(`${configFileLocation(rootDir).name} → the paths nuxt.config declares, and the brand and labels of app.config`)
   const devScript = adoptBackendDevScript(rootDir, { onlyCombined: true })
   if (devScript?.changed) changed(`scripts.dev → \`${devScript.script}\``)
-  return { written, changes, ...(layout ? { layout } : {}), ...(lock ? { lock: await rewriteLock(rootDir, held, changed) } : {}) }
+  return { written, changes, ...(move ? { layout } : {}), ...(lock ? { lock: await rewriteLock(rootDir, held, changed) } : {}) }
 }
 
 /**
@@ -84,7 +86,7 @@ async function rewriteLock(rootDir: string, held: ReturnType<typeof readLock>, c
   const file = await backendFileOf(rootDir)
   const readable = held && !('unreadable' in held) ? held : null
   const before: ApiLock = readable ?? { version: 1, functions: {}, overrides: [] }
-  const wanted = lockOf(packagedFunctions(), { listed: file && !file.star ? file.listed : null, overrides: before.overrides })
+  const wanted = lockOf(packagedFunctions(), { exports: file, overrides: before.overrides })
   const difference = lockDifference(before, wanted)
   if (!sameLock(difference) || !readable) {
     writeLock(rootDir, wanted)

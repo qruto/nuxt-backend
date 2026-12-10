@@ -30,7 +30,7 @@ import { backendLayoutFindings, sweepHandleFindings } from './api-doctor'
 import { lockLocation, readLock } from './api-lock'
 import { type BackendFile, backendFileOf, setsOption } from './backend-file'
 import { configFileFinding, configPartsOf } from './config-file'
-import { BACKEND_MODULE, byLayout, functionPath, usesScaffoldedLayout } from './layout'
+import { BACKEND_MODULE, backendFileName, byLayout, functionPath, usesScaffoldedLayout } from './layout'
 import { missingContractFunctions } from './contract'
 import type { ModulePagesOptions } from './pages'
 import { BACKEND_PATH_KEYS, type BackendPaths } from './convex/core/paths'
@@ -937,7 +937,7 @@ async function envDefaultsFindings(rootDir: string): Promise<PreflightFinding[]>
  */
 function servesAiStream(rootDir: string, identifiers: ReadonlySet<string> | null | undefined, file: BackendFile | null): boolean {
   if (usesScaffoldedLayout(rootDir)) return identifiers ? [...identifiers].some(id => id.startsWith('ai:')) : true
-  return file?.options ? setsOption(file, 'ai') : true
+  return setsOption(file, 'ai') !== false
 }
 
 /** Whether the app's `backend/email.ts` re-exports `name`: `submitContactMessage` makes it a contact form, `getSandboxInbox` publishes the dev inbox. */
@@ -967,8 +967,8 @@ function protectionInput(rootDir: string, { prod, deployed, env, local, siteUrl,
     prod,
     local,
     vercel: process.env.VERCEL === '1' || existsSync(join(rootDir, '.vercel', 'project.json')),
-    waitlist: scaffolded ? existsSync(join(rootDir, 'backend', 'waitlist.ts')) : setsOption(backendFile, 'access.waitlist'),
-    contact: scaffolded ? reExportsName(rootDir, 'submitContactMessage') : setsOption(backendFile, 'email.contact'),
+    waitlist: scaffolded ? existsSync(join(rootDir, 'backend', 'waitlist.ts')) : setsOption(backendFile, 'access.waitlist') === true,
+    contact: scaffolded ? reExportsName(rootDir, 'submitContactMessage') : setsOption(backendFile, 'email.contact') === true,
     ...(siteUrl ? { siteUrl } : {}),
   }
 }
@@ -1129,7 +1129,7 @@ function aiSpendLimitFinding(rootDir: string, posture: ProductionPosture): Prefl
 
 /** Where the AI options are set: the `ai` key of defineBackend, or setupAi in a 0.6 app's ai.ts. */
 function aiOptionsAt(rootDir: string): string {
-  return byLayout(rootDir, 'the `ai` key of defineBackend in backend/backend.ts', 'setupAi in backend/ai.ts')
+  return byLayout(rootDir, `the \`ai\` key of defineBackend in ${backendFileName(rootDir)}`, 'setupAi in backend/ai.ts')
 }
 
 /** Each gateway by name, and its own cap in dollars: where it lives, and how to set it. Neither is read here. */

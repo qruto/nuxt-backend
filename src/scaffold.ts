@@ -5,7 +5,7 @@ import { LOCK_FILE } from './api-lock'
 import { CONFIG_FILE } from './config-file'
 import { resolveFunctionsDir, STANDARD_FUNCTIONS_DIR } from './functions-dir'
 import { usesScaffoldedLayout } from './layout'
-import { type ManagedState, syncManagedFiles } from './managed-files'
+import { MANAGED_MARKER, managedFiles, type ManagedState, syncManagedFiles } from './managed-files'
 import { BACKEND_FILE } from './backend-file'
 import { BACKEND_FILE_TEMPLATES, DEFAULT_INDEX_PAGE_TEMPLATE, DEFAULT_LAYOUT_TEMPLATE, MANAGED_FILE_TEMPLATES } from './templates'
 
@@ -14,8 +14,9 @@ export { resolveFunctionsDir } from './functions-dir'
 
 export interface ScaffoldOptions {
   /**
-   * Take the package's text for every file: the app's `backend.ts`, its
-   * lock, and a managed file a person edited or made their own. Default
+   * Take the package's text for the app's `backend.ts`, its lock, and a
+   * managed file a person edited under the marker. A managed file whose
+   * marker the app deleted is its own and kept, and said so. Default
    * `false`: an existing file is never overwritten, a managed file the
    * package wrote aside.
    */
@@ -52,6 +53,9 @@ export function scaffoldBackendFiles(rootDir: string, options: ScaffoldOptions =
     .filter(file => writeUnlessPresent(join(functionsDirPath, file), BACKEND_FILE_TEMPLATES[file]!, options.force))
     .map(file => `${functionsDir}/${file}`)
   for (const name of created) log(`[nuxt-backend] Created ${name}`)
+  if (options.force) {
+    for (const { name } of managedFiles(rootDir, MANAGED_FILE_TEMPLATES).filter(file => file.state === 'own')) log(`[nuxt-backend] Kept ${name}: it has no \`${MANAGED_MARKER}\` line, so it is yours. Delete it and run init again to take the package's.`)
+  }
   const managed = syncManagedFiles(rootDir, MANAGED_FILE_TEMPLATES, { force: options.force }).map(({ name, was }) => {
     log(`[nuxt-backend] ${managedWriteLine(name, was)}`)
     return name

@@ -80,7 +80,7 @@ const PACKAGED_NAMESPACES: Readonly<Record<string, true | string>> = {
 async function servedNamespaces(rootDir: string, own: readonly string[]): Promise<string[]> {
   const file = await backendFileOf(rootDir)
   return Object.entries(PACKAGED_NAMESPACES)
-    .filter(([name, key]) => !own.includes(name) && (key === true || !file?.options || setsOption(file, key)))
+    .filter(([name, key]) => !own.includes(name) && (key === true || setsOption(file, key) !== false))
     .map(([name]) => name)
 }
 

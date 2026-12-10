@@ -15,7 +15,7 @@ const REPORTS_OPTION = /\breports\s*:\s*\{/
  * Reports tab's functions. Read once at build.
  */
 export async function definesReports(rootDir: string): Promise<boolean> {
-  if (!usesScaffoldedLayout(rootDir)) return setsOption(await backendFileOf(rootDir), 'admin.reports')
+  if (!usesScaffoldedLayout(rootDir)) return setsOption(await backendFileOf(rootDir), 'admin.reports') !== false
   const file = join(rootDir, resolveFunctionsDir(rootDir), 'admin.ts')
   if (!existsSync(file)) return false
   const code = readFileSync(file, 'utf8')

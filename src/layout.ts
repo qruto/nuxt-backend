@@ -49,8 +49,15 @@ export function byLayout<T>(rootDir: string, current: T, scaffolded: T): T {
   return usesScaffoldedLayout(rootDir) ? scaffolded : current
 }
 
+/** `backend.ts` in the app's functions directory, as a message names it: `backend/backend.ts`, or the directory `convex.json` names. */
+export function backendFileName(rootDir: string): string {
+  return `${resolveFunctionsDir(rootDir)}/${BACKEND_MODULE}.ts`
+}
+
 /** What a deployment that lacks a packaged function is missing on the 0.7 layout, for a message: the star of `backend.ts`, pushed. */
-export const KEEP_THE_STAR = 'backend/backend.ts must keep `export * from \'nuxt-backend/api\'`, which exports it; then push the backend (npx nuxt-backend dev, or deploy)'
+export function keepTheStar(rootDir: string): string {
+  return `${backendFileName(rootDir)} must keep \`export * from 'nuxt-backend/api'\`, which exports it; then push the backend (npx nuxt-backend dev, or deploy)`
+}
 
 /**
  * 0.6's `convex.config.ts` and `http.ts`, which `doctor` measures a

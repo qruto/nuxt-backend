@@ -455,7 +455,7 @@ export const FINDING_DOCS = {
   'admin-bootstrap': {
     checks: 'Whether an account on the deployment holds the `admin` role, read off the auth tables of the `backend` component (`convex run --component backend --inline-query`, which answers `true` or `false` and reads no address). An account whose roles include `admin` passes (`admin,support` too); none warns. Only the `admin` role itself is looked for: administrators who hold only a role of the app\'s own read as none, so give them `admin` as well. No finding when the deployment cannot be read, or when it holds more than 8,000 accounts and none of the first 8,000 is an administrator.',
     why: 'Until an account holds the role, nobody can open the admin console at `/admin`, ban an account, sign its devices out or act as it to help.',
-    fix: 'Sign in once with your address, then run `npx nuxt-backend doctor --fix` at a terminal and enter it: the scaffold\'s `setUserRole` makes that account an administrator and records the change on the activity trail. Without a terminal: `npx convex run functions:setUserRole \'{"email":"you@example.com","role":"admin"}\'` ([Run the admin console](/docs/build/auth/admin)).',
+    fix: 'Sign in once with your address, then run `npx nuxt-backend doctor --fix` at a terminal and enter it: the package\'s `setUserRole` makes that account an administrator and records the change on the activity trail. Without a terminal: `npx convex run backend:setUserRole \'{"email":"you@example.com","role":"admin"}\'` (`functions:setUserRole` in an app still laid out as 0.6 laid it out) ([Run the admin console](/docs/build/auth/admin)).',
   },
   'deployment-email-dev-inbox': {
     checks: '`EMAIL_DEV_INBOX`, the dev inbox\'s page reader, once it is set (unset, `getSandboxInbox` answers nothing and there is usually no finding). Set outside production passes. Set on a deployment whose `BACKEND_ENVIRONMENT` is `production` warns, and under `--prod` so does a production that is not a deliberate `sandbox`. Under `--prod`, a deliberate `sandbox` whose `backend/email.ts` re-exports `getSandboxInbox` warns while it is unset: the demo publishes an inbox that answers nothing.',
@@ -477,7 +477,7 @@ export const FINDING_DOCS = {
     fix: 'Find the cause in the email provider\'s dashboard: addresses that no longer exist, or sign-ups by bots ([Turn on bot protection](/docs/build/auth/sign-in/bots)), then send less until the rates fall.',
   },
   'email-key-permission': {
-    checks: 'The reach of the deployment\'s `EMAIL_API_KEY`, as its own email sync reads it (a dry run of `email:syncEmail`): a full-access key passes, a key that may only send warns. No finding without a key, or without `syncEmail` re-exported from `backend/email.ts`.',
+    checks: 'The reach of the deployment\'s `EMAIL_API_KEY`, as its own email sync reads it (a dry run of `backend:syncEmail`): a full-access key passes, a key that may only send warns. No finding without a key, or, in an app laid out as 0.6 laid it out, without `syncEmail` re-exported from `backend/email.ts`.',
     why: 'Topics, contacts, segments and the webhook need a full-access key: with a sending key, nobody\'s choices reach the provider and `email sync` can create nothing.',
     fix: 'Create a full-access key at the email provider, put it in .env.local and run `npx nuxt-backend env push --force`.',
   },
@@ -559,7 +559,7 @@ export const FINDING_DOCS = {
     checks: 'Whether billing sells on production yet, by the rule the deployment follows: a production that bills in the provider\'s production environment (`BACKEND_ENVIRONMENT=production`) is launched once it holds `BILLING_ACCESS_TOKEN` and `billing.generated.ts` has production products. Not launched warns, naming which is missing and the steps that launch it; until then [`billing-access`](#billing-access), [`deployment-billing-access-token`](#deployment-billing-access-token), [`billing-webhook-secret`](#billing-webhook-secret), [`deployment-billing-webhook-secret`](#deployment-billing-webhook-secret), a fail-closed [`billing-webhook-route`](#billing-webhook-route) and [`billing-catalog-production`](#billing-catalog-production) warn rather than fail, and `doctor --prod` reads billing as missing, not failing. No finding while production bills in the sandbox, where billing is always launched, or for an app with no billing catalog.',
     prodOnly: true,
     why: 'A production deployment can open before its billing does, while the provider reviews the organization: its pricing reads "Plans open soon" and every sale is refused (`unavailable`, reason `not_launched`), by design rather than by a broken setup ([Before billing launches](/docs/build/billing/setup#before-billing-launches)).',
-    fix: 'Launch it as [Go live](/docs/build/billing/setup#go-live) says: set the live token on production, run `npx nuxt-backend billing sync --env production` with production\'s deploy key, commit and deploy the `billing.generated.ts` it writes, then start everyone who joined meanwhile on the free plan with `npx convex run --prod billing:startFreePlan \'{}\'`.',
+    fix: 'Launch it as [Go live](/docs/build/billing/setup#go-live) says: set the live token on production, run `npx nuxt-backend billing sync --env production` with production\'s deploy key, commit and deploy the `billing.generated.ts` it writes, then start everyone who joined meanwhile on the free plan with `npx convex run --prod backend:startFreePlan \'{}\'` (`billing:startFreePlan` in an app still laid out as 0.6 laid it out).',
   },
   'site-https': {
     checks: 'An anonymous request to the root of production\'s site, at the `https` origin its `SITE_URL` names, following its redirects: answered at that origin, with `Strict-Transport-Security` for a day or more. A redirect to plain HTTP fails; a redirect to another origin, no HSTS, a shorter one or a `5xx` warns. A site that was not probed at all is one warning, on the first probe the run checks (this one, else `site-gated-page`, `mcp-challenge` or `monitoring-health`), and no other probe runs: a site that does not answer, or, in a run without the auth capability, whose `site-url-origin` would say so, a `SITE_URL` that names no `https` origin of its own.',
@@ -612,15 +612,21 @@ export const FINDING_DOCS = {
   'api-lock': {
     checks: '`<functions dir>/api.lock.json` lists the public functions the installed package deploys through `backend.ts` (every one with the star, the listed ones without it): each name with its kind and a hash of its `args` and `returns` validators, read from the package\'s own list.',
     fails: 'the lock is missing or unreadable, or a public function was added, removed or changed since it was written',
+    otherwise: 'passes',
     why: 'One star makes a function public the moment a version adds it. The lock makes that a diff in a pull request, and doctor fails a version bump nobody reviewed.',
-    fix: 'Review the difference, run `npx nuxt-backend upgrade` (it rewrites the lock and prints each change) and commit the lock. `doctor --fix` never writes it.',
+    fix: 'A missing lock: `npx nuxt-backend doctor --fix` writes it only when it is missing. A stale one: review the difference, run `npx nuxt-backend upgrade` (it rewrites the lock and prints each change) and commit the lock; `doctor --fix` never writes over it.',
   },
   'api-overrides': {
-    checks: 'What `backend.ts` exports under a packaged function\'s name, which wins over the star: an internal packaged function (one of the seven the package schedules by name among them, such as `startFreePlan` or `deliverNotification`) fails; a public one warns until `api.lock.json` lists it under `overrides`; a name two whole re-exports share fails. A name `overrides` lists that the file no longer replaces warns.',
+    checks: 'What `backend.ts` exports under a packaged function\'s name, which wins over the star: an internal packaged function (one of the seven the package schedules by name among them, such as `startFreePlan` or `deliverNotification`) fails; a public one warns until `api.lock.json` lists it under `overrides`; a name two whole re-exports share fails. A name the file exports by name from `nuxt-backend/api` wins over every star, so it is no clash. What the rule cannot read is `api-exports`.',
     fails: 'an internal packaged function is overridden, or two whole re-exports share a name',
     prodFails: 'a public packaged function is replaced and `overrides` does not list it',
     why: 'The package and its CLI call their own internal functions, and would run the app\'s. A replaced public function changes what every page that calls it gets. Convex deploys a name two stars share from neither, and only the type checker says so.',
     fix: 'Rename the function, or export it by name rather than through `export *`. To keep a replaced public function, add its name to `overrides` in `api.lock.json`.',
+  },
+  'api-exports': {
+    checks: 'What `api-overrides` could not check: each `export * from` in `backend.ts` whose module doctor cannot read (another package\'s, for one), and each name `api.lock.json` lists under `overrides` that the file no longer replaces. Either warns, naming the star or the entry.',
+    why: 'A function of a module doctor cannot read may carry a packaged function\'s name and win over the star unseen. An `overrides` entry that replaces nothing would let a later replacement through without a word.',
+    fix: 'Re-export a relative file, or export the module\'s functions by name, so doctor reads them. Delete a stale entry from `overrides`.',
   },
   'paths-file': {
     checks: '`<functions dir>/paths.generated.ts` exists and holds the paths `nuxt.config` declares (`backend.authRoute`, and `backend.pages` for the invitation, keep-account, security, waitlist, login, unsubscribe, report, settings and privacy pages), read as the module reads them: options written inline in `modules` over the `backend` key. Missing or out of date warns, naming each path that differs. So does a backend file that does not import it while `nuxt.config` moves a path its helper reads: `auth.config.ts` (the auth route), `auth.ts`, `account.ts` (the keep-account page), `waitlist.ts` (the sign-in page) or `access.ts` (the sign-in and privacy pages). No finding before there is a functions directory, or when `nuxt.config` cannot be loaded.',
@@ -726,7 +732,7 @@ export const findingIds = () => Object.keys(FINDINGS)
 
 /** When a finding fails, in dev and under `--prod`, as its entry's table says it. */
 function severities(entry, docs) {
-  const dev = docs.prodOnly ? 'Not checked' : docs.fails ? `Fails when ${docs.fails}; otherwise warns` : 'Warns, never fails'
+  const dev = docs.prodOnly ? 'Not checked' : docs.fails ? `Fails when ${docs.fails}; otherwise ${docs.otherwise ?? 'warns'}` : 'Warns, never fails'
   if (docs.devOnly) return { dev, prod: 'Not checked' }
   if (entry.prod === 'fail') return { dev, prod: docs.prelaunch ? 'A warning fails, except before billing launches' : 'A warning fails' }
   if (docs.prodFails) return { dev, prod: `Fails when ${docs.prodFails}; otherwise warns` }

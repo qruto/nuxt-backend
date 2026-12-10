@@ -17,6 +17,14 @@ export const BACKEND_FILE = `${BACKEND_MODULE}.ts`
 /** The specifier the packaged functions are exported from. */
 export const PACKAGED_API = 'nuxt-backend/api'
 
+/** One name of an `export { … } from '<source>'`: `export { getPricing as pricing }` exports `pricing` and takes `getPricing`. */
+export interface ListedExport {
+  /** The name the file exports, the one Convex deploys. */
+  name: string
+  /** The name taken from the source. */
+  from: string
+}
+
 /** What a functions file exports, by how. */
 interface ModuleExports {
   /** Names the file exports itself: declarations, `export { a }` and `export { a } from './x'`. */
@@ -24,7 +32,7 @@ interface ModuleExports {
   /** The source of each `export * from '<source>'`. */
   stars: string[]
   /** The names of each `export { … } from '<source>'`, by source. */
-  listed: Map<string, string[]>
+  listed: Map<string, ListedExport[]>
 }
 
 /** What `backend.ts` says. */
@@ -33,8 +41,8 @@ export interface BackendFile {
   name: string
   /** `export * from 'nuxt-backend/api'` is there. */
   star: boolean
-  /** The packaged functions it exports by name, in place of the star or beside it. */
-  listed: string[]
+  /** The packaged functions it exports by name, in place of the star or beside it, each under the name it deploys as. */
+  listed: ListedExport[]
   /** The names it exports itself, the list above aside. */
   exports: string[]
   /** Every other module it re-exports whole, each with the names that module exports; `null` for one that could not be read. */
@@ -44,8 +52,9 @@ export interface BackendFile {
   /**
    * The keys of the object `defineBackend` takes, and the keys one level
    * under each (`billing`, `admin`, `admin.reports`). Empty for a call that
-   * passes `config` as it is; `null` when the argument is anything else,
-   * so nothing can be said.
+   * passes the generated `config` as it is; `null` when the argument is
+   * anything the file does not spell out (another identifier, a call, a
+   * spread of anything but `config`), so nothing can be said.
    */
   options: string[] | null
 }
@@ -68,10 +77,15 @@ function declaredNames(declaration: Node): string[] {
   return []
 }
 
-/** A specifier's exported name, whether an identifier or a string. */
-function exportedName(specifier: Node): string | undefined {
-  const exported = specifier.exported as Node | undefined
-  return exported?.type === 'Identifier' ? exported.name as string : exported?.type === 'StringLiteral' ? exported.value as string : undefined
+/** An identifier's or a string literal's name. */
+function nameOf(node: Node | undefined): string | undefined {
+  return node?.type === 'Identifier' ? node.name as string : node?.type === 'StringLiteral' ? node.value as string : undefined
+}
+
+/** A specifier's exported name, and the name it takes (the same unless renamed with `as`). */
+function specifierNames(specifier: Node): ListedExport | undefined {
+  const name = nameOf(specifier.exported as Node | undefined)
+  return name === undefined ? undefined : { name, from: nameOf(specifier.local as Node | undefined) ?? name }
 }
 
 /** What a module's top-level statements export. Types are left out: Convex deploys values. */
@@ -82,9 +96,9 @@ function moduleExports(program: Node): ModuleExports {
     if (statement.type === 'ExportAllDeclaration' && source && statement.exportKind !== 'type') exports.stars.push(source)
     if (statement.type !== 'ExportNamedDeclaration' || statement.exportKind === 'type') continue
     if (statement.declaration) exports.names.push(...declaredNames(statement.declaration as Node))
-    const names = (statement.specifiers as Node[]).filter(specifier => specifier.exportKind !== 'type').flatMap(specifier => exportedName(specifier) ?? [])
+    const names = (statement.specifiers as Node[]).filter(specifier => specifier.exportKind !== 'type').flatMap(specifier => specifierNames(specifier) ?? [])
     if (source) exports.listed.set(source, [...exports.listed.get(source) ?? [], ...names])
-    else exports.names.push(...names)
+    else exports.names.push(...names.map(entry => entry.name))
   }
   return exports
 }
@@ -108,22 +122,51 @@ function exportedNames(magicast: Magicast, functionsDir: string, source: string,
   const parsed = text === undefined ? 'missing' : parse(magicast, text)
   if (typeof parsed === 'string') return null
   const exports = moduleExports(programOf(parsed))
-  const names = [...exports.names, ...[...exports.listed.values()].flat()]
+  const names = [...exports.names, ...[...exports.listed.values()].flat().map(entry => entry.name)]
   if (depth < 3) {
     for (const star of exports.stars) names.push(...exportedNames(magicast, join(path!, '..'), star, depth + 1) ?? [])
   }
   return names
 }
 
-/** The keys an object literal sets, and those one level under each. */
-function optionKeys(object: Node): string[] {
-  return (object.properties as Node[]).flatMap((entry) => {
+/** The module `init` writes the generated config to, with or without an extension. */
+const CONFIG_MODULE = /^\.\/config\.generated(?:\.[cm]?[jt]s)?$/
+
+/** The local names `config` is imported as from `./config.generated`: the one identifier whose keys are known (none of the domains). */
+function generatedConfigNames(program: Node): Set<string> {
+  const names = new Set<string>()
+  for (const statement of program.body as Node[]) {
+    if (statement.type !== 'ImportDeclaration' || !CONFIG_MODULE.test((statement.source as Node).value as string)) continue
+    for (const specifier of statement.specifiers as Node[]) {
+      const imported = specifier.imported as Node | undefined
+      if (specifier.type === 'ImportSpecifier' && imported?.type === 'Identifier' && imported.name === 'config') names.add((specifier.local as Node).name as string)
+    }
+  }
+  return names
+}
+
+/** Whether an expression is the generated `config`, as imported. */
+const isGeneratedConfig = (node: Node, config: ReadonlySet<string>): boolean => node.type === 'Identifier' && config.has(node.name as string)
+
+/**
+ * The keys an object literal sets, and those one level under each; `null`
+ * when it spreads anything but the generated `config`, whose keys the file
+ * does not show.
+ */
+function optionKeys(object: Node, config: ReadonlySet<string>): string[] | null {
+  const keys: string[] = []
+  for (const entry of object.properties as Node[]) {
+    if (entry.type === 'SpreadElement') {
+      if (isGeneratedConfig(entry.argument as Node, config)) continue
+      return null
+    }
     const key = entry.type === 'ObjectProperty' ? keyOf(entry) : undefined
-    if (key === undefined) return []
+    if (key === undefined) return null
     const value = entry.value as Node
     const under = value.type === 'ObjectExpression' ? (value.properties as Node[]).flatMap(inner => inner.type === 'ObjectProperty' ? keyOf(inner) ?? [] : []) : []
-    return [key, ...under.map(inner => `${key}.${inner}`)]
-  })
+    keys.push(key, ...under.map(inner => `${key}.${inner}`))
+  }
+  return keys
 }
 
 /** The first `defineBackend(…)` call's argument, and whether there is a call. */
@@ -133,9 +176,10 @@ function definedOptions(program: Node): { defines: boolean, options: string[] | 
     if (!call && node.type === 'CallExpression' && (node.callee as Node).type === 'Identifier' && (node.callee as Node).name === 'defineBackend') call = node
   })
   if (!call) return { defines: false, options: null }
+  const config = generatedConfigNames(program)
   const argument = (call.arguments as Node[])[0]
-  if (!argument || argument.type === 'Identifier') return { defines: true, options: [] }
-  return { defines: true, options: argument.type === 'ObjectExpression' ? optionKeys(argument) : null }
+  if (!argument || isGeneratedConfig(argument, config)) return { defines: true, options: [] }
+  return { defines: true, options: argument.type === 'ObjectExpression' ? optionKeys(argument, config) : null }
 }
 
 /**
@@ -155,7 +199,7 @@ export async function readBackendFile(rootDir: string): Promise<BackendFile | nu
     name: `${functionsDir}/${BACKEND_MODULE}.ts`,
     star: exports.stars.includes(PACKAGED_API),
     listed: exports.listed.get(PACKAGED_API) ?? [],
-    exports: [...exports.names, ...[...exports.listed].filter(([source]) => source !== PACKAGED_API).flatMap(([, names]) => names)],
+    exports: [...exports.names, ...[...exports.listed].filter(([source]) => source !== PACKAGED_API).flatMap(([, names]) => names.map(entry => entry.name))],
     stars: exports.stars.filter(source => source !== PACKAGED_API).map(source => ({ source, names: exportedNames(magicast, join(rootDir, functionsDir), source) })),
     ...definedOptions(program),
   }
@@ -167,7 +211,13 @@ export async function backendFileOf(rootDir: string): Promise<BackendFile | null
   return file && !('unreadable' in file) ? file : null
 }
 
-/** Whether the options set a key (`billing`, `admin.reports`); `false` when they cannot be read. */
-export function setsOption(file: BackendFile | null, key: string): boolean {
-  return file?.options?.includes(key) ?? false
+/**
+ * Whether the options set a key (`billing`, `admin.reports`): `null` when
+ * that cannot be known (no file read, or options the file does not spell
+ * out). A caller reads `null` as "maybe on": it serves what the key turns on
+ * and warns about nothing the key would leave out.
+ */
+export function setsOption(file: BackendFile | null, key: string): boolean | null {
+  if (!file?.options) return null
+  return file.options.includes(key)
 }

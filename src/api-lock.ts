@@ -21,16 +21,18 @@
  * names the public packaged functions the app replaces on purpose with an
  * export of the same name in `backend.ts`; `doctor` reads it.
  *
- * `init` writes the lock where there is none, `upgrade` rewrites it and
- * prints what changed, and `doctor` fails while it differs from what the
- * installed package would deploy. `doctor --fix` never writes it: accepting
- * a change to the public API is a decision.
+ * `init` and `doctor --fix` write the lock only when it is missing,
+ * `upgrade` rewrites it and prints what changed, and `doctor` fails while
+ * it differs from what the installed package would deploy. `doctor --fix`
+ * never writes over one: accepting a change to the public API is a
+ * decision.
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { packageDir } from './dirs'
 import { generatedFileLocation } from './generated-file'
 import { readTextIfPresent } from './source-text'
+import type { ListedExport } from './backend-file'
 
 /** The lock's name, in the functions directory. */
 export const LOCK_FILE = 'api.lock.json'
@@ -64,17 +66,37 @@ export interface ApiLock {
   overrides: string[]
 }
 
+/** How `backend.ts` exports the packaged functions: the star, and the names it lists (renamed ones under their new name). */
+export interface PackagedExports {
+  star: boolean
+  listed: readonly ListedExport[]
+}
+
 /**
- * The lock the installed package would write: every public function, or
- * only those in `listed` when the app exports a list instead of the star.
- * `overrides` is the app's own, carried over.
+ * The packaged functions an app deploys, by the name each deploys as: every
+ * one with the star, and each one it exports by name, a renamed one under
+ * its new name. The one count the lock and `doctor`'s override rule share.
  */
-export function lockOf(functions: readonly PackagedFunction[], { listed, overrides = [] }: { listed?: readonly string[] | null, overrides?: readonly string[] } = {}): ApiLock {
-  const kept = listed ? new Set(listed) : null
-  const rows = functions.filter(fn => fn.visibility === 'public' && (!kept || kept.has(fn.name))).sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
+export function deployedFunctions(functions: readonly PackagedFunction[], { star, listed }: PackagedExports = { star: true, listed: [] }): Map<string, PackagedFunction> {
+  const byName = new Map(functions.map(fn => [fn.name, fn]))
+  const deployed = new Map(star ? byName : [])
+  for (const entry of listed) {
+    const fn = byName.get(entry.from)
+    if (fn) deployed.set(entry.name, fn)
+  }
+  return deployed
+}
+
+/**
+ * The lock the installed package would write: every public function the
+ * app deploys (all of them for an app with the star, the default), each
+ * under the name it deploys as. `overrides` is the app's own, carried over.
+ */
+export function lockOf(functions: readonly PackagedFunction[], { exports, overrides = [] }: { exports?: PackagedExports | null, overrides?: readonly string[] } = {}): ApiLock {
+  const rows = [...deployedFunctions(functions, exports ?? undefined)].filter(([, fn]) => fn.visibility === 'public').sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
   return {
     version: 1,
-    functions: Object.fromEntries(rows.map(fn => [fn.name, `${fn.kind} ${fn.args} ${fn.returns ?? '-'}`])),
+    functions: Object.fromEntries(rows.map(([name, fn]) => [name, `${fn.kind} ${fn.args} ${fn.returns ?? '-'}`])),
     overrides: [...new Set(overrides)].sort(),
   }
 }

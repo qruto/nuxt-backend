@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, onScopeDispose, ref } from 'vue'
 import type { RouteLocationNormalized } from 'vue-router'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
+import { getFunctionName, makeFunctionReference } from 'convex/server'
 import { useNuxtApp, useRuntimeConfig } from '#imports'
 
 // The page guard, `definePageMeta({ auth: { role, workspace, feature, hidden } })`:
@@ -44,7 +45,8 @@ mockNuxtImport('navigateTo', () => navigateTo)
 
 const { pageAccessRules } = await import('../../src/runtime/auth/utils/page-rules')
 const { accessDenial, accessDeniedError, accessDeniedData, hiddenPageError, sitePath } = await import('../../src/runtime/auth/utils/page-access')
-const { serverSubject, tokenClaims } = await import('../../src/runtime/auth/utils/page-guard')
+const { featuresQuery, serverSubject, tokenClaims } = await import('../../src/runtime/auth/utils/page-guard')
+const { BackendApiKey } = await import('../../src/runtime/core/utils/namespace')
 const { default: middleware } = await import('../../src/runtime/middleware/page-access')
 
 /** A route as the router hands it to a middleware: the matched records' meta, a parent's first. */
@@ -342,6 +344,34 @@ describe('the page guard in the browser', () => {
     expect(convexQuery).toHaveBeenCalledTimes(2)
     signedIn('admin', { banned: true })
     expect(await guard(route('/moderation', { auth: true }))).toMatchObject({ data: { reason: 'banned' } })
+  })
+
+  it('reads the features where the app\'s layout serves them: `backend:getFeatures` on the backend.ts layout', async () => {
+    // A 0.7 deployment: the packaged read is `backend:getFeatures`, and `billing:getFeatures` does not exist.
+    const deployed = async (reference: unknown) => {
+      if (getFunctionName(reference as never) !== 'backend:getFeatures') throw new Error('Could not find public function')
+      return features.value
+    }
+    convexQuery.mockImplementation(deployed as never)
+    fetchAuthQuery.mockImplementation(deployed as never)
+    const provides = useNuxtApp().vueApp._context.provides as Record<symbol, unknown>
+    const before = provides[BackendApiKey as symbol]
+    // The provide-api plugin's `billing` on the backend.ts layout is `api.backend`.
+    provides[BackendApiKey as symbol] = { billing: { getFeatures: makeFunctionReference('backend:getFeatures') } }
+    try {
+      signedIn('user')
+      features.value = { benefits: [{ metadata: { key: 'hd_export' } }] }
+      expect(await guard(route('/export', { auth: { feature: 'hd_export' } }))).toBeUndefined()
+      expect(getFunctionName(featuresQuery(useNuxtApp()))).toBe('backend:getFeatures')
+      getToken.mockResolvedValueOnce(`h.${btoa(JSON.stringify({ sub: 'u1' })).replace(/=+$/, '')}.s`)
+      const person = (await serverSubject({ loginPath: '/signin', authRoute: '/api/auth', event: {} as never, fetch: vi.fn() }, featuresQuery(useNuxtApp())))!
+      expect(await accessDenial([{ feature: 'hd_export' }], person)).toBeNull()
+    }
+    finally {
+      provides[BackendApiKey as symbol] = before
+      convexQuery.mockImplementation(async () => features.value)
+      fetchAuthQuery.mockImplementation(async () => features.value)
+    }
   })
 
   it('answers a hidden page with the 404 of a page that does not exist: to a refused person, and to a signed-out visitor', async () => {

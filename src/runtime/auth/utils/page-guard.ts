@@ -5,7 +5,8 @@ import type { NuxtApp, NuxtError } from '#app'
 import { navigateTo } from '#imports'
 import { loadAuthClient } from 'nuxt-convex-module/better-auth/client'
 import { ConvexAuthStateKey, useConvex } from 'nuxt-convex-module/client'
-import { makeFunctionReference } from 'convex/server'
+import { type FunctionReference, makeFunctionReference } from 'convex/server'
+import { useApiNamespace } from '../../core/utils/namespace'
 import { grantsFeature } from '../../../convex/billing/catalog.js'
 import type { ConvexBetterAuthEvent } from 'nuxt-convex-module/better-auth/server'
 import type { AccessDeniedData, PageAccessRules } from './access-rules'
@@ -55,12 +56,22 @@ function memberRole(member: unknown): string | null {
   return typeof role === 'string' && role ? role : null
 }
 
+/** The features read: the plan's benefits of the caller's billing entity, the active workspace by default; `null` for a caller it does not know. */
+type FeaturesQuery = FunctionReference<'query', 'public', Record<string, never>, { benefits?: Array<{ metadata?: Record<string, unknown> }> } | null>
+
+/** The read before the app provides its `api`: the 0.6 layout's `backend/billing.ts`. */
+const SCAFFOLDED_FEATURES = makeFunctionReference<'query', Record<string, never>, { benefits?: Array<{ metadata?: Record<string, unknown> }> } | null>('billing:getFeatures')
+
 /**
- * The features read of the scaffolded `backend/billing.ts`, the one
- * `useFeatures` reads: the plan's benefits of the caller's billing entity,
- * the active workspace by default; `null` for a caller it does not know.
+ * The features read `useFeatures` reads, where the app's layout puts it:
+ * the `billing` namespace of the provided `api`, which is `api.backend`
+ * on the `backend.ts` layout.
+ *
+ * @internal
  */
-const FEATURES = makeFunctionReference<'query', Record<string, never>, { benefits?: Array<{ metadata?: Record<string, unknown> }> } | null>('billing:getFeatures')
+export function featuresQuery(nuxtApp: NuxtApp): FeaturesQuery {
+  return nuxtApp.vueApp.runWithContext(() => useApiNamespace<{ getFeatures?: FeaturesQuery }>('billing')?.getFeatures) ?? SCAFFOLDED_FEATURES
+}
 
 /** Whether a features answer grants `feature`; nothing read grants nothing. */
 function granted(features: { benefits?: Array<{ metadata?: Record<string, unknown> }> } | null | undefined, feature: string): boolean {
@@ -77,7 +88,7 @@ function granted(features: { benefits?: Array<{ metadata?: Record<string, unknow
  *
  * @internal
  */
-export async function serverSubject(context: PageGuardContext): Promise<AccessSubject | null> {
+export async function serverSubject(context: PageGuardContext, features: FeaturesQuery = SCAFFOLDED_FEATURES): Promise<AccessSubject | null> {
   if (!context.event) return null
   const { convexBetterAuthNuxt } = await import('nuxt-convex-module/better-auth/server')
   const auth = convexBetterAuthNuxt(context.event)
@@ -89,7 +100,7 @@ export async function serverSubject(context: PageGuardContext): Promise<AccessSu
     role,
     banned: claims.banned === true,
     workspaceRole: async () => memberRole(await context.fetch(`${context.authRoute}/organization/get-active-member`).catch(() => null)),
-    hasFeature: async feature => granted(await auth.fetchAuthQuery(FEATURES, {}).catch(() => null), feature),
+    hasFeature: async feature => granted(await auth.fetchAuthQuery(features, {}).catch(() => null), feature),
   }
 }
 
@@ -99,7 +110,7 @@ export async function serverSubject(context: PageGuardContext): Promise<AccessSu
  * member row, asked fresh, and the plan's features, read once the
  * deployment knows the session (a read before that would answer for no one).
  */
-async function clientSubject(nuxtApp: NuxtApp): Promise<AccessSubject | null> {
+async function clientSubject(nuxtApp: NuxtApp, features: FeaturesQuery): Promise<AccessSubject | null> {
   // The auth client's own answer, as the base module's guard waits for: the
   // client loads on first use, and a visit that began signed out settles its
   // session without asking, so a sign-in made in another tab since would
@@ -130,7 +141,7 @@ async function clientSubject(nuxtApp: NuxtApp): Promise<AccessSubject | null> {
     hasFeature: async (feature) => {
       const { client, state } = nuxtApp.vueApp.runWithContext(() => ({ client: useConvex(), state: inject(ConvexAuthStateKey, null) }))
       if (state) await until(state.isLoading).toBe(false)
-      return granted(await client.query(FEATURES, {}).catch(() => null), feature)
+      return granted(await client.query(features, {}).catch(() => null), feature)
     },
   }
 }
@@ -143,7 +154,8 @@ async function clientSubject(nuxtApp: NuxtApp): Promise<AccessSubject | null> {
  * does not exist.
  */
 export async function guardPage(nuxtApp: NuxtApp, to: RouteLocationNormalized, rules: readonly PageAccessRules[], context: PageGuardContext): Promise<NuxtError<AccessDeniedData> | NuxtError | ReturnType<typeof navigateTo> | undefined> {
-  const subject = import.meta.server ? await serverSubject(context) : await clientSubject(nuxtApp)
+  const features = featuresQuery(nuxtApp)
+  const subject = import.meta.server ? await serverSubject(context, features) : await clientSubject(nuxtApp, features)
   const path = shareablePath(to)
   const hidden = isHidden(rules)
   if (!subject) {

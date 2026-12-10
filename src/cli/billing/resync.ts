@@ -1,6 +1,6 @@
 import { ConvexCliError, runConvex } from '../../convex-cli'
 import { deploymentFlags } from '../../env-push'
-import { BACKEND_MODULE, byLayout, functionPath, KEEP_THE_STAR } from '../../layout'
+import { BACKEND_MODULE, byLayout, functionPath, keepTheStar } from '../../layout'
 
 // `billing resync`: every billing entity's entitlements read again from the
 // provider into the deployment's cache, through the scaffold's
@@ -58,7 +58,7 @@ export const RESYNC_ENTITY_MAX = 100
 function missingNote(rootDir: string): string {
   return byLayout(
     rootDir,
-    `the deployment has no ${BACKEND_MODULE}:resyncEntitlements: ${KEEP_THE_STAR}, then run billing resync again.`,
+    `the deployment has no ${BACKEND_MODULE}:resyncEntitlements: ${keepTheStar(rootDir)}, then run billing resync again.`,
     'the deployment has no billing:resyncEntitlements: its backend/billing.ts was scaffolded before it. Add `resyncEntitlements` to the names billing.ts re-exports from `billing.api`, push the backend (npx convex dev, or deploy), then run billing resync again.',
   )
 }

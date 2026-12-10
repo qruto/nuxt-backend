@@ -112,14 +112,14 @@ export function managedFiles(rootDir: string, templates: Readonly<Record<Managed
 
 /**
  * Write the managed files that are missing or stale, and with `force` the
- * edited and the app's own too. Resolves with each file it wrote and the
- * state it replaced. An edited file and the app's own are otherwise left as
- * they are: `doctor` reports the first.
+ * edited ones too. Resolves with each file it wrote and the state it
+ * replaced. An edited file is otherwise left as it is (`doctor` reports
+ * it), and the app's own, whose marker the app deleted, always is.
  */
 export function syncManagedFiles(rootDir: string, templates: Readonly<Record<ManagedFile, string>>, { force = false }: { force?: boolean } = {}): Array<{ name: string, was: ManagedState }> {
   const written: Array<{ name: string, was: ManagedState }> = []
   for (const { file, name, path, state } of managedFiles(rootDir, templates)) {
-    if (state === 'current' || (!force && (state === 'edited' || state === 'own'))) continue
+    if (state === 'current' || state === 'own' || (!force && state === 'edited')) continue
     mkdirSync(dirname(path), { recursive: true })
     writeFileSync(path, templates[file])
     written.push({ name, was: state })

@@ -19,7 +19,9 @@ import { usesScaffoldedLayout } from '../../layout'
 import { MANAGED_FILES, type ManagedFile, MANAGED_MARKER, managedHash } from '../../managed-files'
 import { resolveFunctionsDir } from '../../scaffold'
 import { readTextIfPresent } from '../../source-text'
-import { MANAGED_FILE_TEMPLATES } from '../../templates'
+import { BACKEND_FILE } from '../../backend-file'
+import { CONFIG_FILE } from '../../config-file'
+import { BACKEND_FILE_TEMPLATES, MANAGED_FILE_TEMPLATES } from '../../templates'
 
 /** The hash of each managed file's text as 0.6 scaffolded it. */
 const SCAFFOLD_0_6: Readonly<Record<ManagedFile, string>> = {
@@ -63,13 +65,22 @@ export interface LayoutMove {
 
 /**
  * Replace each of the three files that still holds 0.6's scaffold text
- * with the managed file, in an app on the 0.6 layout. Run before the
- * scaffolder, which then writes `backend.ts` and the rest.
+ * with the managed file, in an app on the 0.6 layout. `backend.ts` and
+ * `config.generated.ts` are written first, where there are none: the
+ * managed files import them, and a `convex dev` watching the directory
+ * pushes whatever is there between two writes. The scaffolder writes the
+ * rest after. `created` names those two when this wrote them.
  */
-export function moveManagedFiles(rootDir: string): LayoutMove {
-  if (!usesScaffoldedLayout(rootDir)) return { moved: false, replaced: [], kept: [] }
+export function moveManagedFiles(rootDir: string): LayoutMove & { created: string[] } {
+  if (!usesScaffoldedLayout(rootDir)) return { moved: false, replaced: [], kept: [], created: [] }
   const functionsDir = resolveFunctionsDir(rootDir)
-  const move: LayoutMove = { moved: true, replaced: [], kept: [] }
+  const created = [BACKEND_FILE, CONFIG_FILE].filter((file) => {
+    const path = join(rootDir, functionsDir, file)
+    if (existsSync(path)) return false
+    writeFileSync(path, BACKEND_FILE_TEMPLATES[file]!)
+    return true
+  }).map(file => `${functionsDir}/${file}`)
+  const move: LayoutMove & { created: string[] } = { moved: true, replaced: [], kept: [], created }
   for (const file of MANAGED_FILES) {
     const path = join(rootDir, functionsDir, file)
     const text = readTextIfPresent(path)

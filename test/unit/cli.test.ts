@@ -63,7 +63,7 @@ describe('scaffoldBackendFiles options', () => {
     expect(readFileSync(target, 'utf-8')).toBe(BACKEND_FILE_TEMPLATES['backend.ts'])
   })
 
-  it('keeps a managed file the app made its own, unless forced', () => {
+  it('keeps a managed file the app made its own, forced too, and says so; force takes an edited one back', () => {
     scaffoldBackendFiles(rootDir, { log: () => {} })
     const target = join(rootDir, 'backend/http.ts')
     writeFileSync(target, 'export { default } from \'./router\'\n')
@@ -71,8 +71,18 @@ describe('scaffoldBackendFiles options', () => {
     expect(scaffoldBackendFiles(rootDir, { log: () => {} })).toEqual([])
     expect(readFileSync(target, 'utf-8')).toBe('export { default } from \'./router\'\n')
 
-    expect(scaffoldBackendFiles(rootDir, { force: true, log: () => {} })).toContain('backend/http.ts')
-    expect(readFileSync(target, 'utf-8')).toBe(MANAGED_FILE_TEMPLATES['http.ts'])
+    const lines: string[] = []
+    expect(scaffoldBackendFiles(rootDir, { force: true, log: line => lines.push(line) })).not.toContain('backend/http.ts')
+    expect(readFileSync(target, 'utf-8')).toBe('export { default } from \'./router\'\n')
+    expect(lines.join('\n')).toContain('Kept backend/http.ts')
+
+    // Edited under the marker: force takes the package's text back.
+    const edited = `${MANAGED_FILE_TEMPLATES['auth.config.ts']}// mine\nexport const extra = 1\n`
+    writeFileSync(join(rootDir, 'backend/auth.config.ts'), edited)
+    expect(scaffoldBackendFiles(rootDir, { log: () => {} })).toEqual([])
+    expect(readFileSync(join(rootDir, 'backend/auth.config.ts'), 'utf-8')).toBe(edited)
+    expect(scaffoldBackendFiles(rootDir, { force: true, log: () => {} })).toContain('backend/auth.config.ts')
+    expect(readFileSync(join(rootDir, 'backend/auth.config.ts'), 'utf-8')).toBe(MANAGED_FILE_TEMPLATES['auth.config.ts'])
   })
 
   it('leaves an app on the 0.6 layout as it is, unless it is moving it', () => {

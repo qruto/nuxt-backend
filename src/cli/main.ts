@@ -137,7 +137,7 @@ const init = withContract('init', {
   meta: { name: 'init', description: 'Scaffold the backend files, .env.example, and nuxt.config wiring (re-run to restore missing files; --force to reset)' },
   args: {
     ...cwdArg,
-    force: { type: 'boolean', description: 'Overwrite existing scaffold files and .env.example, replace AGENTS.md\'s nuxt-backend section, and replace or remove agent skill copies another version wrote', default: false },
+    force: { type: 'boolean', description: 'Overwrite backend.ts, the lock, a managed file edited under its marker (one without the marker is yours and kept) and .env.example, replace AGENTS.md\'s nuxt-backend section, and replace or remove agent skill copies another version wrote', default: false },
     // No default: a bare `init` writes the agent files beside the scaffold, `--agents` refreshes only them, `--no-agents` skips them.
     agents: { type: 'boolean', description: 'Coding-agent files: --agents rewrites only AGENTS.md\'s nuxt-backend section, .mcp.json and the agent skills in .agents/skills for the installed version, and adds the MCP SDK to devDependencies when missing; --no-agents skips them all' },
     json: { type: 'boolean', description: 'Machine-readable output', default: false },

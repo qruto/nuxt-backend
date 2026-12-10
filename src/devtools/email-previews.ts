@@ -3,7 +3,7 @@ import { forceColorScheme } from '../convex/email/scheme'
 import { normalizeLocale } from '../convex/core/locale'
 import { configuredDeployment, isDevDeployment } from '../env-push'
 import type { DevtoolsEmailPreview, DevtoolsEmailPreviews, DevtoolsEmailPreviewSend } from './rpc-types'
-import { byLayout, functionPath, KEEP_THE_STAR } from '../layout'
+import { byLayout, functionPath, keepTheStar } from '../layout'
 
 // The DevTools Email tab's previews: the internal `previewEmails`
 // and `sendEmailPreview` of `email.api`, re-exported from `backend/email.ts`, run with the Convex CLI on
@@ -35,7 +35,7 @@ function refusal(rootDir: string): string | null {
 function failure(rootDir: string, error: unknown): { status: 'missing' | 'unavailable', reason: string } {
   const text = `${error instanceof Error ? error.message : String(error)}\n${(error as { stderrTail?: string }).stderrTail ?? ''}`
   if (/could not find (?:public |internal )?function|no such function/i.test(text)) {
-    return { status: 'missing', reason: byLayout(rootDir, `The deployment has no preview functions: ${KEEP_THE_STAR}.`, `backend/email.ts does not export the preview functions. Add: ${PREVIEW_EXPORT}`) }
+    return { status: 'missing', reason: byLayout(rootDir, `The deployment has no preview functions: ${keepTheStar(rootDir)}.`, `backend/email.ts does not export the preview functions. Add: ${PREVIEW_EXPORT}`) }
   }
   return { status: 'unavailable', reason: `The Convex CLI could not run ${functionPath(rootDir, 'email', 'previewEmails')} (is the dev deployment running this version?).` }
 }

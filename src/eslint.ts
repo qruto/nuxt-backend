@@ -54,9 +54,13 @@ export interface BackendEslintOptions {
  * rewrites from the app's config: `config.generated.ts` (the brand, paths
  * and labels files, in an app laid out as 0.6 scaffolded it), and the
  * billing id map `billing sync` writes. A lint fix in one is undone by the
- * next write.
+ * next write. The managed files too: the CLI rewrites them, and a fix a
+ * rule makes (an import order, say) would read as an edit by hand.
  */
-const BACKEND_GENERATED_FILES: readonly string[] = Object.freeze(['config.generated.ts', 'brand.generated.ts', 'paths.generated.ts', 'labels.generated.ts', 'billing.generated.ts'])
+/** The managed files (src/managed-files.ts MANAGED_FILES, held equal by the preset's test): listed here, since the repository's own ESLint config loads this file as it is. */
+const MANAGED_FILE_NAMES: readonly string[] = Object.freeze(['convex.config.ts', 'auth.config.ts', 'http.ts'])
+
+const BACKEND_GENERATED_FILES: readonly string[] = Object.freeze(['config.generated.ts', 'brand.generated.ts', 'paths.generated.ts', 'labels.generated.ts', 'billing.generated.ts', ...MANAGED_FILE_NAMES])
 
 /** `./backend/` → `backend`: the glob prefix, without a leading `./` or trailing slashes. */
 function normalizeDir(dir: string): string {

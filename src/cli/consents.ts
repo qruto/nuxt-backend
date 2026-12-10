@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { finding, type PreflightFinding } from '../findings'
 import type { Node } from '../source-text'
-import { byLayout } from '../layout'
+import { backendFileName, byLayout } from '../layout'
 import { resolveFunctionsDir } from '../functions-dir'
 
 // doctor's consent half: every required consent the app declares
@@ -100,6 +100,6 @@ export async function consentFindings(rootDir: string, { prod }: { prod: boolean
     'consent-urls',
     'warn',
     `The required consent${read.withoutUrl.length === 1 ? '' : 's'} ${read.withoutUrl.join(', ')} ${read.withoutUrl.length === 1 ? 'has' : 'have'} no \`url\`, so the agreement line on the sign-up form and the prompt that asks again point nowhere.`,
-    `Add the page of the document as the kind's \`url\` in ${byLayout(rootDir, '`defineBackend({ account: { consents } })` (backend/backend.ts)', '`setupAccount({ consents })` (backend/account.ts)')}, such as \`/terms\`.`,
+    `Add the page of the document as the kind's \`url\` in ${byLayout(rootDir, `\`defineBackend({ account: { consents } })\` (${backendFileName(rootDir)})`, '`setupAccount({ consents })` (backend/account.ts)')}, such as \`/terms\`.`,
   )]
 }
