@@ -5,6 +5,7 @@ import { type BackendLabels, type LabelOverrides, useLabels } from '../../../cor
 import { useReauthentication } from '../../composables/use-reauthentication'
 import { useAuthSession } from '../../utils/auth-session'
 import { type AccountDataSection, type AccountDataSlotContext, type AccountDataSlots, provideAccountDataView } from './account-data'
+import { type BackendError, failureOf } from '../../../core/utils/backend-error'
 
 /**
  * The account's data rights: download everything the app keeps of the
@@ -39,7 +40,7 @@ const emit = defineEmits({
   scheduled: () => true,
   /** The account was kept: the scheduled deletion is cancelled. */
   kept: () => true,
-  error: (_message: string) => true,
+  error: (_error: BackendError) => true,
 })
 defineSlots<AccountDataSlots>()
 
@@ -68,9 +69,8 @@ async function act(section: AccountDataSection, action: () => Promise<void>): Pr
     await action()
   }
   catch (error) {
-    const message = errorMessage(error)
-    failure.value = message
-    emit('error', message)
+    failure.value = errorMessage(error)
+    emit('error', failureOf(error))
   }
   finally {
     pending.value = null

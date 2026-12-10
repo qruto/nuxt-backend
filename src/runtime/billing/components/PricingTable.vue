@@ -21,6 +21,7 @@ import { pricingBindings, shownInterval } from '../utils/pricing-bindings'
 import { pricingCheckout } from '../utils/pricing-checkout'
 import type { CreditPack, PricingContact, PricingPlan } from '../../config'
 import { providePricingView, type PlanAction, type PlanTrial, type PricingSlotContext, type PricingTableSlots, type ResolvedPack, type ResolvedPlan } from './pricing-table'
+import { type BackendError, failureOf } from '../../core/utils/backend-error'
 
 /**
  * A complete pricing table, rendered on the server: plan cards from the
@@ -116,12 +117,12 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits({
   'update:interval': (_interval: PricingInterval) => true,
-  'checkout': (_url: string) => true,
+  'checkout-opened': (_url: string) => true,
   'plan-changed': (_key: string) => true,
   'canceled': () => true,
   'uncanceled': () => true,
   'topped-up': (_key: string) => true,
-  'error': (_message: string) => true,
+  'error': (_error: BackendError) => true,
 })
 const slots = defineSlots<PricingTableSlots>()
 
@@ -287,7 +288,7 @@ async function run(key: string, busy: () => string, action: () => Promise<unknow
   }
   catch (e) {
     error.value = () => labels.errorMessage(e)
-    emit('error', error.value())
+    emit('error', failureOf(e))
   }
   finally {
     pending.value = null
@@ -321,7 +322,7 @@ const subscribe = (key: string) => run(key, () => t('checkingOut'), async () => 
   const plan = planByKey(key)
   if (!plan) return
   const url = await withCampaign(Boolean(plan.promotion), options => billing.checkout(plan.priceAt.productId, { redirect: props.redirect, ...payIn(plan.priceAt.currency), ...optOut(), ...returnTo('plan', key), ...options }))
-  if (!props.redirect && url) emit('checkout', url)
+  if (!props.redirect && url) emit('checkout-opened', url)
 })
 /** A gifted plan's holder moves to another plan by checking it out: the checkout replaces the pass in place. */
 async function checkOutFromPass(key: string): Promise<void> {
@@ -388,7 +389,7 @@ const buyPack = (key: string) => run(key, () => t('checkingOut'), async () => {
   const pack = resolvedPacks.value.find(item => item.key === key)
   if (!pack) return
   const url = await withCampaign(Boolean(pack.promotion), options => credits.topUp(pack.offer.productId, { redirect: props.redirect, ...payIn(pack.offer.currency), ...optOut(), ...returnTo('pack', key), ...options }))
-  if (!props.redirect && url) emit('checkout', url)
+  if (!props.redirect && url) emit('checkout-opened', url)
   emit('topped-up', key)
 })
 const openPortal = () => run('portal', () => t('openingPortal'), async () => {

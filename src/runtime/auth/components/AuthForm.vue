@@ -5,6 +5,7 @@ import { useLoginFlow, type LoginStep, type UseLoginFlowReturn } from '../compos
 import { preparePasskeyPrompt } from '../utils/passkey-prompt'
 import { loginBindings } from '../utils/login-bindings'
 import { provideAuthFormView, useAuthTitle, type AuthFormSlots } from './auth-form'
+import type { BackendError } from '../../core/utils/backend-error'
 
 /**
  * The complete passwordless sign-in flow (passkeys + email OTP) in one
@@ -18,7 +19,7 @@ import { provideAuthFormView, useAuthTitle, type AuthFormSlots } from './auth-fo
  *
  * @example
  * ```vue
- * <AuthForm title="Sign in" @success="navigateTo('/app')" />
+ * <AuthForm title="Sign in" @signed-in="navigateTo('/app')" />
  * ```
  */
 defineOptions({ name: 'AuthForm' })
@@ -36,10 +37,10 @@ const props = withDefaults(defineProps<{
 }>(), { title: undefined, labels: undefined, validateEmail: undefined })
 
 const emit = defineEmits({
-  success: () => true,
-  /** A step failed: the sentence `error.message` holds. */
-  error: (_message: string) => true,
-  step: (_step: LoginStep) => true,
+  'signed-in': () => true,
+  /** A step failed: its `BackendError`. Its `message` is the catalog's English sentence; the form shows `useLabels('auth').errorMessage(error)`, in the reader's language. */
+  'error': (_error: BackendError) => true,
+  'step-changed': (_step: LoginStep) => true,
 })
 const slots = defineSlots<AuthFormSlots>()
 
@@ -50,7 +51,7 @@ const flow = useLoginFlow({
   validateEmail: props.validateEmail,
   autofill: true,
   preferLastMethod: true,
-  onSuccess: () => emit('success'),
+  onSuccess: () => emit('signed-in'),
 })
 
 // Whether this browser can run a passkey ceremony at all, read after mount
@@ -87,7 +88,7 @@ const byPerson = <A extends unknown[]>(action: (...args: A) => unknown) => async
   }
 }
 watch(flow.step, (value) => {
-  emit('step', value)
+  emit('step-changed', value)
   if (!personMoved) return
   void nextTick(() => {
     root.value?.querySelector<HTMLElement>('[data-auth^="step-"] input, [data-auth^="step-"] button')?.focus()
@@ -95,8 +96,8 @@ watch(flow.step, (value) => {
 })
 // The sentence the form shows, in the reader's language.
 const errorText = computed(() => (flow.error.value ? labels.errorMessage(flow.error.value) : null))
-watch(errorText, (value) => {
-  if (value) emit('error', value)
+watch(flow.error, (failure) => {
+  if (failure) emit('error', failure)
 })
 
 const ids = { error: `${id}-error`, sent: `${id}-sent`, lastUsed: `${id}-last-used` }

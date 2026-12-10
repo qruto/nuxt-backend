@@ -142,7 +142,7 @@ describe('<WithdrawalButton>', () => {
     await flushPromises()
     const error = part(wrapper, 'error')
     expect(error.attributes('role')).toBe('alert')
-    expect(wrapper.emitted('error')).toEqual([[error.text()]])
+    expect(wrapper.emitted('error')).toEqual([[expect.objectContaining({ message: error.text() })]])
     expect(part(wrapper, 'confirm').exists()).toBe(true)
 
     backend.stub('billing:withdraw', () => ({ withdrawnAt: Date.now() }))

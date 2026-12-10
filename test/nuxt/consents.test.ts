@@ -360,7 +360,7 @@ describe('<ConsentPrompt>', () => {
     dialog()!.querySelector<HTMLButtonElement>('[data-consent="submit"]')!.click()
     await flushPromises()
     expect(dialog()!.querySelector('[role="alert"]')!.textContent).toBe('We can\'t create an account for you.')
-    expect(wrapper.emitted('error')).toEqual([['We can\'t create an account for you.']])
+    expect(wrapper.emitted('error')).toEqual([[expect.objectContaining({ message: 'We can\'t create an account for you.' })]])
   })
 
   it('fills the consent slot per kind, with the box a slot ticks and unticks', async () => {

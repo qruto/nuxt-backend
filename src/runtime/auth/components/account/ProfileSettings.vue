@@ -11,6 +11,7 @@ import { useAuthSession } from '../../utils/auth-session'
 import { defaultValidateEmail } from '../../utils/auth-steps'
 import { useSettingsMessage } from '../../utils/settings-message'
 import { provideProfileView, type ProfileSettingsSlots, type ProfileSlotContext } from './profile-settings'
+import { type BackendError, failureOf } from '../../../core/utils/backend-error'
 
 /**
  * Account profile: identity chrome (avatar initials, verification / role /
@@ -37,7 +38,7 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits({
   'name-saved': (_name: string) => true,
   'email-changed': (_newEmail: string) => true,
-  'error': (_message: string) => true,
+  'error': (_error: BackendError) => true,
 })
 defineSlots<ProfileSettingsSlots>()
 
@@ -96,7 +97,7 @@ const initials = computed(() =>
 
 function fail(e: unknown) {
   note.value = { ok: false, text: () => errorMessage(e) }
-  emit('error', message.value!.text)
+  emit('error', failureOf(e))
 }
 
 async function saveName() {

@@ -11,6 +11,7 @@ import { accessDeniedData, sitePath } from '../../auth/utils/page-access'
 import { shareablePath } from '../../auth/utils/session-end'
 import { VNodes } from '../../core/utils/vnodes'
 import { type AccessDeniedSlotContext, type AccessDeniedSlots, isPlainClick } from './access-denied'
+import { type BackendError, failureOf } from '../../core/utils/backend-error'
 
 /**
  * What a signed-in person sees when a page is not open to them: the page
@@ -53,7 +54,7 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits({
   'signed-out': () => true,
-  'error': (_message: string) => true,
+  'error': (_error: BackendError) => true,
 })
 defineSlots<AccessDeniedSlots>()
 
@@ -104,7 +105,7 @@ async function switchAccount(): Promise<void> {
   }
   catch (failure) {
     failed.value = () => labels.errorMessage(failure, t('switchAccountFailed'))
-    emit('error', failed.value())
+    emit('error', failureOf(failure))
     pending.value = false
     return
   }
@@ -148,17 +149,14 @@ const signedInAs = computed(() => (email.value ? rich('signedInAs', { email: h('
       tabindex="-1"
     >
       <slot
-        name="title"
+        name="header"
         v-bind="context"
       >
         {{ t('title') }}
       </slot>
     </h1>
     <div data-access="message">
-      <slot
-        name="message"
-        v-bind="context"
-      >
+      <slot v-bind="context">
         <p data-access="reason">
           {{ reason === 'workspace' ? t('messageWorkspace') : reason === 'banned' ? t('messageBanned') : t('message') }}
         </p>
@@ -172,7 +170,7 @@ const signedInAs = computed(() => (email.value ? rich('signedInAs', { email: h('
     </div>
     <div data-access="actions">
       <slot
-        name="actions"
+        name="footer"
         v-bind="context"
       >
         <a

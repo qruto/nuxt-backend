@@ -4,6 +4,7 @@ import { type LabelGroupOverrides, useLabels } from '../../core/composables/use-
 import { useHowDidYouHear } from '../composables/use-how-did-you-hear'
 import { busyAttributes } from '../../core/a11y'
 import { type HowDidYouHearSlots, optionKey } from './how-did-you-hear'
+import { type BackendError, failureOf } from '../../core/utils/backend-error'
 
 /**
  * One optional question after sign-up: "How did you hear about us?". The
@@ -12,14 +13,14 @@ import { type HowDidYouHearSlots, optionKey } from './how-did-you-hear'
  * what was tracked. `ai-assistant` makes visible the channel no referrer
  * shows. One question, a Skip button, and a field for "Somewhere else";
  * nobody is asked twice: someone who answered or skipped it before sees
- * nothing, and `done` is emitted at once. Renders nothing for a signed-out
+ * nothing, and `answered` is emitted at once. Renders nothing for a signed-out
  * visitor.
  *
  * @example
  * ```vue
  * <HowDidYouHear
  *   :options="['friend', 'search', 'ai-assistant', 'social', 'podcast', 'other']"
- *   @done="next"
+ *   @answered="next"
  * />
  * ```
  */
@@ -34,9 +35,9 @@ const props = defineProps<{
 
 const emit = defineEmits({
   /** The answer was kept (its name), the question skipped (`null`), or it was answered before. */
-  done: (_answer: string | null) => true,
-  /** Keeping the answer failed: the message, in the person's language. */
-  error: (_message: string) => true,
+  answered: (_answer: string | null) => true,
+  /** Keeping the answer failed: its `BackendError`. */
+  error: (_error: BackendError) => true,
 })
 
 defineSlots<HowDidYouHearSlots>()
@@ -54,7 +55,7 @@ const labelOf = (option: string): string => labels.lookup(optionKey(option)) ?? 
 
 // Asked before: nothing to ask, and the flow moves on.
 watch(question.isAnswered, (answered) => {
-  if (answered && !answering && !question.isDone.value) emit('done', null)
+  if (answered && !answering && !question.isDone.value) emit('answered', null)
 }, { immediate: true })
 
 async function finish(skip: boolean): Promise<void> {
@@ -63,13 +64,13 @@ async function finish(skip: boolean): Promise<void> {
   try {
     if (skip) await question.skip()
     else await question.submit()
-    emit('done', skip ? null : question.chosen.value)
+    emit('answered', skip ? null : question.chosen.value)
     // The fieldset holding the focused button is gone: focus moves to the heading that replaced it.
     await nextTick()
     closed.value?.focus()
   }
   catch (error) {
-    emit('error', labels.errorMessage(error))
+    emit('error', failureOf(error))
   }
   finally {
     answering = false

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { watch } from 'vue'
 import type { LabelGroupOverrides } from '../../core/composables/use-labels'
-import { useLabels } from '../../core/composables/use-labels'
 import { useWaitlist, type UseWaitlistReturn, type WaitlistPlace } from '../composables/use-waitlist'
 import { provideWaitlistFormView, type WaitlistFormSlots } from './waitlist-form'
+import type { BackendError } from '../../core/utils/backend-error'
 
 /**
  * Join the waitlist: the address, your questions, the launch-news box
@@ -48,13 +48,12 @@ const emit = defineEmits({
   /** A person left the list. */
   'left': () => true,
   /** A step failed; the reason is also on screen. */
-  'error': (_message: string) => true,
+  'error': (_error: BackendError) => true,
 })
 
 defineSlots<WaitlistFormSlots>()
 
 const waitlist = useWaitlist({ ...(props.source ? { source: props.source } : {}), shareTo: () => props.shareTo })
-const { errorMessage } = useLabels('waitlist', () => props.labels)
 
 // The place part unmounts the moment the entry is gone, so the form says so for it.
 watch(() => waitlist.step.value, (step, before) => {
@@ -69,14 +68,14 @@ const steps: UseWaitlistReturn = {
   join: async () => {
     if (waitlist.isPending.value) return
     await waitlist.join()
-    if (waitlist.error.value) emit('error', errorMessage(waitlist.error.value))
+    if (waitlist.error.value) emit('error', waitlist.error.value)
   },
   verify: async () => {
     if (waitlist.isPending.value) return null
     const place = await waitlist.verify()
     if (place) emit('joined', place)
     else if (waitlist.isSignedIn.value) emit('signed-in')
-    else if (waitlist.error.value) emit('error', errorMessage(waitlist.error.value))
+    else if (waitlist.error.value) emit('error', waitlist.error.value)
     return place
   },
 }

@@ -267,7 +267,7 @@ describe('<ReauthenticateDialog>', () => {
     expect(reauth.isRequired.value).toBe(false)
     expect(wrapper.find('dialog').exists()).toBe(false)
     expect(document.activeElement).toBe(opener.element)
-    expect(wrapper.findComponent(ReauthenticateDialog).emitted('cancelled')).toHaveLength(1)
+    expect(wrapper.findComponent(ReauthenticateDialog).emitted('canceled')).toHaveLength(1)
   })
 
   it('moves focus to the code once one was sent, and to Cancel\'s outcome', async () => {

@@ -11,6 +11,7 @@ import { usePageTurns } from '../../../core/utils/page-turns'
 import ConfirmDialog from '../../../core/components/ConfirmDialog.vue'
 import AdminListTail from './AdminListTail.vue'
 import { type AdminUsersSlotContext, type AdminUsersSlots, BAN_DURATIONS, provideAdminUsersView, useAdminList } from './admin'
+import type { BackendError } from '../../../core/utils/backend-error'
 
 /**
  * Every account of the app, for its administrators: a search by address, a
@@ -54,7 +55,7 @@ const emit = defineEmits({
   'unbanned': (_userId: string) => true,
   'sessions-revoked': (_userId: string) => true,
   'impersonated': (_userId: string) => true,
-  'error': (_message: string) => true,
+  'error': (_error: BackendError) => true,
 })
 const slots = defineSlots<AdminUsersSlots>()
 
@@ -63,7 +64,7 @@ const { t, errorMessage, locale } = labels
 const auth = useAuthSession()
 const { withReauthentication } = useReauthentication()
 const id = useId()
-const list = useAdminList({ labels, onError: message => emit('error', message) })
+const list = useAdminList({ labels, onError: failure => emit('error', failure) })
 const { selected, act } = list
 const admin = useAdminDirectory({ search: list.search, limit: () => props.limit, userId: selected })
 const items = computed(() => admin.users.value ?? [])

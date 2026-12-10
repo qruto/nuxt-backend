@@ -640,7 +640,7 @@ describe('PricingTable', () => {
     const error = wrapper.find('[data-pricing="error"]')
     expect(error.text()).toBe('Card declined')
     expect(error.attributes('role')).toBe('alert')
-    expect(wrapper.emitted('error')).toEqual([['Card declined']])
+    expect(wrapper.emitted('error')).toEqual([[expect.objectContaining({ message: 'Card declined' })]])
 
     // A crash's own message is not for the person.
     billing.checkout.mockRejectedValueOnce(new Error('[CONVEX A(billing:generateCheckoutLink)] Server Error'))
@@ -1219,7 +1219,7 @@ describe('BillingHistory', () => {
     await rows[0]!.find('[data-history="invoice"]').trigger('click')
     await flushPromises()
     expect(orders.invoice).toHaveBeenCalledWith('ord_1', { redirect: false })
-    expect(wrapper.emitted('invoice')).toEqual([['https://billing.example/invoice.pdf']])
+    expect(wrapper.emitted('invoice-opened')).toEqual([['https://billing.example/invoice.pdf']])
   })
 
   it('pages through the history', async () => {
@@ -1300,7 +1300,7 @@ describe('BillingHistory', () => {
     const wrapper = mount(BillingHistory)
     await wrapper.find('[data-history="invoice"]').trigger('click')
     await flushPromises()
-    expect(wrapper.emitted('error')).toEqual([['That order is not on this billing account.']])
+    expect(wrapper.emitted('error')).toEqual([[expect.objectContaining({ message: 'That order is not on this billing account.' })]])
     expect(wrapper.find('[data-history="error"]').text()).toBe('That order is not on this billing account.')
   })
 
@@ -1553,7 +1553,9 @@ describe('CreditsLowBanner', () => {
     await flushPromises()
     const alert = wrapper.find('[data-credits="error"]')
     expect(alert.attributes('role')).toBe('alert')
-    expect(wrapper.emitted('error')?.[0]).toEqual([alert.text()])
+    // The event carries the failure itself; the alert words a crash as the top-up's own sentence.
+    expect(alert.text()).toBe('Could not start the top-up')
+    expect(wrapper.emitted('error')?.[0]).toEqual([expect.objectContaining({ code: 'unavailable', data: expect.objectContaining({ reason: 'unexpected' }) })])
     expect(wrapper.find('[data-credits="live"] [data-credits="error"]').exists()).toBe(false)
   })
 
@@ -2538,7 +2540,7 @@ describe('SecuritySettings', () => {
     await wrapper.find('[data-security="revoke"]').trigger('click')
     await flushPromises()
     expect(wrapper.find('[data-security="message"]').text()).toBe('Something went wrong.')
-    expect(wrapper.emitted('error')?.at(-1)).toEqual(['Something went wrong.'])
+    expect(wrapper.emitted('error')?.at(-1)).toEqual([expect.objectContaining({ message: 'Something went wrong.' })])
   })
 
   it('renames a passkey inline', async () => {
@@ -2710,7 +2712,7 @@ describe('AcceptInvitation', () => {
     expect(alert.attributes('role')).toBe('alert')
     // The auth client's text stays out of the page, and the sentence is not said twice.
     expect(alert.text()).toBe('Something went wrong.')
-    expect(failed.emitted('error')).toEqual([['Something went wrong.']])
+    expect(failed.emitted('error')).toEqual([[expect.objectContaining({ message: 'Something went wrong.' })]])
   })
 })
 

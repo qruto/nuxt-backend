@@ -16,10 +16,10 @@ const done = () => navigateTo(back.value)
     <h1>Welcome to Panels</h1>
     <OnboardingFlow
       :steps="['profile', 'source', 'plan']"
-      @done="done"
+      @completed="done"
     >
       <template #source="{ next }">
-        <HowDidYouHear @done="next()" />
+        <HowDidYouHear @answered="next()" />
       </template>
     </OnboardingFlow>
   </div>

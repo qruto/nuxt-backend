@@ -46,7 +46,7 @@ export interface GateSlots {
    */
   fallback: (context: GateQuotaContext | Record<string, never>) => unknown
   /** The checks are loading, on the server render and until the page has hydrated. */
-  placeholder: (context: Record<string, never>) => unknown
+  loading: (context: Record<string, never>) => unknown
   /** The plan's features or quotas could not be read, and why. */
   error: (context: { error: BackendError }) => unknown
 }
@@ -54,7 +54,7 @@ export interface GateSlots {
 /** What `<Gate>` renders, as its checks decide. */
 export type GateVerdict
   = | { kind: 'content', content: GateContent }
-    | { kind: 'placeholder' }
+    | { kind: 'loading' }
     | { kind: 'fallback' }
     | { kind: 'nothing' }
     | { kind: 'quota-loading' }

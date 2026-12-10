@@ -15,6 +15,7 @@ import { workspaceSlug } from '../../utils/slug'
 import type { CreditPack } from '../../../config'
 import { createBillingSection, type PlanSwitchOption } from '../../../billing/components/workspace-billing'
 import { provideWorkspaceSettingsView, type WorkspaceSettingsSection, type WorkspaceSettingsSlotContext, type WorkspaceSettingsSlots } from './workspace-settings'
+import { type BackendError, failureOf } from '../../../core/utils/backend-error'
 
 /**
  * Workspace, plan, and credits management — the billing entity is the
@@ -53,7 +54,7 @@ const emit = defineEmits({
   /** The plan was set to pause at the period's end, resuming then (epoch ms; `null` when not known). */
   'plan-paused': (_resumesAt: number | null) => true,
   'topped-up': (_key: string) => true,
-  'error': (_message: string) => true,
+  'error': (_error: BackendError) => true,
 })
 const slots = defineSlots<WorkspaceSettingsSlots>()
 
@@ -99,7 +100,7 @@ async function run(key: string, busy: () => string, action: () => Promise<unknow
   }
   catch (e) {
     note.value = { ok: false, text: () => labels.errorMessage(e) }
-    emit('error', message.value!.text)
+    emit('error', failureOf(e))
   }
   finally {
     pending.value = null

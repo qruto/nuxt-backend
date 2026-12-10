@@ -9,6 +9,7 @@ import { focusDropped, holdsFocus, returnFocus } from '../../core/utils/focus-re
 import { useMeterUnit } from '../../billing/utils/meter-unit'
 import { VNodes } from '../../core/utils/vnodes'
 import { type GiftNoticeContext, turnedOff } from './notices'
+import { type BackendError, failureOf } from '../../core/utils/backend-error'
 
 /**
  * `<BackendNotices>`' gift notice: the signed-in person's unclaimed gifts,
@@ -26,7 +27,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits({
   claimed: (_count: number) => true,
-  error: (_message: string) => true,
+  error: (_error: BackendError) => true,
 })
 
 const gifts = useGifts()
@@ -83,7 +84,7 @@ async function claim(giftId: string): Promise<void> {
   }
   catch (error) {
     failed.value = () => labels.errorMessage(error, t('claimFailed'))
-    emit('error', failed.value())
+    emit('error', failureOf(error))
   }
   finally {
     claiming.value = null

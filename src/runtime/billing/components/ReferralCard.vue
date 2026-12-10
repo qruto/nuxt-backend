@@ -3,6 +3,7 @@ import { computed, ref, shallowRef, useId } from 'vue'
 import { useLabels, type BackendLabels, type LabelOverrides } from '../../core/composables/use-labels'
 import { useReferrals } from '../composables/use-referrals'
 import { useAuthSession } from '../../auth/utils/auth-session'
+import { type BackendError, failureOf } from '../../core/utils/backend-error'
 
 /**
  * A person's referral link, with copy and share buttons and the disclosure of
@@ -31,8 +32,8 @@ const emit = defineEmits({
   copied: (_link: string) => true,
   /** The browser's share sheet was opened with the link. */
   shared: (_link: string) => true,
-  /** Something failed: the words the card shows. */
-  error: (_message: string) => true,
+  /** Something failed: its `BackendError`, also on screen. */
+  error: (_error: BackendError) => true,
 })
 defineSlots<Record<string, never>>()
 
@@ -75,7 +76,7 @@ async function toggleSharing(event: Event) {
     // The choice stays as it was stored: the box shows it again.
     box.checked = referrals.sharePages.value
     sharingError.value = errorMessage(failure) || t('failed')
-    emit('error', sharingError.value)
+    emit('error', failureOf(failure))
   }
 }
 </script>

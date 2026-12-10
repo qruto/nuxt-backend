@@ -7,6 +7,7 @@ import { useLabels, type BackendLabels, type LabelOverrides, type UseLabelsRetur
 import { formatDate, formatNumber } from '../../core/utils/format'
 import { useLiveQuery } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
+import { type BackendError, failureOf } from '../../core/utils/backend-error'
 
 /**
  * The provider's eight cancellation reasons, in the order `<CancelFlow>`
@@ -32,7 +33,7 @@ export interface CancelFlowOptions {
   /** The person kept the plan: an offer accepted, or the cancellation undone. */
   onKept?: () => void
   /** A step failed: the words the flow shows. */
-  onError?: (message: string) => void
+  onError?: (error: BackendError) => void
 }
 
 /** `<CancelFlow>`'s slots: each step, handed the flow. */
@@ -143,7 +144,7 @@ export function useCancelFlow(options: CancelFlowOptions = {}): UseCancelFlowRet
     }
     catch (failure) {
       error.value = labels.errorMessage(failure, t('failed'))
-      options.onError?.(error.value)
+      options.onError?.(failureOf(failure))
     }
     finally {
       running.value = null

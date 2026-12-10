@@ -19,7 +19,7 @@ import type { OnboardingFlowSlots, OnboardingStepScope } from './onboarding-flow
  *
  * @example
  * ```vue
- * <OnboardingFlow :steps="['profile', 'genre']" @done="navigateTo('/studio')">
+ * <OnboardingFlow :steps="['profile', 'genre']" @completed="navigateTo('/studio')">
  *   <template #genre="{ next }"><GenrePicker @picked="next" /></template>
  * </OnboardingFlow>
  * ```
@@ -35,9 +35,9 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits({
   /** The first run is stamped as finished: completed or skipped. */
-  done: () => true,
+  'completed': () => true,
   /** The person moved to a step. */
-  step: (_step: string) => true,
+  'step-changed': (_step: string) => true,
 })
 const slots = defineSlots<OnboardingFlowSlots>()
 
@@ -49,7 +49,7 @@ const planOnSale = computed(() => pricing?.plans.value?.some(plan => !plan.retir
 const requested = computed(() => props.steps ?? [...ONBOARDING_STEPS])
 const shown = computed(() => requested.value.filter(step => step !== 'plan' || slots.plan !== undefined || planOnSale.value))
 
-const onboarding = useOnboarding({ steps: shown, labels: () => props.labels, onDone: () => emit('done') })
+const onboarding = useOnboarding({ steps: shown, labels: () => props.labels, onDone: () => emit('completed') })
 const { t } = onboarding.labels
 
 const scope = computed<OnboardingStepScope>(() => ({
@@ -69,7 +69,7 @@ const stepSlot = computed(() => (slots as Record<string, ((scope: OnboardingStep
 const section = ref<HTMLElement | null>(null)
 watch(onboarding.step, async (step, before) => {
   if (step === null) return
-  emit('step', step)
+  emit('step-changed', step)
   if (before === undefined) return
   await nextTick()
   section.value?.focus()

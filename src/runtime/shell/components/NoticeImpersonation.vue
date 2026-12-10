@@ -10,6 +10,7 @@ import { formatDate } from '../../core/utils/format'
 import { useShownFirst } from '../utils/shown-first'
 import { VNodes } from '../../core/utils/vnodes'
 import { type ImpersonationNoticeContext, turnedOff } from './notices'
+import { type BackendError, failureOf } from '../../core/utils/backend-error'
 
 /**
  * `<BackendNotices>`' first notice: an administrator is acting as the
@@ -28,8 +29,8 @@ const props = defineProps<{
 const emit = defineEmits({
   /** The visit ended; the app reloads next. */
   stopped: () => true,
-  /** Ending the visit failed: the sentence the notice shows. */
-  error: (_message: string) => true,
+  /** Ending the visit failed: its `BackendError`, also on screen. */
+  error: (_error: BackendError) => true,
 })
 
 const auth = useAuthSession()
@@ -57,7 +58,7 @@ async function stop(): Promise<void> {
   }
   catch (cause) {
     // The session keeps the failure in its `error`, which the notice shows.
-    emit('error', errorMessage(cause))
+    emit('error', failureOf(cause))
     return
   }
   emit('stopped')

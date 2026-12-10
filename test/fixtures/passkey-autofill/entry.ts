@@ -6,7 +6,7 @@ import AuthForm from '../../../src/runtime/auth/components/AuthForm.vue'
 // auth client for the test to drive the rest (save a passkey, sign out).
 // The form finds its parts by registered name, the way an app swaps one, so
 // the page registers them, as Nuxt does.
-// `window.backend.signedIn` counts the form's `success` events.
+// `window.backend.signedIn` counts the form's `signed-in` events.
 
 const backend = { client: authClient, signedIn: 0 }
 ;(window as unknown as { backend: typeof backend }).backend = backend
@@ -15,7 +15,7 @@ const parts = import.meta.glob<Component>('../../../src/runtime/auth/components/
 
 const app = createApp({
   render: () => h(AuthForm, {
-    onSuccess: () => {
+    onSignedIn: () => {
       backend.signedIn++
     },
   }),

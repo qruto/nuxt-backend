@@ -469,7 +469,7 @@ describe('AuthForm', () => {
     vi.stubGlobal('PublicKeyCredential', function PublicKeyCredential() {})
     const wrapper = mount(AuthForm)
     await wrapper.find('[data-auth="otp-start"]').trigger('click')
-    expect(wrapper.emitted('step')).toStrictEqual([['request-code']])
+    expect(wrapper.emitted('step-changed')).toStrictEqual([['request-code']])
 
     await wrapper.find('[data-auth="input-email"]').setValue('ada@example.com')
     await wrapper.find('[data-auth="step-request-code"]').trigger('submit')
@@ -480,7 +480,7 @@ describe('AuthForm', () => {
     await vi.waitFor(() => expect(wrapper.find('[data-auth="step-add-passkey"]').exists()).toBe(true))
 
     await wrapper.find('[data-auth="skip"]').trigger('click')
-    await vi.waitFor(() => expect(wrapper.emitted('success')).toHaveLength(1))
+    await vi.waitFor(() => expect(wrapper.emitted('signed-in')).toHaveLength(1))
   })
 
   it('slot overrides receive the flow object', async () => {
@@ -531,7 +531,7 @@ describe('AuthForm', () => {
     const wrapper = mount(AuthForm)
     await wrapper.find('[data-auth="passkey-sign-in"]').trigger('click')
     await vi.waitFor(() => expect(wrapper.find('[data-auth="error"]').text()).toBe('Something went wrong.'))
-    expect(wrapper.emitted('error')).toStrictEqual([['Something went wrong.']])
+    expect(wrapper.emitted('error')).toEqual([[expect.objectContaining({ message: 'Something went wrong.' })]])
   })
 
   it('is busy while a ceremony runs', async () => {
@@ -913,7 +913,7 @@ describe('<AuthForm> and the last way in', () => {
     const wrapper = mount(AuthForm)
     expect(wrapper.find('[data-auth="step-request-code"]').exists()).toBe(true)
     // The step the form opened on is no step the person took.
-    expect(wrapper.emitted('step')).toBeUndefined()
+    expect(wrapper.emitted('step-changed')).toBeUndefined()
 
     await wrapper.find('[data-auth="back"]').trigger('click')
     const start = wrapper.find('[data-auth="otp-start"]')
@@ -1020,7 +1020,7 @@ describe('passkey autofill', () => {
     expect(wrapper.find('[data-auth="submit"]').attributes('aria-disabled')).toBeUndefined()
 
     offer.pick(ok({ session: { id: 's1' }, user: ada }))
-    await vi.waitFor(() => expect(wrapper.emitted('success')).toHaveLength(1))
+    await vi.waitFor(() => expect(wrapper.emitted('signed-in')).toHaveLength(1))
     expect(sessionRefetch).toHaveBeenCalled()
     expect(wrapper.find('[data-auth="error"]').exists()).toBe(false)
     wrapper.unmount()

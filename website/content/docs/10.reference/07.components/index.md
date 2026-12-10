@@ -96,40 +96,40 @@ Generated from the contract's rows, which the contract tests render every compon
 
 | Component | Family | Labels | Slots | Events | States |
 |---|---|---|---|---|---|
-| `<AuthForm>` | `data-auth` | `auth` | `header`, `choose`, `request-code`, `verify-code`, `passkey-offer`, `recover`, `waitlisted`, `invite-code`, `age`, `two-factor`, `undeliverable`, `error`, `footer` | `success`, `error`, `step` | ready, request-code, verify-code, two-factor, passkey-offer, recover, waitlisted, invite-code, age, undeliverable, pending, error |
+| `<AuthForm>` | `data-auth` | `auth` | `header`, `choose`, `request-code`, `verify-code`, `passkey-offer`, `recover`, `waitlisted`, `invite-code`, `age`, `two-factor`, `undeliverable`, `error`, `footer` | `signed-in`, `error`, `step-changed` | ready, request-code, verify-code, two-factor, passkey-offer, recover, waitlisted, invite-code, age, undeliverable, pending, error |
 | `<ConsentPrompt>` | `data-consent` | `consent` | `consent`, `footer` | `granted`, `error` | ready, age, storage, pending, error |
 | `<WaitlistForm>` | `data-waitlist` | `waitlist` | `join`, `verify`, `status` | `joined`, `signed-in`, `left`, `error` | ready, verify-code, waitlisted, pending, error |
 | `<ProfileSettings>` | `data-profile` | `profile` | `identity`, `name`, `email`, `language`, `preferences`, `footer` | `name-saved`, `email-changed`, `error` | ready, confirm-current, pending, error |
 | `<SecuritySettings>` | `data-security` | `security` | `passkeys`, `passkey`, `twoFactor`, `sessions`, `session`, `alerts`, `danger`, `footer` | `passkey-added`, `passkey-removed`, `two-factor-enabled`, `two-factor-disabled`, `session-revoked`, `sessions-revoked`, `signed-out`, `error` | ready, loading, pending, error |
 | `<AcceptInvitation>` | `data-invitation` | `invitation` | `loading`, `ready`, `accepted`, `declined`, `missing`, `error` | `accepted`, `declined`, `error` | loading, ready, pending, accepted, declined, missing, error |
-| `<PricingTable>` | `data-pricing` | `pricing` | `header`, `interval`, `currency`, `loading`, `empty`, `soon`, `plan`, `plan-action`, `contact`, `packs`, `pack`, `portal`, `error`, `footer` | `update:interval`, `checkout`, `plan-changed`, `canceled`, `uncanceled`, `topped-up`, `error` | loading, empty, soon, ready, yearly, currencies, promotion, pending, confirm-cancel, error, refused |
+| `<PricingTable>` | `data-pricing` | `pricing` | `header`, `interval`, `currency`, `loading`, `empty`, `soon`, `plan`, `plan-action`, `contact`, `packs`, `pack`, `portal`, `error`, `footer` | `update:interval`, `checkout-opened`, `plan-changed`, `canceled`, `uncanceled`, `topped-up`, `error` | loading, empty, soon, ready, yearly, currencies, promotion, pending, confirm-cancel, error, refused |
 | `<BillingCheckoutLink>` | `data-billing` | none: the link's words are your `default` slot | `default` | `error` | ready, pending, refused |
 | `<BillingPortalLink>` | `data-billing` | none: the link's words are your `default` slot | `default` | `error` | ready, pending, refused |
-| `<BillingHistory>` | `data-history` | `history` | `header`, `loading`, `empty`, `order`, `pager`, `error`, `footer` | `invoice`, `error` | loading, empty, ready, pending, error |
+| `<BillingHistory>` | `data-history` | `history` | `header`, `loading`, `empty`, `order`, `pager`, `error`, `footer` | `invoice-opened`, `error` | loading, empty, ready, pending, error |
 | `<UsageHistory>` | `data-usage` | `usage` | `header`, `loading`, `empty`, `event`, `pager`, `error`, `footer` | none | loading, empty, ready, pending, error |
 | `<AccountData>` | `data-account` | `account` | `export`, `delete`, `error`, `footer` | `exported`, `scheduled`, `kept`, `error` | ready, loading, pending, error, refused, scheduled |
 | `<AuditLog>` | `data-audit` | `audit` | `header`, `loading`, `empty`, `event`, `pager`, `error`, `footer` | none | loading, empty, ready, pending, error, refused |
 | `<AdminUsers>` | `data-admin` | `admin` | `header`, `loading`, `empty`, `user`, `pager`, `error`, `footer` | `role-changed`, `banned`, `unbanned`, `sessions-revoked`, `impersonated`, `error` | loading, empty, ready, pending, error, refused |
 | `<AdminWorkspaces>` | `data-admin` | `admin` | `header`, `loading`, `empty`, `workspace`, `pager`, `error`, `footer` | `impersonated`, `error` | loading, empty, ready, pending, error, refused |
 | `<UpgradePrompt>` | `data-upgrade` | `upgrade` | `default`, `message`, `action` | `dismissed` | loading, ready, refused |
-| `<CancelFlow>` | `data-cancel-flow` | `cancelFlow` | `question`, `offer`, `confirm`, `end` | `close`, `canceled`, `kept`, `error` | ready, pending, offered, done, error, confirm-cancel |
+| `<CancelFlow>` | `data-cancel-flow` | `cancelFlow` | `question`, `offer`, `confirm`, `end` | `closed`, `canceled`, `kept`, `error` | ready, pending, offered, done, error, confirm-cancel |
 | `<WithdrawalButton>` | `data-withdrawal` | `withdrawal` | none | `withdrawn`, `error` | refused |
-| `<GiftForm>` | `data-gift` | `gift` | none | `checkout`, `error` | ready, loading, empty, pending, error, sent |
+| `<GiftForm>` | `data-gift` | `gift` | none | `checkout-opened`, `error` | ready, loading, empty, pending, error, sent |
 | `<GiftList>` | `data-gift` | `gift` | none | none | ready, loading, empty, error |
 | `<ReferralCard>` | `data-referral` | `referral` | none | `copied`, `shared`, `error` | ready, loading, error, refused |
 | `<WorkspaceSettings>` | `data-settings` | `settings` | `workspaces`, `workspace`, `create`, `billing`, `credits`, `footer` | `workspace-created`, `workspace-switched`, `plan-canceled`, `plan-uncanceled`, `plan-resumed`, `change-canceled`, `plan-changed`, `plan-paused`, `topped-up`, `error` | ready, loading, pending, error, refused, trialing, past-due, paused, canceling, changing, confirm-cancel |
-| `<Gate>` | `data-quota` | `quota` | `default`, `fallback`, `placeholder`, `error` | none | loading, ready, refused, error |
+| `<Gate>` | `data-quota` | `quota` | `default`, `fallback`, `loading`, `error` | none | loading, ready, refused, error |
 | `<BackendNotices>` | none: only your slots | none | `impersonation`, `maintenance`, `past-due`, `deletion`, `low-credits`, `gift`, `announcement` | none | empty, ready |
-| `<AccessDenied>` | `data-access` | `access` | `title`, `message`, `actions` | `signed-out`, `error` | ready, pending, error |
-| `<ReauthenticateDialog>` | `data-reauthenticate` | `reauthenticate` | `choose`, `verify-code`, `error`, `footer` | `reauthenticated`, `cancelled`, `error`, `step` | empty, ready, verify-code, pending, error |
+| `<AccessDenied>` | `data-access` | `access` | `header`, `default`, `footer` | `signed-out`, `error` | ready, pending, error |
+| `<ReauthenticateDialog>` | `data-reauthenticate` | `reauthenticate` | `choose`, `verify-code`, `error`, `footer` | `reauthenticated`, `canceled`, `error`, `step-changed` | empty, ready, verify-code, pending, error |
 | `<ConnectionStatus>` | `data-connection` | `connection` | `default` | none | empty, ready |
 | `<UploadField>` | `data-upload` | `upload` | `default`, `file`, `error` | `update:modelValue`, `error` | ready, uploading, claiming, done, refused, error |
 | `<NotificationInbox>` | `data-notifications` | `notifications` | `notification`, `empty` | none | ready, loading, empty, error, pending, refused |
 | `<ContactForm>` | `data-contact` | `contact` | `fields`, `sent`, `error` | `sent`, `error` | ready, pending, sent, error, refused |
 | `<AppShell>` | `data-shell` | `shell` | `brand`, `nav`, `actions`, `default` | none | ready, loading, refused |
-| `<OnboardingFlow>` | `data-onboarding` | `onboarding` | `profile`, `workspace`, `teammates`, `plan` | `done`, `step` | ready, workspace, teammates, plan, pending, done, error |
+| `<OnboardingFlow>` | `data-onboarding` | `onboarding` | `profile`, `workspace`, `teammates`, `plan` | `completed`, `step-changed` | ready, workspace, teammates, plan, pending, done, error |
 | `<ActivationChecklist>` | `data-activation` | `activation` | `task`, `congratulations` | `dismissed`, `completed` | ready, loading, empty, pending, done, refused |
-| `<HowDidYouHear>` | `data-source` | `source` | `option` | `done`, `error` | ready, loading, pending, error, done, answered, refused |
+| `<HowDidYouHear>` | `data-source` | `source` | `option` | `answered`, `error` | ready, loading, pending, error, done, answered, refused |
 | `<AiLabel>` | `data-ai-label` | `ai` | `default` | none | ready, done |
 | `<LegalProcessors>` | `data-legal` | `legal` | none | none | ready |
 | `<LegalStorage>` | `data-legal` | `legal` | none | none | ready |

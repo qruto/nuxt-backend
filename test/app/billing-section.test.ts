@@ -124,4 +124,18 @@ describe('the billing section of <WorkspaceSettings>, on the backend mock', () =
     expect(wrapper.emitted('plan-canceled')).toHaveLength(1)
     expect(wrapper.find('[data-settings="message"]').text()).toBe('Subscription set to cancel at period end.')
   })
+
+  it('closes the cancel flow, with save offers on, on Escape, cancelling nothing', async () => {
+    backend.state.queries['billing:getBillingAccess'] = { canManage: true, saveOffers: true }
+    backend.stub('billing:cancelSubscription', () => ({ canceled: true, endsAt: null }))
+    const wrapper = await mountSection()
+    await wrapper.find('[data-settings="cancel"]').trigger('click')
+    await flushPromises()
+    const flow = wrapper.find('[data-cancel-flow="root"]')
+    expect(flow.exists()).toBe(true)
+    await flow.trigger('keydown', { key: 'Escape' })
+    await flushPromises()
+    expect(wrapper.find('[data-cancel-flow="root"]').exists()).toBe(false)
+    expect(backend.callsTo('billing:cancelSubscription')).toEqual([])
+  })
 })

@@ -630,6 +630,201 @@
       ],
       "match": "\\buseExperiment\\b",
       "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "component",
+      "from": "<AuthForm @success>",
+      "to": "<AuthForm @signed-in>",
+      "change": "renamed",
+      "section": "Components say what happened, and `error` carries the failure",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "<(?:AuthForm|auth-form)\\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*\\s(?:@|v-on:)success\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "component",
+      "from": "@step",
+      "to": "@step-changed",
+      "change": "renamed",
+      "section": "Components say what happened, and `error` carries the failure",
+      "note": "on `<AuthForm>`, `<ReauthenticateDialog>` and `<OnboardingFlow>`",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "<(?:AuthForm|auth-form|ReauthenticateDialog|reauthenticate-dialog|OnboardingFlow|onboarding-flow)\\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*\\s(?:@|v-on:)step(?![\\w-])",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "component",
+      "from": "<ReauthenticateDialog @cancelled>",
+      "to": "<ReauthenticateDialog @canceled>",
+      "change": "renamed",
+      "section": "Components say what happened, and `error` carries the failure",
+      "note": "American spelling, as `<CancelFlow>`'s `canceled`",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "<(?:ReauthenticateDialog|reauthenticate-dialog)\\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*\\s(?:@|v-on:)cancelled\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "component",
+      "from": "<OnboardingFlow @done>",
+      "to": "<OnboardingFlow @completed>",
+      "change": "renamed",
+      "section": "Components say what happened, and `error` carries the failure",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "<(?:OnboardingFlow|onboarding-flow)\\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*\\s(?:@|v-on:)done\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "component",
+      "from": "<HowDidYouHear @done>",
+      "to": "<HowDidYouHear @answered>",
+      "change": "renamed",
+      "section": "Components say what happened, and `error` carries the failure",
+      "note": "it still carries the answer, `null` when skipped",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "<(?:HowDidYouHear|how-did-you-hear)\\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*\\s(?:@|v-on:)done\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "component",
+      "from": "<CancelFlow @close>",
+      "to": "<CancelFlow @closed>",
+      "change": "renamed",
+      "section": "Components say what happened, and `error` carries the failure",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "<(?:CancelFlow|cancel-flow)\\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*\\s(?:@|v-on:)close\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "component",
+      "from": "@checkout",
+      "to": "@checkout-opened",
+      "change": "renamed",
+      "section": "Components say what happened, and `error` carries the failure",
+      "note": "on `<PricingTable>` (with the URL) and `<GiftForm>`",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "<(?:PricingTable|pricing-table|GiftForm|gift-form)\\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*\\s(?:@|v-on:)checkout(?![\\w-])",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "component",
+      "from": "<BillingHistory @invoice>",
+      "to": "<BillingHistory @invoice-opened>",
+      "change": "renamed",
+      "section": "Components say what happened, and `error` carries the failure",
+      "note": "it still carries the URL",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "<(?:BillingHistory|billing-history)\\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*\\s(?:@|v-on:)invoice(?![\\w-])",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "component",
+      "from": "@error",
+      "to": "@error",
+      "change": "reshaped",
+      "section": "Components say what happened, and `error` carries the failure",
+      "note": "a component's `error` event carries the `BackendError`, `{ code, data, message }`, where it carried the sentence (or, on `<BillingCheckoutLink>` and `<BillingPortalLink>`, the raw thrown value): its `message` is the catalog's English sentence, so show the form's own words with the labels' `errorMessage`",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "<(?:WaitlistForm|waitlist-form|AuthForm|auth-form|ReauthenticateDialog|reauthenticate-dialog|AccountData|account-data|ConsentPrompt|consent-prompt|ProfileSettings|profile-settings|SecuritySettings|security-settings|AdminUsers|admin-users|AdminWorkspaces|admin-workspaces|AcceptInvitation|accept-invitation|WorkspaceSettings|workspace-settings|BillingHistory|billing-history|BillingCheckoutLink|billing-checkout-link|BillingPortalLink|billing-portal-link|CancelFlow|cancel-flow|GiftForm|gift-form|PricingTable|pricing-table|ReferralCard|referral-card|WithdrawalButton|withdrawal-button|HowDidYouHear|how-did-you-hear|AccessDenied|access-denied)\\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*\\s(?:@|v-on:)error\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "component",
+      "from": "<Gate> #placeholder",
+      "to": "<Gate> #loading",
+      "change": "renamed",
+      "section": "Components say what happened, and `error` carries the failure",
+      "note": "the slot for while the checks load",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "<(?:Gate|gate)(?:\\s(?:[^>\"']|\"[^\"]*\"|'[^']*')*)?(?<!/)>(?:(?!</(?:Gate|gate)>)[\\s\\S])*?(?:#|v-slot:)placeholder\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "component",
+      "from": "<AccessDenied> #title, #message, #actions",
+      "to": "<AccessDenied> #header, #default, #footer",
+      "change": "renamed",
+      "section": "Components say what happened, and `error` carries the failure",
+      "note": "the heading, why, and the ways on",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "<(?:AccessDenied|access-denied)(?:\\s(?:[^>\"']|\"[^\"]*\"|'[^']*')*)?(?<!/)>(?:(?!</(?:AccessDenied|access-denied)>)[\\s\\S])*?(?:#|v-slot:)(?:title|message|actions)\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
     }
   ]
 }

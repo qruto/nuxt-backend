@@ -6,7 +6,7 @@ import HowDidYouHear from '../../src/runtime/events/components/HowDidYouHear.vue
 
 // <HowDidYouHear> on the backend mock. The deployment updates the live
 // `getSource` before `recordSource` resolves, as Convex does: the answer this
-// form just gave is not "asked before", so `done` fires once, with the answer.
+// form just gave is not "asked before", so `answered` fires once, with the answer.
 
 let backend: ReturnType<typeof createBackendMock>
 
@@ -28,7 +28,7 @@ describe('<HowDidYouHear>', () => {
     await option.setValue(true)
     await wrapper.find('form').trigger('submit')
     await flushPromises()
-    const done = wrapper.emitted('done')
+    const done = wrapper.emitted('answered')
     expect(done).toEqual([[(option.element as HTMLInputElement).value]])
     expect(document.activeElement).toBe(wrapper.find('h2[data-source="title"]').element)
     wrapper.unmount()
@@ -38,6 +38,6 @@ describe('<HowDidYouHear>', () => {
     backend.state.queries['audit:getSource'] = { asked: true, answer: 'search', campaign: null }
     const wrapper = await mountSuspended(HowDidYouHear)
     await flushPromises()
-    expect(wrapper.emitted('done')).toEqual([[null]])
+    expect(wrapper.emitted('answered')).toEqual([[null]])
   })
 })

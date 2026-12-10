@@ -3,6 +3,7 @@ import { computed, useId } from 'vue'
 import { busyAttributes } from '../../core/a11y'
 import { GIFT_MESSAGE_MAX, useGiftForm, type GiftField } from '../composables/use-gift-form'
 import { useLabels, type BackendLabels, type LabelKey, type LabelOverrides } from '../../core/composables/use-labels'
+import type { BackendError } from '../../core/utils/backend-error'
 
 /**
  * The gift form: a credit pack or a plan pass with its length (the lengths
@@ -30,9 +31,9 @@ const props = withDefaults(defineProps<{
 }>(), { successUrl: undefined, redirect: true, labels: undefined })
 const emit = defineEmits({
   /** The purchaser's checkout opened for the gift. */
-  checkout: () => true,
-  /** It failed: the words the form shows. */
-  error: (_message: string) => true,
+  'checkout-opened': () => true,
+  /** It failed: its `BackendError`, also on screen. */
+  'error': (_error: BackendError) => true,
 })
 defineSlots<Record<string, never>>()
 
@@ -48,8 +49,8 @@ const invalid = (field: GiftField): { 'aria-invalid'?: 'true', 'aria-describedby
 
 async function submit() {
   if (form.isPending.value) return
-  if (await form.send()) emit('checkout')
-  else if (problem.value) emit('error', problem.value)
+  if (await form.send()) emit('checkout-opened')
+  else if (form.error.value) emit('error', form.error.value)
 }
 </script>
 

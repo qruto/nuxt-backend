@@ -146,9 +146,9 @@ describe('<AccessDenied>', () => {
     const wrapper = mount(AccessDenied, {
       props: { error: denied('workspace', '/team') },
       slots: {
-        title: () => 'Owners only',
-        message: ({ reason, path }: { reason?: string, path: string }) => h('p', { 'data-access': 'custom' }, `${reason} ${path}`),
-        actions: ({ home }: { home: string }) => h('a', { 'data-access': 'custom-home', 'href': home }, 'Back'),
+        header: () => 'Owners only',
+        default: ({ reason, path }: { reason?: string, path: string }) => h('p', { 'data-access': 'custom' }, `${reason} ${path}`),
+        footer: ({ home }: { home: string }) => h('a', { 'data-access': 'custom-home', 'href': home }, 'Back'),
       },
     })
     expect(wrapper.find('h1').text()).toBe('Owners only')

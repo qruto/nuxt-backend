@@ -26,6 +26,6 @@ const done = () => navigateTo(back.value)
     family="onboarding"
     :title="t('title')"
   >
-    <OnboardingFlow @done="done" />
+    <OnboardingFlow @completed="done" />
   </PageFrame>
 </template>

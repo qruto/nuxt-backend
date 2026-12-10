@@ -19,11 +19,11 @@ export interface AccessDeniedSlotContext {
 /** `<AccessDenied>`'s slots, each one region's content. */
 export interface AccessDeniedSlots {
   /** The heading's words, inside its `h1`. */
-  title: (context: AccessDeniedSlotContext) => unknown
+  header: (context: AccessDeniedSlotContext) => unknown
   /** Why, and who is signed in. */
-  message: (context: AccessDeniedSlotContext) => unknown
+  default: (context: AccessDeniedSlotContext) => unknown
   /** The ways on: home, another workspace, another account. */
-  actions: (context: AccessDeniedSlotContext) => unknown
+  footer: (context: AccessDeniedSlotContext) => unknown
 }
 
 /** A plain left click, which the app's router can take instead of the browser. */

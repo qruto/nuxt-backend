@@ -4,6 +4,7 @@ import { formatDate } from '../../core/utils/format'
 import { useBilling, type WithdrawalPeriod } from '../composables/use-billing'
 import { useLabels, type BackendLabels, type LabelOverrides, type UseLabelsReturn } from '../../core/composables/use-labels'
 import { useWithdrawal } from '../composables/use-withdrawal'
+import { type BackendError, failureOf } from '../../core/utils/backend-error'
 
 /** `useWithdrawalButton()`: the EU withdrawal button's state, its actions and what its controls carry. */
 export interface UseWithdrawalButtonReturn {
@@ -39,7 +40,7 @@ export interface UseWithdrawalButtonReturn {
  * `setupBilling({ lifecycle: { withdrawal: true } })` is on. A confirm step,
  * then the server ends the plan and emails the receipt.
  */
-export function useWithdrawalButton(options: { labels?: () => LabelOverrides<BackendLabels['withdrawal']> | undefined, onWithdrawn?: (at: number) => void, onError?: (message: string) => void } = {}): UseWithdrawalButtonReturn {
+export function useWithdrawalButton(options: { labels?: () => LabelOverrides<BackendLabels['withdrawal']> | undefined, onWithdrawn?: (at: number) => void, onError?: (error: BackendError) => void } = {}): UseWithdrawalButtonReturn {
   const withdrawal = useWithdrawal()
   const { products } = useBilling()
   const labels = useLabels('withdrawal', () => options.labels?.())
@@ -80,7 +81,7 @@ export function useWithdrawalButton(options: { labels?: () => LabelOverrides<Bac
       }
       catch (failure) {
         error.value = labels.errorMessage(failure, t('failed'))
-        options.onError?.(error.value)
+        options.onError?.(failureOf(failure))
       }
     },
     labels,

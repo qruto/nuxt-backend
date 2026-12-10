@@ -6,6 +6,7 @@ import { usePageTurns } from '../../core/utils/page-turns'
 import { VNodes } from '../../core/utils/vnodes'
 import PagedList from '../../core/components/PagedList.vue'
 import { type BillingHistorySlotContext, type BillingHistorySlots, provideBillingHistoryView } from './billing-history'
+import { type BackendError, failureOf } from '../../core/utils/backend-error'
 
 /**
  * The customer's past charges with their invoice links — every row read
@@ -38,8 +39,8 @@ const props = withDefaults(defineProps<{
 }>(), { title: undefined, limit: undefined, invoices: true, redirect: false, labels: undefined })
 
 const emit = defineEmits({
-  invoice: (_url: string) => true,
-  error: (_message: string) => true,
+  'invoice-opened': (_url: string) => true,
+  'error': (_error: BackendError) => true,
 })
 const slots = defineSlots<BillingHistorySlots>()
 
@@ -56,11 +57,11 @@ async function invoice(orderId: string): Promise<void> {
   pending.value = orderId
   try {
     const url = await orders.invoice(orderId, { redirect: props.redirect })
-    if (url) emit('invoice', url)
+    if (url) emit('invoice-opened', url)
   }
-  catch {
+  catch (cause) {
     // `orders.error` holds the failure the panel shows.
-    emit('error', orders.error.value ? errorMessage(orders.error.value) : t('invoiceFailed'))
+    emit('error', orders.error.value ?? failureOf(cause))
   }
   finally {
     pending.value = null
