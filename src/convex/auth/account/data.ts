@@ -120,7 +120,7 @@ export const ACCOUNT_DATA_SOURCES = {
   billing: {
     capability: 'billing',
     where: 'component',
-    tables: ['billingEntitlements', 'billingSubscriptionChanges', 'billingDiscountAttempts', 'billingQuotaKeys', 'billingTrials', 'billingDeletions', 'billingSaveOffers', 'billingCommerceCustomers', 'billingCommerceOrders', 'billingCreditGrants'],
+    tables: ['billingEntitlements', 'billingSubscriptionChanges', 'billingDiscountAttempts', 'billingQuotaKeys', 'billingTrials', 'billingDeletions', 'billingSaveOffers', 'billingCommerceCustomers', 'billingCommerceOrders', 'billingCreditGrants', 'billingCustomers', 'billingSubscriptions', 'billingOrders', 'billingRefunds', 'billingCheckouts', 'billingEffects'],
     holds: 'The cached plans, features and credit balances of the account\'s billing entities, their scheduled plan changes and quota keys, the save offers the cancel flow made them, and the trial the account used. On Stripe, Dodo or Creem also their customer ids at the provider, their paid orders (amounts, tax, currency and refunds, never a card) and the credit grants those orders made.',
     keyedBy: ['account', 'entity'],
     erasure: 'deleted',
@@ -493,6 +493,7 @@ export type AccountDataSourceKey = keyof typeof ACCOUNT_DATA_SOURCES
 export const NO_PERSONAL_DATA: Readonly<Record<string, string>> = {
   jwks: 'The keys the session tokens are signed with.',
   billingBenefitMetadata: 'A benefit\'s metadata and name, the same for every customer.',
+  billingDeliveries: 'The ids of the billing webhook deliveries already applied, by provider, and when each arrived: no payload and no one named.',
   webhookDeliveries: 'Delivery ids, event types and outcomes: the payload is never kept.',
   webhookTallies: 'Counts of refused deliveries, by service and outcome.',
   webhookTrims: 'When the delivery log is next trimmed.',

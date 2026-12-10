@@ -1,0 +1,268 @@
+import type { BillingDelivery, BillingEntity, Checkout, Invoice, Order, Refund, Subscription } from './records.js'
+import type { BillingProviderName, ProviderEnvironment } from './types.js'
+
+// The one interface the four merchants of record are driven through. An
+// adapter is a plain object of `fetch` calls over providers/http.ts: no
+// provider SDK at runtime, no Convex, no clock of its own. Everything a
+// provider cannot do is said twice: as a value in `capabilities`, which the
+// UI and the server read before they offer the call, and as a
+// `ProviderUnsupportedError` from the call itself.
+
+/**
+ * What a provider's API can do, as values: how, not only whether. One
+ * column of `BILLING_CAPABILITIES` (capabilities.ts), the only place the
+ * runtime, the CLI's doctor and the docs read it from.
+ */
+export interface BillingCapabilities {
+  /**
+   * `until-date`: a pause always carries the date it ends (Polar: a paused
+   * collection resumes at a date). `until-resumed`: paused until a call
+   * resumes it (Dodo, Creem). `none`: no pause under Stripe Managed Payments.
+   */
+  pause: 'none' | 'until-resumed' | 'until-date'
+  /** `partial`: any amount up to the order's (Polar, Stripe, Dodo). `full`: the whole transaction only (Creem, `POST /v1/refunds { transaction_id }`). */
+  refunds: 'none' | 'full' | 'partial'
+  /** `link`: a hosted page (Polar, Stripe). `pdf`: the bytes, which the package proxies (Dodo). `none`: Creem emails each receipt and has no endpoint. */
+  invoices: 'none' | 'link' | 'pdf'
+  /** `signed`: the provider signs the query it appends to the success URL (Creem), and `finishCheckout` verifies it. `plain`: nothing to verify; the checkout is read back by id. */
+  redirect: 'plain' | 'signed'
+  /** Whether a subscription can start with a trial. On Creem the days are the product's (`trial_period_days`), never the checkout's. */
+  trials: boolean
+  /** Whether a discount code can be passed to, or typed at, the checkout. */
+  discounts: boolean
+  /** Whether the provider keeps usage meters the credit ledger can mirror its spends to (`usage.ingest`). */
+  meters: boolean
+  /** Whether `catalog.upsert` and `catalog.archive` are implemented, so `billing sync` writes the catalog instead of checking it. */
+  catalog: boolean
+  /** Whether one product can be priced in several currencies and the checkout can pick one. */
+  currencies: boolean
+  /** Whether `customers.delete` exists: Polar (with `anonymize`) and Stripe. Dodo and Creem have no delete endpoint; an erasure records why the provider's copy stays. */
+  erasure: boolean
+  /** The day the column was last checked against the provider's docs or sandbox, `YYYY-MM-DD`. */
+  checkedAt: string
+}
+
+/** What `createCheckout` takes: everything resolved, nothing left to look up. */
+export interface CheckoutInput {
+  /** The provider's product id, from the catalog's ids for this environment. */
+  productId: string
+  kind: 'subscription' | 'one_time'
+  entity: BillingEntity
+  /** The provider's customer of the entity, when `billingCustomers` has one: without it the provider makes one, and the first delivery links it. */
+  customerId?: string
+  /** Where the buyer lands after paying, already carrying the package's return id. Creem refuses a URL with a port: its adapter leaves the URL out and the product's default applies. */
+  successUrl: string
+  /** A code the provider checks itself. */
+  discountCode?: string
+  /** The provider's discount id, from a discount of the catalog. */
+  discountId?: string
+  /** Trial days, where `capabilities.trials` and the provider takes them per checkout (not Creem). */
+  trialDays?: number
+  /** ISO 4217, where `capabilities.currencies`. */
+  currency?: string
+  locale?: string
+  /** The buyer's address as the server read it (never from the browser): Polar prices by it. */
+  customerIpAddress?: string
+  /** Strings only. `entity_id` is added by the adapter and cannot be overridden. */
+  metadata?: Record<string, string>
+  /**
+   * The key of the `billingCheckouts` row. Stripe and Dodo dedupe a retried
+   * create by it (`Idempotency-Key`); Polar and Creem cannot, so the row
+   * itself is what stops a second checkout: it is written before the call
+   * and reused on a second click.
+   */
+  idempotencyKey: string
+}
+
+/** What `changePlan` takes. */
+export interface ChangePlanInput {
+  subscriptionId: string
+  productId: string
+  /**
+   * `immediately`: switch now and settle the difference (Stripe
+   * `always_invoice` with `pending_if_incomplete`, Polar `invoice`, Dodo
+   * `prorated_immediately`, Creem `proration-charge-immediately`).
+   * `next_period`: keep the old plan until the period ends (a Stripe
+   * subscription schedule, Dodo `effective_at: next_billing_date`, Polar's
+   * pending update). Creem has no schedule: it switches at once and bills
+   * the new price from the renewal.
+   */
+  proration: 'immediately' | 'next_period'
+}
+
+/** What `refundOrder` takes. */
+export interface RefundInput {
+  orderId: string
+  /** In the minor unit; the whole order without one. Refused where `capabilities.refunds` is `full`. */
+  amount?: number
+  reason?: string
+  /** Stripe and Dodo dedupe by it; on Polar and Creem the `billingRefunds` row written first is the guard. */
+  idempotencyKey: string
+}
+
+/** A page of a provider's list, with the cursor of the next one. */
+export interface ProviderPage<T> {
+  items: T[]
+  next: string | null
+}
+
+/** A product as the provider holds it, as far as `billing sync` and `billing check` compare it with the catalog. */
+export interface ProviderProduct {
+  id: string
+  /** The catalog key the product carries in its metadata, `null` for one the catalog did not make. */
+  key: string | null
+  name: string
+  archived: boolean
+  /** `null` for a one-time product. */
+  interval: 'month' | 'year' | null
+  /** One price per currency, in the minor unit. */
+  prices: Array<{ currency: string, amount: number }>
+  trialDays: number | null
+}
+
+/** One spend of the credit ledger, mirrored to a provider meter. */
+export interface UsageRecord {
+  /** The ledger entry's own id: the provider dedupes by it (Polar `external_id`, Stripe `identifier`, Dodo `event_id`). */
+  id: string
+  customerId: string
+  /** The meter's event name at the provider. */
+  meter: string
+  units: number
+  at: number
+}
+
+/** What every adapter is built with. */
+export interface BillingProviderOptions {
+  /** The provider's secret API key. */
+  apiKey: string
+  environment: ProviderEnvironment
+  /** The `fetch` to call the provider with: the global one by default, a recording fake in the conformance suite. */
+  fetch?: typeof fetch
+  /** How long one request may take before it is aborted and reported as retryable. Ten seconds by default: Polar gives a webhook handler ten, so the inline refetch gets less (the pipeline passes its own). */
+  timeoutMs?: number
+}
+
+/**
+ * The calls every billing provider answers. Every method is one or a few
+ * HTTP requests; none reads or writes the app's own records. A failed
+ * request throws `ProviderHttpError` (its `retryable` says whether the same
+ * request may pass later); a call the provider's API lacks throws
+ * `ProviderUnsupportedError`.
+ */
+export interface BillingProvider {
+  /** Which of the four. */
+  readonly name: BillingProviderName
+  /** The provider's sandbox or test mode, or production: picks the API host (Polar, Dodo, Creem) or is implied by the key (Stripe). */
+  readonly environment: ProviderEnvironment
+  /** This provider's column of `BILLING_CAPABILITIES`. */
+  readonly capabilities: BillingCapabilities
+
+  /**
+   * Open a hosted checkout for one product. Polar `POST /v1/checkouts`,
+   * Stripe `POST /v1/checkout/sessions` with `managed_payments[enabled]=true`,
+   * Dodo `POST /checkouts`, Creem `POST /v1/checkouts`. A permanent refusal
+   * (a 4xx other than 408 and 429) is `retryable: false`, so the caller
+   * drops the open `billingCheckouts` row instead of retrying.
+   */
+  createCheckout: (input: CheckoutInput) => Promise<Checkout>
+  /** Read a checkout back by id: what `finishCheckout` verifies a plain return against, and how an open row learns it was paid when the webhook is late. */
+  getCheckout: (checkoutId: string) => Promise<{ status: 'open' | 'completed' | 'expired', orderId: string | null, subscriptionId: string | null }>
+  /** A link into the provider's customer portal for one customer. Polar a customer session, Stripe a billing-portal session, Dodo and Creem a portal link. */
+  createPortal: (customerId: string, options?: { returnUrl?: string }) => Promise<{ url: string }>
+  /**
+   * Whether the query on the success URL is the provider's own. Only where
+   * `capabilities.redirect` is `signed` (Creem: SHA-256 over the pairs with
+   * the API key as salt); the others throw `ProviderUnsupportedError`.
+   * Access is granted by `order.paid`, never by the redirect.
+   */
+  verifyRedirect: (search: string | URLSearchParams) => Promise<boolean>
+
+  /** The provider's customer of a billing entity. */
+  readonly customers: {
+    /** Find the customer of an entity: by external id on Polar, by the `entity_id` metadata key on Stripe (search) and Dodo, by email on Creem. `null` for none. */
+    find: (entity: BillingEntity) => Promise<{ id: string } | null>
+    /**
+     * Create the customer of an entity, under a key derived from the entity
+     * (`customer:<entityId>`): Stripe and Dodo return the first one to a
+     * retry. Polar refuses a second customer with the same external id,
+     * which the adapter reads as the first; Creem creates customers only at
+     * checkout and throws `ProviderUnsupportedError`.
+     */
+    create: (entity: BillingEntity, idempotencyKey: string) => Promise<{ id: string }>
+    /** Delete the customer for an account's erasure, where `capabilities.erasure`: Polar `DELETE /v1/customers/{id}?anonymize=true`, Stripe `DELETE /v1/customers/{id}`. Dodo and Creem throw `ProviderUnsupportedError`. */
+    delete: (customerId: string) => Promise<void>
+  }
+
+  /** A subscription as the provider holds it now: what the pipeline refetches. On Stripe the adapter reads its schedule with it, so `pendingChange` is whole. */
+  getSubscription: (subscriptionId: string) => Promise<Subscription>
+  /** Every subscription of a customer, ended ones included: what `billing resync` rebuilds `billingSubscriptions` from. */
+  listSubscriptions: (customerId: string, cursor?: string) => Promise<ProviderPage<Subscription>>
+  /** An order as the provider holds it now: refetched for a delivery that names one the app has not recorded (a refund before its order). */
+  getOrder: (orderId: string) => Promise<Order>
+  /** Every paid order of a customer: what `billing resync` rebuilds `billingOrders` from. Creem lists transactions, not orders: its adapter maps them. */
+  listOrders: (customerId: string, cursor?: string) => Promise<ProviderPage<Order>>
+
+  /**
+   * Change the product. Answers the subscription as it is after the call,
+   * which the caller applies like a refetch: the plan shows without waiting
+   * for the delivery. A change whose payment is still pending (Stripe
+   * `pending_if_incomplete`) answers the subscription unchanged. On Stripe a
+   * running schedule is released only after the update succeeds, never before.
+   */
+  changePlan: (input: ChangePlanInput) => Promise<Subscription>
+  /** Take back a plan change scheduled for the period's end; answers the subscription unchanged when none is scheduled. */
+  cancelPlanChange: (subscriptionId: string) => Promise<Subscription>
+  /** Cancel at the period's end, or now with `immediately`. */
+  cancelSubscription: (subscriptionId: string, options?: { immediately?: boolean, reason?: string, comment?: string }) => Promise<Subscription>
+  /** Take a scheduled cancellation back. Dodo: `cancel_at_next_billing_date: false`. */
+  uncancelSubscription: (subscriptionId: string) => Promise<Subscription>
+  /** Pause. `until` is required where `capabilities.pause` is `until-date` and refused where it is `until-resumed`. */
+  pauseSubscription: (subscriptionId: string, options?: { until?: number }) => Promise<Subscription>
+  resumeSubscription: (subscriptionId: string) => Promise<Subscription>
+
+  /** Refund an order, in full or (where `capabilities.refunds` is `partial`) in part. The answer may still be `pending`: the delivery settles it. */
+  refundOrder: (input: RefundInput) => Promise<Refund>
+  /** Where the order's invoice is. Polar generates one on the first ask and answers `pending` until it is ready. */
+  getInvoice: (orderId: string) => Promise<Invoice>
+
+  /** The provider's products, for `billing sync` and `billing check`. */
+  readonly catalog: {
+    list: () => Promise<ProviderProduct[]>
+    /** Create the product of a catalog key, or bring the one that has it in line. Throws `ProviderUnsupportedError` where `capabilities.catalog` is `false`. */
+    upsert: (product: Omit<ProviderProduct, 'id' | 'archived'> & { id?: string }) => Promise<ProviderProduct>
+    archive: (productId: string) => Promise<void>
+  }
+
+  /** The webhook endpoint, where the provider's API can make one: Polar, Stripe and Dodo. Absent on Creem (dashboard only). */
+  readonly webhooks?: {
+    /** Create the endpoint for `url`, or subscribe the existing one to `events`. `secret` is returned only when the provider reveals it (Stripe: once, at creation). */
+    ensure: (url: string, events: readonly string[]) => Promise<{ id: string, secret: string | null }>
+  }
+  /** Discounts of the catalog, where `capabilities.discounts` and the API manages them. */
+  readonly discounts?: {
+    list: () => Promise<Array<{ id: string, code: string | null, key: string | null }>>
+    upsert: (discount: { id?: string, key: string, code?: string, percent?: number, amount?: number, currency?: string, months?: number, productIds: string[] }) => Promise<{ id: string }>
+    archive: (discountId: string) => Promise<void>
+  }
+  /** The meter mirror, where `capabilities.meters`: one way, ledger to provider, deduped by each record's id. */
+  readonly usage?: {
+    ingest: (records: UsageRecord[]) => Promise<void>
+  }
+  /** A new webhook signing secret for an endpoint, where the provider's API makes one. The old one keeps verifying through `BILLING_WEBHOOK_SECRET`'s accept-list until it is removed. */
+  rotateSecret?: (endpointId: string) => Promise<{ secret: string }>
+
+  /**
+   * Verify a delivery against the accepted secrets (first entry primary,
+   * the rest a rotation's old ones) and read it into billing events. Pure:
+   * no request is made here, so a forged body costs one HMAC. `null` when
+   * no secret verifies it, when the signed time is outside the tolerance
+   * (300 s), or when a secret is shorter than 16 bytes; nothing of the body
+   * is read before that.
+   *
+   * Schemes: Standard Webhooks on Polar and Dodo (`webhook-id`,
+   * `webhook-timestamp`, `webhook-signature`); `Stripe-Signature: t=,v1=`
+   * on Stripe; on Creem `creem-signature`, an HMAC-SHA256 of the body alone
+   * with no time in it, so freshness is the body's own `created_at`.
+   */
+  verifyWebhook: (body: string, headers: Headers, secrets: readonly string[], now?: number) => Promise<BillingDelivery | null>
+}

@@ -118,6 +118,7 @@ new ProviderHttpError(
 | <a id="operation-1"></a> `operation` | `readonly` | `string` | `undefined` | **`Experimental`** | - | - |
 | <a id="statuscode"></a> `statusCode` | `readonly` | `number` | `undefined` | **`Experimental`** | - | - |
 | <a id="code-1"></a> `code` | `readonly` | `string` \| `undefined` | `undefined` | **`Experimental`** | - | - |
+| <a id="retryable"></a> `retryable` | `readonly` | `boolean` | `undefined` | **`Experimental`** Whether the same request may pass later: no answer at all (`statusCode` 0: the connection failed or the request timed out), 408, 429 or a 5xx. `false` is the provider refusing the request itself, which no retry changes. | - | - |
 | <a id="cause-1"></a> `cause?` | `public` | `unknown` | `undefined` | **`Experimental`** | - | `Error.cause` |
 | <a id="message-1"></a> `message` | `public` | `string` | `undefined` | **`Experimental`** | - | `Error.message` |
 | <a id="stack-1"></a> `stack?` | `public` | `string` | `undefined` | **`Experimental`** | - | `Error.stack` |

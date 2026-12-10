@@ -304,12 +304,19 @@ export class ProviderHttpError extends Error {
   readonly operation: string
   readonly statusCode: number
   readonly code: string | undefined
+  /**
+   * Whether the same request may pass later: no answer at all (`statusCode`
+   * 0: the connection failed or the request timed out), 408, 429 or a 5xx.
+   * `false` is the provider refusing the request itself, which no retry changes.
+   */
+  readonly retryable: boolean
   constructor(provider: BillingProviderName, operation: string, statusCode: number, code?: string) {
     super(`[nuxt-backend] ${provider} refused ${operation} (HTTP ${statusCode}${code ? `, ${code}` : ''}).`)
     this.provider = provider
     this.operation = operation
     this.statusCode = statusCode
     this.code = code
+    this.retryable = statusCode === 0 || statusCode === 408 || statusCode === 429 || statusCode >= 500
   }
 }
 

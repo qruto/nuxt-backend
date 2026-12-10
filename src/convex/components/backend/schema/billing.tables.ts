@@ -244,6 +244,94 @@ export const vRenewalConsent = v.object({
   consentedAt: v.optional(v.number()),
 })
 
+// The neutral billing records: one set of tables for every provider. A row
+// names its provider, so a deployment that moves from one to another keeps
+// both histories apart; `entityId` is the billing entity (a user's or a
+// workspace's id), the key every read starts from. Times are Unix
+// milliseconds, amounts the currency's minor unit.
+
+/** A plan change the provider holds for a later date; `null` for none. */
+const vPendingPlanChange = v.union(v.null(), v.object({ productId: v.string(), appliesAt: v.number() }))
+
+/** The four merchants of record, as every neutral billing row names its own. */
+export const vBillingProvider = v.union(v.literal('polar'), v.literal('stripe'), v.literal('dodo'), v.literal('creem'))
+
+/** Where a subscription stands (providers/records.ts `SubscriptionStatus`). `ended` is final: a row that reached it is never written live again. */
+export const vSubscriptionStatus = v.union(v.literal('incomplete'), v.literal('trialing'), v.literal('active'), v.literal('past_due'), v.literal('paused'), v.literal('ended'))
+
+/** A subscription's state as the provider holds it: what `applyDelivery` compares, field by field, to tell a change from a repeat. */
+export const billingSubscriptionFields = {
+  provider: vBillingProvider,
+  subscriptionId: v.string(),
+  entityId: v.string(),
+  customerId: v.string(),
+  productId: v.string(),
+  status: vSubscriptionStatus,
+  cancelAtPeriodEnd: v.boolean(),
+  currentPeriodStart: v.number(),
+  currentPeriodEnd: v.union(v.null(), v.number()),
+  trialEnd: v.union(v.null(), v.number()),
+  endedAt: v.union(v.null(), v.number()),
+  /** What a renewal charges before tax, where the provider says. */
+  amount: v.union(v.null(), v.number()),
+  currency: v.union(v.null(), v.string()),
+  /** The plan change scheduled for a later date: what `billingSubscriptionChanges.pendingChange` held. */
+  pendingChange: vPendingPlanChange,
+  /** When a paused subscription resumes: what `billingSubscriptionChanges.resumesAt` held. */
+  resumesAt: v.union(v.null(), v.number()),
+  /**
+   * The version of this state: the provider's own time for it (Polar
+   * `modified_at`, Creem `updated_at`, Dodo the delivery's `timestamp`),
+   * or when the read that returned it started (Stripe, and any refetch). A
+   * state with an older one is never applied.
+   */
+  providerUpdatedAt: v.number(),
+}
+
+/** Why an order was charged (providers/records.ts `OrderReason`). */
+export const vOrderReason = v.union(v.literal('purchase'), v.literal('subscription_create'), v.literal('subscription_cycle'), v.literal('subscription_update'))
+
+/** A paid order as the provider reports it. */
+export const billingOrderFields = {
+  provider: vBillingProvider,
+  orderId: v.string(),
+  entityId: v.string(),
+  customerId: v.string(),
+  productId: v.union(v.null(), v.string()),
+  subscriptionId: v.union(v.null(), v.string()),
+  checkoutId: v.union(v.null(), v.string()),
+  reason: vOrderReason,
+  /** Charged, tax included. */
+  amount: v.number(),
+  taxAmount: v.union(v.null(), v.number()),
+  currency: v.string(),
+  /** The start of the period a subscription's charge pays for: the key of the plan's credit grant. */
+  periodStart: v.union(v.null(), v.number()),
+  paidAt: v.number(),
+  /** The checkout's metadata, strings only: the gift, the referral and who opened it. */
+  metadata: v.record(v.string(), v.string()),
+  providerUpdatedAt: v.number(),
+}
+
+/** A refund or a dispute as the provider reports it. */
+export const billingRefundFields = {
+  provider: vBillingProvider,
+  refundId: v.string(),
+  kind: v.union(v.literal('refund'), v.literal('dispute')),
+  /** `null` until the provider's refund is resolved to an order. */
+  orderId: v.union(v.null(), v.string()),
+  /** A dispute is `pending` while open, `succeeded` when lost and `failed` when won. */
+  status: v.union(v.literal('pending'), v.literal('succeeded'), v.literal('failed')),
+  amount: v.number(),
+  currency: v.string(),
+  reason: v.union(v.null(), v.string()),
+  createdAt: v.number(),
+  providerUpdatedAt: v.number(),
+}
+
+/** What the app does after a billing row changed, outside the transaction that changed it. */
+export const vBillingEffectStatus = v.union(v.literal('pending'), v.literal('done'), v.literal('failed'))
+
 export const billingTables = {
   billingEntitlements: defineTable({
     // The billing entity id — the workspace id (billTo: 'workspace', the
@@ -395,7 +483,7 @@ export const billingTables = {
     // The billing entity the subscription belongs to.
     userId: v.string(),
     // `null` when no plan change is scheduled.
-    pendingChange: v.union(v.null(), v.object({ productId: v.string(), appliesAt: v.number() })),
+    pendingChange: vPendingPlanChange,
     resumesAt: v.union(v.null(), v.number()),
     // The provider's `modifiedAt` (else `createdAt`) of the state written, epoch ms.
     modifiedAt: v.number(),
@@ -500,6 +588,126 @@ export const billingTables = {
     .index('entityId', ['entityId'])
     .index('userId', ['userId'])
     .index('at', ['at']),
+  // The provider's customer of each billing entity: one row per entity and
+  // provider, written by the first checkout or the first delivery that
+  // names both. What a delivery's claim of an entity is checked against
+  // before anything is written by it (S15).
+  billingCustomers: defineTable({
+    provider: vBillingProvider,
+    customerId: v.string(),
+    entityId: v.string(),
+    kind: v.union(v.literal('user'), v.literal('workspace')),
+    createdAt: v.number(),
+    /** When the provider said the customer was deleted (`customer.deleted`), or the erasure deleted it there. */
+    deletedAt: v.optional(v.number()),
+  })
+    .index('entityId_provider', ['entityId', 'provider'])
+    .index('provider_customerId', ['provider', 'customerId']),
+  // Each subscription, on every provider: its plan, state, period, pending
+  // change and resume date. `createdAt` is when the app first saw it;
+  // `wakeAt` the next time its state changes with no delivery to say so (a
+  // trial's end, a pause's end), for which one write is scheduled.
+  billingSubscriptions: defineTable({
+    ...billingSubscriptionFields,
+    createdAt: v.number(),
+    wakeAt: v.optional(v.number()),
+  })
+    .index('provider_subscriptionId', ['provider', 'subscriptionId'])
+    .index('entityId_endedAt', ['entityId', 'endedAt'])
+    .index('provider_customerId', ['provider', 'customerId'])
+    // The renewal reminder's and the revenue page's read: live subscriptions by when they renew.
+    .index('status_currentPeriodEnd', ['status', 'currentPeriodEnd']),
+  // Each paid order, with what was taken back of it. `refundedAmount` is
+  // the sum of the `billingRefunds` rows counted into it, never a number a
+  // delivery sets: two refunds of one order arriving at once add up.
+  billingOrders: defineTable({
+    ...billingOrderFields,
+    status: vCommerceOrderStatus,
+    refundedAmount: v.number(),
+  })
+    .index('provider_orderId', ['provider', 'orderId'])
+    .index('entityId_paidAt', ['entityId', 'paidAt'])
+    .index('subscriptionId_paidAt', ['subscriptionId', 'paidAt'])
+    .index('paidAt', ['paidAt']),
+  // Each refund and dispute. One that arrives before its order is kept with
+  // no entity and nothing counted, and applied when the order lands (what
+  // `billingCommerceReversals` held). `counted` is how much of it the
+  // order's `refundedAmount` and the credit ledger hold: a failed refund
+  // gives it back, once. `requestedBy` is who asked through the app, absent
+  // for one made at the provider.
+  billingRefunds: defineTable({
+    ...billingRefundFields,
+    entityId: v.union(v.null(), v.string()),
+    counted: v.number(),
+    requestedBy: v.optional(v.string()),
+  })
+    .index('provider_refundId', ['provider', 'refundId'])
+    .index('provider_orderId', ['provider', 'orderId'])
+    .index('entityId_createdAt', ['entityId', 'createdAt']),
+  // The open checkout of an entity and a product: written (`opening`)
+  // before the provider is asked, so a second click finds it instead of
+  // opening another, and `open` with its URL once the provider answered.
+  // `key` is the package's own id for it: the idempotency key sent to the
+  // provider and the return id on the success URL, which `finishCheckout`
+  // verifies. `fingerprint` digests the options that shape the page (the
+  // discount, the trial, the currency, the success URL): a click with other
+  // options opens a new checkout and expires this one.
+  billingCheckouts: defineTable({
+    provider: vBillingProvider,
+    entityId: v.string(),
+    productId: v.string(),
+    key: v.string(),
+    fingerprint: v.string(),
+    status: v.union(v.literal('opening'), v.literal('open'), v.literal('completed'), v.literal('expired')),
+    checkoutId: v.optional(v.string()),
+    url: v.optional(v.string()),
+    /** The member who opened it. */
+    openedBy: v.optional(v.string()),
+    createdAt: v.number(),
+    expiresAt: v.number(),
+    completedAt: v.optional(v.number()),
+    orderId: v.optional(v.string()),
+  })
+    .index('entityId_productId_status', ['entityId', 'productId', 'status'])
+    .index('key', ['key'])
+    .index('provider_checkoutId', ['provider', 'checkoutId'])
+    .index('expiresAt', ['expiresAt']),
+  // Each webhook delivery's id, claimed in the mutation that applies it:
+  // a second delivery with the id finds the row and changes nothing. Kept
+  // thirty days on every provider (longer than any retries: Stripe's three
+  // days, and its manual resend of an event up to thirty days old), then
+  // dropped by age, never by count. No payload, no entity.
+  billingDeliveries: defineTable({
+    provider: vBillingProvider,
+    deliveryId: v.string(),
+    receivedAt: v.number(),
+  })
+    .index('provider_deliveryId', ['provider', 'deliveryId'])
+    .index('receivedAt', ['receivedAt']),
+  // The outbox: what a change of a billing row owes the rest of the app (an
+  // email, a notification, a referral's reward, the activity trail, the
+  // app's `billing:event` hook), written in the transaction that made the
+  // change and run after it. `effectId` names the change, not the delivery
+  // (`sub:<id>:past_due:<providerUpdatedAt>`, `order:<id>:paid`), so it is
+  // inserted once however many deliveries say the same thing.
+  billingEffects: defineTable({
+    effectId: v.string(),
+    kind: v.string(),
+    provider: vBillingProvider,
+    entityId: v.string(),
+    subscriptionId: v.optional(v.string()),
+    orderId: v.optional(v.string()),
+    refundId: v.optional(v.string()),
+    /** What the effect needs beyond the ids: the product before and after, an amount, a date. */
+    data: v.record(v.string(), v.union(v.string(), v.number(), v.boolean(), v.null())),
+    status: vBillingEffectStatus,
+    attempts: v.number(),
+    createdAt: v.number(),
+    doneAt: v.optional(v.number()),
+  })
+    .index('effectId', ['effectId'])
+    .index('status_createdAt', ['status', 'createdAt'])
+    .index('entityId_createdAt', ['entityId', 'createdAt']),
 }
 
 /** What the person referred gets, as a program names it. */
