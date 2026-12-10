@@ -624,7 +624,8 @@ async function spendAnonymous<DM extends GenericDataModel>(guarded: Guarded<DM>,
 async function spendForCaller<DM extends GenericDataModel>(guarded: Guarded<DM>, session: RequestSession, limit: SensitiveLimit): Promise<void> {
   const check = ROUTE_CHECKS[guarded.request.path]
   if (await check?.accepts?.(guarded, session) === false) return
-  await spend(guarded, limit.caller, session.user.id)
+  // A route's row names an auth limit: only a function's row names `write` (test/unit/sensitive-actions.test.ts).
+  await spend(guarded, limit.caller as AuthRateLimitName | undefined, session.user.id)
   await check?.then?.(guarded, session)
   // The caller's own budget allowed this one, so it may spend the shared
   // ceiling — never the other way round.

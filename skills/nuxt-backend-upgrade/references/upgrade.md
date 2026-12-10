@@ -87,7 +87,7 @@ agent files and skills.
 
 | Was | Now | Change | Note |
 |---|---|---|---|
-| `RECENT_SIGN_IN_SECONDS` | `RECENT_SIGN_IN_TTL` | renamed | milliseconds, where it was seconds; from `nuxt-backend/auth` |
+| `RECENT_SIGN_IN_SECONDS` | `RECENT_SIGN_IN_TTL` | renamed | milliseconds, where it was seconds, as is every `recentSignIn` the package takes, `billing.requireEntity`'s rule included: a number of seconds there is now that many milliseconds; from `nuxt-backend/auth` |
 | `defineBillingCatalog` | `defineCatalog` | renamed |  |
 
 ## [Billing keeps its own records, and every provider runs one pipeline](https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline)

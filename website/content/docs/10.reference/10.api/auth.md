@@ -541,7 +541,7 @@ Where a limit's bucket is keyed, one per kind of key.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="caller"></a> `caller?` | [`AuthRateLimitName`](#authratelimitname) | Per signed-in caller, by user id: opening more sessions does not multiply it. |
+| <a id="caller"></a> `caller?` | `"write"` \| [`AuthRateLimitName`](#authratelimitname) | Per signed-in caller, by user id: opening more sessions does not multiply it. `write` is the shared limit every `user` and `member` write of the package spends, unless it opts out (`limit: false` in core/packaged.ts). |
 | <a id="address"></a> `address?` | [`AuthRateLimitName`](#authratelimitname) | Per address the request names, by a digest of it. |
 | <a id="client"></a> `client?` | [`AuthRateLimitName`](#authratelimitname) | Per client network address, by an HMAC of it under the auth secret. |
 | <a id="entity"></a> `entity?` | `string` | Per billing entity (the workspace, or the account with `billTo: 'user'`). |

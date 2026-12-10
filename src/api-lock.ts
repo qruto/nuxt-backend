@@ -110,7 +110,7 @@ export function lockOf(functions: readonly PackagedFunction[], { exports, overri
 /**
  * A policy as its lock line reads it: the access, then each guard in a fixed
  * order (`entity`, `roles`, `feature`, `sensitive`, `recentSignIn`), a
- * value after `=` where it is more than `true`; `-` for none.
+ * value after `=` where it is more than `true` (a list sorted); `-` for none.
  */
 export function policyText(policy: PackagedFunction['policy']): string {
   if (!policy) return '-'
@@ -118,7 +118,8 @@ export function policyText(policy: PackagedFunction['policy']): string {
     const value = policy[key]
     if (value === undefined) return []
     if (value === true) return [key]
-    const text = Array.isArray(value) ? value.join(',') : typeof value === 'string' || typeof value === 'number' ? String(value) : JSON.stringify(value)
+    // A list is sorted, so the line does not depend on the order the source wrote it in.
+    const text = Array.isArray(value) ? [...value].map(String).sort().join(',') : typeof value === 'string' || typeof value === 'number' ? String(value) : JSON.stringify(value)
     return [`${key}=${text}`]
   })
   return [policy.access, ...guards].join('+')

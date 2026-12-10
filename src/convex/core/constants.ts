@@ -32,12 +32,6 @@ export type SignInMethod = (typeof SIGN_IN_METHODS)[number]
 export const RECENT_SIGN_IN_TTL = 10 * 60 * 1000
 
 /**
- * {@link RECENT_SIGN_IN_TTL} in seconds, as Better Auth's `freshAge` and the
- * token's sign-in time count it. The package's own: no entry point exports it.
- */
-export const RECENT_SIGN_IN_SECONDS = RECENT_SIGN_IN_TTL / 1000
-
-/**
  * How long a one-time code works, in seconds: the emailOTP plugin's
  * `expiresIn`, set from here so the email's own expiry matches it.
  */

@@ -187,8 +187,8 @@ describe('requireRecentSignIn', () => {
 
   it('refuses an older one, or one inside a shorter window it was given, as reauthentication_required', async () => {
     expect(await refusal(authorization.requireRecentSignIn(fakeCtx({ ...session, authTime: now - 11 * 60_000 })))).toMatchObject({ code: 'reauthentication_required' })
-    expect(await refusal(authorization.requireRecentSignIn(fakeCtx({ ...session, authTime: now - 2 * 60_000 }), { within: 60 }))).toMatchObject({ code: 'reauthentication_required' })
-    expect(await authorization.requireRecentSignIn(fakeCtx({ ...session, authTime: now - 2 * 60_000 }), { within: 300 })).toMatchObject({ id: 'user-1' })
+    expect(await refusal(authorization.requireRecentSignIn(fakeCtx({ ...session, authTime: now - 2 * 60_000 }), { within: 60_000 }))).toMatchObject({ code: 'reauthentication_required' })
+    expect(await authorization.requireRecentSignIn(fakeCtx({ ...session, authTime: now - 2 * 60_000 }), { within: 300_000 })).toMatchObject({ id: 'user-1' })
   })
 
   it('fails closed: no session, no sign-in time, an administrator\'s visit', async () => {
@@ -243,6 +243,18 @@ describe('the package\'s builder', () => {
     await handlerOf(define(fn, 'query', { access: 'user' }))(ctx, {})
     await handlerOf(define(fn, 'mutation', { access: 'public' }))(ctx, {})
     expect(limit).not.toHaveBeenCalled()
+  })
+
+  it('spends nothing on a write that says limit: false, the account\'s defence', async () => {
+    const limit = vi.fn(async () => {
+      throw new Error('write drained')
+    })
+    const fn = packagedBuilders({ components: component as never, rateLimiter: { limit } as never })
+    const ctx = fakeCtx(signedIn, { user: { role: 'user' } })
+    const defence = (fn.mutation as (name: string, definition: unknown) => unknown)('aDefence', { policy: { access: 'user' }, limit: false, args: {}, returns: {} as never, handler: async () => 'done' })
+    expect(await handlerOf(defence)(ctx, {})).toBe('done')
+    expect(limit).not.toHaveBeenCalled()
+    await expect(handlerOf(define(fn, 'mutation', { access: 'user' }))(ctx, {})).rejects.toThrow('write drained')
   })
 
   it('checks the caller before it spends, so a refused caller spends nothing', async () => {

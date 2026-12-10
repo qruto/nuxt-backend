@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { readFunctionRows } from '../../scripts/packaged-api.mjs'
 import { lockDifference, lockOf, type PackagedFunction, policyText } from '../../src/api-lock'
 import manifest from '../../src/convex/api.manifest.json'
+import { SENSITIVE_ACTIONS } from '../../src/convex/core/sensitive-actions'
 import { OPT_IN_POLICIES, POLICIES, type Policy as ProbePolicy } from '../convex-component/authorization-policies'
 
 // Every packaged function is built by one builder that takes a policy, the
@@ -124,10 +125,12 @@ const EXPECTED: Record<string, string> = {
 
 describe('each packaged function\'s policy, read from the source', () => {
   let policies: Map<string, string>
+  let spends: Map<string, string | null>
   beforeAll(async () => {
     vi.resetModules()
-    const source = await readFunctionRows() as Row[]
+    const source = await readFunctionRows() as Array<Row & { spends?: string | null }>
     policies = new Map(source.filter(row => row.policy).map(row => [row.name, policyText(row.policy)]))
+    spends = new Map(source.filter(row => row.policy).map(row => [row.name, row.spends ?? null]))
   }, 120_000)
 
   it('is the one this table holds, for every function on the builder', () => {
@@ -138,6 +141,20 @@ describe('each packaged function\'s policy, read from the source', () => {
   // probes would pass with the policy's `sensitive` gone: the policy is held here.
   it('keeps revokeSession sensitive, whatever Better Auth checks after it', () => {
     expect(policies.get('revokeSession')).toBe('user+sensitive')
+  })
+
+  // A stolen session that drains `write` must not keep the person from
+  // signing it out, withdrawing a consent or taking their data.
+  it('spends no write on the account\'s defence and its ways out', () => {
+    for (const name of ['revokeSession', 'withdrawConsent', 'chooseStorage', 'exportAccountData']) expect(spends.get(name), name).toBeNull()
+    expect(spends.get('updateProfile')).toBe('write')
+  })
+
+  it('spends what the sensitive-action table says, for every row of a function on the builder', () => {
+    const rows = Object.entries(SENSITIVE_ACTIONS).filter(([key]) => !key.startsWith('/')).map(([key, row]) => [key.slice(key.indexOf(':') + 1), row] as const)
+    const onTheBuilder = rows.filter(([name]) => spends.has(name))
+    expect(onTheBuilder.length).toBeGreaterThan(5)
+    for (const [name, row] of onTheBuilder) expect(row.limit?.caller === 'write' ? 'write' : null, name).toBe(spends.get(name))
   })
 })
 
@@ -150,7 +167,9 @@ describe('the lock', () => {
   })
 
   it('reads each guard in one order, with a value where it is more than true', () => {
-    expect(policyText({ access: 'member', recentSignIn: 30_000, roles: ['owner', 'admin'], sensitive: true, feature: 'sso' })).toBe('member+roles=owner,admin+feature=sso+sensitive+recentSignIn=30000')
+    expect(policyText({ access: 'member', recentSignIn: 30_000, roles: ['owner', 'admin'], sensitive: true, feature: 'sso' })).toBe('member+roles=admin,owner+feature=sso+sensitive+recentSignIn=30000')
+    // Roles in any order read the same: the lock line does not depend on the source's order.
+    expect(policyText({ access: 'member', roles: ['admin', 'owner'] })).toBe(policyText({ access: 'member', roles: ['owner', 'admin'] }))
   })
 
   it('shows a weakened access as a changed function, as a new argument is', () => {

@@ -4,7 +4,7 @@ import type { BetterAuthOptions } from 'better-auth/minimal'
 import { emailOTP, organization } from 'better-auth/plugins'
 import type { GenericDataModel } from 'convex/server'
 import authConfig from '../auth.config.js'
-import { AUTH_TIME_CLAIM, IMPERSONATED_BY_CLAIM, OTP_EXPIRES_IN_SECONDS, RECENT_SIGN_IN_SECONDS, RESERVED_CLAIMS, SIGN_IN_METHOD_CLAIM, SIGN_IN_METHODS } from '../core/constants.js'
+import { AUTH_TIME_CLAIM, IMPERSONATED_BY_CLAIM, OTP_EXPIRES_IN_SECONDS, RECENT_SIGN_IN_TTL, RESERVED_CLAIMS, SIGN_IN_METHOD_CLAIM, SIGN_IN_METHODS } from '../core/constants.js'
 import type { AdminPluginOptions, AuthBuildOptions, AuthEmail, CanSignInInput } from './types.js'
 import { keyedCodeHash, replaceEarlierCodes } from './codes.js'
 import { announceEntity } from './entities.js'
@@ -448,14 +448,14 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
       deleteUser,
     },
     // A recent sign-in, for Better Auth's own checks (registering a passkey,
-    // its session list): the package's one window (`RECENT_SIGN_IN_SECONDS`),
+    // its session list): the package's one window (`RECENT_SIGN_IN_TTL`, which Better Auth counts in seconds),
     // which every row of the sensitive-action table that asks for a recent
     // sign-in uses too. An app's other session options still apply.
     session: {
       ...resolvedAuthOptions.session,
       // The package's session fields (`signInMethod`), beside the app's own.
       additionalFields: { ...SESSION_FIELDS, ...resolvedAuthOptions.session?.additionalFields },
-      freshAge: RECENT_SIGN_IN_SECONDS,
+      freshAge: RECENT_SIGN_IN_TTL / 1000,
     },
     // Better Auth's own limiter keeps its counters in memory, which on Convex
     // lives no longer than one function call: it would limit nothing. The

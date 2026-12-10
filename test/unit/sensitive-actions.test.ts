@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { RECENT_SIGN_IN_SECONDS, RECENT_SIGN_IN_TTL, REAUTHENTICATE_HEADER } from '#hub/constants'
+import { RECENT_SIGN_IN_TTL, REAUTHENTICATE_HEADER } from '#hub/constants'
 import { sessionClaims } from '../../src/convex/auth/better-auth-options'
 import { assertReauthentication, disabledRoutes, reauthenticatedWorkspace, revokeSuperseded } from '../../src/convex/auth/guards'
 import { getBackendError } from '#hub/errors'
@@ -33,7 +33,7 @@ const GET_WRITES = ['/passkey/generate-register-options', '/delete-user/callback
 const routeRows = Object.entries(SENSITIVE_ACTIONS).filter(([key]) => key.startsWith('/')) as Array<[string, SensitiveAction]>
 
 /** A sign-in older than the window. */
-const STALE = new Date(Date.now() - (RECENT_SIGN_IN_SECONDS + 60) * 1000)
+const STALE = new Date(Date.now() - (RECENT_SIGN_IN_TTL + 60_000))
 
 /** Age the sessions `token` names, as if the person signed in before the window. */
 function age(flow: Awaited<ReturnType<typeof authFlow>>, token: string, at = STALE) {
@@ -70,6 +70,8 @@ describe('the sensitive-action table', () => {
       // A recent sign-in is the account's own: an administrator's visit never gives one.
       if (row.recentSignIn !== null) expect(row.impersonation, key).toBe('refused')
     }
+    // `write` is what the package's functions spend; a route spends the auth limits the request guard knows.
+    expect(routeRows.filter(([, row]) => row.limit?.caller === 'write').map(([path]) => path)).toEqual([])
     // Signing devices out is the account's defence: it never waits on a sign-in.
     for (const key of ['/revoke-session', '/revoke-sessions', '/revoke-other-sessions', '/admin/revoke-user-session', '/admin/revoke-user-sessions', 'auth:revokeSession']) {
       expect(SENSITIVE_ACTIONS[key]?.recentSignIn, key).toBeNull()

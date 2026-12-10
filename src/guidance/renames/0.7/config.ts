@@ -9,7 +9,7 @@ export const CONFIG_RENAMES: readonly Rename[] = [
   { release: '0.7.0', kind: 'import', from: 'nuxt-backend/http', to: 'nuxt-backend/http', change: 'reshaped', section: IMPORT_PATHS, note: 'exports the router as its default, for the managed `http.ts`; `registerBackendRoutes` is gone', scope: ['backend/http.ts', 'convex/http.ts'], match: '([\'"])nuxt-backend\\/http\\1' },
   { release: '0.7.0', kind: 'import', from: 'nuxt-backend/rate-limit', to: 'nuxt-backend/server', change: 'renamed', section: IMPORT_PATHS, scope: ['backend/**/*.ts', 'convex/**/*.ts', 'vitest.config.ts', 'eslint.config.*'], match: '([\'"])nuxt-backend\\/rate-limit\\1', auto: true },
   { release: '0.7.0', kind: 'import', from: 'nuxt-backend/monitoring', to: 'nuxt-backend/server', change: 'renamed', section: IMPORT_PATHS, scope: ['backend/**/*.ts', 'convex/**/*.ts', 'vitest.config.ts', 'eslint.config.*'], match: '([\'"])nuxt-backend\\/monitoring\\1', auto: true },
-  { release: '0.7.0', kind: 'export', from: 'RECENT_SIGN_IN_SECONDS', to: 'RECENT_SIGN_IN_TTL', change: 'renamed', section: NAMES, note: 'milliseconds, where it was seconds; from `nuxt-backend/auth`', scope: ['backend/**/*.ts', 'convex/**/*.ts'], match: '\\bRECENT_SIGN_IN_SECONDS\\b' },
+  { release: '0.7.0', kind: 'export', from: 'RECENT_SIGN_IN_SECONDS', to: 'RECENT_SIGN_IN_TTL', change: 'renamed', section: NAMES, note: 'milliseconds, where it was seconds, as is every `recentSignIn` the package takes, `billing.requireEntity`\'s rule included: a number of seconds there is now that many milliseconds; from `nuxt-backend/auth`', scope: ['backend/**/*.ts', 'convex/**/*.ts'], match: '\\bRECENT_SIGN_IN_SECONDS\\b' },
 ]
 
 /** The draft of 0.7.0's configuration renames, ahead of the code: see {@link DRAFT_RENAMES}. */

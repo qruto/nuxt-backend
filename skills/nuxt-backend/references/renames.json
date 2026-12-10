@@ -96,7 +96,7 @@
       "to": "RECENT_SIGN_IN_TTL",
       "change": "renamed",
       "section": "Exports take plainer names, and a `define` takes the thing itself",
-      "note": "milliseconds, where it was seconds; from `nuxt-backend/auth`",
+      "note": "milliseconds, where it was seconds, as is every `recentSignIn` the package takes, `billing.requireEntity`'s rule included: a number of seconds there is now that many milliseconds; from `nuxt-backend/auth`",
       "scope": [
         "backend/**/*.ts",
         "convex/**/*.ts"

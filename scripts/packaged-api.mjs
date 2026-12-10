@@ -102,6 +102,8 @@ function oneOf(fn, flags, what, subject) {
 
 /** Where the package's builder keeps a function's policy (src/convex/core/packaged.ts). */
 const POLICY = Symbol.for('nuxt-backend.policy')
+/** Where it keeps the limit a function spends: `'write'`, or `null`. */
+const SPENDS = Symbol.for('nuxt-backend.spends')
 
 /** A policy as the manifest lists it: its keys sorted, so a row changes only when the policy does; `null` for a function no policy was given yet. */
 function policyRow(policy) {
@@ -128,6 +130,8 @@ export function functionRow(name, domain, fn, { module, needs } = {}) {
     // `null` is what a function without a `returns` validator exports.
     returns: returns === 'null' ? null : validatorHash(returns),
     policy: policyRow(fn[POLICY]),
+    // What it spends, for the tests: the manifest leaves it out (manifestText).
+    spends: fn[SPENDS] ?? null,
     ...(needs ? { needs } : {}),
     ...(module ? { module } : {}),
   }

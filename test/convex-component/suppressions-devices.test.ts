@@ -9,7 +9,7 @@ import { setupAudit } from '#hub/audit'
 import { setupEmail } from '#hub/email'
 import { followSuppressionEvent, type Suppression, type SuppressionsPage } from '../../src/convex/email/suppressions'
 import { setupWebhooks } from '../../src/convex/auth/admin/webhooks'
-import { RECENT_SIGN_IN_SECONDS } from '#hub/constants'
+import { RECENT_SIGN_IN_TTL } from '#hub/constants'
 import { NEW_DEVICE_EMAIL_INTERVAL_MS } from '../../src/convex/components/backend/devices'
 
 // The component's two copies OPS1 adds, through the functions the app
@@ -135,7 +135,7 @@ describe('the suppression copy', () => {
 
     const member = await asUser(t, { email: 'member@example.com' })
     expect(await refusal(member.action(liftSuppression, { email: 'lift@example.com' }))).toMatchObject({ code: 'forbidden' })
-    const stale = await asUser(t, { role: 'admin', email: 'old@example.com', signedInAt: Date.now() - (RECENT_SIGN_IN_SECONDS + 60) * 1000 })
+    const stale = await asUser(t, { role: 'admin', email: 'old@example.com', signedInAt: Date.now() - (RECENT_SIGN_IN_TTL + 60_000) })
     expect(await refusal(stale.action(liftSuppression, { email: 'lift@example.com' }))).toMatchObject({ code: 'reauthentication_required' })
     expect(calls).toEqual([])
 

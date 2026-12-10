@@ -228,7 +228,7 @@ a [Policy](#policy) is checked by.
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="impersonation"></a> `impersonation?` | `"refused"` \| `"allowed"` | A session an administrator opened by impersonating the caller: `'allowed'` unless refused. |
-| <a id="recentsignin-2"></a> `recentSignIn?` | `number` | How recent a sign-in it takes, in seconds since the person signed in to the session (`RECENT_SIGN_IN_SECONDS`, the package's ten minutes, for its own). An older one is refused as `reauthentication_required`, and so is a token that names no session or carries no `authTime`; an administrator's visit is refused as `forbidden` (reason `impersonating`): no sign-in of the person's own stands behind it. A mutation's or an action's rule only: a query is not rerun as time passes. |
+| <a id="recentsignin-2"></a> `recentSignIn?` | `number` | How recent a sign-in it takes, in milliseconds since the person signed in to the session (`RECENT_SIGN_IN_TTL`, the package's ten minutes, for its own): the one unit of every window the package takes. An older one is refused as `reauthentication_required`, and so is a token that names no session or carries no `authTime`; an administrator's visit is refused as `forbidden` (reason `impersonating`): no sign-in of the person's own stands behind it. A mutation's or an action's rule only: a query is not rerun as time passes. |
 
 ***
 
@@ -1506,7 +1506,7 @@ count per identity and are enforced before the route runs.
 | `reportGlobal.kind` | `"fixed window"` | `'fixed window'` | - |
 | `reportGlobal.rate` | `500` | `500` | - |
 | `reportGlobal.period` | `number` | `HOUR` | - |
-| <a id="property-write"></a> `write` | \{ `kind`: `"token bucket"`; `rate`: `120`; `period`: `number`; `capacity`: `60`; \} | - | Signed-in writes — 120 per minute per account, burst 60. Every mutation and action of the `user` and `member` builders spends one, and so does each of the package's own `user` and `member` writes (`updateProfile`, `grantConsent`…), keyed by the account, so one session cannot write in a loop. Override it here, or give one function `limit: '<name>'` or `limit: false`. |
+| <a id="property-write"></a> `write` | \{ `kind`: `"token bucket"`; `rate`: `120`; `period`: `number`; `capacity`: `60`; \} | - | Signed-in writes — 120 per minute per account, burst 60. Every mutation and action of the `user` and `member` builders spends one, and so does each of the package's own `user` and `member` writes (`updateProfile`, `grantConsent`…), keyed by the account, so one session cannot write in a loop. The account's defence spends none (`revokeSession`, `withdrawConsent`, `chooseStorage`, `exportAccountData`), so a drained bucket never keeps a person from it. Override it here, or give one function `limit: '<name>'` or `limit: false`. |
 | `write.kind` | `"token bucket"` | `'token bucket'` | - |
 | `write.rate` | `120` | `120` | - |
 | `write.period` | `number` | `MINUTE` | - |

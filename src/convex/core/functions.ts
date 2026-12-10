@@ -2,7 +2,7 @@ import { customAction, customCtx, customMutation, customQuery } from 'convex-hel
 import type { ActionBuilder, GenericDataModel, MutationBuilder, QueryBuilder } from 'convex/server'
 import { refuseStaleSignIn } from './policy.js'
 import { type AuthorizationComponents, type AuthorizationCtx, type AuthorizationUser, type CallerRule, createAuthorization, defineSetUserRole } from './authorization.js'
-import { RECENT_SIGN_IN_SECONDS } from './constants.js'
+import { RECENT_SIGN_IN_TTL } from './constants.js'
 import { packagedBuilders } from './packaged.js'
 import { backendError } from './errors.js'
 import { logBackend } from './log.js'
@@ -87,15 +87,15 @@ export interface MemberFunctionDeclaration extends FunctionDeclaration {
   roles?: readonly string[]
 }
 
-/** How recent a sign-in a function declared, in seconds as the token counts them, or none; `fallback` when it declared nothing. A number is milliseconds. */
+/** How recent a sign-in a function declared, in milliseconds, or none; `fallback` when it declared nothing. */
 function signInWindow(declared: boolean | number | undefined, fallback: number | undefined): number | undefined {
   if (declared === undefined) return fallback
   if (declared === false) return undefined
-  if (declared === true) return RECENT_SIGN_IN_SECONDS
+  if (declared === true) return RECENT_SIGN_IN_TTL
   if (!Number.isFinite(declared) || declared <= 0) {
     throw new TypeError(`[nuxt-backend] recentSignIn is true, false or a number of milliseconds above 0, not ${String(declared)}.`)
   }
-  return Math.ceil(declared / 1000)
+  return declared
 }
 
 /** Which of the declaration's fields a builder takes beside the ones every builder does. */
@@ -331,7 +331,7 @@ export function createFunctions<DM extends GenericDataModel>(
       // A sandbox's administrator signs in with passkeys only: its public inbox shows codes.
       await authorization.requireAdminSignIn(ctx, user)
       return { user }
-    }, RECENT_SIGN_IN_SECONDS),
+    }, RECENT_SIGN_IN_TTL),
     /**
      * The internal mutation that sets an app-wide role by email, never
      * callable from a browser: `npx nuxt-backend doctor --fix` runs it to

@@ -283,7 +283,9 @@ export const DEFAULT_LIMITS = {
    * mutation and action of the `user` and `member` builders spends one,
    * and so does each of the package's own `user` and `member` writes
    * (`updateProfile`, `grantConsent`…), keyed by the account, so one
-   * session cannot write in a loop. Override it here, or give one function `limit: '<name>'`
+   * session cannot write in a loop. The account's defence spends none
+   * (`revokeSession`, `withdrawConsent`, `chooseStorage`, `exportAccountData`),
+   * so a drained bucket never keeps a person from it. Override it here, or give one function `limit: '<name>'`
    * or `limit: false`.
    */
   write: { kind: 'token bucket', rate: 120, period: MINUTE, capacity: 60 },

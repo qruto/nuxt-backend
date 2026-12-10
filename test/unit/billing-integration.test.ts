@@ -12,6 +12,7 @@ import { productsList } from '@polar-sh/sdk/funcs/productsList.js'
 import { BILLING_CAPABILITIES, type Billing, type BillingEntityCtx, setupBilling, type SpendReservation } from 'nuxt-backend/billing'
 import { setupEmail } from '#hub/email'
 import { backendError, getBackendError } from '#hub/errors'
+import { RECENT_SIGN_IN_TTL } from 'nuxt-backend/auth'
 
 // Stub the standalone provider SDK functions the billing helpers call so
 // nothing hits the network. `provider.getCustomerByUserId` is spied per-test
@@ -1061,6 +1062,15 @@ describe('billing entity resolution (billTo)', () => {
       await expect(instance.requireEntity(ctx as never, { access } as never)).rejects.toMatchObject({ data: { code: 'forbidden', reason: 'permission' } })
     }
     expect(await instance.requireEntity(ctx as never, { access: 'member' })).toMatchObject({ userId: 'org-1' })
+  })
+
+  // One unit for every window: `RECENT_SIGN_IN_TTL` is milliseconds, and so is the rule's `recentSignIn`.
+  it('counts a rule\'s recentSignIn in milliseconds: RECENT_SIGN_IN_TTL refuses a sign-in eleven minutes old', async () => {
+    const { instance } = setup()
+    const signedIn = (minutesAgo: number) => identityCtx({ subject: 'u1', activeOrganizationId: 'org-1', sessionId: 's1', authTime: Date.now() - minutesAgo * 60_000 })
+    await expect(instance.requireEntity(signedIn(11) as never, { access: 'manage', recentSignIn: RECENT_SIGN_IN_TTL }))
+      .rejects.toMatchObject({ data: { code: 'reauthentication_required' } })
+    expect(await instance.requireEntity(signedIn(9) as never, { access: 'manage', recentSignIn: RECENT_SIGN_IN_TTL })).toMatchObject({ userId: 'org-1' })
   })
 
   it('hands resolveEntity every context, signed in or not; its null answers reads with null and refuses provider calls', async () => {

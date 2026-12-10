@@ -778,6 +778,8 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
 
   const exportAccountData = fn.action('exportAccountData', {
     policy: { access: 'user', sensitive: true },
+    // A right of access, with its own cap (three a day): the shared `write` bucket never stands in its way.
+    limit: false,
     args: {},
     returns: vExport,
     handler: async (ctx): Promise<AccountExport> => {
@@ -939,6 +941,8 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
 
   const withdrawConsent = fn.mutation('withdrawConsent', {
     policy: { access: 'user', sensitive: true },
+    // Withdrawing is as easy as granting, and a drained `write` bucket never blocks it.
+    limit: false,
     args: { kind: v.string() },
     returns: v.null(),
     handler: async (ctx, { kind }): Promise<null> => {
@@ -955,6 +959,8 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
 
   const chooseStorage = fn.mutation('chooseStorage', {
     policy: { access: 'user', sensitive: true },
+    // The storage choice withdraws purposes as well as granting them: like withdrawConsent, it spends no `write`.
+    limit: false,
     args: { purposes: v.array(v.string()), source: v.optional(v.union(v.literal('prompt'), v.literal('settings'))) },
     returns: v.null(),
     handler: async (ctx, { purposes, source }): Promise<null> => {

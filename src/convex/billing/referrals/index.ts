@@ -1,6 +1,6 @@
 import { createFunctionHandle, type FunctionReference, internalActionGeneric, makeFunctionReference, mutationGeneric, queryGeneric, type RegisteredAction, type RegisteredMutation, type RegisteredQuery } from 'convex/server'
 import { v } from 'convex/values'
-import { RECENT_SIGN_IN_SECONDS, RUN_REFERRAL_SWEEP_FUNCTION } from '../../core/constants.js'
+import { RECENT_SIGN_IN_TTL, RUN_REFERRAL_SWEEP_FUNCTION } from '../../core/constants.js'
 import { logBackend } from '../../core/log.js'
 import { checkedReferralTerms, codeFromInput, type ReferralCaps, type ReferralRewards, type ReferralState, type ReferralTerms } from './rules.js'
 import type { Billing } from '../types/surface.js'
@@ -367,7 +367,7 @@ export function setupReferrals(components: ReferralComponents, options: SetupRef
     handler: async (ctx, { code: input, fromSignIn }): Promise<{ claimed: true } | { claimed: false, reason: ClaimRefusal }> => {
       const me = await rewards.caller(ctx, 'claimReferral', { impersonation: 'refused' })
       // Claiming on its own is for the sign-in the link's page started: only a sign-in that just happened.
-      const stale = fromSignIn ? signInRefusal(await ctx.auth.getUserIdentity() as unknown as Record<string, unknown>, RECENT_SIGN_IN_SECONDS, 'claimReferral') : null
+      const stale = fromSignIn ? signInRefusal(await ctx.auth.getUserIdentity() as unknown as Record<string, unknown>, RECENT_SIGN_IN_TTL, 'claimReferral') : null
       if (stale) throw stale
       const code = codeFromInput(input)
       if (!code) return { claimed: false, reason: 'invalid' }

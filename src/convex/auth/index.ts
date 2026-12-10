@@ -151,7 +151,7 @@ function authApi<DM extends GenericDataModel>(
   // The caller's device sessions, read from the session table the way
   // upstream's `safeGetAuthUser` reads it. Better Auth's /list-sessions is no
   // use here: it refuses any session older than `freshAge`, which the package
-  // sets to RECENT_SIGN_IN_SECONDS (ten minutes), so a settings page would
+  // sets to RECENT_SIGN_IN_TTL (ten minutes), so a settings page would
   // break for everyone signed in more than ten minutes ago.
   // Rows carry ids, never tokens. `null` for a token that belongs to no
   // session.
@@ -183,6 +183,8 @@ function authApi<DM extends GenericDataModel>(
   // to do: an administrator impersonating them is refused.
   const revokeSession = fn.mutation('revokeSession', {
     policy: { access: 'user', sensitive: true },
+    // The account's defence: a stolen session that drained `write` cannot keep the person from signing it out.
+    limit: false,
     args: { sessionId: v.string() },
     returns: v.null(),
     handler: async (ctx, { sessionId }) => {

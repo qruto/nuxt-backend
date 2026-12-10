@@ -4,7 +4,7 @@ import { componentsGeneric, defineSchema, defineTable, type FunctionReference, i
 import { v } from 'convex/values'
 import type { TestConvex } from 'convex-test'
 import { asUser, defineBackendTestApp, type TestUser, type TestUserOptions } from 'nuxt-backend/test'
-import { RECENT_SIGN_IN_SECONDS } from '#hub/constants'
+import { RECENT_SIGN_IN_TTL } from '#hub/constants'
 import { type BackendErrorCode, getBackendError } from '#hub/errors'
 import { setupBilling } from 'nuxt-backend/billing'
 import { setupEmail } from '#hub/email'
@@ -329,7 +329,7 @@ async function probeWorld(policy: Policy, probe: Probe | 'principal', surface: S
   const role = policy.access === 'admin' ? 'admin' : undefined
   const impersonatedBy = probe === 'impersonated' ? (await asUser(t, { role: 'admin', workspace: false })).userId : undefined
   // A sign-in a minute past the window a sensitive action takes.
-  const signedInAt = probe === 'stale' ? Date.now() - (RECENT_SIGN_IN_SECONDS + 60) * 1000 : undefined
+  const signedInAt = probe === 'stale' ? Date.now() - (RECENT_SIGN_IN_TTL + 60_000) : undefined
   const principal = await withDeletion(t, await asUser(t, { role, impersonatedBy, signedInAt, ...sandbox }))
   const seeded = await seedOwned(t, principal)
   const owned = surface.seed ? await surface.seed(t, principal, seeded) : seeded

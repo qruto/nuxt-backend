@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { resolveIntegrations } from '../../src/convex/auth/component'
-import { RECENT_SIGN_IN_SECONDS } from '#hub/constants'
+import { RECENT_SIGN_IN_TTL } from '#hub/constants'
 import { authFlow } from '../helpers/auth-flow'
 
 // An account's own deletion on real Better Auth routes: immediate, once the
@@ -65,7 +65,7 @@ describe('deleting an account', () => {
   it('asks for a recent sign-in, and refuses an administrator acting as the account', async () => {
     const flow = await deleting()
     const ada = await flow.signedIn('ada@example.com')
-    for (const row of flow.db.session!) row.createdAt = new Date(Date.now() - (RECENT_SIGN_IN_SECONDS + 60) * 1000)
+    for (const row of flow.db.session!) row.createdAt = new Date(Date.now() - (RECENT_SIGN_IN_TTL + 60_000))
     expect(await refusal(await flow.post('/delete-user', { confirmation: 'ada@example.com' }, { cookie: ada.cookie }))).toMatchObject({ status: 403, code: 'reauthentication_required' })
     const grace = await flow.signedIn('grace@example.com')
     flow.impersonate(grace.token)
@@ -158,7 +158,7 @@ describe('deleting an account with a grace period', () => {
     expect(await refusal(await flow.post('/delete-user', { confirmation: 'grace@example.com' }, { cookie: ada.cookie }))).toMatchObject({ status: 400, code: 'invalid_input', field: 'confirmation' })
     flow.soleOwnerships.mockResolvedValueOnce(['workspace_acme'])
     expect(await refusal(await flow.post('/delete-user', { confirmation: 'ada@example.com' }, { cookie: ada.cookie }))).toMatchObject({ status: 403, code: 'forbidden', reason: 'sole_owner' })
-    for (const row of flow.db.session!) row.createdAt = new Date(Date.now() - (RECENT_SIGN_IN_SECONDS + 60) * 1000)
+    for (const row of flow.db.session!) row.createdAt = new Date(Date.now() - (RECENT_SIGN_IN_TTL + 60_000))
     expect(await refusal(await flow.post('/delete-user', { confirmation: 'ada@example.com' }, { cookie: ada.cookie }))).toMatchObject({ status: 403, code: 'reauthentication_required' })
     expect(flow.scheduleDeletion).not.toHaveBeenCalled()
     // The two tries that reached the account's bucket spent it; the stale sign-in never did.
