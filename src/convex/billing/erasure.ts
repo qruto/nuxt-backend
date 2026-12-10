@@ -57,7 +57,8 @@ export function createBillingErasure(
     const customerId = await ctx.runQuery(components.backend.records.customerOf, { entityId, provider: billing.name })
     if (!customerId) return
     if (billing.capabilities.erasure) return adapterCall('customer erasure', () => billing.client().customers.delete(customerId))
-    logBackend('info', 'billing.customer_kept', `An account's erasure left customer ${customerId} at ${billing.name}: ${billing.name} has no API to delete a customer, and keeps it for its books. Delete it in the ${billing.name} dashboard if the person asks.`)
+    const provider = billing.name
+    logBackend('info', 'billing.customer_kept', `An account's erasure left customer ${customerId} at ${provider}: ${provider} has no API to delete a customer, and keeps it for its books. Delete it in the ${provider} dashboard if the person asks.`)
   }
 
   /**

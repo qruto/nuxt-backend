@@ -3,7 +3,7 @@ import { v } from 'convex/values'
 import type { Doc } from './_generated/dataModel.js'
 import { mutation, query } from './_generated/server.js'
 import { isOwnerRole } from './billing.js'
-import { scheduleRunner } from './pipeline.js'
+import { CHECKOUT_EXPIRY_GRACE_MS, scheduleRunner } from './pipeline.js'
 import { billingOrderFields, billingReversalFields, billingSubscriptionFields, vBillingProvider, vOrderStatus } from './schema.js'
 
 // The billing records the app reads where the backend keeps them (Stripe,
@@ -142,18 +142,76 @@ export const entityContact = query({
 /** How long a checkout whose provider gives no expiry is counted open: a day. */
 const CHECKOUT_TTL_MS = 24 * 60 * 60 * 1000
 
+/** How long before its expiry an open checkout is no longer handed out again: the buyer needs the time to pay. */
+const CHECKOUT_REUSE_MARGIN_MS = 5 * 60 * 1000
+
+/** How long a checkout being opened holds the same one back: a provider call's worst case. Past it, the attempt is taken as lost. */
+const CHECKOUT_OPENING_MS = 30 * 1000
+
+/**
+ * Before the app asks the provider for a checkout: the open one of the
+ * entity's for the same product and the same terms (`fingerprint`), while
+ * it has five minutes left (`reuse`); `busy` while the same one is being
+ * opened, by a second click or a second tab; else `open`, with an
+ * `opening` row under `key` that {@link recordCheckout} completes and
+ * {@link dropCheckout} takes back. An `opening` row older than its
+ * 30 seconds is an attempt that never finished, and goes.
+ */
+export const openCheckout = mutation({
+  args: { provider: vBillingProvider, entityId: v.string(), productId: v.string(), key: v.string(), fingerprint: v.string(), openedBy: v.optional(v.string()) },
+  returns: v.union(v.object({ kind: v.literal('reuse'), url: v.string(), key: v.string() }), v.object({ kind: v.literal('busy'), retryAfter: v.number() }), v.object({ kind: v.literal('open') })),
+  handler: async (ctx, { fingerprint, ...checkout }) => {
+    const now = Date.now()
+    const rows = (status: 'open' | 'opening') => ctx.db.query('billingCheckouts').withIndex('entityId_productId_status', q => q.eq('entityId', checkout.entityId).eq('productId', checkout.productId).eq('status', status)).take(50)
+    for (const row of await rows('opening')) {
+      if (row.createdAt + CHECKOUT_OPENING_MS <= now) await ctx.db.delete('billingCheckouts', row._id)
+      else if (row.fingerprint === fingerprint && row.provider === checkout.provider) return { kind: 'busy' as const, retryAfter: row.createdAt + CHECKOUT_OPENING_MS - now }
+    }
+    const held = (await rows('open')).find(row => row.fingerprint === fingerprint && row.provider === checkout.provider && row.url && row.expiresAt > now + CHECKOUT_REUSE_MARGIN_MS)
+    if (held?.url) return { kind: 'reuse' as const, url: held.url, key: held.key }
+    await ctx.db.insert('billingCheckouts', { ...checkout, fingerprint, status: 'opening', createdAt: now, expiresAt: now + CHECKOUT_OPENING_MS })
+    return { kind: 'open' as const }
+  },
+})
+
+/** The checkout opened under `key` (its return id): whose it is, where, and how it stands; `null` for none. */
+export const checkoutOf = query({
+  args: { key: v.string() },
+  returns: v.union(v.null(), v.object({ provider: vBillingProvider, entityId: v.string(), status: v.string(), checkoutId: v.union(v.null(), v.string()) })),
+  handler: async (ctx, { key }) => {
+    const row = await ctx.db.query('billingCheckouts').withIndex('key', q => q.eq('key', key)).first()
+    return row ? { provider: row.provider, entityId: row.entityId, status: row.status, checkoutId: row.checkoutId ?? null } : null
+  },
+})
+
+/** Take back the `opening` row of a checkout the provider did not open. */
+export const dropCheckout = mutation({
+  args: { key: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { key }) => {
+    const row = await ctx.db.query('billingCheckouts').withIndex('key', q => q.eq('key', key)).first()
+    if (row?.status === 'opening') await ctx.db.delete('billingCheckouts', row._id)
+    return null
+  },
+})
+
 /**
  * Record a checkout the app opened at the provider, once by its key: the
+ * `opening` row {@link openCheckout} wrote, now open, or a new one. The
  * revenue view counts it, and the pipeline completes it with the order it
- * was paid by, or expires it.
+ * was paid by, or expires it. With `runEffects`, the outbox runner's
+ * handle, a run waits for its expiry, to expire it if no provider says so.
  */
 export const recordCheckout = mutation({
-  args: { provider: vBillingProvider, entityId: v.string(), productId: v.string(), key: v.string(), checkoutId: v.string(), url: v.string(), expiresAt: v.union(v.null(), v.number()), openedBy: v.optional(v.string()) },
+  args: { provider: vBillingProvider, entityId: v.string(), productId: v.string(), key: v.string(), checkoutId: v.string(), url: v.string(), expiresAt: v.union(v.null(), v.number()), openedBy: v.optional(v.string()), runEffects: v.optional(v.string()) },
   returns: v.null(),
-  handler: async (ctx, { expiresAt, ...checkout }) => {
-    if (await ctx.db.query('billingCheckouts').withIndex('key', q => q.eq('key', checkout.key)).first()) return null
+  handler: async (ctx, { expiresAt, runEffects, ...checkout }) => {
     const now = Date.now()
-    await ctx.db.insert('billingCheckouts', { ...checkout, fingerprint: checkout.productId, status: 'open', createdAt: now, expiresAt: expiresAt ?? now + CHECKOUT_TTL_MS })
+    const opened = { checkoutId: checkout.checkoutId, url: checkout.url, status: 'open' as const, expiresAt: expiresAt ?? now + CHECKOUT_TTL_MS }
+    const held = await ctx.db.query('billingCheckouts').withIndex('key', q => q.eq('key', checkout.key)).first()
+    if (held?.status === 'opening') await ctx.db.patch('billingCheckouts', held._id, opened)
+    else if (!held) await ctx.db.insert('billingCheckouts', { ...checkout, fingerprint: checkout.productId, createdAt: now, ...opened })
+    if (runEffects && (!held || held.status === 'opening')) await scheduleRunner(ctx, runEffects, opened.expiresAt + CHECKOUT_EXPIRY_GRACE_MS)
     return null
   },
 })
@@ -298,7 +356,8 @@ export const revenueRows = query({
     return {
       orders: orders.map(row => ({ paidAt: row.paidAt, amount: row.amount, taxAmount: row.taxAmount, refundedAmount: row.refundedAmount, currency: row.currency, reason: row.reason })),
       subscriptions: subscriptions.map(row => ({ createdAt: row.createdAt, endedAt: row.endedAt, amount: row.amount, currency: row.currency, productId: row.productId, free: row.free, status: row.status })),
-      checkouts: checkouts.map(row => ({ createdAt: row.createdAt, completed: row.status === 'completed' })),
+      // One being opened is no checkout yet.
+      checkouts: checkouts.filter(row => row.status !== 'opening').map(row => ({ createdAt: row.createdAt, completed: row.status === 'completed' })),
       usage,
       truncated,
     }

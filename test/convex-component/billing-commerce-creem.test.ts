@@ -24,7 +24,7 @@ vi.mock('#dist/billing', async () => {
   nameFunctionsUnderBackend()
   const { CATALOG } = await import('./commerce-suite')
   const setupBilling: typeof source.setupBilling = (components, config) => {
-    fixture.billing = source.setupBilling(components, { ...config, lifecycle: { ...config.lifecycle, withdrawal: true }, catalog: CATALOG, products: { sandbox: { creem: { products: fixture.ids, meters: {} } } } })
+    fixture.billing = source.setupBilling(components, { ...config, lifecycle: { ...config.lifecycle, withdrawal: true, abandonedCheckout: true }, catalog: CATALOG, products: { sandbox: { creem: { products: fixture.ids, meters: {} } } } })
     return fixture.billing
   }
   return { ...source, setupBilling }
@@ -64,6 +64,8 @@ commerceSuite({
   fake: () => {
     PAID.clear()
     return stubApi('test-api.creem.io', '/v1/', (call, state) => {
+      // A return reads the checkout: completed once a test holds `objects.checkout`.
+      if (call.path === 'checkouts' && call.method === 'GET') return json(state.objects.checkout ?? { id: 'ch_1', status: 'pending' })
       if (call.path === 'checkouts') return json({ id: 'ch_1', checkout_url: 'https://creem.io/test/checkout/ch_1' })
       // A plan's product as `billing sync` leaves it: no trial of its own, which the checkout carries.
       if (call.path === 'products') return json({ id: call.query.get('product_id'), object: 'product', name: 'Pro', price: 1200, currency: 'USD', billing_type: 'recurring', billing_period: 'every-month', status: 'active', trial_period_days: null })
@@ -128,6 +130,10 @@ commerceSuite({
     }),
     refund: (orderId, refundId) => ({ type: 'refund.created', object: { id: refundId, transaction: { id: orderId }, refund_amount: 500, refund_currency: 'USD', status: 'succeeded', created_at: Date.now() } }),
     dispute: orderId => ({ type: 'dispute.created', object: { id: `disp_${orderId}`, transaction: { id: orderId }, amount: 500, currency: 'USD', created_at: Date.now() } }),
+  },
+  paidCheckout: (api, orderId) => {
+    const subscription = Object.values(api.subscriptions)[0]
+    api.objects.checkout = { id: 'ch_1', status: 'completed', order: { id: `ord_${orderId}`, transaction: orderId }, subscription: subscription ? { id: subscription.id } : null }
   },
   checkoutOf: call => ({ productId: call.body.product_id, entityId: (call.body.metadata as Record<string, string>).entity_id }),
   portalUrl: 'https://creem.io/test/portal/cust_1',

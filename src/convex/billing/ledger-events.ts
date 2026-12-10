@@ -14,8 +14,8 @@ import { createLedgerMirror } from './ledger-mirror.js'
 import type { BillingLifecycleOps } from './lifecycle.js'
 import { activityOf, type EffectHandler, type EffectHandlers, type PendingEffect, runEffects } from './pipeline/effects.js'
 import { resyncReads } from './pipeline/deliver.js'
-import { handleBillingDelivery } from './pipeline/route.js'
-import type { Order, Refund, Subscription } from './providers/records.js'
+import { handleBillingDelivery, readAndApply } from './pipeline/route.js'
+import type { Order, ProviderEvent, Refund, Subscription } from './providers/records.js'
 import type { RewardOrders } from './referral-orders.js'
 import type { SyncedSubscription } from './subscriptions.js'
 import type { RunWriteCtx } from './types/base.js'
@@ -87,7 +87,7 @@ export interface LedgerEventKit {
   customers: Pick<BillingCustomers, 'recordTrial'>
   freePlan: BillingFreePlan
   gifts: Pick<BillingGifts, 'ledgerOrderPaid' | 'ledgerOrderReversed' | 'ledgerRefundFailed'>
-  lifecycle: Pick<BillingLifecycleOps, 'confirmConsent' | 'remindRenewal' | 'softOptIn'>
+  lifecycle: Pick<BillingLifecycleOps, 'confirmConsent' | 'remindRenewal' | 'softOptIn' | 'abandonCheckout'>
   referralOrders: RewardOrders
   hook: BillingEventHook | undefined
 }
@@ -177,6 +177,13 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
 
   // A paid order's steps, each noted once it is through, so a retry after one failed runs none of them twice.
   /** Its checkout's consent proof confirmed. */
+  /** A checkout expired unpaid (`checkout.abandoned`): the lifecycle's abandoned-checkout flow, once per checkout. */
+  const abandonCheckout = async (ctx: RunWriteCtx, effect: PendingEffect): Promise<void> => {
+    const { checkoutId, productId, openedBy } = effect.data
+    if (typeof checkoutId !== 'string') return
+    await kit.lifecycle.abandonCheckout(ctx, { id: checkoutId, externalCustomerId: effect.entityId, productId, ...(typeof openedBy === 'string' ? { metadata: { openedBy } } : {}) })
+  }
+
   const confirmConsent = withOrder((ctx, order) => kit.lifecycle.confirmConsent(ctx, { subscriptionId: order.subscriptionId, checkoutId: order.checkoutId, at: order.paidAt }))
   /** The soft opt-in's topics joined. */
   const softOptIn = withOrder((ctx, order) => kit.lifecycle.softOptIn(ctx, { checkoutId: order.checkoutId, billingReason: order.reason, totalAmount: order.amount, metadata: order.metadata }))
@@ -235,6 +242,7 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
       'order.disputed': reversal,
       'order.dispute_lost': reversal,
       'order.refund_failed': { refundFailed: bind(noteRefundFailed) },
+      'checkout.abandoned': { abandoned: bind(abandonCheckout) },
       '*': { activity: bind(recordActivity), hook: bind(callHook) },
     }
   }
@@ -244,6 +252,10 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     args: {},
     returns: v.null(),
     handler: async (ctx) => {
+      // The checkouts past their expiry no provider said expired go first, so their abandonment runs in this batch;
+      // then the subscriptions due to change on their own, read back, whose changes join it too.
+      await ctx.runMutation(pipeline.expireCheckouts, {})
+      await wakeSubscriptions(ctx)
       const run = await runEffects({
         lease: limit => ctx.runMutation(pipeline.leaseEffects, { limit }),
         settle: (effectId, leaseUntil, error) => ctx.runMutation(pipeline.settleEffect, { effectId, leaseUntil, ...(error === undefined ? {} : { error }) }),
@@ -293,6 +305,59 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
   }
 
   /**
+   * The subscriptions due to change with no delivery to say so (a trial's
+   * end, a pause's end: `wakeAt`), each read from the provider and applied
+   * as a delivery of its own (`wake:<id>:<at>`), its effects into the
+   * outbox. One the provider has not moved on yet, or could not be read, is
+   * read again an hour later.
+   */
+  const wakeSubscriptions = async (ctx: RunWriteCtx): Promise<void> => {
+    const due = await ctx.runQuery(pipeline.dueWakes, { provider: adapter.name })
+    if (due.length === 0) return
+    const client = adapter.client()
+    const runEffectsHandle = await runnerHandle()
+    for (const { subscriptionId, wakeAt } of due) {
+      const receivedAt = Date.now()
+      const loop = { provider: client, now: Date.now, apply: (args: Parameters<Parameters<typeof readAndApply>[0]['apply']>[0]) => ctx.runMutation(pipeline.applyDelivery, { ...args, type: 'subscription.wake', catalog, ...(runEffectsHandle ? { runEffects: runEffectsHandle } : {}) }) }
+      await readAndApply(loop, { provider: adapter.name, deliveryId: `wake:${subscriptionId}:${wakeAt}`, sentAt: receivedAt, ordering: 'refetch', events: [{ type: 'ignored', providerType: 'subscription.wake', refetch: { kind: 'subscription', id: subscriptionId } }] }, receivedAt)
+        .catch((error: unknown) => logBackend('warn', 'billing.provider_failed', `A subscription due to change on its own could not be read from the provider; it is read again in an hour.`, error))
+      await ctx.runMutation(pipeline.deferWake, { provider: adapter.name, subscriptionId, at: wakeAt })
+    }
+  }
+
+  /**
+   * A buyer came back from a checkout (the return id on the success URL,
+   * which the client's checkout-return plugin passes on): the provider is
+   * asked how the checkout stands, so a paid one applies at once rather
+   * than when its webhook arrives. A completed checkout's order is read and
+   * applied as a delivery of its own (`return:<key>`, once), an expired
+   * one marked so; an open one, or a checkout not the caller's, is left as
+   * it is. The provider's answer, not the redirect, is what counts: a
+   * success URL proves nothing on any provider. A failed read is logged,
+   * and the webhook still applies the order.
+   */
+  const finishCheckout = async (ctx: RunWriteCtx, entityId: string, key: string): Promise<void> => {
+    const checkout = await ctx.runQuery(records.checkoutOf, { key })
+    if (checkout?.entityId !== entityId || checkout.provider !== adapter.name || checkout.status !== 'open' || !checkout.checkoutId) return
+    const checkoutId = checkout.checkoutId
+    try {
+      const client = adapter.client()
+      const read = await client.getCheckout(checkoutId)
+      const events: ProviderEvent[] = read.status === 'completed' && read.orderId
+        ? [{ type: 'ignored', providerType: 'checkout.returned', refetch: { kind: 'order', id: read.orderId } }]
+        : read.status === 'expired' ? [{ type: 'checkout.expired', providerType: 'checkout.returned', checkoutId }] : []
+      if (events.length === 0) return
+      const runEffectsHandle = await runnerHandle()
+      const receivedAt = Date.now()
+      const loop = { provider: client, now: Date.now, apply: (args: Parameters<Parameters<typeof readAndApply>[0]['apply']>[0]) => ctx.runMutation(pipeline.applyDelivery, { ...args, type: 'checkout.returned', catalog, ...(runEffectsHandle ? { runEffects: runEffectsHandle } : {}) }) }
+      await readAndApply(loop, { provider: adapter.name, deliveryId: `return:${key}`, sentAt: receivedAt, ordering: 'refetch', events }, receivedAt)
+    }
+    catch (error) {
+      logBackend('warn', 'billing.return_unread', 'A buyer came back from a checkout, but it could not be read from the provider: its order applies when its webhook arrives.', error)
+    }
+  }
+
+  /**
    * `billing resync`'s first read of an entity: its subscriptions as the
    * provider holds them now, applied to the records as reads under a
    * delivery id of their own, quietly (nothing goes into the outbox: the app
@@ -322,5 +387,5 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     if (running) await cycle.startCycle(ctx as QueueCtx, entityId, running.productId)
   }
 
-  return { runBillingEffects, webhookHandler, rebuildSubscriptions, cycle: cycle.cycle }
+  return { runBillingEffects, webhookHandler, rebuildSubscriptions, finishCheckout, cycle: cycle.cycle }
 }

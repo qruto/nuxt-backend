@@ -652,7 +652,9 @@ export const billingTables = {
     // The renewal reminder's and the revenue page's read: live subscriptions by when they renew.
     .index('status_currentPeriodEnd', ['status', 'currentPeriodEnd'])
     // The revenue view's read: the subscriptions started before a window ends, newest first.
-    .index('createdAt', ['createdAt']),
+    .index('createdAt', ['createdAt'])
+    // The outbox runner's read: the subscriptions due to change on their own.
+    .index('wakeAt', ['wakeAt']),
   // Each paid order, with what was taken back of it. `refundedAmount` is
   // the sum of the `billingReversals` rows counted into it, never a number a
   // delivery sets: two refunds of one order arriving at once add up.
@@ -713,7 +715,8 @@ export const billingTables = {
     .index('entityId_productId_status', ['entityId', 'productId', 'status'])
     .index('key', ['key'])
     .index('provider_checkoutId', ['provider', 'checkoutId'])
-    .index('expiresAt', ['expiresAt'])
+    // The outbox runner's sweep: the open checkouts past their expiry that no provider said expired.
+    .index('status_expiresAt', ['status', 'expiresAt'])
     // The revenue view's read: the checkouts opened in a window.
     .index('createdAt', ['createdAt']),
   // A delivery's id is claimed in the mutation that applies it, in
