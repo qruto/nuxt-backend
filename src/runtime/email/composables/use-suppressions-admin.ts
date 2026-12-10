@@ -2,9 +2,10 @@ import type { FunctionReference } from 'convex/server'
 import { computed, type ComputedRef, inject } from 'vue'
 import { ConvexAuthStateKey, useAction } from 'nuxt-convex-module/client'
 import type { Suppression, SuppressionsPage } from '../../../convex/email/suppressions.js'
-import { useActionState } from '../../core/utils/action-state'
+import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
-import { absentQuery, useLiveQuery } from '../../core/utils/live-query'
+import { useLiveQuery } from '../../core/utils/live-query'
+import { combineState } from '../../core/utils/state'
 import { useBackendNamespace } from '../../core/utils/namespace'
 
 export type { Suppression } from '../../../convex/email/suppressions.js'
@@ -31,6 +32,8 @@ export interface UseSuppressionsAdminReturn {
   /** `true` when more addresses are suppressed than the tab lists. */
   hasMore: ComputedRef<boolean>
   isLoading: ComputedRef<boolean>
+  /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
   isRefused: ComputedRef<boolean>
   isPending: ComputedRef<boolean>
   error: ComputedRef<BackendError | null>
@@ -51,12 +54,12 @@ export function useSuppressionsAdmin(options: UseSuppressionsAdminOptions = {}):
   const auth = inject(ConvexAuthStateKey, null)
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
   const authLoading = computed(() => auth != null && auth.isLoading.value)
-  const read = api?.getSuppressions
-    ? useLiveQuery(api.getSuppressions, () => (signedOut.value ? 'skip' : { paginationOpts: { numItems: PAGE_SIZE, cursor: null } }))
-    : absentQuery<SuppressionsPage | null>()
+  const read = useLiveQuery(api?.getSuppressions, () => (signedOut.value ? 'skip' : { paginationOpts: { numItems: PAGE_SIZE, cursor: null } }))
   const send = api?.liftSuppression ? useAction(api.liftSuppression) : null
-  const { isPending, failure, run } = useActionState(() => signedOut.value)
+  const actions = useActions({ signedOut: () => signedOut.value })
+  const { isPending, run } = actions
 
+  const state = combineState({ reads: [read], session: { isLoading: authLoading }, actions: actions })
   return {
     suppressions: computed(() => {
       if (authLoading.value) return undefined
@@ -65,10 +68,11 @@ export function useSuppressionsAdmin(options: UseSuppressionsAdminOptions = {}):
       return page === undefined ? undefined : page === null ? null : page.page
     }),
     hasMore: computed(() => read.data.value?.isDone === false),
-    isLoading: computed(() => authLoading.value || (!signedOut.value && read.isLoading.value)),
+    isLoading: state.isLoading,
+    isReady: state.isReady,
     isRefused: computed(() => !signedOut.value && read.data.value === null),
     isPending,
-    error: computed(() => failure.value ?? (signedOut.value ? null : read.error.value)),
+    error: state.error,
     lift: email => run(async () => {
       if (!send) throw new Error('[nuxt-backend] Lifting a suppression needs `liftSuppression` re-exported from setupEmail() in backend/email.ts (`export const { getSuppressions, liftSuppression } = email.api`), or pass `{ api }` to useSuppressionsAdmin().')
       return await send({ email })

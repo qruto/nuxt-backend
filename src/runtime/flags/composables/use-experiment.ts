@@ -1,13 +1,12 @@
 import type { FunctionReference } from 'convex/server'
 import { computed, type ComputedRef, inject, type MaybeRefOrGetter, toValue, watch } from 'vue'
 import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
-import { useAsyncQuery } from 'nuxt-convex-module/app'
 import type { ExperimentResult, FlagValues } from '../../../convex/flags/index'
 import type { FlagOverride } from '../../../convex/flags/rules'
 import { useAuthSession } from '../../auth/utils/auth-session'
 import type { BackendError } from '../../core/utils/backend-error'
 import { diagnostics } from '../../core/utils/diagnostics'
-import { absentQuery, useLiveQuery } from '../../core/utils/live-query'
+import { useLiveQuery } from '../../core/utils/live-query'
 import { useApiNamespace, useBackendNamespace } from '../../core/utils/namespace'
 
 export type { ExperimentResult } from '../../../convex/flags/index'
@@ -34,6 +33,8 @@ export interface UseExperimentReturn {
   variant: ComputedRef<string | undefined>
   /** `true` until the flags are first read. */
   isLoading: ComputedRef<boolean>
+  /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
 }
 
 /** The exposures this page sent, by account and key: each is sent once, and the server keeps only the first anyway. */
@@ -62,13 +63,15 @@ const sent = new Set<string>()
  */
 export function useExperiment(key: MaybeRefOrGetter<string>, options: UseExperimentOptions = {}): UseExperimentReturn {
   const api = useBackendNamespace<ExperimentApiRefs>('flags', 'useExperiment', options.api)
-  if (!api.getFlags) return { variant: computed(() => undefined), isLoading: computed(() => false) }
-  const read = useAsyncQuery(api.getFlags, {})
+  // Without flags there is nothing to expose, and nothing to warn of.
+  if (!api.getFlags) return { variant: computed(() => undefined), isLoading: computed(() => false), isReady: computed(() => false) }
+  const read = useLiveQuery(api.getFlags, {}, { server: true })
   const variant = computed(() => read.data.value?.variants?.[toValue(key)])
   exposeOnRead(api, () => read.data.value, () => toValue(key), true)
   return {
     variant,
-    isLoading: computed(() => read.data.value === undefined && read.error.value === null),
+    isLoading: read.isLoading,
+    isReady: read.isReady,
   }
 }
 
@@ -107,7 +110,7 @@ function exposeOnRead(api: ExperimentApiRefs, data: () => FlagValues | undefined
 export function useExperimentDiscount(): ComputedRef<string | undefined> {
   const api = useApiNamespace<ExperimentApiRefs>('flags')
   if (!api?.getFlags) return computed(() => undefined)
-  const read = useAsyncQuery(api.getFlags, {})
+  const read = useLiveQuery(api.getFlags, {}, { server: true })
   const test = computed(() => Object.entries(read.data.value?.discounts ?? {})[0])
   // Showing a price test's promotion is a read of its experiment: it records the exposure.
   exposeOnRead(api, () => read.data.value, () => test.value?.[0], false)
@@ -125,6 +128,8 @@ export interface UseExperimentResultsReturn {
   experiments: ComputedRef<ExperimentResult[] | undefined>
   /** `true` while the first read is on its way. */
   isLoading: ComputedRef<boolean>
+  /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
   /** Why the read failed, else `null`: `forbidden` for a caller who is no administrator. */
   error: ComputedRef<BackendError | null>
   /**
@@ -147,12 +152,13 @@ export function useExperimentResults(options: { api?: ExperimentAdminApiRefs } =
   const api = useBackendNamespace<ExperimentAdminApiRefs>('flags', 'useExperimentResults', options.api)
   const auth = inject(ConvexAuthStateKey, null)
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
-  const read = api.getExperiments ? useLiveQuery(api.getExperiments, () => (signedOut.value ? 'skip' : {})) : absentQuery<ExperimentResult[]>()
+  const read = useLiveQuery(api.getExperiments, () => (signedOut.value ? 'skip' : {}))
   const setFlag = api.setFlag ? useMutation(api.setFlag) : null
   return {
     experiments: computed(() => (signedOut.value ? undefined : read.data.value ?? undefined)),
-    isLoading: computed(() => !signedOut.value && read.isLoading.value),
-    error: computed(() => (signedOut.value ? null : read.error.value)),
+    isLoading: read.isLoading,
+    isReady: read.isReady,
+    error: read.error,
     pick: async (experiment, variant) => {
       if (!setFlag) throw new Error('[nuxt-backend] useExperimentResults(): the backend exports no `setFlag`: re-export it from backend/flags.ts.')
       const { winner: _winner, ...rest } = experiment.override ?? {}

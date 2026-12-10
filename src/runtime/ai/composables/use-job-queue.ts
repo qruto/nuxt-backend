@@ -2,10 +2,11 @@ import type { FunctionReference } from 'convex/server'
 import { computed, ref, type ComputedRef, type Ref } from 'vue'
 import { useMutation } from 'nuxt-convex-module/client'
 import type { AdminJobView, QueueChange } from '../../../convex/ai/jobs'
-import { useActionState } from '../../core/utils/action-state'
+import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
 import { type CursorPages, useCursorPages } from '../../core/utils/cursor-pages'
-import { absentQuery, useLiveQuery } from '../../core/utils/live-query'
+import { useLiveQuery } from '../../core/utils/live-query'
+import { combineState } from '../../core/utils/state'
 import { type BackendLabels, type LabelKey, useLabels } from '../../core/composables/use-labels'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { useReauthentication } from '../../auth/composables/use-reauthentication'
@@ -81,6 +82,8 @@ export interface UseJobQueueReturn {
   /** Paging through the jobs. */
   pages: CursorPages
   isLoading: ComputedRef<boolean>
+  /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
   /** `true` while a change runs. */
   isPending: ComputedRef<boolean>
   /** Why the last change failed, else why the queue could not be read. */
@@ -109,14 +112,15 @@ export function useJobQueue(options: UseJobQueueOptions = {}): UseJobQueueReturn
   const api = useBackendNamespace<JobQueueApiRefs>('jobs', 'useJobQueue', options.api)
   const pageSize = options.pageSize ?? 25
   const deadLetters = ref(false)
-  const queue = api.getQueue ? useLiveQuery(api.getQueue, {}) : absentQuery<QueueOverview | null>()
+  const queue = useLiveQuery(api.getQueue, {})
   // The page is read after `pages` exists: it reads its cursor from it.
-  let list = absentQuery<{ page: AdminJobView[], isDone: boolean, continueCursor: string }>()
+  let list = useLiveQuery<NonNullable<typeof api.listJobs>>(undefined, 'skip')
   const pages = useCursorPages(() => `${deadLetters.value}:${pageSize}`, () => list.data.value, () => list.isLoading.value)
   if (api.listJobs) {
     list = useLiveQuery(api.listJobs, () => (queue.data.value ? { paginationOpts: { numItems: pageSize, cursor: pages.cursor.value }, ...(deadLetters.value ? { deadLetters: true } : {}) } : 'skip'))
   }
-  const { isPending, failure, run } = useActionState()
+  const actions = useActions()
+  const { isPending, run } = actions
   const { withReauthentication } = useReauthentication()
   const call = <Args>(fn: ((args: Args) => Promise<unknown>) | null, name: string) => async (args: Args): Promise<void> => {
     if (!fn) throw new Error(`[nuxt-backend] useJobQueue() needs \`${name}\` re-exported from defineJobQueue() in backend/jobs.ts, or pass \`{ api }\`.`)
@@ -127,14 +131,16 @@ export function useJobQueue(options: UseJobQueueOptions = {}): UseJobQueueReturn
   const retryJob = call(api.retryJob ? useMutation(api.retryJob) : null, 'retryJob')
   const discardJob = call(api.discardJob ? useMutation(api.discardJob) : null, 'discardJob')
 
+  const state = combineState({ reads: [queue, list], actions: actions })
   return {
     queue: computed(() => queue.data.value),
     jobs: computed(() => list.data.value?.page ?? []),
     deadLetters,
     pages,
-    isLoading: computed(() => queue.isLoading.value || list.isLoading.value),
+    isLoading: state.isLoading,
+    isReady: state.isReady,
     isPending,
-    error: computed(() => failure.value ?? queue.error.value ?? list.error.value),
+    error: state.error,
     setQueue,
     cancel: (jobId, { refund } = {}) => cancelJob({ jobId, ...(refund ? { refund } : {}) }),
     retry: jobId => retryJob({ jobId }),

@@ -1,5 +1,6 @@
 import { computed, ref, useId, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
 import { busyAttributes } from '../../core/a11y'
+import { defineBindings } from '../../core/utils/bindings'
 import { type NotificationItem, type NotificationsApiRefs, useNotifications, type UseNotificationsReturn } from './use-notifications'
 import { type LabelGroupOverrides, useLabels, type UseLabelsReturn } from '../../core/composables/use-labels'
 
@@ -37,29 +38,29 @@ export interface UseNotificationInboxReturn {
   /** Attribute bindings, with the accessibility attributes and the handlers, for markup of your own. */
   bind: {
     /** The wrapper: `data-notifications="root"`, `data-state`, busy while it loads or marks. */
-    root: ComputedRef<Record<string, unknown>>
+    readonly root: Record<string, unknown>
     /** The button that opens the list: `popovertarget`, and its name with the unread count. */
-    bell: ComputedRef<Record<string, unknown>>
+    readonly bell: Record<string, unknown>
     /** The count on the button, hidden from assistive technology: the name already says it. */
-    count: ComputedRef<Record<string, unknown>>
+    readonly count: Record<string, unknown>
     /** The list's surface: a non-modal popover, named by its heading. */
-    panel: ComputedRef<Record<string, unknown>>
+    readonly panel: Record<string, unknown>
     /** The list's heading. */
-    heading: ComputedRef<Record<string, unknown>>
+    readonly heading: Record<string, unknown>
     /** The list element. */
-    list: ComputedRef<Record<string, unknown>>
+    readonly list: Record<string, unknown>
     /** One notification's row. */
     item: (item: NotificationItem) => Record<string, unknown>
     /** The mark-all-read button. */
-    markAll: ComputedRef<Record<string, unknown>>
+    readonly markAll: Record<string, unknown>
     /** The button that loads older notifications. */
-    more: ComputedRef<Record<string, unknown>>
+    readonly more: Record<string, unknown>
     /** The polite note while the first page loads. */
-    loading: ComputedRef<Record<string, unknown>>
+    readonly loading: Record<string, unknown>
     /** The polite note when there is nothing to read. */
-    empty: ComputedRef<Record<string, unknown>>
+    readonly empty: Record<string, unknown>
     /** The failure's alert. */
-    error: ComputedRef<Record<string, unknown>>
+    readonly error: Record<string, unknown>
   }
 }
 
@@ -76,8 +77,8 @@ export interface UseNotificationInboxReturn {
  * const inbox = useNotificationInbox()
  * </script>
  * <template>
- *   <button v-bind="inbox.bind.bell.value">{{ inbox.bellName.value }}</button>
- *   <div v-bind="inbox.bind.panel.value">
+ *   <button v-bind="inbox.bind.bell">{{ inbox.bellName.value }}</button>
+ *   <div v-bind="inbox.bind.panel">
  *     <a v-for="item in inbox.notifications.items.value" :key="item.id" :href="item.link ?? undefined">{{ item.title }}</a>
  *   </div>
  * </template>
@@ -123,14 +124,14 @@ export function useNotificationInbox(options: UseNotificationInboxOptions = {}):
     panel?.hidePopover?.()
   }
 
-  const bind: UseNotificationInboxReturn['bind'] = {
-    root: computed(() => ({
+  const bind: UseNotificationInboxReturn['bind'] = defineBindings({
+    root: () => ({
       'data-notifications': 'root',
       'data-state': state.value,
       'data-open': open.value || undefined,
       'aria-busy': busy.value || undefined,
-    })),
-    bell: computed(() => ({
+    }),
+    bell: () => ({
       'type': 'button',
       'data-notifications': 'bell',
       'data-unread': notifications.unreadCount.value > 0 || undefined,
@@ -138,9 +139,9 @@ export function useNotificationInbox(options: UseNotificationInboxOptions = {}):
       'aria-controls': ids.panel,
       'aria-haspopup': 'dialog',
       'aria-expanded': open.value,
-    })),
-    count: computed(() => ({ 'data-notifications': 'count', 'aria-hidden': 'true' })),
-    panel: computed(() => ({
+    }),
+    count: () => ({ 'data-notifications': 'count', 'aria-hidden': 'true' }),
+    panel: () => ({
       'id': ids.panel,
       'popover': 'auto',
       'role': 'dialog',
@@ -148,15 +149,15 @@ export function useNotificationInbox(options: UseNotificationInboxOptions = {}):
       'data-notifications': 'panel',
       'aria-busy': busy.value || undefined,
       'onToggle': onToggle,
-    })),
-    heading: computed(() => ({ 'id': ids.heading, 'data-notifications': 'heading' })),
-    list: computed(() => ({ 'data-notifications': 'list', 'aria-labelledby': ids.heading })),
-    item: item => ({
+    }),
+    heading: () => ({ 'id': ids.heading, 'data-notifications': 'heading' }),
+    list: () => ({ 'data-notifications': 'list', 'aria-labelledby': ids.heading }),
+    item: (item: NotificationItem) => ({
       'data-notifications': 'item',
       'data-state': item.read ? 'read' : 'unread',
       'data-type': item.type,
     }),
-    markAll: computed(() => ({
+    markAll: () => ({
       'type': 'button',
       'data-notifications': 'mark-all',
       ...busyAttributes(state.value === 'pending'),
@@ -164,19 +165,19 @@ export function useNotificationInbox(options: UseNotificationInboxOptions = {}):
       'onClick': () => {
         if (state.value !== 'pending' && notifications.unreadCount.value > 0) void notifications.markAllRead().catch(() => {})
       },
-    })),
-    more: computed(() => ({
+    }),
+    more: () => ({
       'type': 'button',
       'data-notifications': 'more',
       ...busyAttributes(notifications.isLoadingMore.value),
       'onClick': () => {
         if (!notifications.isLoadingMore.value) notifications.loadMore()
       },
-    })),
-    loading: computed(() => ({ 'role': 'status', 'aria-live': 'polite', 'data-notifications': 'loading' })),
-    empty: computed(() => ({ 'role': 'status', 'aria-live': 'polite', 'data-notifications': 'empty' })),
-    error: computed(() => ({ 'id': ids.error, 'role': 'alert', 'data-notifications': 'error' })),
-  }
+    }),
+    loading: () => ({ 'role': 'status', 'aria-live': 'polite', 'data-notifications': 'loading' }),
+    empty: () => ({ 'role': 'status', 'aria-live': 'polite', 'data-notifications': 'empty' }),
+    error: () => ({ 'id': ids.error, 'role': 'alert', 'data-notifications': 'error' }),
+  })
 
   return { notifications, state, open, bellName, countText, follow, labels, bind }
 }

@@ -5,9 +5,10 @@ import type { EmailTopicPreference } from '../../../convex/email/preferences/ind
 import type { NotificationKindChoice } from '../../../convex/email/notifications/index'
 import type { NotificationChannel } from '../../../convex/email/notifications/rules'
 import type { TopicState } from '../../../convex/email/preferences/rules'
-import { useActionState } from '../../core/utils/action-state'
+import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
-import { absentQuery, useLiveQuery } from '../../core/utils/live-query'
+import { useLiveQuery } from '../../core/utils/live-query'
+import { combineState } from '../../core/utils/state'
 import { useApiNamespace, useBackendNamespace } from '../../core/utils/namespace'
 
 export type { EmailTopicPreference } from '../../../convex/email/preferences/index'
@@ -52,6 +53,8 @@ export interface UseEmailPreferencesReturn {
   channels: ComputedRef<NotificationKindChoice[]>
   /** `true` while the topics are read. */
   isLoading: ComputedRef<boolean>
+  /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
   /** `true` while a change runs. */
   isPending: ComputedRef<boolean>
   /** Why the last change failed, else why the read failed, else `null`. */
@@ -94,27 +97,26 @@ export function useEmailPreferences(options: UseEmailPreferencesOptions = {}): U
   const channelsApi = options.channelsApi ?? useApiNamespace<NotificationChannelsApiRefs>('notifications') ?? {}
   const auth = inject(ConvexAuthStateKey, null)
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
-  const read = api.getEmailPreferences
-    ? useLiveQuery(api.getEmailPreferences, () => (signedOut.value ? 'skip' : {}))
-    : absentQuery<EmailTopicPreference[] | null>()
-  const channelRead = channelsApi.getNotificationChannels
-    ? useLiveQuery(channelsApi.getNotificationChannels, () => (signedOut.value ? 'skip' : {}))
-    : absentQuery<NotificationKindChoice[] | null>()
+  const read = useLiveQuery(api.getEmailPreferences, () => (signedOut.value ? 'skip' : {}))
+  const channelRead = useLiveQuery(channelsApi.getNotificationChannels, () => (signedOut.value ? 'skip' : {}))
   const runChannel = channelsApi.setNotificationChannel ? useMutation(channelsApi.setNotificationChannel) : null
   const runSet = api.setEmailTopic ? useMutation(api.setEmailTopic) : null
   const runAll = api.unsubscribeAllTopics ? useMutation(api.unsubscribeAllTopics) : null
-  const { isPending, failure, run } = useActionState(() => signedOut.value)
+  const actions = useActions({ signedOut: () => signedOut.value })
+  const { isPending, run } = actions
 
   const needs = (name: string): never => {
     throw new Error(`[nuxt-backend] useEmailPreferences() needs \`${name}\` re-exported from setupEmail() in backend/email.ts (\`export const { ${name} } = email.api\`), or pass { api }.`)
   }
 
+  const state = combineState({ reads: [read, channelRead], session: { isLoading: computed(() => auth != null && auth.isLoading.value) }, actions })
   return {
     topics: computed(() => (signedOut.value ? [] : read.data.value ?? [])),
     channels: computed(() => (signedOut.value ? [] : channelRead.data.value ?? [])),
-    isLoading: computed(() => (auth != null && auth.isLoading.value) || (!signedOut.value && (read.isLoading.value || channelRead.isLoading.value))),
+    isLoading: state.isLoading,
+    isReady: state.isReady,
     isPending,
-    error: computed(() => failure.value ?? (signedOut.value ? null : read.error.value ?? channelRead.error.value)),
+    error: state.error,
     set: (target, on) => run(async () => {
       if (typeof target === 'string') {
         if (!runSet) needs('setEmailTopic')

@@ -2,6 +2,7 @@ import { computed, toValue, useId, type ComputedRef, type MaybeRefOrGetter } fro
 import type { JobProvenance } from '../../../convex/ai/provenance/index'
 import { useLabels, type LabelGroupOverrides, type UseLabelsReturn } from '../../core/composables/use-labels'
 import { formatDate, formatList } from '../../core/utils/format'
+import { defineBindings } from '../../core/utils/bindings'
 
 export type { JobProvenance } from '../../../convex/ai/provenance/index'
 
@@ -41,15 +42,15 @@ export interface UseAiLabelReturn {
   /** Attribute bindings, with the accessibility attributes, for markup of your own. */
   bind: {
     /** The label: `data-ai-label="root"`, `data-state` (`label` or `details`). */
-    root: ComputedRef<Record<string, unknown>>
+    readonly root: Record<string, unknown>
     /** The button that opens the details: a native popover target, named by its words. */
-    trigger: ComputedRef<Record<string, unknown>>
+    readonly trigger: Record<string, unknown>
     /** The details: a native popover, named by its heading. */
-    details: ComputedRef<Record<string, unknown>>
+    readonly details: Record<string, unknown>
     /** The details' heading. */
-    heading: ComputedRef<Record<string, unknown>>
+    readonly heading: Record<string, unknown>
     /** The link to the verifier, in a new tab, sending no referrer. */
-    verify: ComputedRef<Record<string, unknown>>
+    readonly verify: Record<string, unknown>
   }
 }
 
@@ -68,9 +69,9 @@ export interface UseAiLabelReturn {
  * const label = useAiLabel({ provenance: job.provenance })
  * </script>
  * <template>
- *   <span v-bind="label.bind.root.value">
- *     <button v-bind="label.bind.trigger.value">{{ label.labels.t('label') }}</button>
- *     <div v-bind="label.bind.details.value">{{ label.models.value }}</div>
+ *   <span v-bind="label.bind.root">
+ *     <button v-bind="label.bind.trigger">{{ label.labels.t('label') }}</button>
+ *     <div v-bind="label.bind.details">{{ label.models.value }}</div>
  *   </span>
  * </template>
  * ```
@@ -100,14 +101,14 @@ export function useAiLabel(options: UseAiLabelOptions = {}): UseAiLabelReturn {
     return src && !isSigned(src) ? `${CONTENT_CREDENTIALS_VERIFIER}?source=${encodeURIComponent(src)}` : CONTENT_CREDENTIALS_VERIFIER
   })
 
-  const bind: UseAiLabelReturn['bind'] = {
-    root: computed(() => ({ 'data-ai-label': 'root', 'data-state': hasDetails.value ? 'details' : 'label' })),
-    trigger: computed(() => ({ 'type': 'button', 'data-ai-label': 'trigger', 'popovertarget': ids.details })),
-    details: computed(() => ({ 'id': ids.details, 'popover': 'auto', 'role': 'dialog', 'aria-labelledby': ids.heading, 'data-ai-label': 'details' })),
-    heading: computed(() => ({ 'id': ids.heading, 'data-ai-label': 'heading' })),
+  const bind: UseAiLabelReturn['bind'] = defineBindings({
+    root: () => ({ 'data-ai-label': 'root', 'data-state': hasDetails.value ? 'details' : 'label' }),
+    trigger: () => ({ 'type': 'button', 'data-ai-label': 'trigger', 'popovertarget': ids.details }),
+    details: () => ({ 'id': ids.details, 'popover': 'auto', 'role': 'dialog', 'aria-labelledby': ids.heading, 'data-ai-label': 'details' }),
+    heading: () => ({ 'id': ids.heading, 'data-ai-label': 'heading' }),
     // `noreferrer` sends no Referer, and implies `noopener`.
-    verify: computed(() => ({ 'href': verifyHref.value, 'target': '_blank', 'rel': 'noreferrer', 'data-ai-label': 'verify' })),
-  }
+    verify: () => ({ 'href': verifyHref.value, 'target': '_blank', 'rel': 'noreferrer', 'data-ai-label': 'verify' }),
+  })
 
   return { hasDetails, models, madeOn, verifyHref, labels, bind }
 }

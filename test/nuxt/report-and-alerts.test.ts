@@ -62,7 +62,7 @@ function withComposable<T>(setup: () => T): T {
 }
 
 const strip = { table: 'strips', id: 'strip_1' }
-const submit = (form: UseReportFormReturn) => (form.bind.root.value.onSubmit as (event: Event) => void)(new Event('submit'))
+const submit = (form: UseReportFormReturn) => (form.bind.root.onSubmit as (event: Event) => void)(new Event('submit'))
 const flush = () => new Promise(resolve => setTimeout(resolve, 0))
 
 beforeEach(() => {
@@ -84,12 +84,12 @@ describe('useReportForm: a notice (DSA Art. 16)', () => {
     expect(form.mode).toBe('notice')
     // The address of the page the form is on, without the fragment an appeal token travels in.
     expect(form.url.value).toBe('https://panels.example/s/strip_1')
-    expect(form.bind.urlInput.value.value).toBe('https://panels.example/s/strip_1')
+    expect(form.bind.urlInput.value).toBe('https://panels.example/s/strip_1')
     ;(form.bind.reason('illegal').onChange as () => void)()
-    type(form.bind.details.value, 'It copies my published book page for page.')
-    type(form.bind.nameInput.value, 'Ada Lovelace')
-    type(form.bind.emailInput.value, 'ada@example.com')
-    ;(form.bind.goodFaithInput.value.onChange as (event: Event) => void)({ target: { checked: true } } as unknown as Event)
+    type(form.bind.details, 'It copies my published book page for page.')
+    type(form.bind.nameInput, 'Ada Lovelace')
+    type(form.bind.emailInput, 'ada@example.com')
+    ;(form.bind.goodFaithInput.onChange as (event: Event) => void)({ target: { checked: true } } as unknown as Event)
     submit(form)
     expect(form.state.value).toBe('pending')
     await flush()
@@ -114,10 +114,10 @@ describe('useReportForm: a notice (DSA Art. 16)', () => {
     form.details.value = 'Threats in every panel.'
     form.goodFaith.value = true
     expect(form.contactRequired.value).toBe(true)
-    expect(form.bind.nameInput.value.required).toBe(true)
+    expect(form.bind.nameInput.required).toBe(true)
     await expect(form.send()).resolves.toBe(false)
     expect(form.errorField.value).toBe('name')
-    expect(form.bind.nameInput.value['aria-invalid']).toBe('true')
+    expect(form.bind.nameInput['aria-invalid']).toBe('true')
     form.reason.value = 'child_abuse'
     expect(form.contactRequired.value).toBe(false)
     await expect(form.send()).resolves.toBe(true)
@@ -150,7 +150,7 @@ describe('useReportForm: a notice (DSA Art. 16)', () => {
     expect(notice).not.toHaveBeenCalled()
     expect(form.state.value).toBe('refused')
     expect(form.errorField.value).toBe('reason')
-    expect(form.bind.reasons.value['aria-invalid']).toBe('true')
+    expect(form.bind.reasons['aria-invalid']).toBe('true')
     expect(form.labels.errorMessage(form.error.value)).toBe('Give a reason.')
   })
 
@@ -168,8 +168,8 @@ describe('useReportForm: a notice (DSA Art. 16)', () => {
     form.email.value = 'bot@example.com'
     form.goodFaith.value = true
     form.website.value = 'https://spam.example'
-    expect(form.bind.honeypot.value).toMatchObject({ 'hidden': true, 'aria-hidden': 'true' })
-    expect(form.bind.honeypotInput.value).toMatchObject({ 'name': 'nuxt-backend-trap', 'autocomplete': 'off', 'tabindex': -1, 'aria-hidden': 'true' })
+    expect(form.bind.honeypot).toMatchObject({ 'hidden': true, 'aria-hidden': 'true' })
+    expect(form.bind.honeypotInput).toMatchObject({ 'name': 'nuxt-backend-trap', 'autocomplete': 'off', 'tabindex': -1, 'aria-hidden': 'true' })
     await form.send()
     expect(notice).toHaveBeenCalledWith(expect.objectContaining({ website: 'https://spam.example' }))
     expect(form.announcement.value).toBe('Thanks. We received your report.')
@@ -341,9 +341,9 @@ describe('useSignInAlerts', () => {
     alerts.value = []
     const signIns = withComposable(() => useSignInAlerts())
     expect(signIns.status.value).toBe('No new device has signed in to your account.')
-    expect(signIns.bind.status.value).toMatchObject({ 'role': 'status', 'aria-live': 'polite' })
+    expect(signIns.bind.status).toMatchObject({ 'role': 'status', 'aria-live': 'polite' })
     alerts.value = undefined
     expect(signIns.isLoading.value).toBe(true)
-    expect(signIns.bind.root.value['aria-busy']).toBe('true')
+    expect(signIns.bind.root['aria-busy']).toBe('true')
   })
 })

@@ -2,10 +2,12 @@ import type { FunctionReference } from 'convex/server'
 import { computed, type ComputedRef, type MaybeRefOrGetter, toValue } from 'vue'
 import { useMutation } from 'nuxt-convex-module/client'
 import type { ActivationTaskView, ActivationView } from '../../../convex/events/activation.js'
-import { useActionState } from '../../core/utils/action-state'
+import { useActions } from '../../core/utils/actions'
 import { useAuthSession } from '../../auth/utils/auth-session'
 import type { BackendError } from '../../core/utils/backend-error'
-import { absentQuery, useLiveQuery } from '../../core/utils/live-query'
+import { useLiveQuery } from '../../core/utils/live-query'
+import { combineState } from '../../core/utils/state'
+import { defineBindings } from '../../core/utils/bindings'
 import { useApiNamespace } from '../../core/utils/namespace'
 import { type LabelGroupOverrides, useLabels, type UseLabelsReturn } from '../../core/composables/use-labels'
 
@@ -49,6 +51,8 @@ export interface UseActivationReturn {
   isVisible: ComputedRef<boolean>
   /** `true` until the first read lands. */
   isLoading: ComputedRef<boolean>
+  /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
   /** `true` while `dismiss` runs. */
   isPending: ComputedRef<boolean>
   /** Why the checklist could not be read, or dismissing failed; `null` otherwise. */
@@ -60,11 +64,11 @@ export interface UseActivationReturn {
   /** Attribute bindings with the accessibility attributes, for markup of your own. */
   bind: {
     /** The wrapper: a labelled region. */
-    root: ComputedRef<Record<string, unknown>>
+    readonly root: Record<string, unknown>
     /** The progress bar: the native `<progress>`, named and carrying the count in words. */
-    progress: ComputedRef<Record<string, unknown>>
+    readonly progress: Record<string, unknown>
     /** The dismiss button. */
-    dismiss: ComputedRef<Record<string, unknown>>
+    readonly dismiss: Record<string, unknown>
     /** One task's list item: its key and whether it is done. */
     task: (task: UseActivationReturn['tasks']['value'][number]) => Record<string, unknown>
   }
@@ -84,15 +88,15 @@ export interface UseActivationReturn {
  * const activation = useActivation()
  * </script>
  * <template>
- *   <section v-if="activation.isVisible.value" v-bind="activation.bind.root.value">
- *     <progress v-bind="activation.bind.progress.value" />
+ *   <section v-if="activation.isVisible.value" v-bind="activation.bind.root">
+ *     <progress v-bind="activation.bind.progress" />
  *     <ul>
  *       <li v-for="task in activation.tasks.value" :key="task.key" v-bind="activation.bind.task(task)">
  *         <NuxtLink v-if="task.to && !task.done" :to="task.to">{{ task.label }}</NuxtLink>
  *         <template v-else>{{ task.label }}</template>
  *       </li>
  *     </ul>
- *     <button v-bind="activation.bind.dismiss.value">Dismiss</button>
+ *     <button v-bind="activation.bind.dismiss">Dismiss</button>
  *   </section>
  * </template>
  * ```
@@ -104,11 +108,10 @@ export function useActivation(options: UseActivationOptions = {}): UseActivation
   const auth = useAuthSession()
   const signedOut = computed(() => !auth.isAuthenticated.value)
 
-  const read = api.getActivation
-    ? useLiveQuery(api.getActivation, () => (signedOut.value ? 'skip' : {}))
-    : absentQuery<ActivationView | null>()
+  const read = useLiveQuery(api.getActivation, () => (signedOut.value ? 'skip' : {}))
   const runDismiss = api.dismissActivation ? useMutation(api.dismissActivation) : null
-  const { isPending, failure, run } = useActionState(() => signedOut.value)
+  const actions = useActions({ signedOut: () => signedOut.value })
+  const { isPending, run } = actions
 
   const view = computed(() => (signedOut.value ? null : read.data.value ?? null))
   const tasks: UseActivationReturn['tasks'] = computed(() => (view.value?.tasks ?? []).map(task => ({ ...task, label: labels.lookup(task.label) ?? task.label })))
@@ -126,35 +129,36 @@ export function useActivation(options: UseActivationOptions = {}): UseActivation
     return dismissed === true
   }
 
-  const bind: UseActivationReturn['bind'] = {
-    root: computed(() => ({
+  const bind: UseActivationReturn['bind'] = defineBindings({
+    root: () => ({
       'role': 'region',
       'aria-label': labels.t('title'),
       'data-activation': 'root',
       'data-state': view.value === null ? 'loading' : view.value.isComplete ? 'complete' : 'open',
-    })),
-    progress: computed(() => ({
+    }),
+    progress: () => ({
       'value': done.value,
       'max': Math.max(total.value, 1),
       'aria-label': labels.t('progressLabel'),
       'aria-valuetext': labels.t('progress', { done: done.value, total: total.value }),
       'data-activation': 'progress',
-    })),
-    dismiss: computed(() => ({
+    }),
+    dismiss: () => ({
       'type': 'button',
       'data-activation': 'dismiss',
       ...(isPending.value ? { 'aria-disabled': 'true', 'data-state': 'pending' } : {}),
       'onClick': () => {
         void dismiss()
       },
-    })),
-    task: task => ({
+    }),
+    task: (task: UseActivationReturn['tasks']['value'][number]) => ({
       'data-activation': 'task',
       'data-task': task.key,
       'data-state': task.done ? 'done' : 'open',
     }),
-  }
+  })
 
+  const combined = combineState({ reads: [read], session: auth, actions: actions })
   return {
     tasks,
     done,
@@ -164,9 +168,10 @@ export function useActivation(options: UseActivationOptions = {}): UseActivation
     isDismissed,
     readOnly,
     isVisible: computed(() => total.value > 0 && !isDismissed.value),
-    isLoading: computed(() => auth.isLoading.value || (!signedOut.value && Boolean(api.getActivation) && read.isLoading.value)),
+    isLoading: combined.isLoading,
+    isReady: combined.isReady,
     isPending,
-    error: computed(() => (signedOut.value ? null : failure.value ?? read.error.value)),
+    error: combined.error,
     dismiss,
     labels,
     bind,

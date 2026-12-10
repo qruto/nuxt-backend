@@ -2,10 +2,10 @@ import type { FunctionReference } from 'convex/server'
 import { computed, getCurrentInstance, inject, onMounted, ref, watch, type ComputedRef } from 'vue'
 import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
 import type { PushConfig } from '../../../convex/email/notifications/index'
-import { useActionState } from '../../core/utils/action-state'
+import { useActions } from '../../core/utils/actions'
 import { isAppleMobile, isInstalled } from '../utils/display-mode'
 import type { BackendError } from '../../core/utils/backend-error'
-import { absentQuery, useLiveQuery } from '../../core/utils/live-query'
+import { useLiveQuery } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { devicePushManager, type PushDevice, pushDevice, PUSH_WORKER_SCOPE, PUSH_WORKER_URL, subscriptionFor, watchDevicePushSignOut } from '../utils/push-device'
 
@@ -73,10 +73,12 @@ export function usePushSubscription(options: UsePushSubscriptionOptions = {}): U
   const api = useBackendNamespace<PushSubscriptionApiRefs>('notifications', 'usePushSubscription', options.api)
   const auth = inject(ConvexAuthStateKey, null)
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
-  const config = api.getPushConfig ? useLiveQuery(api.getPushConfig, () => (signedOut.value ? 'skip' : {})) : absentQuery<PushConfig>()
+  const config = useLiveQuery(api.getPushConfig, () => (signedOut.value ? 'skip' : {}))
   const runSubscribe = api.subscribePush ? useMutation(api.subscribePush) : null
   const runUnsubscribe = api.unsubscribePush ? useMutation(api.unsubscribePush) : null
-  const { isPending, failure, run } = useActionState(() => signedOut.value)
+  const actions = useActions({ signedOut: () => signedOut.value })
+  const { isPending, run } = actions
+  const failure = actions.error
 
   // Browser state, read once mounted: nothing of it exists on the server.
   const capable = ref(false)

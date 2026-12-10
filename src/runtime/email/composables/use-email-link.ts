@@ -2,9 +2,9 @@ import type { FunctionReference } from 'convex/server'
 import { computed, type ComputedRef, ref, toValue, type MaybeRefOrGetter } from 'vue'
 import { useMutation } from 'nuxt-convex-module/client'
 import type { EmailLinkView } from '../../../convex/email/preferences/index'
-import { useActionState } from '../../core/utils/action-state'
+import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
-import { absentQuery, useLiveQuery } from '../../core/utils/live-query'
+import { useLiveQuery } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { type LabelGroupOverrides, useLabels } from '../../core/composables/use-labels'
 
@@ -83,10 +83,12 @@ export function useEmailLink(query: MaybeRefOrGetter<EmailLinkQuery>, options: U
     const { token, confirm } = toValue(query)
     return confirm ? { confirm } : token ? { token } : null
   })
-  const read = api.getEmailLink ? useLiveQuery(api.getEmailLink, () => args.value ?? 'skip') : absentQuery<EmailLinkView | null>()
+  const read = useLiveQuery(api.getEmailLink, () => args.value ?? 'skip')
   const runLeave = api.unsubscribeByLink ? useMutation(api.unsubscribeByLink) : null
   const runConfirm = api.confirmEmailTopic ? useMutation(api.confirmEmailTopic) : null
-  const { isPending, failure, run } = useActionState()
+  const actions = useActions()
+  const { isPending, run } = actions
+  const failure = actions.error
   const outcome = ref<'done' | 'done-all' | 'confirmed' | 'nothing' | null>(null)
 
   const link = computed(() => read.data.value ?? null)

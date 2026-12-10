@@ -3,10 +3,10 @@ import { computed, type ComputedRef, type MaybeRefOrGetter, ref, type Ref, toVal
 import { useMutation } from 'nuxt-convex-module/client'
 import type { SourceView } from '../../../convex/events/index'
 import { type CampaignTouch, SOURCE_ANSWERS, SOURCE_DETAIL_MAX } from '../../../convex/events/funnel'
-import { useActionState } from '../../core/utils/action-state'
+import { useActions } from '../../core/utils/actions'
 import { useAuthSession } from '../../auth/utils/auth-session'
 import type { BackendError } from '../../core/utils/backend-error'
-import { absentQuery, useLiveQuery } from '../../core/utils/live-query'
+import { useLiveQuery } from '../../core/utils/live-query'
 import { useApiNamespace } from '../../core/utils/namespace'
 import { useCampaign } from '../../billing/composables/use-campaign'
 
@@ -40,6 +40,8 @@ export interface UseHowDidYouHearReturn {
   isSignedOut: ComputedRef<boolean>
   /** `true` until the first read lands. */
   isLoading: ComputedRef<boolean>
+  /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
   /** `true` while the answer is saved. */
   isPending: ComputedRef<boolean>
   /** Why saving failed, else `null`. */
@@ -63,9 +65,11 @@ export function useHowDidYouHear(options: UseHowDidYouHearOptions = {}): UseHowD
   const auth = useAuthSession()
   const campaign = useCampaign()
   const signedOut = computed(() => !auth.isAuthenticated.value)
-  const read = api.getSource ? useLiveQuery(api.getSource, () => (signedOut.value ? 'skip' : {})) : absentQuery<SourceView | null>()
+  const read = useLiveQuery(api.getSource, () => (signedOut.value ? 'skip' : {}))
   const record = api.recordSource ? useMutation(api.recordSource) : null
-  const { isPending, failure, run } = useActionState(() => signedOut.value)
+  const actions = useActions({ signedOut: () => signedOut.value })
+  const { isPending, run } = actions
+  const failure = actions.error
   const chosen = ref<string | null>(null)
   const detail = ref('')
   const isDone = ref(false)
@@ -94,6 +98,7 @@ export function useHowDidYouHear(options: UseHowDidYouHearOptions = {}): UseHowD
     isDone,
     isSignedOut: signedOut,
     isLoading: computed(() => auth.isLoading.value || (!signedOut.value && Boolean(api.getSource) && read.isLoading.value)),
+    isReady: computed(() => !auth.isLoading.value && read.isReady.value),
     isPending,
     error: computed(() => failure.value),
     submit: async () => {

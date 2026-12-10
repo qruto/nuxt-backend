@@ -2,9 +2,10 @@ import type { FunctionReference } from 'convex/server'
 import { computed, inject, ref, toValue, watch, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
 import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
 import type { MintedShareLink, ShareLinkState } from '../../../convex/data/storage'
-import { useActionState } from '../../core/utils/action-state'
+import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
-import { absentQuery, useLiveQuery } from '../../core/utils/live-query'
+import { useLiveQuery } from '../../core/utils/live-query'
+import { combineState } from '../../core/utils/state'
 import { useBackendNamespace } from '../../core/utils/namespace'
 
 export type { MintedShareLink, ShareLinkState } from '../../../convex/data/storage'
@@ -30,6 +31,8 @@ export interface UseShareLinkReturn {
   url: Readonly<Ref<string | null>>
   /** `true` while the link is first read. */
   isLoading: ComputedRef<boolean>
+  /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
   /** `true` while `enable()` or `revoke()` runs. */
   isPending: ComputedRef<boolean>
   /** Why the last action failed, else why the link could not be read, else `null`. */
@@ -64,12 +67,11 @@ export function useShareLink(table: MaybeRefOrGetter<string>, id: MaybeRefOrGett
     const row = toValue(id)
     return row ? { table: toValue(table), id: row } : null
   })
-  const read = api.getShareLink
-    ? useLiveQuery(api.getShareLink, () => (signedOut.value || !target.value ? 'skip' : target.value))
-    : absentQuery<ShareLinkState | null>()
+  const read = useLiveQuery(api.getShareLink, () => (signedOut.value || !target.value ? 'skip' : target.value))
   const runEnable = api.enableShareLink ? useMutation(api.enableShareLink) : null
   const runRevoke = api.revokeShareLink ? useMutation(api.revokeShareLink) : null
-  const { isPending, failure, run } = useActionState(() => signedOut.value)
+  const actions = useActions({ signedOut: () => signedOut.value })
+  const { isPending, run } = actions
   // The link this tab minted: another row, or the link turned off anywhere, forgets it.
   const url = ref<string | null>(null)
   const sharedAt = computed(() => (signedOut.value ? null : read.data.value?.sharedAt ?? null))
@@ -89,13 +91,15 @@ export function useShareLink(table: MaybeRefOrGetter<string>, id: MaybeRefOrGett
     return target.value
   }
 
+  const state = combineState({ reads: [read], actions })
   return {
     shared: computed(() => sharedAt.value !== null),
     sharedAt,
     url,
-    isLoading: computed(() => !signedOut.value && target.value !== null && read.isLoading.value),
+    isLoading: state.isLoading,
+    isReady: state.isReady,
     isPending,
-    error: computed(() => failure.value ?? (signedOut.value ? null : read.error.value)),
+    error: state.error,
     enable: () => run(async () => {
       const minted = await mutationOrThrow(runEnable, 'enableShareLink')(current())
       url.value = minted.url

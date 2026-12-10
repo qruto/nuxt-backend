@@ -41,14 +41,14 @@ const { t } = label.labels
 <template>
   <span
     data-backend
-    v-bind="label.bind.root.value"
+    v-bind="label.bind.root"
   >
     <template v-if="label.hasDetails.value">
-      <button v-bind="label.bind.trigger.value">
+      <button v-bind="label.bind.trigger">
         <slot>{{ t('label') }}</slot>
       </button>
-      <span v-bind="label.bind.details.value">
-        <strong v-bind="label.bind.heading.value">{{ t('details') }}</strong>
+      <span v-bind="label.bind.details">
+        <strong v-bind="label.bind.heading">{{ t('details') }}</strong>
         <span
           v-if="label.models.value"
           data-ai-label="models"
@@ -57,7 +57,7 @@ const { t } = label.labels
           v-if="label.madeOn.value"
           data-ai-label="date"
         >{{ t('madeOn', { date: label.madeOn.value }) }}</span>
-        <a v-bind="label.bind.verify.value">{{ t('verify') }}</a>
+        <a v-bind="label.bind.verify">{{ t('verify') }}</a>
       </span>
     </template>
     <span

@@ -8,7 +8,7 @@ import { useBackendConfig } from '../../core/composables/use-backend-config'
 import { useBackendPagePath } from '../../core/composables/use-backend-page-path'
 import { type LabelGroupOverrides, useLabels } from '../../core/composables/use-labels'
 import { displayName } from '../../core/utils/format'
-import { absentQuery, useLiveQuery } from '../../core/utils/live-query'
+import { useLiveQuery } from '../../core/utils/live-query'
 import { useApiNamespace } from '../../core/utils/namespace'
 
 // The legal pages, headless: the company details from
@@ -221,10 +221,11 @@ interface ConsentDocumentsApi {
  */
 export function useConsentVersions() {
   const api = useApiNamespace<ConsentDocumentsApi>('account')
-  const read = api?.getConsentTerms ? useLiveQuery(api.getConsentTerms, () => ({})) : absentQuery<ConsentDocuments>()
+  const read = useLiveQuery(api?.getConsentTerms, () => ({}))
   return {
     version: (kind: string): string | null => read.data.value?.documents?.find(document => document.kind === kind)?.version ?? null,
     isLoading: read.isLoading,
+    isReady: read.isReady,
   }
 }
 

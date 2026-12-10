@@ -4,7 +4,7 @@ import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
 import type { AuditEntry, AuditPage } from '../../../convex/events/index'
 import type { BackendError } from '../../core/utils/backend-error'
 import { useCursorPages } from '../../core/utils/cursor-pages'
-import { absentQuery, type LiveQuery, useLiveQuery } from '../../core/utils/live-query'
+import { type LiveQuery, useLiveQuery } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { useReaderKey } from '../../core/utils/reader'
 
@@ -120,15 +120,13 @@ export function useAuditLog(options: UseAuditLogOptions = {}): UseAuditLogReturn
   const args = (which: AuditScope) => () => signedOut.value || scope.value !== which
     ? 'skip' as const
     : { paginationOpts: { numItems: limit.value, cursor: pages.cursor.value } }
-  const reads = Object.fromEntries((Object.keys(QUERIES) as AuditScope[]).map((which) => {
-    const query = api[QUERIES[which]]
-    return [which, query ? useLiveQuery(query, args(which)) : absentQuery<AuditPage | null>()]
-  })) as Record<AuditScope, LiveQuery<AuditPage | null>>
-  const read = computed(() => reads[scope.value])
+  const read = (which: AuditScope): LiveQuery<AuditPage | null> => useLiveQuery(api[QUERIES[which]], args(which))
+  const reads: Record<AuditScope, LiveQuery<AuditPage | null>> = { mine: read('mine'), workspace: read('workspace'), all: read('all') }
+  const current = computed(() => reads[scope.value])
 
-  const isLoading = computed(() => authLoading.value || (!signedOut.value && Boolean(api[QUERIES[scope.value]]) && read.value.isLoading.value))
+  const isLoading = computed(() => authLoading.value || (!signedOut.value && Boolean(api[QUERIES[scope.value]]) && current.value.isLoading.value))
 
-  const data = computed(() => read.value.data.value)
+  const data = computed(() => current.value.data.value)
 
   return {
     events: computed(() => {
@@ -143,7 +141,7 @@ export function useAuditLog(options: UseAuditLogOptions = {}): UseAuditLogReturn
     hasPrevious: pages.hasPrevious,
     isLoading,
     isRefused: computed(() => !signedOut.value && data.value === null),
-    error: computed(() => (signedOut.value ? null : read.value.error.value)),
+    error: computed(() => (signedOut.value ? null : current.value.error.value)),
     next: pages.next,
     previous: pages.previous,
     reset: pages.reset,

@@ -1,7 +1,7 @@
 import type { FunctionReference } from 'convex/server'
 import { computed, type ComputedRef, type MaybeRefOrGetter, toValue } from 'vue'
 import type { BackendError } from '../../core/utils/backend-error'
-import { absentQuery, useLiveQuery, warnCallShape } from '../../core/utils/live-query'
+import { useLiveQuery, warnCallShape } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
 
 /** Email delivery status (mirrors the component `status` query). */
@@ -35,6 +35,8 @@ export interface UseEmailStatusReturn {
   status: ComputedRef<string | undefined>
   /** `true` until the first status for the current id lands; `false` while paused. */
   isLoading: ComputedRef<boolean>
+  /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
   /** Why the status could not be read, or `null`. A failed delivery is `isFailed`, not this. */
   error: ComputedRef<BackendError | null>
   /** `true` once the email is delivered. */
@@ -65,18 +67,17 @@ export function useEmailStatus(options: UseEmailStatusOptions): UseEmailStatusRe
   warnCallShape('useEmailStatus', options, 'useEmailStatus({ emailId })')
   const email = useBackendNamespace<EmailApi>('email', 'useEmailStatus', options?.api)
 
-  const read = email.getEmailStatus
-    ? useLiveQuery(email.getEmailStatus, computed(() => {
-        const id = toValue(options?.emailId)?.trim()
-        return id ? { emailId: id } : 'skip'
-      }))
-    : absentQuery<EmailStatus | null>()
+  const read = useLiveQuery(email.getEmailStatus, computed(() => {
+    const id = toValue(options?.emailId)?.trim()
+    return id ? { emailId: id } : 'skip'
+  }))
   const data = read.data
 
   return {
     data,
     status: computed(() => data.value?.status),
     isLoading: read.isLoading,
+    isReady: read.isReady,
     error: read.error,
     isDelivered: computed(() => data.value?.status === 'delivered'),
     isFailed: computed(() => Boolean(data.value && (data.value.bounced || data.value.complained || data.value.failed))),

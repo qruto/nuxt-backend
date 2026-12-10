@@ -19,7 +19,7 @@ describe('#backend/a11y', () => {
     expect(action.bind['aria-disabled']).toBeUndefined()
     expect(action.bind['data-state']).toBe('idle')
     const first = action.run()
-    expect(action.pending.value).toBe(true)
+    expect(action.isPending.value).toBe(true)
     expect(action.bind['aria-disabled']).toBe('true')
     expect(action.bind['data-state']).toBe('pending')
     // A second press while it runs does nothing.
@@ -27,7 +27,7 @@ describe('#backend/a11y', () => {
     expect(fn).toHaveBeenCalledTimes(1)
     release()
     await expect(first).resolves.toBe('done')
-    expect(action.pending.value).toBe(false)
+    expect(action.isPending.value).toBe(false)
   })
 
   it('keeps a failure in `error` and never rejects', async () => {
