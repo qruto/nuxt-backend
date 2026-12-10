@@ -25,5 +25,5 @@ export const commerce: readonly Composable[] = [
 
 /** An amount as the billing pages show it. */
 export const format: readonly Composable[] = [
-  { name: 'formatBillingAmount', from: './runtime/billing/composables/billing-format' },
+  { name: 'formatMoney', from: './runtime/core/utils/format' },
 ]

@@ -1408,7 +1408,7 @@
       "summary": "Read a refusal out of anything a call threw or resolved with: a `backendError()` from a Convex function, the rate limiter's own `RateLimited` error, an auth client's `{ data, error }` result or its `error`, a Better Auth `APIError`, and any of these as an `Error`'s `cause`.",
       "url": "/docs/reference/nuxt/composables"
     },
-    "formatBillingAmount": {
+    "formatMoney": {
       "tab": "Billing",
       "tier": "stable",
       "summary": "Money the way the provider states it — a minor-unit integer plus an ISO currency code — rendered in `locale`, else the app's active `@nuxtjs/i18n` locale, else English: never the visitor's own, so a server render and the browser write it alike.",

@@ -3,7 +3,7 @@ import { computed, inject, reactive, useId } from 'vue'
 import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
 import type { ReportedSubject, ReportNotice, ReportsConsole } from '../../../../convex/ai/reports/index'
 import type { ReportReason } from '../../../../convex/ai/reports/rules'
-import { formatBillingDate } from '../../../billing/composables/billing-format'
+import { formatDate } from '../../../core/utils/format'
 import { useAdminChanges } from '../../utils/admin-changes'
 import type { ConfirmFn } from '../../../core/utils/confirmation'
 import { absentQuery, useLiveQuery } from '../../../core/utils/live-query'
@@ -113,7 +113,7 @@ export function useReportsTab(confirm?: () => ConfirmFn | undefined) {
     }, () => t('reports.appealDecided'))
   }
 
-  const date = (at: number) => formatBillingDate(at, { dateStyle: 'medium', timeStyle: 'short' }, locale.value)
+  const date = (at: number) => formatDate(at, { dateStyle: 'medium', timeStyle: 'short' }, locale.value)
 
   return {
     id,

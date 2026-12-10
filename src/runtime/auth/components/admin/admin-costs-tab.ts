@@ -1,6 +1,7 @@
 import { computed, useId } from 'vue'
 import { COST_WINDOWS, type PersonCost, personName, useAiCosts } from '../../../ai/composables/use-ai-costs'
 import { useLabels } from '../../../core/composables/use-labels'
+import { formatNumber } from '../../../core/utils/format'
 
 // The Costs tab's state, headless: `AdminCosts.vue` renders it. What each
 // person's AI calls cost over a window of days, in total and per person,
@@ -16,8 +17,8 @@ export function useCostsTab() {
   const { t, errorMessage, locale } = useLabels('admin')
   const id = useId()
 
-  const money = (usd: number) => new Intl.NumberFormat(locale.value, { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: usd > 0 && usd < 1 ? 4 : 2 }).format(usd)
-  const count = (value: number) => new Intl.NumberFormat(locale.value).format(value)
+  const money = (usd: number) => formatNumber(usd, { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: usd > 0 && usd < 1 ? 4 : 2 }, locale.value)
+  const count = (value: number) => formatNumber(value, undefined, locale.value)
 
   return {
     id,

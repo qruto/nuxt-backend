@@ -9,7 +9,7 @@ import { useTwoFactor } from '../../composables/use-two-factor'
 import { useAuthSession } from '../../utils/auth-session'
 import { useConfirmation } from '../../../core/utils/confirmation'
 import { focusedIn, focusStranded, returnFocus } from '../../../core/utils/focus-return'
-import { inLocale } from '../../../core/utils/intl'
+import { DATE_AND_TIME, formatDate } from '../../../core/utils/format'
 import { useSettingsMessage } from '../../utils/settings-message'
 import ConfirmDialog from '../../../core/components/ConfirmDialog.vue'
 import { useSignInAlertsState } from './security-alerts'
@@ -64,7 +64,7 @@ const alerts = useSignInAlertsState()
 const { withReauthentication } = useReauthentication()
 const labels = useLabels('security', () => props.labels)
 const { t, errorMessage, locale } = labels
-const date = (value: string | number | Date) => inLocale(locale.value, tag => new Date(value).toLocaleString(tag))
+const date = (value: string | number | Date) => formatDate(value, DATE_AND_TIME, locale.value)
 const { note, message } = useSettingsMessage()
 
 /**

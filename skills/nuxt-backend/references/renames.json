@@ -36,6 +36,24 @@
       "section": "The package requires Convex 1.49, and the workflow component moves to 0.5",
       "note": "the workflow component 0.5 pages with Convex's own pagination: a cursor kept from before the upgrade is no longer valid, and a query that paginates anything else cannot call it",
       "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-package-requires-convex-149-and-the-workflow-component-moves-to-05"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "function",
+      "from": "formatBillingAmount()",
+      "to": "formatMoney()",
+      "change": "renamed",
+      "section": "Composables take their subject first, and billing reads one query",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bformatBillingAmount\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
     }
   ]
 }

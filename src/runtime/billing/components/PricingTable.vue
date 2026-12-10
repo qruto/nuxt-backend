@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, useId, type Ref } from 'vue'
 import { useRoute } from '#imports'
-import { formatBillingAmount, formatBillingDate, formatUnitPrice } from '../composables/billing-format'
+import { formatDate, formatMoney, formatPercent, formatUnitPrice } from '../../core/utils/format'
 import { useBackendConfig } from '../../core/composables/use-backend-config'
 import { useBackendPagePath } from '../../core/composables/use-backend-page-path'
 import { useBilling } from '../composables/use-billing'
@@ -211,7 +211,7 @@ function resolvePlan(card: PricingPlan, offer: PricedPlan): ResolvedPlan | null 
     name: offer.name,
     interval: at,
     priceAt,
-    price: formatBillingAmount(priceAt.amount, priceCurrency, locale.value),
+    price: formatMoney(priceAt.amount, priceCurrency, locale.value),
     ...(priceAt.credits ? { credits: priceAt.credits } : {}),
     ...(priceAt.savings === undefined ? {} : { savings: priceAt.savings }),
     ...(priceAt.trial ? { trial: priceAt.trial } : {}),
@@ -252,7 +252,7 @@ const resolvedPacks = computed<ResolvedPack[]>(() => {
       ...card,
       offer,
       name: offer.name,
-      price: formatBillingAmount(offer.amount, offer.currency, locale.value),
+      price: formatMoney(offer.amount, offer.currency, locale.value),
       ...(offer.credits ? { credits: offer.credits.units } : {}),
       ...(offer.perCredit === undefined ? {} : { perCredit: formatUnitPrice(offer.perCredit, offer.currency, locale.value) }),
       ...(offer.lessPerCredit === undefined ? {} : { lessPerCredit: offer.lessPerCredit }),
@@ -358,7 +358,7 @@ const confirm = createCancelConfirm({
   isBusy: () => pending.value !== null && pending.value === currentPlan.value?.key,
   confirm: () => currentPlan.value && cancelPlan(currentPlan.value.key),
   t,
-  endsOn: () => formatBillingDate(billing.subscription.value?.currentPeriodEnd, { dateStyle: 'medium' }, locale.value) || null,
+  endsOn: () => formatDate(billing.subscription.value?.currentPeriodEnd, { dateStyle: 'medium' }, locale.value) || null,
 })
 // A subscriber's switch takes one step too: the price it moves to, when,
 // and how the period's difference is settled, then the button that switches.
@@ -371,7 +371,7 @@ const change = createPlanChangeConfirm({
   change: planChange,
   confirm: target => (billing.pass.value === null ? switchTo(target.key) : checkOutFromPass(target.key)),
   t,
-  date: value => formatBillingDate(value, { dateStyle: 'medium' }, locale.value) || null,
+  date: value => formatDate(value, { dateStyle: 'medium' }, locale.value) || null,
   gifted: target => t('changeGifted', { price: target.price }),
 })
 function cancelPlan(key: string): Promise<void> {
@@ -474,7 +474,7 @@ function planAction(plan: ResolvedPlan): PlanAction {
   }
   // The subscription moves here when its period ends: say when, rather than
   // offer the same change again.
-  if (plan.scheduledFor) return { kind: 'note', hook: 'plan-scheduled', text: t('scheduled', { date: formatBillingDate(plan.scheduledFor, { dateStyle: 'medium' }, locale.value) }) }
+  if (plan.scheduledFor) return { kind: 'note', hook: 'plan-scheduled', text: t('scheduled', { date: formatDate(plan.scheduledFor, { dateStyle: 'medium' }, locale.value) }) }
   if (billing.isSubscribed.value) {
     // Their own plan at the other interval is a switch of billing period; a
     // retired one is never switched to. A switch asks first: a subscriber's
@@ -504,13 +504,8 @@ function planAction(plan: ResolvedPlan): PlanAction {
 /** What a promotion takes off one payment: its percentage, else its amount in the price's currency. */
 function promotionOff(offer: PricedOffer, currency: string): string {
   const percent = promotion.value?.percentOff
-  if (percent === undefined) return formatBillingAmount(offer.off, currency, locale.value)
-  try {
-    return new Intl.NumberFormat(locale.value, { style: 'percent', maximumFractionDigits: 2 }).format(percent / 100)
-  }
-  catch {
-    return `${percent}%`
-  }
+  if (percent === undefined) return formatMoney(offer.off, currency, locale.value)
+  return formatPercent(percent / 100, 2, locale.value)
 }
 
 providePricingView({
@@ -538,11 +533,11 @@ providePricingView({
   packPromotion: (pack) => {
     const offer = pack.promotion
     if (!offer || !promotion.value) return null
-    return t('promotion.pack', { off: promotionOff(offer, pack.offer.currency), price: formatBillingAmount(offer.amount, pack.offer.currency, locale.value) })
+    return t('promotion.pack', { off: promotionOff(offer, pack.offer.currency), price: formatMoney(offer.amount, pack.offer.currency, locale.value) })
   },
   promotionEnds: () => {
     const ends = promotion.value?.endsAt
-    return ends ? t('promotion.ends', { date: formatBillingDate(ends, { dateStyle: 'medium' }, locale.value) }) : null
+    return ends ? t('promotion.ends', { date: formatDate(ends, { dateStyle: 'medium' }, locale.value) }) : null
   },
   manages,
   confirm,

@@ -11,7 +11,7 @@
  * @internal
  */
 import { computed, ref, useId } from 'vue'
-import { formatBillingDate } from '../../../billing/composables/billing-format'
+import { formatDate } from '../../../core/utils/format'
 import type { BackendLabels, LabelKey } from '../../../core/composables/use-labels'
 import { useReferralAdmin } from '../../../billing/composables/use-referral-admin'
 import { useAdminChanges } from '../../utils/admin-changes'
@@ -29,7 +29,7 @@ const id = useId()
 
 const data = referrals.console
 const states = ['claimed', 'held', 'rewarded', 'voided', 'capped', 'flagged'] as const
-const date = (at: number | null) => (at === null ? '' : formatBillingDate(at, { dateStyle: 'medium' }, locale.value))
+const date = (at: number | null) => (at === null ? '' : formatDate(at, { dateStyle: 'medium' }, locale.value))
 const flagsText = (flags: readonly string[]) => flags.map(flag => t(`referrals.flagNames.${flag}` as LabelKey<BackendLabels['admin']>)).join(', ')
 const program = computed(() => data.value?.program)
 

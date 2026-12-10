@@ -6,7 +6,7 @@ import { useBackendPagePath } from '../../core/composables/use-backend-page-path
 import { useLabels } from '../../core/composables/use-labels'
 import { useAuthSession } from '../../auth/utils/auth-session'
 import { useHydrated } from '../../core/utils/hydrated'
-import { inLocale } from '../../core/utils/intl'
+import { formatDate } from '../../core/utils/format'
 import { useShownFirst } from '../utils/shown-first'
 import { VNodes } from '../../core/utils/vnodes'
 import { type ImpersonationNoticeContext, turnedOff } from './notices'
@@ -48,7 +48,7 @@ const endsAt = computed(() => {
   const time = at == null ? Number.NaN : new Date(at as string | number | Date).getTime()
   return Number.isFinite(time) ? time : null
 })
-const ends = computed(() => endsAt.value === null || !hydrated.value ? null : inLocale(locale.value, tag => new Date(endsAt.value!).toLocaleTimeString(tag, { hour: 'numeric', minute: '2-digit' })))
+const ends = computed(() => endsAt.value === null || !hydrated.value ? null : formatDate(endsAt.value, { hour: 'numeric', minute: '2-digit' }, locale.value))
 
 async function stop(): Promise<void> {
   if (auth.isPending.value) return

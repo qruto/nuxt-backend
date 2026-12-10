@@ -11,18 +11,16 @@ import { addMonths, type MeterUnit } from '../../../convex/billing/catalog.js'
 import type { QuotaUsage } from '../../../convex/billing/types/records.js'
 import type { CancelFlowState, CancelOutcome, SaveOffer, WithdrawalPeriod } from '../../../convex/billing/types/lifecycle.js'
 import { openProviderUrl } from '../utils/open-url'
-import { toBillingDate } from './billing-format'
+import { toDate } from '../../core/utils/format'
 import { createCheckout, notConfigured } from './billing-provider'
 
 export type { CancelFlowState, CancelOutcome, SaveOffer, WithdrawalPeriod }
 
 // The helpers the billing composables and components share live in
-// billing-format.ts and billing-provider.ts, re-exported here and documented
-// on this module's reference page. TypeDoc lists a page's symbols by
-// declaring file, then position, and `useBilling` is the page's last
-// function: the functions moved to files that sort before this one (a
-// file under utils/ would sort after it), and every type stayed.
-export { formatBillingAmount, toBillingDate } from './billing-format'
+// core/utils/format.ts and billing-provider.ts; the auto-imported one and the
+// provider's are re-exported here and documented on this module's reference
+// page. TypeDoc lists a page's symbols by declaring file, then position.
+export { formatMoney } from '../../core/utils/format'
 export { createCheckout, createProviderPager } from './billing-provider'
 
 /** A billing-provider product (loose — the provider owns the full shape; cast as needed). */
@@ -935,8 +933,8 @@ export function useBilling(options: UseBillingOptions = {}): UseBillingReturn {
     const subscription = currentSubscription.value
     return subscription === undefined ? undefined : subscription === null ? null : subscription.status
   })
-  const trialEnd = field(subscription => toBillingDate(subscription.trialEnd))
-  const resumesAt = field(subscription => toBillingDate(subscription.resumesAt))
+  const trialEnd = field(subscription => toDate(subscription.trialEnd))
+  const resumesAt = field(subscription => toDate(subscription.resumesAt))
 
   // Who may buy and manage, as the server decides it on every billing call.
   const { canManage, saveOffers, softOptIn, pause: canPause } = useBillingAccess(billing.getBillingAccess)
@@ -965,18 +963,18 @@ export function useBilling(options: UseBillingOptions = {}): UseBillingReturn {
         : productTerms.value.get(subscription.productId)?.interval
     const waits = fromInterval === 'year' && target?.interval === 'month'
     const now = Date.now()
-    const trial = subscription.status === 'trialing' || (toBillingDate(subscription.trialEnd)?.getTime() ?? 0) > now
+    const trial = subscription.status === 'trialing' || (toDate(subscription.trialEnd)?.getTime() ?? 0) > now
     // During a trial the provider carries it over to a plan with a trial of
     // its own, counted from the trial's start; else the trial ends and the
     // new plan's first period is charged. A product not known yet keeps it.
-    const trialCarries = !target || trialRunsAt(target.trial, toBillingDate(subscription.trialStart), now)
+    const trialCarries = !target || trialRunsAt(target.trial, toDate(subscription.trialStart), now)
     return {
       productId,
       ...(target ? { plan: target.plan } : {}),
       ...(target?.interval ? { interval: target.interval } : {}),
       ...(fromInterval ? { fromInterval } : {}),
       applies: waits ? 'period_end' : 'now',
-      appliesAt: waits ? toBillingDate(subscription.currentPeriodEnd) : null,
+      appliesAt: waits ? toDate(subscription.currentPeriodEnd) : null,
       proration: waits || (trial && trialCarries) ? 'none' : 'now',
       trial,
       rule: waits ? 'paid_year' : null,
@@ -1035,7 +1033,7 @@ export function useBilling(options: UseBillingOptions = {}): UseBillingReturn {
     isFinishingCheckout: computed(() => finishingCheckout.value),
     pendingChange: computed(() => {
       const change = currentSubscription.value?.pendingChange as Record<string, unknown> | null | undefined
-      const appliesAt = toBillingDate(change?.appliesAt)
+      const appliesAt = toDate(change?.appliesAt)
       if (!change || typeof change.productId !== 'string' || !appliesAt) return null
       return { productId: change.productId, appliesAt }
     }),

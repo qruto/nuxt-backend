@@ -2,7 +2,9 @@ import type { Addition, Rename } from '../index'
 import { COMPOSABLE_SHAPE } from './sections'
 
 /** 0.7.0's renames of the browser: composables, components, pages and the client entry points. */
-export const CLIENT_RENAMES: readonly Rename[] = []
+export const CLIENT_RENAMES: readonly Rename[] = [
+  { release: '0.7.0', kind: 'function', from: 'formatBillingAmount()', to: 'formatMoney()', change: 'renamed', section: COMPOSABLE_SHAPE, scope: ['app/**/*.{vue,ts}', 'components/**/*.vue', 'pages/**/*.vue', 'composables/**/*.ts', 'layouts/**/*.vue'], match: '\\bformatBillingAmount\\b', auto: true },
+]
 
 /** The draft of 0.7.0's client renames, ahead of the code: see {@link DRAFT_RENAMES}. */
 export const CLIENT_DRAFT: readonly Rename[] = [

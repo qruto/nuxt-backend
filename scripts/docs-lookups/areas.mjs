@@ -46,7 +46,7 @@ export const COMPOSABLE_AREAS = {
   useGiftForm: 'billing',
   useGiftList: 'billing',
   useWithdrawal: 'billing',
-  formatBillingAmount: 'billing',
+  formatMoney: 'billing',
   useReferrals: 'billing',
   useReferralInvite: 'billing',
   useReferralAdmin: 'auth',

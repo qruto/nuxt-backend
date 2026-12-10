@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useId } from 'vue'
 import { isTargeted, MAINTENANCE_MESSAGE_MAX } from '../../../../convex/flags/rules'
-import { formatBillingDate } from '../../../billing/composables/billing-format'
+import { formatDate } from '../../../core/utils/format'
 import { type AdminFlag, type FlagOverride, useFlagAdmin } from '../../../flags/composables/use-flags'
 import { useLabels, type BackendLabels, type LabelKey } from '../../../core/composables/use-labels'
 import { useReauthentication } from '../../composables/use-reauthentication'
@@ -190,7 +190,7 @@ async function remove(flag: AdminFlag): Promise<void> {
 }
 
 const busy = (key: string) => (running.value === key ? 'true' : undefined)
-const changed = (flag: AdminFlag) => t('flags.changed', { date: formatBillingDate(flag.updatedAt, { dateStyle: 'medium', timeStyle: 'short' }, locale.value) })
+const changed = (flag: AdminFlag) => t('flags.changed', { date: formatDate(flag.updatedAt, { dateStyle: 'medium', timeStyle: 'short' }, locale.value) })
 const everyoneWords: Record<Everyone, AdminKey> = { default: 'flags.everyoneDefault', on: 'flags.everyoneOn', off: 'flags.everyoneOff' }
 const listFields = ['users', 'workspaces', 'plans'] as const
 </script>

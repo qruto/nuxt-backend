@@ -1,5 +1,6 @@
 import type { MeterUnit } from '../../../convex/billing/catalog.js'
 import { useLabels } from '../../core/composables/use-labels'
+import { pluralRule } from '../../core/utils/format'
 import { inLocale } from '../../core/utils/intl'
 
 /** What the packaged labels fill `{unit}` with: a meter's unit in the reader's words. */
@@ -29,7 +30,7 @@ const SEVERAL = 5
  */
 export function useMeterUnit(): MeterUnitWords {
   const { lookup, locale } = useLabels('credits')
-  const category = (count: number) => inLocale(locale.value ?? 'en', tag => new Intl.PluralRules(tag).select(count))
+  const category = (count: number) => pluralRule(count, locale.value)
   return {
     word: (unit, count = SEVERAL) => {
       const form = category(count)

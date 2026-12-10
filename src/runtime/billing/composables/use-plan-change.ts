@@ -5,7 +5,7 @@ import { useActionState } from '../../core/utils/action-state'
 import type { BackendError } from '../../core/utils/backend-error'
 import { CONFIRMED_PRORATION, planChangeWhen } from '../utils/plan-change-confirm'
 import { pricingCheckout } from '../utils/pricing-checkout'
-import { formatBillingAmount, formatBillingDate } from './billing-format'
+import { formatMoney, formatDate } from '../../core/utils/format'
 import { useBilling, type CheckoutOptions, type PlanChangePreview } from './use-billing'
 import { useCampaign } from './use-campaign'
 import { useLabels, type BackendLabels, type LabelGroupOverrides, type LabelKey } from '../../core/composables/use-labels'
@@ -209,7 +209,7 @@ export function usePlanChange(options: UsePlanChangeOptions = {}): UsePlanChange
       name: plan.name,
       // Its own plan at the other period is named with it: "Pro, billed yearly".
       plan: ownPlan(plan) ? t(`billedAt.${interval}` as LabelKey<BackendLabels['pricing']>, { plan: plan.name }) : plan.name,
-      price: `${formatBillingAmount(price.amount, price.currency, locale.value)}${t(`period.${interval}` as LabelKey<BackendLabels['pricing']>)}`,
+      price: `${formatMoney(price.amount, price.currency, locale.value)}${t(`period.${interval}` as LabelKey<BackendLabels['pricing']>)}`,
       interval,
       amount: price.amount,
       currency: price.currency,
@@ -273,7 +273,7 @@ export function usePlanChange(options: UsePlanChangeOptions = {}): UsePlanChange
           price: target.value.price,
           gifted: t('changeGifted', { price: target.value.price }),
           t,
-          date: value => formatBillingDate(value, { dateStyle: 'medium' }, locale.value) || null,
+          date: value => formatDate(value, { dateStyle: 'medium' }, locale.value) || null,
         })
       : ''),
     open: (next) => {

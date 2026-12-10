@@ -1052,63 +1052,6 @@ Fetches one page from a provider-history action.
 
 ## Functions
 
-### toBillingDate()
-
-```ts
-function toBillingDate(value): Date | null;
-```
-
-Provider timestamps reach the client as ISO strings (the component's cache
-stores them that way) but as epoch numbers when an action forwards the SDK's
-`Date` through Convex's JSON wire. Accept both, and never hand a component an
-`Invalid Date`.
-
-#### Parameters
-
-| Parameter | Type |
-| ------ | ------ |
-| `value` | `unknown` |
-
-#### Returns
-
-`Date` \| `null`
-
-***
-
-### formatBillingAmount()
-
-```ts
-function formatBillingAmount(
-   amount, 
-   currency?, 
-   locale?
-): string;
-```
-
-Money the way the provider states it — a minor-unit integer plus an ISO
-currency code — rendered in `locale`, else the app's active
-`@nuxtjs/i18n` locale, else English: never the visitor's own, so a server
-render and the browser write it alike. The minor unit is the one the
-provider states the currency in: cents for USD and EUR (`1999` is
-$19.99), hundredths for HUF and ISK too (`500000` is HUF 5,000), the yen
-itself for JPY (`1999` is ¥1,999), a fils for KWD (three digits). A whole
-amount shows no decimals. Without a currency the amount counts in cents; an
-unknown code falls back to the bare amount rather than throwing mid-render.
-
-#### Parameters
-
-| Parameter | Type |
-| ------ | ------ |
-| `amount` | `number` |
-| `currency?` | `string` \| `null` |
-| `locale?` | `string` \| `undefined` |
-
-#### Returns
-
-`string`
-
-***
-
 ### createCheckout()
 
 ```ts
@@ -1210,3 +1153,37 @@ const { isSubscribed, checkout, isPending, error } = useBilling()
   </button>
 </template>
 ```
+
+***
+
+### formatMoney()
+
+```ts
+function formatMoney(
+   amount, 
+   currency?, 
+   locale?
+): string;
+```
+
+Money the way the provider states it — a minor-unit integer plus an ISO
+currency code — rendered in `locale`, else the app's active
+`@nuxtjs/i18n` locale, else English: never the visitor's own, so a server
+render and the browser write it alike. The minor unit is the one the
+provider states the currency in: cents for USD and EUR (`1999` is
+$19.99), hundredths for HUF and ISK too (`500000` is HUF 5,000), the yen
+itself for JPY (`1999` is ¥1,999), a fils for KWD (three digits). A whole
+amount shows no decimals. Without a currency the amount counts in cents; an
+unknown code falls back to the bare amount rather than throwing mid-render.
+
+#### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `amount` | `number` |
+| `currency?` | `string` \| `null` |
+| `locale?` | `string` \| `undefined` |
+
+#### Returns
+
+`string`

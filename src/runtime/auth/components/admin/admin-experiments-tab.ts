@@ -2,6 +2,7 @@ import { computed, ref } from 'vue'
 import { EXPERIMENT_MIN_EXPOSURES, type RateInterval } from '../../../../convex/events/funnel'
 import { type ExperimentResult, useExperimentResults } from '../../../flags/composables/use-experiment'
 import { useLabels } from '../../../core/composables/use-labels'
+import { formatDate, formatNumber, formatPercent } from '../../../core/utils/format'
 import { useReauthentication } from '../../composables/use-reauthentication'
 
 // The Experiments view's state, headless: `AdminExperiments.vue` renders
@@ -25,10 +26,10 @@ export function useExperimentsTab() {
   const picking = ref<string | null>(null)
   const failure = ref<unknown>(null)
 
-  const count = (value: number) => new Intl.NumberFormat(locale.value).format(value)
-  const percent = (value: number) => new Intl.NumberFormat(locale.value, { style: 'percent', maximumFractionDigits: 1 }).format(value)
+  const count = (value: number) => formatNumber(value, undefined, locale.value)
+  const percent = (value: number) => formatPercent(value, 1, locale.value)
   const interval = (value: RateInterval) => t('experiments.interval', { rate: percent(value.rate), low: percent(value.low), high: percent(value.high) })
-  const date = (at: number) => new Intl.DateTimeFormat(locale.value, { day: 'numeric', month: 'short', year: 'numeric' }).format(at)
+  const date = (at: number) => formatDate(at, { day: 'numeric', month: 'short', year: 'numeric' }, locale.value)
 
   /** Its status in words: running, stopped, or showing its winner to everyone. */
   const status = (experiment: ExperimentResult) => experiment.winner

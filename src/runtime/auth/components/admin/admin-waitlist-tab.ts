@@ -1,5 +1,5 @@
 import { computed, reactive, ref, useId, watch } from 'vue'
-import { formatBillingDate } from '../../../billing/composables/billing-format'
+import { formatDate } from '../../../core/utils/format'
 import { useWaitlistAdmin, type WaitlistCaps, type WaitlistEntryRow, type WaitlistStatus } from '../../../access/composables/use-waitlist-admin'
 import { useAdminChanges } from '../../utils/admin-changes'
 import type { ConfirmFn } from '../../../core/utils/confirmation'
@@ -132,7 +132,7 @@ export function useWaitlistTab(confirm?: () => ConfirmFn | undefined) {
     busy,
     confirmation,
     statusName: (status: WaitlistStatus) => t(`waitlist.statuses.${status}`),
-    date: (at: number) => formatBillingDate(at, { dateStyle: 'medium' }, locale.value),
+    date: (at: number) => formatDate(at, { dateStyle: 'medium' }, locale.value),
     answersText: (entry: WaitlistEntryRow) => Object.entries(entry.answers).map(([question, answer]) => `${question}: ${answer}`).join(', '),
     filter,
     applyFilter,

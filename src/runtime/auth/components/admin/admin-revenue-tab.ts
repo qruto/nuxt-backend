@@ -3,6 +3,7 @@ import { minorUnitDigits, toMajorUnits } from '../../../../convex/core/money.js'
 import { REVENUE_INTERVALS, type RevenueMetric, type RevenueReport } from '../../../../convex/billing/types/revenue'
 import { REVENUE_WINDOWS, useRevenue } from '../../../billing/composables/use-revenue'
 import { useLabels } from '../../../core/composables/use-labels'
+import { formatDate, formatNumber, formatPercent } from '../../../core/utils/format'
 
 // The Revenue view's state, headless: `AdminRevenue.vue` renders it. The
 // billing provider's metrics over a window, as figures, series for the
@@ -43,10 +44,10 @@ export function useRevenueTab() {
   // Amounts arrive in the currency's smallest unit (the report states none:
   // dollars): shown in its main one, with the digits a small amount needs.
   const digits = minorUnitDigits(REVENUE_CURRENCY)
-  const money = (minor: number | null) => minor === null ? '—' : new Intl.NumberFormat(locale.value, { style: 'currency', currency: REVENUE_CURRENCY, maximumFractionDigits: Math.abs(minor) < 10 ** digits && minor !== 0 ? digits + 2 : digits }).format(toMajorUnits(minor, REVENUE_CURRENCY))
-  const count = (value: number | null) => value === null ? '—' : new Intl.NumberFormat(locale.value).format(value)
-  const rate = (value: number | null) => value === null ? '—' : new Intl.NumberFormat(locale.value, { style: 'percent', maximumFractionDigits: 1 }).format(value)
-  const day = (at: number) => new Intl.DateTimeFormat(locale.value, revenue.interval.value === 'month' ? { month: 'short', year: 'numeric', timeZone: 'UTC' } : { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(at)
+  const money = (minor: number | null) => minor === null ? '—' : formatNumber(toMajorUnits(minor, REVENUE_CURRENCY), { style: 'currency', currency: REVENUE_CURRENCY, maximumFractionDigits: Math.abs(minor) < 10 ** digits && minor !== 0 ? digits + 2 : digits }, locale.value)
+  const count = (value: number | null) => value === null ? '—' : formatNumber(value, undefined, locale.value)
+  const rate = (value: number | null) => value === null ? '—' : formatPercent(value, 1, locale.value)
+  const day = (at: number) => formatDate(at, revenue.interval.value === 'month' ? { month: 'short', year: 'numeric', timeZone: 'UTC' } : { day: 'numeric', month: 'short', timeZone: 'UTC' }, locale.value)
 
   /** A metric's points over the periods, formatted as `format` says. */
   const series = (data: RevenueReport, metric: RevenueMetric, format: (value: number | null) => string): ChartSeries => {

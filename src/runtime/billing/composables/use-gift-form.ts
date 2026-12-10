@@ -7,7 +7,7 @@ import { useActiveLocale } from '../../core/utils/active-locale'
 import { failureOf, type BackendError } from '../../core/utils/backend-error'
 import { giftDeliveryTime, useGiftDays } from '../utils/gift-days'
 import { onSite } from '../utils/pricing-bindings'
-import { formatBillingAmount } from './billing-format'
+import { formatMoney } from '../../core/utils/format'
 import { useBackendPagePath } from '../../core/composables/use-backend-page-path'
 import { useGifts } from './use-gifts'
 import { usePricing } from './use-pricing'
@@ -191,11 +191,11 @@ export function useGiftForm(options: UseGiftFormOptions = {}): UseGiftFormReturn
   const choice = computed<GiftChoice | null>(() => {
     if (kind.value === 'pack') {
       const chosen = packs.value.find(entry => entry.key === pack.value)
-      return chosen ? { kind: 'pack', key: chosen.key, name: chosen.name, amount: chosen.amount, currency: chosen.currency, price: formatBillingAmount(chosen.amount, chosen.currency, locale()) } : null
+      return chosen ? { kind: 'pack', key: chosen.key, name: chosen.name, amount: chosen.amount, currency: chosen.currency, price: formatMoney(chosen.amount, chosen.currency, locale()) } : null
     }
     const length = lengths.value.find(entry => entry.months === months.value)
     return chosenPlan.value && length
-      ? { kind: 'pass', key: chosenPlan.value.key, name: chosenPlan.value.name, months: length.months, amount: length.amount, currency: length.currency, price: formatBillingAmount(length.amount, length.currency, locale()) }
+      ? { kind: 'pass', key: chosenPlan.value.key, name: chosenPlan.value.name, months: length.months, amount: length.amount, currency: length.currency, price: formatMoney(length.amount, length.currency, locale()) }
       : null
   })
 

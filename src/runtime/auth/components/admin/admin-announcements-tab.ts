@@ -1,5 +1,5 @@
 import { computed, reactive, useId } from 'vue'
-import { formatBillingDate } from '../../../billing/composables/billing-format'
+import { formatDate } from '../../../core/utils/format'
 import { type AnnouncementAudience, type AnnouncementRow, useAnnouncementsAdmin } from '../../../email/composables/use-announcements'
 import { useAdminChanges } from '../../utils/admin-changes'
 import type { ConfirmFn } from '../../../core/utils/confirmation'
@@ -88,7 +88,7 @@ export function useAnnouncementsTab(confirm?: () => ConfirmFn | undefined) {
     await change(`cancel:${row.id}`, () => admin.cancel(row.id), () => t('announcements.cancelled'))
   }
 
-  const date = (at: number) => formatBillingDate(at, { dateStyle: 'medium', timeStyle: 'short' }, locale.value)
+  const date = (at: number) => formatDate(at, { dateStyle: 'medium', timeStyle: 'short' }, locale.value)
 
   /** Where a notice stands: live until, ended or expired. */
   const noticeState = (row: AnnouncementRow): { key: 'live' | 'ended' | 'expired', text: string } => {

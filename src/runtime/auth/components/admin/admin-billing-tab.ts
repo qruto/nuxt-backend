@@ -3,7 +3,7 @@ import { computed, inject, ref, useId } from 'vue'
 import { refDebounced } from '@vueuse/core'
 import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
 import type { BillingConsole } from '../../../../convex/billing/index'
-import { formatBillingAmount, formatBillingDate } from '../../../billing/composables/billing-format'
+import { formatMoney, formatDate } from '../../../core/utils/format'
 import { type BackendLabels, type LabelKey, useLabels, valueLabel } from '../../../core/composables/use-labels'
 import { absentQuery, useLiveQuery } from '../../../core/utils/live-query'
 import { useBackendNamespace } from '../../../core/utils/namespace'
@@ -43,7 +43,7 @@ export function useBillingTab() {
   const reasons = useLabels('cancelFlow')
   const id = useId()
 
-  const date = (at: number) => formatBillingDate(at, { dateStyle: 'medium', timeStyle: 'short' }, locale.value)
+  const date = (at: number) => formatDate(at, { dateStyle: 'medium', timeStyle: 'short' }, locale.value)
   /** What an offer gave: a pause of some months, a cheaper plan, or a win-back discount. */
   const offerText = (row: SaveOfferRow) => row.kind === 'pause'
     ? t('billing.offers.pause', { count: row.months ?? 1 })
@@ -55,7 +55,7 @@ export function useBillingTab() {
   const priceText = (row: ConsentRow) => {
     const interval = ['day', 'week', 'month', 'year'].includes(row.interval) ? row.interval : 'month'
     return t('billing.price', {
-      amount: formatBillingAmount(row.amount, row.currency, locale.value),
+      amount: formatMoney(row.amount, row.currency, locale.value),
       every: t(`billing.every.${interval}` as LabelKey<BackendLabels['admin']>, { count: row.intervalCount }),
     })
   }

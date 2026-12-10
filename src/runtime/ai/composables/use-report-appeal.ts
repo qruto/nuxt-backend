@@ -6,7 +6,7 @@ import { appealTokenOf } from '../../../convex/ai/reports/rules.js'
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
 import { absentQuery, useLiveQuery } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
-import { formatBillingDate } from '../../billing/composables/billing-format'
+import { formatDate } from '../../core/utils/format'
 import { type LabelGroupOverrides, useLabels, type UseLabelsReturn } from '../../core/composables/use-labels'
 
 export type { AppealView } from '../../../convex/ai/reports/index.js'
@@ -144,7 +144,7 @@ export function useReportAppeal(token?: MaybeRefOrGetter<string | null | undefin
     isPending: computed(() => pending.value),
     error,
     send,
-    formatDate: at => formatBillingDate(at, { dateStyle: 'long' }, labels.locale.value),
+    formatDate: at => formatDate(at, { dateStyle: 'long' }, labels.locale.value),
     labels,
   }
 }

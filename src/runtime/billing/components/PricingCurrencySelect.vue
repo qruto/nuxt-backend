@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { displayName } from '../../core/utils/format'
 import type { PricingCurrencySelectProps } from '../../parts'
 import { usePricingView } from './pricing-table'
 
@@ -15,17 +16,11 @@ const { t, locale } = view.labels
 
 /** A currency's name in the reader's language, with its code (`Euro (EUR)`); the code alone where `Intl` has no name for it. */
 const names = computed(() => {
-  let display: Intl.DisplayNames | undefined
-  try {
-    display = new Intl.DisplayNames(locale.value ? [locale.value] : undefined, { type: 'currency' })
-  }
-  catch {
-    display = undefined
-  }
+  const tag = locale.value
   return (code: string) => {
     const upper = code.toUpperCase()
-    const name = display?.of(upper)
-    return name && name !== upper ? `${name} (${upper})` : upper
+    const name = displayName(upper, 'currency', tag)
+    return name !== upper ? `${name} (${upper})` : upper
   }
 })
 const choose = (event: Event) => props.pricing.setCurrency((event.target as HTMLSelectElement).value)

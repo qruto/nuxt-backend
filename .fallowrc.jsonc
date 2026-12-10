@@ -134,10 +134,7 @@
     { "file": "src/runtime/events/composables/use-activation.ts", "exports": ["ActivationTask"] },
     { "file": "src/runtime/core/composables/use-backend-page-path.ts", "exports": ["BackendPageKey"] },
     { "file": "src/runtime/auth/utils/auth-session.ts", "exports": ["SignInMethod"] },
-    { "file": "src/runtime/core/utils/label-registry.ts", "exports": ["registerLabels"] },
-    // Documented on the useBilling reference page beside formatBillingAmount;
-    // the packaged components read dates through formatBillingDate instead.
-    { "file": "src/runtime/billing/composables/use-billing.ts", "exports": ["toBillingDate"] }
+    { "file": "src/runtime/core/utils/label-registry.ts", "exports": ["registerLabels"] }
   ],
 
   // Installed on purpose, never imported by name.

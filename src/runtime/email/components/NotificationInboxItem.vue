@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed, resolveComponent } from 'vue'
-import { formatBillingDate } from '../../billing/composables/billing-format'
+import { formatDate } from '../../core/utils/format'
 import type { NotificationInboxItemProps } from '../../parts'
 
 /** One notification of `<NotificationInbox>`: its title, the line under it and when it happened. It links where it happened when it has a place to go, else it is a button that marks it read. */
 defineOptions({ name: 'NotificationInboxItem' })
 const props = defineProps<NotificationInboxItemProps>()
 const { t, locale } = props.inbox.labels
-const when = computed(() => formatBillingDate(props.notification.at, { dateStyle: 'medium', timeStyle: 'short' }, locale.value))
+const when = computed(() => formatDate(props.notification.at, { dateStyle: 'medium', timeStyle: 'short' }, locale.value))
 const iso = computed(() => new Date(props.notification.at).toISOString())
 const link = resolveComponent('NuxtLink')
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { formatBillingDate } from '../../../billing/composables/billing-format'
+import { formatDate } from '../../../core/utils/format'
 import type { AccountDeletionProps } from '../../../parts'
 import { useAccountDataView } from './account-data'
 
@@ -43,7 +43,7 @@ function keydown(event: KeyboardEvent) {
       {{ t('deleteTitle') }}
     </h3>
     <p data-account="warning">
-      {{ t('scheduledNote', { date: formatBillingDate(waiting.deletesAt, { dateStyle: 'long' }, locale) }) }}
+      {{ t('scheduledNote', { date: formatDate(waiting.deletesAt, { dateStyle: 'long' }, locale) }) }}
     </p>
     <button
       data-account="keep"

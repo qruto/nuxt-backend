@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, h, nextTick, ref, useId, watch, type Ref } from 'vue'
 import { busyAttributes } from '../../core/a11y'
-import { formatBillingDate } from '../../billing/composables/billing-format'
+import { formatDate } from '../../core/utils/format'
 import type { ReceivedGift } from '../../billing/composables/use-billing'
 import { useGifts } from '../../billing/composables/use-gifts'
 import { refusalText, useLabels } from '../../core/composables/use-labels'
@@ -144,7 +144,7 @@ const named = (gift: ReceivedGift) => `${partId(gift.id, 'message')} ${partId(gi
           <span
             :id="partId(gift.id, 'date')"
             data-gift="date"
-          >{{ formatBillingDate(gift.createdAt, { dateStyle: 'medium' }, locale) }}</span>
+          >{{ formatDate(gift.createdAt, { dateStyle: 'medium' }, locale) }}</span>
           <button
             data-gift="claim"
             type="button"

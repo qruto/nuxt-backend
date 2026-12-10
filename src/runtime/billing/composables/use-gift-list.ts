@@ -1,5 +1,5 @@
 import { computed, type ComputedRef, ref, type Ref, toValue, type MaybeRefOrGetter } from 'vue'
-import { formatBillingDate } from './billing-format'
+import { formatDate } from '../../core/utils/format'
 import type { ReceivedGift, SentGift } from './use-billing'
 import { useGifts } from './use-gifts'
 import { type LabelGroupOverrides, refusalText, useLabels } from '../../core/composables/use-labels'
@@ -148,7 +148,7 @@ export function useGiftList(options: UseGiftListOptions = {}): UseGiftListReturn
   }
   const whatOf = (gift: { pack?: string, plan?: string, months?: number, item?: string }): string =>
     gift.plan && gift.months ? t('itemPass', { count: gift.months, plan: nameOf(gift.plan) }) : t('itemPack', { name: nameOf(gift.pack ?? gift.item) })
-  const date = (at: number | undefined): string => (at === undefined ? '' : formatBillingDate(at, { dateStyle: 'medium' }, locale.value))
+  const date = (at: number | undefined): string => (at === undefined ? '' : formatDate(at, { dateStyle: 'medium' }, locale.value))
 
   const received = computed<ReceivedGiftView[]>(() => (gifts.received.value ?? []).map(gift => ({
     id: gift.id,

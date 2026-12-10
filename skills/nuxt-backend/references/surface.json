@@ -1128,7 +1128,7 @@
   "autoImports": {
     "composables": [
       "PhotoPrepError",
-      "formatBillingAmount",
+      "formatMoney",
       "getBackendError",
       "isPhotoFile",
       "preparePhoto",
