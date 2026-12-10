@@ -541,7 +541,7 @@ Where a limit's bucket is keyed, one per kind of key.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="caller"></a> `caller?` | [`AuthRateLimitName`](#authratelimitname) | Per signed-in caller, by user id: opening more sessions does not multiply it. |
+| <a id="caller"></a> `caller?` | `"write"` \| [`AuthRateLimitName`](#authratelimitname) | Per signed-in caller, by user id: opening more sessions does not multiply it. `write` is the shared limit every `user` and `member` write of the package spends, unless it opts out (`limit: false` in core/packaged.ts). |
 | <a id="address"></a> `address?` | [`AuthRateLimitName`](#authratelimitname) | Per address the request names, by a digest of it. |
 | <a id="client"></a> `client?` | [`AuthRateLimitName`](#authratelimitname) | Per client network address, by an HMAC of it under the auth secret. |
 | <a id="entity"></a> `entity?` | `string` | Per billing entity (the workspace, or the account with `billTo: 'user'`). |
@@ -557,7 +557,7 @@ One row: what a write takes.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="recentsignin"></a> `recentSignIn` | `number` \| `null` | How recent a sign-in it takes, in seconds since the person signed in to the session (`RECENT_SIGN_IN_SECONDS`, ten minutes, on every row of the package's); `null` for none. An older sign-in is refused as `reauthentication_required`. An impersonated session never passes, since no sign-in of the person's own stands behind it: `forbidden`, reason `impersonating`. |
+| <a id="recentsignin"></a> `recentSignIn` | `number` \| `null` | How recent a sign-in it takes, in milliseconds since the person signed in to the session (`RECENT_SIGN_IN_TTL`, ten minutes, on every row of the package's); `null` for none. An older sign-in is refused as `reauthentication_required`. An impersonated session never passes, since no sign-in of the person's own stands behind it: `forbidden`, reason `impersonating`. |
 | <a id="impersonation"></a> `impersonation` | `"refused"` \| `"allowed"` | A session an administrator opened by impersonating the account: `'refused'` as `forbidden`, reason `impersonating`. |
 | <a id="limit"></a> `limit` | [`SensitiveLimit`](#sensitivelimit) \| `null` | The limits it spends, each keyed as its field says; `null` for none. |
 
@@ -913,7 +913,7 @@ Sign-in, the `auth` key of `defineBackend`: methods, gates, workspaces.
 ### AccountOptions
 
 ```ts
-type AccountOptions = Omit<SetupAccountOptions, "audit" | "billing" | "email" | "paths">;
+type AccountOptions = Omit<SetupAccountOptions, "audit" | "billing" | "email" | "paths" | "rateLimiter">;
 ```
 
 Account data, the `account` key of `defineBackend`: export, erasure, consents.
@@ -1804,16 +1804,17 @@ An app's own tables join through `setupAccount({ sources })`.
 
 ***
 
-### RECENT\_SIGN\_IN\_SECONDS
+### RECENT\_SIGN\_IN\_TTL
 
 ```ts
-const RECENT_SIGN_IN_SECONDS: 600 = 600;
+const RECENT_SIGN_IN_TTL: number;
 ```
 
-How recent a sign-in a sensitive action takes, in seconds: ten minutes.
-One constant for the whole package: Better Auth's `session.freshAge` (the
-passkey routes' own check), every row of the sensitive-action table that
-asks for a recent sign-in, and `requireRecentSignIn`'s default `within`.
+How recent a sign-in a sensitive action takes, in milliseconds: ten
+minutes. One window for the whole package: Better Auth's
+`session.freshAge` (the passkey routes' own check), every row of the
+sensitive-action table that asks for a recent sign-in, `recentSignIn: true`
+on a function, and `requireRecentSignIn`'s default `within`.
 
 ***
 

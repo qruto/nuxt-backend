@@ -8,7 +8,7 @@ import { getBackendError } from '#hub/errors'
 import { setupAudit } from '#hub/audit'
 import type { AnnouncementsConsole, LiveAnnouncement } from '../../src/convex/email/announcements/index'
 import { setupEmail } from '#hub/email'
-import { RECENT_SIGN_IN_SECONDS } from '#hub/constants'
+import { RECENT_SIGN_IN_TTL } from '#hub/constants'
 
 // Announcements end to end: an administrator publishes a notice from the
 // admin console's Announcements tab, every signed-in person sees it live
@@ -129,7 +129,7 @@ describe('the Announcements tab', () => {
     expect(await refusal((await asUser(t)).mutation(publish, input))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
     const root = await administrator()
     expect(await refusal((await asUser(t, { role: 'admin', impersonatedBy: root.userId })).mutation(publish, input))).toMatchObject({ code: 'forbidden', data: { reason: 'impersonating' } })
-    const stale = await asUser(t, { role: 'admin', signedInAt: Date.now() - (RECENT_SIGN_IN_SECONDS + 60) * 1000 })
+    const stale = await asUser(t, { role: 'admin', signedInAt: Date.now() - (RECENT_SIGN_IN_TTL + 60_000) })
     expect(await refusal(stale.mutation(publish, input))).toMatchObject({ code: 'reauthentication_required' })
     expect(await root.query(consoleRef, {})).toMatchObject({ topics: [{ key: 'productNews', name: 'Product news' }], canBroadcast: false, postalAddress: true, audiences: { accounts: false, waitlist: false } })
   })

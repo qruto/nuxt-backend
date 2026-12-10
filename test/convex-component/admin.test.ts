@@ -5,6 +5,12 @@ import { asUser, defineBackendTestApp, seedWorkspace } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import type { AdminUserDetail, AdminUserPage, AdminWorkspaceDetail, AdminWorkspacePage } from 'nuxt-backend/auth'
 import { setupAdmin } from '#hub/admin'
+import { getBackendError } from '#hub/errors'
+
+/** The code an administrator's read refused with, or `null` when it answered. */
+function refusedWith(call: Promise<unknown>) {
+  return call.then(() => null, (error: unknown) => getBackendError(error)?.code ?? String(error))
+}
 
 // The admin console's reads over the mounted component: every account and
 // every workspace for an administrator whose role is read fresh, and `null`
@@ -78,7 +84,7 @@ describe('listUsers', () => {
     expect(row).toMatchObject({ banned: true, banReason: 'Spam', banExpires: 1_900_000_000_000 })
   })
 
-  test('answers null to anyone who is not an administrator now', async () => {
+  test('refuses anyone who is not an administrator now', async () => {
     const member = await asUser(t)
     const visit = await asUser(t, { role: 'admin', impersonatedBy: 'someone' })
     const demoted = await asUser(t, { role: 'admin' })
@@ -87,7 +93,7 @@ describe('listUsers', () => {
     await update(banned.userId, { banned: true })
     const anonymous: Pick<typeof member, 'query'> = t
     for (const caller of [anonymous, member, visit, demoted, banned]) {
-      expect(await caller.query(listUsers, { paginationOpts: page() })).toBeNull()
+      expect(await refusedWith(caller.query(listUsers, { paginationOpts: page() }))).toMatch(/^(?:unauthenticated|forbidden)$/)
     }
   })
 
@@ -95,7 +101,7 @@ describe('listUsers', () => {
     const support = await asUser(t, { role: 'editor, support' })
     const admin = await asUser(t, { role: 'admin' })
     expect(await support.query(makeFunctionReference<'query'>('support:listUsers'), { paginationOpts: page() })).not.toBeNull()
-    expect(await admin.query(makeFunctionReference<'query'>('support:listUsers'), { paginationOpts: page() })).toBeNull()
+    expect(await refusedWith(admin.query(makeFunctionReference<'query'>('support:listUsers'), { paginationOpts: page() }))).toBe('forbidden')
   })
 })
 
@@ -143,9 +149,9 @@ describe('getUser', () => {
     expect(detail?.truncated).toBe(true)
   })
 
-  test('answers null to anyone who is not an administrator', async () => {
+  test('refuses anyone who is not an administrator', async () => {
     const ada = await asUser(t)
-    expect(await ada.query(getUser, { userId: ada.userId })).toBeNull()
+    expect(await refusedWith(ada.query(getUser, { userId: ada.userId }))).toBe('forbidden')
   })
 })
 
@@ -181,9 +187,9 @@ describe('workspaces', () => {
     expect(detail?.truncated).toBe(false)
   })
 
-  test('answer null to a workspace\'s own owner, who is no administrator', async () => {
+  test('refuse a workspace\'s own owner, who is no administrator', async () => {
     const owner = await asUser(t)
-    expect(await owner.query(listWorkspaces, { paginationOpts: page() })).toBeNull()
-    expect(await owner.query(getWorkspace, { workspaceId: owner.workspaceId })).toBeNull()
+    expect(await refusedWith(owner.query(listWorkspaces, { paginationOpts: page() }))).toBe('forbidden')
+    expect(await refusedWith(owner.query(getWorkspace, { workspaceId: owner.workspaceId }))).toBe('forbidden')
   })
 })

@@ -1,10 +1,12 @@
-import { type FunctionReference, type GenericDataModel, type GenericQueryCtx, paginationOptsValidator, queryGeneric, type RegisteredQuery } from 'convex/server'
+import { type FunctionReference, type GenericDataModel, type GenericQueryCtx, paginationOptsValidator, type RegisteredQuery } from 'convex/server'
 import { v } from 'convex/values'
 import { DEFAULT_ADMIN_ROLES } from '../../core/constants.js'
-import { type AdapterFindOne, type Administrators, createAccessReads, isAdministrator, isAdministratorNow, requireAdministratorNow } from '../../core/policy.js'
+import { type Administrators, isAdministrator } from '../../core/policy.js'
+import { packagedBuilders } from '../../core/packaged.js'
+import { vAdminUserDetail, vAdminUserPage, vAdminWorkspaceDetail, vAdminWorkspacePage, vFunnelReport } from './validators.js'
 import type { FunnelReport } from '../../events/funnel.js'
 import type { Email } from '../../email/index.js'
-import { createReports, type ReportsApi, type ReportsOptions } from '../../ai/reports/index.js'
+import { createReports, type ReportsApi, type ReportsOptions, type ReportsRateLimiter } from '../../ai/reports/index.js'
 import { type BackendPaths, resolveBackendPaths } from '../../core/paths.js'
 
 export type { WebhookDeliveryRow, WebhookOutcome, WebhookReplay } from './webhooks.js'
@@ -155,18 +157,18 @@ type PaginationArgs = typeof paginationOptsValidator.type
 export interface AdminApi {
   /**
    * A page of accounts, newest first; `search` keeps those whose address
-   * contains it, in lower case. `null` for anyone who is not an
-   * administrator.
+   * contains it, in lower case. Refused (`forbidden`) to anyone who is
+   * not an administrator.
    */
-  listUsers: RegisteredQuery<'public', { search?: string, paginationOpts: PaginationArgs }, Promise<AdminUserPage | null>>
-  /** One account with its workspaces and device sessions. `null` for anyone who is not an administrator, and for an account that does not exist. */
+  listUsers: RegisteredQuery<'public', { search?: string, paginationOpts: PaginationArgs }, Promise<AdminUserPage>>
+  /** One account with its workspaces and device sessions, `null` for an account that does not exist. Refused (`forbidden`) to anyone who is not an administrator. */
   getUser: RegisteredQuery<'public', { userId: string }, Promise<AdminUserDetail | null>>
   /**
    * A page of workspaces, newest first; `search` keeps those whose name
-   * contains it, as typed. `null` for anyone who is not an administrator.
+   * contains it, as typed. Refused (`forbidden`) to anyone who is not an administrator.
    */
-  listWorkspaces: RegisteredQuery<'public', { search?: string, paginationOpts: PaginationArgs }, Promise<AdminWorkspacePage | null>>
-  /** One workspace with its members and open invitations. `null` for anyone who is not an administrator, and for a workspace that does not exist. */
+  listWorkspaces: RegisteredQuery<'public', { search?: string, paginationOpts: PaginationArgs }, Promise<AdminWorkspacePage>>
+  /** One workspace with its members and open invitations, `null` for a workspace that does not exist. Refused (`forbidden`) to anyone who is not an administrator. */
   getWorkspace: RegisteredQuery<'public', { workspaceId: string }, Promise<AdminWorkspaceDetail | null>>
   /**
    * The growth funnel over the last `weeks` (1 to 26) up to the week
@@ -219,6 +221,8 @@ export interface SetupAdminOptions<DM extends GenericDataModel = GenericDataMode
    * `{SITE_URL}{paths.report}` (`pages.report`, `/report` by default).
    */
   paths?: Partial<BackendPaths>
+  /** The app's one rate limiter (`defineBackend` passes it), which the report forms spend `report` and `reportGlobal` of; without it, the package's own limits on the mounted rate limiter. */
+  rateLimiter?: ReportsRateLimiter
 }
 
 /** {@link SetupAdminOptions} with content duties on. */
@@ -301,8 +305,8 @@ function boundedPage(options: PaginationArgs): PaginationArgs {
 
 /**
  * The admin console's reads: every account and every workspace, for an
- * administrator, read fresh from the auth tables. Each answers `null` to
- * anyone else: signed out, an account whose role (read fresh, never from
+ * administrator, read fresh from the auth tables. Each refuses anyone else
+ * (`unauthenticated` signed out, else `forbidden`): an account whose role (read fresh, never from
  * the token) is no administrator role, a banned or deleted one, a session
  * an administrator opened by impersonating someone.
  * The console's writes are the auth routes', held to the sensitive-action
@@ -352,12 +356,11 @@ export function setupAdmin(components: AdminComponents, typedOptions: object = {
   const adapter = (components.backend as { adapter: { findOne: FindOne, findMany: FindMany } }).adapter
   // The launch access's ledger, in a component that has it.
   const ticketOf = (components.backend as { access?: { ticketOf?: FunctionReference<'query', 'internal', { userId: string }, { kind: string, label?: string } | null> } }).access?.ticketOf
-  const reads = createAccessReads(adapter.findOne as unknown as AdapterFindOne)
   const adminRoles: readonly string[] = options.adminRoles ?? DEFAULT_ADMIN_ROLES
   const administrators: Administrators = { roles: adminRoles, userIds: options.adminUserIds ?? [] }
 
-  /** Whether the caller may read the console: an administrator now, in person. */
-  const administrator = (ctx: GenericQueryCtx<GenericDataModel>, what: string): Promise<boolean> => isAdministratorNow(ctx, reads, administrators, what)
+  // Every read here is an administrator's, now and in person: anyone else reads `null`.
+  const fn = packagedBuilders({ components: components as never, administrators })
 
   const userOf = (row: UserRow): AdminUser => {
     const role = row.role || 'user'
@@ -398,10 +401,11 @@ export function setupAdmin(components: AdminComponents, typedOptions: object = {
     return { rows: result.page as T[], more: !result.isDone }
   }
 
-  const listUsers = queryGeneric({
+  const listUsers = fn.query('listUsers', {
+    policy: { access: 'admin' },
     args: { search: v.optional(v.string()), paginationOpts: paginationOptsValidator },
-    handler: async (ctx, { search, paginationOpts }): Promise<AdminUserPage | null> => {
-      if (!await administrator(ctx, 'listUsers')) return null
+    returns: vAdminUserPage,
+    handler: async (ctx, { search, paginationOpts }): Promise<AdminUserPage> => {
       const term = searchTerm(search, true)
       const result = await ctx.runQuery(adapter.findMany, {
         model: 'user',
@@ -413,10 +417,11 @@ export function setupAdmin(components: AdminComponents, typedOptions: object = {
     },
   })
 
-  const getUser = queryGeneric({
+  const getUser = fn.query('getUser', {
+    policy: { access: 'admin' },
     args: { userId: v.string() },
+    returns: v.union(vAdminUserDetail, v.null()),
     handler: async (ctx, { userId }): Promise<AdminUserDetail | null> => {
-      if (!await administrator(ctx, 'getUser')) return null
       const row = await byId<UserRow>(ctx, 'user', userId)
       if (!row) return null
       const workspaces: AdminMembership[] = []
@@ -442,10 +447,11 @@ export function setupAdmin(components: AdminComponents, typedOptions: object = {
     },
   })
 
-  const listWorkspaces = queryGeneric({
+  const listWorkspaces = fn.query('listWorkspaces', {
+    policy: { access: 'admin' },
     args: { search: v.optional(v.string()), paginationOpts: paginationOptsValidator },
-    handler: async (ctx, { search, paginationOpts }): Promise<AdminWorkspacePage | null> => {
-      if (!await administrator(ctx, 'listWorkspaces')) return null
+    returns: vAdminWorkspacePage,
+    handler: async (ctx, { search, paginationOpts }): Promise<AdminWorkspacePage> => {
       const term = searchTerm(search, false)
       const result = await ctx.runQuery(adapter.findMany, {
         model: 'organization',
@@ -457,10 +463,11 @@ export function setupAdmin(components: AdminComponents, typedOptions: object = {
     },
   })
 
-  const getWorkspace = queryGeneric({
+  const getWorkspace = fn.query('getWorkspace', {
+    policy: { access: 'admin' },
     args: { workspaceId: v.string() },
+    returns: v.union(vAdminWorkspaceDetail, v.null()),
     handler: async (ctx, { workspaceId }): Promise<AdminWorkspaceDetail | null> => {
-      if (!await administrator(ctx, 'getWorkspace')) return null
       const workspace = await byId<OrganizationRow>(ctx, 'organization', workspaceId)
       if (!workspace) return null
       const members: AdminWorkspaceMember[] = []
@@ -489,16 +496,17 @@ export function setupAdmin(components: AdminComponents, typedOptions: object = {
   const funnelReport = (components.backend as { funnel: { report: FunctionReference<'query', 'internal', { weeks: number, until?: number }, FunnelReport> } }).funnel.report
 
   // Counted inside the deployment; the window comes from the caller, so the read stays a pure function of the data.
-  const getFunnel = queryGeneric({
+  const getFunnel = fn.query('getFunnel', {
+    policy: { access: 'admin' },
     args: { weeks: v.number(), until: v.optional(v.number()) },
+    returns: vFunnelReport,
     handler: async (ctx, { weeks, until }): Promise<FunnelReport> => {
-      await requireAdministratorNow(ctx, reads, administrators, 'getFunnel')
       return ctx.runQuery(funnelReport, { weeks, ...(until === undefined ? {} : { until }) })
     },
   })
 
   const reports = options.reports
-    ? createReports(components as never, options.reports, { email: options.email as Pick<Email, 'sendTemplate'>, administrators, reportPath: resolveBackendPaths(options.paths, 'setupAdmin').report })
+    ? createReports(components as never, options.reports, { email: options.email as Pick<Email, 'sendTemplate'>, administrators, rateLimiter: options.rateLimiter, reportPath: resolveBackendPaths(options.paths, 'setupAdmin').report })
     : undefined
 
   return {

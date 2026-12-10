@@ -6,6 +6,7 @@ import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { setupAuth } from '#hub/auth'
 import { setupEmail } from '#hub/email'
 import { getBackendError } from '#hub/errors'
+import { setupRateLimiter } from '#hub/rate-limit'
 
 // The device-session functions, end to end: the app's `listSessions` and
 // `revokeSession` (as `backend/auth.ts` re-exports them) over the mounted
@@ -13,7 +14,9 @@ import { getBackendError } from '#hub/errors'
 // are days old on purpose — Better Auth's own /list-sessions refuses those.
 
 const components = componentsGeneric() as unknown as { backend: ComponentApi<'backend'> }
-const { listSessions, revokeSession, updateProfile } = setupAuth(components as never, queryGeneric, { email: setupEmail(components as never) })
+// The shared limiter, as defineBackend hands it over: every `user` write but the account's defence spends `write`.
+const rateLimiter = setupRateLimiter(components as never)
+const { listSessions, revokeSession, updateProfile } = setupAuth(components as never, queryGeneric, { email: setupEmail(components as never), rateLimiter: rateLimiter as never })
 
 const appModules = {
   './_generated/api.js': () => Promise.resolve({}),
@@ -116,7 +119,7 @@ describe('revokeSession', () => {
     const refusal = (caller: typeof ada) => caller.mutation(revokeRef, { sessionId: ids.phone }).catch((error: unknown) => getBackendError(error))
     expect(await refusal(t.withIdentity({ subject: ids.ada, sessionId: ids.impersonated, impersonatedBy: ids.bob })))
       .toMatchObject({ code: 'forbidden', data: { reason: 'impersonating' } })
-    await expect(t.mutation(revokeRef, { sessionId: ids.phone })).rejects.toThrow('Sign in to manage your sessions.')
+    await expect(t.mutation(revokeRef, { sessionId: ids.phone })).rejects.toThrow('Unauthenticated')
     // Each refusal crosses the function boundary with its code, which production keeps.
     expect(getBackendError(await ada.mutation(revokeRef, { sessionId: ids.bobs }).catch((error: unknown) => error)))
       .toEqual({ code: 'invalid_input', data: { field: 'sessionId' }, message: 'That session has already ended.' })
@@ -124,6 +127,20 @@ describe('revokeSession', () => {
       .toMatchObject({ code: 'unauthenticated' })
 
     expect(await sessionTokens()).toHaveLength(5)
+  })
+})
+
+describe('a drained write limit', () => {
+  test('refuses the profile once the bucket is empty, and still lets the person sign a device out', async () => {
+    const ids = await seed()
+    const thief = t.withIdentity({ subject: ids.ada, sessionId: ids.phone })
+    // A stolen session spends the account's whole `write` bucket (a burst of 60).
+    let refusal: ReturnType<typeof getBackendError> = null
+    for (let attempt = 0; attempt < 80 && !refusal; attempt++) refusal = getBackendError(await thief.mutation(updateProfileRef, { name: `Ada ${attempt}` }).then(() => null, (error: unknown) => error))
+    expect(refusal).toMatchObject({ code: 'rate_limited' })
+    // The owner signs the stolen session out all the same: revokeSession spends no `write`.
+    await t.withIdentity({ subject: ids.ada, sessionId: ids.laptop }).mutation(revokeRef, { sessionId: ids.phone })
+    expect(await sessionTokens()).not.toContain('token-phone')
   })
 })
 

@@ -1,10 +1,10 @@
 import type { Auth, FunctionReference, GenericActionCtx, GenericDataModel, RegisteredMutation } from 'convex/server'
-import { internalMutationGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import { AUTH_TIME_CLAIM, IMPERSONATED_BY_CLAIM, RECENT_SIGN_IN_SECONDS, SIGN_IN_METHOD_CLAIM, SIGN_IN_METHODS, type SignInMethod } from './constants.js'
+import { AUTH_TIME_CLAIM, IMPERSONATED_BY_CLAIM, RECENT_SIGN_IN_TTL, SIGN_IN_METHOD_CLAIM, SIGN_IN_METHODS, type SignInMethod } from './constants.js'
 import { backendError } from './errors.js'
 import { eventRole } from '../events/catalog.js'
 import { logBackend } from './log.js'
+import type { PackagedBuilders } from './packaged.js'
 import { type AdapterFindOne, type CallerRule, createAccessReads, hasAnyRole, passkeyOnlyAdminRefusal, refuseCaller, refuseStaleSignIn, signInRefusal } from './policy.js'
 
 export type { CallerRule } from './policy.js'
@@ -27,7 +27,7 @@ export type { CallerRule } from './policy.js'
  *
  * Every check takes a {@link CallerRule}: `{ impersonation: 'refused' }`
  * refuses a session an administrator opened as the user, and `recentSignIn`
- * (seconds) refuses
+ * (milliseconds) refuses
  * a sign-in older than that as `reauthentication_required`
  * ({@link Authorization.requireRecentSignIn}).
  */
@@ -181,7 +181,7 @@ export interface Authorization {
   requireMember: (ctx: AuthorizationCtx, options?: { workspaceId?: string, role?: string | string[] } & FreshRead & CallerRule) => Promise<AuthorizationMember>
   /**
    * Require a recent sign-in: the person signed in to this session within
-   * `within` seconds (default `RECENT_SIGN_IN_SECONDS`, ten minutes), for
+   * `within` milliseconds (default `RECENT_SIGN_IN_TTL`, ten minutes), for
    * a sensitive action of your own. An older sign-in, or a token that names
    * no session, is refused as `reauthentication_required`: the client
    * signs in again (`useReauthentication`) and retries. It fails closed: a
@@ -193,7 +193,7 @@ export interface Authorization {
    * one it throws a `TypeError`, as does a `recentSignIn` rule on the
    * other checks.
    *
-   * @guarantee Passes only a person's own session whose sign-in is at most `within` seconds old.
+   * @guarantee Passes only a person's own session whose sign-in is at most `within` milliseconds old.
    */
   requireRecentSignIn: (ctx: AuthorizationCtx, options?: { within?: number } & FreshRead) => Promise<AuthorizationUser>
   /**
@@ -296,9 +296,9 @@ export function createAuthorization(components: AuthorizationComponents): Author
     return { user, workspace: { id: workspaceId, slug: workspace.slug, name: workspace.name, role } }
   }
 
-  const requireRecentSignIn: Authorization['requireRecentSignIn'] = async (ctx, { within = RECENT_SIGN_IN_SECONDS, fresh, reread } = {}) => {
+  const requireRecentSignIn: Authorization['requireRecentSignIn'] = async (ctx, { within = RECENT_SIGN_IN_TTL, fresh, reread } = {}) => {
     if (!Number.isFinite(within) || within <= 0) {
-      throw new TypeError(`[nuxt-backend] requireRecentSignIn: \`within\` is a number of seconds above 0, not ${String(within)}.`)
+      throw new TypeError(`[nuxt-backend] requireRecentSignIn: \`within\` is a number of milliseconds above 0, not ${String(within)}.`)
     }
     assertWindowCtx(ctx, within)
     const user = await requireUser(ctx, { fresh, reread })
@@ -333,11 +333,12 @@ export function createAuthorization(components: AuthorizationComponents): Author
  *
  * @internal
  */
-export function defineSetUserRole(components: AuthorizationComponents): RegisteredMutation<'internal', { email: string, role: string }, Promise<null>> {
+export function defineSetUserRole(components: AuthorizationComponents, fn: PackagedBuilders): RegisteredMutation<'internal', { email: string, role: string }, Promise<null>> {
   const findOne = components.backend.adapter.findOne as AdapterFindOne
   const updateOne = components.backend.adapter.updateOne as AdapterUpdateOne
   const recordEvent = components.backend.audit.record as AuditRecord
-  return internalMutationGeneric({
+  return fn.mutation('setUserRole', {
+    policy: { access: 'internal' },
     args: { email: v.string(), role: v.string() },
     returns: v.null(),
     handler: async (ctx, { email, role }: { email: string, role: string }) => {

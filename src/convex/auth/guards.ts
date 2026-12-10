@@ -529,15 +529,15 @@ function assertVisitMay(request: AuthHookCtx): void {
 }
 
 /**
- * Refuse a session whose sign-in is older than `seconds`: the person signs
+ * Refuse a session whose sign-in is older than `ms`: the person signs
  * in again (`useReauthentication`), which opens a new session, and retries.
  * Better Auth's own `freshAge` check on the passkey routes counts the same
  * way, from the session's `createdAt`. An impersonated session never gets
  * here: every row that asks for a recent sign-in refuses a visit first.
  */
-export function assertRecentSignIn(session: RequestSession, seconds: number): void {
+export function assertRecentSignIn(session: RequestSession, ms: number): void {
   const signedInAt = new Date((session as SignedInSession).session.createdAt).getTime()
-  if (Number.isFinite(signedInAt) && Date.now() - signedInAt <= seconds * 1000) return
+  if (Number.isFinite(signedInAt) && Date.now() - signedInAt <= ms) return
   throw authRefusal('reauthentication_required')
 }
 
@@ -624,7 +624,8 @@ async function spendAnonymous<DM extends GenericDataModel>(guarded: Guarded<DM>,
 async function spendForCaller<DM extends GenericDataModel>(guarded: Guarded<DM>, session: RequestSession, limit: SensitiveLimit): Promise<void> {
   const check = ROUTE_CHECKS[guarded.request.path]
   if (await check?.accepts?.(guarded, session) === false) return
-  await spend(guarded, limit.caller, session.user.id)
+  // A route's row names an auth limit: only a function's row names `write` (test/unit/sensitive-actions.test.ts).
+  await spend(guarded, limit.caller as AuthRateLimitName | undefined, session.user.id)
   await check?.then?.(guarded, session)
   // The caller's own budget allowed this one, so it may spend the shared
   // ceiling — never the other way round.

@@ -83,7 +83,7 @@ const testApp = defineBackendTestApp(defineSchema({}), {
     const { billing } = await registrationBackend<{ billing: { spendCredits: (ctx: unknown, event: { meter: string, value: number }) => Promise<void> } }>()
     return { spend: actionGeneric({ args: { value: v.number() }, handler: (ctx, { value }) => billing.spendCredits(ctx, { meter: 'credits', value }) }) }
   },
-  // Functions behind a plan's feature, on the withFeature tier, built on the scaffold's billing and limits.
+  // Functions behind a plan's feature, on the member builder with a feature, built on the scaffold's billing and limits.
   [`${SCAFFOLD}gated.ts`]: async () => {
     // The fixture runs the build; its `billing` is typed as the sources' `Billing`, as every `nuxt-backend/*` import is here.
     const { billing, limits } = await registrationBackend<{ billing: Billing, limits: unknown }>()
@@ -92,10 +92,10 @@ const testApp = defineBackendTestApp(defineSchema({}), {
     const built = '#hub/built-functions'
     const { createFunctions } = await import(/* @vite-ignore */ built) as typeof import('#hub/functions')
     const builders = { query: queryGeneric, mutation: mutationGeneric, action: actionGeneric }
-    const { withFeature } = createFunctions(builders, { components: componentsGeneric() as never, billing: billing as never, rateLimiter: limits as never, limits: { authed: 'write', workspace: 'write' } })
+    const { workspace } = createFunctions(builders, { components: componentsGeneric() as never, billing: billing as never, rateLimiter: limits as never, limits: { authed: 'write', workspace: 'write' } })
     return {
-      sso: withFeature('sso').query({ args: {}, handler: async ctx => ctx.workspace.id }),
-      prioritySupport: withFeature('priority').action({ args: {}, handler: async () => 'ran' }),
+      sso: workspace.query({ feature: 'sso', args: {}, handler: async ctx => ctx.workspace.id }),
+      prioritySupport: workspace.action({ feature: 'priority', args: {}, handler: async () => 'ran' }),
       has: queryGeneric({ args: { feature: v.string() }, handler: (ctx, { feature }) => billing.hasFeature(ctx, feature) }),
       require: mutationGeneric({ args: { feature: v.string() }, handler: async (ctx, { feature }) => {
         await billing.requireFeature(ctx, feature)

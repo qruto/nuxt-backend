@@ -8,15 +8,19 @@
  *   {
  *     "version": 1,
  *     "functions": {
- *       "getPricing": "query 5f0e3a1c9d2b7a64 0c1d2e3f4a5b6c7d",
- *       "setFlag": "mutation 91ab23cd45ef6701 -"
+ *       "getPricing": "query 5f0e3a1c9d2b7a64 0c1d2e3f4a5b6c7d public",
+ *       "setFlag": "mutation 91ab23cd45ef6701 - admin+recentSignIn"
  *     },
  *     "overrides": []
  *   }
  *
- * Each function is one line: its kind, a hash of its argument validator and
- * a hash of its return validator (`-` when it declares none), read from the
- * package's own list (src/convex/api.manifest.json). Internal functions are
+ * Each function is one line: its kind, a hash of its argument validator, a
+ * hash of its return validator (`-` when it declares none) and its policy
+ * (`-` when it has none yet), read from the package's own list
+ * (src/convex/api.manifest.json). A policy reads as its access, then each
+ * guard: `user+sensitive`, `member+roles=owner,admin`,
+ * `admin+recentSignIn`; so a function whose access is weakened, `admin`
+ * to `user`, is a changed line as a new argument is. Internal functions are
  * not listed: nothing outside the deployment can call them. `overrides`
  * names the public packaged functions the app replaces on purpose with an
  * export of the same name in `backend.ts`; `doctor` reads it.
@@ -45,6 +49,8 @@ export interface PackagedFunction {
   visibility: 'public' | 'internal'
   args: string
   returns: string | null
+  /** Who may call it and what else it takes (`Policy`), its keys sorted; `null` for a function not on the package's builder yet. */
+  policy: { access: string, [key: string]: unknown } | null
   /** The key of `defineBackend` that builds it, when not every app has it. */
   needs?: string
 }
@@ -60,7 +66,7 @@ export function packagedFunctions(): readonly PackagedFunction[] {
 /** The lock, as the file holds it. */
 export interface ApiLock {
   version: 1
-  /** Each public function's line, by name: `<kind> <args hash> <returns hash or ->`. */
+  /** Each public function's line, by name: `<kind> <args hash> <returns hash or -> <policy or ->`. */
   functions: Record<string, string>
   /** Public packaged functions the app replaces on purpose. */
   overrides: string[]
@@ -96,9 +102,27 @@ export function lockOf(functions: readonly PackagedFunction[], { exports, overri
   const rows = [...deployedFunctions(functions, exports ?? undefined)].filter(([, fn]) => fn.visibility === 'public').sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
   return {
     version: 1,
-    functions: Object.fromEntries(rows.map(([name, fn]) => [name, `${fn.kind} ${fn.args} ${fn.returns ?? '-'}`])),
+    functions: Object.fromEntries(rows.map(([name, fn]) => [name, `${fn.kind} ${fn.args} ${fn.returns ?? '-'} ${policyText(fn.policy)}`])),
     overrides: [...new Set(overrides)].sort(),
   }
+}
+
+/**
+ * A policy as its lock line reads it: the access, then each guard in a fixed
+ * order (`entity`, `roles`, `feature`, `sensitive`, `recentSignIn`), a
+ * value after `=` where it is more than `true` (a list sorted); `-` for none.
+ */
+export function policyText(policy: PackagedFunction['policy']): string {
+  if (!policy) return '-'
+  const guards = ['entity', 'roles', 'feature', 'sensitive', 'recentSignIn'].flatMap((key) => {
+    const value = policy[key]
+    if (value === undefined) return []
+    if (value === true) return [key]
+    // A list is sorted, so the line does not depend on the order the source wrote it in.
+    const text = Array.isArray(value) ? [...value].map(String).sort().join(',') : typeof value === 'string' || typeof value === 'number' ? String(value) : JSON.stringify(value)
+    return [`${key}=${text}`]
+  })
+  return [policy.access, ...guards].join('+')
 }
 
 /** The lock's text: one function a line. Deterministic. */
@@ -138,7 +162,7 @@ export interface LockDifference {
   added: string[]
   /** In `held` and not in `wanted`: functions that are gone. */
   removed: string[]
-  /** In both, with another kind, argument or return validator. */
+  /** In both, with another kind, argument or return validator, or policy. */
   changed: string[]
 }
 

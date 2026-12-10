@@ -23,7 +23,7 @@ The role and the active workspace ride on the Convex token, so most checks cost 
   :::
 
   :::card{icon="i-lucide-shield" title="Protect backend functions" to="/docs/build/auth/access/functions"}
-  The `authed`, `workspace`, `admin`, `withRole` and `withFeature` tiers from one `createFunctions` call.
+  The `user`, `member` and `admin` builders of `backend.functions`, with `roles`, `feature` and `sensitive` beside `args`.
   :::
 
   :::card{icon="i-lucide-users-round" title="Give people roles" to="/docs/build/auth/access/roles"}

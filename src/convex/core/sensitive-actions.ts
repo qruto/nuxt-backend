@@ -1,5 +1,5 @@
 import type { AuthRateLimitName } from '../auth/types.js'
-import { RECENT_SIGN_IN_SECONDS } from './constants.js'
+import { RECENT_SIGN_IN_TTL } from './constants.js'
 
 // The sensitive-action table: every write an account can make through the
 // package — each Better Auth route the auth instance mounts, and each public
@@ -10,16 +10,21 @@ import { RECENT_SIGN_IN_SECONDS } from './constants.js'
 // The routes' rows are enforced where every auth request passes, the
 // package's one before-hook (auth/guards.ts): a route off the table
 // refuses an impersonated session, and takes nothing else. The functions'
-// rows are kept by the functions themselves, through the caller rule each
-// one checks (`CallerRule`, with its `recentSignIn`); the probe suite calls
-// every one of them as each kind of caller and holds it to its row. A
+// rows are kept by the functions themselves, through the policy each one
+// declares (core/packaged.ts); the probe suite calls every one of them as
+// each kind of caller and holds it to its row, and a unit test holds each
+// row's `write` to what the function spends. A
 // feature that adds a write adds its row here: test/unit/sensitive-actions.test.ts
 // fails on a route or a public write without one.
 
 /** Where a limit's bucket is keyed, one per kind of key. */
 export interface SensitiveLimit {
-  /** Per signed-in caller, by user id: opening more sessions does not multiply it. */
-  caller?: AuthRateLimitName
+  /**
+   * Per signed-in caller, by user id: opening more sessions does not multiply
+   * it. `write` is the shared limit every `user` and `member` write of the
+   * package spends, unless it opts out (`limit: false` in core/packaged.ts).
+   */
+  caller?: AuthRateLimitName | 'write'
   /** Per address the request names, by a digest of it. */
   address?: AuthRateLimitName
   /** Per client network address, by an HMAC of it under the auth secret. */
@@ -33,8 +38,8 @@ export interface SensitiveLimit {
 /** One row: what a write takes. */
 export interface SensitiveAction {
   /**
-   * How recent a sign-in it takes, in seconds since the person signed in to
-   * the session (`RECENT_SIGN_IN_SECONDS`, ten minutes, on every row of the
+   * How recent a sign-in it takes, in milliseconds since the person signed in
+   * to the session (`RECENT_SIGN_IN_TTL`, ten minutes, on every row of the
    * package's); `null` for none. An older sign-in is refused as
    * `reauthentication_required`. An impersonated session never passes, since
    * no sign-in of the person's own stands behind it: `forbidden`, reason
@@ -48,11 +53,13 @@ export interface SensitiveAction {
 }
 
 /** A write that needs a recent sign-in and no administrator acting as the account. */
-const STEP_UP = { recentSignIn: RECENT_SIGN_IN_SECONDS, impersonation: 'refused', limit: null } as const satisfies SensitiveAction
+const STEP_UP = { recentSignIn: RECENT_SIGN_IN_TTL, impersonation: 'refused', limit: null } as const satisfies SensitiveAction
 /** An administrator's write: a recent sign-in, in person, under the per-caller `admin` limit. */
 const ADMIN_STEP_UP = { ...STEP_UP, limit: { caller: 'admin' } } as const satisfies SensitiveAction
 /** A write of the account's own, refused to an administrator acting as it, with no limit. */
 const OWN = { recentSignIn: null, impersonation: 'refused', limit: null } as const satisfies SensitiveAction
+/** The shared limit a packaged `user` or `member` write spends, per account. */
+const WRITE = { caller: 'write' } as const satisfies SensitiveLimit
 /** Anything a visit may do: a read, or the support work an impersonation is for. */
 const VISIT = { recentSignIn: null, impersonation: 'allowed', limit: null } as const satisfies SensitiveAction
 
@@ -199,22 +206,24 @@ const ROWS = {
   '/admin/disable-passkey-only': ADMIN_STEP_UP,
 
   // ── The scaffold's public writes ───────────────────────────────────────
-  'auth:updateProfile': VISIT,
+  'auth:updateProfile': { ...VISIT, limit: WRITE },
   // An export is the account's own, never an administrator's visit: at most
-  // three a day, counted by the component (ACCOUNT_EXPORTS_PER_DAY).
+  // three a day, counted by the component (ACCOUNT_EXPORTS_PER_DAY), and no `write`.
   'account:exportAccountData': OWN,
   // A person's agreements and choices are theirs: an administrator acting as
   // the account can't agree for it.
-  'account:grantConsent': OWN,
+  'account:grantConsent': { ...OWN, limit: WRITE },
+  // Withdrawing, and the storage choice that narrows purposes, spend no `write`: a drained bucket never blocks a way out.
   'account:withdrawConsent': OWN,
   'account:chooseStorage': OWN,
   // Finishing the first run, and dismissing the checklist, are the account's own.
-  'account:completeOnboarding': OWN,
+  'account:completeOnboarding': { ...OWN, limit: WRITE },
   'audit:dismissActivation': OWN,
   // How a person found the app is theirs to say: an administrator acting as the account can't answer for it.
   'audit:recordSource': OWN,
   // The link's token needs no sign-in, and a visit may use it; the call without a token is the account's own, which the function refuses to a visit.
   'account:cancelAccountDeletion': VISIT,
+  // Signing a device out is the account's defence: it spends no `write` (core/packaged.ts, `limit: false`).
   'auth:revokeSession': OWN,
   // Reading what the app told a person is theirs: an administrator acting as the account marks nothing read.
   'notifications:markNotificationsRead': OWN,

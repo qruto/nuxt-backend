@@ -100,6 +100,17 @@ function oneOf(fn, flags, what, subject) {
   return set[0]
 }
 
+/** Where the package's builder keeps a function's policy (src/convex/core/packaged.ts). */
+const POLICY = Symbol.for('nuxt-backend.policy')
+/** Where it keeps the limit a function spends: `'write'`, or `null`. */
+const SPENDS = Symbol.for('nuxt-backend.spends')
+
+/** A policy as the manifest lists it: its keys sorted, so a row changes only when the policy does; `null` for a function no policy was given yet. */
+function policyRow(policy) {
+  if (!policy) return null
+  return Object.fromEntries(Object.entries(policy).sort(([a], [b]) => a.localeCompare(b)))
+}
+
 /**
  * One function's manifest row. `module` is set for one a static module
  * exports, `needs` for one that is not in every app.
@@ -118,6 +129,9 @@ export function functionRow(name, domain, fn, { module, needs } = {}) {
     args: validatorHash(fn.exportArgs()),
     // `null` is what a function without a `returns` validator exports.
     returns: returns === 'null' ? null : validatorHash(returns),
+    policy: policyRow(fn[POLICY]),
+    // What it spends, for the tests: the manifest leaves it out (manifestText).
+    spends: fn[SPENDS] ?? null,
     ...(needs ? { needs } : {}),
     ...(module ? { module } : {}),
   }
@@ -170,7 +184,7 @@ export function apiText(rows) {
 
 /** The text of `src/convex/api.manifest.json`. */
 export function manifestText(rows) {
-  return `${JSON.stringify({ functions: rows.map(({ name, domain, kind, visibility, args, returns, needs }) => ({ name, domain, kind, visibility, args, returns, ...(needs ? { needs } : {}) })) }, null, 2)}\n`
+  return `${JSON.stringify({ functions: rows.map(({ name, domain, kind, visibility, args, returns, policy, needs }) => ({ name, domain, kind, visibility, args, returns, policy, ...(needs ? { needs } : {}) })) }, null, 2)}\n`
 }
 
 /** Two option objects as one, key by key: `{ admin: { reports } }` beside `{ billing: {} }`. */

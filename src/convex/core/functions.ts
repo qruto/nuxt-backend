@@ -2,7 +2,8 @@ import { customAction, customCtx, customMutation, customQuery } from 'convex-hel
 import type { ActionBuilder, GenericDataModel, MutationBuilder, QueryBuilder } from 'convex/server'
 import { refuseStaleSignIn } from './policy.js'
 import { type AuthorizationComponents, type AuthorizationCtx, type AuthorizationUser, type CallerRule, createAuthorization, defineSetUserRole } from './authorization.js'
-import { RECENT_SIGN_IN_SECONDS } from './constants.js'
+import { RECENT_SIGN_IN_TTL } from './constants.js'
+import { packagedBuilders } from './packaged.js'
 import { backendError } from './errors.js'
 import { logBackend } from './log.js'
 import { CALL_METHOD, deploymentAudience, isActionName, isProofFormat, proofSubject, proofVisitor, protectionEnv, TEST_CHALLENGE_SECRET_KEYS, verifyProof, VISITOR_METHOD } from './proof.js'
@@ -19,7 +20,7 @@ export type { BackendError, BackendErrorArgs, BackendErrorCode, BackendErrorData
  * recent a sign-in it takes, whether an administrator impersonating the
  * account may, and the limits it spends.
  */
-export { RECENT_SIGN_IN_SECONDS } from './constants.js'
+export { RECENT_SIGN_IN_TTL } from './constants.js'
 export { SENSITIVE_ACTIONS } from './sensitive-actions.js'
 
 // Data that ages out, and the token helpers: a secret in a table is stored as its hash.
@@ -39,72 +40,127 @@ export interface FunctionWorkspace {
 }
 
 /**
- * What a tier's function may declare beside `args` and `handler`: how
- * recent a sign-in it takes, and whether an administrator's visit to the
- * account may call it.
+ * What a function of the `user`, `member` or `admin` builder declares
+ * beside `args` and `handler`: the rest of its {@link Policy}, the
+ * builder being its `access`, and the limit its writes spend.
  */
 export interface FunctionDeclaration {
   /**
    * A sensitive action: `true` takes a sign-in from the last ten minutes
-   * (`RECENT_SIGN_IN_SECONDS`), a number from the last that many seconds.
+   * (`RECENT_SIGN_IN_TTL`), a number from the last that many milliseconds.
    * An older one is refused as `reauthentication_required`, which
    * `useReauthentication` answers by asking the person to sign in again; an
-   * administrator's visit never passes. The `admin`
-   * tier's mutations and actions take a recent sign-in unless they say
-   * `false`. A query cannot take one: it is not rerun as time passes, so
-   * its window would not hold, and defining one that says so throws.
+   * administrator's visit never passes. The `admin` builder's mutations
+   * and actions take a recent sign-in unless they say `false`. A query
+   * cannot take one: it is not rerun as time passes, so its window would
+   * not hold, and defining one that says so throws.
    */
   recentSignIn?: boolean | number
   /**
-   * `'refused'` refuses a session an administrator opened by impersonating
-   * the account (`forbidden`, reason `impersonating`): for a function where
-   * a person's money or access is at stake. `'allowed'`, the default, lets
-   * the visit in. The `admin` tier's mutations and actions refuse it always.
+   * A sensitive action: refused while an administrator impersonates the
+   * person (`forbidden`, reason `impersonating`), for a function where a
+   * person's money or access is at stake. Impersonation is no choice beyond
+   * this: every `admin` function and every `recentSignIn` one refuses a
+   * visit too, and everything else runs as the person.
    */
-  impersonation?: 'allowed' | 'refused'
+  sensitive?: true
+  /**
+   * A feature the caller's plan must include, matched as
+   * `billing.requireFeature` matches it: anyone else is refused
+   * `feature_required`, its `plans` the plans on sale that include it.
+   * On the `user` and `member` builders; needs the `billing` key of
+   * `defineBackend`.
+   */
+  feature?: string
+  /**
+   * The rate limit the function's mutations and actions spend, keyed by the
+   * account: a name of `limits` (`DEFAULT_LIMITS` and yours), or `false`
+   * for none. A `user` or `member` write spends `write` unless it says
+   * otherwise; an `admin` write spends none.
+   */
+  limit?: string | false
 }
 
-/** How recent a sign-in a function declared, in seconds, or none; `fallback` when it declared nothing. */
+/** What a function of the `member` builder declares: {@link FunctionDeclaration}, and the workspace roles that may call it. */
+export interface MemberFunctionDeclaration extends FunctionDeclaration {
+  /** The workspace roles that may call it, such as `['owner', 'admin']`; any member without it. Anyone else is refused `forbidden`, reason `workspace_role`. */
+  roles?: readonly string[]
+}
+
+/** How recent a sign-in a function declared, in milliseconds, or none; `fallback` when it declared nothing. */
 function signInWindow(declared: boolean | number | undefined, fallback: number | undefined): number | undefined {
   if (declared === undefined) return fallback
   if (declared === false) return undefined
-  if (declared === true) return RECENT_SIGN_IN_SECONDS
+  if (declared === true) return RECENT_SIGN_IN_TTL
   if (!Number.isFinite(declared) || declared <= 0) {
-    throw new TypeError(`[nuxt-backend] recentSignIn is true, false or a number of seconds above 0, not ${String(declared)}.`)
+    throw new TypeError(`[nuxt-backend] recentSignIn is true, false or a number of milliseconds above 0, not ${String(declared)}.`)
   }
   return declared
 }
 
-/** The caller rule a function's declaration asks for, beside its tier's own. */
-function declaredRule({ recentSignIn, impersonation }: FunctionDeclaration, writesSignIn: number | undefined): CallerRule {
-  const within = signInWindow(recentSignIn, writesSignIn)
-  return {
-    ...(within === undefined ? {} : { recentSignIn: within }),
-    ...(impersonation === 'refused' ? { impersonation } : {}),
-  }
-}
+/** Which of the declaration's fields a builder takes beside the ones every builder does. */
+interface TierFields { roles?: true, feature?: true, billing?: boolean, limits?: ReadonlySet<string> }
 
 /**
- * A tier's builder that checks the definition's `recentSignIn` and
- * `impersonation` when the function is defined, so a wrong one fails the
- * push rather than its first call: a window is `true`, `false` or seconds
- * above 0, and a query takes none (it is not rerun as time passes, and must
- * not read the clock); `impersonation` is `'allowed'` or `'refused'`.
+ * A builder that checks the definition's declaration when the function is
+ * defined, so a wrong one fails the push rather than its first call: a
+ * window is `true`, `false` or seconds above 0, and a query takes none (it
+ * is not rerun as time passes, and must not read the clock); `sensitive` is
+ * `true`; `roles` and `feature` only where the builder takes them; a
+ * `limit` a declared limit's name or `false`; and 0.6's `impersonation` names what took
+ * its place.
  */
-function checkingDeclaration<Builder>(builder: Builder, kind: 'query' | 'write'): Builder {
+function checkingDeclaration<Builder>(builder: Builder, kind: 'query' | 'write', tier: string, fields: TierFields): Builder {
   const build = builder as unknown as (definition: unknown) => unknown
   return ((definition: unknown) => {
-    const declared: FunctionDeclaration = typeof definition === 'object' && definition !== null ? definition as FunctionDeclaration : {}
-    if (kind === 'query' && declared.recentSignIn !== undefined && declared.recentSignIn !== false) {
-      throw new TypeError('[nuxt-backend] recentSignIn is for mutations and actions: a query is not rerun as time passes, so it cannot hold a window. Ask in the mutation or action the sensitive step runs in.')
-    }
+    const declared = (typeof definition === 'object' && definition !== null ? definition : {}) as Declaration
     signInWindow(declared.recentSignIn, undefined)
-    if (declared.impersonation !== undefined && declared.impersonation !== 'allowed' && declared.impersonation !== 'refused') {
-      throw new TypeError(`[nuxt-backend] impersonation is 'allowed' or 'refused', not ${JSON.stringify(declared.impersonation)}.`)
+    for (const check of DECLARATION_CHECKS) {
+      const refusal = check(declared, { kind, tier, fields })
+      if (refusal) throw new TypeError(`[nuxt-backend] ${refusal}`)
     }
     return build(definition)
   }) as unknown as Builder
 }
+
+/** A declaration as written, 0.6's `impersonation` included. */
+type Declaration = MemberFunctionDeclaration & { impersonation?: unknown }
+
+/** Where a declaration is checked: the kind of function, its builder, and what that builder takes. */
+interface DeclarationSite { kind: 'query' | 'write', tier: string, fields: TierFields }
+
+/** Whether a value is a non-empty string. */
+const named = (value: unknown): value is string => typeof value === 'string' && value !== ''
+
+/** Each check of a declaration: what is wrong with it, or nothing. */
+const DECLARATION_CHECKS: ReadonlyArray<(declared: Declaration, site: DeclarationSite) => string | undefined> = [
+  declared => 'impersonation' in declared
+    ? 'impersonation is gone: while an administrator impersonates, every admin function refuses, and so does every one that says sensitive: true or recentSignIn. Say sensitive: true where it said impersonation: \'refused\', and nothing where it said \'allowed\'.'
+    : undefined,
+  (declared, { kind }) => kind === 'query' && declared.recentSignIn !== undefined && declared.recentSignIn !== false
+    ? 'recentSignIn is for mutations and actions: a query is not rerun as time passes, so it cannot hold a window. Ask in the mutation or action the sensitive step runs in.'
+    : undefined,
+  declared => declared.sensitive !== undefined && declared.sensitive !== true
+    ? `sensitive is true, or left out, not ${JSON.stringify(declared.sensitive)}.`
+    : undefined,
+  (declared, { tier, fields }) => {
+    if (declared.roles === undefined) return undefined
+    if (!fields.roles) return `roles are workspace roles, for the member builder: the ${tier} builder takes none.`
+    const listed = Array.isArray(declared.roles) && declared.roles.length > 0 && declared.roles.every(named)
+    return listed ? undefined : `roles is a list of workspace roles, such as ['owner', 'admin'], not ${JSON.stringify(declared.roles)}.`
+  },
+  (declared, { tier, fields }) => {
+    if (declared.feature === undefined) return undefined
+    if (!fields.feature) return `feature is for the user and member builders: the ${tier} builder takes none.`
+    if (!named(declared.feature)) return `feature is a feature's catalog key, a non-empty string, not ${JSON.stringify(declared.feature) ?? String(declared.feature)}.`
+    return fields.billing ? undefined : 'a function\'s feature needs billing: set the `billing` key of defineBackend in backend/backend.ts (see https://nuxt-backend.dev/docs/build/billing/subscriptions/feature-gating#enforce-it-on-the-server).'
+  },
+  (declared, { fields }) => {
+    if (declared.limit === undefined || declared.limit === false) return undefined
+    if (!named(declared.limit)) return `limit is the name of a limit, or false for none, not ${JSON.stringify(declared.limit)}.`
+    return !fields.limits || fields.limits.has(declared.limit) ? undefined : `limit ${JSON.stringify(declared.limit)} is no limit of this backend: name one of \`limits\` in defineBackend, or a default (${[...fields.limits].join(', ')}).`
+  },
+]
 
 /** A rate limiter compatible with `setupRateLimiter(...)` from `nuxt-backend/server`. */
 export interface FunctionsRateLimiter {
@@ -114,10 +170,7 @@ export interface FunctionsRateLimiter {
   limit(ctx: never, name: never, options?: never): Promise<unknown>
 }
 
-/**
- * What the `withFeature` tier needs of the app's billing: `setupBilling`'s
- * return satisfies it.
- */
+/** What a `feature` declaration needs of the app's billing: `setupBilling`'s return satisfies it. */
 export interface FunctionsBilling {
   requireFeature(ctx: AuthorizationCtx, feature: string): Promise<void>
 }
@@ -128,21 +181,18 @@ export type FunctionsComponents = AuthorizationComponents
 export interface CreateFunctionsOptions {
   /** Your generated `components` (`./_generated/api`): the tiers read the `backend` component's tables. */
   components: FunctionsComponents
-  /**
-   * Your `setupBilling` instance (`./billing`). It enables `withFeature`,
-   * which checks a plan's features against it. `billing.ts` imports nothing
-   * from `functions.ts`, so the two files never import each other.
-   */
+  /** The app's billing: a function's `feature` is checked against it. */
   billing?: FunctionsBilling
   /** Your `setupRateLimiter` instance, to guard the tiers' writes with `limits`. */
   rateLimiter?: FunctionsRateLimiter
   /**
-   * A named rate limit per tier, spent on its **mutations and actions**
-   * (keyed by user id; queries are reads and spend none). `{ authed: 'write' }`
-   * with a matching limit in `setupRateLimiter`. `withRole` spends `authed`'s,
-   * and `withFeature` `workspace`'s.
+   * The limit each builder's **mutations and actions** spend unless a
+   * function names its own `limit` (keyed by user id; queries are reads and
+   * spend none): `{ authed: 'write', workspace: 'write' }`.
    */
   limits?: Partial<Record<'authed' | 'workspace' | 'admin', string>>
+  /** Every limit the rate limiter defines: a function's `limit` must name one, checked when it is defined. */
+  limitNames?: readonly string[]
   /** App-wide roles that pass the `admin` tier. Default `['admin']`. */
   adminRoles?: string[]
 }
@@ -169,51 +219,30 @@ function reportingActions<Builder>(builder: Builder): Builder {
 }
 
 /**
- * Every access tier of your backend, from one call in `backend/functions.ts`:
- * each a drop-in `{ query, mutation, action }` that checks the caller before
- * the handler runs.
+ * The app's function builders, `backend.functions`: `authed` (`user`),
+ * `workspace` (`member`) and `admin`, each a drop-in
+ * `{ query, mutation, action }` that checks the caller before the handler
+ * runs, against the policy its access and the function's declaration make
+ * ({@link FunctionDeclaration}).
  *
- * ```ts
- * // backend/functions.ts
- * import { createFunctions } from 'nuxt-backend/server'
- * import { billing } from './billing'
- * import { rateLimiter } from './rateLimiter'
- * import { components } from './_generated/api'
- * import { action, mutation, query } from './_generated/server'
+ * The `workspace` builder verifies membership with a fresh member-table
+ * read on every call (a removed member is locked out immediately, not at
+ * token expiry), and its `roles` the member's role. The `admin` builder
+ * reads the role fresh too, so a demoted admin is refused on their next
+ * call. The mutations and actions of every builder read the account fresh,
+ * so a ban or a deletion lands on the next write; `authed` queries read
+ * the token's claims, which can lag by up to its 15-minute lifetime.
  *
- * export const { authed, workspace, admin, withRole, withFeature, setUserRole } = createFunctions(
- *   { query, mutation, action },
- *   { components, billing, rateLimiter, limits: { authed: 'write', workspace: 'write' } },
- * )
+ * Impersonation is one rule: while an administrator impersonates a person,
+ * every `admin` function refuses, and so does every `sensitive` and
+ * `recentSignIn` one (`forbidden`, reason `impersonating`). A function
+ * asks for its recent sign-in last, of a caller its access and feature
+ * already let in.
  *
- * // backend/strips.ts
- * export const create = workspace.mutation({ // ctx.user + ctx.workspace (fresh membership)
- *   args: { title: v.string() },
- *   handler: async (ctx, { title }) =>
- *     ctx.db.insert('strips', { title, workspaceId: ctx.workspace.id }),
- * })
- * ```
- *
- * The `workspace` tier verifies membership with a fresh member-table read on every
- * call (a removed member is locked out immediately, not at token expiry). The
- * `admin` tier reads the role fresh too, so a demoted admin is refused on
- * their next call, and its mutations and actions refuse a session an
- * administrator opened by impersonating someone (`forbidden`, reason
- * `impersonating`): an admin write is a person's own act. The mutations
- * and actions of every tier read the account fresh, so a ban, a deletion
- * or (for `withRole`) a role change lands on the next write; `authed` and
- * `withRole` queries read the token's claims, which can lag by up to its
- * 15-minute lifetime.
- *
- * Every tier's action reports a crash of its handler, or an `unavailable`
- * refusal, to the monitoring service `MONITORING_DSN` names
- * (`nuxt-backend/server`), then rethrows it. Pass your
- * trigger-wrapped `mutation` to keep aggregate triggers composing.
- *
- * A function declares `recentSignIn` beside `args` for a sign-in from the
- * last ten minutes (`true`) or a number of seconds, and
- * `impersonation: 'refused'` to refuse an administrator's visit. The
- * `admin` tier's mutations and actions take a recent sign-in by default.
+ * Every builder's action reports a crash of its handler, or an
+ * `unavailable` refusal, to the monitoring service `MONITORING_DSN` names,
+ * then rethrows it. Pass your trigger-wrapped `mutation` to keep aggregate
+ * triggers composing.
  *
  * `setUserRole` is the internal mutation that sets an app-wide role by
  * email: `npx nuxt-backend doctor --fix` runs it to make your first
@@ -226,42 +255,50 @@ export function createFunctions<DM extends GenericDataModel>(
   if (!options?.components?.backend?.adapter) {
     throw new TypeError('[nuxt-backend] createFunctions takes your generated components: createFunctions({ query, mutation, action }, { components }), with components from ./_generated/api.')
   }
-  // The type allows leaving billing out, but a `billing` key whose value is
-  // `undefined` is an import cycle: billing.ts (or a file it imports, such as
-  // email.ts or audit.ts) imports functions.ts, so `billing` is not set yet
-  // as this call runs. Left alone, withFeature would refuse every function
-  // at the push, naming an option that is there.
-  if ('billing' in options && options.billing === undefined) {
-    throw new TypeError('[nuxt-backend] createFunctions got `billing` as undefined: an import cycle runs through billing.ts. functions.ts imports billing.ts, so billing.ts and the files it imports (email.ts, audit.ts) must not import functions.ts. Move what they build on the tiers into a file of its own.')
-  }
   const authorization = createAuthorization(options.components)
   const adminRoles = options.adminRoles ?? ['admin']
+  const known = options.limitNames ? new Set(options.limitNames) : undefined
+  for (const [tierName, limit] of Object.entries(options.limits ?? {})) {
+    if (known && limit && !known.has(limit)) throw new TypeError(`[nuxt-backend] createFunctions: limits.${tierName} names ${JSON.stringify(limit)}, which the rate limiter does not define.`)
+  }
 
-  const consumeLimit = async (ctx: AuthorizationCtx, tierName: keyof NonNullable<CreateFunctionsOptions['limits']>, user: AuthorizationUser) => {
-    const name = options.limits?.[tierName]
+  // The limit a write spends: the function's own, none for `false`, or its builder's.
+  const consumeLimit = async (ctx: AuthorizationCtx, tierName: keyof NonNullable<CreateFunctionsOptions['limits']>, declared: FunctionDeclaration, user: AuthorizationUser) => {
+    const name = declared.limit === false ? undefined : declared.limit ?? options.limits?.[tierName]
     if (!name || !options.rateLimiter) return
     await options.rateLimiter.limit(ctx as never, name as never, { key: user.id, throws: true } as never)
   }
 
-  // `write` is set for mutations and actions: a tier may hold them to more
-  // than its reads. The rule is the function's own declaration, beside `args`
-  // and `handler`: how recent a sign-in it takes (`writesSignIn` when a
-  // write says nothing) and whether an administrator's visit may call it.
-  const tier = <Extra extends { user: AuthorizationUser }>(
+  // A function's feature, checked once its access let the caller in.
+  const requireFeature = async (ctx: AuthorizationCtx, feature: string | undefined) => {
+    if (feature !== undefined) await options.billing!.requireFeature(ctx, feature)
+  }
+
+  // `write` is set for mutations and actions: a builder may hold them to
+  // more than its reads. `resolve` checks the access, with the rule the
+  // declaration makes (`inPerson` refuses an administrator's visit); the
+  // feature comes next, and the recent sign-in last.
+  const tier = <Extra extends { user: AuthorizationUser }, Declared extends FunctionDeclaration>(
     tierName: keyof NonNullable<CreateFunctionsOptions['limits']>,
-    resolve: (ctx: AuthorizationCtx, write: boolean, rule: CallerRule) => Promise<Extra>,
+    fields: TierFields,
+    resolve: (ctx: AuthorizationCtx, write: boolean, rule: CallerRule & { fresh: boolean }, declared: Declared) => Promise<Extra>,
     writesSignIn?: number,
   ) => {
-    const write = async (ctx: unknown, declared: FunctionDeclaration) => {
-      const extra = await resolve(ctx as AuthorizationCtx, true, declaredRule(declared, writesSignIn))
-      await consumeLimit(ctx as AuthorizationCtx, tierName, extra.user)
+    const check = async (ctx: AuthorizationCtx, write: boolean, declared: Declared) => {
+      const within = write ? signInWindow(declared.recentSignIn, writesSignIn) : undefined
+      const inPerson = declared.sensitive === true || within !== undefined
+      const extra = await resolve(ctx, write, { fresh: write, ...(inPerson ? { impersonation: 'refused' as const } : {}) }, declared)
+      await requireFeature(ctx, declared.feature)
+      refuseStaleSignIn(extra.user.claims, within, 'This function')
+      if (write) await consumeLimit(ctx, tierName, declared, extra.user)
       return extra
     }
-    const read = (ctx: unknown, declared: FunctionDeclaration) => resolve(ctx as AuthorizationCtx, false, declaredRule({ impersonation: declared.impersonation }, undefined))
+    fields = { ...fields, billing: options.billing !== undefined, ...(known ? { limits: known } : {}) }
+    const name = tierName === 'authed' ? 'user' : tierName === 'workspace' ? 'member' : 'admin'
     return {
-      query: checkingDeclaration(customQuery(builders.query, customCtx((ctx, declared: FunctionDeclaration) => read(ctx, declared))), 'query'),
-      mutation: checkingDeclaration(customMutation(builders.mutation, customCtx((ctx, declared: FunctionDeclaration) => write(ctx, declared))), 'write'),
-      action: checkingDeclaration(reportingActions(customAction(builders.action, customCtx((ctx, declared: FunctionDeclaration) => write(ctx, declared)))), 'write'),
+      query: checkingDeclaration(customQuery(builders.query, customCtx((ctx, declared: Declared) => check(ctx as AuthorizationCtx, false, declared))), 'query', name, fields),
+      mutation: checkingDeclaration(customMutation(builders.mutation, customCtx((ctx, declared: Declared) => check(ctx as AuthorizationCtx, true, declared))), 'write', name, fields),
+      action: checkingDeclaration(reportingActions(customAction(builders.action, customCtx((ctx, declared: Declared) => check(ctx as AuthorizationCtx, true, declared)))), 'write', name, fields),
     }
   }
 
@@ -271,75 +308,37 @@ export function createFunctions<DM extends GenericDataModel>(
      * actions read the account fresh, so a ban lands at once; its queries
      * read the token's claims.
      */
-    authed: tier('authed', async (ctx, write, rule) => ({ user: await authorization.requireUser(ctx, { ...rule, fresh: write }) })),
+    authed: tier<{ user: AuthorizationUser }, FunctionDeclaration>('authed', { feature: true }, async (ctx, _write, rule) => ({ user: await authorization.requireUser(ctx, rule) })),
     /**
-     * Workspace member (fresh check): injects `ctx.user` + `ctx.workspace`
+     * Workspace member (fresh check), of one of its `roles` when the
+     * function names some: injects `ctx.user` + `ctx.workspace`
      * (`{ id, slug, name, role }`). Its writes read the account fresh too.
      */
-    workspace: tier('workspace', async (ctx, write, rule) => {
-      const { user, workspace } = await authorization.requireWorkspace(ctx, { ...rule, fresh: write })
+    workspace: tier<{ user: AuthorizationUser, workspace: FunctionWorkspace }, MemberFunctionDeclaration>('workspace', { roles: true, feature: true }, async (ctx, _write, rule, { roles }) => {
+      const { user, workspace } = await authorization.requireWorkspace(ctx, { ...rule, ...(roles ? { role: [...roles] } : {}) })
       return { user, workspace: workspace satisfies FunctionWorkspace }
     }),
     /**
-     * App-wide admin (`adminRoles`, read fresh): injects `ctx.user`. Its
-     * mutations and actions refuse impersonated sessions, and take a sign-in
-     * from the last ten minutes unless the function says
-     * `recentSignIn: false` (`reauthentication_required`). On a `sandbox`
-     * deployment it refuses an administrator whose account is not
-     * passkey-only (`forbidden`, reason `passkey_only_admin`).
+     * App-wide admin (`adminRoles`, read fresh), in person: injects
+     * `ctx.user`. It refuses an impersonated session on every call, and its
+     * mutations and actions take a sign-in from the last ten minutes unless
+     * the function says `recentSignIn: false` (`reauthentication_required`).
+     * On a `sandbox` deployment it refuses an administrator whose account
+     * is not passkey-only (`forbidden`, reason `passkey_only_admin`).
      */
-    admin: tier('admin', async (ctx, write, rule) => {
-      const user = await authorization.requireRole(ctx, adminRoles, { fresh: true, ...rule, ...(write ? { impersonation: 'refused' as const } : {}) })
+    admin: tier<{ user: AuthorizationUser }, FunctionDeclaration>('admin', {}, async (ctx, _write, rule) => {
+      const user = await authorization.requireRole(ctx, adminRoles, { ...rule, fresh: true, impersonation: 'refused' })
       // A sandbox's administrator signs in with passkeys only: its public inbox shows codes.
       await authorization.requireAdminSignIn(ctx, user)
       return { user }
-    }, RECENT_SIGN_IN_SECONDS),
-    /** Custom app-wide role tier: `withRole('editor').query(...)`. Its writes read the role and the ban fresh. */
-    withRole: (role: string | string[]) =>
-      tier('authed', async (ctx, write, rule) => ({ user: await authorization.requireRole(ctx, role, { ...rule, fresh: write }) })),
-    /**
-     * The `workspace` tier for a plan's feature: `withFeature('reports').query(...)`.
-     * A workspace member (read fresh) whose billing entity's plan grants the
-     * feature, as `billing.requireFeature` checks it: from the entitlement
-     * cache, matched by its catalog key. Anyone else is refused
-     * `feature_required`, its `plans` the plans on sale that include it.
-     * Injects `ctx.user` and `ctx.workspace`; its `recentSignIn` is asked
-     * last, of a caller the feature already lets in. Its writes spend
-     * `limits.workspace`. Needs `billing` in `createFunctions`' options:
-     * without it, defining a function throws.
-     *
-     * The plan checked is the billing entity's, as billing resolves it: the
-     * active workspace, `ctx.workspace`, by default; the one your
-     * `setupBilling({ resolveEntity })` names when you have one. With
-     * `billTo: 'user'` it is the caller's own plan, and the tier still asks
-     * for a workspace member: gate a function on a user's plan, or behind
-     * another tier, with `billing.requireFeature(ctx, key)` in its handler.
-     *
-     * @guarantee Refuses a caller who may not act at all (signed out, no member) as the `workspace` tier does, before the feature is read.
-     */
-    withFeature: (feature: string) => {
-      const { billing } = options
-      if (!billing) {
-        throw new TypeError('[nuxt-backend] withFeature needs billing: set the `billing` key of defineBackend in backend/backend.ts (see https://nuxt-backend.dev/docs/build/billing/subscriptions/feature-gating#enforce-it-on-the-server).')
-      }
-      if (typeof feature !== 'string' || feature === '') {
-        throw new TypeError(`[nuxt-backend] withFeature takes a feature's catalog key, a non-empty string, not ${JSON.stringify(feature) ?? String(feature)}.`)
-      }
-      return tier('workspace', async (ctx, write, { recentSignIn, ...rule }) => {
-        const { user, workspace } = await authorization.requireWorkspace(ctx, { ...rule, fresh: write })
-        await billing.requireFeature(ctx, feature)
-        // Last, as every tier asks it: only of a caller the feature lets in.
-        refuseStaleSignIn(user.claims, recentSignIn, 'This function')
-        return { user, workspace: workspace satisfies FunctionWorkspace }
-      })
-    },
+    }, RECENT_SIGN_IN_TTL),
     /**
      * The internal mutation that sets an app-wide role by email, never
      * callable from a browser: `npx nuxt-backend doctor --fix` runs it to
      * make your first administrator. A role it changes is recorded on the
      * activity trail as `admin.role_changed`.
      */
-    setUserRole: defineSetUserRole(options.components),
+    setUserRole: defineSetUserRole(options.components, packagedBuilders({ components: options.components })),
   }
 }
 

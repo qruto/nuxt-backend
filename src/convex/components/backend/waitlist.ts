@@ -21,6 +21,8 @@ import {
   type WaitlistStatus,
   waitlistEmail,
 } from '../../access/waitlist/rules.js'
+import type { vWaitlistEntryRow } from '../../access/waitlist/validators.js'
+import { vWaitlistConsoleRows, vWaitlistStatus, vWaveStanding } from '../../access/waitlist/validators.js'
 import { components, internal } from './_generated/api.js'
 import type { Doc } from './_generated/dataModel.js'
 import { recordForAddress } from './consents.js'
@@ -74,7 +76,6 @@ const pool = new Workpool(components.waitlistMirror, {
   defaultRetryBehavior: { maxAttempts: 6, initialBackoffMs: 2000, base: 2 },
 })
 
-const vStatus = v.union(v.literal('waiting'), v.literal('admitted'), v.literal('declined'), v.literal('joined'))
 const vAnswers = v.record(v.string(), v.string())
 
 type Entry = Doc<'waitlistEntries'>
@@ -199,7 +200,7 @@ async function enqueueMirror(ctx: MutationCtx, entry: Entry): Promise<void> {
 /** The sharer a new entry credited, while they wait: whom to tell, and where they stand now. */
 const vCredited = v.object({ id: v.string(), email: v.string(), locale: v.union(v.null(), v.string()), friends: v.number(), credit: v.number() })
 
-const vEntryRef = v.object({ id: v.string(), created: v.boolean(), status: vStatus, source: v.string(), referred: v.boolean(), news: v.boolean(), sharer: v.optional(vCredited) })
+const vEntryRef = v.object({ id: v.string(), created: v.boolean(), status: vWaitlistStatus, source: v.string(), referred: v.boolean(), news: v.boolean(), sharer: v.optional(vCredited) })
 
 /** The rule as the access layer hands it over. */
 const vBoost = v.object({ perFriend: v.number(), cap: v.union(v.null(), v.number()), welcome: v.number() })
@@ -301,15 +302,8 @@ export const verify = mutation({
 // ── Reading ─────────────────────────────────────────────────────────────
 
 /** Where a waiting person stands against the planned wave: in it or not, never its size. */
-const vWaveStanding = v.object({
-  opensAt: v.union(v.null(), v.number()),
-  included: v.boolean(),
-  /** Friends short of it; 0 inside it, `null` when friends cannot move anyone. */
-  friendsShort: v.union(v.null(), v.number()),
-})
-
 const vPlace = v.object({
-  status: vStatus,
+  status: vWaitlistStatus,
   /** 1-based place among the people waiting; `null` once the person is not waiting, or when rank is not read. */
   position: v.union(v.null(), v.number()),
   /** How many wait; 0 when rank is not read. */
@@ -413,7 +407,7 @@ export const planWave = mutation({
 /** The entry of an address, if any: its id and status. */
 export const lookup = query({
   args: { email: v.string() },
-  returns: v.union(v.null(), v.object({ id: v.string(), status: vStatus })),
+  returns: v.union(v.null(), v.object({ id: v.string(), status: vWaitlistStatus })),
   handler: async (ctx, { email }) => {
     const entry = await ctx.db.query('waitlistEntries').withIndex('email', q => q.eq('email', waitlistEmail(email))).first()
     return entry ? { id: entry._id as string, status: entry.status } : null
@@ -438,21 +432,6 @@ export const queue = query({
     const page = await rank.paginate(ctx, { pageSize: Math.max(1, Math.min(limit, 500)), stale: true })
     return page.page.map(item => item.id)
   },
-})
-
-const vConsoleEntry = v.object({
-  id: v.string(),
-  email: v.string(),
-  status: vStatus,
-  source: v.string(),
-  answers: v.record(v.string(), v.string()),
-  locale: v.union(v.null(), v.string()),
-  note: v.union(v.null(), v.string()),
-  verifiedAt: v.number(),
-  boost: v.number(),
-  launchNews: v.boolean(),
-  mirror: v.union(v.null(), v.string()),
-  declinedFor: v.union(v.null(), v.string()),
 })
 
 /** The count per status. */
@@ -490,7 +469,7 @@ async function filteredEntries(ctx: QueryCtx, { status, domain, source, question
 }
 
 /** An entry as the console lists it. */
-const consoleEntry = (entry: Entry): typeof vConsoleEntry.type => ({
+const consoleEntry = (entry: Entry): typeof vWaitlistEntryRow.type => ({
   id: entry._id as string,
   email: entry.email,
   status: entry.status,
@@ -518,13 +497,8 @@ async function mirrorBacklog(ctx: QueryCtx): Promise<{ pending: number, drift: n
  * of the status), a count per status and the planned wave.
  */
 export const consoleRows = query({
-  args: { status: v.optional(vStatus), domain: v.optional(v.string()), source: v.optional(v.string()), question: v.optional(v.string()), answer: v.optional(v.string()) },
-  returns: v.object({
-    counts: v.object({ waiting: v.number(), admitted: v.number(), declined: v.number(), joined: v.number() }),
-    mirror: v.object({ pending: v.number(), drift: v.number() }),
-    entries: v.array(vConsoleEntry),
-    wave: v.union(v.null(), v.object({ size: v.number(), opensAt: v.union(v.null(), v.number()) })),
-  }),
+  args: { status: v.optional(vWaitlistStatus), domain: v.optional(v.string()), source: v.optional(v.string()), question: v.optional(v.string()), answer: v.optional(v.string()) },
+  returns: vWaitlistConsoleRows,
   handler: async (ctx, filter) => {
     const wave = await plannedWave(ctx)
     return {

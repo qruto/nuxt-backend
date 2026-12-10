@@ -217,9 +217,9 @@ export function useAdminDirectory(options: UseAdminDirectoryOptions = {}): UseAd
     return query.data.value?.page
   })
 
-  /** A detail: `null` signed out or when nothing is asked for, `undefined` while read. */
+  /** A detail: `null` signed out, refused (`forbidden` in `error`) or when nothing is asked for, `undefined` while read. */
   const detailOf = <T>(asked: ComputedRef<string | null>, query: LiveQuery<T | null>) => computed<T | null | undefined>(() => {
-    if (signedOut.value || !asked.value) return null
+    if (signedOut.value || !asked.value || query.error.value?.code === 'forbidden') return null
     return query.data.value
   })
 

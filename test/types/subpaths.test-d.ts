@@ -13,7 +13,7 @@ import { type Account, type Admin, type Audit, type Backend, defineBackend, type
 import type * as packagedApi from 'nuxt-backend/api'
 import { createFunctions, normalizeEmail, randomToken, type RetentionResult, sha256Hex } from '#hub/functions'
 import { defineRetention, scheduleRetention, DEFAULT_LIMITS, MINUTE, checkIn, MONITORING_TAGS, reportError, reportingErrors } from 'nuxt-backend/server'
-import { RECENT_SIGN_IN_SECONDS, SENSITIVE_ACTIONS } from 'nuxt-backend/auth'
+import { RECENT_SIGN_IN_TTL, SENSITIVE_ACTIONS } from 'nuxt-backend/auth'
 import { type BackendEnvironment, backendEnv, backendEnvironment, env, forwardEnv, type ForwardedEnv, stage } from 'nuxt-backend/app'
 import { ALL_BILLING_EVENTS, type BillingAccessRule, type BillingEntity, type BillingEntityCtx, defineCatalog, type SetupBillingConfig, setupBilling } from 'nuxt-backend/billing'
 import type { ALL_EMAIL_EVENTS, EmailWebhookEventType, NotificationsPage, NotifyOptions, UnreadCount } from 'nuxt-backend/email'
@@ -147,9 +147,9 @@ describe('integrations', () => {
   test('functions, internal since 0.7', () => {
     // Every tier a scaffolded `functions.ts` exports, from one call, and the
     // internal mutation that makes the first administrator.
-    for (const tier of ['authed', 'workspace', 'admin', 'withRole', 'withFeature', 'setUserRole'] as const) expectTypeOf(createFunctions).returns.toHaveProperty(tier)
+    for (const tier of ['authed', 'workspace', 'admin', 'setUserRole'] as const) expectTypeOf(createFunctions).returns.toHaveProperty(tier)
     expectTypeOf(createFunctions).parameter(1).toHaveProperty('components')
-    expectTypeOf(RECENT_SIGN_IN_SECONDS).toBeNumber()
+    expectTypeOf(RECENT_SIGN_IN_TTL).toBeNumber()
     expectTypeOf(SENSITIVE_ACTIONS).toBeObject()
   })
 
@@ -318,11 +318,11 @@ describe('integrations', () => {
     expectTypeOf(admin).toEqualTypeOf<Admin>()
     // @ts-expect-error -- the roles are a list
     setupAdmin(components, { adminRoles: 'admin' })
-    // Each read answers its rows, or `null` to anyone who is no administrator.
+    // A list answers its rows, and refuses anyone who is no administrator; one row is `null` when it does not exist.
     type Answers<Q> = Q extends RegisteredQuery<'public', infer _Args, infer Result> ? Awaited<Result> : never
-    expectTypeOf<Answers<typeof admin.api.listUsers>>().toEqualTypeOf<AdminUserPage | null>()
+    expectTypeOf<Answers<typeof admin.api.listUsers>>().toEqualTypeOf<AdminUserPage>()
     expectTypeOf<Answers<typeof admin.api.getUser>>().toEqualTypeOf<AdminUserDetail | null>()
-    expectTypeOf<Answers<typeof admin.api.listWorkspaces>>().toEqualTypeOf<AdminWorkspacePage | null>()
+    expectTypeOf<Answers<typeof admin.api.listWorkspaces>>().toEqualTypeOf<AdminWorkspacePage>()
     expectTypeOf<Answers<typeof admin.api.getWorkspace>>().toEqualTypeOf<AdminWorkspaceDetail | null>()
     expectTypeOf<AdminUserDetail['sessions'][number]>().not.toHaveProperty('token')
     // With the app's DataModel, checking the reported row's table narrows its id to that table's.

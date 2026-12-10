@@ -7397,13 +7397,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             kind: "report" | "notice";
             notifier: { email: string | null; name: string | null } | null;
             reason:
+              | "illegal"
+              | "intimate"
+              | "child_abuse"
               | "abuse"
               | "sexual"
               | "violence"
               | "spam"
-              | "intimate"
-              | "child_abuse"
-              | "illegal"
               | "other";
             signature: string | null;
             url: string | null;
@@ -7420,13 +7420,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
               kind: "report" | "notice";
               notifier: { email: string | null; name: string | null } | null;
               reason:
+                | "illegal"
+                | "intimate"
+                | "child_abuse"
                 | "abuse"
                 | "sexual"
                 | "violence"
                 | "spam"
-                | "intimate"
-                | "child_abuse"
-                | "illegal"
                 | "other";
               signature: string | null;
               url: string | null;

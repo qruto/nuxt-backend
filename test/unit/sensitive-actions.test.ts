@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { RECENT_SIGN_IN_SECONDS, REAUTHENTICATE_HEADER } from '#hub/constants'
+import { RECENT_SIGN_IN_TTL, REAUTHENTICATE_HEADER } from '#hub/constants'
 import { sessionClaims } from '../../src/convex/auth/better-auth-options'
 import { assertReauthentication, disabledRoutes, reauthenticatedWorkspace, revokeSuperseded } from '../../src/convex/auth/guards'
 import { getBackendError } from '#hub/errors'
@@ -33,7 +33,7 @@ const GET_WRITES = ['/passkey/generate-register-options', '/delete-user/callback
 const routeRows = Object.entries(SENSITIVE_ACTIONS).filter(([key]) => key.startsWith('/')) as Array<[string, SensitiveAction]>
 
 /** A sign-in older than the window. */
-const STALE = new Date(Date.now() - (RECENT_SIGN_IN_SECONDS + 60) * 1000)
+const STALE = new Date(Date.now() - (RECENT_SIGN_IN_TTL + 60_000))
 
 /** Age the sessions `token` names, as if the person signed in before the window. */
 function age(flow: Awaited<ReturnType<typeof authFlow>>, token: string, at = STALE) {
@@ -66,10 +66,12 @@ describe('the sensitive-action table', () => {
     for (const [key, row] of Object.entries(SENSITIVE_ACTIONS) as Array<[string, SensitiveAction]>) {
       expect(Object.keys(row).sort(), key).toEqual(['impersonation', 'limit', 'recentSignIn'])
       for (const name of Object.values(row.limit ?? {})) expect(Object.hasOwn(DEFAULT_LIMITS, name), `${key} spends ${name}`).toBe(true)
-      expect(row.recentSignIn === null || row.recentSignIn === RECENT_SIGN_IN_SECONDS, `${key} asks in the package's one window`).toBe(true)
+      expect(row.recentSignIn === null || row.recentSignIn === RECENT_SIGN_IN_TTL, `${key} asks in the package's one window`).toBe(true)
       // A recent sign-in is the account's own: an administrator's visit never gives one.
       if (row.recentSignIn !== null) expect(row.impersonation, key).toBe('refused')
     }
+    // `write` is what the package's functions spend; a route spends the auth limits the request guard knows.
+    expect(routeRows.filter(([, row]) => row.limit?.caller === 'write').map(([path]) => path)).toEqual([])
     // Signing devices out is the account's defence: it never waits on a sign-in.
     for (const key of ['/revoke-session', '/revoke-sessions', '/revoke-other-sessions', '/admin/revoke-user-session', '/admin/revoke-user-sessions', 'auth:revokeSession']) {
       expect(SENSITIVE_ACTIONS[key]?.recentSignIn, key).toBeNull()

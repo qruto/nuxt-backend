@@ -1,6 +1,7 @@
 import { type Infer, v } from 'convex/values'
 import type { Doc } from './_generated/dataModel.js'
 import { mutation, type MutationCtx, query } from './_generated/server.js'
+import { vSignInAlert } from '../../auth/validators.js'
 
 /**
  * The devices each account signed in from, for new-device alerts. The auth
@@ -155,17 +156,6 @@ async function emailedRecently(ctx: MutationCtx, args: SeeArgs, now: number): Pr
   return false
 }
 
-const vAlert = v.object({
-  /** When the device first signed in. */
-  at: v.number(),
-  browser: v.optional(v.string()),
-  os: v.optional(v.string()),
-  /** The sign-in was a recovery code's. */
-  recovery: v.boolean(),
-  /** The session it opened, while the Alerts section may sign it out. */
-  sessionId: v.optional(v.string()),
-})
-
 /**
  * The account's latest new-device sign-ins, newest first: what the Alerts
  * section of the security page lists. A device goes a year after it was
@@ -173,7 +163,7 @@ const vAlert = v.object({
  */
 export const alerts = query({
   args: { userId: v.string() },
-  returns: v.array(vAlert),
+  returns: v.array(vSignInAlert),
   handler: async (ctx, { userId }) => {
     const rows = await ctx.db
       .query('knownDevices')

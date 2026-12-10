@@ -1,10 +1,11 @@
 import type { GenericCtx } from '@convex-dev/better-auth'
 import { APIError } from 'better-auth/api'
 import { betterAuth } from 'better-auth/minimal'
-import { type FunctionReference, mutationGeneric, type GenericDataModel, type GenericQueryCtx, type QueryBuilder } from 'convex/server'
+import type { FunctionReference, GenericDataModel, QueryBuilder } from 'convex/server'
 import { v } from 'convex/values'
 import { backendError } from '../core/errors.js'
-import { type AdapterFindOne, createAccessReads, refuseCaller } from '../core/policy.js'
+import { vAuthUser, vSignInAlert } from './validators.js'
+import { packagedBuilders, type PackagedRateLimiter } from '../core/packaged.js'
 import type { AuthBuildOptions, AuthIntegrations, AuthSetupComponents, DeviceSession, SetupAuthOptions, SignInAlert } from './types.js'
 import { buildAuthOptions } from './better-auth-options.js'
 import { type BackendPaths, resolveBackendPaths } from '../core/paths.js'
@@ -58,6 +59,23 @@ export type {
   DeviceSession,
   SignInAlert,
 } from './types.js'
+/** One of the caller's device sessions (`DeviceSession`). */
+const vDeviceSession = v.object({ id: v.string(), userAgent: v.union(v.string(), v.null()), createdAt: v.number(), updatedAt: v.number(), expiresAt: v.number(), current: v.boolean() })
+
+/** The app's paths the deployment links to and serves on (`BackendPaths`). */
+const vBackendPaths = v.object({
+  authRoute: v.string(),
+  acceptInvitation: v.string(),
+  keepAccount: v.string(),
+  security: v.string(),
+  waitlist: v.string(),
+  login: v.string(),
+  unsubscribe: v.string(),
+  report: v.string(),
+  settings: v.string(),
+  privacy: v.string(),
+})
+
 /** `setupAuth`'s `createAuth`: the auth instance for one request ctx. */
 type AuthFactory<DM extends GenericDataModel> = (ctx: GenericCtx<DM>) => { api: { revokeSession: (input: { body: { token: string }, headers: Headers }) => Promise<unknown> } }
 
@@ -67,33 +85,27 @@ type AuthFactory<DM extends GenericDataModel> = (ctx: GenericCtx<DM>) => { api: 
  */
 function authApi<DM extends GenericDataModel>(
   components: AuthSetupComponents,
-  queryBuilder: QueryBuilder<DM, 'public'>,
   options: AuthBuildOptions<DM>,
   createAuth: AuthFactory<DM>,
   keepPath?: string,
+  rateLimiter?: PackagedRateLimiter,
 ) {
   const authComponent = createAuthComponent<DM>(components.backend)
   const adapter = componentAdapterRefs(components)
-  const reads = createAccessReads(adapter.findOne as unknown as AdapterFindOne)
-
-  /**
-   * Refuse an account deleted or banned since its token was minted, read
-   * fresh: what the functions that change the account check before they
-   * act. The reads read the token's claims.
-   */
-  const requireLiveAccount = async (ctx: { runQuery: GenericQueryCtx<DM>['runQuery'] }, userId: string, what: string): Promise<void> => {
-    const account = await reads.account(ctx as never, userId)
-    if (!account) throw backendError('unauthenticated', {}, `${what}: this account no longer exists.`)
-    if (account.banned) throw backendError('forbidden', { reason: 'banned' }, `${what}: this account is banned.`)
-  }
+  // Each function's policy is checked before its handler: a `user` write
+  // reads the account fresh, so one deleted or banned since its token was
+  // minted is refused at once; a read trusts the token's claims.
+  const fn = packagedBuilders({ components: components as never, rateLimiter })
 
   // The signed-in account, without the hash of a passkey-only account's
   // recovery code: it is the server's alone, as Better Auth's own reads
   // never return it either.
-  const getAuthUser = queryBuilder({
+  const getAuthUser = fn.query('getAuthUser', {
+    policy: { access: 'user' },
     args: {},
+    returns: vAuthUser,
     handler: async (ctx) => {
-      const { recoveryCodeHash: _hash, ...user } = await authComponent.getAuthUser(ctx)
+      const { recoveryCodeHash: _hash, ...user } = await authComponent.getAuthUser(ctx as never)
       return user
     },
   })
@@ -105,21 +117,22 @@ function authApi<DM extends GenericDataModel>(
   // The keep link is built by setupAccount from its own `paths`: the path it
   // really uses is reported, not the one setupAuth was given.
   const paths: BackendPaths = { ...resolveBackendPaths(options.paths, 'setupAuth'), ...(keepPath ? { keepAccount: keepPath } : {}) }
-  const authConfig = queryBuilder({
+  const authConfig = fn.query('authConfig', {
+    policy: { access: 'public' },
     args: {},
+    returns: v.object({ paths: vBackendPaths }),
     handler: async () => ({ paths }),
   })
 
   // Name-only by design: an email change needs a code from each address,
   // so the profile page cannot move an account to an unproven address
   // through this mutation.
-  // `mutationGeneric` because `setupAuth` receives only a query builder.
-  const updateProfile = mutationGeneric({
+  const updateProfile = fn.mutation('updateProfile', {
+    policy: { access: 'user' },
     args: { name: v.string() },
+    returns: v.null(),
     handler: async (ctx, { name }) => {
-      const identity = await ctx.auth.getUserIdentity()
-      if (!identity) throw backendError('unauthenticated', {}, 'Sign in to update your profile.')
-      await requireLiveAccount(ctx, identity.subject, 'updateProfile')
+      const identity = (await ctx.auth.getUserIdentity())!
       const trimmed = name.trim()
       if (!trimmed || trimmed.length > 256) {
         throw backendError('invalid_input', { field: 'name' }, 'Name must be 1-256 characters.')
@@ -138,16 +151,18 @@ function authApi<DM extends GenericDataModel>(
   // The caller's device sessions, read from the session table the way
   // upstream's `safeGetAuthUser` reads it. Better Auth's /list-sessions is no
   // use here: it refuses any session older than `freshAge`, which the package
-  // sets to RECENT_SIGN_IN_SECONDS (ten minutes), so a settings page would
+  // sets to RECENT_SIGN_IN_TTL (ten minutes), so a settings page would
   // break for everyone signed in more than ten minutes ago.
-  // Rows carry ids, never tokens. `null` for signed-out callers and for tokens
-  // that belong to no session.
-  const listSessions = queryBuilder({
+  // Rows carry ids, never tokens. `null` for a token that belongs to no
+  // session.
+  const listSessions = fn.query('listSessions', {
+    policy: { access: 'user' },
     args: {},
+    returns: v.union(v.array(vDeviceSession), v.null()),
     handler: async (ctx): Promise<DeviceSession[] | null> => {
-      const identity = await ctx.auth.getUserIdentity()
+      const identity = (await ctx.auth.getUserIdentity())!
       const sessionId = identitySessionId(identity)
-      if (!identity || !sessionId) return null
+      if (!sessionId) return null
       const rows = await userSessions(ctx, adapter, identity.subject)
       return rows.map(row => ({
         id: row._id,
@@ -166,14 +181,15 @@ function authApi<DM extends GenericDataModel>(
   // ownership check, database hooks and secondary storage all apply. The
   // token never reaches the browser. Signing someone's devices out is theirs
   // to do: an administrator impersonating them is refused.
-  const revokeSession = mutationGeneric({
+  const revokeSession = fn.mutation('revokeSession', {
+    policy: { access: 'user', sensitive: true },
+    // The account's defence: a stolen session that drained `write` cannot keep the person from signing it out.
+    limit: false,
     args: { sessionId: v.string() },
+    returns: v.null(),
     handler: async (ctx, { sessionId }) => {
-      const identity = await ctx.auth.getUserIdentity()
-      if (!identity) throw backendError('unauthenticated', {}, 'Sign in to manage your sessions.')
-      refuseCaller(identity as unknown as Record<string, unknown>, { impersonation: 'refused' }, 'revokeSession')
+      const identity = (await ctx.auth.getUserIdentity())!
       if (!identitySessionId(identity)) throw backendError('unauthenticated', {}, 'Sign in to manage your sessions.')
-      await requireLiveAccount(ctx, identity.subject, 'revokeSession')
       const target = (await userSessions(ctx, adapter, identity.subject)).find(row => row._id === sessionId)
       if (!target) throw backendError('invalid_input', { field: 'sessionId' }, 'Session not found.')
       const { auth, headers } = await authComponent.getAuth(createAuth as never, ctx as unknown as GenericCtx<DM>)
@@ -184,14 +200,16 @@ function authApi<DM extends GenericDataModel>(
 
   // The caller's latest sign-ins from a new device, and with the recovery
   // code: the Alerts section of the security page. Each names its device
-  // and, while it lasts, its session, which the section signs out. `null`
-  // signed out; `[]` from a backend component that keeps no devices.
+  // and, while it lasts, its session, which the section signs out. `[]`
+  // from a backend component that keeps no devices.
   const devices = (components.backend as { devices?: { alerts: FunctionReference<'query', 'internal', { userId: string }, SignInAlert[]> } }).devices
-  const listSignInAlerts = queryBuilder({
+  const listSignInAlerts = fn.query('listSignInAlerts', {
+    policy: { access: 'user' },
     args: {},
+    // `null` to a caller signed out, as every read of the account's own.
+    returns: v.union(v.array(vSignInAlert), v.null()),
     handler: async (ctx): Promise<SignInAlert[] | null> => {
-      const identity = await ctx.auth.getUserIdentity()
-      if (!identity) return null
+      const identity = (await ctx.auth.getUserIdentity())!
       return devices ? await ctx.runQuery(devices.alerts, { userId: identity.subject }) : []
     },
   })
@@ -288,7 +306,8 @@ export function setupAuth<
   DM extends GenericDataModel,
 >(
   components: AuthSetupComponents,
-  queryBuilder: QueryBuilder<DM, 'public'>,
+  // The packaged builders make the functions; the app's builder is no longer read.
+  _queryBuilder: QueryBuilder<DM, 'public'>,
   options: SetupAuthOptions<DM>,
 ) {
   assertSetupOptions(options)
@@ -306,6 +325,6 @@ export function setupAuth<
   return {
     authComponent,
     createAuth,
-    ...authApi(components, queryBuilder, buildOptions, createAuth, options.account?.keepPath),
+    ...authApi(components, buildOptions, createAuth, options.account?.keepPath, options.rateLimiter as PackagedRateLimiter | undefined),
   }
 }

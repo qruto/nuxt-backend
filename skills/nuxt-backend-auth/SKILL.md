@@ -61,16 +61,15 @@ holds the rules every change follows; this one covers who the caller is and what
 
 ## Functions
 
-`backend/functions.ts` exports pre-authorized builders. Use them instead of the bare `query` and
-`mutation` for anything user-scoped:
+`backend/backend.ts` exports pre-authorized builders from `defineBackend`
+(`export const { user, member, admin } = backend.functions`). Use them instead of the bare
+`query` and `mutation` for anything user-scoped:
 
-- `authed.query(...)` gets `ctx.user`;
-- `workspace.mutation(...)` adds `ctx.workspace`;
-- `admin.*` requires the app-wide admin role;
-- `withRole('editor')` sets a custom tier;
-- `withFeature('reports')` is `workspace` plus a plan's feature (`feature_required` otherwise). It is
-  created in `backend/billing.ts` by a second `createFunctions` call with the same builders and
-  options plus `billing`; the billing skill has the details.
+- `user.query(...)` gets `ctx.user`;
+- `member.mutation(...)` adds `ctx.workspace`; `roles: ['owner']` narrows it to workspace roles;
+- `admin.*` requires the app-wide admin role, in person;
+- beside `args`: `feature: 'reports'` (a plan's feature, `feature_required` otherwise),
+  `sensitive: true` (refuses an administrator's visit), `recentSignIn` and `limit`.
 
 A function an agent may call names its scope: `authed.query({ scope: 'todos:read', … })`. Without
 one, an agent's call is refused. In Nitro, `backendAuth(event)` runs Convex calls as the
@@ -123,7 +122,7 @@ exact paths only.
   minutes at most, never of an administrator (reason `admin_target`; `invalid_input` on `userId`
   in `useAdminDirectory().error`), and refuses
   anything sensitive. `useAuth().impersonating` says so; put `<BackendNotices />` in the
-  layout, and `useAdminDirectory().stopImpersonating()` ends a visit. Refuse visits in your functions with `{ impersonation: 'refused' }`.
+  layout, and `useAdminDirectory().stopImpersonating()` ends a visit. Refuse visits in your functions with `sensitive: true`.
 - The first admin: `npx nuxt-backend doctor --fix` asks for the address (`admin-bootstrap`):
   https://nuxt-backend.dev/docs/build/auth/admin.
 
@@ -150,7 +149,7 @@ exact paths only.
 - [Stop bots](https://nuxt-backend.dev/docs/build/auth/sign-in/bots): Check that a person, not a script, asks for a sign-in code or creates an account: Vercel BotID on Vercel, a Turnstile challenge elsewhere, and verifyHuman for your own calls. Reach for `useHumanCheck()`.
 - [Sign users in](https://nuxt-backend.dev/docs/build/auth/sign-in): Sign people in with a sign-in code or a passkey: useLoginFlow drives every step, `<AuthForm>` renders it at /login, codes work only in the browser that asked, a passkey is offered after the first code, and passkey-only accounts recover with a code of their own. Reach for `useLoginFlow()`.
 - [Protect pages and routes](https://nuxt-backend.dev/docs/build/auth/access/pages): Open a page only to the right people with definePageMeta({ auth }): signed in, an app-wide role, a workspace, a plan feature. Anyone else gets a 403 that shows `<AccessDenied>`, or a 404 for a hidden page. Also: when a session ends, and server routes.
-- [Protect backend functions](https://nuxt-backend.dev/docs/build/auth/access/functions): Declare each Convex function at the access tier it needs, from one createFunctions call: signed in, a workspace member, an administrator, a role of yours, or a workspace whose plan has a feature. Reach for `verifyHuman()` from `nuxt-backend/server`.
+- [Protect backend functions](https://nuxt-backend.dev/docs/build/auth/access/functions): Declare each Convex function with the builder for who may call it: a signed-in person, a workspace member, or an administrator, and beside its args the workspace roles, plan feature, recent sign-in and rate limit it takes. Reach for `verifyHuman()` from `nuxt-backend/server`.
 - [Give people roles](https://nuxt-backend.dev/docs/build/auth/access/roles): Two kinds of role decide what a person may do: an app-wide role (user, admin or one of yours) and a built-in role in each workspace (owner, admin, member). How to give each, and how pages and functions check them.
 - [Require a recent sign-in](https://nuxt-backend.dev/docs/build/auth/access/step-up): Ask the person to confirm it's them before a sensitive action: which actions ask, the dialog that asks, and recentSignIn on your own functions. Reach for `useReauthentication()`.
 - [Let users edit their profile](https://nuxt-backend.dev/docs/build/auth/accounts/profile): Let a signed-in person change their display name and avatar, pick the language their emails are written in, and move their account to a new email address with a code from each address. Reach for `useEmailChange()`.

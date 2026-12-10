@@ -504,7 +504,10 @@ describe('the generated module and its manifest', () => {
       expect(row.args, row.name).toMatch(/^[0-9a-f]{16}$/)
       expect(row.returns, row.name).toSatisfy((hash: string | null) => hash === null || /^[0-9a-f]{16}$/.test(hash))
     }
-    expect(rows.find(row => row.name === 'getAuthUser')).toEqual({ name: 'getAuthUser', domain: 'auth', kind: 'query', visibility: 'public', args: expect.any(String), returns: null })
+    // `v.any()` hashes like any validator; a function off the package's builder lists no policy.
+    expect(rows.find(row => row.name === 'getAuthUser')).toEqual({ name: 'getAuthUser', domain: 'auth', kind: 'query', visibility: 'public', args: expect.any(String), returns: expect.any(String), policy: { access: 'user' }, spends: null })
+    expect(rows.find(row => row.name === 'revokeSession')).toMatchObject({ policy: { access: 'user', sensitive: true }, spends: null })
+    expect(rows.find(row => row.name === 'updateProfile')?.spends).toBe('write')
     expect(rows.find(row => row.name === 'resyncEntitlements')).toMatchObject({ domain: 'billing', kind: 'action', visibility: 'internal', needs: 'billing' })
   })
 
@@ -575,7 +578,7 @@ describe('the generated module and its manifest', () => {
     expect(text).toContain('export const getAuthUser: PackagedApi[\'getAuthUser\'] = /* @__PURE__ */ forward(\'auth\', \'getAuthUser\', \'query\', \'public\')')
     expect(text).not.toContain('forward(\'flags\'')
     // The manifest lists them like any other: where a function is defined is not its contract.
-    const listed = ['name', 'domain', 'kind', 'visibility', 'args', 'returns']
+    const listed = ['name', 'domain', 'kind', 'visibility', 'args', 'returns', 'policy']
     expect(JSON.parse(manifestText(moved)).functions.map((row: object) => Object.keys(row))).toEqual([listed, listed, [...listed, 'needs']])
     // A module listed there holds only what is deployed: a constant beside the functions is refused, not skipped.
     expect(() => functionRows(kept, [{ domain: 'flags', module: './flags/functions.js', exports: { getFlags, FLAG_LIMIT: 20 } }])).toThrow('flags\'s FLAG_LIMIT cannot be classified')

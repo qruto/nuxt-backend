@@ -1,6 +1,6 @@
 import { RateLimiter } from '@convex-dev/rate-limiter'
 import { Resend } from 'resend'
-import { actionGeneric, type FunctionReference, mutationGeneric, queryGeneric, type RegisteredAction, type RegisteredMutation, type RegisteredQuery } from 'convex/server'
+import type { FunctionReference, RegisteredAction, RegisteredMutation, RegisteredQuery } from 'convex/server'
 import { v } from 'convex/values'
 import { admissionEmail, admissionProblem, type AccessPhase } from '../tickets.js'
 import { firstVerified } from '../../core/secrets.js'
@@ -15,7 +15,6 @@ import {
   readStatusToken,
   SOURCE_FORM,
   WAITLIST_SOURCE_MAX,
-  WAITLIST_STATUSES,
   WAITLIST_WAVE_MAX,
   WAITLIST_WAVE_PLAN_MAX,
   type WaitlistQuestions,
@@ -26,6 +25,8 @@ import type { Email } from '../../email/index.js'
 import { verifyHuman } from '../../core/functions.js'
 import type { Access, AccessComponents, AccessCtx } from '../index.js'
 import { DEFAULT_LIMITS } from '../../core/rate-limit.js'
+import { callerId } from '../../core/packaged.js'
+import { vWaitlistCaps, vWaitlistConsole, vWaitlistQuestions, vWaitlistStatus, vWaitlistStatusView } from './validators.js'
 
 // The waitlist: what `backend/waitlist.ts` builds with `setupWaitlist`. The
 // rows, the queue and the launch-news mirror live in the `backend`
@@ -135,16 +136,16 @@ export interface WaitlistApi {
   waitlistStatus: RegisteredQuery<'public', { token: string }, Promise<WaitlistStatusView | null>>
   /** Leave the list by the signed token: the entry and the contact are removed. */
   leaveWaitlist: RegisteredMutation<'public', { token: string }, Promise<null>>
-  /** The Waitlist tab. `null` for anyone who is not an administrator now. */
-  getWaitlistConsole: RegisteredQuery<'public', { status?: WaitlistStatus, domain?: string, source?: string, question?: string, answer?: string }, Promise<WaitlistConsole | null>>
+  /** The Waitlist tab. Refused (`forbidden`) to anyone who is not an administrator now. */
+  getWaitlistConsole: RegisteredQuery<'public', { status?: WaitlistStatus, domain?: string, source?: string, question?: string, answer?: string }, Promise<WaitlistConsole>>
   /** Admit entries by id, or the next `next` in line. An administrator's, in person, with a recent sign-in; each gets one "You're in" email. */
   admitWaitlist: RegisteredMutation<'public', { ids?: string[], next?: number }, Promise<{ admitted: number }>>
   /** Decline entries, or remove them as abuse (which takes back what they gave the friends who shared with them). An administrator's, in person, with a recent sign-in. */
   declineWaitlist: RegisteredMutation<'public', { ids: string[], abuse?: boolean }, Promise<{ declined: number }>>
   /** Keep a note on an entry. An administrator's, in person, with a recent sign-in. */
   noteWaitlist: RegisteredMutation<'public', { id: string, note: string }, Promise<null>>
-  /** The room a wave has. `null` for anyone who is not an administrator now. */
-  getWaitlistCaps: RegisteredAction<'public', Record<string, never>, Promise<WaitlistCaps | null>>
+  /** The room a wave has. Refused (`forbidden`) to anyone who is not an administrator now. */
+  getWaitlistCaps: RegisteredAction<'public', Record<string, never>, Promise<WaitlistCaps>>
   /**
    * Plan the next wave: `size` people from the front of the line, opening at
    * `opensAt` (epoch ms) if a date is set; `size: null` clears the plan.
@@ -276,7 +277,7 @@ export function setupWaitlist(components: AccessComponents, options: SetupWaitli
   // Where an admitted person signs up: the sign-in page, wherever nuxt.config moves it.
   const signInPath = resolveBackendPaths(options.paths, 'setupWaitlist').login
   const refs = access.internals.refs as WaitlistRefs & Record<string, unknown>
-  const { secrets, administrators } = access.internals
+  const { secrets, builders: fn } = access.internals
   const audit = access.internals.audit
   const own = components.rateLimiter
     ? new RateLimiter(components.rateLimiter as never, { waitlistJoin: DEFAULT_LIMITS.waitlistJoin, waitlistJoinGlobal: DEFAULT_LIMITS.waitlistJoinGlobal, signUpOtpGlobal: DEFAULT_LIMITS.signUpOtpGlobal })
@@ -311,7 +312,7 @@ export function setupWaitlist(components: AccessComponents, options: SetupWaitli
     }
   }
 
-  const getWaitlistQuestions = queryGeneric({ args: {}, handler: async (): Promise<WaitlistQuestions> => questions })
+  const getWaitlistQuestions = fn.query('getWaitlistQuestions', { policy: { access: 'public' }, args: {}, returns: vWaitlistQuestions, handler: async () => questions as Record<string, string[]> })
 
   /** What a join is checked for before anything is spent on it: the address, the phase, the answers and the source. Answers the source to keep. */
   async function checkedJoin(ctx: Pick<AccessCtx, 'runQuery'>, input: { answers?: Record<string, string>, source?: string }, address: string): Promise<string> {
@@ -328,7 +329,8 @@ export function setupWaitlist(components: AccessComponents, options: SetupWaitli
     return source
   }
 
-  const joinWaitlist = actionGeneric({
+  const joinWaitlist = fn.action('joinWaitlist', {
+    policy: { access: 'public' },
     args: {
       email: v.string(),
       answers: v.optional(v.record(v.string(), v.string())),
@@ -364,15 +366,18 @@ export function setupWaitlist(components: AccessComponents, options: SetupWaitli
     },
   })
 
-  const waitlistStatus = queryGeneric({
+  const waitlistStatus = fn.query('waitlistStatus', {
+    policy: { access: 'public' },
     args: { token: v.string() },
+    returns: v.union(vWaitlistStatusView, v.null()),
     handler: async (ctx, { token }): Promise<WaitlistStatusView | null> => {
       const id = await entryOf(token)
       return id ? placeFor(ctx, id) : null
     },
   })
 
-  const leaveWaitlist = mutationGeneric({
+  const leaveWaitlist = fn.mutation('leaveWaitlist', {
+    policy: { access: 'public' },
     args: { token: v.string() },
     returns: v.null(),
     handler: async (ctx, { token }) => {
@@ -384,12 +389,14 @@ export function setupWaitlist(components: AccessComponents, options: SetupWaitli
     },
   })
 
-  const getWaitlistConsole = queryGeneric({
-    args: { status: v.optional(v.union(...WAITLIST_STATUSES.map(name => v.literal(name)))), domain: v.optional(v.string()), source: v.optional(v.string()), question: v.optional(v.string()), answer: v.optional(v.string()) },
-    handler: async (ctx, filter): Promise<WaitlistConsole | null> => {
-      if (!await administrators.is(ctx, 'getWaitlistConsole')) return null
+  const getWaitlistConsole = fn.query('getWaitlistConsole', {
+    policy: { access: 'admin' },
+    args: { status: v.optional(vWaitlistStatus), domain: v.optional(v.string()), source: v.optional(v.string()), question: v.optional(v.string()), answer: v.optional(v.string()) },
+    // Refused (`forbidden`) to anyone but an administrator now, in person.
+    returns: vWaitlistConsole,
+    handler: async (ctx, filter) => {
       const rows = await ctx.runQuery(refs.waitlist.consoleRows, filter)
-      return { ...rows, questions }
+      return { ...rows, questions: questions as Record<string, string[]> }
     },
   })
 
@@ -403,10 +410,12 @@ export function setupWaitlist(components: AccessComponents, options: SetupWaitli
     }
   }
 
-  const admitWaitlist = mutationGeneric({
+  const admitWaitlist = fn.mutation('admitWaitlist', {
+    policy: { access: 'admin', recentSignIn: true },
     args: { ids: v.optional(v.array(v.string())), next: v.optional(v.number()) },
+    returns: v.object({ admitted: v.number() }),
     handler: async (ctx, { ids, next }): Promise<{ admitted: number }> => {
-      const adminId = await administrators.require(ctx, 'admitWaitlist')
+      const adminId = await callerId(ctx)
       checkedWave(ids, next)
       // The next in line, in the order of the queue; the queue may run a few
       // seconds behind, so it is read with room to spare and cut at `next`.
@@ -418,10 +427,11 @@ export function setupWaitlist(components: AccessComponents, options: SetupWaitli
     },
   })
 
-  const declineWaitlist = mutationGeneric({
+  const declineWaitlist = fn.mutation('declineWaitlist', {
+    policy: { access: 'admin', recentSignIn: true },
     args: { ids: v.array(v.string()), abuse: v.optional(v.boolean()) },
+    returns: v.object({ declined: v.number() }),
     handler: async (ctx, { ids, abuse }): Promise<{ declined: number }> => {
-      await administrators.require(ctx, 'declineWaitlist')
       if (ids.length > WAITLIST_WAVE_MAX) throw backendError('invalid_input', { field: 'ids', reason: 'too_many' }, `[nuxt-backend] declineWaitlist: at most ${WAITLIST_WAVE_MAX} entries at a time.`)
       const declined = await ctx.runMutation(refs.waitlist.decline, { ids, ...(abuse ? { abuse } : {}) })
       if (declined) await audit.recordBackendEvent(ctx, { type: 'waitlist.declined', data: { count: declined, abuse: Boolean(abuse) } })
@@ -429,29 +439,30 @@ export function setupWaitlist(components: AccessComponents, options: SetupWaitli
     },
   })
 
-  const noteWaitlist = mutationGeneric({
+  const noteWaitlist = fn.mutation('noteWaitlist', {
+    policy: { access: 'admin', recentSignIn: true },
     args: { id: v.string(), note: v.string() },
     returns: v.null(),
     handler: async (ctx, input) => {
-      await administrators.require(ctx, 'noteWaitlist')
       await ctx.runMutation(refs.waitlist.note, input)
       return null
     },
   })
 
-  const getWaitlistCaps = actionGeneric({
+  const getWaitlistCaps = fn.action('getWaitlistCaps', {
+    policy: { access: 'admin' },
     args: {},
-    handler: async (ctx): Promise<WaitlistCaps | null> => {
-      if (!await administrators.is(ctx, 'getWaitlistCaps')) return null
+    returns: vWaitlistCaps,
+    handler: async (ctx): Promise<WaitlistCaps> => {
       return readCaps(own as never, ctx)
     },
   })
 
-  const planWaitlistWave = mutationGeneric({
+  const planWaitlistWave = fn.mutation('planWaitlistWave', {
+    policy: { access: 'admin', recentSignIn: true },
     args: { size: v.union(v.null(), v.number()), opensAt: v.optional(v.union(v.null(), v.number())) },
     returns: v.null(),
     handler: async (ctx, { size, opensAt }) => {
-      await administrators.require(ctx, 'planWaitlistWave')
       const wave = checkedPlan(size, opensAt)
       await ctx.runMutation(refs.waitlist.planWave, { wave })
       await audit.recordBackendEvent(ctx, { type: 'waitlist.wave_planned', data: wave ? { size: wave.size, ...(wave.opensAt !== undefined ? { opensAt: wave.opensAt } : {}) } : {} })

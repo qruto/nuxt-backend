@@ -2,7 +2,7 @@ import { Polar } from '@convex-dev/polar'
 import { productsList } from '@polar-sh/sdk/funcs/productsList.js'
 import type { Auth } from 'convex/server'
 import { type BillingLaunch, billingLaunch } from './launch.js'
-import { BILLING_MANAGER_ROLES, RECENT_SIGN_IN_SECONDS } from '../core/constants.js'
+import { BILLING_MANAGER_ROLES, RECENT_SIGN_IN_TTL } from '../core/constants.js'
 import { type AdapterFindOne, type CallerRule, callerRefusal, createAccessReads, hasAnyRole, refuseCaller, refuseStaleSignIn, sandboxAdminRefusal } from '../core/policy.js'
 import { createBillingActivity, type RecordBillingEvent } from './activity.js'
 import { adapterOf, type BillingAdapter, polarOnly } from './adapter.js'
@@ -66,7 +66,7 @@ export const BILLING_ACCESS = {
  * never an impersonated session. Their row of
  * the sensitive-action table (`billing:refundOrder`) says the same.
  */
-export const ADMIN_WRITE: CallerRule = { impersonation: 'refused', recentSignIn: RECENT_SIGN_IN_SECONDS }
+export const ADMIN_WRITE: CallerRule = { impersonation: 'refused', recentSignIn: RECENT_SIGN_IN_TTL }
 
 /** The admin reads (the webhook log): an impersonated session may. */
 export const ADMIN_READ: CallerRule = {}

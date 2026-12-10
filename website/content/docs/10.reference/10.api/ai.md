@@ -1345,6 +1345,7 @@ One notice as the Reports tab shows it: the notifier's details, never a one-clic
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="id-11"></a> `id` | `string` | **`Experimental`** |
+| <a id="kind-6"></a> `kind` | `"report"` \| `"notice"` | **`Experimental`** `report` for a signed-in person's one-click report, `notice` for the notice form's. |
 | <a id="reason"></a> `reason` | [`ReportReason`](#reportreason) | **`Experimental`** |
 | <a id="details"></a> `details` | `string` \| `null` | **`Experimental`** |
 | <a id="url-1"></a> `url` | `string` \| `null` | **`Experimental`** |

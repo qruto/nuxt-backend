@@ -92,6 +92,7 @@
   // warns when an entry stops being referenced, so the list cannot go stale.
   "intentionallyNotExported": [
     "src/convex/access/waitlist/index.ts:SetupWaitlistOptions",
+    "src/convex/core/policy.ts:PolicyGuards",
     "src/convex/ai/config.ts:SetupAiConfig",
     "src/convex/ai/jobs.ts:JobQueueComponents",
     "src/convex/ai/reports/index.ts:ReportsApi",

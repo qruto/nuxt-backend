@@ -91,6 +91,21 @@
     },
     {
       "release": "0.7.0",
+      "kind": "export",
+      "from": "RECENT_SIGN_IN_SECONDS",
+      "to": "RECENT_SIGN_IN_TTL",
+      "change": "renamed",
+      "section": "Exports take plainer names, and a `define` takes the thing itself",
+      "note": "milliseconds, where it was seconds, as is every `recentSignIn` the package takes, `billing.requireEntity`'s rule included: a number of seconds there is now that many milliseconds; from `nuxt-backend/auth`",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts"
+      ],
+      "match": "\\bRECENT_SIGN_IN_SECONDS\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#exports-take-plainer-names-and-a-define-takes-the-thing-itself"
+    },
+    {
+      "release": "0.7.0",
       "from": "workflow.list",
       "to": "workflow.list",
       "change": "reshaped",
@@ -513,6 +528,66 @@
       "match": "(['\"])nuxt-backend\\/account\\1",
       "auto": true,
       "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#nineteen-import-paths-one-per-domain"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "FunctionDeclaration",
+      "to": "FunctionDeclaration",
+      "change": "reshaped",
+      "section": "Every function is `api.backend.<name>`, named for what it does",
+      "note": "drops `impersonation`: while an administrator impersonates, every `admin`, `sensitive` and `recentSignIn` policy refuses, and nothing else can",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts"
+      ],
+      "match": "\\bFunctionDeclaration\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#every-function-is-apibackendname-named-for-what-it-does"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "option",
+      "from": "impersonation: 'refused'",
+      "to": "sensitive: true",
+      "change": "renamed",
+      "section": "Every function is `api.backend.<name>`, named for what it does",
+      "note": "beside a function's `args`; `impersonation: 'allowed'` goes, as every function not `admin`, `sensitive` or `recentSignIn` lets a visit in. `billing.requireEntity` keeps its own `impersonation`",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts"
+      ],
+      "match": "\\bimpersonation:\\s*['\"](refused|allowed)['\"]",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#every-function-is-apibackendname-named-for-what-it-does"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "option",
+      "from": "withFeature(key)",
+      "to": "feature: key",
+      "change": "renamed",
+      "section": "Every function is `api.backend.<name>`, named for what it does",
+      "note": "beside `args` of a `user` or `member` function: `member.query({ feature: 'reports', args, handler })`",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts"
+      ],
+      "match": "\\bwithFeature\\(",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#every-function-is-apibackendname-named-for-what-it-does"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "option",
+      "from": "withRole(role)",
+      "to": "roles",
+      "change": "removed",
+      "section": "Every function is `api.backend.<name>`, named for what it does",
+      "note": "an app-wide role of yours is checked in the handler, on `ctx.user.role`; workspace roles go beside `args` of a `member` function: `roles: ['owner']`",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts"
+      ],
+      "match": "\\bwithRole\\(",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#every-function-is-apibackendname-named-for-what-it-does"
     },
     {
       "release": "0.7.0",

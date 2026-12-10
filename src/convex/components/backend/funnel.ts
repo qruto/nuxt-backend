@@ -7,6 +7,7 @@ import { mutation, type MutationCtx, query, type QueryCtx } from './_generated/s
 import { onLifecycleSignal } from './lifecycle.js'
 import { vCampaignTouch, vSourceView as vSource } from './schema.js'
 import { logBackend } from '../../core/log.js'
+import { vFunnelReport } from '../../auth/admin/validators.js'
 import {
   campaignOf,
   FIRST_TOUCH_WINDOW_MS,
@@ -373,27 +374,6 @@ export const recordSource = mutation({
 
 /** The most "Other" answers the report lists. */
 const OTHER_ANSWERS_MAX = 20
-
-const vStepCounts = v.object({ signup: v.number(), activation: v.number(), trial: v.number(), paid: v.number() })
-
-/** One value of a dimension, with the people of each step counted under it; a referral code with its owner's name while the owner has an account. */
-const vBreakdown = v.array(v.object({ value: v.string(), label: v.optional(v.string()), counts: vStepCounts }))
-
-/** The funnel over a run of weeks, as the Growth view reads it. */
-export const vFunnelReport = v.object({
-  weeks: v.number(),
-  since: v.number(),
-  until: v.number(),
-  waitlist: v.number(),
-  admitted: v.number(),
-  signup: v.number(),
-  activation: v.number(),
-  trial: v.number(),
-  paid: v.number(),
-  breakdowns: v.object({ invite: vBreakdown, campaign: vBreakdown, referral: vBreakdown, promotion: vBreakdown, answer: vBreakdown }),
-  cohorts: v.array(v.object({ week: v.number(), size: v.number(), active: v.array(v.number()) })),
-  otherAnswers: v.array(v.string()),
-})
 
 /** One sum of the report: a step's (or retention's) items between two keys. */
 interface Sum {

@@ -4,7 +4,7 @@ import { componentsGeneric, defineSchema, type FunctionReference, makeFunctionRe
 import { v } from 'convex/values'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
-import { RECENT_SIGN_IN_SECONDS } from '#hub/constants'
+import { RECENT_SIGN_IN_TTL } from '#hub/constants'
 import { getBackendError } from '#hub/errors'
 import type { AuditPage } from 'nuxt-backend/events'
 import { setupAudit } from '#hub/audit'
@@ -112,7 +112,7 @@ describe('the phase', () => {
     const admin = await administrator()
     const visiting = await asUser(t, { role: 'admin', impersonatedBy: admin.userId })
     expect(await refusalOf(visiting.mutation(setAccessPhase, { phase: 'public' }))).toMatchObject({ code: 'forbidden', data: { reason: 'impersonating' } })
-    const stale = await asUser(t, { role: 'admin', signedInAt: Date.now() - (RECENT_SIGN_IN_SECONDS + 60) * 1000 })
+    const stale = await asUser(t, { role: 'admin', signedInAt: Date.now() - (RECENT_SIGN_IN_TTL + 60_000) })
     expect(await refusalOf(stale.mutation(setAccessPhase, { phase: 'public' }))).toMatchObject({ code: 'reauthentication_required' })
     expect((await t.query(getAccessPhase, {})).phase).toBe('early-access')
   })
@@ -228,7 +228,7 @@ describe('invite codes and access links', () => {
   test('only administrators make and revoke them', async () => {
     const ada = await asUser(t)
     expect(await refusalOf(ada.mutation(createInvite, { kind: 'code', label: 'mine', maxUses: 1 }))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
-    expect(await ada.query(getAccessConsole, {})).toBeNull()
+    expect(await refusalOf(ada.query(getAccessConsole, {}))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
   })
 })
 

@@ -4,7 +4,7 @@ import { actionGeneric, componentsGeneric, defineSchema, makeFunctionReference, 
 import { v } from 'convex/values'
 import { asUser, defineBackendTestApp, seedWorkspace } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
-import { RECENT_SIGN_IN_SECONDS } from '#hub/constants'
+import { RECENT_SIGN_IN_TTL } from '#hub/constants'
 import { FLAG_ROWS_MAX } from '../../src/convex/flags/rules'
 import { getBackendError } from '#hub/errors'
 import { setupAi } from '#hub/ai'
@@ -214,7 +214,7 @@ describe('the admin console\'s list and write', () => {
     expect(await refusalOf((await asUser(t)).mutation(setFlag, change))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
     const root = await administrator()
     expect(await refusalOf((await asUser(t, { role: 'admin', impersonatedBy: root.userId })).mutation(setFlag, change))).toMatchObject({ code: 'forbidden', data: { reason: 'impersonating' } })
-    const stale = await asUser(t, { role: 'admin', signedInAt: Date.now() - (RECENT_SIGN_IN_SECONDS + 60) * 1000 })
+    const stale = await asUser(t, { role: 'admin', signedInAt: Date.now() - (RECENT_SIGN_IN_TTL + 60_000) })
     expect(await refusalOf(stale.mutation(setFlag, change))).toMatchObject({ code: 'reauthentication_required' })
     // Nothing of it was stored.
     expect((await t.query(getFlags, {})).flags.pause_checkout).toBe(false)

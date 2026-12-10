@@ -9,8 +9,9 @@ import { SENSITIVE_ACTIONS } from '../../src/convex/core/sensitive-actions.ts'
 import { blocks, code, table } from './markdown.mjs'
 
 /** How recent a sign-in a row takes, in words. */
-function signInWindow(seconds) {
-  if (seconds === null) return 'no'
+function signInWindow(ms) {
+  if (ms === null) return 'no'
+  const seconds = ms / 1000
   return seconds % 60 === 0 ? `${seconds / 60} min` : `${seconds} s`
 }
 

@@ -26,6 +26,7 @@ agent files and skills.
 
 | Was | Now |
 |---|---|
+| `RECENT_SIGN_IN_SECONDS` | `RECENT_SIGN_IN_TTL` |
 | `defineBillingCatalog` | `defineCatalog` |
 | `PROVIDER_CAPABILITIES` | `BILLING_CAPABILITIES` |
 | `formatBillingAmount()` | `formatMoney` |
@@ -87,6 +88,7 @@ agent files and skills.
 
 | Was | Now | Change | Note |
 |---|---|---|---|
+| `RECENT_SIGN_IN_SECONDS` | `RECENT_SIGN_IN_TTL` | renamed | milliseconds, where it was seconds, as is every `recentSignIn` the package takes, `billing.requireEntity`'s rule included: a number of seconds there is now that many milliseconds; from `nuxt-backend/auth` |
 | `defineBillingCatalog` | `defineCatalog` | renamed |  |
 
 ## [Billing keeps its own records, and every provider runs one pipeline](https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline)
@@ -98,6 +100,15 @@ agent files and skills.
 | `backend/billing.products.ts` | `backend/billing.generated.ts` | removed | on Stripe, Dodo and Creem, run `npx nuxt-backend billing sync` for each environment the file holds ids for: it adopts the products the file names (the same products, so every subscriber on them carries over), gives each the catalog key (Stripe's lookup key, Dodo's metadata, Creem's `external_id`), writes their ids to `billing.generated.ts`, and deletes the file once it has an id for each key the file names (a key the catalog no longer sells keeps it, said by name: remove that key, or the file); then import `products` from `./billing.generated` |
 | `npx nuxt-backend billing sync` | `npx nuxt-backend billing sync` | reshaped | it pushes the catalog to the provider `BILLING_PROVIDER` names: on Stripe, Dodo and Creem a product per paid plan price and pack, in the catalog's currency, with no trial of its own (the checkout carries it), and a retired plan's archived; on Stripe and Dodo it also sets the webhook endpoint |
 | `PROVIDER_CAPABILITIES` | `BILLING_CAPABILITIES` | renamed | a capability says how, not only whether: `pause: 'none' | 'until-resumed' | 'until-date'`, `refunds: 'none' | 'full' | 'partial'`, `invoices: 'none' | 'link' | 'pdf'`, `redirect: 'plain' | 'signed'`, a boolean `trials`, `discounts: 'none' | 'codes' | 'catalog'`, plus `meters`, `catalog`, `currencies`, `erasure` and `checkedAt` |
+
+## [Every function is `api.backend.<name>`, named for what it does](https://nuxt-backend.dev/docs/ship/releases/upgrade#every-function-is-apibackendname-named-for-what-it-does)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `FunctionDeclaration` | `FunctionDeclaration` | reshaped | drops `impersonation`: while an administrator impersonates, every `admin`, `sensitive` and `recentSignIn` policy refuses, and nothing else can |
+| `impersonation: 'refused'` | `sensitive: true` | renamed | beside a function's `args`; `impersonation: 'allowed'` goes, as every function not `admin`, `sensitive` or `recentSignIn` lets a visit in. `billing.requireEntity` keeps its own `impersonation` |
+| `withFeature(key)` | `feature: key` | renamed | beside `args` of a `user` or `member` function: `member.query({ feature: 'reports', args, handler })` |
+| `withRole(role)` | `roles` | removed | an app-wide role of yours is checked in the handler, on `ctx.user.role`; workspace roles go beside `args` of a `member` function: `roles: ['owner']` |
 
 ## [Composables take their subject first, and billing reads one query](https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query)
 

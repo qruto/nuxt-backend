@@ -2,7 +2,7 @@ import { ordersGet } from '@polar-sh/sdk/funcs/ordersGet.js'
 import { refundsCreate } from '@polar-sh/sdk/funcs/refundsCreate.js'
 import { actionGeneric, type Auth, type FunctionReference, internalActionGeneric, queryGeneric, type Scheduler } from 'convex/server'
 import { v } from 'convex/values'
-import { RECENT_SIGN_IN_SECONDS } from '../core/constants.js'
+import { RECENT_SIGN_IN_TTL } from '../core/constants.js'
 import { UNDELIVERABLE_CAUSES, undeliverableReason } from '../core/delivery.js'
 import { backendError, getBackendError } from '../core/errors.js'
 import { logBackend } from '../core/log.js'
@@ -86,7 +86,7 @@ export function createGiftManagement(context: BillingContext, kit: GiftKit) {
     if (!gift || gift.purchaserUserId !== caller.userId) {
       throw backendError('forbidden', { reason: 'not_owner' }, `[nuxt-backend] ${what}: this gift was not sent by you.`)
     }
-    if (stepUp) refuseStaleSignIn(caller.claims, RECENT_SIGN_IN_SECONDS, what)
+    if (stepUp) refuseStaleSignIn(caller.claims, RECENT_SIGN_IN_TTL, what)
     return { caller, gift }
   }
 

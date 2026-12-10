@@ -1,5 +1,5 @@
 import type { Auth, FunctionReference, GenericActionCtx, GenericDataModel } from 'convex/server'
-import { AUTH_TIME_CLAIM, IMPERSONATED_BY_CLAIM, RECENT_SIGN_IN_SECONDS, SIGN_IN_METHOD_CLAIM } from './constants.js'
+import { AUTH_TIME_CLAIM, IMPERSONATED_BY_CLAIM, RECENT_SIGN_IN_TTL, SIGN_IN_METHOD_CLAIM } from './constants.js'
 import { backendEnvironment } from './delivery.js'
 import { requiresPasskeyOnlyAdmins } from './environment.js'
 import { backendError } from './errors.js'
@@ -19,16 +19,48 @@ import { backendError } from './errors.js'
 // caller.
 
 /**
+ * What guards a signed-in caller's function beyond its access: `sensitive`
+ * refuses a session an administrator opened by impersonating the person;
+ * `recentSignIn`, on a mutation or an action, takes a sign-in from the last
+ * ten minutes (`true`) or the last that many milliseconds, and refuses a
+ * visit too. A query is not rerun as time passes, so it takes no window.
+ */
+type PolicyGuards<Kind extends 'query' | 'mutation' | 'action'> = { sensitive?: true }
+  & (Kind extends 'query' ? unknown : { recentSignIn?: true | number })
+
+/**
+ * Who may call a function, and what else it takes: one type for the
+ * package's functions and an app's own, discriminated on `access`.
+ *
+ * - `'public'`: anyone, signed in or not.
+ * - `'user'`: a signed-in person; `entity` acts for the billing entity
+ *   (`'read'`: anyone in it, `'manage'`: someone who manages its billing).
+ * - `'member'`: a member of the active workspace, read fresh; `roles` narrows
+ *   it to those workspace roles.
+ * - `'admin'`: an administrator, role read fresh, in person: an
+ *   administrator acting as someone is refused.
+ * - `'internal'`: the package, your backend code and `npx convex run`.
+ *
+ * `feature` is a feature the caller's plan must include (`feature_required`).
+ */
+export type Policy<Kind extends 'query' | 'mutation' | 'action' = 'mutation'>
+  = | { access: 'public' | 'internal' }
+    | ({ access: 'user', entity?: 'read' | 'manage', feature?: string } & PolicyGuards<Kind>)
+    | ({ access: 'member', roles?: readonly string[], feature?: string } & PolicyGuards<Kind>)
+    | ({ access: 'admin' } & PolicyGuards<Kind>)
+
+/**
  * How a session was opened, for the functions that refuse some kinds. An
- * impersonated session may read but not spend or change billing.
+ * impersonated session may read but not spend or change billing. The rule
+ * a {@link Policy} is checked by.
  */
 export interface CallerRule {
   /** A session an administrator opened by impersonating the caller: `'allowed'` unless refused. */
   impersonation?: 'allowed' | 'refused'
   /**
-   * How recent a sign-in it takes, in seconds since the person signed in to
-   * the session (`RECENT_SIGN_IN_SECONDS`, the package's ten minutes, for
-   * its own). An older one is refused as `reauthentication_required`, and
+   * How recent a sign-in it takes, in milliseconds since the person signed
+   * in to the session (`RECENT_SIGN_IN_TTL`, the package's ten minutes, for
+   * its own): the one unit of every window the package takes. An older one is refused as `reauthentication_required`, and
    * so is a token that names no session or carries no `authTime`; an
    * administrator's visit is refused as `forbidden` (reason
    * `impersonating`): no sign-in of the person's own stands behind it. A
@@ -78,30 +110,30 @@ export function callerRefusal(claims: Record<string, unknown>, rule: CallerRule,
 }
 
 /**
- * The refusal of a caller whose sign-in is older than `seconds`, by the
+ * The refusal of a caller whose sign-in is older than `ttl` milliseconds, by the
  * claims of its token; `null` for a recent one. Fails closed: an
  * administrator's visit, a token that names no session and one without
  * `authTime` are never a recent sign-in.
  */
-export function signInRefusal(claims: Record<string, unknown>, seconds: number, what: string): Error | null {
+export function signInRefusal(claims: Record<string, unknown>, ttl: number, what: string): Error | null {
   if (typeof claims[IMPERSONATED_BY_CLAIM] === 'string') {
     return backendError('forbidden', { reason: 'impersonating' }, `[nuxt-backend] ${what}: needs the account's own recent sign-in, which an administrator acting as it cannot give.`)
   }
   const authTime = claims[AUTH_TIME_CLAIM]
   const fresh = typeof claims.sessionId === 'string' && typeof authTime === 'number' && Number.isFinite(authTime)
-    && Date.now() - authTime <= seconds * 1000
+    && Date.now() - authTime <= ttl
   if (fresh) return null
-  return backendError('reauthentication_required', {}, `[nuxt-backend] ${what}: needs a sign-in from the last ${seconds} seconds; sign in again, then retry.`)
+  return backendError('reauthentication_required', {}, `[nuxt-backend] ${what}: needs a sign-in from the last ${Math.ceil(ttl / 1000)} seconds; sign in again, then retry.`)
 }
 
 /**
- * Throw {@link signInRefusal}'s refusal when `seconds` names a window and
+ * Throw {@link signInRefusal}'s refusal when `ttl` names a window, in milliseconds, and
  * the caller's sign-in is older. The checks that read a role or a
  * membership make this one last: someone who may not act at all is told so,
  * never asked to sign in again first.
  */
-export function refuseStaleSignIn(claims: Record<string, unknown>, seconds: number | undefined, what: string): void {
-  const refused = seconds === undefined ? null : signInRefusal(claims, seconds, what)
+export function refuseStaleSignIn(claims: Record<string, unknown>, ttl: number | undefined, what: string): void {
+  const refused = ttl === undefined ? null : signInRefusal(claims, ttl, what)
   if (refused) throw refused
 }
 
@@ -273,6 +305,6 @@ export async function requireAdministratorInPerson(
   what: string,
 ): Promise<string> {
   const userId = await requireAdministratorNow(ctx, reads, administrators, what)
-  refuseStaleSignIn(((await ctx.auth.getUserIdentity()) ?? {}) as Record<string, unknown>, RECENT_SIGN_IN_SECONDS, what)
+  refuseStaleSignIn(((await ctx.auth.getUserIdentity()) ?? {}) as Record<string, unknown>, RECENT_SIGN_IN_TTL, what)
   return userId
 }

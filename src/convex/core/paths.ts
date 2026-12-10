@@ -62,12 +62,15 @@ export const BACKEND_PATH_KEYS = Object.keys(DEFAULT_BACKEND_PATHS) as ReadonlyA
 /**
  * The paths a helper uses: the generated file's, each key it lacks at its
  * default. A value that is no absolute path stops the setup, since every link
- * built from it would be broken.
+ * built from it would be broken. A key it does not know is dropped: the paths
+ * are answered to every client (`authConfig`), whose validator lists the
+ * known keys only.
  *
  * @internal
  */
 export function resolveBackendPaths(paths: Partial<BackendPaths> | undefined, helper: string): BackendPaths {
-  const resolved = { ...DEFAULT_BACKEND_PATHS, ...paths }
+  const given: Partial<Record<keyof BackendPaths, unknown>> = paths ?? {}
+  const resolved = Object.fromEntries(BACKEND_PATH_KEYS.map(key => [key, given[key] ?? DEFAULT_BACKEND_PATHS[key]])) as unknown as BackendPaths
   for (const key of BACKEND_PATH_KEYS) {
     const value: unknown = resolved[key]
     if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//')) {

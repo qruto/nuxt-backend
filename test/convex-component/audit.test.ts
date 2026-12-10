@@ -12,6 +12,7 @@ import { ERASURE_BATCH } from '../../src/convex/components/backend/audit'
 import { AUDIT_EVENT_RETENTION_MS } from '../../src/convex/components/backend/maintenance'
 import { setupAuth } from '#hub/auth'
 import { defineSetUserRole } from '../../src/convex/core/authorization'
+import { packagedBuilders } from '../../src/convex/core/packaged'
 import { getBackendError } from '#hub/errors'
 import { type AuditPage, vBackendEvent } from 'nuxt-backend/events'
 import type { OnBackendEvent } from 'nuxt-backend/server'
@@ -57,7 +58,7 @@ const heard = internalMutationGeneric({
 const heardRows = queryGeneric({ args: {}, handler: async ctx => ctx.db.query('heard').collect() })
 
 const { revokeSession } = setupAuth(components as never, queryGeneric, { email: setupEmail(components as never), audit })
-const setUserRole = defineSetUserRole(components as never)
+const setUserRole = defineSetUserRole(components as never, packagedBuilders({ components: components as never }))
 
 const testApp = defineBackendTestApp(appSchema, {
   './_generated/api.js': () => Promise.resolve({}),

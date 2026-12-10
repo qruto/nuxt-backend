@@ -23,12 +23,13 @@ export const SIGN_IN_METHOD_CLAIM = 'signInMethod'
 export const SIGN_IN_METHODS = ['passkey', 'email-otp'] as const
 export type SignInMethod = (typeof SIGN_IN_METHODS)[number]
 /**
- * How recent a sign-in a sensitive action takes, in seconds: ten minutes.
- * One constant for the whole package: Better Auth's `session.freshAge` (the
- * passkey routes' own check), every row of the sensitive-action table that
- * asks for a recent sign-in, and `requireRecentSignIn`'s default `within`.
+ * How recent a sign-in a sensitive action takes, in milliseconds: ten
+ * minutes. One window for the whole package: Better Auth's
+ * `session.freshAge` (the passkey routes' own check), every row of the
+ * sensitive-action table that asks for a recent sign-in, `recentSignIn: true`
+ * on a function, and `requireRecentSignIn`'s default `within`.
  */
-export const RECENT_SIGN_IN_SECONDS = 600
+export const RECENT_SIGN_IN_TTL = 10 * 60 * 1000
 
 /**
  * How long a one-time code works, in seconds: the emailOTP plugin's

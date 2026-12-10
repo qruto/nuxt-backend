@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setupWebhooks, type SetupWebhooksOptions } from '../../src/convex/auth/admin/webhooks'
-import { RECENT_SIGN_IN_SECONDS } from '#hub/constants'
+import { RECENT_SIGN_IN_TTL } from '#hub/constants'
 
 // The log's own module, setupWebhooks. `getWebhookDeliveries` serves the
 // deployment-wide delivery log — every account's provider delivery ids,
@@ -115,7 +115,7 @@ describe('replayWebhookDelivery', () => {
     ['nobody signed in', null, 'unauthenticated'],
     ['a member', { ...member, authTime: Date.now() }, 'forbidden'],
     ['an admin acting as someone', { ...fresh(), impersonatedBy: 'admin-2' }, 'forbidden'],
-    ['an admin signed in long ago', { ...admin, authTime: Date.now() - (RECENT_SIGN_IN_SECONDS + 60) * 1000 }, 'reauthentication_required'],
+    ['an admin signed in long ago', { ...admin, authTime: Date.now() - (RECENT_SIGN_IN_TTL + 60_000) }, 'reauthentication_required'],
   ])('refuses %s before any provider call', async (_, claims, code) => {
     const fetch = vi.fn()
     vi.stubGlobal('fetch', fetch)
