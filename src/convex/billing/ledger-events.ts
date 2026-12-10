@@ -92,6 +92,12 @@ export interface LedgerEventKit {
   hook: BillingEventHook | undefined
 }
 
+/** An open checkout of the app's, as {@link createLedgerEvents}'s `askCheckout` asks the provider about it: its key, its id there, whose and of what, and when it opened. */
+export interface CheckoutAsked { key: string, checkoutId: string, entityId: string, productId: string, createdAt: number }
+
+/** How far a provider's clock may run behind the deployment's: a checkout's own charge is never paid before it opened by more. */
+const CLOCK_SKEW_MS = 5 * 60_000
+
 /** The outbox's runner, the route the provider delivers to, and the credit cycle, for one billing setup whose records the backend keeps. */
 export function createLedgerEvents(context: BillingContext, adapter: BillingAdapter, kit: LedgerEventKit) {
   const { components, recordEvent, reads, webhookLog, accessToken, freePlan } = context
@@ -340,7 +346,7 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     const checkout = await ctx.runQuery(records.checkoutOf, { key })
     if (checkout?.entityId !== entityId || checkout.provider !== adapter.name || checkout.status !== 'open' || !checkout.checkoutId) return
     try {
-      await askCheckout(ctx, { ...checkout, key, checkoutId: checkout.checkoutId }, 'checkout.returned', false)
+      await askCheckout(ctx, { ...checkout, key, checkoutId: checkout.checkoutId }, { type: 'checkout.returned' })
     }
     catch (error) {
       logBackend('warn', 'billing.return_unread', 'A buyer came back from a checkout, but it could not be read from the provider: its order applies when its webhook arrives.', error)
@@ -348,23 +354,30 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
   }
 
   /**
-   * Ask the provider how an open checkout of the app's stands, and apply
-   * what it says. A paid one's order is read and applied as a delivery of
-   * its own (`return:<key>`, once), with the product, the checkout and the
-   * entity it does not name taken from the checkout the app opened (a Creem
-   * transaction names none of them: granted as it reads, a pack would grant
-   * nothing), then the checkout is completed. An expired one, or with
-   * `lapsed` an open one past the package's own lifetime for it (the
-   * sweep's), is called abandoned, unless it charged nothing. A read that
-   * fails throws.
+   * Ask the provider how an open checkout of the app's stands, apply what
+   * it says, and answer it. A paid one's order is read and applied as a
+   * delivery of its own (`return:<key>`, once), then the checkout is
+   * completed. Where that order is the checkout's own charge (of the
+   * subscription it started, for a period from when it opened), what it
+   * does not name (a Creem transaction names no product, no checkout, no
+   * entity: granted as it reads, a pack would grant nothing) is taken from
+   * the checkout the app opened; any other charge, an older one of a plan
+   * changed since, is applied as it reads, and its webhook names the rest.
+   * An expired one, or with `lapsed` an open one past the package's own
+   * lifetime for it (the sweep's), is called abandoned, unless `quiet` (a
+   * reuse: the buyer is here) or it charged nothing. A read that fails
+   * throws.
    */
-  const askCheckout = async (ctx: RunWriteCtx, checkout: { key: string, checkoutId: string, entityId: string, productId: string }, type: string, lapsed: boolean): Promise<void> => {
+  const askCheckout = async (ctx: RunWriteCtx, checkout: CheckoutAsked, how: { type: string, lapsed?: boolean, quiet?: boolean }): Promise<'open' | 'completed' | 'expired'> => {
+    const { type } = how
     const client = adapter.client()
     const read = await client.getCheckout(checkout.checkoutId)
     if (read.status === 'completed') {
       const paid = read.orderId
       if (paid) {
-        const named = (order: Order): Order => order.id !== paid ? order : { ...order, productId: order.productId ?? checkout.productId, checkoutId: order.checkoutId ?? checkout.checkoutId, entityId: order.entityId ?? checkout.entityId }
+        // The checkout's own charge: of the subscription it started (none, for a pack), for a period that starts once it opened.
+        const ours = (order: Order) => order.id === paid && order.subscriptionId === read.subscriptionId && (order.periodStart ?? order.paidAt) >= checkout.createdAt - CLOCK_SKEW_MS
+        const named = (order: Order): Order => !ours(order) ? order : { ...order, productId: order.productId ?? checkout.productId, checkoutId: order.checkoutId ?? checkout.checkoutId, entityId: order.entityId ?? checkout.entityId }
         const provider = { ...client, getOrder: async (orderId: string) => named(await client.getOrder(orderId)) }
         const runEffectsHandle = await runnerHandle()
         const receivedAt = Date.now()
@@ -372,13 +385,13 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
         await readAndApply(loop, { provider: adapter.name, deliveryId: `return:${checkout.key}`, sentAt: receivedAt, ordering: 'refetch', events: [{ type: 'ignored', providerType: type, refetch: { kind: 'order', id: paid } }] }, receivedAt)
       }
       await ctx.runMutation(pipeline.settleCheckout, { provider: adapter.name, key: checkout.key, status: 'completed', orderId: paid })
-      return
+      return 'completed'
     }
-    if (read.status === 'expired' || lapsed) {
-      const abandoned = await ctx.runMutation(pipeline.settleCheckout, { provider: adapter.name, key: checkout.key, status: 'expired', amount: read.amount ?? null })
-      const self = abandoned ? await runnerHandle() : undefined
-      if (self) await ctx.runMutation(pipeline.scheduleEffectRunner, { handle: self, at: Date.now() })
-    }
+    if (read.status === 'open' && !how.lapsed) return 'open'
+    const abandoned = await ctx.runMutation(pipeline.settleCheckout, { provider: adapter.name, key: checkout.key, status: 'expired', amount: read.amount ?? null, quiet: how.quiet === true })
+    const self = abandoned ? await runnerHandle() : undefined
+    if (self) await ctx.runMutation(pipeline.scheduleEffectRunner, { handle: self, at: Date.now() })
+    return 'expired'
   }
 
   /**
@@ -392,7 +405,7 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     const { due } = await ctx.runMutation(pipeline.sweepCheckouts, { provider: adapter.name })
     for (const checkout of due) {
       try {
-        await askCheckout(ctx, checkout, 'checkout.swept', true)
+        await askCheckout(ctx, checkout, { type: 'checkout.swept', lapsed: true })
       }
       catch (error) {
         logBackend('warn', 'billing.provider_failed', 'An open checkout past its lifetime could not be read from the provider; it is asked about again in an hour.', error)
@@ -431,5 +444,5 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     if (running) await cycle.startCycle(ctx as QueueCtx, entityId, running.productId)
   }
 
-  return { runBillingEffects, webhookHandler, rebuildSubscriptions, finishCheckout, cycle: cycle.cycle }
+  return { runBillingEffects, webhookHandler, rebuildSubscriptions, finishCheckout, askCheckout, cycle: cycle.cycle }
 }

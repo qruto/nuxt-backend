@@ -383,10 +383,16 @@ describe('applyDelivery: what the delivery says of customers and checkouts', () 
   })
 
   // A3b2a review: the consent kept the catalog's price, whatever a code took off.
-  test('a confirmed renewal consent keeps what the subscription charges, as the provider holds it', async () => {
+  // A3b2a re-review: the subscription was searched among the entity's first 50: an entity with more kept the catalog's price.
+  test('a confirmed renewal consent keeps what the subscription charges, as the provider holds it, however many the entity has had', async () => {
+    await t.run(async (ctx) => {
+      for (let i = 0; i < 60; i++) {
+        await ctx.db.insert('billingSubscriptions', { provider: 'dodo', subscriptionId: `sub_old_${i}`, entityId: entity, customerId: 'cus_1', productId: 'prod_pro', status: 'active', cancelAtPeriodEnd: false, currentPeriodStart: T0, currentPeriodEnd: T0 + DAY, trialEnd: null, endedAt: null, amount: 1200, currency: 'usd', pendingChange: null, resumesAt: null, free: false, activated: true, providerUpdatedAt: T0, createdAt: T0 })
+      }
+    })
     await known('wh_1', subscription({ amount: 960 }), T0)
     await t.run(async ctx => ctx.db.insert('billingRenewalConsents', { checkoutId: 'chk_1', entityId: entity, productId: 'prod_pro', amount: 1200, currency: 'usd', interval: 'month', intervalCount: 1, createdAt: T0 }))
-    expect(await t.mutation(api.subscriptions.confirmConsent, { checkoutId: 'chk_1', subscriptionId: 'sub_1', at: T0 + 1 })).toBe(true)
+    expect(await t.mutation(api.subscriptions.confirmConsent, { checkoutId: 'chk_1', subscriptionId: 'sub_1', at: T0 + 1, provider: 'polar' })).toBe(true)
     expect(await t.query(api.subscriptions.consents, { entityId: entity })).toEqual([expect.objectContaining({ subscriptionId: 'sub_1', amount: 960, currency: 'usd' })])
   })
 })
@@ -423,9 +429,25 @@ describe('the outbox runner\'s sweep and wakes', () => {
       await ctx.db.insert('billingCheckouts', checkoutRow('creem', 'unread', 'open', now - 5 * DAY, now - 4 * DAY))
       await ctx.db.insert('billingCheckouts', checkoutRow('creem', 'fresh', 'open', now, now + DAY))
     })
-    expect(await t.mutation(api.pipeline.sweepCheckouts, { provider: 'creem' })).toEqual({ expired: 1, due: [{ key: 'lapsed', checkoutId: 'chk_lapsed', entityId: entity, productId: 'prod_pro' }] })
+    expect(await t.mutation(api.pipeline.sweepCheckouts, { provider: 'creem' })).toEqual({ expired: 1, due: [{ key: 'lapsed', checkoutId: 'chk_lapsed', entityId: entity, productId: 'prod_pro', createdAt: now - 2 * DAY }] })
     expect(await checkouts()).toEqual({ opening: 'opening', switched: 'expired', lapsed: 'open', unread: 'expired', fresh: 'open' })
     expect(await effects()).toEqual(['checkout.abandoned:unread'])
+  })
+
+  // A3b2a re-review: the give-up counted from the checkout's creation, not its expiry, so one that lives longer than a day was called abandoned unread early.
+  test('gives a checkout up unread three days past its own expiry: a long one is asked about first, and one asked again keeps its first expiry', async () => {
+    const now = Date.now()
+    await t.run(async (ctx) => {
+      await ctx.db.insert('billingCheckouts', checkoutRow('creem', 'long', 'open', now - 4 * DAY, now - DAY / 2))
+      await ctx.db.insert('billingCheckouts', checkoutRow('creem', 'down', 'open', now - 1.5 * DAY, now - DAY))
+    })
+    expect(await t.mutation(api.pipeline.sweepCheckouts, { provider: 'creem' })).toMatchObject({ expired: 0, due: [{ key: 'down' }, { key: 'long' }] })
+    await t.mutation(api.pipeline.settleCheckout, { provider: 'creem', key: 'long', status: 'unread' })
+    await t.mutation(api.pipeline.settleCheckout, { provider: 'creem', key: 'down', status: 'unread' })
+    // Two days and two hours on: 'down' is three days past the expiry it had, though asked again since; 'long', made four days ago, is not yet.
+    vi.setSystemTime(now + 2 * DAY + 2 * 3600_000)
+    expect(await t.mutation(api.pipeline.sweepCheckouts, { provider: 'creem' })).toMatchObject({ expired: 1, due: [{ key: 'long' }] })
+    expect(await checkouts()).toEqual({ long: 'open', down: 'expired' })
   })
 
   test('settles a checkout as the provider says: completed, abandoned unless it charged nothing, or asked about again in an hour', async () => {

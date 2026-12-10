@@ -349,7 +349,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       await t.mutation(components.backend.records.dropCheckout, { key: 'key_1' })
       expect(await openCheckout('key_4')).toEqual({ kind: 'open' })
       await t.mutation(components.backend.records.recordCheckout, { provider: fixture.name, entityId: row.entityId, productId: row.productId, key: 'key_4', checkoutId: 'chk_4', url: 'https://checkout.example/chk_4', expiresAt: Date.now() + 60 * 60 * 1000 })
-      expect(await openCheckout('key_5')).toEqual({ kind: 'reuse', url: 'https://checkout.example/chk_4', key: 'key_4', checkoutId: 'chk_4' })
+      expect(await openCheckout('key_5')).toEqual({ kind: 'reuse', url: 'https://checkout.example/chk_4', key: 'key_4', checkoutId: 'chk_4', createdAt: expect.any(Number) })
       // An attempt that never came back holds nothing past its 30 seconds.
       vi.useFakeTimers({ now: Date.now() + 31_000, toFake: ['Date'] })
       try {
@@ -411,22 +411,84 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
     })
 
     // A3b2a review: a reuse handed a paid checkout's page out again, and the sweep called one abandoned without asking.
-    test('asks the provider before it hands a checkout out again or calls it abandoned: one paid is neither', async () => {
+    // A3b2a re-review: the reuse completed the paid one without applying its order: its return skipped it, and its credits waited on the webhook.
+    test('asks the provider before it hands a checkout out again or calls it abandoned: one paid is neither, and its order is applied', async () => {
       const ada = await freeAda()
+      const before = (await credits(ada))!
       const open = () => ada.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [fixture.ids.credits100], origin: SITE, successUrl: `${SITE}/billing` })
       await open()
       const first = lastReturnId()!
       // Paid at the provider, its webhook not here yet.
-      fixture.hold(events.pack(ada.workspaceId!, 'order_reused'), api)
+      const pack = events.pack(ada.workspaceId!, 'order_reused')
+      fixture.hold(pack, api)
       fixture.paidCheckout(api, 'order_reused')
       await open()
       expect(opened()).toHaveLength(2)
       expect(await t.query(components.backend.records.checkoutOf, { key: first })).toMatchObject({ status: 'completed' })
+      await t.action(internalFn('backend:runBillingEffects'), {})
+      expect(await credits(ada)).toBe(before + 100)
+      // Its return, and its webhook after, grant nothing more.
+      await ada.action(fn<'action'>('backend:syncEntitlements'), { checkoutId: first })
+      await deliver(pack)
+      expect(await credits(ada)).toBe(before + 100)
+      expect(await orderTrail(ada, 'order_reused')).toEqual({ audit: 1, inbox: 1 })
       // The second one, as the fake answers every checkout, is paid too: the sweep asks, and completes it.
       const second = lastReturnId()!
       await dayLater()
       expect(await t.query(components.backend.records.checkoutOf, { key: second })).toMatchObject({ status: 'completed' })
       expect(await abandoned(ada)).toBe(0)
+    })
+
+    // A3b2a re-review: a reuse whose checkout was paid opened another without holding its place when a second tab had opened one meanwhile.
+    test('hands out the checkout another tab opened while it asked about a paid one, and opens no third', async () => {
+      const ada = await freeAda()
+      const open = () => ada.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [fixture.ids.credits100], origin: SITE, successUrl: `${SITE}/billing` }) as Promise<{ url: string }>
+      await open()
+      fixture.hold(events.pack(ada.workspaceId!, 'order_raced'), api)
+      fixture.paidCheckout(api, 'order_raced')
+      // While the first click asks about the paid one, a second tab finds it paid too and opens the next; that one is not paid.
+      const answer = globalThis.fetch
+      let second: Promise<{ url: string }> | undefined
+      vi.stubGlobal('fetch', async (input: string | URL, init: RequestInit = {}) => {
+        const read = (init.method ?? 'GET') === 'GET' && new URL(String(input)).pathname.includes('checkout')
+        const response = await answer(input, init)
+        if (read && !second) {
+          second = open()
+          await second
+          delete api.objects.checkout
+        }
+        return response
+      })
+      try {
+        const first = await open()
+        expect(first.url).toBe((await second!).url)
+        expect(opened()).toHaveLength(2)
+      }
+      finally {
+        vi.stubGlobal('fetch', answer)
+      }
+    })
+
+    // A3b2a re-review: the filled-in product went to any order the checkout's read named, an older charge of a plan changed since among them.
+    test('takes nothing from a checkout for an order that is not its own charge: an older one keeps what it reads', async () => {
+      const { ada, subscription } = await subscribedAda()
+      fixture.hold(events.charge(subscription, 'order_older'), api)
+      // A later charge since: the older one is no longer the subscription's last (Creem reads no product for it then).
+      fixture.hold(events.charge(subscription, 'order_newer'), api)
+      // An hour on, a pack's checkout, which the provider answers with that older charge.
+      vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 3600_000 })
+      try {
+        await ada.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [fixture.ids.credits100], origin: SITE, successUrl: `${SITE}/billing` })
+        const key = lastReturnId()!
+        fixture.paidCheckout(api, 'order_older')
+        await ada.action(fn<'action'>('backend:syncEntitlements'), { checkoutId: key })
+        await t.action(internalFn('backend:runBillingEffects'), {})
+      }
+      finally {
+        vi.useRealTimers()
+      }
+      const orders = await ada.action(fn<'action'>('backend:getOrders'), {}) as { items: Array<{ id: string, productId: string | null }> }
+      expect(orders.items.find(order => order.id === 'order_older')?.productId).not.toBe(fixture.ids.credits100)
     })
 
     // A3b2a review: a Creem transaction names no product, so a buyer back before the webhook had the pack's order recorded with nothing granted, for good.
@@ -1529,16 +1591,29 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         expect(kept()).toEqual([])
       }
       else {
+        // A3b2a re-review: a subscription left at its payment, with no period yet and one the provider will not cancel, blocked the erasure for good.
+        const unpaid = fixture.name === 'dodo'
+          ? { ...events.subscription(ada.workspaceId!), subscription_id: 'sub_unpaid', status: 'pending', next_billing_date: null }
+          : { ...events.subscription(ada.workspaceId!), id: 'sub_unpaid', status: 'incomplete', current_period_start_date: null, current_period_end_date: null }
+        api.subscriptions.sub_unpaid = unpaid
         // A3b2a review: the erasure forgot the person and left the provider billing them.
         const answer = globalThis.fetch
         vi.stubGlobal('fetch', async (input: string | URL, init: RequestInit = {}) => (init.method ?? 'GET') === 'GET' ? answer(input, init) : new Response('{}', { status: 400 }))
         await expect(forget()).rejects.toThrow()
         expect(await customerOf()).toBe(customerId)
-        vi.stubGlobal('fetch', answer)
-        await forget()
+        vi.stubGlobal('fetch', async (input: string | URL, init: RequestInit = {}) => (init.method ?? 'GET') !== 'GET' && String(input).includes('sub_unpaid') ? new Response('{}', { status: 400 }) : answer(input, init))
+        try {
+          await forget()
+        }
+        finally {
+          vi.stubGlobal('fetch', answer)
+        }
         expect(api.calls.slice(before).filter(fixture.lifecycle.cancelNow)).toHaveLength(1)
-        // The log says where the customer stays and why, and names no one.
+        expect(api.calls.slice(before).filter(call => call.method !== 'GET' && call.path.includes('sub_unpaid'))).toEqual([])
+        // The log says where the customer stays and why, what it left by reason, and names no one.
         expect(kept()).toEqual([expect.stringContaining(`left its customer there: ${fixture.name} has no API to delete a customer`)])
+        expect(kept()[0]).toContain('left 1 subscription(s) there that never charged')
+        expect(kept().join()).not.toContain('sub_unpaid')
         expect(kept().join()).not.toContain(String(customerId))
       }
       expect(await customerOf()).toBeNull()

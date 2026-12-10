@@ -4,6 +4,7 @@ import { customersMembersDeleteExternal } from '@polar-sh/sdk/funcs/customersMem
 import { ordersList } from '@polar-sh/sdk/funcs/ordersList.js'
 import { logBackend } from '../core/log.js'
 import { adapterCall, type BillingAdapter } from './adapter.js'
+import { everyPage } from './providers/listing.js'
 import { type BillingContext, isProviderNotFound } from './context.js'
 import type { BillingCustomers } from './customers.js'
 import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
@@ -50,28 +51,29 @@ export function createBillingErasure(
    * An entity's customer at an adapter provider: deleted where the provider
    * can (Stripe, whose deletion cancels its subscriptions; one already gone
    * is fine). Dodo and Creem have no call for it, and keep the customer for
-   * their books as merchants of record: each of its subscriptions that has
-   * not ended is cancelled there first, at once, so the provider bills the
+   * their books as merchants of record: each of its subscriptions that
+   * bills is cancelled there first, at once, so the provider bills the
    * person no more once the app forgets them, and the log says the customer
-   * stays, for an operator to delete in the dashboard if the person asks. A
-   * cancellation that fails throws: the erasure stops before the app
-   * forgets anything, and is retried. An entity no checkout made a
-   * customer of asks nothing.
+   * stays, for an operator to delete in the dashboard if the person asks.
+   * One that never charged (`incomplete`: a checkout left at its payment,
+   * which a provider may refuse to cancel) bills nothing and is left, the
+   * log saying how many. A cancellation that fails throws: the erasure
+   * stops before the app forgets anything, and is retried. An entity no
+   * checkout made a customer of asks nothing.
    */
   const deleteAdapterCustomer = async (ctx: RunWriteCtx, billing: BillingAdapter, entityId: string): Promise<void> => {
     const customerId = await ctx.runQuery(components.backend.records.customerOf, { entityId, provider: billing.name })
     if (!customerId) return
     if (billing.capabilities.erasure) return adapterCall('customer erasure', () => billing.client().customers.delete(customerId))
     const client = billing.client()
-    for (let cursor: string | undefined, page = 0; page === 0 || cursor; page++) {
-      const listed = await adapterCall('subscription list', () => client.listSubscriptions(customerId, cursor))
-      for (const subscription of listed.items) {
-        if (subscription.status !== 'ended') await adapterCall('cancellation', () => client.cancelSubscription(subscription.id, { immediately: true }))
-      }
-      cursor = listed.next ?? undefined
-    }
     const provider = billing.name
-    logBackend('info', 'billing.customer_kept', `An account's erasure cancelled its subscriptions at ${provider} and left its customer there: ${provider} has no API to delete a customer, and keeps it for its books. Delete it in the ${provider} dashboard if the person asks.`)
+    const subscriptions = await adapterCall('subscription list', () => everyPage(provider, 'subscription list', cursor => client.listSubscriptions(customerId, cursor)))
+    const unpaid = subscriptions.filter(subscription => subscription.status === 'incomplete').length
+    for (const subscription of subscriptions) {
+      if (subscription.status !== 'ended' && subscription.status !== 'incomplete') await adapterCall('cancellation', () => client.cancelSubscription(subscription.id, { immediately: true }))
+    }
+    const left = unpaid === 0 ? '' : ` It left ${unpaid} subscription(s) there that never charged, which bill nothing.`
+    logBackend('info', 'billing.customer_kept', `An account's erasure cancelled its subscriptions at ${provider} and left its customer there: ${provider} has no API to delete a customer, and keeps it for its books. Delete it in the ${provider} dashboard if the person asks.${left}`)
   }
 
   /**

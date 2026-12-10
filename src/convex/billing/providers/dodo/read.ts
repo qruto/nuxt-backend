@@ -100,8 +100,8 @@ export function readDodoSubscription(value: unknown): Subscription | null {
   const nextBilling = millis(data.next_billing_date)
   if (!id || !customerId || !productId || !word || createdAt === null) return null
   const ended = word === 'ended'
-  // A subscription that runs has a next charge: without its date the period cannot be read.
-  if (!ended && nextBilling === null) return null
+  // A subscription that runs has a next charge: without its date the period cannot be read. One pending (never charged) may have none yet.
+  if (!ended && word !== 'incomplete' && nextBilling === null) return null
   const { trialing, trialEnd } = trialOf(data, createdAt, nextBilling)
   return {
     id,

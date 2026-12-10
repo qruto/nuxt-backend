@@ -395,7 +395,7 @@ export function createLifecycle(
    */
   const confirmConsent = async (ctx: RunWriteCtx, { subscriptionId, checkoutId, at }: { subscriptionId?: unknown, checkoutId?: unknown, at?: unknown }): Promise<void> => {
     if (typeof subscriptionId !== 'string' || typeof checkoutId !== 'string') return
-    await ctx.runMutation(records.confirmConsent, { checkoutId, subscriptionId, at: epochOf(at) ?? Date.now() })
+    await ctx.runMutation(records.confirmConsent, { checkoutId, subscriptionId, at: epochOf(at) ?? Date.now(), ...(adapter ? { provider: adapter.name } : {}) })
   }
 
   /**

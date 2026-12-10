@@ -362,15 +362,15 @@ const CHECKOUT_READS = 20
  * checkouts past their expiry and its grace (Dodo and Creem send no event
  * that one expired), a batch at a time. Those of another provider (a
  * provider switch left them) are expired quietly, as no one can ask about
- * them now; those of `provider` the provider could not be read about for
- * {@link CHECKOUT_GIVE_UP_MS} are called abandoned unread. The rest of
+ * them now; those of `provider` the provider could not be read about
+ * {@link CHECKOUT_GIVE_UP_MS} past their expiry are called abandoned unread. The rest of
  * `provider`'s are answered, for the runner to ask the provider how each
  * stands before it is called abandoned ({@link settleCheckout}): a buyer
  * who paid where no order named the checkout abandoned nothing.
  */
 export const sweepCheckouts = mutation({
   args: { provider: vBillingProvider },
-  returns: v.object({ expired: v.number(), due: v.array(v.object({ key: v.string(), checkoutId: v.string(), entityId: v.string(), productId: v.string() })) }),
+  returns: v.object({ expired: v.number(), due: v.array(v.object({ key: v.string(), checkoutId: v.string(), entityId: v.string(), productId: v.string(), createdAt: v.number() })) }),
   handler: async (ctx, { provider }) => {
     const now = Date.now()
     for (const row of await ctx.db.query('billingCheckouts').withIndex('status_expiresAt', q => q.eq('status', 'opening').lte('expiresAt', now)).take(100)) {
@@ -378,11 +378,11 @@ export const sweepCheckouts = mutation({
     }
     const rows = await ctx.db.query('billingCheckouts').withIndex('status_expiresAt', q => q.eq('status', 'open').lte('expiresAt', now - CHECKOUT_EXPIRY_GRACE_MS)).take(100)
     let expired = 0
-    const due: Array<{ key: string, checkoutId: string, entityId: string, productId: string }> = []
+    const due: Array<{ key: string, checkoutId: string, entityId: string, productId: string, createdAt: number }> = []
     for (const row of rows) {
       if (row.provider !== provider || !row.checkoutId) await expireCheckout(ctx, row, now, true, null)
-      else if (row.createdAt + CHECKOUT_GIVE_UP_MS <= now) expired += Number(await expireCheckout(ctx, row, now, false, null))
-      else if (due.length < CHECKOUT_READS) due.push({ key: row.key, checkoutId: row.checkoutId, entityId: row.entityId, productId: row.productId })
+      else if ((row.lapsedAt ?? row.expiresAt) + CHECKOUT_GIVE_UP_MS <= now) expired += Number(await expireCheckout(ctx, row, now, false, null))
+      else if (due.length < CHECKOUT_READS) due.push({ key: row.key, checkoutId: row.checkoutId, entityId: row.entityId, productId: row.productId, createdAt: row.createdAt })
     }
     return { expired, due }
   },
@@ -408,7 +408,7 @@ export const settleCheckout = mutation({
     }
     if (status === 'expired') return expireCheckout(ctx, row, now, quiet === true, amount ?? null)
     // Past the sweep's reach until the next read, and never handed out again meanwhile: a reuse asks the provider first.
-    await ctx.db.patch('billingCheckouts', row._id, { expiresAt: now + CHECKOUT_RECHECK_MS - CHECKOUT_EXPIRY_GRACE_MS })
+    await ctx.db.patch('billingCheckouts', row._id, { expiresAt: now + CHECKOUT_RECHECK_MS - CHECKOUT_EXPIRY_GRACE_MS, lapsedAt: row.lapsedAt ?? row.expiresAt })
     return false
   },
 })

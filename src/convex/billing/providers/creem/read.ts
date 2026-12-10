@@ -71,7 +71,8 @@ export function readCreemSubscription(value: unknown): Subscription | null {
   const customerId = idOf(data.customer)
   const productId = idOf(data.product)
   const status = wordOf(STATUSES, data.status)
-  const currentPeriodStart = creemTime(data.current_period_start_date)
+  // One that never charged (a checkout left at its payment) may have no period yet: it starts when it was made.
+  const currentPeriodStart = creemTime(data.current_period_start_date) ?? (status === 'incomplete' ? creemTime(data.created_at) : null)
   const updatedAt = creemTime(data.updated_at)
   if (!id || !customerId || !productId || !status || currentPeriodStart === null || updatedAt === null) return null
   const ended = status === 'ended'

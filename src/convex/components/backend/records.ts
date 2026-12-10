@@ -162,7 +162,7 @@ const CHECKOUT_REUSE_MARGIN_MS = 5 * 60 * 1000
  */
 export const openCheckout = mutation({
   args: { provider: vBillingProvider, entityId: v.string(), productId: v.string(), key: v.string(), fingerprint: v.string(), openedBy: v.optional(v.string()) },
-  returns: v.union(v.object({ kind: v.literal('reuse'), url: v.string(), key: v.string(), checkoutId: v.string() }), v.object({ kind: v.literal('busy'), retryAfter: v.number() }), v.object({ kind: v.literal('open') })),
+  returns: v.union(v.object({ kind: v.literal('reuse'), url: v.string(), key: v.string(), checkoutId: v.string(), createdAt: v.number() }), v.object({ kind: v.literal('busy'), retryAfter: v.number() }), v.object({ kind: v.literal('open') })),
   handler: async (ctx, { fingerprint, ...checkout }) => {
     const now = Date.now()
     const rows = (status: 'open' | 'opening') => ctx.db.query('billingCheckouts').withIndex('entityId_productId_status', q => q.eq('entityId', checkout.entityId).eq('productId', checkout.productId).eq('status', status)).take(50)
@@ -171,7 +171,7 @@ export const openCheckout = mutation({
       else if (row.fingerprint === fingerprint && row.provider === checkout.provider) return { kind: 'busy' as const, retryAfter: row.createdAt + CHECKOUT_OPENING_MS - now }
     }
     const held = (await rows('open')).find(row => row.fingerprint === fingerprint && row.provider === checkout.provider && row.url && row.expiresAt > now + CHECKOUT_REUSE_MARGIN_MS)
-    if (held?.url && held.checkoutId) return { kind: 'reuse' as const, url: held.url, key: held.key, checkoutId: held.checkoutId }
+    if (held?.url && held.checkoutId) return { kind: 'reuse' as const, url: held.url, key: held.key, checkoutId: held.checkoutId, createdAt: held.createdAt }
     await ctx.db.insert('billingCheckouts', { ...checkout, fingerprint, status: 'opening', createdAt: now, expiresAt: now + CHECKOUT_OPENING_MS })
     return { kind: 'open' as const }
   },
@@ -180,10 +180,10 @@ export const openCheckout = mutation({
 /** The checkout opened under `key` (its return id): whose it is, of what, where, and how it stands; `null` for none. */
 export const checkoutOf = query({
   args: { key: v.string() },
-  returns: v.union(v.null(), v.object({ provider: vBillingProvider, entityId: v.string(), productId: v.string(), status: v.string(), checkoutId: v.union(v.null(), v.string()) })),
+  returns: v.union(v.null(), v.object({ provider: vBillingProvider, entityId: v.string(), productId: v.string(), status: v.string(), checkoutId: v.union(v.null(), v.string()), createdAt: v.number() })),
   handler: async (ctx, { key }) => {
     const row = await ctx.db.query('billingCheckouts').withIndex('key', q => q.eq('key', key)).first()
-    return row ? { provider: row.provider, entityId: row.entityId, productId: row.productId, status: row.status, checkoutId: row.checkoutId ?? null } : null
+    return row ? { provider: row.provider, entityId: row.entityId, productId: row.productId, status: row.status, checkoutId: row.checkoutId ?? null, createdAt: row.createdAt } : null
   },
 })
 

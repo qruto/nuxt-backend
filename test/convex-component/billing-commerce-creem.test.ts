@@ -141,9 +141,10 @@ commerceSuite({
       { type: 'checkout.completed', object: { id: 'ch_1', object: 'checkout', customer: subscription.customer, product: subscription.product, subscription: { id: subscription.id }, order: { id: `ord_${orderId}`, transaction: orderId, status: 'paid', amount_paid: 1200, currency: 'USD', updated_at: iso(paidAt(orderId)) }, metadata: subscription.metadata } },
     ]
   },
+  // A subscription's checkout names its subscription, a pack's none: as the transaction the order is says.
   paidCheckout: (api, orderId) => {
-    const subscription = Object.values(api.subscriptions)[0]
-    api.objects.checkout = { id: 'ch_1', status: 'completed', order: { id: `ord_${orderId}`, transaction: orderId }, subscription: subscription ? { id: subscription.id } : null }
+    const subscription = (api.objects[orderId] as { subscription?: string } | undefined)?.subscription
+    api.objects.checkout = { id: 'ch_1', status: 'completed', order: { id: `ord_${orderId}`, transaction: orderId }, subscription: subscription ? { id: subscription } : null }
   },
   checkoutOf: call => ({ productId: call.body.product_id, entityId: (call.body.metadata as Record<string, string>).entity_id }),
   portalUrl: 'https://creem.io/test/portal/cust_1',
