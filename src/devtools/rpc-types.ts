@@ -193,15 +193,13 @@ export interface DevtoolsMaintenanceTask {
 }
 
 /**
- * The backend's wiring and upkeep: the mounts and route groups, read from
- * the app's own files against the scaffold's, and the component's
+ * The backend's wiring and upkeep: the mounts, read from the app's
+ * `convex.config.ts` against the managed one, and the component's
  * maintenance, read from a dev deployment with the Convex CLI.
  */
 export interface DevtoolsBackendHealth {
   readAt: number
   mounts: DevtoolsMount[]
-  /** Route groups the scaffold passes to `registerBackendRoutes` and `http.ts` does not. */
-  missingRoutes: string[]
   maintenance:
     | { status: 'ok', tasks: DevtoolsMaintenanceTask[] }
     | { status: 'unavailable', reason: string }
@@ -279,7 +277,7 @@ export interface ServerFunctions {
    */
   runDoctor(options?: { only?: string[] }): Promise<DevtoolsDoctorRun>
   /**
-   * The mounts, the route groups and the maintenance health (a Convex CLI
+   * The mounts and the maintenance health (a Convex CLI
    * call, cached for a minute; `refresh` reads again). The maintenance is
    * read from a dev deployment only.
    */

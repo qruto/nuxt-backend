@@ -7,7 +7,7 @@ import { readBackendHealth } from '../../src/devtools/health'
 import { MANAGED_FILE_TEMPLATES } from '../../src/templates'
 
 // The convex-config check and its fix, over an app's own files. What an
-// app should mount and route is read from the managed files. Most cases
+// app should mount is read from the managed convex.config.ts. Most cases
 // are of an app's own `convex.config.ts`, the managed one without its
 // marker line: each starts from that text and takes something away,
 // including the shapes a real file takes: a BOM, CRLF line ends, comments,
@@ -59,20 +59,13 @@ function installCrons() {
 const DIGEST = 'import { Crons } from \'@convex-dev/crons\'\nimport { components } from \'./_generated/api\'\nexport const schedules = new Crons(components.crons)\n'
 
 describe('convex-config on the 0.7 layout', () => {
-  it('passes for the managed files as they are: the packaged router counts as found, with no route group missing', async () => {
+  it('passes for the managed files as they are', async () => {
     write('backend.ts', 'export * from \'nuxt-backend/api\'\n')
     write('convex.config.ts', MANAGED_CONFIG)
     write('http.ts', MANAGED_HTTP)
-    expect(MANAGED_HTTP).toContain('export { default } from \'nuxt-backend/http\'')
-    expect(await readConvexConfigDrift(root)).toMatchObject({ missingMounts: [], missingRoutes: [], routerFound: true, missingForwards: [], staleForwards: [], unreadable: [] })
+    expect(await readConvexConfigDrift(root)).toMatchObject({ missingMounts: [], staleForwards: [], unreadable: [] })
     expect(await convexConfigFinding(root)).toMatchObject({ status: 'pass' })
     expect(await fixConvexConfig(root)).toEqual([])
-  })
-
-  it('counts a router of the app\'s own that re-exports the packaged one as found', async () => {
-    write('convex.config.ts', MANAGED_CONFIG)
-    write('http.ts', 'export { default } from \'nuxt-backend/http\'\n')
-    expect(await readConvexConfigDrift(root)).toMatchObject({ routerFound: true, missingRoutes: [] })
   })
 
   it('measures an app\'s own convex.config.ts against the managed file, and mounts what it lacks', async () => {
@@ -82,12 +75,6 @@ describe('convex-config on the 0.7 layout', () => {
     expect(await convexConfigFinding(root)).toMatchObject({ status: 'warn', message: expect.stringContaining('does not mount shardedCounter') })
     expect(await fixConvexConfig(root)).toEqual(['backend/convex.config.ts: mounted shardedCounter'])
     expect(await readConvexConfigDrift(root)).toMatchObject({ missingMounts: [] })
-  })
-
-  it('asks no env name forwarded by name: the managed file forwards them all', async () => {
-    write('convex.config.ts', MANAGED_CONFIG)
-    write('http.ts', MANAGED_HTTP)
-    expect(await readConvexConfigDrift(root)).toMatchObject({ missingForwards: [], staleForwards: [] })
   })
 })
 
@@ -243,7 +230,7 @@ describe('convex-config of an app\'s own', () => {
     write('http.ts', HTTP)
     const reported = await convexConfigFinding(root)
     expect(reported.status).toBe('warn')
-    expect(reported.message).toContain('Could not check the mounts and routes: backend/convex.config.ts')
+    expect(reported.message).toContain('Could not check the mounts: backend/convex.config.ts')
     expect(await fixConvexConfig(root)).toEqual(['backend/convex.config.ts: left as it is — it does not parse'])
     expect(read('convex.config.ts')).toBe(broken)
     await expect(readBackendHealth(root)).resolves.toMatchObject({ mounts: [] })
@@ -253,7 +240,7 @@ describe('convex-config of an app\'s own', () => {
     const stale = '    EMAIL_TEST_MODE: app.env.EMAIL_TEST_MODE,\n'
     write('convex.config.ts', FORWARDING.replace('    EMAIL_API_KEY:', stale + '    EMAIL_API_KEY:'))
     write('http.ts', HTTP)
-    expect(await readConvexConfigDrift(root)).toMatchObject({ missingForwards: [], staleForwards: ['EMAIL_TEST_MODE'] })
+    expect(await readConvexConfigDrift(root)).toMatchObject({ staleForwards: ['EMAIL_TEST_MODE'] })
     const reported = await convexConfigFinding(root)
     expect(reported).toMatchObject({ status: 'fail', fixHint: expect.stringContaining('doctor --fix` to delete the EMAIL_TEST_MODE line') })
     expect(reported.message).toContain('still forwards EMAIL_TEST_MODE, which 0.2.0 removed (BACKEND_ENVIRONMENT replaces them)')
@@ -277,15 +264,6 @@ describe('convex-config of an app\'s own', () => {
     write('http.ts', HTTP)
     expect(await fixConvexConfig(root)).toEqual(['backend/convex.config.ts: left the forwarded EMAIL_TEST_MODE as it is — written another way than NAME: app.env.NAME; delete it by hand'])
     expect(read('convex.config.ts')).toContain(stale)
-  })
-
-  it('leaves an http.ts that does not call registerBackendRoutes alone', async () => {
-    write('convex.config.ts', CONFIG)
-    write('http.ts', 'import { httpRouter } from \'convex/server\'\n\nexport default httpRouter()\n')
-    const drift = await readConvexConfigDrift(root)
-    expect(drift).toMatchObject({ routerFound: false, missingRoutes: [] })
-    expect((await convexConfigFinding(root)).message).toContain('does not call registerBackendRoutes')
-    expect(await fixConvexConfig(root)).toEqual([])
   })
 
   it('lists the app\'s own mounts beside the scaffold\'s', async () => {

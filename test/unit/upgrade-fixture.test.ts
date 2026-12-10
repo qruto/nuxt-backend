@@ -44,21 +44,15 @@ describe(`the ${UPGRADE_BASE} starter, after doctor --fix`, () => {
   it('starts from a starter that lacks what was added since', () => {
     expect(before.filter(file => ADDED_SINCE_BASE.files.includes(file))).toEqual([])
     expect(driftBefore.missingMounts.length).toBe(ADDED_SINCE_BASE.mounts.length)
-    expect(driftBefore.missingRoutes).toEqual(ADDED_SINCE_BASE.routes)
-    expect(driftBefore.missingForwards).toEqual(ADDED_SINCE_BASE.forwards)
   })
 
   it('gains the backend files the scaffold added since, and nothing else', () => {
     expect(repair.written.sort()).toEqual(ADDED_SINCE_BASE.files.map(file => `backend/${file}`).sort())
   })
 
-  it('gains the mounts, forwarded env names and route groups the scaffold added since', () => {
+  it('gains the mounts the scaffold added since', () => {
     const mounted = repair.changes.find(change => change.startsWith('backend/convex.config.ts: mounted '))
     expect(mounted?.replace('backend/convex.config.ts: mounted ', '').split(', ') ?? []).toEqual(ADDED_SINCE_BASE.mounts)
-    const forwarded = repair.changes.find(change => change.startsWith('backend/convex.config.ts: forwarded '))
-    expect(forwarded?.replace('backend/convex.config.ts: forwarded ', '').split(', ') ?? []).toEqual(ADDED_SINCE_BASE.forwards)
-    const registered = repair.changes.find(change => change.startsWith('backend/http.ts: registered '))
-    expect(registered?.replace('backend/http.ts: registered ', '').split(', ') ?? []).toEqual(ADDED_SINCE_BASE.routes)
   })
 
   it('stays on the 0.6 layout: nothing of 0.7 is written beside its files, and no file changes', () => {

@@ -425,12 +425,11 @@ function when(at: number | undefined): string {
           </SignalBadge>
         </div>
         <NTip
-          v-if="missingMounts.length || state.health.missingRoutes.length"
+          v-if="missingMounts.length"
           n="amber"
           icon="carbon-warning"
         >
-          <span v-if="missingMounts.length">Not mounted: <code>{{ missingMounts.map(mount => mount.name).join(', ') }}</code>. </span>
-          <span v-if="state.health.missingRoutes.length">Not registered in http.ts: <code>{{ state.health.missingRoutes.join(', ') }}</code>. </span>
+          Not mounted: <code>{{ missingMounts.map(mount => mount.name).join(', ') }}</code>.
           <code>npx nuxt-backend doctor --fix</code> adds them.
         </NTip>
       </template>
