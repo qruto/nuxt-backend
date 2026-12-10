@@ -1,0 +1,35 @@
+import { defineTable } from 'convex/server'
+import { v } from 'convex/values'
+
+/** A flag's stored override (see `src/convex/flags/rules.ts`), as the component keeps and returns it. */
+export const vFlagOverride = v.object({
+  enabled: v.optional(v.boolean()),
+  users: v.optional(v.array(v.string())),
+  workspaces: v.optional(v.array(v.string())),
+  plans: v.optional(v.array(v.string())),
+  rollout: v.optional(v.number()),
+  message: v.optional(v.string()),
+  winner: v.optional(v.string()),
+})
+
+/**
+ * Feature flags (see `flags.ts`): one row per flag an administrator
+ * overrode, the app's own and the package's kill switches alike. A flag
+ * without a row holds its default from code. Who changed it, and when, is
+ * on the audit trail (`flag.changed`), so a row names no account but the
+ * ones it targets, which an account's erasure removes.
+ */
+export const flagTables = {
+  flagOverrides: defineTable({
+    key: v.string(),
+    override: vFlagOverride,
+    updatedAt: v.number(),
+    /**
+     * What set the override when it was not an administrator: `spend_limit`
+     * for the `pause_ai` the AI spend limit turned on, which only its own
+     * reset clears. An administrator's write clears it.
+     */
+    setBy: v.optional(v.literal('spend_limit')),
+  })
+    .index('key', ['key']),
+}

@@ -1,0 +1,602 @@
+import { defineTable } from 'convex/server'
+import { v } from 'convex/values'
+
+/**
+ * Billing entitlement cache — the current user's active plans, granted benefits
+ * (feature-gating) and credit-meter balances, synced from Polar by `setupBilling`
+ * (see `src/convex/billing/index.ts`) and served reactively to
+ * `useFeatures()` / `useCredits()`.
+ *
+ * Kept inside this component so consumers add **nothing** to their own schema —
+ * the same "ships out of the box" rationale as the nested Resend email. The
+ * validators are shared with the component's billing functions (`billing.ts`) and
+ * the app-level cache mutation, so the shape is defined once.
+ *
+ * Intentionally NOT part of the auth-only `tables` export above, which is the
+ * Better Auth adapter's schema — billing data is the component's own.
+ */
+/** What a paid order on an adapter provider (Stripe, Dodo, Creem) records: `billingCommerceOrders`, and the order `commerce.recordOrder` takes. */
+export const commerceOrderFields = {
+  orderId: v.string(),
+  provider: v.string(),
+  entityId: v.string(),
+  productId: v.optional(v.string()),
+  subscriptionId: v.optional(v.string()),
+  amount: v.number(),
+  taxAmount: v.optional(v.number()),
+  currency: v.string(),
+}
+
+/** Where a recorded order stands: paid, refunded in part or in full, or disputed. */
+export const vCommerceOrderStatus = v.union(v.literal('paid'), v.literal('refunded'), v.literal('partially_refunded'), v.literal('disputed'))
+
+export const vEntitlementBenefit = v.object({
+  id: v.string(),
+  benefitId: v.string(),
+  type: v.string(),
+  // The benefit's live Polar metadata — lets consumers feature-gate by a friendly
+  // key (`has('premium')`) instead of a UUID. Optional so pre-metadata rows validate.
+  metadata: v.optional(v.record(v.string(), v.union(v.string(), v.number(), v.boolean()))),
+  // When the provider granted it (epoch ms), and what the customer state says
+  // the grant holds: a license key's masked display key, how many files a
+  // download grant carries, a repository grant's `owner/name`. Optional so
+  // rows synced before they were read validate.
+  grantedAt: v.optional(v.number()),
+  licenseKey: v.optional(v.string()),
+  files: v.optional(v.number()),
+  repository: v.optional(v.string()),
+})
+
+/**
+ * A credit the cache added before the provider applied its event (a refund,
+ * welcome credits), kept for a few minutes (`PENDING_CREDIT_TTL_MS`): a
+ * provider read in that time, which may not count the event yet, never takes
+ * the meter below what the cache holds. See `credit` and `upsert`.
+ */
+export const vPendingCredit = v.object({
+  meterId: v.string(),
+  amount: v.number(),
+  externalId: v.string(),
+  at: v.number(),
+})
+
+export const vEntitlementMeter = v.object({
+  meterId: v.string(),
+  consumedUnits: v.number(),
+  creditedUnits: v.number(),
+  balance: v.number(),
+  /**
+   * The current billing cycle the meter's units belong to, as epoch ms — the
+   * granting subscription's period, since a meter has no period of its own in
+   * the provider's model (`CustomerStateMeter` carries no dates; the cycle
+   * lives on `CustomerStateSubscription.currentPeriodStart/End`, joined by the
+   * subscription's meter list). Absent for meters granted only by one-time
+   * credit packs, which have no cycle at all.
+   */
+  cycleStart: v.optional(v.number()),
+  cycleEnd: v.optional(v.number()),
+  /**
+   * Whether unspent credited units carry into the next cycle (the meter-credit
+   * benefit's `rollover`). `false` means the remaining balance expires at
+   * {@link cycleEnd} — the one fact a "use them or lose them" UI needs.
+   */
+  rollover: v.optional(v.boolean()),
+})
+
+/**
+ * An in-flight credit reservation (reserve → run → settle): `debit` records
+ * it while atomically decrementing the cached balance, `settle` drops it once
+ * the provider event is ingested (releasing the unspent remainder when the
+ * final amount came in under the estimate), `release` re-credits on failure.
+ * `upsert` subtracts still-active reservations from freshly synced provider
+ * state so a webhook refresh can't resurrect balance that is being spent.
+ * Entries outlive their usefulness after `PENDING_SPEND_TTL_MS`
+ * (crashed flows) and are pruned on every touch — the cache stays a cache,
+ * never a ledger.
+ */
+export const vPendingSpend = v.object({
+  meterId: v.string(),
+  amount: v.number(),
+  externalId: v.string(),
+  at: v.number(),
+  /**
+   * When a long hold lapses, epoch ms: a reservation a queued job keeps
+   * while it waits (`reserveCredits({ hold })`). Without it the reservation
+   * lapses ten minutes after `at`.
+   */
+  until: v.optional(v.number()),
+  /**
+   * The scheduled auto-release that hands this reservation back if its flow
+   * never settles (an abandoned stream). Recorded by `attachReleaseJob` so
+   * `settle` can hand the id back to the app and cancel the job — the TTL
+   * prune above only stops a stale entry from holding provider truth down; it
+   * never re-credits, so a reservation nobody settles needs its own release.
+   */
+  releaseJobId: v.optional(v.string()),
+})
+
+/** A credit pack's grant as a gift keeps it from its purchase: the meter, the units, and whether they roll over. */
+export const vPackCredits = v.object({ meter: v.string(), units: v.number(), rollover: v.boolean() })
+
+/**
+ * A gift purchase: one user pays for products (credit packs, plans) that a
+ * recipient — identified by email — receives. Created at gift checkout, marked
+ * `paid` by the billing webhook, and `claimed` once the entitlement is attached
+ * to the recipient's billing entity (automatically when the recipient already
+ * has an account, otherwise on their first sign-in). The `billingGifts` row.
+ */
+const vGiftRow = v.object({
+  // Stored lowercased; matched case-insensitively against the claimant's email.
+  recipientEmail: v.string(),
+  purchaserUserId: v.string(),
+  purchaserEmail: v.optional(v.string()),
+  purchaserName: v.optional(v.string()),
+  // The credit pack the recipient receives: its provider product.
+  productIds: v.array(v.string()),
+  // Plain text, shown only inside the app once the recipient signs in.
+  message: v.optional(v.string()),
+  // 'pending' (checkout created) → 'paid' (the purchase order is paid and
+  // its claim discount minted) → 'claimed' (the recipient's $0 order is
+  // paid), or 'refunded' (the purchase was refunded before the claim).
+  status: v.string(),
+  // Before 0.2: the provider customer keyed by the recipient's email,
+  // which the purchase was billed to. Gifts are billed to the purchaser now.
+  billingCustomerId: v.optional(v.string()),
+  // The purchase order, paid by the purchaser's own billing entity.
+  billingOrderId: v.optional(v.string()),
+  purchaserEntityId: v.optional(v.string()),
+  // The pack's catalog key, and the private gift product the purchaser bought.
+  pack: v.optional(v.string()),
+  giftProductId: v.optional(v.string()),
+  // On an adapter provider, the pack's credits as the purchaser bought them:
+  // the claim grants these, whatever the catalog says by then.
+  packCredits: v.optional(vPackCredits),
+  // What the purchase order charged, in the currency's smallest unit.
+  amount: v.optional(v.number()),
+  currency: v.optional(v.string()),
+  // The single-use 100% discount the recipient claims the pack with.
+  discountId: v.optional(v.string()),
+  // The claim checkout in flight: who opened it, for which entity. A plan
+  // pass's claim holds the gift until `claimingUntil`, while it switches the
+  // workspace at the provider.
+  claimingEntityId: v.optional(v.string()),
+  claimingUserId: v.optional(v.string()),
+  claimingUntil: v.optional(v.number()),
+  // The purchaser's cancellation in flight, until then: no claim starts meanwhile.
+  cancelingUntil: v.optional(v.number()),
+  claimOrderId: v.optional(v.string()),
+  claimedByUserId: v.optional(v.string()),
+  // The entity the credits landed on: workspace id or user id.
+  claimedEntityId: v.optional(v.string()),
+  createdAt: v.number(),
+  paidAt: v.optional(v.number()),
+  notifiedAt: v.optional(v.number()),
+  claimedAt: v.optional(v.number()),
+  refundedAt: v.optional(v.number()),
+  // When the provider refused a cancellation's refund at once (adapter
+  // providers): the next cancellation is a new attempt, under a new key.
+  refundFailedAt: v.optional(v.number()),
+  // A plan pass (the gift is a plan for `months` months, not a pack): the
+  // plan's catalog key and the length the purchaser paid for.
+  plan: v.optional(v.string()),
+  months: v.optional(v.number()),
+  // When the notice goes out: set when the purchase is paid (the moment
+  // it is paid, or the date the purchaser chose). The gift is the
+  // recipient's to see and claim once `deliveredAt` is stamped; a row
+  // with neither is a gift paid before delivery dates, delivered when paid.
+  deliverAt: v.optional(v.number()),
+  deliveredAt: v.optional(v.number()),
+  // The last notice sent (the first, a reminder or a resend), and how many.
+  noticedAt: v.optional(v.number()),
+  noticeCount: v.optional(v.number()),
+  // How many times the purchaser changed the address: each address's notices carry their own idempotency keys.
+  recipientChanges: v.optional(v.number()),
+  // The one reminder, a week after delivery.
+  remindedAt: v.optional(v.number()),
+  // A pass once claimed: the free subscription it switched, when it began
+  // and ends (the package keeps the end date), the scheduled return to the
+  // free plan, the ending notice and the end itself.
+  passSubscriptionId: v.optional(v.string()),
+  passStartedAt: v.optional(v.number()),
+  passEndsAt: v.optional(v.number()),
+  // From when the return may be booked: once the pass's last billing cycle began.
+  passReturnFrom: v.optional(v.number()),
+  passReturnScheduledAt: v.optional(v.number()),
+  passNoticedAt: v.optional(v.number()),
+  passEndedAt: v.optional(v.number()),
+  // A reverse trial: the pass a new workspace started on,
+  // with no purchaser (`status` 'trial'). `recipientEmail` holds its
+  // owner's address with plus tags and dots taken out, so an address
+  // starts one.
+  reverseTrial: v.optional(v.boolean()),
+  // A referral reward: the pass a referrer on the free plan got for
+  // free months, with no purchaser (`status` 'reward'). `rewardId` is the
+  // referral it came from; `recipientEmail` is empty.
+  rewardId: v.optional(v.string()),
+})
+
+/** A gift as the component's reads return it: its id, without the claim and cancel holds or the reward it came from. */
+export const vGift = vGiftRow.omit('claimingUntil', 'cancelingUntil', 'passReturnFrom', 'rewardId').extend({ id: v.string() })
+
+/** A save offer's terms, as the cancel flow made it. */
+export const vSaveOfferTerms = v.object({
+  kind: v.union(v.literal('pause'), v.literal('downgrade'), v.literal('discount')),
+  months: v.optional(v.number()),
+  resumesAt: v.optional(v.number()),
+  plan: v.optional(v.string()),
+  productId: v.optional(v.string()),
+  discount: v.optional(v.string()),
+})
+
+/** A renewing checkout's consent proof, as the `billingRenewalConsents` table stores it. */
+export const vRenewalConsent = v.object({
+  checkoutId: v.string(),
+  entityId: v.string(),
+  userId: v.optional(v.string()),
+  productId: v.string(),
+  amount: v.number(),
+  currency: v.string(),
+  interval: v.string(),
+  intervalCount: v.number(),
+  termsVersion: v.optional(v.string()),
+  createdAt: v.number(),
+  subscriptionId: v.optional(v.string()),
+  consentedAt: v.optional(v.number()),
+})
+
+export const billingTables = {
+  billingEntitlements: defineTable({
+    // The billing entity id — the workspace id (billTo: 'workspace', the
+    // default) or the auth user id (billTo: 'user'). Opaque string either way.
+    userId: v.string(),
+    customerId: v.optional(v.string()),
+    activeProductIds: v.array(v.string()),
+    benefits: v.array(vEntitlementBenefit),
+    meters: v.array(vEntitlementMeter),
+    // In-flight spend reservations; see vPendingSpend. Optional so existing
+    // rows validate.
+    pendingSpends: v.optional(v.array(vPendingSpend)),
+    // Credits added ahead of the provider; see vPendingCredit.
+    pendingCredits: v.optional(v.array(vPendingCredit)),
+    updatedAt: v.number(),
+  })
+    .index('userId', ['userId'])
+    .index('customerId', ['customerId']),
+  // Welcome credits given, one row per person: the hash of the owner's
+  // address (tags and dots taken out, as the reverse trial keys it, never the
+  // address) and the billing entity that got them. A second workspace of the
+  // same owner, and an account made again with the same address, get none.
+  billingWelcomes: defineTable({
+    address: v.string(),
+    /** The entity that got them; empty once an account's erasure took that entity, the digest kept. */
+    entityId: v.string(),
+    at: v.number(),
+  })
+    .index('address', ['address'])
+    .index('entityId', ['entityId']),
+  // Live benefit metadata, snapshotted per benefit (not per grant): feature
+  // gating joins this at read time, so a `benefit.updated` webhook patches
+  // one row here and every `useFeatures()` subscriber updates reactively —
+  // no per-sync provider fan-out, no per-row staleness.
+  billingBenefitMetadata: defineTable({
+    benefitId: v.string(),
+    metadata: v.record(v.string(), v.union(v.string(), v.number(), v.boolean())),
+    // The benefit's name at the provider (its description), joined onto
+    // each granted benefit the same way. Optional so earlier rows validate.
+    description: v.optional(v.string()),
+    updatedAt: v.number(),
+  })
+    .index('benefitId', ['benefitId']),
+  // How many discount codes the provider refused at checkout, per billing
+  // entity, in a fixed one-hour window (the codes themselves are not kept):
+  // a checkout must not test codes one after another. `refused` also counts
+  // a code in flight, reserved before the provider is asked and given back
+  // when it accepts. One row per entity, reset when its window ends.
+  billingDiscountAttempts: defineTable({
+    userId: v.string(),
+    refused: v.number(),
+    windowStart: v.number(),
+  })
+    .index('userId', ['userId']),
+  // One trial per owner, across every workspace they own and whatever
+  // happens to those workspaces later. A row per owner and entity: `used`
+  // once a subscription of the entity started a trial, else a hold a
+  // checkout took so a second workspace's checkout at the same time starts
+  // none.
+  billingTrials: defineTable({
+    ownerUserId: v.string(),
+    entityId: v.string(),
+    used: v.boolean(),
+    at: v.number(),
+  })
+    .index('ownerUserId', ['ownerUserId']),
+  // A billing entity's customer at a provider on the neutral adapters
+  // (Stripe Managed Payments, Dodo, Creem), which makes one at the first
+  // checkout: the next checkout and the portal name it, and a delivery that
+  // names only the customer finds its entity by it. Polar's are the
+  // provider component's.
+  billingCommerceCustomers: defineTable({
+    entityId: v.string(),
+    provider: v.string(),
+    customerId: v.string(),
+  })
+    .index('entityId_provider', ['entityId', 'provider'])
+    .index('provider_customerId', ['provider', 'customerId']),
+  // The orders an adapter provider delivered as paid, one row per order:
+  // the order history, a refund's lookup, and what a refunded order's
+  // credits are taken back by. The provider, the merchant of record, keeps
+  // the invoice and the tax.
+  billingCommerceOrders: defineTable({
+    ...commerceOrderFields,
+    status: vCommerceOrderStatus,
+    refundedAmount: v.number(),
+    /** The refunds counted in `refundedAmount`, by id: a redelivered refund counts once. */
+    refundIds: v.array(v.string()),
+    /** The refunds that failed (a card refund the customer's bank returned), by id, among `refundIds`: counted no more, nor again. */
+    failedRefundIds: v.optional(v.array(v.string())),
+    /** How many refund requests of it the provider refused: the next one goes under a new idempotency key, as the refused key answers its refusal again. */
+    refundsRefused: v.optional(v.number()),
+    createdAt: v.number(),
+  })
+    .index('orderId', ['orderId'])
+    .index('entityId_createdAt', ['entityId', 'createdAt'])
+    .index('subscriptionId_createdAt', ['subscriptionId', 'createdAt']),
+  // A refund or a dispute that arrived before the order it names, held
+  // until the order's own delivery records it: the order then lands
+  // refunded or disputed, and its credits go back with it. One row per
+  // refund id (a dispute's is `dispute`), so a redelivery is held once.
+  // A refund that failed before its order landed stays as `failed`: the
+  // order lands without it, and a late delivery of its success is held
+  // no more.
+  billingCommerceReversals: defineTable({
+    orderId: v.string(),
+    kind: v.union(v.literal('refund'), v.literal('dispute')),
+    refundId: v.string(),
+    amount: v.optional(v.number()),
+    failed: v.optional(v.boolean()),
+    at: v.number(),
+  })
+    .index('orderId', ['orderId']),
+  // Each credit grant on an adapter provider, where no provider meter keeps
+  // the balance: once per `externalId` (an order, a free plan's month, a
+  // welcome, a refund), so a redelivered event grants once. A plan's grant
+  // that does not roll over lapses with what is left of it when the next
+  // one lands: `consumedAtGrant` is the meter's consumption when it was
+  // granted, so what was spent since is taken from it first.
+  billingCreditGrants: defineTable({
+    userId: v.string(),
+    meterId: v.string(),
+    externalId: v.string(),
+    amount: v.number(),
+    source: v.union(v.literal('plan'), v.literal('pack'), v.literal('grant')),
+    rollover: v.boolean(),
+    consumedAtGrant: v.number(),
+    /** Set once the grant lapsed or was taken back: what of it left the balance. */
+    closed: v.optional(v.number()),
+    /** Closed by a refund or a dispute rather than a lapse: a refund that fails afterwards opens it again, unless a lapse it would have met since (a later plan grant, its subscription's end) cleared this. */
+    revoked: v.optional(v.boolean()),
+    /** The order that paid for it, which a refund or a dispute takes it back with: its own, or a yearly plan's month. */
+    orderId: v.optional(v.string()),
+    /** A yearly plan's month: the subscription it was granted for, whose end lapses it, its order landed or not. */
+    subscriptionId: v.optional(v.string()),
+    at: v.number(),
+  })
+    .index('externalId', ['externalId'])
+    .index('userId_meterId', ['userId', 'meterId'])
+    .index('userId_orderId', ['userId', 'orderId']),
+  // What the provider's subscription carries and the synced subscriptions
+  // table does not: the plan change scheduled for the next period and when a
+  // paused subscription resumes. One row per subscription, written from its
+  // `subscription.*` webhooks and from a lifecycle call's response, and kept
+  // only when the provider's `modifiedAt` is at least the stored one, so a
+  // late delivery never overwrites a newer state.
+  billingSubscriptionChanges: defineTable({
+    subscriptionId: v.string(),
+    // The billing entity the subscription belongs to.
+    userId: v.string(),
+    // `null` when no plan change is scheduled.
+    pendingChange: v.union(v.null(), v.object({ productId: v.string(), appliesAt: v.number() })),
+    resumesAt: v.union(v.null(), v.number()),
+    // The provider's `modifiedAt` (else `createdAt`) of the state written, epoch ms.
+    modifiedAt: v.number(),
+    // On Stripe, Dodo or Creem, the state its last delivery left it in, which its next one is judged against (`swapSubscriptionState`); `null` before its first.
+    state: v.optional(v.union(v.null(), v.object({ status: v.string(), ending: v.boolean(), ended: v.boolean() }))),
+  })
+    .index('subscriptionId', ['subscriptionId'])
+    .index('userId', ['userId']),
+  // The plan quotas a billing entity has ever counted, one row per entity
+  // and quota key: the counts themselves live in the app's sharded counter,
+  // which cannot list them, so forgetting the entity finds every count here,
+  // a quota the catalog dropped or a revoked grant named included.
+  billingQuotaKeys: defineTable({
+    userId: v.string(),
+    key: v.string(),
+  })
+    .index('userId_key', ['userId', 'key']),
+  // A billing entity an account's erasure is deleting (`account.forget`):
+  // marked before its provider customer is deleted, so a subscription that
+  // ends in the meantime starts no free plan for it again. Kept 30 days.
+  billingDeletions: defineTable({
+    entityId: v.string(),
+    at: v.number(),
+  })
+    .index('entityId', ['entityId'])
+    .index('at', ['at']),
+  billingGifts: defineTable(vGiftRow)
+    .index('recipientEmail', ['recipientEmail'])
+    .index('recipientEmail_status', ['recipientEmail', 'status'])
+    .index('recipientEmail_createdAt', ['recipientEmail', 'createdAt'])
+    .index('status', ['status'])
+    .index('purchaserUserId_createdAt', ['purchaserUserId', 'createdAt'])
+    // The sweep's reads: deliveries due, reminders due, passes to follow.
+    .index('status_deliveredAt_deliverAt', ['status', 'deliveredAt', 'deliverAt'])
+    .index('status_remindedAt_deliveredAt', ['status', 'remindedAt', 'deliveredAt'])
+    .index('passEndedAt_passEndsAt', ['passEndedAt', 'passEndsAt'])
+    .index('passEndedAt_passReturnScheduledAt_passReturnFrom', ['passEndedAt', 'passReturnScheduledAt', 'passReturnFrom'])
+    .index('passEndedAt_passNoticedAt_reverseTrial_passEndsAt', ['passEndedAt', 'passNoticedAt', 'reverseTrial', 'passEndsAt'])
+    .index('claimedEntityId_passEndedAt', ['claimedEntityId', 'passEndedAt'])
+    // The pass a workspace holds: a claimed pack has no end date, so it is out of the range.
+    .index('claimedEntityId_passEndedAt_passEndsAt', ['claimedEntityId', 'passEndedAt', 'passEndsAt'])
+    // A plan pass's claim in flight, by the workspace it goes to.
+    .index('claimingEntityId_claimingUntil', ['claimingEntityId', 'claimingUntil'])
+    .index('rewardId', ['rewardId'])
+    // An adapter provider's refund names only its order: the gift it bought.
+    .index('billingOrderId', ['billingOrderId']),
+  /**
+   * Where the gift sweep wakes the app: the handle of the scaffold's
+   * `billing:runGiftSweep`, kept with the first gift that is paid. The
+   * component sweeps on its own cron, and the app does the work that needs
+   * its email and its billing provider.
+   */
+  billingGiftSweep: defineTable({
+    wake: v.string(),
+    updatedAt: v.number(),
+  }),
+  // The cancel flow's save offers: one per cancellation, and
+  // one per billing entity in 12 months. The browser names an offer by its
+  // id; the server finds what it made here, for that subscription, and
+  // takes it once.
+  billingSaveOffers: defineTable({
+    entityId: v.string(),
+    subscriptionId: v.string(),
+    reason: v.string(),
+    offer: vSaveOfferTerms,
+    madeAt: v.number(),
+    acceptedAt: v.optional(v.number()),
+  })
+    .index('entityId_madeAt', ['entityId', 'madeAt'])
+    .index('madeAt', ['madeAt']),
+  // Proof of a renewing subscription's consent, as California's automatic
+  // renewal law asks a seller to keep it: written as the checkout is made
+  // (what it showed: the plan, the price and its interval, the terms
+  // version, who), confirmed when the subscription it started arrives, and
+  // deleted three years after. An unconfirmed row goes after two days.
+  billingRenewalConsents: defineTable(vRenewalConsent)
+    .index('checkoutId', ['checkoutId'])
+    .index('entityId', ['entityId'])
+    .index('userId', ['userId'])
+    .index('consentedAt_createdAt', ['consentedAt', 'createdAt'])
+    .index('subscriptionId_consentedAt', ['subscriptionId', 'consentedAt']),
+  // What the billing lifecycle did once and when: the annual renewal
+  // reminder of a subscription (`renewal:<id>`), an abandoned checkout's
+  // hand-off (`checkout:<id>`). Kept two years.
+  billingLifecycleMarks: defineTable({
+    key: v.string(),
+    at: v.number(),
+  })
+    .index('key', ['key'])
+    .index('at', ['at']),
+  // An EU withdrawal through the withdrawal button: the subscription it
+  // ended, who pressed it and when (the receipt's date and time). Kept
+  // three years, as the consent proof is.
+  billingWithdrawals: defineTable({
+    entityId: v.string(),
+    subscriptionId: v.string(),
+    userId: v.string(),
+    productId: v.string(),
+    at: v.number(),
+  })
+    .index('subscriptionId', ['subscriptionId'])
+    .index('entityId', ['entityId'])
+    .index('userId', ['userId'])
+    .index('at', ['at']),
+}
+
+/** What the person referred gets, as a program names it. */
+const vReferredReward = v.union(v.object({ discount: v.string() }), v.object({ trialDays: v.number() }))
+/** What the referrer gets, as a program names it. */
+const vReferrerReward = v.union(v.object({ pack: v.string() }), v.object({ months: v.number(), plan: v.optional(v.string()) }))
+/** A program's terms, kept on each referral as they were when it was claimed: the promise made to the person referred. */
+export const vReferralTerms = v.object({
+  referred: v.optional(vReferredReward),
+  referrer: v.optional(vReferrerReward),
+  holdMs: v.number(),
+  caps: v.object({ perReferrer: v.union(v.null(), v.number()), perMonth: v.union(v.null(), v.number()) }),
+})
+
+/**
+ * The referral program (see `referrals.ts`): the share codes, program-wide
+ * (an account's and a waitlist entry's are one kind), each referral from
+ * its claim to its reward, and the counters the caps read. The program's own
+ * options live in the app (`setupReferrals`); each referral keeps the terms
+ * it was claimed under.
+ */
+export const referralTables = {
+  referralCodes: defineTable({
+    /** The code, 8 characters of the unambiguous alphabet. */
+    code: v.string(),
+    /** Whose it is: an account's, or a waitlist entry's until that address signs up and the code moves to the account. */
+    ownerKind: v.union(v.literal('user'), v.literal('entry')),
+    ownerId: v.string(),
+    /** Whether share pages carry the code; absent means yes. The owner's choice. */
+    sharePages: v.optional(v.boolean()),
+    createdAt: v.number(),
+  })
+    .index('code', ['code'])
+    .index('owner', ['ownerKind', 'ownerId']),
+  referrals: defineTable({
+    code: v.string(),
+    referrerId: v.string(),
+    referredId: v.string(),
+    state: v.union(v.literal('claimed'), v.literal('held'), v.literal('rewarded'), v.literal('voided')),
+    terms: vReferralTerms,
+    claimedAt: v.number(),
+    /** The referred person's first paid order, the billing entity it was paid on, and when. */
+    orderId: v.optional(v.string()),
+    entityId: v.optional(v.string()),
+    paidAt: v.optional(v.number()),
+    /** When the hold ends; set with the first payment. */
+    holdUntil: v.optional(v.number()),
+    /** Why an administrator should look before the reward goes out; the reward waits. */
+    flags: v.optional(v.array(v.string())),
+    /** An administrator released the flagged reward. */
+    released: v.optional(v.boolean()),
+    /** A flag waits for an administrator: the admin console's flagged queue. */
+    review: v.optional(v.boolean()),
+    /** When the sweep takes the reward up: the end of the hold, unless a flag waits for an administrator; later after a grant that failed or has to wait. */
+    dueAt: v.optional(v.number()),
+    /** The caps were reached at the end of the hold: recorded and counted, no reward. */
+    capped: v.optional(v.boolean()),
+    /** The hold ended under a program with no referrer reward: recorded and counted, no reward and no slot. */
+    unrewarded: v.optional(v.boolean()),
+    /** SHA-256 of the referred person's mailbox (plus tags and dots taken out): a mailbox is referred once, an erased account's too. */
+    mailbox: v.optional(v.string()),
+    /** A slot under the caps is held for it, in this month's count. */
+    reservedMonth: v.optional(v.string()),
+    /** How far the referrer's reward got, so a grant that stopped half way resumes instead of repeating. */
+    grant: v.optional(v.object({ discountId: v.optional(v.string()), endsAt: v.optional(v.number()), done: v.optional(v.boolean()) })),
+    rewardedAt: v.optional(v.number()),
+    voidedAt: v.optional(v.number()),
+    voidedFor: v.optional(v.string()),
+  })
+    .index('referredId', ['referredId'])
+    .index('referrerId_claimedAt', ['referrerId', 'claimedAt'])
+    .index('code_claimedAt', ['code', 'claimedAt'])
+    .index('state_dueAt', ['state', 'dueAt'])
+    .index('review_claimedAt', ['review', 'claimedAt'])
+    .index('mailbox', ['mailbox'])
+    .index('orderId', ['orderId'])
+    .index('claimedAt', ['claimedAt']),
+  /**
+   * How many rewards a referrer (`referrer:<id>`) and the program in a month
+   * (`month:2026-10`) hold, and the program's totals by state
+   * (`total:claimed`, `total:flagged`, …), kept on every state change.
+   */
+  referralCounters: defineTable({
+    key: v.string(),
+    count: v.number(),
+  }).index('key', ['key']),
+  /** Each referrer's referrals (voided ones left out) and rewards, kept on every state change: the admin console's top referrers. */
+  referralTallies: defineTable({
+    referrerId: v.string(),
+    referrals: v.number(),
+    rewarded: v.number(),
+  })
+    .index('referrerId', ['referrerId'])
+    .index('rewarded_referrals', ['rewarded', 'referrals']),
+  /** Where the referral sweep wakes the app: the handle of its `referrals:runReferralSweep`. */
+  referralSweep: defineTable({
+    wake: v.string(),
+    updatedAt: v.number(),
+  }),
+}
