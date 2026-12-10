@@ -95,8 +95,8 @@ async function sendInvite() {
     </Gate>
 
     <!--
-      Billing, credits and AI are one key each in backend/backend.ts
-      (`billing`, `ai`): https://nuxt-backend.dev/docs/build/billing
+      Every other domain is one key of defineBackend in backend/backend.ts:
+      https://nuxt-backend.dev/docs/reference/configuration/project-files
     -->
 
     <p
