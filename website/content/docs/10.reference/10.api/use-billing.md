@@ -1117,7 +1117,7 @@ function createCheckout(billing): (productIds, opts) => Promise<string>;
 
 Build a `checkout(productIds, options)` action over a billing namespace —
 shared by [useBilling](#usebilling) (subscriptions) and
-["runtime/vue/composables/use-credits"!useCredits](/docs/reference/api/use-credits#usecredits) (top-ups),
+["runtime/billing/composables/use-credits"!useCredits](/docs/reference/api/use-credits#usecredits) (top-ups),
 since a credit-pack top-up is just a checkout for a one-time product. Must be
 called during component setup (it sets up the underlying action).
 
