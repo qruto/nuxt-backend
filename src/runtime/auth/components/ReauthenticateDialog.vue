@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, useId, watch } from 'vue'
-import { useLabels, type BackendLabels, type LabelOverrides } from '../../core/composables/use-labels'
-import { type ReauthenticationStep, useDialogTurn, useReauthentication } from '../composables/use-reauthentication'
+import { nextTick, onMounted, ref, useId, watch } from 'vue'
+import type { BackendLabels, LabelOverrides } from '../../core/composables/use-labels'
+import type { ReauthenticationStep } from '../composables/use-reauthentication'
+import { useReauthenticateDialog } from '../composables/use-reauthenticate-dialog'
 import { preparePasskeyPrompt } from '../utils/passkey-prompt'
 import { useModalFocus } from '../../core/utils/focus-return'
 import { provideReauthenticateDialogContext, type ReauthenticateDialogSlots } from './reauthenticate'
@@ -21,6 +22,7 @@ import type { BackendError } from '../../core/utils/backend-error'
  * refusal), and gives focus back to the control that had it. Mount it once
  * in your layout; the packaged pages and settings components carry their
  * own, and of every one on the page only the oldest opens.
+ * The logic is `useReauthenticateDialog`, so markup of your own can do the same.
  *
  * @example
  * ```vue
@@ -49,22 +51,16 @@ const emit = defineEmits({
 })
 const slots = defineSlots<ReauthenticateDialogSlots>()
 
-const labels = useLabels('reauthenticate', () => props.labels)
-const { t, errorMessage } = labels
-const reauth = useReauthentication()
-const turn = useDialogTurn()
-const open = computed(() => turn.active.value && reauth.isRequired.value)
+const reauth = useReauthenticateDialog({ labels: () => props.labels })
+const { t } = reauth.labels
+const open = reauth.isOpen
 const id = useId()
 const titleId = `${id}-title`
 const errorId = `${id}-error`
 const dialog = ref<HTMLDialogElement | null>(null)
 
-// Whether this browser can run a passkey ceremony, read after mount so the
-// server render and the first client render agree.
-const passkeys = ref<boolean | null>(null)
-onMounted(() => {
-  passkeys.value = typeof window.PublicKeyCredential === 'function'
-})
+// Whether this browser can run a passkey ceremony, read after mount.
+const passkeys = reauth.passkeys
 
 // Opening moves focus to the first step's first control; the dialog leaves
 // the page as it closes, and focus goes back where it was (nothing outside
@@ -73,7 +69,7 @@ const modal = useModalFocus(dialog)
 const show = () => modal.show('[data-reauthenticate^="step-"] button, [data-reauthenticate^="step-"] input', preparePasskeyPrompt)
 
 async function hide(): Promise<void> {
-  if (turn.outcome() === 'confirmed') emit('reauthenticated')
+  if (reauth.outcome() === 'confirmed') emit('reauthenticated')
   else emit('canceled')
   await modal.hide()
 }
@@ -96,13 +92,13 @@ watch(reauth.step, (step) => {
   })
 })
 
-const errorText = computed(() => (reauth.error.value ? errorMessage(reauth.error.value) : null))
+const errorText = reauth.errorText
 watch(reauth.error, (failure) => {
   if (failure && open.value) emit('error', failure)
 })
 
 provideReauthenticateDialogContext({
-  labels,
+  labels: reauth.labels,
   passkeys,
   byPerson: action => () => {
     if (reauth.isPending.value) return

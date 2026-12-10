@@ -76,6 +76,16 @@ export const access: readonly Composable[] = [
   { name: 'useAdminWaitlist', from: './runtime/access/composables/use-admin-waitlist' },
 ]
 
+/** The sign-in, account, workspace and admin components without their markup. */
+export const views: readonly Composable[] = [
+  { name: 'useAuthForm', from: './runtime/auth/composables/use-auth-form' },
+  { name: 'useReauthenticateDialog', from: './runtime/auth/composables/use-reauthenticate-dialog' },
+  { name: 'useConsentPrompt', from: './runtime/auth/composables/use-consent-prompt' },
+  { name: 'useOnboardingFlow', from: './runtime/auth/composables/use-onboarding-flow' },
+  { name: 'useAccountData', from: './runtime/auth/composables/use-account-data' },
+  { name: 'useAcceptInvitation', from: './runtime/auth/composables/use-accept-invitation' },
+]
+
 /** Where sign-in returns to. */
 export const returnPath: readonly Composable[] = [
   { name: 'useReturnPath', from: './runtime/auth/composables/use-return-path' },

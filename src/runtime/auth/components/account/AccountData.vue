@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useId } from 'vue'
-import { type AccountExport, useAccount } from '../../composables/use-account'
-import { type BackendLabels, type LabelOverrides, useLabels } from '../../../core/composables/use-labels'
-import { useReauthentication } from '../../composables/use-reauthentication'
+import type { AccountExport } from '../../composables/use-account'
+import { useAccountData } from '../../composables/use-account-data'
+import type { BackendLabels, LabelOverrides } from '../../../core/composables/use-labels'
 import { useAuthSession } from '../../utils/auth-session'
 import { type AccountDataSection, type AccountDataSlotContext, type AccountDataSlots, provideAccountDataContext } from './account-data'
 import { type BackendError, failureOf } from '../../../core/utils/backend-error'
@@ -11,9 +11,10 @@ import { type BackendError, failureOf } from '../../../core/utils/backend-error'
  * The account's data rights: download everything the app keeps of the
  * account in one file, and delete the account, once the person typed their
  * address to confirm it. The deletion waits out a grace period: the section
- * then shows the date and a button that keeps the account. Built on `useAccount`; an action that
+ * then shows the date and a button that keeps the account. An action that
  * takes a recent sign-in asks for one through `<ReauthenticateDialog>`
  * (rendered here), then runs again.
+ * The logic is `useAccountData`, so markup of your own can do the same.
  *
  * Markup on `data-account` hooks, built from parts (`AccountExport`,
  * `AccountDeletion`); replace any region through its slot, each receiving
@@ -44,73 +45,49 @@ const emit = defineEmits({
 })
 defineSlots<AccountDataSlots>()
 
-const account = useAccount()
 const auth = useAuthSession()
-const { withReauthentication } = useReauthentication()
-const labels = useLabels('account', () => props.labels)
-const { t, errorMessage } = labels
+const data = useAccountData({ labels: () => props.labels })
+const { account, typed, status } = data
+const { t } = data.labels
 const id = useId()
-const typed = ref('')
-const pending = ref<AccountDataSection | null>(null)
-const failure = ref<string | null>(null)
-const status = ref('')
-const mismatched = ref(false)
 const link = ref<HTMLAnchorElement | null>(null)
+// The template reads these as it did: which action runs, and why the last failed.
+const pending = data.pendingAction
+const failure = data.errorText
 
-const confirmed = computed(() => account.confirmation.value !== '' && typed.value.trim().toLowerCase() === account.confirmation.value.toLowerCase())
-
-/** Run one action, once: a second press while it runs does nothing. */
-async function act(section: AccountDataSection, action: () => Promise<void>): Promise<void> {
-  if (pending.value) return
-  pending.value = section
-  failure.value = null
-  status.value = ''
+/** Run an action for the person: its failure is on screen, and handed to the app. */
+async function settle<T>(action: () => Promise<T>): Promise<T | undefined> {
   try {
-    await action()
+    return await action()
   }
   catch (error) {
-    failure.value = errorMessage(error)
     emit('error', failureOf(error))
-  }
-  finally {
-    pending.value = null
+    return undefined
   }
 }
 
-const exportData = () => act('export', async () => {
-  const made = await account.exportData()
-  status.value = t('exportReady')
+const exportData = async () => {
+  const made = await settle(data.exportData)
+  if (!made) return
   emit('exported', made)
   // The link the person came for, once it renders.
   await nextTick()
   link.value?.focus()
-})
-const deleteAccount = async () => {
-  if (!confirmed.value) {
-    mismatched.value = true
-    return
-  }
-  mismatched.value = false
-  await act('delete', async () => {
-    await withReauthentication(() => account.deleteAccount(typed.value.trim()))
-    typed.value = ''
-    status.value = t('scheduled')
-    emit('scheduled')
-  })
 }
-const keepAccount = () => act('delete', async () => {
-  await account.cancelDeletion()
-  status.value = t('kept')
-  emit('kept')
-})
+const deleteAccount = async () => {
+  if (await settle(data.deleteAccount)) emit('scheduled')
+}
+const keepAccount = async () => {
+  if (await settle(data.keepAccount)) emit('kept')
+}
 
 const context = computed<AccountDataSlotContext>(() => ({
   account,
-  latestExport: account.latestExport.value ?? null,
-  deletion: account.deletion.value ?? null,
+  latestExport: data.latestExport.value,
+  deletion: data.deletion.value,
   typed: typed.value,
-  confirmed: confirmed.value,
-  isPending: pending.value !== null,
+  confirmed: data.isConfirmed.value,
+  isPending: data.isPending.value,
   pendingAction: pending.value,
   error: failure.value,
   exportData,
@@ -118,7 +95,7 @@ const context = computed<AccountDataSlotContext>(() => ({
   keepAccount,
 }))
 
-provideAccountDataContext({ labels, context, id, typed, mismatched, link })
+provideAccountDataContext({ labels: data.labels, context, id, typed, mismatched: data.isMismatched, link })
 
 // In the template: An administrator's visit: neither control is theirs.
 </script>

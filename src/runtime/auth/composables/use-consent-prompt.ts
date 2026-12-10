@@ -1,0 +1,136 @@
+import { computed, type ComputedRef, type MaybeRefOrGetter, onMounted, reactive, readonly, ref, type Ref, toValue } from 'vue'
+import { AGE_KIND, STORAGE_PURPOSES, type StoragePurpose } from '../../../convex/auth/account/consent.js'
+import { type LabelGroupOverrides, useLabels, type UseLabelsReturn } from '../../core/composables/use-labels'
+import type { BackendError } from '../../core/utils/backend-error'
+import { type ConsentAsk, useConsents, type UseConsentsReturn } from './use-consents'
+
+export interface UseConsentPromptOptions {
+  /** The consent kinds to ask for, by key. Default: every required kind not accepted at its latest version. */
+  kinds?: MaybeRefOrGetter<readonly string[] | undefined>
+  /** Copy, over `appConfig.backend.labels.consent` and the translations. */
+  labels?: MaybeRefOrGetter<LabelGroupOverrides<'consent'> | undefined>
+  /** Called as each kind is accepted, so a failure part way through still reports the ones before it. */
+  onGranted?: (kind: string) => void
+}
+
+export interface UseConsentPromptReturn {
+  /** The consents, as `useConsents` reads them. */
+  consents: UseConsentsReturn
+  /** The kinds to ask for: none on the server, nor until the page has mounted. */
+  asks: ComputedRef<ConsentAsk[]>
+  /** Whether the account's age is asked for too. */
+  needsAge: ComputedRef<boolean>
+  /** Whether the question holds the page: a required kind, or the age. */
+  isBlocking: ComputedRef<boolean>
+  /** Whether the consents' question shows: something to ask, and not put off with `dismiss`. */
+  isShown: ComputedRef<boolean>
+  /** Whether the storage question shows: it waits for the consents' one. */
+  isStorageShown: ComputedRef<boolean>
+  /** The optional storage purposes the question asks about. */
+  purposes: ComputedRef<StoragePurpose[]>
+  /** Which kinds the person ticked, by key. Nothing is ticked for them. */
+  ticked: Record<string, boolean>
+  /** The age typed. */
+  age: Ref<string>
+  /** Whether `submit` may go: every required kind ticked, and the age typed when it is asked for. */
+  canSubmit: ComputedRef<boolean>
+  /** Whether an answer is on its way. */
+  isPending: Readonly<Ref<boolean>>
+  /** Why the last answer could not be saved, or `null`. */
+  error: ComputedRef<BackendError | null>
+  /** `error` as a sentence in the reader's language, or `null`. */
+  errorText: ComputedRef<string | null>
+  /** Whether the age was refused. */
+  isAgeInvalid: ComputedRef<boolean>
+  /** Accept the ticked kinds, then the age. Resolves `false` when it may not go or while an answer is on its way; rejects when one fails. */
+  submit: () => Promise<boolean>
+  /** Allow or decline every storage purpose at once. Resolves `false` while an answer is on its way; rejects when it fails. */
+  choose: (allow: boolean) => Promise<boolean>
+  /** Put the question off for this page: "Later", where nothing required is asked. */
+  dismiss: () => void
+  /** The component's words. */
+  labels: UseLabelsReturn<'consent'>
+}
+
+/**
+ * `<ConsentPrompt>` without its markup: the consents a person has not given
+ * at their current version, the age when it was never answered, and the
+ * optional storage question after them, answered one at a time.
+ *
+ * @example
+ * ```ts
+ * const { isShown, asks, ticked, submit } = useConsentPrompt()
+ * ```
+ */
+export function useConsentPrompt(options: UseConsentPromptOptions = {}): UseConsentPromptReturn {
+  const labels = useLabels('consent', () => toValue(options.labels))
+  const consents = useConsents()
+
+  // Nothing is asked on the server: the dialog needs the browser, and the
+  // answer to "who is signed in" settles there.
+  const mounted = ref(false)
+  onMounted(() => {
+    mounted.value = true
+  })
+
+  const asks = computed<ConsentAsk[]>(() => (mounted.value ? consents.asks(toValue(options.kinds)) : []))
+  const needsAge = computed(() => {
+    const kinds = toValue(options.kinds)
+    return mounted.value && (kinds ? kinds.includes(AGE_KIND) : true) && consents.missing.value.includes(AGE_KIND)
+  })
+  const dismissed = ref(false)
+  const isShown = computed(() => !dismissed.value && (asks.value.length > 0 || needsAge.value))
+  const purposes = computed(() => Object.keys(consents.storage.value).filter((purpose): purpose is StoragePurpose => (STORAGE_PURPOSES as readonly string[]).includes(purpose)))
+
+  const ticked = reactive<Record<string, boolean>>({})
+  const age = ref('')
+  const saving = ref(false)
+  const canSubmit = computed(() => asks.value.every(ask => !ask.required || ticked[ask.kind]) && (!needsAge.value || age.value.trim() !== ''))
+
+  /** Run an answer's calls, one answer at a time: `false` while another is on its way. */
+  async function answering(calls: () => Promise<void>): Promise<boolean> {
+    if (saving.value) return false
+    saving.value = true
+    try {
+      await calls()
+      return true
+    }
+    finally {
+      saving.value = false
+    }
+  }
+
+  return {
+    consents,
+    asks,
+    needsAge,
+    isBlocking: computed(() => asks.value.some(ask => ask.required) || needsAge.value),
+    isShown,
+    isStorageShown: computed(() => mounted.value && !isShown.value && consents.isAsking.value && purposes.value.length > 0),
+    purposes,
+    ticked,
+    age,
+    canSubmit,
+    isPending: readonly(saving),
+    error: consents.error,
+    errorText: computed(() => (consents.error.value ? labels.errorMessage(consents.error.value) : null)),
+    isAgeInvalid: computed(() => consents.error.value?.code === 'invalid_input' && consents.error.value.data.field === 'age'),
+    submit: async () => canSubmit.value && answering(async () => {
+      for (const ask of asks.value) {
+        if (!ticked[ask.kind]) continue
+        await consents.grant(ask.kind)
+        options.onGranted?.(ask.kind)
+      }
+      if (needsAge.value) {
+        await consents.grant(AGE_KIND, { age: Number(age.value.trim()) })
+        options.onGranted?.(AGE_KIND)
+        age.value = ''
+      }
+    }),
+    choose: allow => answering(() => consents.allowStorage(Object.fromEntries(purposes.value.map(purpose => [purpose, allow])))),
+    dismiss: () => {
+      dismissed.value = true
+    },
+    labels,
+  }
+}

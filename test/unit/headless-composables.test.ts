@@ -40,16 +40,10 @@ describe('headless composables', () => {
   it('leaves only the components whose composable another PR brings', () => {
     expect(Object.fromEntries(components.filter(entry => entry.pending).map(entry => [entry.name, entry.pending]))).toMatchInlineSnapshot(`
       {
-        "AcceptInvitation": "account and admin views",
-        "AccountData": "account and admin views",
         "AdminUsers": "account and admin views",
         "AdminWorkspaces": "account and admin views",
-        "AuthForm": "account and admin views",
-        "ConsentPrompt": "account and admin views",
-        "OnboardingFlow": "account and admin views",
         "PricingTable": "billing shapes",
         "ProfileSettings": "account and admin views",
-        "ReauthenticateDialog": "account and admin views",
         "SecuritySettings": "account and admin views",
         "WorkspaceSettings": "billing shapes",
       }

@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, useId, watch } from 'vue'
-import { useLabels, type BackendLabels, type LabelOverrides } from '../../core/composables/use-labels'
-import { useLoginFlow, type LoginStep, type UseLoginFlowReturn } from '../composables/use-login-flow'
-import { preparePasskeyPrompt } from '../utils/passkey-prompt'
+import { nextTick, ref, useId, watch } from 'vue'
+import type { BackendLabels, LabelOverrides } from '../../core/composables/use-labels'
+import type { LoginStep, UseLoginFlowReturn } from '../composables/use-login-flow'
+import { useAuthForm } from '../composables/use-auth-form'
 import { loginBindings } from '../utils/login-bindings'
-import { provideAuthFormContext, useAuthTitle, type AuthFormSlots } from './auth-form'
+import { provideAuthFormContext, type AuthFormSlots } from './auth-form'
 import type { BackendError } from '../../core/utils/backend-error'
 
 /**
@@ -16,6 +16,7 @@ import type { BackendError } from '../../core/utils/backend-error'
  * It opens on the way this browser last signed in and marks that method's
  * button "Last used", and offers saved passkeys in the email field's
  * autofill (`useLoginFlow`'s `preferLastMethod` and `autofill`).
+ * The logic is `useAuthForm`, so markup of your own can do the same.
  *
  * @example
  * ```vue
@@ -44,28 +45,16 @@ const emit = defineEmits({
 })
 const slots = defineSlots<AuthFormSlots>()
 
-const labels = useLabels('auth', () => props.labels)
-const title = useAuthTitle(() => props.title, () => props.labels)
+const form = useAuthForm({ title: () => props.title, labels: () => props.labels, validateEmail: props.validateEmail, onSignedIn: () => emit('signed-in') })
+const errorText = form.errorText
 const id = useId()
-const flow = useLoginFlow({
-  validateEmail: props.validateEmail,
-  autofill: true,
-  preferLastMethod: true,
-  onSuccess: () => emit('signed-in'),
-})
+// The flow the parts and slots drive, without the form's own words.
+const { title: _title, errorText: _errorText, labels: _labels, ...flow } = form
 
 // Whether this browser can run a passkey ceremony at all, read after mount
-// so the server render and the first client render agree. An in-app
-// browser or a plain-http origin has no WebAuthn: offering a passkey there
-// only ends in an error, so the form leaves it out and goes past the offer.
+// so the server render and the first client render agree: without one the
+// form leaves the passkey out.
 const passkeys = flow.webAuthnSupported
-onMounted(() => {
-  // The ceremony and the auth client, loaded before the tap, which then opens the prompt in its own task.
-  preparePasskeyPrompt()
-})
-watch([flow.step, passkeys], ([step, supported]) => {
-  if (step === 'passkey-offer' && supported === false) void flow.skipPasskey()
-})
 
 // Each step replaces the markup that held focus: when the person moved it
 // on (a click, a submit), move focus to the new step's first control, so
@@ -94,8 +83,6 @@ watch(flow.step, (value) => {
     root.value?.querySelector<HTMLElement>('[data-auth^="step-"] input, [data-auth^="step-"] button')?.focus()
   })
 })
-// The sentence the form shows, in the reader's language.
-const errorText = computed(() => (flow.error.value ? labels.errorMessage(flow.error.value) : null))
 watch(flow.error, (failure) => {
   if (failure) emit('error', failure)
 })
@@ -125,7 +112,7 @@ const slotFlow: UseLoginFlowReturn = {
     ids,
     // The form's own error element describes a refused field; an `error` slot names its own.
     describesError: () => !slots.error,
-    sentText: () => labels.t('sent', { email: flow.email.value }),
+    sentText: () => form.labels.t('sent', { email: flow.email.value }),
     errorText: () => errorText.value,
     // The form moves focus itself, to the first control of the new step.
     movedByPerson: () => false,
@@ -133,8 +120,8 @@ const slotFlow: UseLoginFlowReturn = {
 }
 
 provideAuthFormContext({
-  labels,
-  title,
+  labels: form.labels,
+  title: form.title,
   passkeys,
   errorId: ids.error,
   sentId: ids.sent,

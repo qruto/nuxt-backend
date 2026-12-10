@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, h, onMounted, ref, shallowRef } from 'vue'
-import { useLabels, valueLabel, type BackendLabels, type LabelOverrides } from '../../../core/composables/use-labels'
-import { useWorkspace, type InvitationDetails } from '../../composables/use-workspace'
-import { type BackendError, failureOf, isUnworded } from '../../../core/utils/backend-error'
+import { computed, h, watch } from 'vue'
+import { valueLabel, type BackendLabels, type LabelOverrides } from '../../../core/composables/use-labels'
+import type { InvitationDetails } from '../../composables/use-workspace'
+import { useAcceptInvitation } from '../../composables/use-accept-invitation'
+import type { BackendError } from '../../../core/utils/backend-error'
 import { SingleRoot, VNodes } from '../../../core/utils/vnodes'
-import { provideAcceptInvitationContext, type AcceptInvitationSlots, type InvitationState, type AcceptInvitationActionsContext } from './accept-invitation'
+import { provideAcceptInvitationContext, type AcceptInvitationSlots, type AcceptInvitationActionsContext } from './accept-invitation'
 
 /**
  * Accept/decline UI for a workspace-invitation link
@@ -17,6 +18,7 @@ import { provideAcceptInvitationContext, type AcceptInvitationSlots, type Invita
  * (module option `pages.acceptInvitation`). Markup with `data-invitation`
  * attributes, or replace any state via its slot (each receives the loaded
  * invitation and the actions).
+ * The logic is `useAcceptInvitation`, so markup of your own can do the same.
  *
  * @example
  * ```vue
@@ -41,79 +43,32 @@ const emit = defineEmits({
 })
 defineSlots<AcceptInvitationSlots>()
 
-const workspace = useWorkspace()
-const labels = useLabels('invitation', () => props.labels)
-const { t, rich, errorMessage } = labels
-provideAcceptInvitationContext(labels)
-const state = ref<InvitationState>('loading')
-const invitation = ref<InvitationDetails | null>(null)
-// What went wrong, worded when it renders: a locale switch rewords it.
-const failed = shallowRef<unknown>(null)
-const failure = computed(() => (failed.value === null ? '' : errorMessage(failed.value)))
-// "Something went wrong: <why>", or that sentence once when the failure says no more than it.
-const failureText = computed(() => (failed.value !== null && isUnworded(failureOf(failed.value)) ? failure.value : t('failed', { message: failure.value })))
-const pending = ref(false)
-// Which answer is on its way, so its button says so.
-const answering = ref<'accept' | 'decline' | null>(null)
-
-const resolveId = (): string | null => {
-  if (props.invitationId) return props.invitationId
-  if (typeof window === 'undefined') return null
-  return new URLSearchParams(window.location.search).get('id')
-}
-
-onMounted(async () => {
-  const id = resolveId()
-  if (!id) {
-    state.value = 'missing'
-    return
-  }
-  try {
-    invitation.value = await workspace.getInvitation(id)
-    state.value = invitation.value ? 'ready' : 'missing'
-  }
-  catch (error) {
-    failed.value = error
-    state.value = 'error'
-    emit('error', failureOf(error))
-  }
+const view = useAcceptInvitation({ invitationId: () => props.invitationId, activate: () => props.activate, labels: () => props.labels })
+const { t, rich } = view.labels
+provideAcceptInvitationContext(view.labels)
+const { state, invitation, answering } = view
+const pending = view.isPending
+const failureText = view.errorText
+// Every failure, of the read and of an answer, is handed to the app once.
+watch(view.error, (failure) => {
+  if (failure) emit('error', failure)
 })
 
+/** Answer for the person: the outcome is on screen, and handed to the app. */
 async function run(action: 'accept' | 'decline'): Promise<void> {
   const current = invitation.value
-  // A press while an answer is on its way does nothing; both buttons keep focus (`aria-disabled`).
-  if (!current || pending.value) return
-  pending.value = true
-  answering.value = action
-  try {
-    if (action === 'accept') {
-      await workspace.acceptInvitation(current.id, { activate: props.activate })
-      state.value = 'accepted'
-      emit('accepted', current)
-    }
-    else {
-      await workspace.declineInvitation(current.id)
-      state.value = 'declined'
-      emit('declined', current)
-    }
-  }
-  catch (error) {
-    failed.value = error
-    state.value = 'error'
-    emit('error', failureOf(error))
-  }
-  finally {
-    pending.value = false
-    answering.value = null
-  }
+  const answered = await view[action]().catch(() => false)
+  if (!answered || !current) return
+  if (action === 'accept') emit('accepted', current)
+  else emit('declined', current)
 }
 
 const context = computed<AcceptInvitationActionsContext>(() => ({
   invitation: invitation.value,
   accept: () => run('accept'),
   decline: () => run('decline'),
-  isPending: pending.value,
-  error: failure.value,
+  isPending: view.isPending.value,
+  error: view.error.value ? view.labels.errorMessage(view.error.value) : '',
   answering: answering.value,
 }))
 
@@ -122,7 +77,7 @@ const invited = computed(() => {
   const current = invitation.value
   if (!current) return null
   const names = { inviter: h('strong', current.inviterEmail), workspace: h('strong', current.workspaceName) }
-  return current.role ? rich('invitedAs', { ...names, role: valueLabel(labels, 'invitation', 'roles', current.role) }) : rich('invited', names)
+  return current.role ? rich('invitedAs', { ...names, role: valueLabel(view.labels, 'invitation', 'roles', current.role) }) : rich('invited', names)
 })
 
 // In the template: Every message is a live region, so a screen reader hears

@@ -1561,6 +1561,42 @@
       "summary": "Where the person goes once a page that interrupted them is done: the page they were headed for, from the `?redirect=` the sign-in and the first-run redirect carry (kept to a path on this site, so a link can never send them elsewhere, and never to the sign-in page, which would ask them to sign in again), else where sign-in lands (`redirects.afterSignIn`, `/` without it).",
       "url": "/docs/reference/nuxt/composables"
     },
+    "useAuthForm": {
+      "tab": "Auth",
+      "tier": "stable",
+      "summary": "`<AuthForm>` without its markup: `useLoginFlow` as the form runs it, opening on the way this browser last signed in, with saved passkeys in the email field's autofill, and past the passkey offer in a browser that cannot run one; with the form's heading and words.",
+      "url": "/docs/reference/nuxt/composables"
+    },
+    "useReauthenticateDialog": {
+      "tab": "Auth",
+      "tier": "stable",
+      "summary": "`<ReauthenticateDialog>` without its markup: `useReauthentication` as the dialog runs it, open only in the one dialog whose turn it is, with whether this browser can use a passkey and the dialog's words.",
+      "url": "/docs/reference/nuxt/composables"
+    },
+    "useConsentPrompt": {
+      "tab": "Auth",
+      "tier": "stable",
+      "summary": "`<ConsentPrompt>` without its markup: the consents a person has not given at their current version, the age when it was never answered, and the optional storage question after them, answered one at a time.",
+      "url": "/docs/reference/nuxt/composables"
+    },
+    "useOnboardingFlow": {
+      "tab": "Auth",
+      "tier": "stable",
+      "summary": "`<OnboardingFlow>` without its markup: `useOnboarding` with the package's steps, where the `plan` step stays only while the catalog sells a plan.",
+      "url": "/docs/reference/nuxt/composables"
+    },
+    "useAccountData": {
+      "tab": "Auth",
+      "tier": "stable",
+      "summary": "`<AccountData>` without its markup: the account's export and its deletion, with the typed confirmation, one action at a time, and what each did in words.",
+      "url": "/docs/reference/nuxt/composables"
+    },
+    "useAcceptInvitation": {
+      "tab": "Auth",
+      "tier": "stable",
+      "summary": "`<AcceptInvitation>` without its markup: the invitation the link names, read in the browser, and the answers to it, one at a time.",
+      "url": "/docs/reference/nuxt/composables"
+    },
     "useEmailStatus": {
       "tab": "Email",
       "tier": "stable",
@@ -1664,7 +1700,7 @@
       "tier": "stable",
       "summary": "The first run a new account sees once, at `/welcome`: a few short steps.",
       "url": "/docs/reference/components/account#onboardingflow",
-      "entry": "## `<OnboardingFlow>`\n\nThe first run a new account sees once, at `/welcome`: a few short steps. The built-in ones are `profile` (name and picture), `workspace` (rename the personal workspace, or join one the person was invited to), `teammates` (invite people) and `plan` (shown only when the catalog sells one, and the person may skip it). Add steps of your own by name in `steps` and a slot of the same name; a slot named like a built-in step replaces it. Finishing or skipping stamps `onboardedAt` on the account, and the package stops sending the person here. The logic is `useOnboarding`.\n\n| At a glance |  |\n|---|---|\n| Registered from | `src/runtime/auth/components/account/OnboardingFlow.vue` |\n| Rendered by | the `/welcome` page (`pages.welcome`) |\n| Family | `data-onboarding` |\n| Labels | [`onboarding`](/docs/reference/configuration/labels#onboarding) |\n| Slots | `profile`, `workspace`, `teammates`, `plan` |\n| Events | `completed`, `step-changed` |\n| States | ready, workspace, teammates, plan, pending, done, error |\n| Parts | `OnboardingProfile`, `OnboardingWorkspace`, `OnboardingTeammates`, `OnboardingPlan` |\n| Tier | stable |\n\n**Props**\n\n| Prop | Type | Default | What it does |\n|---|---|---|---|\n| `steps` | `string[]` | none | The steps in order: built-in ones by name and your own by their slot's name. Default: `profile`, `workspace`, `teammates` and `plan`. |\n| `labels` | `LabelGroupOverrides<'onboarding'>` | none | Copy for the first run, over `appConfig.backend.labels.onboarding` and the translations. |\n\n**Accessibility:** The steps are an ordered list named by the `steps` label, the current one `aria-current=\"step\"` and the done ones marked in words by their state, with the position in words (\"Step 2 of 4\") beside it; when the person moves on, focus moves to the new step's section so a screen reader starts at its heading, and a polite status says where they are; every field has a visible label, a refused picture address is `aria-invalid` and described by its hint; a busy button keeps focus (`aria-disabled`) and says what it waits for, the flow is `aria-busy`, a failure is an alert, and every step can be skipped from the keyboard."
+      "entry": "## `<OnboardingFlow>`\n\nThe first run a new account sees once, at `/welcome`: a few short steps. The built-in ones are `profile` (name and picture), `workspace` (rename the personal workspace, or join one the person was invited to), `teammates` (invite people) and `plan` (shown only when the catalog sells one, and the person may skip it). Add steps of your own by name in `steps` and a slot of the same name; a slot named like a built-in step replaces it. Finishing or skipping stamps `onboardedAt` on the account, and the package stops sending the person here. The logic is `useOnboardingFlow`, so markup of your own can do the same.\n\n| At a glance |  |\n|---|---|\n| Registered from | `src/runtime/auth/components/account/OnboardingFlow.vue` |\n| Rendered by | the `/welcome` page (`pages.welcome`) |\n| Family | `data-onboarding` |\n| Labels | [`onboarding`](/docs/reference/configuration/labels#onboarding) |\n| Slots | `profile`, `workspace`, `teammates`, `plan` |\n| Events | `completed`, `step-changed` |\n| States | ready, workspace, teammates, plan, pending, done, error |\n| Parts | `OnboardingProfile`, `OnboardingWorkspace`, `OnboardingTeammates`, `OnboardingPlan` |\n| Tier | stable |\n\n**Props**\n\n| Prop | Type | Default | What it does |\n|---|---|---|---|\n| `steps` | `string[]` | none | The steps in order: built-in ones by name and your own by their slot's name. Default: `profile`, `workspace`, `teammates` and `plan`. |\n| `labels` | `LabelGroupOverrides<'onboarding'>` | none | Copy for the first run, over `appConfig.backend.labels.onboarding` and the translations. |\n\n**Accessibility:** The steps are an ordered list named by the `steps` label, the current one `aria-current=\"step\"` and the done ones marked in words by their state, with the position in words (\"Step 2 of 4\") beside it; when the person moves on, focus moves to the new step's section so a screen reader starts at its heading, and a polite status says where they are; every field has a visible label, a refused picture address is `aria-invalid` and described by its hint; a busy button keeps focus (`aria-disabled`) and says what it waits for, the flow is `aria-busy`, a failure is an alert, and every step can be skipped from the keyboard."
     },
     "ActivationChecklist": {
       "tab": "Auth",
@@ -1685,7 +1721,7 @@
       "tier": "stable",
       "summary": "The account's data rights: download everything the app keeps of the account in one file, and delete the account, once the person typed their address to confirm it.",
       "url": "/docs/reference/components/account#accountdata",
-      "entry": "## `<AccountData>`\n\nThe account's data rights: download everything the app keeps of the account in one file, and delete the account, once the person typed their address to confirm it. The deletion waits out a grace period: the section then shows the date and a button that keeps the account. Built on `useAccount`; an action that takes a recent sign-in asks for one through `<ReauthenticateDialog>` (rendered here), then runs again.\n\n| At a glance |  |\n|---|---|\n| Registered from | `src/runtime/auth/components/account/AccountData.vue` |\n| Rendered by | the `/security` page (`pages.security`) |\n| Family | `data-account` |\n| Labels | [`account`](/docs/reference/configuration/labels#account) |\n| Slots | `export`, `delete`, `error`, `footer` |\n| Events | `exported`, `scheduled`, `kept`, `error` |\n| States | ready, loading, pending, error, refused, scheduled |\n| Parts | `AccountExport`, `AccountDeletion` |\n| Tier | stable |\n\n**Props**\n\n| Prop | Type | Default | What it does |\n|---|---|---|---|\n| `sections` | `AccountDataSection[]` | `['export', 'delete']` | The sections to show, in order. Default both. |\n| `labels` | `LabelOverrides<BackendLabels['account']>` | none | Copy for this component, over `appConfig.backend.labels.account` and the translations. |\n\n**Accessibility:** Each section is a region named by its heading; the confirmation field has a visible label naming the address to type, and a hint it is described by, which says so when the address typed is not the account's, the field then `aria-invalid`; the delete button stays focusable and `aria-disabled` until the address matches; Enter in the field schedules the deletion as the button does; once a deletion is scheduled the section says when it happens in words and offers one button that keeps the account; a busy button keeps focus (`aria-disabled`) and says what it waits for, and once the file is ready focus moves to its download link; the outcome is a polite status, a failure an alert; an administrator acting as the account reads a note instead of either control."
+      "entry": "## `<AccountData>`\n\nThe account's data rights: download everything the app keeps of the account in one file, and delete the account, once the person typed their address to confirm it. The deletion waits out a grace period: the section then shows the date and a button that keeps the account. An action that takes a recent sign-in asks for one through `<ReauthenticateDialog>` (rendered here), then runs again. The logic is `useAccountData`, so markup of your own can do the same.\n\n| At a glance |  |\n|---|---|\n| Registered from | `src/runtime/auth/components/account/AccountData.vue` |\n| Rendered by | the `/security` page (`pages.security`) |\n| Family | `data-account` |\n| Labels | [`account`](/docs/reference/configuration/labels#account) |\n| Slots | `export`, `delete`, `error`, `footer` |\n| Events | `exported`, `scheduled`, `kept`, `error` |\n| States | ready, loading, pending, error, refused, scheduled |\n| Parts | `AccountExport`, `AccountDeletion` |\n| Tier | stable |\n\n**Props**\n\n| Prop | Type | Default | What it does |\n|---|---|---|---|\n| `sections` | `AccountDataSection[]` | `['export', 'delete']` | The sections to show, in order. Default both. |\n| `labels` | `LabelOverrides<BackendLabels['account']>` | none | Copy for this component, over `appConfig.backend.labels.account` and the translations. |\n\n**Accessibility:** Each section is a region named by its heading; the confirmation field has a visible label naming the address to type, and a hint it is described by, which says so when the address typed is not the account's, the field then `aria-invalid`; the delete button stays focusable and `aria-disabled` until the address matches; Enter in the field schedules the deletion as the button does; once a deletion is scheduled the section says when it happens in words and offers one button that keeps the account; a busy button keeps focus (`aria-disabled`) and says what it waits for, and once the file is ready focus moves to its download link; the outcome is a polite status, a failure an alert; an administrator acting as the account reads a note instead of either control."
     },
     "WorkspaceSettings": {
       "tab": "Auth",

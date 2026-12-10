@@ -1,9 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
-import { ONBOARDING_STEPS, useOnboarding } from '../../composables/use-onboarding'
+import { useOnboardingFlow } from '../../composables/use-onboarding-flow'
 import type { LabelGroupOverrides } from '../../../core/composables/use-labels'
-import { usePricing } from '../../../billing/composables/use-pricing'
-import { useApiNamespace } from '../../../core/utils/namespace'
 import { VNodes } from '../../../core/utils/vnodes'
 import type { OnboardingFlowSlots, OnboardingStepScope } from './onboarding-flow'
 
@@ -15,7 +13,8 @@ import type { OnboardingFlowSlots, OnboardingStepScope } from './onboarding-flow
  * person may skip it). Add steps of your own by name in `steps` and a slot of
  * the same name; a slot named like a built-in step replaces it. Finishing or
  * skipping stamps `onboardedAt` on the account, and the package stops sending
- * the person here. The logic is `useOnboarding`.
+ * the person here.
+ * The logic is `useOnboardingFlow`, so markup of your own can do the same.
  *
  * @example
  * ```vue
@@ -41,15 +40,8 @@ const emit = defineEmits({
 })
 const slots = defineSlots<OnboardingFlowSlots>()
 
-// The plan step needs a catalog that sells a plan; with none it leaves the list.
-const priced = Boolean(useApiNamespace<{ getPricing?: unknown }>('billing')?.getPricing)
-const pricing = priced ? usePricing({ server: false }) : null
-const planOnSale = computed(() => pricing?.plans.value?.some(plan => !plan.retired && !plan.free) === true)
-
-const requested = computed(() => props.steps ?? [...ONBOARDING_STEPS])
-const shown = computed(() => requested.value.filter(step => step !== 'plan' || slots.plan !== undefined || planOnSale.value))
-
-const onboarding = useOnboarding({ steps: shown, labels: () => props.labels, onDone: () => emit('completed') })
+// A plan slot of the app's keeps the plan step, whatever the catalog sells.
+const onboarding = useOnboardingFlow({ steps: () => props.steps, keepPlan: () => slots.plan !== undefined, labels: () => props.labels, onDone: () => emit('completed') })
 const { t } = onboarding.labels
 
 const scope = computed<OnboardingStepScope>(() => ({
@@ -76,7 +68,7 @@ watch(onboarding.step, async (step, before) => {
 })
 
 const state = computed(() => (onboarding.isDone.value ? 'done' : onboarding.isPending.value ? 'pending' : 'ready'))
-const errorText = computed(() => (onboarding.error.value ? onboarding.labels.errorMessage(onboarding.error.value) : null))
+const errorText = onboarding.errorText
 </script>
 
 <template>

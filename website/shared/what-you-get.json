@@ -343,6 +343,30 @@
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
+          "name": "useAuthForm",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useReauthenticateDialog",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useConsentPrompt",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useOnboardingFlow",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useAccountData",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useAcceptInvitation",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
           "name": "useHumanCheck",
           "to": "/docs/reference/api/use-human-check"
         }
@@ -1679,9 +1703,9 @@
       "kind": "Composables",
       "items": [
         {
-          "name": "91 in all",
+          "name": "97 in all",
           "to": "/docs/reference/nuxt/composables",
-          "label": "91 composables in all"
+          "label": "97 composables in all"
         }
       ]
     },
@@ -2214,6 +2238,30 @@
         },
         {
           "name": "useReturnPath",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useAuthForm",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useReauthenticateDialog",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useConsentPrompt",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useOnboardingFlow",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useAccountData",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useAcceptInvitation",
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {

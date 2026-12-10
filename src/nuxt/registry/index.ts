@@ -56,6 +56,7 @@ const COMPOSABLES: readonly Composable[] = [
   ...billing.format,
   ...ui.config,
   ...auth.returnPath,
+  ...auth.views,
   ...email.delivery,
   ...jobs.workflows,
   ...ai.generation,
