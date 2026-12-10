@@ -43,7 +43,7 @@ const emit = defineEmits({
   'reauthenticated': () => true,
   /** The person closed it: the waiting action rejects. */
   'canceled': () => true,
-  /** A step failed: its `BackendError`, whose `message` the dialog shows. */
+  /** A step failed: its `BackendError`. Its `message` is the catalog's English sentence; the dialog shows `useLabels('auth').errorMessage(error)`, in the reader's language. */
   'error': (_error: BackendError) => true,
   'step-changed': (_step: ReauthenticationStep) => true,
 })

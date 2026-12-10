@@ -95,6 +95,6 @@ agent files and skills.
 | `<CancelFlow @close>` | `<CancelFlow @closed>` | renamed |  |
 | `@checkout` | `@checkout-opened` | renamed | on `<PricingTable>` (with the URL) and `<GiftForm>` |
 | `<BillingHistory @invoice>` | `<BillingHistory @invoice-opened>` | renamed | it still carries the URL |
-| `@error` | `@error` | reshaped | a component's `error` event carries the `BackendError`, `{ code, data, message }`, where it carried the sentence: read `error.message` for the words |
+| `@error` | `@error` | reshaped | a component's `error` event carries the `BackendError`, `{ code, data, message }`, where it carried the sentence (or, on `<BillingCheckoutLink>` and `<BillingPortalLink>`, the raw thrown value): its `message` is the catalog's English sentence, so show the form's own words with the labels' `errorMessage` |
 | `<Gate> #placeholder` | `<Gate> #loading` | renamed | the slot for while the checks load |
 | `<AccessDenied> #title, #message, #actions` | `<AccessDenied> #header, #default, #footer` | renamed | the heading, why, and the ways on |

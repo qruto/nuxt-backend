@@ -38,7 +38,7 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits({
   'signed-in': () => true,
-  /** A step failed: its `BackendError`, whose `message` the form shows. */
+  /** A step failed: its `BackendError`. Its `message` is the catalog's English sentence; the form shows `useLabels('auth').errorMessage(error)`, in the reader's language. */
   'error': (_error: BackendError) => true,
   'step-changed': (_step: LoginStep) => true,
 })

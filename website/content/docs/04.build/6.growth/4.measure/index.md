@@ -83,11 +83,11 @@ const back = useReturnPath()
 </script>
 
 <template>
-  <OnboardingFlow :steps="['profile', 'source', 'workspace']" @done="navigateTo(back)">
+  <OnboardingFlow :steps="['profile', 'source', 'workspace']" @completed="navigateTo(back)">
     <template #source="{ next }">
       <HowDidYouHear
         :options="['friend', 'search', 'ai-assistant', 'social', 'podcast', 'other']"
-        @done="next"
+        @answered="next"
       />
     </template>
   </OnboardingFlow>

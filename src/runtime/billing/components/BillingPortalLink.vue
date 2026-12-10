@@ -3,6 +3,7 @@ import { useAction } from 'nuxt-convex-module/client'
 import { notConfigured } from '../composables/billing-provider'
 import type { BillingApi } from '../composables/use-billing'
 import { useCanManage } from '../utils/billing-access'
+import type { BackendError } from '../../core/utils/backend-error'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { openUrl } from '../../core/utils/open-url'
 import { type BillingLinkSlots, useClickSession } from './billing-links'
@@ -36,7 +37,7 @@ const props = withDefaults(defineProps<{
   api?: BillingApi
 }>(), { returnUrl: undefined, redirect: true, api: undefined })
 
-const emit = defineEmits({ error: (_error: unknown) => true })
+const emit = defineEmits({ error: (_error: BackendError) => true })
 defineSlots<BillingLinkSlots>()
 
 const billing = useBackendNamespace<BillingApi>('billing', 'BillingPortalLink', props.api)

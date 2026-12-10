@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { type BackendError, failureOf } from '../../core/utils/backend-error'
 
 /**
  * The billing links' one slot: the link's words, which are the app's. It
@@ -15,7 +16,7 @@ export interface BillingLinkSlots {
  *
  * @internal
  */
-export function useClickSession(open: () => Promise<unknown>, emit: (event: 'error', error: unknown) => void) {
+export function useClickSession(open: () => Promise<unknown>, emit: (event: 'error', error: BackendError) => void) {
   const pending = ref(false)
   const onClick = async (event: MouseEvent) => {
     event.preventDefault()
@@ -25,7 +26,7 @@ export function useClickSession(open: () => Promise<unknown>, emit: (event: 'err
       await open()
     }
     catch (error) {
-      emit('error', error)
+      emit('error', failureOf(error))
     }
     finally {
       pending.value = false

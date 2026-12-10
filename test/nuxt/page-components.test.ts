@@ -1554,7 +1554,7 @@ describe('CreditsLowBanner', () => {
     const alert = wrapper.find('[data-credits="error"]')
     expect(alert.attributes('role')).toBe('alert')
     // The event carries the failure itself; the alert words a crash as the top-up's own sentence.
-    expect(alert.text()).not.toBe('')
+    expect(alert.text()).toBe('Could not start the top-up')
     expect(wrapper.emitted('error')?.[0]).toEqual([expect.objectContaining({ code: 'unavailable', data: expect.objectContaining({ reason: 'unexpected' }) })])
     expect(wrapper.find('[data-credits="live"] [data-credits="error"]').exists()).toBe(false)
   })

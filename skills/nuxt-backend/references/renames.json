@@ -645,7 +645,7 @@
         "composables/**/*.ts",
         "layouts/**/*.vue"
       ],
-      "match": "<(?:AuthForm)\\b[^>]*\\s(?:@|v-on:)success\\b",
+      "match": "<(?:AuthForm|auth-form)\\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*\\s(?:@|v-on:)success\\b",
       "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
     },
     {
@@ -663,7 +663,7 @@
         "composables/**/*.ts",
         "layouts/**/*.vue"
       ],
-      "match": "<(?:AuthForm|ReauthenticateDialog|OnboardingFlow)\\b[^>]*\\s(?:@|v-on:)step(?![\\w-])",
+      "match": "<(?:AuthForm|auth-form|ReauthenticateDialog|reauthenticate-dialog|OnboardingFlow|onboarding-flow)\\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*\\s(?:@|v-on:)step(?![\\w-])",
       "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
     },
     {
@@ -681,7 +681,7 @@
         "composables/**/*.ts",
         "layouts/**/*.vue"
       ],
-      "match": "<(?:ReauthenticateDialog)\\b[^>]*\\s(?:@|v-on:)cancelled\\b",
+      "match": "<(?:ReauthenticateDialog|reauthenticate-dialog)\\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*\\s(?:@|v-on:)cancelled\\b",
       "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
     },
     {
@@ -698,7 +698,7 @@
         "composables/**/*.ts",
         "layouts/**/*.vue"
       ],
-      "match": "<(?:OnboardingFlow)\\b[^>]*\\s(?:@|v-on:)done\\b",
+      "match": "<(?:OnboardingFlow|onboarding-flow)\\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*\\s(?:@|v-on:)done\\b",
       "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
     },
     {
@@ -716,7 +716,7 @@
         "composables/**/*.ts",
         "layouts/**/*.vue"
       ],
-      "match": "<(?:HowDidYouHear)\\b[^>]*\\s(?:@|v-on:)done\\b",
+      "match": "<(?:HowDidYouHear|how-did-you-hear)\\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*\\s(?:@|v-on:)done\\b",
       "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
     },
     {
@@ -733,7 +733,7 @@
         "composables/**/*.ts",
         "layouts/**/*.vue"
       ],
-      "match": "<(?:CancelFlow)\\b[^>]*\\s(?:@|v-on:)close\\b",
+      "match": "<(?:CancelFlow|cancel-flow)\\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*\\s(?:@|v-on:)close\\b",
       "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
     },
     {
@@ -751,7 +751,7 @@
         "composables/**/*.ts",
         "layouts/**/*.vue"
       ],
-      "match": "<(?:PricingTable|GiftForm)\\b[^>]*\\s(?:@|v-on:)checkout(?![\\w-])",
+      "match": "<(?:PricingTable|pricing-table|GiftForm|gift-form)\\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*\\s(?:@|v-on:)checkout(?![\\w-])",
       "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
     },
     {
@@ -769,7 +769,7 @@
         "composables/**/*.ts",
         "layouts/**/*.vue"
       ],
-      "match": "<(?:BillingHistory)\\b[^>]*\\s(?:@|v-on:)invoice(?![\\w-])",
+      "match": "<(?:BillingHistory|billing-history)\\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*\\s(?:@|v-on:)invoice(?![\\w-])",
       "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
     },
     {
@@ -779,7 +779,7 @@
       "to": "@error",
       "change": "reshaped",
       "section": "Components say what happened, and `error` carries the failure",
-      "note": "a component's `error` event carries the `BackendError`, `{ code, data, message }`, where it carried the sentence: read `error.message` for the words",
+      "note": "a component's `error` event carries the `BackendError`, `{ code, data, message }`, where it carried the sentence (or, on `<BillingCheckoutLink>` and `<BillingPortalLink>`, the raw thrown value): its `message` is the catalog's English sentence, so show the form's own words with the labels' `errorMessage`",
       "scope": [
         "app/**/*.{vue,ts}",
         "components/**/*.vue",
@@ -787,7 +787,7 @@
         "composables/**/*.ts",
         "layouts/**/*.vue"
       ],
-      "match": "<(?:WaitlistForm|AuthForm|ReauthenticateDialog|AccountData|ConsentPrompt|ProfileSettings|SecuritySettings|AdminUsers|AdminWorkspaces|AcceptInvitation|WorkspaceSettings|BillingHistory|CancelFlow|GiftForm|PricingTable|ReferralCard|WithdrawalButton|HowDidYouHear|AccessDenied)\\b[^>]*\\s(?:@|v-on:)error\\b",
+      "match": "<(?:WaitlistForm|waitlist-form|AuthForm|auth-form|ReauthenticateDialog|reauthenticate-dialog|AccountData|account-data|ConsentPrompt|consent-prompt|ProfileSettings|profile-settings|SecuritySettings|security-settings|AdminUsers|admin-users|AdminWorkspaces|admin-workspaces|AcceptInvitation|accept-invitation|WorkspaceSettings|workspace-settings|BillingHistory|billing-history|BillingCheckoutLink|billing-checkout-link|BillingPortalLink|billing-portal-link|CancelFlow|cancel-flow|GiftForm|gift-form|PricingTable|pricing-table|ReferralCard|referral-card|WithdrawalButton|withdrawal-button|HowDidYouHear|how-did-you-hear|AccessDenied|access-denied)\\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*\\s(?:@|v-on:)error\\b",
       "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
     },
     {
@@ -805,7 +805,7 @@
         "composables/**/*.ts",
         "layouts/**/*.vue"
       ],
-      "match": "<Gate(?:\\s[^>]*)?(?<!/)>(?:(?!</Gate>)[\\s\\S])*?(?:#|v-slot:)placeholder\\b",
+      "match": "<(?:Gate|gate)(?:\\s(?:[^>\"']|\"[^\"]*\"|'[^']*')*)?(?<!/)>(?:(?!</(?:Gate|gate)>)[\\s\\S])*?(?:#|v-slot:)placeholder\\b",
       "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
     },
     {
@@ -823,7 +823,7 @@
         "composables/**/*.ts",
         "layouts/**/*.vue"
       ],
-      "match": "<AccessDenied(?:\\s[^>]*)?(?<!/)>(?:(?!</AccessDenied>)[\\s\\S])*?(?:#|v-slot:)(?:title|message|actions)\\b",
+      "match": "<(?:AccessDenied|access-denied)(?:\\s(?:[^>\"']|\"[^\"]*\"|'[^']*')*)?(?<!/)>(?:(?!</(?:AccessDenied|access-denied)>)[\\s\\S])*?(?:#|v-slot:)(?:title|message|actions)\\b",
       "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
     }
   ]

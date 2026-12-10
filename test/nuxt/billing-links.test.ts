@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ConvexError } from 'convex/values'
 import { flushPromises, mount } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { computed, defineComponent, h, provide } from 'vue'
@@ -104,8 +105,8 @@ describe('<BillingCheckoutLink>', () => {
     expect(wrapper.find('a').attributes('aria-busy')).toBeUndefined()
   })
 
-  it('emits a refusal as error instead of throwing it', async () => {
-    const refusal = new Error('refused')
+  it('emits a refusal as its BackendError instead of throwing it', async () => {
+    const refusal = new ConvexError({ code: 'forbidden', reason: 'not_billing_manager' })
     vi.spyOn(client, 'action').mockRejectedValue(refusal)
     const wrapper = mount(defineComponent({
       setup(_, { expose }) {
@@ -119,7 +120,9 @@ describe('<BillingCheckoutLink>', () => {
     await wrapper.find('a').trigger('click')
     await flushPromises()
 
-    expect((wrapper.vm as unknown as { errors: unknown[] }).errors).toEqual([refusal])
+    const errors = (wrapper.vm as unknown as { errors: Array<{ cause?: unknown }> }).errors
+    expect(errors).toEqual([expect.objectContaining({ code: 'forbidden', data: expect.objectContaining({ reason: 'not_billing_manager' }) })])
+    expect(errors[0]!.cause).toBe(refusal)
   })
 })
 

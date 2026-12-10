@@ -142,7 +142,7 @@ describe('the client field renames', () => {
       skips: ['const flags = useAdminFlags()', 'const isBeta = useFlag(\'beta\')', 'const isBeta = useFlag(key, { server: false })', 'if (useFlag(\'beta\').value) open()', 'const { error } = useSessions()'],
     },
     '<AuthForm @success>': {
-      finds: ['<AuthForm title="Sign in" @success="go" />', '<AuthForm\n  v-on:success="go"\n/>'],
+      finds: ['<AuthForm title="Sign in" @success="go" />', '<AuthForm\n  v-on:success="go"\n/>', '<auth-form @success="go" />', '<AuthForm @step="(step) => step > 1 && track(step)" @success="go" />'],
       skips: ['<AuthForm @signed-in="go" />', '<UploadField @success="go" />'],
     },
     '@step': {
@@ -166,7 +166,7 @@ describe('the client field renames', () => {
       skips: ['<CancelFlow @closed="open = false" />', '<UModal @close="open = false" />'],
     },
     '@checkout': {
-      finds: ['<PricingTable @checkout="open" />', '<GiftForm @checkout="done" />'],
+      finds: ['<PricingTable @checkout="open" />', '<GiftForm @checkout="done" />', '<PricingTable :disabled="seats > 10" @checkout="open" />', '<pricing-table @checkout="open" />'],
       skips: ['<PricingTable @checkout-opened="open" />', '<Cart @checkout="pay" />'],
     },
     '<BillingHistory @invoice>': {
@@ -174,7 +174,7 @@ describe('the client field renames', () => {
       skips: ['<BillingHistory @invoice-opened="open" />'],
     },
     '@error': {
-      finds: ['<AuthForm @error="show" />', '<PricingTable :plans="plans" @error="(message) => toast(message)" />'],
+      finds: ['<AuthForm @error="show" />', '<PricingTable :plans="plans" @error="(message) => toast(message)" />', '<BillingCheckoutLink :product-ids="[id]" @error="error = getBackendError($event)" />', '<billing-portal-link @error="show" />'],
       skips: ['<UploadField @error="show" />', '<ContactForm @error="show" />'],
     },
     '<Gate> #placeholder': {

@@ -37,7 +37,7 @@ function fillIdentity(flow: Flow, address: string) {
       <AuthForm
         title="Sign in"
         :validate-email="validateEmail"
-        @success="done"
+        @signed-in="done"
       >
         <template #header="flow">
           <div class="grid gap-4">

@@ -3,6 +3,7 @@ import { createCheckout } from '../composables/billing-provider'
 import type { BillingApi, CampaignAttribution } from '../composables/use-billing'
 import { computed, ref } from 'vue'
 import { useBillingAccess } from '../utils/billing-access'
+import type { BackendError } from '../../core/utils/backend-error'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { type BillingLinkSlots, useClickSession } from './billing-links'
 
@@ -13,7 +14,7 @@ import { type BillingLinkSlots, useClickSession } from './billing-links'
  * would open a checkout nobody uses. It returns to the current page unless
  * `success-url` says otherwise, and opens in the same tab unless `redirect`
  * is `false`. A refusal (an off-catalog product, a signed-out visitor) is
- * emitted as `error`; read it with `getBackendError`. It renders nothing for
+ * emitted as `error`, the `BackendError`. It renders nothing for
  * a caller the server says manages none of the billing (`useBilling().canManage`).
  * While a topic of the app's takes the EU soft opt-in
  * (`useBilling().softOptIn`), the soft opt-in's notice and its "Don't
@@ -22,7 +23,7 @@ import { type BillingLinkSlots, useClickSession } from './billing-links'
  *
  * @example
  * ```vue
- * <BillingCheckoutLink :product-ids="[plan.id]" @error="error = getBackendError($event)">
+ * <BillingCheckoutLink :product-ids="[plan.id]" @error="error = $event">
  *   Upgrade
  * </BillingCheckoutLink>
  * ```
@@ -54,7 +55,7 @@ const props = withDefaults(defineProps<{
   api?: BillingApi
 }>(), { subscriptionId: undefined, metadata: undefined, locale: undefined, discountCode: undefined, discount: undefined, utm: undefined, successUrl: undefined, redirect: true, api: undefined })
 
-const emit = defineEmits({ error: (_error: unknown) => true })
+const emit = defineEmits({ error: (_error: BackendError) => true })
 defineSlots<BillingLinkSlots>()
 
 const billing = useBackendNamespace<BillingApi>('billing', 'BillingCheckoutLink', props.api)

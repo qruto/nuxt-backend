@@ -97,7 +97,7 @@ It returns:
 
 | Name | What it holds |
 |---|---|
-| `step-changed` | The current step, from the table above. |
+| `step` | The current step, from the table above. |
 | `email`, `otp`, `inviteCode`, `age`, `recoveryCode` | The fields. Bind them to your inputs. Once `recover()` signed in, `recoveryCode` holds the new code that replaced the used one, to show once. |
 | `lastMethod` | How this browser last signed in: `'passkey'`, `'email-otp'` or `null`. |
 | `passkeyRequired` | `true` on `passkey-offer` after a recovery, where `skipPasskey()` does nothing. |
