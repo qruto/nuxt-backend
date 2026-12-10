@@ -32,6 +32,9 @@ extend-exclude = [
   # Generated from those files by `pnpm generate` (scripts/label-messages.mjs).
   "src/convex/labels/translations.ts",
   "**/utils/email-messages.ts",
+  # Payloads recorded from the billing providers' sandboxes: the ids in them are
+  # the providers' own random strings, and stay as recorded.
+  "test/fixtures/billing/**",
 ]
 
 [default.extend-words]

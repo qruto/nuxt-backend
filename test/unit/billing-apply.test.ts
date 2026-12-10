@@ -1,7 +1,7 @@
 import type { ObjectType } from 'convex/values'
 import { describe, expect, expectTypeOf, it } from 'vitest'
-import type { billingOrderFields, billingRefundFields, billingSubscriptionFields } from '#hub/component-schema'
-import { applyOrder, applyRefund, applySubscription, subscriptionChanges, wakeAtOf } from '../../src/convex/billing/pipeline/apply'
+import type { billingOrderFields, billingReversalFields, billingSubscriptionFields } from '#hub/component-schema'
+import { applyOrder, applyRefund, applySubscription, entityOf, heldRefund, keepsPlan, subscriptionChanges, wakeAtOf } from '../../src/convex/billing/pipeline/apply'
 import type { ApplyDeliveryArgs, ApplyDeliveryResult, IncomingSubscription, OrderRow, RefundRow, SubscriptionRow } from '../../src/convex/billing/pipeline/apply'
 import type { Order, Refund, Subscription } from '../../src/convex/billing/providers/records'
 
@@ -57,7 +57,7 @@ describe('the rows the functions take', () => {
   it('are the tables\' own fields', () => {
     expectTypeOf<SubscriptionRow>().toEqualTypeOf<ObjectType<typeof billingSubscriptionFields>>()
     expectTypeOf<Omit<OrderRow, 'status' | 'refundedAmount'>>().toEqualTypeOf<ObjectType<typeof billingOrderFields>>()
-    expectTypeOf<Omit<RefundRow, 'entityId' | 'counted'>>().toEqualTypeOf<ObjectType<typeof billingRefundFields>>()
+    expectTypeOf<Omit<RefundRow, 'entityId' | 'counted'>>().toEqualTypeOf<ObjectType<typeof billingReversalFields>>()
   })
 })
 
@@ -66,7 +66,8 @@ describe('a subscription\'s state', () => {
     const { row, outcomes, effects, ledger } = run([incoming(1)])
     expect(outcomes).toEqual(['applied'])
     expect(effects).toEqual(['subscription.created'])
-    expect(ledger).toEqual(['plan.period'])
+    // A subscription moves no credit: its paid order grants.
+    expect(ledger).toEqual([])
     expect(row).toMatchObject({ subscriptionId: 'sub_1', entityId: 'entity_1', status: 'active', providerUpdatedAt: 1 })
   })
 
@@ -74,7 +75,7 @@ describe('a subscription\'s state', () => {
     const { outcomes, effects, ledger } = run([incoming(1), incoming(2, { status: 'past_due' }), incoming(2, { status: 'past_due' })])
     expect(outcomes).toEqual(['applied', 'applied', 'unchanged'])
     expect(effects).toEqual(['subscription.created', 'subscription.past_due'])
-    expect(ledger).toEqual(['plan.period', 'plan.lapse'])
+    expect(ledger).toEqual([])
   })
 
   it('drops a state older than the stored one (open: an older subscription.paid after a newer update)', () => {
@@ -115,7 +116,7 @@ describe('a subscription\'s state', () => {
     expect(outcomes).toEqual(['applied', 'applied', 'final'])
     expect(row.status).toBe('ended')
     expect(effects).toEqual(['subscription.created', 'subscription.ended'])
-    expect(ledger).toEqual(['plan.period', 'plan.lapse'])
+    expect(ledger).toEqual([])
   })
 
   it('keeps one first seen ended, so a late creation cannot start it (research: a deletion before the row exists)', () => {
@@ -125,19 +126,45 @@ describe('a subscription\'s state', () => {
     expect(effects).toEqual([])
   })
 
-  it('grants a renewal by its period, and a plan change in full (open: full yearly credits on a prorated upgrade)', () => {
+  it('names a renewal and a plan change, and grants neither: each one\'s paid order does', () => {
     const renewed = run([incoming(1), incoming(2, { currentPeriodStart: T0 + 30 * DAY, currentPeriodEnd: T0 + 60 * DAY })])
     expect(renewed.effects).toEqual(['subscription.created', 'subscription.renewed'])
-    expect(renewed.ledger).toEqual(['plan.period', 'plan.period'])
     const upgraded = applySubscription(renewed.row, incoming(3, { productId: 'prod_pro_yearly', currentPeriodStart: T0 + 40 * DAY, currentPeriodEnd: T0 + 405 * DAY }))
     expect(upgraded.effects.map(effect => effect.kind)).toEqual(['subscription.plan_changed'])
-    expect(upgraded.ledger).toEqual([{ kind: 'plan.period', subscriptionId: 'sub_1', productId: 'prod_pro_yearly', periodStart: T0 + 40 * DAY, periodEnd: T0 + 405 * DAY, trialing: false }])
+    expect([...renewed.ledger, ...upgraded.ledger]).toEqual([])
   })
 
-  it('restores the period\'s credits when a failed renewal is paid', () => {
-    const { effects, ledger } = run([incoming(1), incoming(2, { status: 'past_due' }), incoming(3)])
+  it('a renewal that fails and is then paid: the plan is kept throughout, and only the paid order grants', () => {
+    const next = { currentPeriodStart: T0 + 30 * DAY, currentPeriodEnd: T0 + 60 * DAY }
+    const { row, effects, ledger } = run([incoming(1), incoming(2, { status: 'past_due', ...next }), incoming(3, next)])
     expect(effects).toEqual(['subscription.created', 'subscription.past_due', 'subscription.recovered'])
-    expect(ledger).toEqual(['plan.period', 'plan.lapse', 'plan.period'])
+    expect(ledger).toEqual([])
+    expect([keepsPlan('active'), keepsPlan('trialing'), keepsPlan('past_due')]).toEqual([true, true, true])
+    // The failed charge made no order, so nothing was granted for the new period until this one.
+    const recovery = applyOrder(null, { order: order({ id: 'ord_2', subscriptionId: row.subscriptionId, productId: row.productId, reason: 'subscription_cycle', periodStart: next.currentPeriodStart, periodEnd: next.currentPeriodEnd }), entityId: 'entity_1', provider: 'dodo', version: 3 })
+    expect(recovery.ledger).toEqual([{ kind: 'order.grant', orderId: 'ord_2', productId: 'prod_pro', subscriptionId: 'sub_1', periodStart: T0 + 30 * DAY, periodEnd: T0 + 60 * DAY }])
+  })
+
+  it('a renewal that fails and then ends: nothing is granted, and the plan goes with the subscription', () => {
+    const { row, effects, ledger } = run([incoming(1), incoming(2, { status: 'past_due' }), incoming(3, { status: 'ended', endedAt: T0 + 37 * DAY, currentPeriodEnd: null })])
+    expect(effects).toEqual(['subscription.created', 'subscription.past_due', 'subscription.ended'])
+    expect(ledger).toEqual([])
+    expect(keepsPlan(row.status)).toBe(false)
+    expect([keepsPlan('incomplete'), keepsPlan('paused')]).toEqual([false, false])
+  })
+
+  it('reads a subscription of the free product as no paid plan: nothing stored, nothing owed', () => {
+    const free = applySubscription(null, { ...incoming(1, { productId: 'prod_free', amount: 0 }), free: true })
+    expect(free).toEqual({ ledger: [], effects: [], outcome: 'free' })
+    // Its cycle's order, which Polar bills at 0, is no order either.
+    expect(applyOrder(null, { order: order({ amount: 0, productId: 'prod_free', subscriptionId: 'sub_1', reason: 'subscription_cycle' }), entityId: 'entity_1', provider: 'polar', version: 1, free: true })).toEqual({ ledger: [], effects: [], outcome: 'free' })
+  })
+
+  it('ends a paid plan whose subscription moved to the free product', () => {
+    const { row } = run([incoming(1)])
+    const downgraded = applySubscription(row, { ...incoming(2, { productId: 'prod_free', amount: 0 }), free: true })
+    expect(downgraded.effects.map(effect => effect.kind)).toEqual(['subscription.ended'])
+    expect(downgraded.write).toMatchObject({ kind: 'row', row: { status: 'ended', endedAt: 2, productId: 'prod_free' } })
   })
 
   it('names each change of one delivery, in order', () => {
@@ -183,6 +210,7 @@ const order = (over: Partial<Order> = {}): Order => ({
   taxAmount: 190,
   currency: 'eur',
   periodStart: null,
+  periodEnd: null,
   paidAt: T0,
   metadata: {},
   updatedAt: null,
@@ -201,7 +229,7 @@ describe('an order', () => {
   it('is paid once: a second delivery grants nothing (Dec 8: Dodo\'s card update refilled credits)', () => {
     const first = applyOrder(null, { order: order(), entityId: 'entity_1', provider: 'stripe', version: 1 })
     expect(first.effects.map(effect => effect.id)).toEqual(['order:ord_1:paid'])
-    expect(first.ledger).toEqual([{ kind: 'order.grant', orderId: 'ord_1', productId: 'prod_pack' }])
+    expect(first.ledger).toEqual([{ kind: 'order.grant', orderId: 'ord_1', productId: 'prod_pack', subscriptionId: null, periodStart: null, periodEnd: null }])
     expect(applyOrder(paid(), { order: order(), entityId: 'entity_1', provider: 'stripe', version: 1 })).toEqual({ ledger: [], effects: [], outcome: 'unchanged' })
   })
 
@@ -259,7 +287,7 @@ describe('a delivery', () => {
   it('carries each event as its function takes it, a paid order\'s subscription first (Dec 8: Creem\'s subscription.paid)', () => {
     const bought = { type: 'order.paid' as const, order: order({ subscriptionId: 'sub_1', reason: 'subscription_create' }), entityId: 'entity_1', provider: 'creem' as const, version: 1, subscription: { ...incoming(1), provider: 'creem' as const } }
     const refunded = { type: 'order.refunded' as const, refund: refund(), provider: 'creem' as const, version: 2 }
-    const delivery: ApplyDeliveryArgs = { provider: 'creem', deliveryId: 'evt_1', receivedAt: T0, events: [bought, refunded] }
+    const delivery: ApplyDeliveryArgs = { service: 'billing', provider: 'creem', deliveryId: 'evt_1', receivedAt: T0, events: [bought, refunded] }
     expect(delivery.events).toHaveLength(2)
     const started = applySubscription(null, bought.subscription)
     const charged = applyOrder(null, bought)
@@ -271,6 +299,28 @@ describe('a delivery', () => {
     }
     expect(result).toEqual({ duplicate: false, outcomes: ['applied', 'applied', 'applied'], effects: 3 })
     expect([...started.effects, ...charged.effects, ...taken.effects].map(effect => effect.kind)).toEqual(['subscription.created', 'order.paid', 'order.refunded'])
+  })
+})
+
+describe('whose a delivery is (S15)', () => {
+  it('is the linked customer\'s entity, the named one for a new customer, and no one\'s when the two disagree', () => {
+    expect(entityOf('entity_1', 'entity_1')).toBe('entity_1')
+    expect(entityOf('entity_1', null)).toBe('entity_1')
+    expect(entityOf(null, 'entity_2')).toBe('entity_2')
+    expect(entityOf('entity_1', 'entity_2')).toBeNull()
+    expect(entityOf(null, null)).toBeNull()
+  })
+})
+
+describe('a refund held for its order', () => {
+  it('is applied again as it was stored, and counts once', () => {
+    const held = applyRefund(null, null, { refund: refund(), provider: 'polar', version: 4 })
+    const row = held.write?.kind === 'row' ? held.write.row : null
+    if (!row) throw new Error('The refund was not kept.')
+    expect(heldRefund(row)).toEqual({ provider: 'polar', version: 4, refund: refund({ updatedAt: 4 }) })
+    const counted = applyRefund(paid(), row, heldRefund(row))
+    expect(counted.order).toEqual({ status: 'partially_refunded', refundedAmount: 400 })
+    expect(counted.effects.map(effect => effect.id)).toEqual(['refund:ref_1:order.refunded'])
   })
 })
 

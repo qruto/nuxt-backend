@@ -62,20 +62,46 @@ async function answerOf<T>(response: Response, binary: boolean | undefined): Pro
   return (text ? JSON.parse(text) : undefined) as T
 }
 
-/** A client for `baseUrl`, sending `headers` (the credentials) with every request. */
+/**
+ * One request under a deadline. No answer at all (the connection failed, or
+ * `timeoutMs` passed and the request was aborted) is a `ProviderHttpError`
+ * with status 0, which is retryable. Without a deadline the request is sent
+ * as it always was, and a failed connection throws what `fetch` throws.
+ */
+async function within(provider: BillingProviderName, operation: string, timeoutMs: number | undefined, send: (signal?: AbortSignal) => Promise<Response>): Promise<Response> {
+  if (timeoutMs === undefined) return send()
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    return await send(controller.signal)
+  }
+  catch {
+    throw new ProviderHttpError(provider, operation, 0)
+  }
+  finally {
+    clearTimeout(timer)
+  }
+}
+
+/**
+ * A client for `baseUrl`, sending `headers` (the credentials) with every
+ * request. With `timeoutMs`, each request is aborted after that long.
+ */
 export function providerClient(
   provider: BillingProviderName,
   baseUrl: string,
   headers: Record<string, string>,
   fetchImpl: typeof fetch = globalThis.fetch,
+  options: { timeoutMs?: number } = {},
 ): ProviderCall {
   return async <T>(operation: string, request: ProviderRequest): Promise<T> => {
     const encoded = encodedBody(request.body)
-    const response = await fetchImpl(requestUrl(baseUrl, request), {
+    const response = await within(provider, operation, options.timeoutMs, signal => fetchImpl(requestUrl(baseUrl, request), {
       method: request.method,
       headers: { ...headers, ...encoded.headers, ...request.headers },
       body: encoded.body,
-    })
+      ...(signal ? { signal } : {}),
+    }))
     if (!response.ok) throw await refusalOf(provider, operation, response)
     return answerOf<T>(response, request.binary)
   }
@@ -106,12 +132,21 @@ export function stripeForm(value: Record<string, unknown>): URLSearchParams {
 
 const encoder = new TextEncoder()
 
-/** HMAC-SHA256 of `message` under `key`, as lowercase hex. */
-export async function hmacSha256Hex(key: string | Uint8Array, message: string): Promise<string> {
+/** HMAC-SHA256 of `message` under `key`, as bytes. */
+async function hmacSha256(key: string | Uint8Array, message: string): Promise<Uint8Array> {
   const keyBytes = typeof key === 'string' ? encoder.encode(key) : key
   const cryptoKey = await crypto.subtle.importKey('raw', keyBytes as BufferSource, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
-  const signature = new Uint8Array(await crypto.subtle.sign('HMAC', cryptoKey, encoder.encode(message)))
-  return Array.from(signature, byte => byte.toString(16).padStart(2, '0')).join('')
+  return new Uint8Array(await crypto.subtle.sign('HMAC', cryptoKey, encoder.encode(message)))
+}
+
+/** HMAC-SHA256 of `message` under `key`, as lowercase hex. */
+export async function hmacSha256Hex(key: string | Uint8Array, message: string): Promise<string> {
+  return Array.from(await hmacSha256(key, message), byte => byte.toString(16).padStart(2, '0')).join('')
+}
+
+/** HMAC-SHA256 of `message` under `key`, as base64: how Standard Webhooks writes a signature. */
+export async function hmacSha256Base64(key: string | Uint8Array, message: string): Promise<string> {
+  return btoa(String.fromCharCode(...await hmacSha256(key, message)))
 }
 
 /** SHA-256 of `message`, as lowercase hex. */

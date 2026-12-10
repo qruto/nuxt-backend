@@ -1,39 +1,472 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { Webhook } from 'standardwebhooks'
+import { describe, expect, it } from 'vitest'
+import { applyOrder, applySubscription } from '../../src/convex/billing/pipeline/apply'
 import { createPolarProvider, POLAR_WEBHOOK_EVENTS } from '../../src/convex/billing/providers/polar'
-import { signingSecret } from '../helpers/secrets'
-import { describeProvider } from './billing-provider-suite'
-import type { ProviderFixtures } from './billing-provider-suite'
+import { polarWebhookKeys } from '../../src/convex/billing/providers/polar/webhook'
+import type { Order, Refund, Subscription } from '../../src/convex/billing/providers/records'
+import { fakeCredential, signingSecret } from '../helpers/secrets'
+import { describeProvider, orderState, refundState, subscriptionState } from './billing-provider-suite'
+import type { DeliveryStamp, EventCase, ProviderFixtures, SentRequest, World } from './billing-provider-suite'
 
-// Polar under the conformance suite. Its deliveries sign to Standard
-// Webhooks, so the signer is the `standardwebhooks` package the runtime
-// verifies with; the payload builders arrive with the adapter's own code.
+// Polar under the conformance suite, and then on the wire.
+//
+// The payloads are the sandbox's own: test/fixtures/billing/polar/*.json
+// holds deliveries read back from `GET /v1/webhooks/deliveries` on
+// 2026-12-10 and scrubbed. The builders below vary a recorded payload
+// (another status, another id), so a built body has every field Polar
+// sends. What the sandbox never sent (a refund, a failed renewal, a pause,
+// an un-cancellation, a deleted customer) is built on a recorded
+// subscription or, for a refund, from the API's schema: `recorded: false`.
 
-const later = (builder: string): never => {
-  throw new Error(`The Polar fixture's ${builder} is written with the adapter.`)
+type Json = Record<string, unknown>
+interface Recorded { type: string, payload: { type: string, timestamp: string, data: Json } & Json }
+
+const recorded = (file: string): Recorded[] => (JSON.parse(readFileSync(fileURLToPath(new URL(`../fixtures/billing/polar/${file}.json`, import.meta.url)), 'utf8')) as { events: Recorded[] }).events
+const pick = (events: Recorded[], type: string, where: (data: Json) => boolean = () => true): Recorded => {
+  const found = events.find(event => event.type === type && where(event.payload.data))
+  if (!found) throw new Error(`No recorded ${type}.`)
+  return found
 }
+
+const paid = recorded('paid-subscription')
+const over = recorded('ended-subscription')
+const free = recorded('free-subscription')
+const purchase = recorded('purchase')
+const others = recorded('other-events')
+const renewal = recorded('renewal')
+
+const base = {
+  subscription: pick(paid, 'subscription.updated', data => data.modified_at !== null).payload,
+  order: pick(paid, 'order.paid').payload,
+  customer: pick(others, 'customer.updated').payload,
+}
+
+const iso = (at: number | null): string | null => at === null ? null : new Date(at).toISOString()
+const envelope = (type: string, data: Json, at: number, from: Json = base.subscription): string => JSON.stringify({ ...from, type, timestamp: iso(at), data })
+
+/** The package's statuses in Polar's words. */
+const POLAR_WORD: Record<Subscription['status'], string> = { incomplete: 'incomplete', trialing: 'trialing', active: 'active', past_due: 'past_due', paused: 'paused', ended: 'canceled' }
+
+/** A recorded subscription in another state. */
+function subscriptionData(state: Subscription): Json {
+  const customer = base.subscription.data.customer as Json
+  const isEnded = state.status === 'ended'
+  return {
+    ...base.subscription.data,
+    id: state.id,
+    customer_id: state.customerId,
+    product_id: state.productId,
+    status: POLAR_WORD[state.status],
+    cancel_at_period_end: state.cancelAtPeriodEnd,
+    current_period_start: iso(state.currentPeriodStart),
+    // Polar keeps the last period's end on a subscription that is over.
+    current_period_end: iso(state.currentPeriodEnd ?? state.endedAt),
+    trial_end: iso(state.trialEnd),
+    ended_at: iso(state.endedAt),
+    ends_at: iso(isEnded || state.cancelAtPeriodEnd ? state.endedAt ?? state.currentPeriodEnd : null),
+    amount: state.amount,
+    currency: state.currency,
+    pending_update: state.pendingChange && { created_at: iso(state.updatedAt), modified_at: null, id: 'pending_1', applies_at: iso(state.pendingChange.appliesAt), product_id: state.pendingChange.productId, seats: null },
+    paused_at: state.status === 'paused' ? iso(state.updatedAt) : null,
+    resumes_at: iso(state.resumesAt),
+    modified_at: iso(state.updatedAt),
+    customer: { ...customer, id: state.customerId, external_id: state.entityId },
+  }
+}
+
+/** A recorded order with other facts. */
+function orderData(order: Order): Json {
+  const data = base.order.data
+  const item = (data.items as Json[])[0]!
+  return {
+    ...data,
+    id: order.id,
+    customer_id: order.customerId,
+    product_id: order.productId,
+    subscription_id: order.subscriptionId,
+    checkout_id: order.checkoutId,
+    billing_reason: order.reason,
+    status: 'paid',
+    paid: true,
+    total_amount: order.amount,
+    tax_amount: order.taxAmount,
+    net_amount: order.amount - (order.taxAmount ?? 0),
+    refundable_amount: order.amount - (order.taxAmount ?? 0),
+    refundable_tax_amount: order.taxAmount ?? 0,
+    currency: order.currency,
+    created_at: iso(order.paidAt),
+    modified_at: iso(order.updatedAt),
+    metadata: order.metadata,
+    items: [{ ...item, start_timestamp: iso(order.periodStart), end_timestamp: iso(order.periodEnd) }],
+    customer: { ...(data.customer as Json), id: order.customerId, external_id: order.entityId },
+  }
+}
+
+const DISPUTE_WORD: Record<Refund['status'], string> = { pending: 'needs_response', succeeded: 'lost', failed: 'won' }
+
+/** A refund as the API's schema has it (the sandbox holds none). A dispute is a refund that carries one. */
+function refundData(refund: Refund): Json {
+  const dispute = refund.kind === 'dispute'
+  return {
+    created_at: iso(refund.createdAt),
+    modified_at: iso(refund.updatedAt),
+    id: refund.id,
+    metadata: {},
+    status: dispute ? 'succeeded' : refund.status,
+    reason: dispute ? 'dispute_prevention' : refund.reason ?? 'other',
+    amount: refund.amount,
+    tax_amount: 0,
+    currency: refund.currency,
+    organization_id: base.customer.data.organization_id,
+    order_id: refund.orderId,
+    subscription_id: null,
+    customer_id: 'cus_1',
+    revoke_benefits: false,
+    dispute: dispute
+      ? { created_at: iso(refund.createdAt), modified_at: iso(refund.updatedAt), id: 'dispute_1', status: DISPUTE_WORD[refund.status], resolved: refund.status !== 'pending', closed: refund.status !== 'pending', amount: refund.amount, tax_amount: 0, currency: refund.currency, reason: refund.reason, evidence_due_by: null, past_due: false, order_id: refund.orderId, payment_id: 'payment_1' }
+      : null,
+  }
+}
+
+/** A body as recorded. */
+const asRecorded = (event: Recorded) => (): string => JSON.stringify(event.payload)
+/** A recorded subscription under another event name and state: what the sandbox never sent. */
+const built = (type: string, state: Partial<Subscription>) => ({ at }: DeliveryStamp): string => envelope(type, subscriptionData(subscriptionState(state)), at)
+
+const ENTITY = 'kn7bnf8e2g30eegqy40s61vyad8khj2a'
+const started = { type: 'subscription.updated', subscription: { id: expect.stringMatching(/^b60e5363-/), customerId: expect.stringMatching(/^09f14db3-/), entityId: ENTITY, status: 'active', cancelAtPeriodEnd: false, currentPeriodStart: 1796503392772, currentPeriodEnd: 1799181792772, endedAt: null, amount: 0, currency: 'eur', pendingChange: null, updatedAt: 1796503392774 } }
+
+const events: EventCase[] = [
+  // Never modified: `modified_at` is null, and the version is `created_at`.
+  { name: 'subscription.created', recorded: true, body: asRecorded(pick(paid, 'subscription.created')), expect: [{ ...started, providerType: 'subscription.created' }] },
+  { name: 'subscription.active', recorded: true, body: asRecorded(pick(paid, 'subscription.active')), expect: [{ ...started, providerType: 'subscription.active' }] },
+  // The plan change of the same subscription: another product, a new period, `modified_at` set.
+  { name: 'subscription.updated', recorded: true, body: asRecorded(pick(paid, 'subscription.updated', data => data.modified_at !== null)), expect: [{ type: 'subscription.updated', providerType: 'subscription.updated', subscription: { productId: expect.stringMatching(/^498851d1-/), currentPeriodStart: 1796503453657, amount: 1200, updatedAt: 1796503453660 } }] },
+  // Cancelled for the period's end: still active. Its customer has no external id.
+  { name: 'subscription.canceled', recorded: true, body: asRecorded(pick(over, 'subscription.canceled', data => data.status === 'active')), expect: [{ type: 'subscription.updated', subscription: { status: 'active', cancelAtPeriodEnd: true, entityId: null, currentPeriodEnd: 1792668908682, endedAt: null, updatedAt: 1790078327844 } }] },
+  // Revoked at once: over, with no period left.
+  { name: 'subscription.revoked', recorded: true, body: asRecorded(pick(over, 'subscription.revoked', data => data.cancel_at_period_end === false)), expect: [{ type: 'subscription.updated', subscription: { id: expect.stringMatching(/^b60e5363-/), status: 'ended', cancelAtPeriodEnd: false, currentPeriodEnd: null, endedAt: 1796503519000, updatedAt: 1796503519001 } }] },
+  { name: 'subscription.uncanceled', recorded: false, body: built('subscription.uncanceled', {}), expect: [{ type: 'subscription.updated', providerType: 'subscription.uncanceled', subscription: { status: 'active', cancelAtPeriodEnd: false } }] },
+  { name: 'subscription.past_due', recorded: false, body: built('subscription.past_due', { status: 'past_due' }), expect: [{ type: 'subscription.updated', providerType: 'subscription.past_due', subscription: { status: 'past_due' } }] },
+  { name: 'subscription.paused', recorded: false, body: built('subscription.paused', { status: 'paused', resumesAt: Date.UTC(2027, 1, 1) }), expect: [{ type: 'subscription.updated', subscription: { status: 'paused', resumesAt: Date.UTC(2027, 1, 1) } }] },
+  { name: 'subscription.resumed', recorded: false, body: built('subscription.resumed', {}), expect: [{ type: 'subscription.updated', providerType: 'subscription.resumed', subscription: { status: 'active', resumesAt: null } }] },
+  // A plan change's charge: 10.00 and 2.00 of tax, for the period its item names.
+  { name: 'order.paid', recorded: true, body: asRecorded(pick(paid, 'order.paid')), expect: [{ type: 'order.paid', providerType: 'order.paid', order: { id: expect.stringMatching(/^e75f71ad-/), entityId: ENTITY, subscriptionId: expect.stringMatching(/^b60e5363-/), checkoutId: expect.stringMatching(/^ecfe1b56-/), reason: 'subscription_update', amount: 1200, taxAmount: 200, currency: 'eur', periodStart: 1796503453657, periodEnd: 1799181853657, paidAt: 1796503454558, updatedAt: 1796503455036, metadata: { openedBy: 'm9794rhcebvek32rak63szxvfs8k8qmg' } } }] },
+  // A one-time purchase, updated after it was paid: the same order, a later version, no period.
+  { name: 'order.updated', recorded: true, body: asRecorded(purchase.findLast(event => event.type === 'order.updated')!), expect: [{ type: 'order.paid', providerType: 'order.updated', order: { id: expect.stringMatching(/^c698f2f4-/), reason: 'purchase', amount: 1100, taxAmount: 176, currency: 'usd', subscriptionId: null, periodStart: null, periodEnd: null, checkoutId: expect.stringMatching(/^38dfa5c7-/), paidAt: 1793189650054, updatedAt: 1793189655492 } }] },
+  { name: 'order.refunded', recorded: false, body: ({ at }) => envelope('order.refunded', { ...orderData(orderState()), status: 'refunded', refunded_amount: 1000, refunded_tax_amount: 200 }, at, base.order), expect: [{ type: 'order.paid', providerType: 'order.refunded', order: { id: 'ord_1', amount: 1200 } }] },
+  { name: 'refund.created', recorded: false, body: ({ at }) => envelope('refund.created', refundData(refundState({ status: 'pending' })), at), expect: [{ type: 'order.refunded', providerType: 'refund.created', refund: { id: 'ref_1', status: 'pending', orderId: 'ord_1' } }] },
+  { name: 'refund.updated', recorded: false, body: ({ at }) => envelope('refund.updated', { ...refundData(refundState()), tax_amount: 200, amount: 1000 }, at), expect: [{ type: 'order.refunded', providerType: 'refund.updated', refund: { id: 'ref_1', status: 'succeeded', amount: 1200 } }] },
+  { name: 'customer.deleted', recorded: false, body: ({ at }) => envelope('customer.deleted', { ...base.customer.data, id: 'cus_1', deleted_at: iso(at) }, at, base.customer), expect: [{ type: 'customer.deleted', customerId: 'cus_1' }] },
+  { name: 'checkout.expired', recorded: true, body: asRecorded(pick(others, 'checkout.expired')), expect: [{ type: 'checkout.expired', providerType: 'checkout.expired', checkoutId: expect.stringMatching(/^a5a71ff9-/) }] },
+]
+
+/** Polar's answer for a list: one item a page. */
+const page = (item: unknown, world: World) => ({ items: [item], pagination: { total_count: world.pages, max_page: world.pages } })
+const refused = (status: number) => new Response(JSON.stringify({ error: 'refused', detail: 'not shown' }), { status })
+const bodyOf = (request: SentRequest): Json => request.body ? JSON.parse(request.body) as Json : {}
+
+/** The products the fake holds, as Polar returns one. */
+function productAnswer(product: World['products'][number]): Json {
+  return {
+    id: product.id,
+    name: product.name,
+    is_archived: product.archived,
+    recurring_interval: product.interval,
+    metadata: { key: product.key, managedBy: 'nuxt-backend' },
+    trial_interval: product.trialDays ? 'day' : null,
+    trial_interval_count: product.trialDays,
+    prices: product.prices.map(price => ({ amount_type: 'fixed', price_amount: price.amount, price_currency: price.currency, is_archived: false })),
+  }
+}
+
+/** Write a product into the fake's world from a request's body. */
+function writeProduct(request: SentRequest, world: World, id: string): Json {
+  const body = bodyOf(request)
+  const existing = world.products.find(product => product.id === id)
+  const prices = (body.prices as Array<{ price_amount: number, price_currency: string }> | undefined)?.map(price => ({ currency: price.price_currency, amount: price.price_amount }))
+  const next = {
+    id,
+    key: (body.metadata as { key?: string } | undefined)?.key ?? existing?.key ?? null,
+    name: (body.name as string | undefined) ?? existing?.name ?? '',
+    archived: (body.is_archived as boolean | undefined) ?? existing?.archived ?? false,
+    interval: 'recurring_interval' in body ? body.recurring_interval as 'month' | 'year' | null : existing?.interval ?? null,
+    prices: prices ?? existing?.prices ?? [],
+    trialDays: 'trial_interval_count' in body ? body.trial_interval_count as number | null : existing?.trialDays ?? null,
+  }
+  world.products = [...world.products.filter(product => product.id !== id), next]
+  return productAnswer(next)
+}
+
+/** The words of Polar's paths: any other segment is an id. */
+const RESOURCES = new Set(['checkouts', 'client', 'customer-sessions', 'customers', 'external', 'subscriptions', 'orders', 'invoice', 'refunds', 'products', 'webhooks', 'endpoints', 'events', 'ingest'])
+
+/** The sandbox's API, as far as the adapter calls it. */
+function api(request: SentRequest, world: World): unknown {
+  const path = request.url.pathname.replace('/v1/', '')
+  const route = `${request.method} ${path.split('/').map(segment => segment === '' || RESOURCES.has(segment) ? segment : ':id').join('/')}`
+  switch (route) {
+    case 'POST checkouts/': return { id: 'chk_1', url: 'https://sandbox.polar.sh/checkout/chk_1', client_secret: 'made-up-client-secret', expires_at: '2026-12-02T12:00:00Z', status: 'open' }
+    case 'PATCH checkouts/client/:id': return { id: 'chk_1' }
+    case 'GET checkouts/:id': return { id: 'chk_1', status: 'succeeded', subscription_id: null }
+    case 'POST customer-sessions/': return { customer_portal_url: 'https://sandbox.polar.sh/portal/session' }
+    case 'GET customers/external/:id': return world.customerExists ? { id: 'cus_1', external_id: 'entity_1' } : refused(404)
+    case 'POST customers/': return world.customerExists ? refused(422) : { id: 'cus_1', external_id: 'entity_1' }
+    case 'DELETE customers/:id': return new Response(null, { status: 204 })
+    case 'GET subscriptions/': return page(subscriptionData(world.subscription), world)
+    case 'GET subscriptions/:id':
+    case 'PATCH subscriptions/:id': return subscriptionData(world.subscription)
+    case 'GET orders/': return page(orderData(world.order), world)
+    case 'GET orders/:id': return { ...orderData(world.order), is_invoice_generated: world.invoiceReady }
+    case 'POST orders/:id/invoice': return {}
+    case 'GET orders/:id/invoice': return { url: 'https://sandbox.polar.sh/invoices/ord_1.pdf' }
+    case 'POST refunds/': return refundData(world.refund)
+    case 'GET products/': return { items: world.products.map(productAnswer), pagination: { max_page: 1 } }
+    case 'POST products/': return writeProduct(request, world, 'prod_new')
+    case 'PATCH products/:id': return writeProduct(request, world, path.split('/')[1]!)
+    case 'GET webhooks/endpoints': return { items: [], pagination: { max_page: 1 } }
+    case 'POST webhooks/endpoints': return { id: 'endpoint_1', secret: 'made-up' }
+    case 'POST events/ingest': return { inserted: 2 }
+    default: throw new Error(`The Polar fake has no ${route}.`)
+  }
+}
+
+const sign: ProviderFixtures['sign'] = (body, { secret, id, at }) => ({ body, headers: new Headers({ 'webhook-id': id, 'webhook-timestamp': String(Math.floor(at / 1000)), 'webhook-signature': new Webhook(secret).sign(id, new Date(at), body) }) })
+
+// Signed with Node's own HMAC over `<id>.<seconds>.<body>`, outside the
+// adapter and the webhook library, with keys made up for this file. The
+// procedure was held once to Polar's SDK (`validateEvent`, the UTF-8
+// reading) and to `standardwebhooks` (the base64 reading).
+const VECTOR_AT = Date.UTC(2026, 11, 10, 12)
+const VECTOR_BODY = '{"type":"subscription.updated","timestamp":"2026-12-10T12:00:00Z","data":{}}'
+const vectors: ProviderFixtures['vectors'] = [
+  { name: 'the secret\'s UTF-8 bytes (issued before 2026-09-08)', secret: () => ['polar', 'whs', 'madeUpForTheVectorOnly0000000001'].join('_'), body: VECTOR_BODY, at: VECTOR_AT, headers: { 'webhook-id': 'vector-utf8', 'webhook-timestamp': String(VECTOR_AT / 1000), 'webhook-signature': 'v1,HS586GGPiXIKyOdn0l/DA9Y+mfoib9OcTfnKmUyL0pw=' } },
+  { name: 'Standard Webhooks: the base64 after the prefix', secret: () => `${['wh', 'sec'].join('')}_${btoa(String.fromCharCode(...Array.from({ length: 24 }, (_, index) => index + 1)))}`, body: VECTOR_BODY, at: VECTOR_AT, headers: { 'webhook-id': 'vector-base64', 'webhook-timestamp': String(VECTOR_AT / 1000), 'webhook-signature': 'v1,Rp14TR89BvwSD5r5irsYIf5VvWcUkQ0v/infmFjxkaQ=' } },
+]
 
 const fixtures: ProviderFixtures = {
   secret: () => signingSecret(),
-  sign: (body, { secret, id, at }) => {
-    const signature = new Webhook(secret).sign(id, new Date(at), body)
-    return { body, headers: new Headers({ 'webhook-id': id, 'webhook-timestamp': String(Math.floor(at / 1000)), 'webhook-signature': signature }) }
+  // Eight bytes of key: 12 characters after the prefix, too few under either reading.
+  shortSecret: () => signingSecret(8),
+  sign,
+  vectors,
+  unsignedIdHeaders: { 'svix-id': 'msg_forged', 'x-webhook-id': 'msg_forged', 'x-polar-delivery': 'msg_forged' },
+  ordering: 'timestamp',
+  subscriptionEvent: (state, { at }) => envelope('subscription.updated', subscriptionData(state), at),
+  statusEvent: (status, { at }) => envelope('subscription.updated', { ...subscriptionData(subscriptionState()), status }, at),
+  // The entity under every key but the customer's external id: the metadata of the subscription, of the customer, and Polar's own `user_id`.
+  entityDecoy: ({ at }) => {
+    const data = subscriptionData(subscriptionState({ entityId: null }))
+    return envelope('subscription.updated', { ...data, user_id: 'entity_1', metadata: { entity_id: 'entity_1', userId: 'entity_1' }, customer: { ...(data.customer as Json), metadata: { entity_id: 'entity_1', userId: 'entity_1' } } }, at)
   },
-  vector: null,
-  subscriptionEvent: () => later('subscriptionEvent'),
-  orderEvent: () => later('orderEvent'),
-  refundEvent: () => later('refundEvent'),
-  subscriptionAnswer: () => later('subscriptionAnswer'),
+  orderEvent: (order, { at }) => envelope('order.paid', orderData(order), at, base.order),
+  refundEvent: (refund, { at }) => envelope('refund.updated', refundData(refund), at),
+  customerDeletedEvent: (customerId, { at }) => envelope('customer.deleted', { ...base.customer.data, id: customerId }, at, base.customer),
+  unknownEvent: ({ at }) => ({ providerType: 'benefit_grant.created', body: JSON.stringify({ ...pick(others, 'benefit_grant.created').payload, timestamp: iso(at) }) }),
+  idempotencyHeader: null,
   subscribed: POLAR_WEBHOOK_EVENTS,
-  events: [],
-  statuses: {
-    incomplete: 'incomplete',
-    incomplete_expired: 'ended',
-    trialing: 'trialing',
-    active: 'active',
-    past_due: 'past_due',
-    canceled: 'ended',
-    unpaid: 'ended',
-  },
+  events,
+  statuses: { incomplete: 'incomplete', incomplete_expired: 'ended', trialing: 'trialing', active: 'active', past_due: 'past_due', paused: 'paused', canceled: 'ended', unpaid: 'ended' },
+  api,
 }
 
 describeProvider('polar', createPolarProvider, fixtures)
+
+describe('polar, as the sandbox recorded it', () => {
+  const secret = signingSecret()
+  const adapter = createPolarProvider({ apiKey: fakeCredential('polar_oat_'), environment: 'sandbox', fetch: (() => Promise.reject(new Error('No request is expected.'))) as typeof fetch })
+  let count = 0
+  const read = async (event: Recorded) => {
+    const at = Date.parse(event.payload.timestamp)
+    const signed = await sign(JSON.stringify(event.payload), { secret, id: `recorded_${++count}`, at })
+    const delivery = await adapter.verifyWebhook(signed.body, signed.headers, [secret], at)
+    if (!delivery?.events[0]) throw new Error(`The recorded ${event.type} did not verify.`)
+    return delivery.events[0]
+  }
+
+  it('reads every recorded delivery: the ones it keeps whole, the others as ignored', async () => {
+    const kept = new Set(POLAR_WEBHOOK_EVENTS)
+    for (const event of [...paid, ...over, ...free, ...purchase, ...others, ...renewal]) {
+      const type = (await read(event)).type
+      // An order that is not paid yet is nothing to keep, under any name.
+      const unpaid = event.type.startsWith('order.') && event.payload.data.paid !== true
+      expect(type === 'ignored', `${event.type} of ${String(event.payload.data.id)}`).toBe(!kept.has(event.type) || unpaid)
+    }
+  })
+
+  it('reads both API versions the sandbox\'s endpoints deliver', () => {
+    expect([...new Set([...paid, ...over, ...renewal].map(event => event.payload.api_version))].sort()).toEqual(['2026-04', '2026-10'])
+  })
+
+  it('reads the events sent for one change as one state: the same version, so the second is a repeat', async () => {
+    const states = await Promise.all(over.filter(event => event.payload.data.cancel_at_period_end === false).map(read))
+    expect(states.map(event => event.providerType)).toEqual(['subscription.updated', 'subscription.canceled', 'subscription.revoked'])
+    const [first, ...repeats] = states.map(event => event.type === 'subscription.updated' ? event.subscription : null)
+    for (const repeat of repeats) expect(repeat).toEqual(first)
+  })
+
+  it('reads a renewal\'s order with the period it pays for, some minutes after the period began', async () => {
+    const state = await read(pick(renewal, 'subscription.updated'))
+    const order = await read(pick(renewal, 'order.paid'))
+    if (state.type !== 'subscription.updated' || order.type !== 'order.paid') throw new Error('Not a renewal.')
+    expect(order.order).toMatchObject({ reason: 'subscription_cycle', subscriptionId: state.subscription.id, periodStart: state.subscription.currentPeriodStart, periodEnd: state.subscription.currentPeriodEnd, amount: 0 })
+    // Polar bills a cycle about fifteen minutes into it: the grant follows the charge.
+    expect(order.order.paidAt - state.subscription.currentPeriodStart).toBe(900_262)
+  })
+
+  it('reads the free plan\'s subscription of 0.6 as no paid plan: nothing stored, no effect, no request (ruling 4)', async () => {
+    const outcomes: string[] = []
+    for (const event of free) {
+      const fact = await read(event)
+      if (fact.type === 'subscription.updated') outcomes.push(applySubscription(null, { subscription: fact.subscription, entityId: fact.subscription.entityId!, provider: 'polar', version: fact.subscription.updatedAt!, free: true }).outcome)
+      if (fact.type === 'order.paid') outcomes.push(applyOrder(null, { order: fact.order, entityId: fact.order.entityId!, provider: 'polar', version: fact.order.updatedAt!, free: true }).outcome)
+    }
+    expect(outcomes).toEqual(['free', 'free', 'free', 'free', 'free', 'free'])
+  })
+
+  it('reads the same subscription from a resync\'s list as no paid plan, and leaves it at Polar', async () => {
+    const sent: SentRequest[] = []
+    const listing = createPolarProvider({
+      apiKey: fakeCredential('polar_oat_'),
+      environment: 'sandbox',
+      fetch: (async (input: URL | RequestInfo, init?: RequestInit) => {
+        sent.push({ url: new URL(String(input)), method: init?.method ?? 'GET', headers: {}, body: undefined })
+        return new Response(JSON.stringify({ items: [pick(free, 'subscription.updated').payload.data], pagination: { max_page: 1 } }))
+      }) as typeof fetch,
+    })
+    const { items } = await listing.listSubscriptions('55e036f9-customer')
+    expect(items).toHaveLength(1)
+    expect(applySubscription(null, { subscription: items[0]!, entityId: items[0]!.entityId!, provider: 'polar', version: 1, free: true })).toEqual({ ledger: [], effects: [], outcome: 'free' })
+    expect(sent.map(request => request.method)).toEqual(['GET'])
+  })
+})
+
+describe('polar on the wire', () => {
+  const sent: SentRequest[] = []
+  const world: World = { subscription: subscriptionState(), order: orderState(), refund: refundState(), customerExists: false, pages: 1, invoiceReady: true, products: [] }
+  const token = fakeCredential('polar_oat_')
+  const make = (environment: 'sandbox' | 'production') => createPolarProvider({
+    apiKey: token,
+    environment,
+    fetch: (async (input: URL | RequestInfo, init?: RequestInit) => {
+      const request = { url: new URL(String(input)), method: init?.method ?? 'GET', headers: (init?.headers ?? {}) as Record<string, string>, body: typeof init?.body === 'string' ? init.body : undefined }
+      sent.push(request)
+      const answer = api(request, world)
+      return answer instanceof Response ? answer : new Response(JSON.stringify(answer))
+    }) as typeof fetch,
+  })
+  const adapter = make('sandbox')
+  const last = () => ({ ...sent.at(-1)!, json: bodyOf(sent.at(-1)!) })
+  const entity = { id: 'entity_1', kind: 'workspace' as const, email: 'delivered+wire@resend.dev' }
+
+  it('calls the sandbox or production under /v1, with the token as a bearer', async () => {
+    await adapter.getSubscription('sub_1')
+    expect(last().url.href).toBe('https://sandbox-api.polar.sh/v1/subscriptions/sub_1')
+    expect(last().headers.authorization).toBe(`Bearer ${token}`)
+    await make('production').getSubscription('sub/1')
+    expect(last().url.href).toBe('https://api.polar.sh/v1/subscriptions/sub%2F1')
+  })
+
+  it('opens a checkout for the entity as the customer\'s external id, or for the customer the app already knows', async () => {
+    await adapter.createCheckout({ productId: 'prod_a', kind: 'subscription', entity, successUrl: 'https://app.example/return', trialDays: 7, currency: 'eur', customerIpAddress: '203.0.113.7', metadata: { openedBy: 'user_1', entity_id: 'forged' }, idempotencyKey: 'k' })
+    expect(last().json).toMatchObject({ products: ['prod_a'], external_customer_id: 'entity_1', customer_email: entity.email, success_url: 'https://app.example/return', allow_trial: true, trial_interval: 'day', trial_interval_count: 7, currency: 'eur', customer_ip_address: '203.0.113.7', metadata: { openedBy: 'user_1', entity_id: 'entity_1' } })
+    await adapter.createCheckout({ productId: 'prod_a', kind: 'one_time', entity, customerId: 'cus_1', successUrl: 'https://app.example/return', discountId: 'disc_1', idempotencyKey: 'k' })
+    expect(last().json).toMatchObject({ customer_id: 'cus_1', discount_id: 'disc_1', allow_trial: false })
+    expect(last().json).not.toHaveProperty('external_customer_id')
+  })
+
+  it('applies a discount code to the checkout it opened, as the buyer would', async () => {
+    sent.length = 0
+    await adapter.createCheckout({ productId: 'prod_a', kind: 'subscription', entity, successUrl: 'https://app.example/return', discountCode: 'LAUNCH', idempotencyKey: 'k' })
+    expect(sent.map(request => `${request.method} ${request.url.pathname}`)).toEqual(['POST /v1/checkouts/', 'PATCH /v1/checkouts/client/made-up-client-secret'])
+    expect(last().json).toEqual({ discount_code: 'LAUNCH' })
+  })
+
+  it('reads a paid checkout\'s order from the orders that name it', async () => {
+    expect(await adapter.getCheckout('chk_1')).toEqual({ status: 'completed', orderId: 'ord_1', subscriptionId: 'sub_1' })
+    expect(last().url.search).toBe('?checkout_id=chk_1&limit=1')
+  })
+
+  it('opens the portal with a customer session', async () => {
+    expect(await adapter.createPortal('cus_1', { returnUrl: 'https://app.example/settings' })).toEqual({ url: 'https://sandbox.polar.sh/portal/session' })
+    expect(last().json).toEqual({ customer_id: 'cus_1', return_url: 'https://app.example/settings' })
+  })
+
+  it('creates a customer under the entity\'s id and anonymizes one it deletes', async () => {
+    await adapter.customers.create(entity, 'customer:entity_1')
+    expect(last().json).toEqual({ external_id: 'entity_1', email: entity.email, metadata: { entity_id: 'entity_1', kind: 'workspace' } })
+    await adapter.customers.delete('cus_1')
+    expect(`${last().method} ${last().url.pathname}${last().url.search}`).toBe('DELETE /v1/customers/cus_1?anonymize=true')
+  })
+
+  it('changes, schedules, cancels, revokes, pauses and resumes with one PATCH each', async () => {
+    const patches: unknown[] = []
+    const patched = async (call: Promise<unknown>) => {
+      await call
+      patches.push(last().json)
+    }
+    await patched(adapter.changePlan({ subscriptionId: 'sub_1', productId: 'prod_b', proration: 'immediately' }))
+    await patched(adapter.changePlan({ subscriptionId: 'sub_1', productId: 'prod_b', proration: 'next_period' }))
+    await patched(adapter.cancelPlanChange('sub_1'))
+    await patched(adapter.cancelSubscription('sub_1', { reason: 'too_expensive', comment: 'later' }))
+    await patched(adapter.cancelSubscription('sub_1', { immediately: true }))
+    await patched(adapter.uncancelSubscription('sub_1'))
+    await patched(adapter.pauseSubscription('sub_1', { until: Date.UTC(2027, 0, 1) }))
+    await patched(adapter.resumeSubscription('sub_1'))
+    expect(patches).toEqual([
+      { product_id: 'prod_b', proration_behavior: 'invoice' },
+      { product_id: 'prod_b', proration_behavior: 'next_period' },
+      { pending_update: null },
+      { cancel_at_period_end: true, customer_cancellation_reason: 'too_expensive', customer_cancellation_comment: 'later' },
+      { revoke: true },
+      { cancel_at_period_end: false },
+      { pause_at_period_end: true, resumes_at: '2027-01-01T00:00:00.000Z' },
+      { resume: true },
+    ])
+  })
+
+  it('refunds before tax, as Polar counts: the whole of what is left, or the part\'s share', async () => {
+    // The suite's order: 12.00 charged, 2.00 of it tax.
+    await adapter.refundOrder({ orderId: 'ord_1', idempotencyKey: 'r1' })
+    expect(last().json).toEqual({ order_id: 'ord_1', amount: 1000, reason: 'customer_request', revoke_benefits: false })
+    await adapter.refundOrder({ orderId: 'ord_1', amount: 600, reason: 'the print was late', idempotencyKey: 'r2' })
+    expect(last().json).toEqual({ order_id: 'ord_1', amount: 500, reason: 'other', comment: 'the print was late', revoke_benefits: false })
+    await adapter.refundOrder({ orderId: 'ord_1', amount: 99_999, reason: 'duplicate', idempotencyKey: 'r3' })
+    expect(last().json).toMatchObject({ amount: 1000, reason: 'duplicate' })
+  })
+
+  it('asks for an invoice that is not made yet, and answers pending', async () => {
+    world.invoiceReady = false
+    expect(await adapter.getInvoice('ord_1')).toEqual({ state: 'pending' })
+    expect(`${last().method} ${last().url.pathname}`).toBe('POST /v1/orders/ord_1/invoice')
+    world.invoiceReady = true
+    expect(await adapter.getInvoice('ord_1')).toEqual({ state: 'ready', url: 'https://sandbox.polar.sh/invoices/ord_1.pdf', kind: 'link' })
+  })
+
+  it('writes a product with one fixed price per currency and the catalog key', async () => {
+    await adapter.catalog.upsert({ key: 'studio', name: 'Studio', interval: 'year', prices: [{ currency: 'eur', amount: 12_000 }, { currency: 'usd', amount: 13_000 }], trialDays: null })
+    expect(last().json).toEqual({ name: 'Studio', recurring_interval: 'year', metadata: { key: 'studio', managedBy: 'nuxt-backend' }, trial_interval: null, trial_interval_count: null, prices: [{ amount_type: 'fixed', price_amount: 12_000, price_currency: 'eur' }, { amount_type: 'fixed', price_amount: 13_000, price_currency: 'usd' }] })
+  })
+
+  it('creates the endpoint in the raw format, and reports usage by the customer and the ledger entry\'s id', async () => {
+    expect(await adapter.webhooks!.ensure('https://app.example/billing/events', POLAR_WEBHOOK_EVENTS)).toEqual({ id: 'endpoint_1', secret: 'made-up' })
+    expect(last().json).toEqual({ url: 'https://app.example/billing/events', format: 'raw', events: [...POLAR_WEBHOOK_EVENTS] })
+    await adapter.usage!.ingest([{ id: 'spend_1', customerId: 'cus_1', meter: 'credits', units: 3, at: Date.UTC(2026, 11, 1) }])
+    expect(last().json).toEqual({ events: [{ name: 'credits', customer_id: 'cus_1', external_id: 'spend_1', timestamp: '2026-12-01T00:00:00.000Z', metadata: { units: 3 } }] })
+  })
+})
+
+describe('a Polar webhook secret\'s keys', () => {
+  it('are the base64 after the prefix and the secret\'s own bytes, each only with 16 bytes of key', () => {
+    const standard = signingSecret(24)
+    expect(polarWebhookKeys(standard).map(key => key.length)).toEqual([24, standard.length])
+    const legacy = fakeCredential('polar_whs_')
+    expect(polarWebhookKeys(legacy).map(key => key.length)).toEqual([legacy.length])
+    expect(polarWebhookKeys(signingSecret(8))).toEqual([])
+    expect(polarWebhookKeys(['wh', 'sec_'].join(''))).toEqual([])
+    expect(polarWebhookKeys('polar_whs_short')).toEqual([])
+    expect(polarWebhookKeys('')).toEqual([])
+  })
+})

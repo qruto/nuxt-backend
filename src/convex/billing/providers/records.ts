@@ -36,9 +36,10 @@ export interface BillingEntity {
  * - `past_due`: a renewal failed and the provider is retrying. Polar and
  *   Stripe `past_due`, Dodo `on_hold`, Creem `unpaid` (never observed live:
  *   Creem's test store cannot fail a renewal).
- * - `paused`: Stripe `paused`, Creem `paused`; Dodo and Polar pause by
- *   keeping the subscription `active` with a collection pause, which their
- *   adapters read as `paused` with `resumesAt` (Polar only gives a date).
+ * - `paused`: Polar, Stripe and Creem `paused`. Polar pauses at the
+ *   period's end: until then the subscription stays `active`. Dodo pauses
+ *   by keeping the subscription `active` with a collection pause, which
+ *   its adapter reads as `paused`.
  * - `ended`: over for good. Polar and Stripe `canceled`, `unpaid` and
  *   `incomplete_expired`, Dodo `cancelled`, `failed` and `expired`, Creem
  *   `canceled` and `expired`. A row that reached it never leaves it.
@@ -100,7 +101,7 @@ export interface Subscription {
   updatedAt: number | null
 }
 
-/** Why an order was charged. Decides the credits it grants: a renewal's are the plan's cycle, a plan change's the new plan's in full. */
+/** Why an order was charged. Every paid one grants (the only grant there is): a renewal's credits are the plan's cycle, a plan change's the new plan's in full. */
 export type OrderReason = 'purchase' | 'subscription_create' | 'subscription_cycle' | 'subscription_update'
 
 /** A paid charge: a one-time purchase, or one invoice of a subscription. */
@@ -121,6 +122,8 @@ export interface Order {
   currency: string
   /** The period a subscription's charge pays for, where the provider says; the plan's grant is keyed by its start. */
   periodStart: number | null
+  /** When that period ends: when the credits the charge granted expire. */
+  periodEnd: number | null
   paidAt: number
   /** The checkout's own metadata, strings only: the gift, the referral and who opened it ride here. */
   metadata: Record<string, string>

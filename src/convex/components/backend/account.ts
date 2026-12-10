@@ -264,7 +264,7 @@ export const ERASURE_PARTICIPANTS = {
       await budget.remove(ctx, 'billingCustomers', () => ctx.db.query('billingCustomers').withIndex('entityId_provider', q => q.eq('entityId', entityId)).take(budget.left))
       await budget.remove(ctx, 'billingSubscriptions', () => ctx.db.query('billingSubscriptions').withIndex('entityId_endedAt', q => q.eq('entityId', entityId)).take(budget.left))
       await budget.remove(ctx, 'billingOrders', () => ctx.db.query('billingOrders').withIndex('entityId_paidAt', q => q.eq('entityId', entityId)).take(budget.left))
-      await budget.remove(ctx, 'billingRefunds', () => ctx.db.query('billingRefunds').withIndex('entityId_createdAt', q => q.eq('entityId', entityId)).take(budget.left))
+      await budget.remove(ctx, 'billingReversals', () => ctx.db.query('billingReversals').withIndex('entityId_createdAt', q => q.eq('entityId', entityId)).take(budget.left))
       await budget.remove(ctx, 'billingCheckouts', () => ctx.db.query('billingCheckouts').withIndex('entityId_productId_status', q => q.eq('entityId', entityId)).take(budget.left))
       await budget.remove(ctx, 'billingEffects', () => ctx.db.query('billingEffects').withIndex('entityId_createdAt', q => q.eq('entityId', entityId)).take(budget.left))
     }

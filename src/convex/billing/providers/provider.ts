@@ -26,8 +26,8 @@ export interface BillingCapabilities {
   invoices: 'none' | 'link' | 'pdf'
   /** `signed`: the provider signs the query it appends to the success URL (Creem), and `finishCheckout` verifies it. `plain`: nothing to verify; the checkout is read back by id. */
   redirect: 'plain' | 'signed'
-  /** Whether a subscription can start with a trial. On Creem the days are the product's (`trial_period_days`), never the checkout's. */
-  trials: boolean
+  /** Where a trial's days come from. `checkout`: sent with each checkout (`trialDays`: Polar, Stripe, Dodo). `product`: the product's own (Creem `trial_period_days`), which the checkout cannot change. `none`: no trials. */
+  trials: 'none' | 'checkout' | 'product'
   /** Whether a discount code can be passed to, or typed at, the checkout. */
   discounts: boolean
   /** Whether the provider keeps usage meters the credit ledger can mirror its spends to (`usage.ingest`). */
@@ -56,7 +56,7 @@ export interface CheckoutInput {
   discountCode?: string
   /** The provider's discount id, from a discount of the catalog. */
   discountId?: string
-  /** Trial days, where `capabilities.trials` and the provider takes them per checkout (not Creem). */
+  /** Trial days, where `capabilities.trials` is `checkout`. */
   trialDays?: number
   /** ISO 4217, where `capabilities.currencies`. */
   currency?: string
@@ -96,7 +96,7 @@ export interface RefundInput {
   /** In the minor unit; the whole order without one. Refused where `capabilities.refunds` is `full`. */
   amount?: number
   reason?: string
-  /** Stripe and Dodo dedupe by it; on Polar and Creem the `billingRefunds` row written first is the guard. */
+  /** Stripe and Dodo dedupe by it; on Polar and Creem the `billingReversals` row written first is the guard. */
   idempotencyKey: string
 }
 

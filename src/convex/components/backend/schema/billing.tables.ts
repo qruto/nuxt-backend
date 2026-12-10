@@ -307,6 +307,8 @@ export const billingOrderFields = {
   currency: v.string(),
   /** The start of the period a subscription's charge pays for: the key of the plan's credit grant. */
   periodStart: v.union(v.null(), v.number()),
+  /** The end of that period: when the credits the charge granted expire. */
+  periodEnd: v.union(v.null(), v.number()),
   paidAt: v.number(),
   /** The checkout's metadata, strings only: the gift, the referral and who opened it. */
   metadata: v.record(v.string(), v.string()),
@@ -314,7 +316,7 @@ export const billingOrderFields = {
 }
 
 /** A refund or a dispute as the provider reports it. */
-export const billingRefundFields = {
+export const billingReversalFields = {
   provider: vBillingProvider,
   refundId: v.string(),
   kind: v.union(v.literal('refund'), v.literal('dispute')),
@@ -618,7 +620,7 @@ export const billingTables = {
     // The renewal reminder's and the revenue page's read: live subscriptions by when they renew.
     .index('status_currentPeriodEnd', ['status', 'currentPeriodEnd']),
   // Each paid order, with what was taken back of it. `refundedAmount` is
-  // the sum of the `billingRefunds` rows counted into it, never a number a
+  // the sum of the `billingReversals` rows counted into it, never a number a
   // delivery sets: two refunds of one order arriving at once add up.
   billingOrders: defineTable({
     ...billingOrderFields,
@@ -634,9 +636,9 @@ export const billingTables = {
   // `billingCommerceReversals` held). `counted` is how much of it the
   // order's `refundedAmount` and the credit ledger hold: a failed refund
   // gives it back, once. `requestedBy` is who asked through the app, absent
-  // for one made at the provider.
-  billingRefunds: defineTable({
-    ...billingRefundFields,
+  // for one made at the provider. The record is a `Refund` of either kind.
+  billingReversals: defineTable({
+    ...billingReversalFields,
     entityId: v.union(v.null(), v.string()),
     counted: v.number(),
     requestedBy: v.optional(v.string()),
@@ -672,18 +674,9 @@ export const billingTables = {
     .index('key', ['key'])
     .index('provider_checkoutId', ['provider', 'checkoutId'])
     .index('expiresAt', ['expiresAt']),
-  // Each webhook delivery's id, claimed in the mutation that applies it:
-  // a second delivery with the id finds the row and changes nothing. Kept
-  // thirty days on every provider (longer than any retries: Stripe's three
-  // days, and its manual resend of an event up to thirty days old), then
-  // dropped by age, never by count. No payload, no entity.
-  billingDeliveries: defineTable({
-    provider: vBillingProvider,
-    deliveryId: v.string(),
-    receivedAt: v.number(),
-  })
-    .index('provider_deliveryId', ['provider', 'deliveryId'])
-    .index('receivedAt', ['receivedAt']),
+  // A delivery's id is claimed in the mutation that applies it, in
+  // `webhookDeliveries` (core.tables.ts): the one claim table of every
+  // signed webhook, keyed `(service, deliveryId)`.
   // The outbox: what a change of a billing row owes the rest of the app (an
   // email, a notification, a referral's reward, the activity trail, the
   // app's `billing:event` hook), written in the transaction that made the
