@@ -360,7 +360,9 @@ export interface BillingEntityCtx {
  * hold it now: `subscription.updated` for every change of a subscription,
  * and an order paid, refunded (or its refund failed) or disputed (opened,
  * won or lost). `change` names what changed (`subscription.renewed`,
- * `order.dispute_won`, …). A change can be heard more than once, after a
+ * `order.dispute_won`, …). An order paid before any read named its
+ * product (a Creem transaction names none) is heard as `order.paid` once
+ * its product is read, `change` `order.named`. A change can be heard more than once, after a
  * throw: `id` is the same each time, and another for every change, so
  * key what the hook starts on `event.id`.
  */

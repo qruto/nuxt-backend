@@ -198,13 +198,13 @@ export function setupBilling(
   }
   freePlan.hooks.queueWelcome = welcome.queue
   freePlan.hooks.welcome = welcome.run
-  const { generateCheckoutLink, checkout } = createCheckout(context, rules, customers, freePlan, catalogDiscounts, lifecycle)
   const { giftCheckout, claimGift, getReceivedGifts, getSentGifts, resendGift, changeGiftRecipient, rescheduleGift, cancelGift, runGiftSweep } = gifts
   const referralOrders = createReferralOrders(context, rewards)
   // Where the backend keeps the records: the pipeline's route, its outbox runner, and the credit cycle the provider does not run.
   const ledgerEvents = context.adapter
     ? createLedgerEvents(context, context.adapter, { entitlements, customers, freePlan, gifts, lifecycle, referralOrders, hook: config.hooks?.['billing:event'] })
     : null
+  const { generateCheckoutLink, checkout } = createCheckout(context, rules, customers, freePlan, catalogDiscounts, lifecycle, ledgerEvents?.askCheckout)
   const functions = createBillingFunctions(context, entitlements, subscriptions, history, customers, quotas, freePlan, lifecycle, revenue, gifts, ledgerEvents?.finishCheckout)
   if (ledgerEvents) freePlan.hooks.localStart = ledgerEvents.cycle
   // Where the backend keeps the records, a resync reads the subscriptions back from the provider before the plan.

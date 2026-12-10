@@ -11,6 +11,7 @@ import type { BillingCustomers } from './customers.js'
 import { type CatalogDiscounts, type KeyedDiscount, refusedDiscount } from './discounts.js'
 import type { BillingFreePlan } from './free-plan.js'
 import type { BillingLifecycleOps } from './lifecycle.js'
+import type { CheckoutAsked } from './ledger-events.js'
 import { campaignMetadata, discountCodeOf, EMAIL_OPT_OUT_METADATA, type PurchaseRules, trialPayload } from './purchase.js'
 import type { CheckoutCreateInput, RunWriteCtx } from './types/base.js'
 import type { CheckoutTrial, ServerCheckoutOptions } from './types/options.js'
@@ -129,6 +130,9 @@ function checkoutMetadata(options: ServerCheckoutOptions, openedBy: string | und
   }
 }
 
+/** How many held checkouts a click asks the provider about before it gives up: each one paid or expired is settled, so the next ask finds another or none. */
+const REUSE_READS = 3
+
 /** The checkout link: the entity's own provider customer, then a checkout session by its external id. */
 export function createCheckout(
   { components, config, provider, adapter, reads, billTo, cache, catalogIds, requireEntity, requireLaunched, requireCapability, unwrapProvider, throttle, recordEvent }: BillingContext,
@@ -137,6 +141,7 @@ export function createCheckout(
   { freeSubscriptionOf, isFreeProduct }: Pick<BillingFreePlan, 'freeSubscriptionOf' | 'isFreeProduct'>,
   discounts: CatalogDiscounts,
   { recordConsent }: Pick<BillingLifecycleOps, 'recordConsent'>,
+  askCheckout?: (ctx: RunWriteCtx, checkout: CheckoutAsked, how: { type: string, quiet?: boolean }) => Promise<'open' | 'completed' | 'expired'>,
 ) {
   // The pause_checkout kill switch, read on every checkout.
   const paused = pauseCheck(components.backend)
@@ -445,7 +450,8 @@ export function createCheckout(
     const openedBy = (await ctx.auth?.getUserIdentity())?.subject
     const input = checkoutInputOf(entity, options, { productId, product, customerId: await reads.customerId(ctx, userId), discountCode, trialDays, openedBy })
     const returnId = crypto.randomUUID()
-    const held = await heldCheckout(ctx, { entityId: userId, productId, key: returnId, openedBy }, { ...input, successUrl: options.successUrl })
+    // A plan paid meanwhile (another tab's, its delivery not here yet) is held once the reuse applies it: no second plan checkout opens.
+    const held = await heldCheckout(ctx, { entityId: userId, productId, key: returnId, openedBy }, { ...input, successUrl: options.successUrl }, () => requireNoHeldSubscription(ctx, userId, options))
     if (held) return held
     try {
       // A plan or pack checkout comes back with an id, which the client's checkout-return plugin reads to refresh the entitlements once.
@@ -478,25 +484,29 @@ export function createCheckout(
    * The open checkout of the entity's for the same product on the same
    * terms, handed out again rather than a second one opened (a second
    * click, a second tab, a page come back to), once the provider says it
-   * is still open: one paid already, or expired, is marked so (quietly: the
-   * buyer is here) and a new one opened. `rate_limited` while the same one
-   * is still being opened; else `null`, the new one's place held.
+   * is still open. One paid already has its order applied and is completed,
+   * and `paid` checks again what may be sold (a plan's is held now), one
+   * expired is marked so (quietly: the buyer is here), and the next held
+   * one is asked about, or a new one's place held. `rate_limited`
+   * while the same one is still being opened; else `null`, the new one's
+   * place held by an `opening` row.
    */
-  const heldCheckout = async (ctx: RunWriteCtx, checkout: { entityId: string, productId: string, key: string, openedBy: string | undefined }, terms: Record<string, unknown>): Promise<{ url: string } | null> => {
+  const heldCheckout = async (ctx: RunWriteCtx, checkout: { entityId: string, productId: string, key: string, openedBy: string | undefined }, terms: Record<string, unknown>, paid: () => Promise<void>): Promise<{ url: string } | null> => {
     const { openedBy, ...row } = checkout
     const fingerprint = await sha256Hex(JSON.stringify(terms))
     const open = () => ctx.runMutation(components.backend.records.openCheckout, { provider: adapter!.name, ...row, fingerprint, ...(openedBy ? { openedBy } : {}) })
-    let held = await open()
-    if (held.kind === 'reuse') {
-      const reused = held
-      const read = await adapterCall('checkout read', () => adapter!.client().getCheckout(reused.checkoutId))
-      if (read.status === 'open') return { url: reused.url }
-      await ctx.runMutation(components.backend.pipeline.settleCheckout, { provider: adapter!.name, key: reused.key, status: read.status, orderId: read.orderId, quiet: true })
-      held = await open()
-      if (held.kind === 'reuse') return null
+    for (let asked = 0; asked < REUSE_READS; asked++) {
+      const held = await open()
+      if (held.kind === 'open') return null
+      if (held.kind === 'busy') throw backendError('rate_limited', { limit: 'checkout', retryAfter: held.retryAfter }, '[nuxt-backend] Billing: this checkout is being opened already — try again in a moment.')
+      if (!askCheckout) return { url: held.url }
+      const { key, checkoutId, createdAt } = held
+      const status = await adapterCall('checkout read', () => askCheckout(ctx, { key, checkoutId, createdAt, entityId: row.entityId, productId: row.productId }, { type: 'checkout.reused', quiet: true }))
+      if (status === 'open') return { url: held.url }
+      if (status === 'completed') await paid()
     }
-    if (held.kind === 'busy') throw backendError('rate_limited', { limit: 'checkout', retryAfter: held.retryAfter }, '[nuxt-backend] Billing: this checkout is being opened already — try again in a moment.')
-    return null
+    // Each one asked was paid or expired, and another still held: a burst of clicks; the next one finds them settled.
+    throw backendError('rate_limited', { limit: 'checkout', retryAfter: 1000 }, '[nuxt-backend] Billing: this checkout is being opened already — try again in a moment.')
   }
 
   /** A plan checkout's terms as its renewal consent keeps them: the price and interval the catalog sells it at. A pack's is `null`. */

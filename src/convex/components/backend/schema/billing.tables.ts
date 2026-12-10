@@ -709,6 +709,8 @@ export const billingTables = {
     openedBy: v.optional(v.string()),
     createdAt: v.number(),
     expiresAt: v.number(),
+    /** Its expiry as it was, once a read the provider did not answer moved `expiresAt` on an hour: what the sweep's give-up counts from. */
+    lapsedAt: v.optional(v.number()),
     completedAt: v.optional(v.number()),
     orderId: v.optional(v.string()),
   })

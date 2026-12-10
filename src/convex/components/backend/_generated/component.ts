@@ -6394,6 +6394,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         {
           due: Array<{
             checkoutId: string;
+            createdAt: number;
             entityId: string;
             key: string;
             productId: string;
@@ -6637,6 +6638,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         { key: string },
         null | {
           checkoutId: null | string;
+          createdAt: number;
           entityId: string;
           productId: string;
           provider: "polar" | "stripe" | "dodo" | "creem";
@@ -6789,7 +6791,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           productId: string;
           provider: "polar" | "stripe" | "dodo" | "creem";
         },
-        | { checkoutId: string; key: string; kind: "reuse"; url: string }
+        | {
+            checkoutId: string;
+            createdAt: number;
+            key: string;
+            kind: "reuse";
+            url: string;
+          }
         | { kind: "busy"; retryAfter: number }
         | { kind: "open" },
         Name
@@ -7599,7 +7607,12 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       confirmConsent: FunctionReference<
         "mutation",
         "internal",
-        { at: number; checkoutId: string; subscriptionId: string },
+        {
+          at: number;
+          checkoutId: string;
+          provider?: "polar" | "stripe" | "dodo" | "creem";
+          subscriptionId: string;
+        },
         boolean,
         Name
       >;

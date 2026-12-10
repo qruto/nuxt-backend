@@ -132,8 +132,14 @@ export type SubscriptionEffectKind
     | 'subscription.change_canceled'
     | 'subscription.ended'
 
-/** What a change of an order owes the rest of the app. A dispute is `disputed` when it opens, then `dispute_won` or `dispute_lost`. */
-export type OrderEffectKind = 'order.paid' | 'order.refunded' | 'order.refund_failed' | 'order.disputed' | 'order.dispute_won' | 'order.dispute_lost'
+/**
+ * What a change of an order owes the rest of the app. A dispute is
+ * `disputed` when it opens, then `dispute_won` or `dispute_lost`.
+ * `named`: an order announced before any read named its product (a Creem
+ * transaction names none) has it now: the app's hook hears of its payment
+ * with the product.
+ */
+export type OrderEffectKind = 'order.paid' | 'order.named' | 'order.refunded' | 'order.refund_failed' | 'order.disputed' | 'order.dispute_won' | 'order.dispute_lost'
 
 /** One row of the outbox (`billingEffects`), before it is written. */
 export interface Effect {
@@ -517,7 +523,7 @@ export function applyOrder(row: OrderRow | null, incoming: IncomingOrder, subscr
   if (!owed && (incoming.history || row?.announced)) return orderFacts(row, next, incoming, changed, named)
   const unread = asked ? null : subscriptionToRead(next, subscription)
   if (unread) return refetchOf('subscription', unread)
-  return owed ? { write: { kind: 'row', row: next }, ledger: grantOf(next, subscription), effects: [], outcome: 'applied' } : orderPayment(next, subscription)
+  return owed ? { write: { kind: 'row', row: next }, ledger: grantOf(next, subscription), effects: [orderEffect(next, 'order.named')], outcome: 'applied' } : orderPayment(next, subscription)
 }
 
 /**
@@ -575,16 +581,21 @@ function orderPayment(next: OrderRow, subscription: SubscriptionRow | null): App
   return {
     write: { kind: 'row', row: { ...next, announced: true } },
     ledger: grantOf(next, subscription),
-    effects: [{
-      id: `order:${next.provider}:${next.orderId}:paid`,
-      kind: 'order.paid',
-      provider: next.provider,
-      entityId: next.entityId,
-      orderId: next.orderId,
-      ...(next.subscriptionId ? { subscriptionId: next.subscriptionId } : {}),
-      data: { productId: next.productId, amount: next.amount, currency: next.currency, reason: next.reason },
-    }],
+    effects: [orderEffect(next, 'order.paid')],
     outcome: 'applied',
+  }
+}
+
+/** An order's payment, as the outbox announces it: `order:<provider>:<id>:paid`, or `…:named` once its product is read. */
+function orderEffect(next: OrderRow, kind: 'order.paid' | 'order.named'): Effect {
+  return {
+    id: `order:${next.provider}:${next.orderId}:${kind.slice('order.'.length)}`,
+    kind,
+    provider: next.provider,
+    entityId: next.entityId,
+    orderId: next.orderId,
+    ...(next.subscriptionId ? { subscriptionId: next.subscriptionId } : {}),
+    data: { productId: next.productId, amount: next.amount, currency: next.currency, reason: next.reason },
   }
 }
 

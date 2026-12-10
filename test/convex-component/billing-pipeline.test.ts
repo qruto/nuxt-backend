@@ -7,6 +7,7 @@ import component from 'nuxt-backend/test'
 import schema from '#hub/component-schema'
 import { api } from '#hub/component-api'
 import { activityOf, type EffectOutbox, runEffects } from '../../src/convex/billing/pipeline/effects'
+import { hookEventOf } from '../../src/convex/billing/ledger-events'
 import type { Order, Refund, Subscription } from '../../src/convex/billing/providers/records'
 import { readUnreadableDeliveries, type RunComponentQuery } from '../../src/convex/billing/pipeline/unreadable'
 
@@ -355,6 +356,19 @@ describe('applyDelivery: the ledger, in the same transaction', () => {
     expect(await balance()).toBe(150)
     expect(await t.run(async ctx => (await ctx.db.query('billingOrders').collect()).find(row => row.orderId === 'ord_pack'))).toMatchObject({ productId: 'prod_pack', checkoutId: 'chk_pack', announced: true })
     expect((await effects()).filter(id => id === 'order:polar:ord_pack:paid')).toHaveLength(1)
+    // A3b2b review: the app's hook heard of the payment with no product, and never with it.
+    expect((await effects()).filter(id => id === 'order:polar:ord_pack:named')).toHaveLength(1)
+  })
+
+  // A3b2b review: the app's hook heard of a payment announced before its product was read with none, and never with it.
+  test('the app\'s hook hears of an order announced with no product once with it: from its `order.named` effect, or from `order.paid` where no read named one', () => {
+    const order = { orderId: 'ord_pack', customerId: 'cus_1', entityId: entity, productId: 'prod_pack', subscriptionId: null, checkoutId: null, reason: 'purchase' as const, amount: 500, taxAmount: null, currency: 'usd', periodStart: null, periodEnd: null, paidAt: T0, metadata: {}, providerUpdatedAt: T0 }
+    const effect = (kind: string, productId: string | null) => ({ effectId: `order:polar:ord_pack:${kind}`, kind: `order.${kind}`, provider: 'polar' as const, entityId: entity, orderId: 'ord_pack', data: { productId }, attempts: 0, createdAt: T0, done: [] })
+    const records = (productId: string | null) => ({ order: { ...order, productId } }) as never
+    expect(hookEventOf(effect('paid', null), records('prod_pack'))).toBeNull()
+    expect(hookEventOf(effect('named', 'prod_pack'), records('prod_pack'))).toMatchObject({ type: 'order.paid', change: 'order.named', order: { productId: 'prod_pack' } })
+    expect(hookEventOf(effect('paid', null), records(null))).toMatchObject({ type: 'order.paid', order: { productId: null } })
+    expect(hookEventOf(effect('paid', 'prod_pack'), records('prod_pack'))).toMatchObject({ type: 'order.paid', order: { productId: 'prod_pack' } })
   })
 
   test('the end of a paid plan lapses what is left of its credits', async () => {
@@ -383,10 +397,16 @@ describe('applyDelivery: what the delivery says of customers and checkouts', () 
   })
 
   // A3b2a review: the consent kept the catalog's price, whatever a code took off.
-  test('a confirmed renewal consent keeps what the subscription charges, as the provider holds it', async () => {
+  // A3b2a re-review: the subscription was searched among the entity's first 50: an entity with more kept the catalog's price.
+  test('a confirmed renewal consent keeps what the subscription charges, as the provider holds it, however many the entity has had', async () => {
+    await t.run(async (ctx) => {
+      for (let i = 0; i < 60; i++) {
+        await ctx.db.insert('billingSubscriptions', { provider: 'dodo', subscriptionId: `sub_old_${i}`, entityId: entity, customerId: 'cus_1', productId: 'prod_pro', status: 'active', cancelAtPeriodEnd: false, currentPeriodStart: T0, currentPeriodEnd: T0 + DAY, trialEnd: null, endedAt: null, amount: 1200, currency: 'usd', pendingChange: null, resumesAt: null, free: false, activated: true, providerUpdatedAt: T0, createdAt: T0 })
+      }
+    })
     await known('wh_1', subscription({ amount: 960 }), T0)
     await t.run(async ctx => ctx.db.insert('billingRenewalConsents', { checkoutId: 'chk_1', entityId: entity, productId: 'prod_pro', amount: 1200, currency: 'usd', interval: 'month', intervalCount: 1, createdAt: T0 }))
-    expect(await t.mutation(api.subscriptions.confirmConsent, { checkoutId: 'chk_1', subscriptionId: 'sub_1', at: T0 + 1 })).toBe(true)
+    expect(await t.mutation(api.subscriptions.confirmConsent, { checkoutId: 'chk_1', subscriptionId: 'sub_1', at: T0 + 1, provider: 'polar' })).toBe(true)
     expect(await t.query(api.subscriptions.consents, { entityId: entity })).toEqual([expect.objectContaining({ subscriptionId: 'sub_1', amount: 960, currency: 'usd' })])
   })
 })
@@ -423,9 +443,25 @@ describe('the outbox runner\'s sweep and wakes', () => {
       await ctx.db.insert('billingCheckouts', checkoutRow('creem', 'unread', 'open', now - 5 * DAY, now - 4 * DAY))
       await ctx.db.insert('billingCheckouts', checkoutRow('creem', 'fresh', 'open', now, now + DAY))
     })
-    expect(await t.mutation(api.pipeline.sweepCheckouts, { provider: 'creem' })).toEqual({ expired: 1, due: [{ key: 'lapsed', checkoutId: 'chk_lapsed', entityId: entity, productId: 'prod_pro' }] })
+    expect(await t.mutation(api.pipeline.sweepCheckouts, { provider: 'creem' })).toEqual({ expired: 1, due: [{ key: 'lapsed', checkoutId: 'chk_lapsed', entityId: entity, productId: 'prod_pro', createdAt: now - 2 * DAY }] })
     expect(await checkouts()).toEqual({ opening: 'opening', switched: 'expired', lapsed: 'open', unread: 'expired', fresh: 'open' })
     expect(await effects()).toEqual(['checkout.abandoned:unread'])
+  })
+
+  // A3b2a re-review: the give-up counted from the checkout's creation, not its expiry, so one that lives longer than a day was called abandoned unread early.
+  test('gives a checkout up unread three days past its own expiry: a long one is asked about first, and one asked again keeps its first expiry', async () => {
+    const now = Date.now()
+    await t.run(async (ctx) => {
+      await ctx.db.insert('billingCheckouts', checkoutRow('creem', 'long', 'open', now - 4 * DAY, now - DAY / 2))
+      await ctx.db.insert('billingCheckouts', checkoutRow('creem', 'down', 'open', now - 1.5 * DAY, now - DAY))
+    })
+    expect(await t.mutation(api.pipeline.sweepCheckouts, { provider: 'creem' })).toMatchObject({ expired: 0, due: [{ key: 'down' }, { key: 'long' }] })
+    await t.mutation(api.pipeline.settleCheckout, { provider: 'creem', key: 'long', status: 'unread' })
+    await t.mutation(api.pipeline.settleCheckout, { provider: 'creem', key: 'down', status: 'unread' })
+    // Two days and two hours on: 'down' is three days past the expiry it had, though asked again since; 'long', made four days ago, is not yet.
+    vi.setSystemTime(now + 2 * DAY + 2 * 3600_000)
+    expect(await t.mutation(api.pipeline.sweepCheckouts, { provider: 'creem' })).toMatchObject({ expired: 1, due: [{ key: 'long' }] })
+    expect(await checkouts()).toEqual({ long: 'open', down: 'expired' })
   })
 
   test('settles a checkout as the provider says: completed, abandoned unless it charged nothing, or asked about again in an hour', async () => {

@@ -3,7 +3,11 @@ import { customersDeleteExternal } from '@polar-sh/sdk/funcs/customersDeleteExte
 import { customersMembersDeleteExternal } from '@polar-sh/sdk/funcs/customersMembersDeleteExternal.js'
 import { ordersList } from '@polar-sh/sdk/funcs/ordersList.js'
 import { logBackend } from '../core/log.js'
-import { adapterCall, type BillingAdapter } from './adapter.js'
+import { adapterCall, adapterFailure, type BillingAdapter } from './adapter.js'
+import { everyPage } from './providers/listing.js'
+import type { BillingProvider } from './providers/provider.js'
+import type { Subscription } from './providers/records.js'
+import { ProviderAnswerError, ProviderHttpError } from './providers/types.js'
 import { type BillingContext, isProviderNotFound } from './context.js'
 import type { BillingCustomers } from './customers.js'
 import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
@@ -18,6 +22,9 @@ import type { AccountBillingErasure, AccountBillingExport } from './types/surfac
 
 /** The most orders an export lists per billing entity: the newest ones. */
 const EXPORT_ORDERS_MAX = 100
+
+/** The most of an entity's newest orders an erasure reads to tell whether a subscription ever charged. */
+const CHARGED_ORDERS_READ = 100
 
 /** Export and erasure of one `setupBilling` call. */
 export function createBillingErasure(
@@ -50,28 +57,61 @@ export function createBillingErasure(
    * An entity's customer at an adapter provider: deleted where the provider
    * can (Stripe, whose deletion cancels its subscriptions; one already gone
    * is fine). Dodo and Creem have no call for it, and keep the customer for
-   * their books as merchants of record: each of its subscriptions that has
-   * not ended is cancelled there first, at once, so the provider bills the
-   * person no more once the app forgets them, and the log says the customer
-   * stays, for an operator to delete in the dashboard if the person asks. A
-   * cancellation that fails throws: the erasure stops before the app
-   * forgets anything, and is retried. An entity no checkout made a
-   * customer of asks nothing.
+   * their books as merchants of record: each of its subscriptions not ended
+   * is cancelled there first, at once, so the provider bills the person no
+   * more once the app forgets them, and the log says the customer stays,
+   * for an operator to delete in the dashboard if the person asks.
+   *
+   * An `incomplete` one is cancelled too: Creem's can still settle with no
+   * buyer step (a bank payment processing), Dodo's `pending` through its
+   * abandoned-checkout recovery link, and either would then bill every
+   * month. Only the provider's refusal to cancel one that never charged
+   * (`incomplete`, and no order of it recorded) leaves it, the log
+   * counting them by the refusal's reason. Any other failure, a refusal of
+   * one that has charged included, throws: the erasure stops before the app
+   * forgets anything, and is retried. An entity no checkout made a customer
+   * of asks nothing.
    */
   const deleteAdapterCustomer = async (ctx: RunWriteCtx, billing: BillingAdapter, entityId: string): Promise<void> => {
     const customerId = await ctx.runQuery(components.backend.records.customerOf, { entityId, provider: billing.name })
     if (!customerId) return
     if (billing.capabilities.erasure) return adapterCall('customer erasure', () => billing.client().customers.delete(customerId))
     const client = billing.client()
-    for (let cursor: string | undefined, page = 0; page === 0 || cursor; page++) {
-      const listed = await adapterCall('subscription list', () => client.listSubscriptions(customerId, cursor))
-      for (const subscription of listed.items) {
-        if (subscription.status !== 'ended') await adapterCall('cancellation', () => client.cancelSubscription(subscription.id, { immediately: true }))
-      }
-      cursor = listed.next ?? undefined
-    }
     const provider = billing.name
-    logBackend('info', 'billing.customer_kept', `An account's erasure cancelled its subscriptions at ${provider} and left its customer there: ${provider} has no API to delete a customer, and keeps it for its books. Delete it in the ${provider} dashboard if the person asks.`)
+    const subscriptions = await adapterCall('subscription list', () => everyPage(provider, 'subscription list', cursor => client.listSubscriptions(customerId, cursor)))
+    const charged = await chargedSubscriptions(ctx, entityId)
+    const left = new Map<string, number>()
+    for (const subscription of subscriptions.filter(each => each.status !== 'ended')) {
+      const reason = await cancelOrLeave(client, subscription, charged)
+      if (reason) left.set(reason, (left.get(reason) ?? 0) + 1)
+    }
+    const leftNote = [...left].map(([reason, count]) => ` It left ${count} subscription(s) there that never charged and whose cancellation ${provider} refused (${reason}).`).join('')
+    logBackend('info', 'billing.customer_kept', `An account's erasure cancelled its subscriptions at ${provider} and left its customer there: ${provider} has no API to delete a customer, and keeps it for its books. Delete it in the ${provider} dashboard if the person asks.${leftNote}`)
+  }
+
+  /**
+   * Cancel one subscription at once: `null` once it is cancelled, or the
+   * reason the provider gave for refusing one that never charged, which is
+   * left. Any other failure throws.
+   */
+  const cancelOrLeave = async (client: BillingProvider, subscription: Subscription, charged: ReadonlySet<string>): Promise<string | null> => {
+    try {
+      await client.cancelSubscription(subscription.id, { immediately: true })
+      return null
+    }
+    catch (error) {
+      // Taken, with an answer the adapter cannot read (Creem's of one with no period yet): cancelled all the same.
+      if (error instanceof ProviderAnswerError && error.statusCode < 300) return null
+      const neverCharged = subscription.status === 'incomplete' && !charged.has(subscription.id)
+      if (!neverCharged || !(error instanceof ProviderHttpError) || error.retryable) throw adapterFailure(error, 'cancellation')
+      return error.code ?? `HTTP ${error.statusCode}`
+    }
+  }
+
+  /** The subscriptions of an entity's newest orders: each has charged at least once. */
+  const chargedSubscriptions = async (ctx: RunWriteCtx, entityId: string): Promise<Set<string>> => {
+    const { page } = await ctx.runQuery(components.backend.records.ordersOf, { entityId, paginationOpts: { cursor: null, numItems: CHARGED_ORDERS_READ } })
+    return new Set(page.flatMap(order => order.subscriptionId ? [order.subscriptionId] : []))
   }
 
   /**

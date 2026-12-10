@@ -1,6 +1,6 @@
 import { v } from 'convex/values'
 import { mutation, query } from './_generated/server.js'
-import { vRenewalConsent, vSaveOfferTerms } from './schema.js'
+import { vBillingProvider, vRenewalConsent, vSaveOfferTerms } from './schema.js'
 
 // The billing lifecycle's own records: the cancel flow's save
 // offers, the renewal consent proof, what was sent once (an annual reminder,
@@ -112,17 +112,18 @@ export const recordConsent = mutation({
 /**
  * The subscription a checkout started arrived: its consent proof is
  * confirmed, with the time it was given, and with what each renewal
- * charges as the provider holds the subscription, where the records do: a
- * code or a trial on the checkout leaves the catalog's price, which was
- * kept as it opened, wrong. Answers whether one was.
+ * charges as the provider holds the subscription, where the records keep
+ * it (a pipeline provider's, named by `provider`): a code or a trial on
+ * the checkout leaves the catalog's price, which was kept as it opened,
+ * wrong. Answers whether one was.
  */
 export const confirmConsent = mutation({
-  args: { checkoutId: v.string(), subscriptionId: v.string(), at: v.number() },
+  args: { checkoutId: v.string(), subscriptionId: v.string(), at: v.number(), provider: v.optional(vBillingProvider) },
   returns: v.boolean(),
-  handler: async (ctx, { checkoutId, subscriptionId, at }) => {
+  handler: async (ctx, { checkoutId, subscriptionId, at, provider }) => {
     const row = await ctx.db.query('billingRenewalConsents').withIndex('checkoutId', q => q.eq('checkoutId', checkoutId)).first()
     if (!row || row.consentedAt !== undefined) return false
-    const subscription = (await ctx.db.query('billingSubscriptions').withIndex('entityId_endedAt', q => q.eq('entityId', row.entityId)).take(50)).find(each => each.subscriptionId === subscriptionId)
+    const subscription = provider ? await ctx.db.query('billingSubscriptions').withIndex('provider_subscriptionId', q => q.eq('provider', provider).eq('subscriptionId', subscriptionId)).unique() : null
     const charged = subscription?.amount != null && subscription.currency ? { amount: subscription.amount, currency: subscription.currency } : {}
     await ctx.db.patch('billingRenewalConsents', row._id, { subscriptionId, consentedAt: at, ...charged })
     return true
