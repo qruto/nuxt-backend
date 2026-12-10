@@ -71,8 +71,8 @@ const ALL = [
   // Components
   { file: `${COMPONENTS}/index.md`, region: 'contract', source: 'test/nuxt/component-contract.ts', render: contractTable },
   { file: `${COMPONENTS}/index.md`, region: 'families', source: 'src/nuxt/registry/', render: familyTable },
-  ...Object.keys(FAMILY_PAGES).map((family, index) => ({ file: `${COMPONENTS}/${index + 1}.${family}.md`, region: `family-${family}`, source: 'src/runtime/vue/components', render: () => familySections(family) })),
-  { file: `${COMPONENTS}/5.theme-tokens.md`, region: 'tokens', source: 'src/runtime/vue/components/tokens.css', render: tokensTable },
+  ...Object.keys(FAMILY_PAGES).map((family, index) => ({ file: `${COMPONENTS}/${index + 1}.${family}.md`, region: `family-${family}`, source: 'src/runtime', render: () => familySections(family) })),
+  { file: `${COMPONENTS}/5.theme-tokens.md`, region: 'tokens', source: 'src/runtime/core/components/tokens.css', render: tokensTable },
   { file: `${COMPONENTS}/5.theme-tokens.md`, region: 'families', source: 'test/nuxt/component-contract.ts', render: familiesTable },
   // Backend
   { file: `${BACKEND}/index.md`, region: 'setup-helpers', source: 'package.json and src/templates.ts', render: setupHelpersTable },

@@ -31,7 +31,8 @@ const DIRS = [
   'src/convex/flags',
   'src/convex/events',
   'src/convex/labels',
-  'src/runtime/vue/composables',
+  // Every domain's composables folder.
+  ...readdirSync(join(root, 'src/runtime'), { recursive: true, encoding: 'utf8' }).map(dir => dir.replaceAll('\\', '/')).filter(dir => /^[a-z]+\/composables$/.test(dir)).sort().map(dir => `src/runtime/${dir}`),
   'src/runtime/test-utils',
 ]
 // The entry files of the two domains whose other files are not held to this yet.

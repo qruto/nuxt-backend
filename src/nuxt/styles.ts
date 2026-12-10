@@ -28,19 +28,19 @@ export function styledCapabilities(rootDir: string): Set<UiCapability> {
 }
 
 /**
- * The stylesheets to load, by path under the runtime's components folder
- * (`tokens.css`, `billing/PricingPlanCard.css`), each with the registered
+ * The stylesheets to load, by path under the runtime folder
+ * (`core/components/tokens.css`, `billing/components/PricingPlanCard.css`), each with the registered
  * name it styles (shared ones have none). Only files that exist: a part with
  * no rules of its own has no stylesheet.
  *
  * @internal
  */
-export function packageStylesheets(componentsDir: string, capabilities: ReadonlySet<UiCapability>): Array<{ file: string, name?: string }> {
+export function packageStylesheets(runtimeDir: string, capabilities: ReadonlySet<UiCapability>): Array<{ file: string, name?: string }> {
   const shared = UI_SHARED_STYLES.filter(style => capabilities.has(style.capability)).map(style => ({ file: style.file }))
   const own = [...UI_ENTRIES, ...UI_INTERNALS]
     .filter(entry => capabilities.has(entry.capability))
     .map(entry => ({ file: `${uiPath(entry)}.css`, name: entry.kind === 'internal' ? undefined : entry.name }))
-  return [...shared, ...own].filter(style => existsSync(join(componentsDir, style.file)))
+  return [...shared, ...own].filter(style => existsSync(join(runtimeDir, style.file)))
 }
 
 /**
@@ -52,12 +52,12 @@ export function packageStylesheets(componentsDir: string, capabilities: Readonly
  */
 export function registerStyles(css: boolean | undefined, resolver: Resolver, nuxt: Nuxt): void {
   if (css === false) return
-  const componentsDir = resolver.resolve('./runtime/vue/components')
-  const styles = packageStylesheets(componentsDir, styledCapabilities(nuxt.options.rootDir))
-  const paths = new Map(styles.map(style => [join(componentsDir, style.file), style.name]))
+  const runtimeDir = resolver.resolve('./runtime')
+  const styles = packageStylesheets(runtimeDir, styledCapabilities(nuxt.options.rootDir))
+  const paths = new Map(styles.map(style => [join(runtimeDir, style.file), style.name]))
   nuxt.options.css.unshift(...paths.keys())
   nuxt.hook('components:extend', (components) => {
-    const ours = componentsDir.replaceAll('\\', '/')
+    const ours = runtimeDir.replaceAll('\\', '/')
     const replaced = new Set(components
       .filter(component => !component.filePath.replaceAll('\\', '/').startsWith(ours) && !component.filePath.includes('nuxt-backend/lazy/'))
       .map(component => component.pascalName))

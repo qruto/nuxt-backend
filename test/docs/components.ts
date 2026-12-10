@@ -111,7 +111,7 @@ export function namedComponents(source: string): string[] {
  * `$loadBackendClient` itself.
  */
 export const BACKEND_CALL = (() => {
-  const own = walk('src/runtime/vue/composables', ['.ts'])
+  const own = walk('src/runtime', ['.ts']).filter(file => file.includes('/composables/'))
     .flatMap(file => [...read(file).matchAll(/export (?:async )?(?:function|const) (use[A-Z]\w*)/g)].map(match => match[1]!))
     .filter(name => !['useBackendConfig', 'useLabels', 'useBackendPagePath'].includes(name))
   const base = ['useQuery', 'useQueries', 'usePaginatedQuery', 'useMutation', 'useAction', 'useConvex\\w*', 'useConnectionState', 'useAuthState', 'useBetterAuth']

@@ -5,11 +5,11 @@ import type { Composable } from './shared'
 
 /** Feature flags, read and administered. */
 export const rollout: readonly Composable[] = [
-  { name: 'useFlag', from: './runtime/vue/composables/use-flags' },
-  { name: 'useFlagAdmin', from: './runtime/vue/composables/use-flags' },
+  { name: 'useFlag', from: './runtime/flags/composables/use-flags' },
+  { name: 'useFlagAdmin', from: './runtime/flags/composables/use-flags' },
 ]
 
 /** An experiment's variant. */
 export const experiments: readonly Composable[] = [
-  { name: 'useExperiment', from: './runtime/vue/composables/use-experiment' },
+  { name: 'useExperiment', from: './runtime/flags/composables/use-experiment' },
 ]

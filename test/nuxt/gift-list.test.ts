@@ -30,18 +30,18 @@ const gifts = {
 }
 const withReauthentication = vi.fn(async <T>(action: () => Promise<T>) => action())
 
-vi.mock('../../src/runtime/vue/composables/use-gifts', () => ({ useGifts: () => gifts }))
-vi.mock('../../src/runtime/vue/composables/use-workspace', () => ({ useWorkspace: () => ({ workspaces: computed(() => workspaces.value) }) }))
-vi.mock('../../src/runtime/vue/composables/use-pricing', () => ({
+vi.mock('../../src/runtime/billing/composables/use-gifts', () => ({ useGifts: () => gifts }))
+vi.mock('../../src/runtime/auth/composables/use-workspace', () => ({ useWorkspace: () => ({ workspaces: computed(() => workspaces.value) }) }))
+vi.mock('../../src/runtime/billing/composables/use-pricing', () => ({
   usePricing: () => ({
     plans: computed(() => [{ key: 'pro', name: 'Pro' }]),
     packs: computed(() => [{ key: 'credits500', name: '500 credits' }]),
   }),
 }))
-vi.mock('../../src/runtime/vue/composables/use-reauthentication', () => ({ useReauthentication: () => ({ withReauthentication }) }))
+vi.mock('../../src/runtime/auth/composables/use-reauthentication', () => ({ useReauthentication: () => ({ withReauthentication }) }))
 
-const { default: GiftList } = await import('../../src/runtime/vue/components/billing/GiftList.vue')
-const { useGiftList } = await import('../../src/runtime/vue/composables/use-gift-list')
+const { default: GiftList } = await import('../../src/runtime/billing/components/GiftList.vue')
+const { useGiftList } = await import('../../src/runtime/billing/composables/use-gift-list')
 type GiftList = ReturnType<typeof useGiftList>
 
 /** useGiftList itself, mounted in a probe. */

@@ -15,7 +15,7 @@ const config = vi.hoisted(() => ({
   brand: {} as Record<string, string>,
   labels: {} as Record<string, Record<string, string>>,
 }))
-vi.mock('../../src/runtime/vue/composables/use-backend-config', () => ({ useBackendConfig: () => config }))
+vi.mock('../../src/runtime/core/composables/use-backend-config', () => ({ useBackendConfig: () => config }))
 
 enableAutoUnmount(afterEach)
 afterEach(() => {
@@ -29,7 +29,7 @@ const Message = defineComponent({
     return () => h('p', errorMessage(props.error))
   },
 })
-const { useLabels } = await import('../../src/runtime/vue/composables/use-labels')
+const { useLabels } = await import('../../src/runtime/core/composables/use-labels')
 const sentence = (error: unknown) => mount(Message, { props: { error } }).text()
 
 const required = backendError('invalid_input', { field: 'email', reason: 'required' })

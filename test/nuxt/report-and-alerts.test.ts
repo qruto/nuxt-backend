@@ -4,9 +4,9 @@ import { mount } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
 import { backendError } from '#hub/errors'
-import { useReportForm, type UseReportFormReturn } from '../../src/runtime/vue/composables/use-report-form'
-import { useSignInAlerts, type UseSignInAlertsReturn } from '../../src/runtime/vue/composables/use-sign-in-alerts'
-import type { SignInAlert } from '../../src/runtime/vue/components/account/security-alerts'
+import { useReportForm, type UseReportFormReturn } from '../../src/runtime/ai/composables/use-report-form'
+import { useSignInAlerts, type UseSignInAlertsReturn } from '../../src/runtime/auth/composables/use-sign-in-alerts'
+import type { SignInAlert } from '../../src/runtime/auth/components/account/security-alerts'
 
 // The two headless composables of the UI kit: a signed-in person's report of
 // one thing (`useReportForm`, over `reportContent`) and the account's
@@ -30,9 +30,9 @@ vi.mock('nuxt-convex-module/client', async importOriginal => ({
 // The page the form is on: a strip's own page unless a test moves it.
 mockNuxtImport('useRoute', () => () => route)
 mockNuxtImport('useRequestURL', () => () => new URL(`https://panels.example${route.fullPath}#appeal=secret`))
-vi.mock('../../src/runtime/vue/composables/use-human-check', () => ({ useHumanCheck: () => ({ token: async () => 'human-token' }) }))
-vi.mock('../../src/runtime/vue/composables/use-backend-page-path', () => ({ useBackendPagePath: () => computed(() => '/report') }))
-vi.mock('../../src/runtime/vue/components/account/security-alerts', async importOriginal => ({
+vi.mock('../../src/runtime/protection/composables/use-human-check', () => ({ useHumanCheck: () => ({ token: async () => 'human-token' }) }))
+vi.mock('../../src/runtime/core/composables/use-backend-page-path', () => ({ useBackendPagePath: () => computed(() => '/report') }))
+vi.mock('../../src/runtime/auth/components/account/security-alerts', async importOriginal => ({
   ...await importOriginal<Record<string, unknown>>(),
   useSignInAlertsState: () => ({
     alerts: computed(() => alerts.value as SignInAlert[] | undefined),
@@ -40,7 +40,7 @@ vi.mock('../../src/runtime/vue/components/account/security-alerts', async import
     error: computed(() => null),
   }),
 }))
-vi.mock('../../src/runtime/vue/composables/use-sessions', () => ({
+vi.mock('../../src/runtime/auth/composables/use-sessions', () => ({
   useSessions: () => ({ sessions: computed(() => sessions.value), revoke }),
 }))
 

@@ -6,7 +6,7 @@ import { makeFunctionReference } from 'convex/server'
 import { backendError } from '#hub/errors'
 import type { LiveAnnouncement } from '../../src/convex/email/announcements/index'
 import { createBackendMock, resetBackendMock } from 'nuxt-backend/test-utils'
-import { useAnnouncements, useAnnouncementsAdmin, type AnnouncementsApiRefs, type UseAnnouncementsReturn } from '../../src/runtime/vue/composables/use-announcements'
+import { useAnnouncements, useAnnouncementsAdmin, type AnnouncementsApiRefs, type UseAnnouncementsReturn } from '../../src/runtime/email/composables/use-announcements'
 
 // useAnnouncements over the backend mock: the notices an administrator
 // published that the signed-in person sees, live, and their dismissal,

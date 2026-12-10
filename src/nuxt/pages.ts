@@ -440,7 +440,7 @@ export function registerModulePages(options: ModuleOptions, resolver: Resolver, 
   warnOnCachedPrivatePages(nuxt, privatePagePaths(options.pages))
   watchAdminTabs(nuxt, resolved.admin)
   // The same rules wherever a router module mounts the pages again.
-  const files = new Map(mounting.map(def => [resolver.resolve(`./runtime/vue/pages/${def.file}`), def as BackendPageDef]))
+  const files = new Map(mounting.map(def => [resolver.resolve(`./runtime/pages/${def.file}`), def as BackendPageDef]))
   followLocalizedPages(nuxt, files, new Set(mounting.map(def => resolved[def.key])))
   // A private page's path follows the app's page that replaces it.
   decideReplacedPrivatePages(nuxt, files, privatePaths)
@@ -457,7 +457,7 @@ export function registerModulePages(options: ModuleOptions, resolver: Resolver, 
       const page: NuxtPage = {
         name: `backend-${def.file}`,
         path,
-        file: resolver.resolve(`./runtime/vue/pages/${def.file}.vue`),
+        file: resolver.resolve(`./runtime/pages/${def.file}.vue`),
         // The page guard asks for the sign-in, and holds a page with rules of
         // its own (the admin console's role, and its 404) to them.
         meta: def.auth ? { auth: def.access ?? true } : undefined,

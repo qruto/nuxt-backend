@@ -1,5 +1,5 @@
-import type { Passkey } from '../vue/utils/auth-session.js'
-import type { WorkspaceMember } from '../vue/composables/use-workspace.js'
+import type { Passkey } from '../auth/utils/auth-session.js'
+import type { WorkspaceMember } from '../auth/composables/use-workspace.js'
 import { freshId, type BackendMock, type BackendMockInvitation, type BackendMockWorkspace } from './mock.js'
 
 // What each auth client method answers when no test stubbed it: the answer

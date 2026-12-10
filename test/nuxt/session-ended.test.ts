@@ -9,9 +9,9 @@ import { useNuxtApp } from '#imports'
 // auth server last answered (a session key, `null` for signed out,
 // `undefined` while the answer is pending).
 
-const { isAuthGuarded, onFirstGuardedPage } = await import('../../src/runtime/vue/utils/page-rules')
-const { shareablePath, watchSessionEnd } = await import('../../src/runtime/vue/utils/session-end')
-const { markLocalSignOut } = await import('../../src/runtime/vue/utils/local-sign-out')
+const { isAuthGuarded, onFirstGuardedPage } = await import('../../src/runtime/auth/utils/page-rules')
+const { shareablePath, watchSessionEnd } = await import('../../src/runtime/auth/utils/session-end')
+const { markLocalSignOut } = await import('../../src/runtime/auth/utils/local-sign-out')
 
 const Page = defineComponent({ render: () => null })
 

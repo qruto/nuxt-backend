@@ -14,7 +14,7 @@ import { UI_ENTRIES, UI_PARTS, uiPath } from '../../src/ui/registry.ts'
 import { registeredComponents, summaryOf, tierOf } from './registry.mjs'
 import { docOf, docText, readText, root, sourceOf, ts } from './source.mjs'
 
-const COMPONENTS_DIR = 'src/runtime/vue/components'
+const RUNTIME_DIR = 'src/runtime'
 
 /** A sentence's first letter lowered, to follow a colon. */
 const lowerFirst = text => text.replace(/^([A-Z])(?=[a-z])/, first => first.toLowerCase())
@@ -145,7 +145,7 @@ function propsOf(file, name) {
 // --- Family pages ------------------------------------------------------------
 
 /** Every registered component, part and internal piece, by name, with its `.vue` file. */
-const REGISTERED_FILES = new Map(UI_ENTRIES.map(entry => [entry.name, `${COMPONENTS_DIR}/${uiPath(entry)}.vue`]))
+const REGISTERED_FILES = new Map(UI_ENTRIES.map(entry => [entry.name, `${RUNTIME_DIR}/${uiPath(entry)}.vue`]))
 
 /** Whether a template has the tag `<name>`, not merely one that starts with it (`<AuthForm>`, not `<AuthFormCode>`). */
 function rendersTag(text, name) {
@@ -194,7 +194,7 @@ function reachable(file, skip = new Set()) {
 }
 
 /** The frame every ready-made page renders through. */
-const FRAME = `${COMPONENTS_DIR}/shell/PageFrame.vue`
+const FRAME = `${RUNTIME_DIR}/shell/components/PageFrame.vue`
 
 /**
  * The ready-made pages that render a component: `own`, the pages whose
@@ -204,7 +204,7 @@ const FRAME = `${COMPONENTS_DIR}/shell/PageFrame.vue`
  * the frame's (`frameRenders`), on every page.
  */
 function pagesRendering(name) {
-  const pagesDir = 'src/runtime/vue/pages'
+  const pagesDir = 'src/runtime/pages'
   const pages = readdirSync(join(root, pagesDir)).map(entry => ({
     def: BACKEND_PAGE_DEFS.find(def => def.file === entry.replace(/\.vue$/, '')),
     file: `${pagesDir}/${entry}`,
@@ -321,7 +321,7 @@ const TOKEN_ROLES = {
 
 /** The shared tokens tokens.css declares in its first block, with their values. */
 function sharedTokens() {
-  const css = readText(`${COMPONENTS_DIR}/tokens.css`)
+  const css = readText(`${RUNTIME_DIR}/core/components/tokens.css`)
   const at = css.indexOf(':root {')
   const block = css.slice(at + ':root {'.length, css.indexOf('\n  }', at))
   return [...block.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/(--bk-[\w-]+):([^;]+);/g)].map(([, name, declared]) => {
@@ -333,12 +333,12 @@ function sharedTokens() {
 
 /** The component and part stylesheets: each one's file, the `data-*` families it styles, and the tokens it reads. */
 function familyStylesheets() {
-  return readdirSync(join(root, COMPONENTS_DIR), { recursive: true })
+  return readdirSync(join(root, RUNTIME_DIR), { recursive: true })
     .map(file => String(file).replace(/\\/g, '/'))
-    .filter(file => file.endsWith('.css') && !['tokens.css', 'shared.css'].includes(file))
+    .filter(file => file.endsWith('.css') && !['core/components/tokens.css', 'core/components/shared.css'].includes(file))
     .sort()
     .map((file) => {
-      const css = readText(`${COMPONENTS_DIR}/${file}`)
+      const css = readText(`${RUNTIME_DIR}/${file}`)
       const families = new Set(Object.values(COMPONENT_CONTRACT).map(row => row.family).filter(family => family && css.includes(`[data-${family}`)))
       return { file, families: [...families], reads: new Set([...css.matchAll(/var\((--bk-[\w-]+)/g)].map(([, token]) => token)) }
     })
@@ -346,7 +346,7 @@ function familyStylesheets() {
 
 /** The tokens shared.css reads in a rule on `[data-backend]`, the root of every packaged component and page. */
 function everyComponentReads() {
-  const css = readText(`${COMPONENTS_DIR}/shared.css`).replace(/\/\*[\s\S]*?\*\//g, '')
+  const css = readText(`${RUNTIME_DIR}/core/components/shared.css`).replace(/\/\*[\s\S]*?\*\//g, '')
   return new Set([...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
     .filter(([, selector]) => selector.includes('[data-backend]'))
     .flatMap(([, , body]) => [...body.matchAll(/var\((--bk-[\w-]+)/g)].map(([, token]) => token)))
@@ -372,7 +372,7 @@ export function familiesTable() {
   return table(['Family', 'Components', 'Stylesheets', 'Family tokens'], families.map((family) => {
     const components = Object.entries(COMPONENT_CONTRACT).filter(([, row]) => row.family === family).map(([name]) => componentLink(name))
     const files = sheets.filter(candidate => candidate.families.includes(family)).map(sheet => sheet.file)
-    const own = [...new Set(files.flatMap(file => [...readText(`${COMPONENTS_DIR}/${file}`).matchAll(/(--[a-z]+-[\w-]+):/g)].map(([, token]) => token)))].filter(token => token.startsWith(`--${family}-`))
+    const own = [...new Set(files.flatMap(file => [...readText(`${RUNTIME_DIR}/${file}`).matchAll(/(--[a-z]+-[\w-]+):/g)].map(([, token]) => token)))].filter(token => token.startsWith(`--${family}-`))
     return [code(`data-${family}`), components.join(', '), files.length ? codes(files) : 'none: unstyled', codes(own)]
   }))
 }

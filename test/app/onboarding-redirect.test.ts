@@ -4,7 +4,7 @@ import { flushPromises } from '@vue/test-utils'
 import { useNuxtApp } from '#imports'
 import { defineComponent, h, ref } from 'vue'
 import { createBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
-import { leavesAlone, ONBOARDING_REDIRECT_WINDOW_MS, watchOnboarding } from '../../src/runtime/vue/utils/onboarding-redirect'
+import { leavesAlone, ONBOARDING_REDIRECT_WINDOW_MS, watchOnboarding } from '../../src/runtime/auth/utils/onboarding-redirect'
 
 // The one redirect that leads a new account to /welcome: right after
 // sign-up, after the required consents, never during an administrator's

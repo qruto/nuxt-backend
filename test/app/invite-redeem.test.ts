@@ -5,7 +5,7 @@ import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { clearNuxtData } from '#app'
 import { backendError } from '#hub/errors'
 import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
-import { forgetInvite, keptInvite } from '../../src/runtime/vue/utils/kept-invite'
+import { forgetInvite, keptInvite } from '../../src/runtime/access/utils/kept-invite'
 import { registerComponents } from '../helpers/register-components'
 
 // The page an access link opens, `/invite`: the test app has no pages, so
@@ -14,7 +14,7 @@ const route = reactive<{ path: string, fullPath: string, params: Record<string, 
 mockNuxtImport('useRoute', () => () => route)
 
 await registerComponents('InviteRedeem')
-const { default: InviteRedeem } = await import('../../src/runtime/vue/components/auth/InviteRedeem.vue')
+const { default: InviteRedeem } = await import('../../src/runtime/access/components/InviteRedeem.vue')
 
 // <InviteRedeem> over the backend mock, built on useInvite: a link's token
 // checked on arrival, a code typed by hand when no link brought one that

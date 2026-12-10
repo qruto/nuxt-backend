@@ -68,7 +68,7 @@ export function apiPageOf(slug) {
   return existsSync(join(root, 'website/content', REFERENCE_DIR, `${slug}.md`)) ? `${REFERENCE_ROUTE}/${slug}` : undefined
 }
 
-/** A file's basename, which names its generated API page: `src/runtime/vue/composables/use-auth.ts` → `use-auth`. */
+/** A file's basename, which names its generated API page: `src/runtime/auth/composables/use-auth.ts` → `use-auth`. */
 export const basename = file => file.slice(file.lastIndexOf('/') + 1).replace(/\.ts$/, '')
 
 /** The first sentence of an export's doc comment. */

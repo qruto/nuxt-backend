@@ -6,7 +6,7 @@ import { createBackendMock, resetBackendMock } from 'nuxt-backend/test-utils'
 import { registerComponents } from '../helpers/register-components'
 
 await registerComponents('AdminQueue')
-const { default: AdminQueue } = await import('../../src/runtime/vue/components/admin/AdminQueue.vue')
+const { default: AdminQueue } = await import('../../src/runtime/auth/components/admin/AdminQueue.vue')
 
 // The admin console's Queue tab over the backend mock: the queue at a
 // glance, the tiers with their trimmed slots, the models, the jobs and the

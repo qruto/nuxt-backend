@@ -369,7 +369,7 @@ describe('the site\'s playground pages', () => {
   })
 
   it('knows every module component that lights a primary of its own', () => {
-    const filling = walk('src/runtime/vue/components', ['.css'])
+    const filling = walk('src/runtime', ['.css'])
       .filter(file => /background:\s*var\(--(?:bk|auth)-accent\)/.test(read(file)))
       .map(file => file.slice(file.lastIndexOf('/') + 1))
     expect([...new Set(Object.values(MODULE_PRIMARIES).flat())].sort()).toEqual(filling.sort())

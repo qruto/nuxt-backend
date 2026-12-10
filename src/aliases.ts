@@ -65,9 +65,9 @@ export function getBackendAliases(rootDir: string, runtimeDir?: string): Record<
     // file imports from (src/cli/eject.ts): the package's, not the app's.
     ...(runtimeDir
       ? {
-          '#backend/a11y': join(runtimeDir, 'vue/a11y'),
-          '#backend/parts': join(runtimeDir, 'vue/parts'),
-          '#backend/runtime': join(runtimeDir, 'vue'),
+          '#backend/a11y': join(runtimeDir, 'core/a11y'),
+          '#backend/parts': join(runtimeDir, 'parts'),
+          '#backend/runtime': runtimeDir,
         }
       : {}),
     '#backend': backendDir,

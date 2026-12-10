@@ -7,7 +7,7 @@ import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-back
 import { registerComponents } from '../helpers/register-components'
 
 await registerComponents('AdminAccess')
-const { default: AdminAccess } = await import('../../src/runtime/vue/components/admin/AdminAccess.vue')
+const { default: AdminAccess } = await import('../../src/runtime/auth/components/admin/AdminAccess.vue')
 
 // The admin console's Access tab over the backend mock: the codes and links
 // it makes (each shown once, a link as an address on this site), the copy of

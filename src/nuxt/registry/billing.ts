@@ -5,25 +5,25 @@ import type { Composable } from './shared'
 
 /** Plans, credits, orders, gifts, withdrawal and referrals: everything the billing pages read. */
 export const commerce: readonly Composable[] = [
-  { name: 'useBilling', from: './runtime/vue/composables/use-billing' },
-  { name: 'useFeatures', from: './runtime/vue/composables/use-features' },
-  { name: 'useCredits', from: './runtime/vue/composables/use-credits' },
-  { name: 'usePricing', from: './runtime/vue/composables/use-pricing' },
-  { name: 'usePlanChange', from: './runtime/vue/composables/use-plan-change' },
-  { name: 'useBillingSection', from: './runtime/vue/composables/use-billing-section' },
-  { name: 'useCampaign', from: './runtime/vue/composables/use-campaign' },
-  { name: 'useOrders', from: './runtime/vue/composables/use-orders' },
-  { name: 'useUsage', from: './runtime/vue/composables/use-usage' },
-  { name: 'useGifts', from: './runtime/vue/composables/use-gifts' },
-  { name: 'useGiftList', from: './runtime/vue/composables/use-gift-list' },
-  { name: 'useGiftForm', from: './runtime/vue/composables/use-gift-form' },
-  { name: 'useWithdrawal', from: './runtime/vue/composables/use-withdrawal' },
-  { name: 'useReferrals', from: './runtime/vue/composables/use-referrals' },
-  { name: 'useReferralInvite', from: './runtime/vue/composables/use-referral-invite' },
-  { name: 'useReferralAdmin', from: './runtime/vue/composables/use-referral-admin' },
+  { name: 'useBilling', from: './runtime/billing/composables/use-billing' },
+  { name: 'useFeatures', from: './runtime/billing/composables/use-features' },
+  { name: 'useCredits', from: './runtime/billing/composables/use-credits' },
+  { name: 'usePricing', from: './runtime/billing/composables/use-pricing' },
+  { name: 'usePlanChange', from: './runtime/billing/composables/use-plan-change' },
+  { name: 'useBillingSection', from: './runtime/billing/composables/use-billing-section' },
+  { name: 'useCampaign', from: './runtime/billing/composables/use-campaign' },
+  { name: 'useOrders', from: './runtime/billing/composables/use-orders' },
+  { name: 'useUsage', from: './runtime/billing/composables/use-usage' },
+  { name: 'useGifts', from: './runtime/billing/composables/use-gifts' },
+  { name: 'useGiftList', from: './runtime/billing/composables/use-gift-list' },
+  { name: 'useGiftForm', from: './runtime/billing/composables/use-gift-form' },
+  { name: 'useWithdrawal', from: './runtime/billing/composables/use-withdrawal' },
+  { name: 'useReferrals', from: './runtime/billing/composables/use-referrals' },
+  { name: 'useReferralInvite', from: './runtime/billing/composables/use-referral-invite' },
+  { name: 'useReferralAdmin', from: './runtime/billing/composables/use-referral-admin' },
 ]
 
 /** An amount as the billing pages show it. */
 export const format: readonly Composable[] = [
-  { name: 'formatBillingAmount', from: './runtime/vue/composables/billing-format' },
+  { name: 'formatBillingAmount', from: './runtime/billing/composables/billing-format' },
 ]

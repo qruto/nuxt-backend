@@ -30,7 +30,7 @@ mockNuxtImport('useRouter', original => () => router.starting
   : (original as () => unknown)())
 const current = router.current
 
-const { default: plugin } = await import('../../src/runtime/vue/plugins/first-touch')
+const { default: plugin } = await import('../../src/runtime/plugins/first-touch')
 
 // The claim loads on demand: its first load is a cold transform under the test runner.
 const LOADED = { timeout: 15_000 }

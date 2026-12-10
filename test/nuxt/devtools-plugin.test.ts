@@ -51,13 +51,13 @@ vi.mock('nuxt-convex-module/client', () => ({
   useQuery: (query: { rows: unknown }) => ref(query.rows),
   useConvex: () => ({ action: convexAction }),
 }))
-vi.mock('../../src/runtime/vue/utils/namespace', () => ({
+vi.mock('../../src/runtime/core/utils/namespace', () => ({
   useApiNamespace: (name: string) => namespaces.get(name),
 }))
 vi.mock('#hub/auth-session', () => ({ useAuthSession: () => auth }))
-vi.mock('../../src/runtime/vue/composables/use-billing', () => ({ useBilling: () => billing }))
-vi.mock('../../src/runtime/vue/composables/use-features', () => ({ useFeatures: () => features }))
-vi.mock('../../src/runtime/vue/composables/use-workspace', () => ({ useWorkspace: () => organization }))
+vi.mock('../../src/runtime/billing/composables/use-billing', () => ({ useBilling: () => billing }))
+vi.mock('../../src/runtime/billing/composables/use-features', () => ({ useFeatures: () => features }))
+vi.mock('../../src/runtime/auth/composables/use-workspace', () => ({ useWorkspace: () => organization }))
 
 // A live query in the real composable: the rows are there as soon as it is created.
 const sessions = {
@@ -70,11 +70,11 @@ const sessions = {
 }
 const emailStatus = ref<{ status: string } | null | undefined>(undefined)
 const emailError = ref<{ code: string, data: Record<string, unknown>, message: string } | null>(null)
-vi.mock('../../src/runtime/vue/composables/use-sessions', async importOriginal => ({
+vi.mock('../../src/runtime/auth/composables/use-sessions', async importOriginal => ({
   ...(await importOriginal<Record<string, unknown>>()),
   useSessions: () => sessions,
 }))
-vi.mock('../../src/runtime/vue/composables/use-passkeys', () => ({
+vi.mock('../../src/runtime/auth/composables/use-passkeys', () => ({
   usePasskeys: () => ({
     passkeys: ref([{ id: 'sentinel-passkey-id', name: 'Laptop', deviceType: 'multiDevice', backedUp: true, createdAt: '2026-09-03T00:00:00.000Z' }]),
     isLoading: ref(false),
@@ -82,14 +82,14 @@ vi.mock('../../src/runtime/vue/composables/use-passkeys', () => ({
     refresh: vi.fn(async () => {}),
   }),
 }))
-vi.mock('../../src/runtime/vue/composables/use-gifts', () => ({
+vi.mock('../../src/runtime/billing/composables/use-gifts', () => ({
   // A claim is the recipient's own click: the panel gets no way to make one.
   useGifts: () => {
     const received = ref([{ status: 'paid' }, { status: 'claimed' }, { status: 'claimed' }])
     return { received, unclaimed: computed(() => received.value.filter(gift => gift.status === 'paid')) }
   },
 }))
-vi.mock('../../src/runtime/vue/composables/use-notifications', () => ({
+vi.mock('../../src/runtime/email/composables/use-notifications', () => ({
   // The inbox's first page: what the panel lists, with the channels each went out on.
   useNotifications: () => ({
     items: ref([{ id: 'sentinel-notification-id', type: 'auth.passkey_added', title: 'A passkey was added', body: null, link: '/security', at: 1_790_000_000_000, read: false, channels: ['app'], actor: { kind: 'you', name: 'Ada' }, workspace: null, data: {} }]),
@@ -98,7 +98,7 @@ vi.mock('../../src/runtime/vue/composables/use-notifications', () => ({
     error: ref(null),
   }),
 }))
-vi.mock('../../src/runtime/vue/composables/use-email-status', () => ({
+vi.mock('../../src/runtime/email/composables/use-email-status', () => ({
   useEmailStatus: () => ({
     data: emailStatus,
     status: computed(() => emailStatus.value?.status),

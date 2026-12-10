@@ -89,12 +89,12 @@
     // src/nuxt/installable.ts: the web push worker, and the web app manifest once the icons and the brand name are in place.
     "src/runtime/server/push-worker.ts",
     "src/runtime/server/manifest.ts",
-    "src/runtime/vue/plugins/monitoring-log.client.ts",
+    "src/runtime/plugins/monitoring-log.client.ts",
     "src/runtime/monitoring/sdk/*.ts",
     // nuxt.options.css.unshift() from src/nuxt/styles.ts, by the paths the
     // UI registry (src/ui/registry.ts) names: the tokens, the shared rules and
     // one stylesheet per component and part.
-    "src/runtime/vue/components/**/*.css",
+    "src/runtime/*/components/**/*.css",
     // backendTestAliases() (nuxt-backend/test-utils) names them by path, as
     // the Vite alias targets that stand in for the base module's client entry
     // and the Better Auth client.
@@ -114,18 +114,27 @@
     // The `#convex/auth-client` contract: the base module imports `authClient`
     // and its `AuthClient` type through the alias src/module.ts points at this
     // file; nothing here imports it by path.
-    { "file": "src/runtime/vue/auth-client.ts", "exports": ["AuthClient"] },
+    { "file": "src/runtime/auth/client/auth-client.ts", "exports": ["AuthClient"] },
     // Auto-imports registered by name (addImports / addComponent in
     // src/nuxt/registry/, frozen by test/nuxt/public-surface.test.ts): the app
     // reaches them through the auto-import, never by importing the file.
-    { "file": "src/runtime/vue/composables/base-aliases.ts", "exports": ["useConnectionState", "useBackendClient"] },
-    { "file": "src/runtime/vue/composables/use-ai-stream.ts", "exports": ["useAiStream"] },
-    { "file": "src/runtime/vue/composables/use-access.ts", "exports": ["useAccessPhase"] },
-    { "file": "src/runtime/vue/composables/use-experiment.ts", "exports": ["useExperiment"] },
-    { "file": "src/runtime/vue/utils/backend-error.ts", "exports": ["getBackendError"] },
+    { "file": "src/runtime/data/composables/base-aliases.ts", "exports": ["useConnectionState", "useBackendClient"] },
+    { "file": "src/runtime/ai/composables/use-ai-stream.ts", "exports": ["useAiStream"] },
+    { "file": "src/runtime/access/composables/use-access.ts", "exports": ["useAccessPhase"] },
+    { "file": "src/runtime/flags/composables/use-experiment.ts", "exports": ["useExperiment"] },
+    { "file": "src/runtime/core/utils/backend-error.ts", "exports": ["getBackendError"] },
+    // The same name on both sides of a boundary, on purpose: a type the client
+    // restates beside the server's or the build's, and the two label
+    // registries, the build's and the page's. fallow compares them since the
+    // runtime left the folder its Nuxt plugin reads as entry points.
+    { "file": "src/runtime/billing/composables/use-billing.ts", "exports": ["BenefitKind", "EntitlementBenefit", "EntitlementMeter"] },
+    { "file": "src/runtime/events/composables/use-activation.ts", "exports": ["ActivationTask"] },
+    { "file": "src/runtime/core/composables/use-backend-page-path.ts", "exports": ["BackendPageKey"] },
+    { "file": "src/runtime/auth/utils/auth-session.ts", "exports": ["SignInMethod"] },
+    { "file": "src/runtime/core/utils/label-registry.ts", "exports": ["registerLabels"] },
     // Documented on the useBilling reference page beside formatBillingAmount;
     // the packaged components read dates through formatBillingDate instead.
-    { "file": "src/runtime/vue/composables/use-billing.ts", "exports": ["toBillingDate"] }
+    { "file": "src/runtime/billing/composables/use-billing.ts", "exports": ["toBillingDate"] }
   ],
 
   // Installed on purpose, never imported by name.
@@ -188,14 +197,14 @@
     "ignore": [
       "**/_generated/**",
       "test/**",
-      "src/runtime/vue/composables/**",
+      "src/runtime/*/composables/**",
       "src/templates.ts",
       // The docs site and the shipped stylesheets: design-system values
       // restated per surface (a custom property's var()s resolve on the
       // element that declares it, so a scoped override restates the whole
       // value) and demo pages that repeat a layout on purpose.
       "website/**",
-      "src/runtime/vue/components/**/*.css"
+      "src/runtime/*/components/**/*.css"
     ],
     // Reviewed clone groups, by fingerprint and instance count: a change to
     // either reports the group again. Each is a Convex function's args that
@@ -226,7 +235,7 @@
     "ignore": [
       "test/**",
       "**/_generated/**",
-      "src/runtime/vue/composables/**",
+      "src/runtime/*/composables/**",
       // The demo apps, not the library: the playground pages and the DevTools
       // panel are one `<template>` each, and a template's branching is its
       // content. The gate is for what ships in the package.
@@ -279,14 +288,14 @@
         "reason": "The env-push decision table (set / skip / plan / fail per variable class and deployment kind); the cases are the documented behaviour."
       },
       {
-        "files": ["src/runtime/vue/components/billing/PricingTable.vue"],
+        "files": ["src/runtime/billing/components/PricingTable.vue"],
         "functions": ["planAction"],
         "maxCyclomatic": 27,
         "maxCognitive": 36,
         "reason": "Which button a plan shows (subscribe / switch / current / manage / gift) from subscription state, entitlement and catalog flags — a product decision table the docs spell out."
       },
       {
-        "files": ["src/runtime/vue/components/**/*.vue"],
+        "files": ["src/runtime/*/components/**/*.vue"],
         "functions": ["<template>"],
         "maxCyclomatic": 32,
         "maxCognitive": 72,

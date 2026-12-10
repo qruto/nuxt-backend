@@ -30,12 +30,12 @@ vi.mock('nuxt-convex-module/client', async original => ({
   }),
 }))
 
-const { useAuditLog } = await import('../../src/runtime/vue/composables/use-audit-log')
+const { useAuditLog } = await import('../../src/runtime/events/composables/use-audit-log')
 const { registerComponents } = await import('../helpers/register-components')
 await registerComponents('AuditLog')
-const { default: AuditLog } = await import('../../src/runtime/vue/components/workspaces/AuditLog.vue')
+const { default: AuditLog } = await import('../../src/runtime/events/components/AuditLog.vue')
 const { ConvexAuthStateKey } = await import('nuxt-convex-module/client')
-const { BackendApiKey } = await import('../../src/runtime/vue/utils/namespace')
+const { BackendApiKey } = await import('../../src/runtime/core/utils/namespace')
 
 const api = { listActivity: 'audit:listActivity', listWorkspaceActivity: 'audit:listWorkspaceActivity', listAllActivity: 'audit:listAllActivity' } as never
 const AT = Date.parse('2026-10-19T10:00:00.000Z')

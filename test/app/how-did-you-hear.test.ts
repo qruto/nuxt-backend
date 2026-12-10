@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { createBackendMock } from 'nuxt-backend/test-utils'
-import HowDidYouHear from '../../src/runtime/vue/components/account/HowDidYouHear.vue'
+import HowDidYouHear from '../../src/runtime/events/components/HowDidYouHear.vue'
 
 // <HowDidYouHear> on the backend mock. The deployment updates the live
 // `getSource` before `recordSource` resolves, as Convex does: the answer this

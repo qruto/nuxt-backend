@@ -29,8 +29,8 @@ vi.mock('nuxt-convex-module/presence/client', async () => {
   }
 })
 
-const { useRoomPresence } = await import('../../src/runtime/vue/composables/use-room-presence')
-const { BackendApiKey } = await import('../../src/runtime/vue/utils/namespace')
+const { useRoomPresence } = await import('../../src/runtime/data/composables/use-room-presence')
+const { BackendApiKey } = await import('../../src/runtime/core/utils/namespace')
 const api = { list: 'presence:list', heartbeat: 'presence:heartbeat', disconnect: 'presence:disconnect' }
 
 function host(roomId: MaybeRefOrGetter<string>, options: { withApi?: boolean } = {}) {

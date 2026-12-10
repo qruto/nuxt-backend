@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createBackendMock, resetBackendMock } from 'nuxt-backend/test-utils'
-import { useJob } from '../../src/runtime/vue/composables/use-job'
+import { useJob } from '../../src/runtime/ai/composables/use-job'
 
 // useJob over the backend mock: a queued job's place in line, a running
 // one's progress, a failed one's catalog error, and cancel through

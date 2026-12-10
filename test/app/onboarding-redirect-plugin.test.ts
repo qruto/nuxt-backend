@@ -24,7 +24,7 @@ interface StandIn {
 const router = vi.hoisted(() => ({ starting: false, standIn: undefined as unknown }))
 mockNuxtImport('useRouter', original => () => (router.starting ? router.standIn : (original as () => unknown)()))
 
-const { default: plugin } = await import('../../src/runtime/vue/plugins/onboarding-redirect')
+const { default: plugin } = await import('../../src/runtime/plugins/onboarding-redirect')
 
 const page = (path: string, guarded = false): Route => ({ path, fullPath: path, matched: guarded ? [{ meta: { auth: true } }] : [] })
 const config = () => useRuntimeConfig().public as Record<string, unknown>

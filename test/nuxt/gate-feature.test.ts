@@ -6,8 +6,8 @@ import { ConvexError } from 'convex/values'
 import { ConvexClientKey, ConvexVueClient } from 'nuxt-convex-module/client'
 import { failClientQuery } from '../helpers/vue_test_utils'
 import { silentConnectLogger } from '../helpers/silent-logger'
-import Gate from '../../src/runtime/vue/components/shell/Gate.vue'
-import { BackendApiKey } from '../../src/runtime/vue/utils/namespace'
+import Gate from '../../src/runtime/shell/components/Gate.vue'
+import { BackendApiKey } from '../../src/runtime/core/utils/namespace'
 import { registerComponents } from '../helpers/register-components'
 
 await registerComponents('Gate')

@@ -187,7 +187,7 @@ export function registerMonitoring(resolver: Resolver, nuxt: Nuxt, wiring: Monit
     routeRules[LOCAL_LOG_ROUTE] = defu(routeRules[LOCAL_LOG_ROUTE], { security: { xssValidator: false as const, rateLimiter: false as const } })
     const localLog = resolver.resolve('./runtime/server/monitoring/local-log')
     addNitroPlugin({ nitro2: localLog, nitro3: localLog })
-    addPlugin({ src: resolver.resolve('./runtime/vue/plugins/monitoring-log.client'), mode: 'client' })
+    addPlugin({ src: resolver.resolve('./runtime/plugins/monitoring-log.client'), mode: 'client' })
   }
 }
 

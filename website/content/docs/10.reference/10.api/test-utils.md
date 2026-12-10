@@ -121,9 +121,6 @@ An invitation sent to the account, with what the invitation page shows about it.
 
 | Property | Type | Description | Inherited from |
 | ------ | ------ | ------ | ------ |
-| <a id="workspacename"></a> `workspaceName?` | `string` | **`Experimental`** Default: the workspace's name when the account knows it, else its id. | - |
-| <a id="workspaceslug"></a> `workspaceSlug?` | `string` | **`Experimental`** Default: the workspace's slug when the account knows it, else its id. | - |
-| <a id="inviteremail"></a> `inviterEmail?` | `string` | **`Experimental`** Default: `'inviter@example.com'`. | - |
 | <a id="id-2"></a> `id` | `string` | **`Experimental`** | `ReceivedInvitation.id` |
 | <a id="email-1"></a> `email` | `string` | **`Experimental`** | `ReceivedInvitation.email` |
 | <a id="role-2"></a> `role?` | `string` \| `null` | **`Experimental`** | `ReceivedInvitation.role` |
@@ -131,6 +128,9 @@ An invitation sent to the account, with what the invitation page shows about it.
 | <a id="workspaceid"></a> `workspaceId` | `string` | **`Experimental`** | `ReceivedInvitation.workspaceId` |
 | <a id="inviterid"></a> `inviterId` | `string` | **`Experimental`** | `ReceivedInvitation.inviterId` |
 | <a id="expiresat"></a> `expiresAt` | `string` \| `number` \| `Date` | **`Experimental`** | `ReceivedInvitation.expiresAt` |
+| <a id="workspacename"></a> `workspaceName?` | `string` | **`Experimental`** Default: the workspace's name when the account knows it, else its id. | - |
+| <a id="workspaceslug"></a> `workspaceSlug?` | `string` | **`Experimental`** Default: the workspace's slug when the account knows it, else its id. | - |
+| <a id="inviteremail"></a> `inviterEmail?` | `string` | **`Experimental`** Default: `'inviter@example.com'`. | - |
 
 ***
 

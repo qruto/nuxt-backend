@@ -39,7 +39,7 @@ export const HUBS = {
   '#hub/billing-records': 'src/convex/billing/types/records.ts',
   '#hub/billing-sync': 'src/cli/billing/sync.ts',
   '#hub/convex-cli': 'src/convex-cli.ts',
-  '#hub/auth-session': 'src/runtime/vue/utils/auth-session.ts',
+  '#hub/auth-session': 'src/runtime/auth/utils/auth-session.ts',
 } as const satisfies Record<`#hub/${string}`, string>
 
 type ExportTarget = string | { types?: string, import?: string, default?: string }

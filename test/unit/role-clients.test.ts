@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { adminClient as betterAuthAdminClient, organizationClient as betterAuthOrganizationClient, twoFactorClient as betterAuthTwoFactorClient } from 'better-auth/client/plugins'
 import type { BetterAuthClientPlugin } from 'better-auth/client'
-import { adminClient } from '../../src/runtime/vue/admin-client'
-import { organizationClient } from '../../src/runtime/vue/organization-client'
-import { twoFactorClient } from '../../src/runtime/vue/two-factor-client'
+import { adminClient } from '../../src/runtime/auth/client/admin-client'
+import { organizationClient } from '../../src/runtime/auth/client/organization-client'
+import { twoFactorClient } from '../../src/runtime/auth/client/two-factor-client'
 
 // The package's admin and organization client plugins are Better Auth's
-// without the error-code tables (src/runtime/vue/admin-client.ts,
+// without the error-code tables (src/runtime/auth/client/admin-client.ts,
 // organization-client.ts), which keeps those tables out of every page's
 // entry. Everything a client does with a plugin at runtime must match
 // Better Auth's own plugin of the installed version: a Better Auth update

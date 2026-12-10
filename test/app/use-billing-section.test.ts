@@ -6,11 +6,11 @@ import { clearNuxtData, useState } from '#app'
 import { backendError } from '#hub/errors'
 import type { PricedPlan, Pricing } from '#hub/billing-records'
 import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
-import { PLAN_STATES, useBillingSection, type UseBillingSectionReturn } from '../../src/runtime/vue/composables/use-billing-section'
-import { finishingCheckout } from '../../src/runtime/vue/utils/checkout-return'
+import { PLAN_STATES, useBillingSection, type UseBillingSectionReturn } from '../../src/runtime/billing/composables/use-billing-section'
+import { finishingCheckout } from '../../src/runtime/billing/utils/checkout-return'
 
 // Where the provider's page opens: nowhere, here.
-vi.mock('../../src/runtime/vue/utils/open-url', () => ({ openProviderUrl: vi.fn() }))
+vi.mock('../../src/runtime/billing/utils/open-url', () => ({ openProviderUrl: vi.fn() }))
 
 // useBillingSection over the backend mock, the way a billing settings page
 // of an app's own reads it: the state the plan is in, a failed read as a

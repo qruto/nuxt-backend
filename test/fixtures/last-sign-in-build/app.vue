@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useLastSignInState } from '../../../src/runtime/vue/utils/last-sign-in'
+import { useLastSignInState } from '../../../src/runtime/auth/utils/last-sign-in'
 
 const method = useLastSignInState()
 </script>

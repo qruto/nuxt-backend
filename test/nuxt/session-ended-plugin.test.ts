@@ -16,7 +16,7 @@ const inContext = vi.hoisted(() => ({ calls: [] as boolean[] }))
 /** The sign-in path each watch the plugin starts was given. */
 const watched = vi.hoisted(() => ({ loginPaths: [] as unknown[] }))
 
-vi.mock('../../src/runtime/vue/utils/session-end', async (original) => {
+vi.mock('../../src/runtime/auth/utils/session-end', async (original) => {
   const actual = await original<{ watchSessionEnd: (app: unknown, options: { loginPath: unknown }) => unknown }>()
   return {
     ...actual,
@@ -45,7 +45,7 @@ vi.mock('nuxt-convex-module/better-auth/client', async () => {
   }
 })
 
-vi.mock('../../src/runtime/vue/utils/page-rules', async (original) => {
+vi.mock('../../src/runtime/auth/utils/page-rules', async (original) => {
   const actual = await original<Record<string, unknown>>()
   const isAuthGuarded = (route: { path: string }) => route.path.startsWith('/account')
   return {
@@ -61,7 +61,7 @@ vi.mock('../../src/runtime/vue/utils/page-rules', async (original) => {
   }
 })
 
-const { default: plugin } = await import('../../src/runtime/vue/plugins/session-ended')
+const { default: plugin } = await import('../../src/runtime/plugins/session-ended')
 
 describe('the session-ended plugin', () => {
   it('waits for a guarded page, loads the auth client in the app\'s context, and redirects to the configured sign-in page', async () => {

@@ -5,8 +5,8 @@ import { computed, getCurrentInstance, watch, type App } from 'vue'
 import { clearNuxtState, tryUseNuxtApp } from '#app'
 import { ConvexAuthStateKey, ConvexClientKey } from '#backend-test-utils/base-client'
 import { resetBetterAuthState } from 'nuxt-convex-module/testing'
-import { LAST_SIGN_IN_STATE } from '../vue/utils/last-sign-in.js'
-import { BackendApiKey, beforeApiRead } from '../vue/utils/namespace.js'
+import { LAST_SIGN_IN_STATE } from '../auth/utils/last-sign-in.js'
+import { BackendApiKey, beforeApiRead } from '../core/utils/namespace.js'
 import { activeBackendMock, callFunction, readQuery, registry } from './mock.js'
 
 // Where the mock meets the base module: a client and an auth state under the

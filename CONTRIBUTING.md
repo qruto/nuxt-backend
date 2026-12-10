@@ -270,7 +270,7 @@ resolves from the repository root, no undeclared dependency, no committed lockfi
 
 ## The Component Contract
 
-Every component the module registers from `src/runtime/vue/components/` keeps one contract, and
+Every component the module registers from `src/runtime/<domain>/components/` keeps one contract, and
 [`test/nuxt/component-contract.ts`](./test/nuxt/component-contract.ts) holds its row. A new
 component lands with its row, or `test/module/registration.test.ts` fails; a base-module
 component passed through under a neutral name goes in `CONTRACT_EXEMPT` there, with the reason.
@@ -413,9 +413,9 @@ Two rules keep the starter budget:
 
 - **The auth client stays eager; what a flow needs loads apart from the page.** Better Auth's
   `createAuthClient` takes its plugins at construction and the base module imports the client on
-  every page, so every plugin is registered in `src/runtime/vue/auth-client.ts`. Code a plugin
+  every page, so every plugin is registered in `src/runtime/auth/client/auth-client.ts`. Code a plugin
   needs only for one flow loads apart: the passkey plugin is the package's own
-  (`src/runtime/vue/passkey-client.ts`), Better Auth's with its WebAuthn ceremony
+  (`src/runtime/auth/client/passkey-client.ts`), Better Auth's with its WebAuthn ceremony
   (`@simplewebauthn/browser`) behind a dynamic import. That import must land *before* the tap:
   WebKit opens the WebAuthn prompt only while the tap's activation lasts, and a module load
   awaited inside the tap can outlast it. So the ceremony loads when the page is idle

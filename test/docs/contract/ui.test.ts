@@ -3,7 +3,7 @@ import { IMPERSONATION_SESSION_SECONDS } from '#hub/constants'
 import { REQUIRED_FUNCTION_EXPORTS } from '../../../src/contract'
 import { LABELS } from '#hub/labels'
 import { SENSITIVE_ACTIONS } from '../../../src/convex/core/sensitive-actions'
-import { ADMIN_TABS } from '../../../src/runtime/vue/components/admin/admin-tabs'
+import { ADMIN_TABS } from '../../../src/runtime/auth/components/admin/admin-tabs'
 import { contentFile, read } from '../helpers'
 
 // The docs contract (shared.ts says what it holds) for the UI: the admin

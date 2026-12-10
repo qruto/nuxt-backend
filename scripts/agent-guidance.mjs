@@ -161,8 +161,8 @@ function docsPages() {
 
 /** The rules `definePageMeta({ auth })` takes: the keys of `PageAccessRules`. */
 function pageAccessRuleKeys() {
-  const found = declarationOf('src/runtime/vue/utils/access-rules.ts', 'PageAccessRules')
-  if (!found || !ts.isInterfaceDeclaration(found.statement)) throw new Error('agent-guidance: found no PageAccessRules interface in src/runtime/vue/utils/access-rules.ts')
+  const found = declarationOf('src/runtime/auth/utils/access-rules.ts', 'PageAccessRules')
+  if (!found || !ts.isInterfaceDeclaration(found.statement)) throw new Error('agent-guidance: found no PageAccessRules interface in src/runtime/auth/utils/access-rules.ts')
   return found.statement.members.map(member => member.name.getText())
 }
 

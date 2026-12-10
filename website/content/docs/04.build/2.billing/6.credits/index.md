@@ -6,7 +6,7 @@ capability: billing
 demo: true
 playground: /playground/settings
 api: /docs/reference/api/use-credits
-source: src/runtime/vue/composables/use-credits.ts
+source: src/runtime/billing/composables/use-credits.ts
 navigation:
   icon: i-lucide-coins
 ---

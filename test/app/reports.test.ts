@@ -7,12 +7,12 @@ import { createBackendMock, resetBackendMock } from 'nuxt-backend/test-utils'
 import { registerComponents } from '../helpers/register-components'
 
 // The app's proof route is the server's; here the deployment checks nobody.
-vi.mock('../../src/runtime/vue/composables/use-human-check', () => ({ useHumanCheck: () => ({ mode: computed(() => 'off'), isPending: computed(() => false), error: ref(null), token: async () => null }) }))
+vi.mock('../../src/runtime/protection/composables/use-human-check', () => ({ useHumanCheck: () => ({ mode: computed(() => 'off'), isPending: computed(() => false), error: ref(null), token: async () => null }) }))
 
 await registerComponents('AdminReports', 'ReportNotice', 'ReportAppeal')
-const { default: AdminReports } = await import('../../src/runtime/vue/components/admin/AdminReports.vue')
-const { default: ReportNotice } = await import('../../src/runtime/vue/components/shell/ReportNotice.vue')
-const { default: ReportAppeal } = await import('../../src/runtime/vue/components/shell/ReportAppeal.vue')
+const { default: AdminReports } = await import('../../src/runtime/auth/components/admin/AdminReports.vue')
+const { default: ReportNotice } = await import('../../src/runtime/ai/components/ReportNotice.vue')
+const { default: ReportAppeal } = await import('../../src/runtime/ai/components/ReportAppeal.vue')
 
 // Content duties' screens over the backend mock: the admin console's
 // Reports tab (an intimate-image request first with its deadline, the
@@ -163,7 +163,7 @@ describe('useReportAppeal', () => {
   const decision = { title: 'A fox', action: 'hidden', reason: 'Harassment.', ground: 'terms', at: Date.UTC(2026, 9, 1), until: Date.now() + 100 * 24 * HOUR, appeal: null }
 
   async function mounted(token?: string | null, hash = '') {
-    const { useReportAppeal } = await import('../../src/runtime/vue/composables/use-report-appeal')
+    const { useReportAppeal } = await import('../../src/runtime/ai/composables/use-report-appeal')
     let state: ReturnType<typeof useReportAppeal> | undefined
     await mountSuspended(defineComponent({
       setup() {

@@ -4,7 +4,7 @@ import { flushPromises } from '@vue/test-utils'
 import { h } from 'vue'
 import { ConvexError } from 'convex/values'
 import { createBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
-import Gate from '../../src/runtime/vue/components/shell/Gate.vue'
+import Gate from '../../src/runtime/shell/components/Gate.vue'
 import { registerComponents } from '../helpers/register-components'
 
 await registerComponents('Gate')

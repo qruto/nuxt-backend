@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useNuxtApp, useRuntimeConfig } from '#imports'
-import plugin from '../../src/runtime/vue/plugins/protection.client'
-import { useHumanCheck } from '../../src/runtime/vue/composables/use-human-check'
-import { configureProtection, protectedRequests, protectionClient } from '../../src/runtime/vue/protection/state'
+import plugin from '../../src/runtime/plugins/protection.client'
+import { useHumanCheck } from '../../src/runtime/protection/composables/use-human-check'
+import { configureProtection, protectedRequests, protectionClient } from '../../src/runtime/protection/state'
 import { getBackendError } from '#hub/errors'
 
 // The browser's half of bot protection, on the test's own Nuxt app: the
@@ -15,7 +15,7 @@ import { getBackendError } from '#hub/errors'
 const initBotId = vi.fn()
 vi.mock('botid/client/core', () => ({ initBotId }))
 const challengeAnswer = vi.fn()
-vi.mock('../../src/runtime/vue/protection/challenge', () => ({ challengeAnswer }))
+vi.mock('../../src/runtime/protection/challenge', () => ({ challengeAnswer }))
 
 const SITE_KEY = '1x00000000000000000000AA'
 
@@ -192,7 +192,7 @@ describe('the challenge widget', () => {
   }
 
   async function realAnswer() {
-    const { challengeAnswer: answer } = await vi.importActual<typeof import('../../src/runtime/vue/protection/challenge')>('../../src/runtime/vue/protection/challenge')
+    const { challengeAnswer: answer } = await vi.importActual<typeof import('../../src/runtime/protection/challenge')>('../../src/runtime/protection/challenge')
     return answer
   }
 

@@ -6,11 +6,11 @@ import type { Composable } from './shared'
 
 /** Content reports and their appeals. */
 export const reports: readonly Composable[] = [
-  { name: 'useReportForm', from: './runtime/vue/composables/use-report-form' },
-  { name: 'useReportAppeal', from: './runtime/vue/composables/use-report-appeal' },
+  { name: 'useReportForm', from: './runtime/ai/composables/use-report-form' },
+  { name: 'useReportAppeal', from: './runtime/ai/composables/use-report-appeal' },
 ]
 
 /** The bot check. */
 export const humanCheck: readonly Composable[] = [
-  { name: 'useHumanCheck', from: './runtime/vue/composables/use-human-check' },
+  { name: 'useHumanCheck', from: './runtime/protection/composables/use-human-check' },
 ]

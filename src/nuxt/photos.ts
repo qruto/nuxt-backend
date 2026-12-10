@@ -35,7 +35,7 @@ export function heicDecoderInstalled(rootDir: string): boolean {
 export function registerPhotoDecoder(resolver: Resolver, nuxt: Nuxt): void {
   if (!heicDecoderInstalled(nuxt.options.rootDir)) {
     nuxt.options.alias ||= {}
-    nuxt.options.alias[HEIC_DECODER] = resolver.resolve('./runtime/vue/utils/heic-absent')
+    nuxt.options.alias[HEIC_DECODER] = resolver.resolve('./runtime/data/utils/heic-absent')
     return
   }
   if (securityDisabled(nuxt)) return

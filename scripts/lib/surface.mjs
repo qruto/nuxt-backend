@@ -430,7 +430,7 @@ function registration(file, call) {
 function componentsOf(files) {
   const read = files.flatMap(file => callsOf(file, 'addComponent').map(call => registration(file, call)).filter(Boolean))
   // The packaged components, from the UI registry (src/ui/registry.ts): each a `.vue` file's default export.
-  const packaged = REGISTERED_UI.filter(entry => entry.kind === 'component').map(entry => ({ name: entry.name, exported: 'default', file: `src/runtime/vue/components/${uiPath(entry)}.vue` }))
+  const packaged = REGISTERED_UI.filter(entry => entry.kind === 'component').map(entry => ({ name: entry.name, exported: 'default', file: `src/runtime/${uiPath(entry)}.vue` }))
   return {
     own: [...packaged, ...read.filter(item => item.file)],
     aliases: read.filter(item => !item.file).map(({ name, exported }) => ({ name, exported })),
@@ -523,7 +523,7 @@ export function moduleRegistry() {
   return {
     composables: nonEmpty('composables', composablesOf(registry)),
     components: nonEmpty('components', own),
-    parts: REGISTERED_UI.filter(entry => entry.kind === 'part').map(entry => ({ name: entry.name, parent: entry.parent, file: `src/runtime/vue/components/${uiPath(entry)}.vue` })),
+    parts: REGISTERED_UI.filter(entry => entry.kind === 'part').map(entry => ({ name: entry.name, parent: entry.parent, file: `src/runtime/${uiPath(entry)}.vue` })),
     aliases: nonEmpty('component aliases', aliases),
     server: nonEmpty('Nitro auto-imports', files.flatMap(file => callsOf(file, 'addServerImports').flatMap(call => importNames(file, call).map(item => item.name)))),
     middleware: nonEmpty('route middleware', middleware),

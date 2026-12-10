@@ -46,7 +46,7 @@ function packaged(path: string): string | undefined {
 export function ejectables(rootDir: string): Ejectable[] {
   const app = srcDir(rootDir)
   const components = REGISTERED_UI.map((entry): Ejectable => {
-    const base = `src/runtime/vue/components/${uiPath(entry)}`
+    const base = `src/runtime/${uiPath(entry)}`
     const files = [{ source: `${base}.vue`, destination: posix.join(app, 'components', `${entry.name}.vue`) }]
     if (packaged(`${base}.css`)) files.push({ source: `${base}.css`, destination: posix.join(app, 'components', `${entry.name}.css`) })
     return { target: entry.name, kind: entry.kind === 'part' ? 'part' : 'component', files }
@@ -54,7 +54,7 @@ export function ejectables(rootDir: string): Ejectable[] {
   const pages = BACKEND_PAGE_DEFS.map((def): Ejectable => ({
     target: `page:${def.key}`,
     kind: 'page',
-    files: [{ source: `src/runtime/vue/pages/${def.file}.vue`, destination: posix.join(app, 'pages', `${def.defaultPath.replace(/^\//, '') || 'index'}.vue`) }],
+    files: [{ source: `src/runtime/pages/${def.file}.vue`, destination: posix.join(app, 'pages', `${def.defaultPath.replace(/^\//, '') || 'index'}.vue`) }],
   }))
   const emails = (Object.keys(PACKAGED_EMAIL_TEMPLATES) as EmailTemplateName[]).map((name): Ejectable => ({
     target: `email:${name}`,
@@ -94,11 +94,11 @@ export function closeMatches(target: string, names: readonly string[]): string[]
  * `#backend/runtime`, which the module points at it.
  */
 export function rewriteImports(text: string, source: string): string {
-  const from = posix.dirname(source.replace(/^src\/runtime\/vue\//, ''))
+  const from = posix.dirname(source.replace(/^src\/runtime\//, ''))
   return text.replace(/from '(\.{1,2}\/[^']+)'/g, (match, specifier: string) => {
     const target = posix.normalize(posix.join(from, specifier))
     if (target === 'parts') return 'from \'#backend/parts\''
-    if (target === 'a11y') return 'from \'#backend/a11y\''
+    if (target === 'core/a11y') return 'from \'#backend/a11y\''
     return `from '#backend/runtime/${target}'`
   })
 }

@@ -14,7 +14,7 @@ vi.mock('nitropack/runtime', () => ({ defineNitroPlugin: (plugin: unknown) => pl
 vi.mock('#imports', () => ({ defineNuxtPlugin: (plugin: unknown) => plugin }))
 
 const { chunkRecoveryScript, default: chunkRecoveryPlugin, headWithScript, RELOAD_GUARD_KEY, RELOAD_GUARD_MS } = await import('../../src/runtime/server/chunk-recovery')
-const { default: startedPlugin } = await import('../../src/runtime/vue/plugins/chunk-recovery.client')
+const { default: startedPlugin } = await import('../../src/runtime/plugins/chunk-recovery.client')
 const { BROWSER_STORAGE } = await import('../../src/convex/auth/account/legal')
 
 type Listener = (event: { target?: unknown }) => void

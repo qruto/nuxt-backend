@@ -27,12 +27,12 @@ vi.mock('#hub/auth-session', () => ({ useAuthSession: () => ({
   deleteAccount,
 }),
 }))
-vi.mock('../../src/runtime/vue/composables/use-reauthentication', async original => ({
+vi.mock('../../src/runtime/auth/composables/use-reauthentication', async original => ({
   ...await original<Record<string, unknown>>(),
   useReauthentication: () => ({ withReauthentication }),
 }))
 // The dialog is its own suite's (use-reauthentication.test.ts): here the action just runs.
-vi.mock('../../src/runtime/vue/components/auth/ReauthenticateDialog.vue', async () => {
+vi.mock('../../src/runtime/auth/components/ReauthenticateDialog.vue', async () => {
   const { defineComponent: define } = await import('vue')
   return { default: define({ name: 'ReauthenticateDialog', render: () => null }) }
 })
@@ -47,12 +47,12 @@ vi.mock('nuxt-convex-module/client', async original => ({
   useMutation: () => runKeep,
 }))
 
-const { useAccount } = await import('../../src/runtime/vue/composables/use-account')
+const { useAccount } = await import('../../src/runtime/auth/composables/use-account')
 const { registerComponents } = await import('../helpers/register-components')
 await registerComponents('AccountData')
-const { default: AccountData } = await import('../../src/runtime/vue/components/account/AccountData.vue')
+const { default: AccountData } = await import('../../src/runtime/auth/components/account/AccountData.vue')
 const { ConvexAuthStateKey } = await import('nuxt-convex-module/client')
-const { BackendApiKey } = await import('../../src/runtime/vue/utils/namespace')
+const { BackendApiKey } = await import('../../src/runtime/core/utils/namespace')
 
 const api = { exportAccountData: 'account:exportAccountData', getAccountExport: 'account:getAccountExport', getAccountDeletion: 'account:getAccountDeletion', cancelAccountDeletion: 'account:cancelAccountDeletion' } as never
 const provide = {

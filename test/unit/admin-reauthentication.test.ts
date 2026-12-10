@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 // <ReauthenticateDialog> of its own: `reauthenticate()` rejects at once when
 // no prompt is mounted, so a view without one fails every write it guards.
 
-const DIR = join(import.meta.dirname, '../../src/runtime/vue/components/admin')
+const DIR = join(import.meta.dirname, '../../src/runtime/auth/components/admin')
 const read = (file: string) => readFileSync(join(DIR, file), 'utf8')
 
 /** Each view, with the source of its script and the tab helpers it imports. */

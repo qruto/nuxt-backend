@@ -7,7 +7,7 @@ import type { OptimisticLocalStore } from 'convex/browser'
 import { ConvexVueClient } from 'nuxt-convex-module/client'
 import { mountWithConvex } from '../helpers/vue_test_utils'
 import { silentConnectLogger } from '../helpers/silent-logger'
-import { type ChatApiRefs, useChat } from '../../src/runtime/vue/composables/use-chat'
+import { type ChatApiRefs, useChat } from '../../src/runtime/ai/composables/use-chat'
 
 // useChat against a real client: the threads and the messages are seeded as
 // optimistic results, the send and the remove are spied on.

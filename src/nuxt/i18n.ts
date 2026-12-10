@@ -109,11 +109,11 @@ type RegisterI18nModule = (config: { langDir: string, locales: Array<{ code: str
  * locale the app does not list is never added. In development, name the
  * locales that will show English, and warn about a routing strategy the
  * module's redirects do not follow. Beside @nuxtjs/i18n, a language switch
- * is stored on the signed-in account (`runtime/vue/plugins/locale-sync`).
+ * is stored on the signed-in account (`runtime/plugins/locale-sync`).
  */
 export function registerI18nMessages(resolver: Resolver, nuxt: Nuxt): void {
   const langDir = resolver.resolve('./runtime/locales')
-  if (Array.isArray(nuxt.options.modules) && hasNuxtModule('@nuxtjs/i18n', nuxt)) addPlugin({ src: resolver.resolve('./runtime/vue/plugins/locale-sync'), mode: 'client' })
+  if (Array.isArray(nuxt.options.modules) && hasNuxtModule('@nuxtjs/i18n', nuxt)) addPlugin({ src: resolver.resolve('./runtime/plugins/locale-sync'), mode: 'client' })
   const hook = nuxt.hook as unknown as (name: 'i18n:registerModule', fn: (register: RegisterI18nModule) => void) => void
   hook('i18n:registerModule', (register) => {
     const locales = appLocales(nuxt).flatMap((locale) => {

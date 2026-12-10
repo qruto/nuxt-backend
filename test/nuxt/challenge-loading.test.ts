@@ -28,7 +28,7 @@ function provider() {
 /** A fresh copy of the widget's module: the script it loaded is per page, and each test is a page. */
 async function freshAnswer() {
   vi.resetModules()
-  return (await import('../../src/runtime/vue/protection/challenge')).challengeAnswer
+  return (await import('../../src/runtime/protection/challenge')).challengeAnswer
 }
 
 // The scripts the widget adds to the head, kept off the page: the test plays their load.

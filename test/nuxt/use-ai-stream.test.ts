@@ -7,7 +7,7 @@ import type { OptimisticLocalStore } from 'convex/browser'
 import { ConvexVueClient } from 'nuxt-convex-module/client'
 import { failClientQuery, mountWithConvex } from '../helpers/vue_test_utils'
 import { silentConnectLogger } from '../helpers/silent-logger'
-import { useAiStream } from '../../src/runtime/vue/composables/use-ai-stream'
+import { useAiStream } from '../../src/runtime/ai/composables/use-ai-stream'
 
 // useAiStream against a real client: the start action and the persisted body
 // go through ConvexVueClient (the body seeded as an optimistic result), and

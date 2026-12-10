@@ -86,5 +86,5 @@ export function registerProtection(resolver: Resolver, nuxt: Nuxt): void {
   addServerHandler({ middleware: true, handler: { nuxt: resolver.resolve('./runtime/server/protection/gate') } })
   const csp = resolver.resolve('./runtime/server/protection/csp')
   addNitroPlugin({ nitro2: csp, nitro3: csp })
-  addPlugin({ src: resolver.resolve('./runtime/vue/plugins/protection.client'), mode: 'client' })
+  addPlugin({ src: resolver.resolve('./runtime/plugins/protection.client'), mode: 'client' })
 }

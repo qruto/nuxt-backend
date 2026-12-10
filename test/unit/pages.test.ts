@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { registryText } from '../../scripts/pages-registry.mjs'
-import { DEFAULT_PAGE_PATHS } from '../../src/runtime/vue/composables/use-backend-page-path'
+import { DEFAULT_PAGE_PATHS } from '../../src/runtime/core/composables/use-backend-page-path'
 import { BACKEND_PAGE_DEFS, collectExistingPagePaths, normalizePagePath, pagePathShape, pageRouteRules, privatePagePaths, resolvePagePath, resolvedBackendPages } from '../../src/pages'
 
 describe('resolvePagePath', () => {
@@ -98,7 +98,7 @@ describe('pageRouteRules', () => {
   it('asks the frame for the robots tag exactly where the page says noindex', () => {
     // The route rule and the page's own meta tag are two halves of one decision.
     for (const def of BACKEND_PAGE_DEFS) {
-      const source = readFileSync(fileURLToPath(new URL(`../../src/runtime/vue/pages/${def.file}.vue`, import.meta.url)), 'utf8')
+      const source = readFileSync(fileURLToPath(new URL(`../../src/runtime/pages/${def.file}.vue`, import.meta.url)), 'utf8')
       expect(/<PageFrame[^>]*\snoindex[\s>]/.test(source), def.key).toBe(Boolean(def.noindex))
     }
   })
@@ -118,7 +118,7 @@ describe('the page registry', () => {
     expect(new Set(keys).size).toBe(keys.length)
     for (const def of BACKEND_PAGE_DEFS) {
       expect(def.defaultPath, def.key).toMatch(/^\/[a-z0-9/:-]+$/)
-      expect(existsSync(fileURLToPath(new URL(`../../src/runtime/vue/pages/${def.file}.vue`, import.meta.url))), def.file).toBe(true)
+      expect(existsSync(fileURLToPath(new URL(`../../src/runtime/pages/${def.file}.vue`, import.meta.url))), def.file).toBe(true)
     }
   })
 

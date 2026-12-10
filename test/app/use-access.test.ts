@@ -5,8 +5,8 @@ import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { clearNuxtData } from '#app'
 import { backendError } from '#hub/errors'
 import { createBackendMock, resetBackendMock } from 'nuxt-backend/test-utils'
-import { useAccessAdmin, useAccessPhase, useInvite, useMemberTicket } from '../../src/runtime/vue/composables/use-access'
-import { forgetInvite, keepInvite, keptInvite } from '../../src/runtime/vue/utils/kept-invite'
+import { useAccessAdmin, useAccessPhase, useInvite, useMemberTicket } from '../../src/runtime/access/composables/use-access'
+import { forgetInvite, keepInvite, keptInvite } from '../../src/runtime/access/utils/kept-invite'
 
 // The launch-access composables over the backend mock: the phase a page
 // offers its sign-up by, an invite check with nothing to check and with no

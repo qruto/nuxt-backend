@@ -123,9 +123,9 @@ describe('registerBackendAliases', () => {
     const nuxt = nuxtAt(rootDir)
     registerBackendAliases(nuxt, runtimeDir)
     expect(nuxt.options.alias).toMatchObject({
-      '#backend/runtime': join(runtimeDir, 'vue'),
-      '#backend/parts': join(runtimeDir, 'vue/parts'),
-      '#backend/a11y': join(runtimeDir, 'vue/a11y'),
+      '#backend/runtime': runtimeDir,
+      '#backend/parts': join(runtimeDir, 'parts'),
+      '#backend/a11y': join(runtimeDir, 'core/a11y'),
     })
     const names = Object.keys(nuxt.options.nitro.alias!)
     expect(names.indexOf('#backend/runtime')).toBeLessThan(names.indexOf('#backend'))

@@ -6,12 +6,12 @@ import { hexToOklch, inGamut, SIGNALS, srgbPairs, tierLch, tokensCss } from '../
 
 // The shipped stylesheets are data, not code: nothing imports them at test
 // time, so the contract is checked on the files themselves.
-const componentsDir = fileURLToPath(new URL('../../src/runtime/vue/components/', import.meta.url))
-const stylesheets = (readdirSync(componentsDir, { recursive: true }) as string[])
+const runtimeDir = fileURLToPath(new URL('../../src/runtime/', import.meta.url))
+const stylesheets = (readdirSync(runtimeDir, { recursive: true }) as string[])
   .filter(name => name.endsWith('.css'))
-  .map(name => [name.replaceAll('\\', '/'), readFileSync(join(componentsDir, name), 'utf-8')] as const)
-const tokens = readFileSync(join(componentsDir, 'tokens.css'), 'utf-8')
-const shared = readFileSync(join(componentsDir, 'shared.css'), 'utf-8')
+  .map(name => [name.replaceAll('\\', '/'), readFileSync(join(runtimeDir, name), 'utf-8')] as const)
+const tokens = readFileSync(join(runtimeDir, 'core/components/tokens.css'), 'utf-8')
+const shared = readFileSync(join(runtimeDir, 'core/components/shared.css'), 'utf-8')
 const site = readFileSync(fileURLToPath(new URL('../../website/app.css', import.meta.url)), 'utf-8')
 
 /**
@@ -116,7 +116,7 @@ describe('component tokens', () => {
     for (const [name, css] of stylesheets) {
       const top = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@layer nuxt-backend-tokens, theme, base, reset, nuxt-backend;/, '')
       const blocks = [...top.matchAll(/^(\S[^{\n]*)\{/gm)].map(match => match[1]!.trim())
-      expect(blocks.filter(block => block !== '@layer nuxt-backend' && !(['tokens.css', 'shared.css'].includes(name) && block === '@layer nuxt-backend-tokens')), name).toEqual([])
+      expect(blocks.filter(block => block !== '@layer nuxt-backend' && !(['core/components/tokens.css', 'core/components/shared.css'].includes(name) && block === '@layer nuxt-backend-tokens')), name).toEqual([])
     }
   })
 
@@ -124,7 +124,7 @@ describe('component tokens', () => {
     const declared = tokens.replace(/\/\*[\s\S]*?\*\//g, '')
     expect(declared).toMatch(/@layer nuxt-backend-tokens \{\s*:root \{\s*--bk-accent:/)
     for (const [name, css] of stylesheets) {
-      if (name === 'tokens.css') continue
+      if (name === 'core/components/tokens.css') continue
       // A family token defaults to the shared one; no stylesheet redeclares a shared token.
       expect(css.replace(/\/\*[\s\S]*?\*\//g, ''), name).not.toMatch(/^\s*--bk-[\w-]+:/m)
     }
@@ -209,7 +209,7 @@ describe('component tokens', () => {
 
   it('draws every outline from the surface or the control width, falling back to --bk-border-width', () => {
     for (const [name, css] of stylesheets) {
-      if (name === 'tokens.css') continue
+      if (name === 'core/components/tokens.css') continue
       const bare = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/var\(--bk-border-width-(surface|control), var\(--bk-border-width\)\)/g, '')
       expect(bare, name).not.toContain('--bk-border-width')
     }
@@ -262,8 +262,8 @@ describe('component tokens', () => {
   })
 
   it('styles each component and part in a file named after it', () => {
-    const named = stylesheets.map(([name]) => name).filter(name => name.includes('/'))
+    const named = stylesheets.map(([name]) => name).filter(name => !['core/components/tokens.css', 'core/components/shared.css'].includes(name))
     expect(named.length).toBeGreaterThan(30)
-    for (const name of named) expect(name, name).toMatch(/^(auth|account|workspaces|billing|admin|shell)\/(admin|[A-Z]\w+)\.css$/)
+    for (const name of named) expect(name, name).toMatch(/^[a-z]+\/components\/(?:(?:account|admin|workspaces)\/)?(admin|[A-Z]\w+)\.css$/)
   })
 })

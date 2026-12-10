@@ -5,7 +5,7 @@ import { flushPromises } from '@vue/test-utils'
 import { clearNuxtData, useState } from '#app'
 import type { Pricing } from '#hub/billing-records'
 import { createBackendMock } from 'nuxt-backend/test-utils'
-import { usePricing, type UsePricingReturn } from '../../src/runtime/vue/composables/use-pricing'
+import { usePricing, type UsePricingReturn } from '../../src/runtime/billing/composables/use-pricing'
 
 // The currency usePricing reads the pricing in, over the backend mock: the
 // visitor's guess (this browser's language), a `?currency=` in the address,

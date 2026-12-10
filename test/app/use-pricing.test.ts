@@ -6,12 +6,12 @@ import { clearNuxtData, useNuxtApp, useRouter, useState } from '#app'
 import { backendError } from '#hub/errors'
 import type { PricedPack, PricedPlan, Pricing } from '#hub/billing-records'
 import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
-import { usePricing, type UsePricingOptions, type UsePricingReturn } from '../../src/runtime/vue/composables/use-pricing'
-import { usePageClock } from '../../src/runtime/vue/utils/pricing-bindings'
-import { diagnostics } from '../../src/runtime/vue/utils/live-query'
+import { usePricing, type UsePricingOptions, type UsePricingReturn } from '../../src/runtime/billing/composables/use-pricing'
+import { usePageClock } from '../../src/runtime/billing/utils/pricing-bindings'
+import { diagnostics } from '../../src/runtime/core/utils/live-query'
 
 // Where the provider's page opens: nowhere, here.
-vi.mock('../../src/runtime/vue/utils/open-url', () => ({ openProviderUrl: vi.fn() }))
+vi.mock('../../src/runtime/billing/utils/open-url', () => ({ openProviderUrl: vi.fn() }))
 
 // usePricing over the backend mock: the plans and packs as a pricing page
 // shows them, the intervals a switch offers, the pack that covers a

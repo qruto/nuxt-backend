@@ -5,9 +5,9 @@ import { makeFunctionReference } from 'convex/server'
 import { useConvex } from 'nuxt-convex-module/client'
 import { createBackendMock, resetBackendMock } from 'nuxt-backend/test-utils'
 import { useAuthSession as useAuth } from '#hub/auth-session'
-import { useWorkspace } from '../../src/runtime/vue/composables/use-workspace'
-import { useSessions } from '../../src/runtime/vue/composables/use-sessions'
-import { useAdmin } from '../../src/runtime/vue/composables/use-admin'
+import { useWorkspace } from '../../src/runtime/auth/composables/use-workspace'
+import { useSessions } from '../../src/runtime/auth/composables/use-sessions'
+import { useAdmin } from '../../src/runtime/auth/composables/use-admin'
 
 // The answers the backend mock (nuxt-backend/test-utils) gives an auth
 // client method nobody stubbed, beyond backend-mock.test.ts: the rest of the

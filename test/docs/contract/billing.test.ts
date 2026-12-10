@@ -21,7 +21,7 @@ describe('the billing section of /settings', () => {
   }
 
   it('lists the plan states in the order the section tries them', () => {
-    const order = read('src/runtime/vue/composables/use-billing-section.ts').match(/export const PLAN_STATES = \[([^\]]+)\] as const/)?.[1]
+    const order = read('src/runtime/billing/composables/use-billing-section.ts').match(/export const PLAN_STATES = \[([^\]]+)\] as const/)?.[1]
     expect(order).toBeTruthy()
     const states = [...order!.matchAll(/'([a-z_]+)'/g)].map(match => match[1]!)
     const rows = [...section.matchAll(/^\| [^|]*\(`([a-z_]+)`\) \|/gm)].map(match => match[1]!)
@@ -31,14 +31,14 @@ describe('the billing section of /settings', () => {
   it('names every cancellation reason the provider takes', () => {
     const listed = section.match(/cancellation's reason \(([^)]+)\)/)?.[1] ?? ''
     expect([...listed.matchAll(/`([a-z_]+)`/g)].map(match => match[1]!).sort())
-      .toEqual(unionMembers('src/runtime/vue/composables/use-billing.ts', 'CancellationReason').sort())
+      .toEqual(unionMembers('src/runtime/billing/composables/use-billing.ts', 'CancellationReason').sort())
   })
 
   it('lists every benefit kind, and only those', () => {
     const table = section.slice(section.indexOf('### What the plan includes'))
     // The rows under the header, whose first cell names the `kind` column.
     const kinds = [...table.slice(table.indexOf('|---')).matchAll(/^\| `([a-z_]+)` \|/gm)].map(match => match[1]!)
-    expect(kinds).toEqual(unionMembers('src/runtime/vue/composables/use-billing.ts', 'BenefitKind'))
+    expect(kinds).toEqual(unionMembers('src/runtime/billing/composables/use-billing.ts', 'BenefitKind'))
     // The component's record type says the same.
     expect(unionMembers('src/convex/billing/types/records.ts', 'BenefitKind')).toEqual(kinds)
   })

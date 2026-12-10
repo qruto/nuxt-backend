@@ -1,8 +1,8 @@
 import { anyApi } from 'convex/server'
 import { describe, expect, it } from 'vitest'
 import { createApp } from 'vue'
-import { useAccessPhase } from '../../src/runtime/vue/composables/use-access'
-import { type BackendApi, provideBackendApi, useApiNamespace } from '../../src/runtime/vue/utils/namespace'
+import { useAccessPhase } from '../../src/runtime/access/composables/use-access'
+import { type BackendApi, provideBackendApi, useApiNamespace } from '../../src/runtime/core/utils/namespace'
 
 // What the packaged plugin provides: codegen's runtime `api`, which is
 // `anyApi` (a proxy that answers every name), narrowed to the modules

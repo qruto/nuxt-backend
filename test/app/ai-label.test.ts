@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
-import AiLabel from '../../src/runtime/vue/components/shell/AiLabel.vue'
+import AiLabel from '../../src/runtime/ai/components/AiLabel.vue'
 
 // <AiLabel>: the label alone, and with a provenance record a button that
 // opens its details as a native popover: the models, the date, and a link

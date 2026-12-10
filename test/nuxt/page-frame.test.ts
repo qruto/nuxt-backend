@@ -3,9 +3,9 @@ import { Comment, computed, h, nextTick, ref, toValue, type Component, type Mayb
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { BACKEND_PAGE_DEFS } from '../../src/pages'
-import BackendPageFrame from '../../src/runtime/vue/components/shell/PageFrame.vue'
-import ConnectionStatus from '../../src/runtime/vue/components/shell/ConnectionStatus.vue'
-import MaintenanceBanner from '../../src/runtime/vue/components/shell/NoticeMaintenance.vue'
+import BackendPageFrame from '../../src/runtime/shell/components/PageFrame.vue'
+import ConnectionStatus from '../../src/runtime/data/components/ConnectionStatus.vue'
+import MaintenanceBanner from '../../src/runtime/shell/components/NoticeMaintenance.vue'
 import { ConvexClientKey } from 'nuxt-convex-module/client'
 import { registerComponents } from '../helpers/register-components'
 
@@ -23,7 +23,7 @@ vi.mock('nuxt-convex-module/better-auth/client', async () => ({
 const { impersonating } = vi.hoisted(() => ({ impersonating: { value: false } }))
 // The maintenance switch, as the flags read it: its message while on.
 const maintenance = ref<{ message: string } | null>(null)
-vi.mock('../../src/runtime/vue/composables/use-flags', async importOriginal => ({
+vi.mock('../../src/runtime/flags/composables/use-flags', async importOriginal => ({
   ...await importOriginal<Record<string, unknown>>(),
   useMaintenanceNotice: () => computed(() => maintenance.value),
 }))
@@ -54,7 +54,7 @@ await registerComponents('PageFrame', ...BACKEND_PAGE_DEFS.map(def => `page:${de
 
 const pages = await Promise.all(BACKEND_PAGE_DEFS.map(async def => ({
   key: def.key,
-  Page: (await import(`../../src/runtime/vue/pages/${def.file}.vue`) as { default: Component }).default,
+  Page: (await import(`../../src/runtime/pages/${def.file}.vue`) as { default: Component }).default,
 })))
 
 describe('the module-page frame', () => {

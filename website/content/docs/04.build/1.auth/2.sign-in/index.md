@@ -5,7 +5,7 @@ kind: how-to
 capability: auth
 playground: /login
 api: /docs/reference/api/use-login-flow
-source: src/runtime/vue/composables/use-login-flow.ts
+source: src/runtime/auth/composables/use-login-flow.ts
 demo: true
 navigation:
   icon: i-lucide-shield-check

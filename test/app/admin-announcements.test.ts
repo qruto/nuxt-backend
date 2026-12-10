@@ -7,7 +7,7 @@ import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-back
 import { registerComponents } from '../helpers/register-components'
 
 await registerComponents('AdminAnnouncements')
-const { default: AdminAnnouncements } = await import('../../src/runtime/vue/components/admin/AdminAnnouncements.vue')
+const { default: AdminAnnouncements } = await import('../../src/runtime/auth/components/admin/AdminAnnouncements.vue')
 
 // The admin console's Announcements tab over the backend mock: the composer
 // that publishes a notice (and the email that may go with it), the list with

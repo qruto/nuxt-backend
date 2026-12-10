@@ -3,11 +3,11 @@ import { enableAutoUnmount, flushPromises, type VueWrapper } from '@vue/test-uti
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { useRuntimeConfig } from '#imports'
 import { createBackendMock, resetBackendMock } from 'nuxt-backend/test-utils'
-import { ADMIN_TABS } from '../../src/runtime/vue/components/admin/admin-tabs'
+import { ADMIN_TABS } from '../../src/runtime/auth/components/admin/admin-tabs'
 import { registerComponents } from '../helpers/register-components'
 
 await registerComponents('AdminConsole')
-const { default: AdminConsole } = await import('../../src/runtime/vue/components/admin/AdminConsole.vue')
+const { default: AdminConsole } = await import('../../src/runtime/auth/components/admin/AdminConsole.vue')
 
 // The admin console's built-in tabs over the backend mock, which exports
 // every function a tab reads: each tab shows, the two a setting turns on

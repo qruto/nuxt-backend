@@ -28,7 +28,7 @@ mockNuxtImport('useError', () => () => error)
 
 const { registerComponents } = await import('../helpers/register-components')
 await registerComponents('AccessDenied')
-const { default: AccessDenied } = await import('../../src/runtime/vue/components/shell/AccessDenied.vue')
+const { default: AccessDenied } = await import('../../src/runtime/shell/components/AccessDenied.vue')
 
 beforeEach(() => {
   vi.clearAllMocks()

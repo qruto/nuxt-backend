@@ -6,8 +6,8 @@ import { makeFunctionReference } from 'convex/server'
 import { backendError } from '#hub/errors'
 import type { ReferralPreview } from '../../src/convex/billing/referrals/index'
 import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
-import type { UseReferralInviteOptions, UseReferralInviteReturn } from '../../src/runtime/vue/composables/use-referral-invite'
-import { BackendApiKey } from '../../src/runtime/vue/utils/namespace'
+import type { UseReferralInviteOptions, UseReferralInviteReturn } from '../../src/runtime/billing/composables/use-referral-invite'
+import { BackendApiKey } from '../../src/runtime/core/utils/namespace'
 import { registerComponents } from '../helpers/register-components'
 
 // The page a referral link opens, `/r/<code>`: the test app has no pages, so
@@ -18,8 +18,8 @@ mockNuxtImport('useRoute', () => () => route)
 // The namespaces asked for with no fallback: in development, each one the app
 // lacks warns that its backend file is missing.
 const required = vi.hoisted(() => [] as string[])
-vi.mock('../../src/runtime/vue/utils/namespace', async (original) => {
-  const actual = await original<typeof import('../../src/runtime/vue/utils/namespace')>()
+vi.mock('../../src/runtime/core/utils/namespace', async (original) => {
+  const actual = await original<typeof import('../../src/runtime/core/utils/namespace')>()
   return {
     ...actual,
     useBackendNamespace: (name: string, composable: string, api?: unknown) => {
@@ -30,8 +30,8 @@ vi.mock('../../src/runtime/vue/utils/namespace', async (original) => {
 })
 
 await registerComponents('ReferralLanding')
-const { default: ReferralLanding } = await import('../../src/runtime/vue/components/billing/ReferralLanding.vue')
-const { useReferralInvite } = await import('../../src/runtime/vue/composables/use-referral-invite')
+const { default: ReferralLanding } = await import('../../src/runtime/billing/components/ReferralLanding.vue')
+const { useReferralInvite } = await import('../../src/runtime/billing/composables/use-referral-invite')
 
 // <ReferralLanding> over the backend mock, built on useReferralInvite: who
 // invited the visitor and what they get, the sign-up that brings them back

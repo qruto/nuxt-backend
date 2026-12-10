@@ -29,7 +29,7 @@ function walk(dir: string): string[] {
 const SWAPPED: Record<string, { stand: string, real: () => Promise<Record<string, unknown>> }> = {
   'nuxt-convex-module/client': { stand: 'client.ts', real: () => import(/* @vite-ignore */ aliases['#backend-test-utils/base-client']!) },
   'nuxt-convex-module/vue': { stand: 'client.ts', real: () => import(/* @vite-ignore */ aliases['#backend-test-utils/base-client']!) },
-  '#convex/auth-client': { stand: 'auth-client.ts', real: () => import('../../src/runtime/vue/auth-client') },
+  '#convex/auth-client': { stand: 'auth-client.ts', real: () => import('../../src/runtime/auth/client/auth-client') },
 }
 
 /** A stand-in's export names: its own, and every name of the module an `export *` passes through. */

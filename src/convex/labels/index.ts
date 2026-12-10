@@ -8,7 +8,7 @@
 // `test/unit/labels.test.ts` compiles every message the way vue-i18n does.
 //
 // The Vue runtime never imports this file: `useLabels(group)` reads the one
-// group it names (src/runtime/vue/utils/label-registry.ts), so a page ships
+// group it names (src/runtime/core/utils/label-registry.ts), so a page ships
 // the words of the components it shows and no more. The emails read it whole.
 
 import { type LabelTree, type Translate, translator } from './format.js'

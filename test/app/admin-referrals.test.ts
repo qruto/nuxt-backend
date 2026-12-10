@@ -5,11 +5,11 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { backendError } from '#hub/errors'
 import type { ReferralConsole, ReferralConsoleRow } from '../../src/convex/billing/referrals/index'
 import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
-import { useReferralAdmin } from '../../src/runtime/vue/composables/use-referral-admin'
+import { useReferralAdmin } from '../../src/runtime/billing/composables/use-referral-admin'
 import { registerComponents } from '../helpers/register-components'
 
 await registerComponents('AdminReferrals')
-const { default: AdminReferrals } = await import('../../src/runtime/vue/components/admin/AdminReferrals.vue')
+const { default: AdminReferrals } = await import('../../src/runtime/auth/components/admin/AdminReferrals.vue')
 
 // The admin console's Referrals tab over the backend mock, built on
 // useReferralAdmin: the program's totals, the flagged queue an

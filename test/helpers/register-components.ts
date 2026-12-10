@@ -11,16 +11,16 @@ import { REGISTERED_UI, UI_ENTRIES, UI_INTERNALS, uiPath } from '../../src/ui/re
 // it loads only what the named files render, so a test of one component
 // never loads another's dependencies.
 
-const ROOT = '../../src/runtime/vue'
-const loaders = import.meta.glob<{ default: Component }>('../../src/runtime/vue/{components,pages}/**/*.vue')
-const sources = import.meta.glob<string>('../../src/runtime/vue/{components,pages}/**/*.vue', { query: '?raw', import: 'default', eager: true })
+const ROOT = '../../src/runtime'
+const loaders = import.meta.glob<{ default: Component }>(['../../src/runtime/*/components/**/*.vue', '../../src/runtime/pages/**/*.vue'])
+const sources = import.meta.glob<string>(['../../src/runtime/*/components/**/*.vue', '../../src/runtime/pages/**/*.vue'], { query: '?raw', import: 'default', eager: true })
 
 /** A packaged file by its name (an internal one included), or a page's (`page:login`), relative to this helper. */
 function fileOf(name: string): string {
   if (name.startsWith('page:')) return `${ROOT}/pages/${name.slice('page:'.length)}.vue`
   const entry = [...UI_ENTRIES, ...UI_INTERNALS].find(candidate => candidate.name === name)
   if (!entry) throw new Error(`register-components: ${name} is no packaged component`)
-  return `${ROOT}/components/${uiPath(entry)}.vue`
+  return `${ROOT}/${uiPath(entry)}.vue`
 }
 
 /**

@@ -99,13 +99,13 @@ describe('nuxt-backend eject, the command', () => {
 })
 
 describe('the packaged source upgrade diffs against', () => {
-  const path = 'src/runtime/vue/pages/pricing.vue'
+  const path = 'src/runtime/pages/pricing.vue'
 
   it('is the installed package\'s own file at the installed version, with no download', async () => {
     const fetcher = vi.fn<typeof fetch>()
     const source = packagedSource(version, fetcher)
     expect(await source(version, path)).toBe(readFileSync(join(import.meta.dirname, '../..', path), 'utf8'))
-    expect(await source(version, 'src/runtime/vue/pages/never-shipped.vue')).toBeUndefined()
+    expect(await source(version, 'src/runtime/pages/never-shipped.vue')).toBeUndefined()
     expect(fetcher).not.toHaveBeenCalled()
   })
 

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { openProviderUrl } from '../../src/runtime/vue/utils/open-url'
+import { openProviderUrl } from '../../src/runtime/billing/utils/open-url'
 
 // The `unit` project runs in Node, so there is no `window` until a test puts
 // one there: the SSR guard is the default, and the browser branches see only

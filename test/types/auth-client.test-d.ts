@@ -2,10 +2,10 @@ import { describe, expectTypeOf, test } from 'vitest'
 import { convexClient } from '@convex-dev/better-auth/client/plugins'
 import { adminClient, emailOTPClient, organizationClient } from 'better-auth/client/plugins'
 import { createAuthClient } from 'better-auth/vue'
-import type { AuthClient } from '../../src/runtime/vue/auth-client'
-import { passkeyClient } from '../../src/runtime/vue/passkey-client'
-import { protectionClient } from '../../src/runtime/vue/protection/state'
-import { twoFactorClient } from '../../src/runtime/vue/two-factor-client'
+import type { AuthClient } from '../../src/runtime/auth/client/auth-client'
+import { passkeyClient } from '../../src/runtime/auth/client/passkey-client'
+import { protectionClient } from '../../src/runtime/protection/state'
+import { twoFactorClient } from '../../src/runtime/auth/client/two-factor-client'
 
 // The package's auth client is declared with a named plugin type, so its
 // declaration file stays a line long: it must be the very type the call
