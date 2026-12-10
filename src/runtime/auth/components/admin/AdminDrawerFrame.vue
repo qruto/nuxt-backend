@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { AdminListView } from './admin'
+import type { AdminListContext } from './admin'
 
 /**
  * The drawer both admin lists open: a native modal dialog named by its
@@ -12,7 +12,7 @@ import type { AdminListView } from './admin'
  */
 defineOptions({ name: 'AdminDrawerFrame' })
 const props = defineProps<{
-  view: AdminListView<unknown, unknown>
+  view: AdminListContext<unknown, unknown>
   /** The details: `undefined` while they load, `null` when the row is gone. */
   detail: unknown
   title: string

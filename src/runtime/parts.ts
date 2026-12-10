@@ -27,7 +27,7 @@ import type { UseWaitlistReturn } from './access/composables/use-waitlist'
 import type { UseWorkspaceReturn } from './auth/composables/use-workspace'
 import type { ResolvedPack, ResolvedPlan } from './billing/components/pricing-table'
 import type { AdminUserRow, AdminWorkspaceRow } from './auth/components/admin/admin'
-import type { InvitationView } from './auth/components/workspaces/accept-invitation'
+import type { AcceptInvitationActionsContext } from './auth/components/workspaces/accept-invitation'
 
 export type { ResolvedPack, ResolvedPlan } from './billing/components/pricing-table'
 
@@ -185,7 +185,7 @@ export interface WorkspaceCreditsProps {
 /** `AcceptInvitationActions`. */
 export interface AcceptInvitationActionsProps {
   /** The invitation the page answers, and the actions that answer it. */
-  invitation: InvitationView
+  invitation: AcceptInvitationActionsContext
 }
 
 /** `BillingHistoryOrder`. */

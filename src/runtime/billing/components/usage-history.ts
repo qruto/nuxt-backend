@@ -29,14 +29,17 @@ export interface UsageHistorySlots {
   footer: (context: UsageHistorySlotContext) => unknown
 }
 
-const USAGE_LABELS: InjectionKey<UseLabelsReturn<'usage'>> = Symbol('nuxt-backend:usage')
+/** What `<UsageHistory>` hands its packaged parts: its words. */
+export type UsageHistoryContext = UseLabelsReturn<'usage'>
+
+const USAGE_HISTORY_CONTEXT: InjectionKey<UsageHistoryContext> = Symbol('nuxt-backend:usage')
 
 /** @internal */
-export function provideUsageLabels(labels: UseLabelsReturn<'usage'>): void {
-  provide(USAGE_LABELS, labels)
+export function provideUsageHistoryContext(labels: UsageHistoryContext): void {
+  provide(USAGE_HISTORY_CONTEXT, labels)
 }
 
 /** The labels of the `<UsageHistory>` around a part, else `null`. @internal */
-export function useUsageLabels(): UseLabelsReturn<'usage'> | null {
-  return inject(USAGE_LABELS, null)
+export function injectUsageHistoryContext(): UsageHistoryContext | null {
+  return inject(USAGE_HISTORY_CONTEXT, null)
 }

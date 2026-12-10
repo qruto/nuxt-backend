@@ -5,7 +5,7 @@ import { type BackendLabels, type LabelOverrides, useLabels } from '../../core/c
 import { usePageTurns } from '../../core/utils/page-turns'
 import { VNodes } from '../../core/utils/vnodes'
 import PagedList from '../../core/components/PagedList.vue'
-import { type AuditLogSlotContext, type AuditLogSlots, describeAuditEvent, provideAuditLabels } from './audit-log'
+import { type AuditLogSlotContext, type AuditLogSlots, describeAuditEvent, provideAuditLogContext } from './audit-log'
 
 /**
  * The activity trail as a list, a page at a time: the signed-in account's
@@ -43,7 +43,7 @@ const slots = defineSlots<AuditLogSlots>()
 const log = useAuditLog({ scope: () => props.scope, limit: () => props.limit })
 const labels = useLabels('audit', () => props.labels)
 const { t, errorMessage } = labels
-provideAuditLabels(labels)
+provideAuditLogContext(labels)
 const items = computed(() => log.events.value ?? [])
 const context = computed<AuditLogSlotContext>(() => ({
   log,

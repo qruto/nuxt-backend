@@ -69,7 +69,7 @@ export interface AdminWorkspacesSlots {
 }
 
 /** What an admin list hands its packaged parts: the search, the pager, the drawer's state. */
-export interface AdminListView<Context, Slots> {
+export interface AdminListContext<Context, Slots> {
   labels: UseLabelsReturn<'admin'>
   context: ComputedRef<Context>
   /** The list's slots a packaged part renders through when the app fills them. */
@@ -92,7 +92,7 @@ export interface AdminListView<Context, Slots> {
 }
 
 /** What `<AdminUsers>` hands its packaged parts. */
-export interface AdminUsersContext extends AdminListView<AdminUsersSlotContext, AdminUsersSlots> {
+export interface AdminUsersContext extends AdminListContext<AdminUsersSlotContext, AdminUsersSlots> {
   /** The roles the drawer offers, an account's own included. */
   roles: () => string[]
   /** The role chosen in the drawer, the ban's reason and length. */
@@ -115,7 +115,7 @@ export interface AdminUsersContext extends AdminListView<AdminUsersSlotContext, 
 }
 
 /** What `<AdminWorkspaces>` hands its packaged parts. */
-export interface AdminWorkspacesContext extends AdminListView<AdminWorkspacesSlotContext, AdminWorkspacesSlots> {
+export interface AdminWorkspacesContext extends AdminListContext<AdminWorkspacesSlotContext, AdminWorkspacesSlots> {
   impersonate: (userId: string, workspaceId: string) => Promise<void>
 }
 

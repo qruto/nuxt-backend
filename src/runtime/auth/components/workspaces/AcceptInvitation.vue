@@ -4,7 +4,7 @@ import { useLabels, valueLabel, type BackendLabels, type LabelOverrides } from '
 import { useWorkspace, type InvitationDetails } from '../../composables/use-workspace'
 import { type BackendError, failureOf, isUnworded } from '../../../core/utils/backend-error'
 import { SingleRoot, VNodes } from '../../../core/utils/vnodes'
-import { provideInvitationLabels, type AcceptInvitationSlots, type InvitationState, type InvitationView } from './accept-invitation'
+import { provideAcceptInvitationContext, type AcceptInvitationSlots, type InvitationState, type AcceptInvitationActionsContext } from './accept-invitation'
 
 /**
  * Accept/decline UI for a workspace-invitation link
@@ -44,7 +44,7 @@ defineSlots<AcceptInvitationSlots>()
 const workspace = useWorkspace()
 const labels = useLabels('invitation', () => props.labels)
 const { t, rich, errorMessage } = labels
-provideInvitationLabels(labels)
+provideAcceptInvitationContext(labels)
 const state = ref<InvitationState>('loading')
 const invitation = ref<InvitationDetails | null>(null)
 // What went wrong, worded when it renders: a locale switch rewords it.
@@ -108,7 +108,7 @@ async function run(action: 'accept' | 'decline'): Promise<void> {
   }
 }
 
-const context = computed<InvitationView>(() => ({
+const context = computed<AcceptInvitationActionsContext>(() => ({
   invitation: invitation.value,
   accept: () => run('accept'),
   decline: () => run('decline'),

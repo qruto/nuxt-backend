@@ -26,15 +26,15 @@ agent files and skills.
 
 | Was | Now |
 |---|---|
-| `formatBillingAmount()` | `formatMoney()` |
-| `useBackendPagePath()` | `usePagePath()` |
+| `formatBillingAmount()` | `formatMoney` |
+| `useBackendPagePath()` | `usePagePath` |
 | `useAdmin()` | `useAdminDirectory()` |
-| `useAccessAdmin()` | `useAdminAccess()` |
-| `useWaitlistAdmin()` | `useAdminWaitlist()` |
-| `useFlagAdmin()` | `useAdminFlags()` |
-| `useReferralAdmin()` | `useAdminReferrals()` |
-| `useAnnouncementsAdmin()` | `useAdminAnnouncements()` |
-| `useInboxAdmin()` | `useAdminInbox()` |
+| `useAccessAdmin()` | `useAdminAccess` |
+| `useWaitlistAdmin()` | `useAdminWaitlist` |
+| `useFlagAdmin()` | `useAdminFlags` |
+| `useReferralAdmin()` | `useAdminReferrals` |
+| `useAnnouncementsAdmin()` | `useAdminAnnouncements` |
+| `useInboxAdmin()` | `useAdminInbox` |
 
 ## [The package requires Convex 1.49, and the workflow component moves to 0.5](https://nuxt-backend.dev/docs/ship/releases/upgrade#the-package-requires-convex-149-and-the-workflow-component-moves-to-05)
 
@@ -49,7 +49,7 @@ agent files and skills.
 
 | Was | Now | Change | Note |
 |---|---|---|---|
-| `formatBillingAmount()` | `formatMoney()` | renamed |  |
+| `formatBillingAmount()` | `formatMoney` | renamed |  |
 | `toBillingDate()` | — | removed | the billing module's timestamp parser is internal now: read a provider timestamp with `new Date(value)` |
 | `useBackendConfig()` | `useBackendConfig()` | reshaped | read-only all the way down, with every section the defaults name (`billing.contact` and `monitoring` were missing): a section cannot be replaced, so change the config with `updateAppConfig`, and read a section where you use it, in a `computed` or a template, to follow it |
 | `useActionState()` | `useActionState()` | reshaped | `pending` is `isPending`, `error` is read-only, and a failure reaches the `backend:error` hook |
@@ -58,7 +58,7 @@ agent files and skills.
 | `useWaitlist()` | `useWaitlist()` | reshaped | a step machine's `error` and `retryAfter` are read-only, `ComputedRef`s where 0.6 returned writable `Ref`s: call `clearError()` where a form set `error` to `null` |
 | `useReauthentication()` | `useReauthentication()` | reshaped | a step machine's `error` and `retryAfter` are read-only, `ComputedRef`s where 0.6 returned writable `Ref`s: call `clearError()` where a form set `error` to `null` |
 | `bind.<element>.value` | `bind.<element>` | reshaped | one `bind` convention: spread `bind.<element>` as it is, or call `bind.<element>(item)` for one of many; no binding is a ref |
-| `useBackendPagePath()` | `usePagePath()` | renamed |  |
+| `useBackendPagePath()` | `usePagePath` | renamed |  |
 | `useAuth().isReady` | `useAuth().isAuthenticated` | renamed | signed in, and the backend connection holds the token, as before: `isReady` now means a read has landed on every other composable, and `useAuth()` returns none |
 | `useContactForm().signedIn` | `isSignedIn` | renamed | as `useAuth()` and `useNotifications()` spell it; `<ContactForm>`'s `fields` slot passes it as `isSignedIn` too |
 | `useReportForm().signedIn` | `isSignedIn` | renamed | as `useAuth()` and `useNotifications()` spell it |
@@ -67,12 +67,12 @@ agent files and skills.
 | `useChat().canLoadMore` | `hasMore` | renamed | a list that grows reads `hasMore`, `loadMore` and `isLoadingMore`, which `useChat()` now returns too; the match reads only what `useChat()` returns, so Convex's `usePaginatedQuery_experimental` and VueUse's `useInfiniteScroll` keep their `canLoadMore` |
 | `useNotifications().canLoadMore` | `hasMore` | renamed | a list that grows reads `hasMore`, `loadMore` and `isLoadingMore`; the match reads only what `useNotifications()` returns, so Convex's `usePaginatedQuery_experimental` and VueUse's `useInfiniteScroll` keep their `canLoadMore` |
 | `useAdmin()` | `useAdminDirectory()` | renamed | admin composables are `useAdmin<Noun>`; not rewritten for you, since an app may have a `useAdmin` of its own |
-| `useAccessAdmin()` | `useAdminAccess()` | renamed |  |
-| `useWaitlistAdmin()` | `useAdminWaitlist()` | renamed |  |
-| `useFlagAdmin()` | `useAdminFlags()` | renamed |  |
-| `useReferralAdmin()` | `useAdminReferrals()` | renamed |  |
-| `useAnnouncementsAdmin()` | `useAdminAnnouncements()` | renamed |  |
-| `useInboxAdmin()` | `useAdminInbox()` | renamed |  |
+| `useAccessAdmin()` | `useAdminAccess` | renamed |  |
+| `useWaitlistAdmin()` | `useAdminWaitlist` | renamed |  |
+| `useFlagAdmin()` | `useAdminFlags` | renamed |  |
+| `useReferralAdmin()` | `useAdminReferrals` | renamed |  |
+| `useAnnouncementsAdmin()` | `useAdminAnnouncements` | renamed |  |
+| `useInboxAdmin()` | `useAdminInbox` | renamed |  |
 | `isRefused` | `error.code === 'forbidden'` | removed | an administrator's composable, and `useAuditLog()`, return no `isRefused`: `forbidden` in `error` means only that this caller may not read the page, before any action's failure; the read shows nothing and is not `isReady`. An action refused for its target, an administrator's account, is `invalid_input` on `userId`, reason `admin_target` |
 | `useSearch(query, { term, ...options })` | `useSearch(query, term, options)` | reshaped | the subject is positional: the term leaves the options and follows the query, as an input follows its function |
 | `useEmailStatus({ emailId, ...options })` | `useEmailStatus(emailId, options)` | reshaped | the subject is positional: the id leaves the options and comes first |
@@ -98,27 +98,35 @@ agent files and skills.
 | `@error` | `@error` | reshaped | a component's `error` event carries the `BackendError`, `{ code, data, message }`, where it carried the sentence (or, on `<BillingCheckoutLink>` and `<BillingPortalLink>`, the raw thrown value): its `message` is the catalog's English sentence, so show the form's own words with the labels' `errorMessage` |
 | `<Gate> #placeholder` | `<Gate> #loading` | renamed | the slot for while the checks load |
 | `<AccessDenied> #title, #message, #actions` | `<AccessDenied> #header, #default, #footer` | renamed | the heading, why, and the ways on |
-| `useWaitlistFormView(part)` | `injectWaitlistFormContext(part)` | renamed |  |
-| `provideWaitlistFormView(context)` | `provideWaitlistFormContext(context)` | renamed |  |
-| `useAuthFormView(part)` | `injectAuthFormContext(part)` | renamed |  |
-| `provideAuthFormView(context)` | `provideAuthFormContext(context)` | renamed |  |
-| `useReauthenticateView(part)` | `injectReauthenticateDialogContext(part)` | renamed |  |
-| `provideReauthenticateView(context)` | `provideReauthenticateDialogContext(context)` | renamed |  |
-| `useAccountDataView(part)` | `injectAccountDataContext(part)` | renamed |  |
-| `provideAccountDataView(context)` | `provideAccountDataContext(context)` | renamed |  |
-| `useProfileView(part)` | `injectProfileSettingsContext(part)` | renamed |  |
-| `provideProfileView(context)` | `provideProfileSettingsContext(context)` | renamed |  |
-| `useSecurityView(part)` | `injectSecuritySettingsContext(part)` | renamed |  |
-| `provideSecurityView(context)` | `provideSecuritySettingsContext(context)` | renamed |  |
-| `useAdminUsersView(part)` | `injectAdminUsersContext(part)` | renamed |  |
-| `provideAdminUsersView(context)` | `provideAdminUsersContext(context)` | renamed |  |
-| `useAdminWorkspacesView(part)` | `injectAdminWorkspacesContext(part)` | renamed |  |
-| `provideAdminWorkspacesView(context)` | `provideAdminWorkspacesContext(context)` | renamed |  |
-| `useWorkspaceSettingsView(part)` | `injectWorkspaceSettingsContext(part)` | renamed |  |
-| `provideWorkspaceSettingsView(context)` | `provideWorkspaceSettingsContext(context)` | renamed |  |
-| `useBillingHistoryView(part)` | `injectBillingHistoryContext(part)` | renamed |  |
-| `provideBillingHistoryView(context)` | `provideBillingHistoryContext(context)` | renamed |  |
-| `usePricingView(part)` | `injectPricingTableContext(part)` | renamed |  |
-| `providePricingView(context)` | `providePricingTableContext(context)` | renamed |  |
-| `useContactPoints(labels, except)` | `useLegalContactPoints(labels, except)` | renamed |  |
-| `useModerationTools(labels)` | `useLegalModeration(labels)` | renamed |  |
+| `useWaitlistFormView()` | `injectWaitlistFormContext` | renamed |  |
+| `provideWaitlistFormView(context)` | `provideWaitlistFormContext` | renamed | the same argument |
+| `useAuthFormView(part)` | `injectAuthFormContext` | renamed | the same argument |
+| `provideAuthFormView(context)` | `provideAuthFormContext` | renamed | the same argument |
+| `useReauthenticateView(part)` | `injectReauthenticateDialogContext` | renamed | the same argument |
+| `provideReauthenticateView(context)` | `provideReauthenticateDialogContext` | renamed | the same argument |
+| `useAccountDataView(part)` | `injectAccountDataContext` | renamed | the same argument |
+| `provideAccountDataView(context)` | `provideAccountDataContext` | renamed | the same argument |
+| `useProfileView(part)` | `injectProfileSettingsContext` | renamed | the same argument |
+| `provideProfileView(context)` | `provideProfileSettingsContext` | renamed | the same argument |
+| `useSecurityView(part)` | `injectSecuritySettingsContext` | renamed | the same argument |
+| `provideSecurityView(context)` | `provideSecuritySettingsContext` | renamed | the same argument |
+| `useAdminUsersView(part)` | `injectAdminUsersContext` | renamed | the same argument |
+| `provideAdminUsersView(context)` | `provideAdminUsersContext` | renamed | the same argument |
+| `useAdminWorkspacesView(part)` | `injectAdminWorkspacesContext` | renamed | the same argument |
+| `provideAdminWorkspacesView(context)` | `provideAdminWorkspacesContext` | renamed | the same argument |
+| `useWorkspaceSettingsView(part)` | `injectWorkspaceSettingsContext` | renamed | the same argument |
+| `provideWorkspaceSettingsView(context)` | `provideWorkspaceSettingsContext` | renamed | the same argument |
+| `useBillingHistoryView(part)` | `injectBillingHistoryContext` | renamed | the same argument |
+| `provideBillingHistoryView(context)` | `provideBillingHistoryContext` | renamed | the same argument |
+| `usePricingView(part)` | `injectPricingTableContext` | renamed | the same argument |
+| `providePricingView(context)` | `providePricingTableContext` | renamed | the same argument |
+| `useContactPoints(labels, except)` | `useLegalContactPoints` | renamed | the same arguments |
+| `useModerationTools(labels)` | `useLegalModeration` | renamed | the same argument |
+| `useInvitationLabels(part)` | `injectAcceptInvitationContext` | renamed | the same argument |
+| `provideInvitationLabels(labels)` | `provideAcceptInvitationContext` | renamed | the same argument |
+| `useUsageLabels()` | `injectUsageHistoryContext` | renamed |  |
+| `provideUsageLabels(labels)` | `provideUsageHistoryContext` | renamed | the same argument |
+| `useAuditLabels()` | `injectAuditLogContext` | renamed |  |
+| `provideAuditLabels(labels)` | `provideAuditLogContext` | renamed | the same argument |
+| `InvitationView` | `AcceptInvitationActionsContext` | renamed | the type of `AcceptInvitationActions`'s `invitation` prop |
+| `AdminListView` | `AdminListContext` | renamed | what `<AdminUsers>` and `<AdminWorkspaces>` hand their parts |

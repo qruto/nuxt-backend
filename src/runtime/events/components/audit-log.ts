@@ -71,14 +71,17 @@ export function describeAuditEvent(labels: UseLabelsReturn<'audit'>, event: Audi
   return { text: t(key, params), details }
 }
 
-const AUDIT_LABELS: InjectionKey<UseLabelsReturn<'audit'>> = Symbol('nuxt-backend:audit')
+/** What `<AuditLog>` hands its packaged parts: its words. */
+export type AuditLogContext = UseLabelsReturn<'audit'>
+
+const AUDIT_LOG_CONTEXT: InjectionKey<AuditLogContext> = Symbol('nuxt-backend:audit')
 
 /** @internal */
-export function provideAuditLabels(labels: UseLabelsReturn<'audit'>): void {
-  provide(AUDIT_LABELS, labels)
+export function provideAuditLogContext(labels: AuditLogContext): void {
+  provide(AUDIT_LOG_CONTEXT, labels)
 }
 
 /** The labels of the `<AuditLog>` around a part, else the app's. @internal */
-export function useAuditLabels(): UseLabelsReturn<'audit'> | null {
-  return inject(AUDIT_LABELS, null)
+export function injectAuditLogContext(): AuditLogContext | null {
+  return inject(AUDIT_LOG_CONTEXT, null)
 }

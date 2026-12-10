@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { RENAMES, UPGRADE_PAGE, headingAnchor, sectionUrl } from '../../src/guidance/renames'
+import { DRAFT_RENAMES, RENAMES, UPGRADE_PAGE, headingAnchor, sectionUrl } from '../../src/guidance/renames'
 
 // The rename map's own shape. test/docs/agent-guidance.test.ts holds it to
 // the Upgrade page; this holds every entry to the contract `Rename` states,
@@ -29,6 +29,15 @@ describe('the rename map', () => {
       expect(entry.match).toBeDefined()
       expect(entry.scope).toBeDefined()
     }
+  })
+
+  // `upgrade` writes `to` in place of each match, so a mechanical edit's
+  // `to` is what replaces the matched text and no more: a function's name
+  // alone, since a call's arguments stay where the app wrote them, and a
+  // row says in its note when they change.
+  it.each([...RENAMES, ...DRAFT_RENAMES].filter(entry => entry.auto).map(entry => [entry.from, entry] as const))('`%s` writes no call where it is made for you', (_from, entry) => {
+    expect(entry.to).not.toMatch(/\(/)
+    if (entry.kind === 'composable' || entry.kind === 'export') expect(entry.to).toMatch(/^[A-Z_$][\w$]*$/i)
   })
 
   it('keeps one entry per old name in a section', () => {

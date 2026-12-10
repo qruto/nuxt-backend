@@ -3,12 +3,12 @@ import { computed } from 'vue'
 import { formatDate } from '../../core/utils/format'
 import { useLabels } from '../../core/composables/use-labels'
 import type { AuditLogEventProps } from '../../parts'
-import { describeAuditEvent, useAuditLabels } from './audit-log'
+import { describeAuditEvent, injectAuditLogContext } from './audit-log'
 
 /** One entry of the activity trail: its time, its sentence, and what the sentence leaves out. */
 defineOptions({ name: 'AuditLogEvent' })
 const props = defineProps<AuditLogEventProps>()
-const labels = useAuditLabels() ?? useLabels('audit')
+const labels = injectAuditLogContext() ?? useLabels('audit')
 const described = computed(() => describeAuditEvent(labels, props.event))
 </script>
 
