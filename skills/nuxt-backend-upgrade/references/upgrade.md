@@ -53,9 +53,9 @@ agent files and skills.
 | `bind.<element>.value` | `bind.<element>` | reshaped | one `bind` convention: spread `bind.<element>` as it is, or call `bind.<element>(item)` for one of many; no binding is a ref |
 | `useBackendPagePath()` | `usePagePath()` | renamed |  |
 | `useAuth().isReady` | `useAuth().isAuthenticated` | renamed | signed in, and the backend connection holds the token, as before: `isReady` now means a read has landed on every other composable, and `useAuth()` returns none |
-| `useContactForm().signedIn` | `isSignedIn` | renamed | as `useAuth()` and `useNotifications()` spell it |
+| `useContactForm().signedIn` | `isSignedIn` | renamed | as `useAuth()` and `useNotifications()` spell it; `<ContactForm>`'s `fields` slot passes it as `isSignedIn` too |
 | `useReportForm().signedIn` | `isSignedIn` | renamed | as `useAuth()` and `useNotifications()` spell it |
-| `useWaitlist().signedIn` | `isSignedIn` | renamed | as `useAuth()` and `useNotifications()` spell it |
+| `useWaitlist().signedIn` | `isSignedIn` | renamed | as `useAuth()` and `useNotifications()` spell it; `<WaitlistForm>`'s `join`, `verify` and `status` slots pass it as `isSignedIn` too |
 | `useRoomPresence().ready` | `useRoomPresence().isReady` | renamed | and, as every `isReady`, `true` at once where nothing is sent: signed out once the session is known, or no room named |
-| `useChat().canLoadMore` | `hasMore` | renamed | a list that grows reads `hasMore`, `loadMore` and `isLoadingMore`, which `useChat()` now returns too. Convex's own `usePaginatedQuery_experimental` keeps its `canLoadMore` |
-| `useNotifications().canLoadMore` | `hasMore` | renamed | a list that grows reads `hasMore`, `loadMore` and `isLoadingMore`. Convex's own `usePaginatedQuery_experimental` keeps its `canLoadMore` |
+| `useChat().canLoadMore` | `hasMore` | renamed | a list that grows reads `hasMore`, `loadMore` and `isLoadingMore`, which `useChat()` now returns too; the match reads only what `useChat()` returns, so Convex's `usePaginatedQuery_experimental` and VueUse's `useInfiniteScroll` keep their `canLoadMore` |
+| `useNotifications().canLoadMore` | `hasMore` | renamed | a list that grows reads `hasMore`, `loadMore` and `isLoadingMore`; the match reads only what `useNotifications()` returns, so Convex's `usePaginatedQuery_experimental` and VueUse's `useInfiniteScroll` keep their `canLoadMore` |
