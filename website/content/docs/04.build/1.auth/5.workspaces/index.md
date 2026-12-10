@@ -4,7 +4,7 @@ description: "Workspaces are how people share an app: a personal workspace for e
 kind: how-to
 capability: auth
 playground: /playground/settings
-source: src/runtime/vue/composables/use-workspace.ts
+source: src/runtime/auth/composables/use-workspace.ts
 navigation:
   title: Workspaces
   icon: i-lucide-users

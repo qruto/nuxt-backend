@@ -4,7 +4,7 @@ description: "Follow every email you send to delivered, bounced or complained: t
 kind: how-to
 capability: email
 api: /docs/reference/api/use-email-status
-source: src/runtime/vue/composables/use-email-status.ts
+source: src/runtime/email/composables/use-email-status.ts
 navigation:
   icon: i-lucide-mail-check
 ---
