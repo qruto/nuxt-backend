@@ -184,12 +184,15 @@ export function useAdminDrawer(list: Pick<AdminListState, 'selected' | 'open' | 
   const dialog = ref<HTMLDialogElement | null>(null)
   let opener: HTMLElement | null = null
 
-  /** Open one row in the drawer, remembering the control that opened it. */
-  function open(id: string): void {
+  // The control focused when the drawer opens, whatever opened it (a row's
+  // button, or a `userId` the page names), is where focus goes back.
+  watch(list.selected, (now, before) => {
+    if (!now || before) return
     const active = typeof document === 'undefined' ? null : document.activeElement
     opener = active instanceof HTMLElement && active !== document.body ? active : null
-    list.open(id)
-  }
+  }, { flush: 'sync' })
+  /** Open one row in the drawer. */
+  const open = (id: string): void => list.open(id)
   /** Close the drawer and give focus back to the control that opened it. */
   async function close(): Promise<void> {
     if (!list.selected.value) return

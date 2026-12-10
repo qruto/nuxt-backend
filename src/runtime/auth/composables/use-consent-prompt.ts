@@ -34,6 +34,10 @@ export interface UseConsentPromptReturn {
   age: Ref<string>
   /** Whether `submit` may go: every required kind ticked, and the age typed when it is asked for. */
   canSubmit: ComputedRef<boolean>
+  /** `true` until the consents have been read in the browser: nothing is asked on the server. */
+  isLoading: ComputedRef<boolean>
+  /** `true` once they have been. */
+  isReady: ComputedRef<boolean>
   /** Whether an answer is on its way. */
   isPending: Readonly<Ref<boolean>>
   /** Why the last answer could not be saved, or `null`. */
@@ -111,6 +115,8 @@ export function useConsentPrompt(options: UseConsentPromptOptions = {}): UseCons
     ticked,
     age,
     canSubmit,
+    isLoading: computed(() => !mounted.value || consents.isLoading.value),
+    isReady: computed(() => mounted.value && consents.isReady.value),
     isPending: readonly(saving),
     error: consents.error,
     errorText: computed(() => (consents.error.value ? labels.errorMessage(consents.error.value) : null)),

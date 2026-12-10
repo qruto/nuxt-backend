@@ -65,6 +65,14 @@ describe('useAccountData', () => {
     expect(backend.callsTo('account:deleteAccount')).toEqual([])
   })
 
+  it('keeps the account read\'s failure in error, and is unread while it loads', async () => {
+    backend.fail('account:getAccountExport', new ConvexError({ code: 'unavailable', data: {} }))
+    const data = await setup(() => useAccountData())
+    expect(data.error.value?.code).toBe('unavailable')
+    expect(data.errorText.value).toEqual(expect.any(String))
+    expect(data.latestExport.value).toBeUndefined()
+  })
+
   it('runs one action at a time', async () => {
     const data = await setup(() => useAccountData())
     const first = data.exportData()
@@ -94,6 +102,14 @@ describe('useAcceptInvitation', () => {
     const view = await setup(() => useAcceptInvitation({ invitationId: 'inv-404' }))
     expect(view.state.value).toBe('missing')
     await expect(view.decline()).resolves.toBe(false)
+  })
+
+  it('is not ready when the invitation could not be read', async () => {
+    backend.fail('organization.getInvitation', { status: 503, code: 'SERVICE_UNAVAILABLE', message: 'Down' })
+    const view = await setup(() => useAcceptInvitation({ invitationId: 'inv-1' }))
+    expect(view.state.value).toBe('error')
+    expect(view.isLoading.value).toBe(false)
+    expect(view.isReady.value).toBe(false)
   })
 
   it('rejects a failed answer, and keeps the reason', async () => {
@@ -138,6 +154,14 @@ describe('useConsentPrompt', () => {
     expect(prompt.error.value?.code).toBe('invalid_input')
     expect(prompt.errorText.value).toEqual(expect.any(String))
     expect(prompt.isPending.value).toBe(false)
+  })
+
+  it('is ready once the consents and their terms were read in the browser', async () => {
+    const prompt = await setup(() => useConsentPrompt())
+    expect([prompt.isLoading.value, prompt.isReady.value]).toEqual([true, false])
+    backend.state.queries['account:getConsentTerms'] = null
+    await flushPromises()
+    expect([prompt.isLoading.value, prompt.isReady.value]).toEqual([false, true])
   })
 
   it('puts the question off with dismiss', async () => {

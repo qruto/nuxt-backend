@@ -54,6 +54,16 @@ describe('useProfileSettings', () => {
     expect(profile.isSavingName.value).toBe(false)
   })
 
+  it('is ready once the account, its workspace and its email topics were read', async () => {
+    const profile = await setup(() => useProfileSettings())
+    const before = [profile.isLoading.value, profile.isReady.value]
+    backend.state.queries['email:getEmailPreferences'] = { topics: [], unsubscribedAll: false }
+    backend.state.queries['notifications:getNotificationChannels'] = null
+    await flushPromises()
+    expect(before).toEqual([true, false])
+    expect([profile.isLoading.value, profile.isReady.value]).toEqual([false, true])
+  })
+
   it('refuses a second save while one runs', async () => {
     const profile = await setup(() => useProfileSettings())
     const first = profile.saveName()
@@ -113,11 +123,34 @@ describe('useSecuritySettings', () => {
   })
 
   it('removes nothing the person declined', async () => {
-    const security = await setup(() => useSecuritySettings({ confirm: () => () => false }))
+    const security = await setup(() => useSecuritySettings({ confirm: () => false }))
     const [passkey] = security.passkeys.passkeys.value ?? []
     expect(passkey?.id).toBe('pk-1')
     await expect(security.removePasskey(passkey!)).resolves.toBe(false)
     expect(backend.callsTo('passkey.deletePasskey')).toEqual([])
+  })
+
+  it('takes confirm as the callback it is: an async yes removes the passkey', async () => {
+    const asked: string[] = []
+    const security = await setup(() => useSecuritySettings({
+      confirm: async (text) => {
+        asked.push(text)
+        return true
+      },
+    }))
+    await expect(security.removePasskey(security.passkeys.passkeys.value![0]!)).resolves.toBe(true)
+    expect(asked).toEqual([expect.stringContaining('Laptop')])
+    expect(backend.callsTo('passkey.deletePasskey')).toEqual([{ id: 'pk-1' }])
+  })
+
+  it('is ready once the account, its passkeys, its sessions and its alerts were read', async () => {
+    const security = await setup(() => useSecuritySettings())
+    // The sessions and the alerts are still on their way.
+    expect([security.isLoading.value, security.isReady.value]).toEqual([true, false])
+    backend.state.queries['auth:listSessions'] = []
+    backend.state.queries['auth:listSignInAlerts'] = []
+    await flushPromises()
+    expect([security.isLoading.value, security.isReady.value]).toEqual([false, true])
   })
 
   it('without confirm, holds the question for a dialog to answer', async () => {
@@ -184,9 +217,38 @@ describe('useAdminUsers', () => {
   })
 
   it('bans no one the administrator declined', async () => {
-    const users = await setup(() => useAdminUsers({ confirm: () => () => false }))
+    const users = await setup(() => useAdminUsers({ confirm: () => false }))
     await expect(users.ban(users.items.value[0]!)).resolves.toBe(false)
     expect(backend.callsTo('admin.banUser')).toEqual([])
+  })
+
+  it('takes confirm as the callback it is: an async yes bans the account', async () => {
+    backend.stub('admin.banUser', () => ({ user: {} }))
+    const users = await setup(() => useAdminUsers({ confirm: async () => true }))
+    await expect(users.ban(users.items.value[0]!)).resolves.toBe(true)
+    expect(backend.callsTo('admin.banUser')).toEqual([{ userId: 'grace' }])
+  })
+
+  it('says forbidden before an action\'s own failure, and is not ready, once the list is refused', async () => {
+    backend.state.queries['admin:listUsers'] = null
+    backend.fail('admin.revokeUserSessions', { status: 429, code: 'TOO_MANY_REQUESTS', message: 'Slow down' })
+    const users = await setup(() => useAdminUsers())
+    expect(users.isReady.value).toBe(false)
+    await expect(users.revokeSessions(account('grace'))).rejects.toBeDefined()
+    expect(users.error.value?.code).toBe('forbidden')
+    expect(users.isReady.value).toBe(false)
+  })
+
+  it('names the action that runs, and keeps the runner to itself', async () => {
+    backend.stub('admin.revokeUserSessions', () => ({ success: true }))
+    const users = await setup(() => useAdminUsers())
+    const signingOut = users.revokeSessions(users.items.value[0]!)
+    expect(users.pendingAction.value).toBe('sessions')
+    expect(users.isPending.value).toBe(true)
+    await signingOut
+    expect(users.pendingAction.value).toBeNull()
+    expect(Object.keys(users)).not.toContain('act')
+    expect(Object.keys(users)).not.toContain('running')
   })
 
   it('opens the account the option names', async () => {

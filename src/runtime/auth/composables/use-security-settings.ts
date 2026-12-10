@@ -13,7 +13,7 @@ import { useTwoFactor, type UseTwoFactorReturn } from './use-two-factor'
 
 export interface UseSecuritySettingsOptions {
   /** Confirm a destructive action; return `false` to abort. Default: the question waits in `confirmation`, for a dialog to answer. */
-  confirm?: MaybeRefOrGetter<ConfirmFn | undefined>
+  confirm?: ConfirmFn
   /** Copy, over `appConfig.backend.labels.security` and the translations. */
   labels?: MaybeRefOrGetter<LabelOverrides<BackendLabels['security']> | undefined>
 }
@@ -33,6 +33,10 @@ export interface UseSecuritySettingsReturn {
   confirmation: Confirmation
   /** What the last action left, in the reader's language: good news, or why it failed. */
   message: ComputedRef<SettingsMessage | null>
+  /** `true` while the account, its passkeys, its authenticator app or its sessions are read. */
+  isLoading: ComputedRef<boolean>
+  /** `true` once all of them have been read. */
+  isReady: ComputedRef<boolean>
   /** Whether an action runs. */
   isPending: ComputedRef<boolean>
   /** The key of the action that started last and still runs (`passkey:add`, `session:<id>`, …), or `null`. */
@@ -92,7 +96,9 @@ export interface UseSecuritySettingsReturn {
  * sessions and sign-in alerts, each action behind a recent sign-in where it
  * needs one and a confirmation where it destroys something, one message for
  * what the last action did. Every action resolves `false` when it did not
- * run, and rejects when it fails.
+ * run, and rejects when it fails. The passkey and authenticator actions ask
+ * for a recent sign-in through `<ReauthenticateDialog>`: markup of your own
+ * mounts one beside it, or they wait on a dialog that never opens.
  *
  * @example
  * ```ts
@@ -113,7 +119,7 @@ export function useSecuritySettings(options: UseSecuritySettingsOptions = {}): U
   const failure = shallowRef<BackendError | null>(null)
   const running = ref<string[]>([])
   const busy = (key: string) => running.value.includes(key)
-  const confirmation = useConfirmation(() => toValue(options.confirm))
+  const confirmation = useConfirmation(() => options.confirm)
   /** The actions waiting on the person's confirmation: a second press does not ask again. */
   const confirming = new Set<string>()
   const editing = ref<string | null>(null)
@@ -179,6 +185,8 @@ export function useSecuritySettings(options: UseSecuritySettingsOptions = {}): U
     alerts,
     confirmation,
     message,
+    isLoading: computed(() => auth.isLoading.value || passkeys.isLoading.value || sessions.isLoading.value || alerts.isLoading.value),
+    isReady: computed(() => !auth.isLoading.value && passkeys.isReady.value && sessions.isReady.value && alerts.isReady.value),
     isPending: computed(() => running.value.length > 0),
     pendingAction: computed(() => running.value.at(-1) ?? null),
     busy,

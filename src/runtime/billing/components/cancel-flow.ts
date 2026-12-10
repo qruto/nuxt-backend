@@ -74,6 +74,10 @@ export interface UseCancelFlowReturn {
   offers: ComputedRef<boolean>
   /** When the plan ends, epoch ms, once it is canceled (`null` when the server did not say). */
   endsAt: Ref<number | null>
+  /** `true` while `getCancelFlow` is read. */
+  isLoading: ComputedRef<boolean>
+  /** `true` once it has been read, at once on a backend without it. */
+  isReady: ComputedRef<boolean>
   /** `true` while one of its actions runs. */
   isPending: ComputedRef<boolean>
   /** Which action runs: `continue`, `cancel`, `accept` or `keep`, or `null`. */
@@ -212,6 +216,8 @@ export function useCancelFlow(options: UseCancelFlowOptions = {}): UseCancelFlow
     offer,
     offers,
     endsAt,
+    isLoading: computed(() => read?.isLoading.value ?? false),
+    isReady: computed(() => read?.isReady.value ?? true),
     isPending: computed(() => running.value !== null),
     action: computed(() => running.value),
     error: computed(() => (failure.value !== null ? failureOf(failure.value) : read?.error.value ?? null)),

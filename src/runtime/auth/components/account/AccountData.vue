@@ -14,7 +14,9 @@ import { type BackendError, failureOf } from '../../../core/utils/backend-error'
  * then shows the date and a button that keeps the account. An action that
  * takes a recent sign-in asks for one through `<ReauthenticateDialog>`
  * (rendered here), then runs again.
- * The logic is `useAccountData`, so markup of your own can do the same.
+ * The logic is `useAccountData`, so markup of your own can do the same,
+ * beside a `<ReauthenticateDialog>` of its own for the deletion's recent
+ * sign-in.
  *
  * Markup on `data-account` hooks, built from parts (`AccountExport`,
  * `AccountDeletion`); replace any region through its slot, each receiving
@@ -83,8 +85,8 @@ const keepAccount = async () => {
 
 const context = computed<AccountDataSlotContext>(() => ({
   account,
-  latestExport: data.latestExport.value,
-  deletion: data.deletion.value,
+  latestExport: data.latestExport.value ?? null,
+  deletion: data.deletion.value ?? null,
   typed: typed.value,
   confirmed: data.isConfirmed.value,
   isPending: data.isPending.value,

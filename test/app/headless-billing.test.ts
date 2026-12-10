@@ -9,6 +9,7 @@ import { useBillingCheckoutLink, useBillingPortalLink } from '../../src/runtime/
 import { useUpgradePrompt } from '../../src/runtime/billing/composables/use-upgrade-prompt'
 import { useCancelFlow } from '../../src/runtime/billing/components/cancel-flow'
 import { useWithdrawalButton } from '../../src/runtime/billing/components/withdrawal-button'
+import { useGiftList } from '../../src/runtime/billing/composables/use-gift-list'
 
 // The billing components' headless composables, over the backend mock:
 // each one's loading, ready and failed states, and how its actions end. An
@@ -55,6 +56,19 @@ describe('useBillingCheckoutLink', () => {
     await expect(opening).rejects.toBeDefined()
     expect(link.isPending.value).toBe(false)
     expect(link.error.value?.code).toBe('unavailable')
+  })
+})
+
+describe('the billing links', () => {
+  it('load the person\'s billing access, then are ready', async () => {
+    delete backend.state.queries['billing:getBillingAccess']
+    const link = await setup(() => useBillingCheckoutLink('prod_pro'))
+    const portal = await setup(() => useBillingPortalLink())
+    expect([link.isLoading.value, link.isReady.value, portal.isLoading.value, portal.isReady.value]).toEqual([true, false, true, false])
+    backend.state.queries['billing:getBillingAccess'] = { canManage: false }
+    await flushPromises()
+    expect([link.isLoading.value, link.isReady.value, portal.isLoading.value, portal.isReady.value]).toEqual([false, true, false, true])
+    expect(portal.canManage.value).toBe(false)
   })
 })
 
@@ -107,13 +121,36 @@ describe('useCancelFlow', () => {
   })
 })
 
+describe('useCancelFlow\'s read', () => {
+  it('loads what the server offers, then is ready', async () => {
+    const flow = await setup(() => useCancelFlow())
+    expect([flow.isLoading.value, flow.isReady.value]).toEqual([true, false])
+    backend.state.queries['billing:getCancelFlow'] = { offers: false, reasons: [] }
+    await flushPromises()
+    expect([flow.isLoading.value, flow.isReady.value]).toEqual([false, true])
+  })
+})
+
+describe('useGiftList', () => {
+  it('loads the gifts, then is ready', async () => {
+    const list = await setup(() => useGiftList())
+    expect([list.isLoading.value, list.isReady.value]).toEqual([true, false])
+    backend.state.queries['billing:getReceivedGifts'] = []
+    backend.state.queries['billing:getSentGifts'] = []
+    await flushPromises()
+    expect([list.isLoading.value, list.isReady.value]).toEqual([false, true])
+  })
+})
+
 describe('useWithdrawalButton', () => {
   it('reads the period, and keeps a failed withdrawal on the confirm step without rejecting', async () => {
     const button = await setup(() => useWithdrawalButton())
     expect(button.period.value).toBeUndefined()
+    expect([button.isLoading.value, button.isReady.value]).toEqual([true, false])
     backend.state.queries['billing:getWithdrawal'] = { period: { subscriptionId: 'sub_1', plan: 'pro', startedAt: 0, endsAt: Date.now() + 86_400_000 } }
     await flushPromises()
     expect(button.period.value?.plan).toBe('pro')
+    expect([button.isLoading.value, button.isReady.value]).toEqual([false, true])
     backend.fail('billing:withdraw', unavailable())
     button.open()
     await expect(button.confirm()).resolves.toBeUndefined()

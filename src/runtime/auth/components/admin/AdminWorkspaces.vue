@@ -40,7 +40,13 @@ const emit = defineEmits({
 })
 const slots = defineSlots<AdminWorkspacesSlots>()
 
-const workspaces = useAdminWorkspaces({ limit: () => props.limit, landing: () => props.landing, labels: () => props.labels })
+const workspaces = useAdminWorkspaces({
+  limit: () => props.limit,
+  landing: () => props.landing,
+  labels: () => props.labels,
+  // Before the app reloads as them.
+  onImpersonated: (userId, workspaceId) => emit('impersonated', userId, workspaceId),
+})
 const { admin, selected, drawn } = workspaces
 const { t, errorMessage } = workspaces.labels
 const id = useId()
@@ -48,7 +54,7 @@ const drawer = useAdminDrawer(workspaces, failure => emit('error', failure))
 
 /** Act inside a workspace by impersonating a member: the visit opens there, then the app reloads as them. */
 async function impersonate(userId: string, workspaceId: string): Promise<void> {
-  await drawer.act(() => workspaces.impersonate(userId, workspaceId), () => emit('impersonated', userId, workspaceId))
+  await drawer.act(() => workspaces.impersonate(userId, workspaceId))
 }
 
 const { context, pages } = useAdminSlotContext(workspaces, drawer.open)
@@ -63,7 +69,7 @@ provideAdminWorkspacesContext({
   typed: workspaces.type,
   submit: workspaces.submit,
   dialog: drawer.dialog,
-  running: workspaces.running,
+  running: workspaces.pendingAction,
   message: workspaces.message,
   close: drawer.close,
   date: workspaces.date,

@@ -44,6 +44,8 @@ describe('useAccessDenied', () => {
     await flushPromises()
     expect(isReadonly(denied.isPending)).toBe(true)
     expect(denied.email.value).toBe('ada@example.com')
+    // The session is known: the email is the signed-in person's.
+    expect([denied.isLoading.value, denied.isReady.value]).toEqual([false, true])
     const switching = denied.switchAccount()
     expect(denied.isPending.value).toBe(true)
     await expect(switching).rejects.toBeDefined()

@@ -22,7 +22,7 @@ interface AdminListOptions {
 }
 
 /** What both admin lists return. */
-interface AdminListReturn<Row> extends Omit<AdminListState, 'failure'> {
+interface AdminListReturn<Row> extends Omit<AdminListState, 'failure' | 'running' | 'act'> {
   /** The directory: every account or workspace a page at a time, one in full, and the administrator's writes. */
   admin: UseAdminDirectoryReturn
   /** The rows of the page read. */
@@ -35,7 +35,9 @@ interface AdminListReturn<Row> extends Omit<AdminListState, 'failure'> {
   isReady: ComputedRef<boolean>
   /** Whether an action runs. */
   isPending: ComputedRef<boolean>
-  /** Why the last action failed, else why the list could not be read, or `null`. */
+  /** The key of the action that runs (`role`, `ban`, `unban`, `passkey-only`, `sessions`, `impersonate`; a member's id while acting as them in a workspace), or `null`. */
+  pendingAction: ComputedRef<string | null>
+  /** Why the list may not be read (`forbidden` first), else why the last action failed, else why the list could not be read, or `null`. */
   error: ComputedRef<BackendError | null>
   /** `error` as a sentence in the reader's language, or `null`. */
   errorText: ComputedRef<string | null>
@@ -51,7 +53,9 @@ export interface UseAdminUsersOptions extends AdminListOptions {
   /** Open this account in the drawer, and again when it names another. */
   userId?: MaybeRefOrGetter<string | undefined>
   /** Confirm a ban; return `false` to abort. Default: the question waits in `confirmation`, for a dialog to answer. */
-  confirm?: MaybeRefOrGetter<ConfirmFn | undefined>
+  confirm?: ConfirmFn
+  /** Called once an impersonation began, with the account acted as, before the app reloads at `landing`. */
+  onImpersonated?: (userId: string) => void
 }
 
 export interface UseAdminUsersReturn extends AdminListReturn<AdminUser> {
@@ -85,7 +89,10 @@ export interface UseAdminUsersReturn extends AdminListReturn<AdminUser> {
   own: (user: Pick<AdminUser, 'id'>) => boolean
 }
 
-export type UseAdminWorkspacesOptions = AdminListOptions
+export interface UseAdminWorkspacesOptions extends AdminListOptions {
+  /** Called once a visit began, with the member acted as and the workspace, before the app reloads at `landing`. */
+  onImpersonated?: (userId: string, workspaceId: string) => void
+}
 
 export interface UseAdminWorkspacesReturn extends AdminListReturn<AdminWorkspace> {
   /** Act inside a workspace as one of its members: the app reloads at `landing` as them, there. */
@@ -93,31 +100,43 @@ export interface UseAdminWorkspacesReturn extends AdminListReturn<AdminWorkspace
 }
 
 /** The list both admin components share: the directory, the search, the drawer's row, and its actions. */
-function useAdminList<Row extends { id: string }>(options: AdminListOptions, read: (list: AdminListState, labels: UseLabelsReturn<'admin'>) => { admin: UseAdminDirectoryReturn, items: ComputedRef<Row[]>, detail: () => Row | null | undefined }): AdminListReturn<Row> & { failure: AdminListState['failure'] } {
+function useAdminList<Row extends { id: string }>(options: AdminListOptions, read: (list: AdminListState, labels: UseLabelsReturn<'admin'>) => { admin: UseAdminDirectoryReturn, items: ComputedRef<Row[]>, detail: () => Row | null | undefined }): { view: AdminListReturn<Row>, act: AdminListState['act'], running: AdminListState['running'] } {
   const labels = useLabels('admin', () => toValue(options.labels))
-  const list = useAdminListState(labels)
-  const { admin, items, detail } = read(list, labels)
-  const error = computed(() => list.failure.value ?? admin.error.value)
-  return {
+  const { failure, running, act, ...list } = useAdminListState(labels)
+  const { admin, items, detail } = read({ failure, running, act, ...list }, labels)
+  // The directory's own error puts `forbidden` first: a caller who may not read the list hears that before anything else.
+  const error = computed(() => admin.error.value ?? failure.value)
+  const view: AdminListReturn<Row> = {
     ...list,
     admin,
     items,
     drawn: computed(() => items.value.find(row => row.id === list.selected.value) ?? detail() ?? null),
     isLoading: admin.isLoading,
-    isReady: computed(() => !admin.isLoading.value),
-    isPending: computed(() => list.running.value !== null),
+    isReady: admin.isReady,
+    isPending: computed(() => running.value !== null),
+    pendingAction: computed(() => running.value),
     error,
     errorText: computed(() => (error.value ? labels.errorMessage(error.value) : null)),
     date: value => formatDate(value, { dateStyle: 'medium' }, labels.locale.value),
     labels,
   }
+  return { view, act, running }
+}
+
+/** Reload the app at `landing` as the account now acted as, once `heard` told whoever listens: nothing read as the administrator stays. */
+function reloadAs(options: AdminListOptions, heard: () => void): void {
+  heard()
+  reloadNuxtApp({ path: toValue(options.landing) ?? '/', force: true })
 }
 
 /**
  * `<AdminUsers>` without its markup: every account a page at a time, the
  * search, the account open in the drawer, and what an administrator does
  * to it (its role, a ban, its sessions, acting as it), one at a time,
- * behind a recent sign-in where it needs one.
+ * behind a recent sign-in where it needs one. That sign-in is asked for
+ * through `<ReauthenticateDialog>`: markup of your own mounts one beside it,
+ * or setting a role, a ban and impersonating wait on a dialog that never
+ * opens.
  *
  * @example
  * ```ts
@@ -127,11 +146,11 @@ function useAdminList<Row extends { id: string }>(options: AdminListOptions, rea
 export function useAdminUsers(options: UseAdminUsersOptions = {}): UseAdminUsersReturn {
   const auth = useAuthSession()
   const { withReauthentication } = useReauthentication()
-  const view = useAdminList<AdminUser>(options, (list) => {
+  const { view, act, running } = useAdminList<AdminUser>(options, (list) => {
     const admin = useAdminDirectory({ search: list.search, limit: () => toValue(options.limit), userId: list.selected })
     return { admin, items: computed(() => admin.users.value ?? []), detail: () => admin.user.value?.user }
   })
-  const { admin, act, labels } = view
+  const { admin, labels } = view
   const { t } = labels
   const nameOf = (user: Pick<AdminUser, 'name' | 'email'>) => user.name || user.email
 
@@ -157,10 +176,9 @@ export function useAdminUsers(options: UseAdminUsersOptions = {}): UseAdminUsers
     if (detail === null && view.selected.value && !view.drawn.value) view.close()
   })
 
-  const confirmation = useConfirmation(() => toValue(options.confirm))
-  const { failure: _failure, ...rest } = view
+  const confirmation = useConfirmation(() => options.confirm)
   return {
-    ...rest,
+    ...view,
     open,
     roles: computed(() => toValue(options.roles) ?? ['user', 'admin']),
     role,
@@ -169,20 +187,19 @@ export function useAdminUsers(options: UseAdminUsersOptions = {}): UseAdminUsers
     confirmation,
     saveRole: user => act('role', () => withReauthentication(() => admin.setRole(user.id, role.value)), () => t('user.roleSaved')),
     ban: async (user) => {
-      if (view.running.value || !(await confirmation.ask(t('user.banConfirm', { name: nameOf(user) })))) return false
+      if (running.value || !(await confirmation.ask(t('user.banConfirm', { name: nameOf(user) })))) return false
       const expiresIn = BAN_DURATIONS[banFor.value]
       return act('ban', () => withReauthentication(() => admin.ban(user.id, { reason: banReason.value, ...(expiresIn ? { expiresIn } : {}) })), () => t('user.bannedDone'))
     },
     unban: user => act('unban', () => withReauthentication(() => admin.unban(user.id)), () => t('user.unbanned')),
     allowSignInCodes: async (user) => {
-      if (view.running.value || !(await confirmation.ask(t('user.passkeyOnlyConfirm', { name: nameOf(user) })))) return false
+      if (running.value || !(await confirmation.ask(t('user.passkeyOnlyConfirm', { name: nameOf(user) })))) return false
       return act('passkey-only', () => withReauthentication(() => admin.allowSignInCodes(user.id)), () => t('user.passkeyOnlyOffDone'))
     },
     revokeSessions: user => act('sessions', () => admin.revokeSessions(user.id), () => t('user.signedOut')),
     impersonate: async (user) => {
       const done = await act('impersonate', () => withReauthentication(() => admin.impersonate(user.id)))
-      // The browser's session is theirs now: reload, so nothing read as the administrator stays.
-      if (done) reloadNuxtApp({ path: toValue(options.landing) ?? '/', force: true })
+      if (done) reloadAs(options, () => options.onImpersonated?.(user.id))
       return done
     },
     roleWord: value => value.split(',').map(part => valueLabel(labels, 'admin', 'roles', part.trim())).join(', '),
@@ -203,18 +220,17 @@ export function useAdminUsers(options: UseAdminUsersOptions = {}): UseAdminUsers
  */
 export function useAdminWorkspaces(options: UseAdminWorkspacesOptions = {}): UseAdminWorkspacesReturn {
   const { withReauthentication } = useReauthentication()
-  const view = useAdminList<AdminWorkspace>(options, (list) => {
+  const { view, act } = useAdminList<AdminWorkspace>(options, (list) => {
     const admin = useAdminDirectory({ list: 'workspaces', search: list.search, limit: () => toValue(options.limit), workspaceId: list.selected })
     return { admin, items: computed(() => admin.workspaces.value ?? []), detail: () => admin.workspace.value?.workspace }
   })
-  const { failure: _failure, ...rest } = view
   return {
-    ...rest,
+    ...view,
     impersonate: async (userId, workspaceId) => {
       // The visit has begun once this resolves, even when the workspace could
       // not be made active (useAdminDirectory keeps that in `error`).
-      const done = await view.act(userId, () => withReauthentication(() => view.admin.impersonate(userId, { workspaceId })))
-      if (done) reloadNuxtApp({ path: toValue(options.landing) ?? '/', force: true })
+      const done = await act(userId, () => withReauthentication(() => view.admin.impersonate(userId, { workspaceId })))
+      if (done) reloadAs(options, () => options.onImpersonated?.(userId, workspaceId))
       return done
     },
   }

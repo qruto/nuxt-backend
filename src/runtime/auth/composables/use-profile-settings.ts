@@ -48,6 +48,10 @@ export interface UseProfileSettingsReturn {
   message: ComputedRef<SettingsMessage | null>
   /** Whether the email change refused `field` (`email`, `code`): mark it invalid. */
   invalid: (field: string) => boolean
+  /** `true` while the account, its workspace or its email topics are read. */
+  isLoading: ComputedRef<boolean>
+  /** `true` once all of them have been read. */
+  isReady: ComputedRef<boolean>
   /** Whether an action runs. */
   isPending: ComputedRef<boolean>
   /** Why the last action failed, the address change's steps included, or `null`. */
@@ -174,6 +178,8 @@ export function useProfileSettings(options: UseProfileSettingsOptions = {}): Use
       const error = emailChange.error.value
       return error?.code === 'invalid_input' && (error.data as { field?: unknown }).field === field
     },
+    isLoading: computed(() => auth.isLoading.value || workspace.isLoading.value || preferences.isLoading.value),
+    isReady: computed(() => !auth.isLoading.value && workspace.isReady.value && preferences.isReady.value),
     isPending: computed(() => savingName.value || emailChange.isPending.value),
     error: computed(() => failure.value),
     errorText: computed(() => (failure.value ? labels.errorMessage(failure.value) : null)),

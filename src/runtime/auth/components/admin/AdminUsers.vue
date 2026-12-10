@@ -16,7 +16,8 @@ import type { BackendError } from '../../../core/utils/backend-error'
  * `<ReauthenticateDialog>` asks for; signing an account's sessions out does
  * not. An administrator's own account offers none of these, and another
  * administrator's offers no impersonation. The logic is `useAdminUsers`, so
- * markup of your own can do the same.
+ * markup of your own can do the same, beside a `<ReauthenticateDialog>` of
+ * its own for the actions that ask for a recent sign-in.
  *
  * `data-admin` attributes for styling, a slot for every region, and its copy
  * from the `admin` labels. Renders nothing for a caller who is no
@@ -58,9 +59,14 @@ const users = useAdminUsers({
   limit: () => props.limit,
   roles: () => props.roles,
   landing: () => props.landing,
-  confirm: () => props.confirm,
+  // A getter, so the prop the app passes later is the one asked.
+  get confirm() {
+    return props.confirm
+  },
   labels: () => props.labels,
   userId: () => props.userId,
+  // Before the app reloads as them.
+  onImpersonated: userId => emit('impersonated', userId),
 })
 const { admin, selected, drawn, confirmation, role } = users
 const { t, errorMessage } = users.labels
@@ -84,7 +90,7 @@ provideAdminUsersContext({
   typed: users.type,
   submit: users.submit,
   dialog: drawer.dialog,
-  running: users.running,
+  running: users.pendingAction,
   message: users.message,
   close: drawer.close,
   date: users.date,
@@ -99,7 +105,7 @@ provideAdminUsersContext({
   allowSignInCodes: user => run(() => users.allowSignInCodes(user)),
   revokeSessions: user => act(() => users.revokeSessions(user), () => emit('sessions-revoked', user.id)),
   // The app reloads there as them, so nothing read as the administrator stays.
-  impersonate: user => run(() => users.impersonate(user), () => emit('impersonated', user.id)),
+  impersonate: user => run(() => users.impersonate(user)),
   roleWord: users.roleWord,
   status: users.status,
   own: users.own,

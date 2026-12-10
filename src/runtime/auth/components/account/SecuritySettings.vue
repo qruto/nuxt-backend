@@ -14,7 +14,9 @@ import { type BackendError, failureOf } from '../../../core/utils/backend-error'
  * the latest sign-ins from a new device (each signs its session out while
  * it lasts), and signing this browser out. The account's export and its deletion are
  * `<AccountData>`'s, which the security page renders beside it. The logic
- * is `useSecuritySettings`, so markup of your own can do the same.
+ * is `useSecuritySettings`, so markup of your own can do the same, beside a
+ * `<ReauthenticateDialog>` of its own for the actions that ask for a recent
+ * sign-in.
  *
  * Markup on `data-security` hooks, built from parts (`SecurityPasskeys`,
  * `SecurityTwoFactor`, `SecuritySessions`); replace any region via its slot — each slot receives
@@ -48,7 +50,13 @@ const emit = defineEmits({
 })
 const slots = defineSlots<SecuritySettingsSlots>()
 
-const security = useSecuritySettings({ confirm: () => props.confirm, labels: () => props.labels })
+const security = useSecuritySettings({
+  // A getter, so the prop the app passes later is the one asked.
+  get confirm() {
+    return props.confirm
+  },
+  labels: () => props.labels,
+})
 const { passkeys, twoFactor, sessions, alerts, confirmation, message, busy } = security
 const { t } = security.labels
 const root = ref<HTMLElement | null>(null)

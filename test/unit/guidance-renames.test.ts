@@ -200,8 +200,8 @@ describe('the client field renames', () => {
       skips: ['<SecuritySettings>\n  <template #two-factor>…</template>\n</SecuritySettings>', '<SecuritySettings />\n<TwoFactorCard><template #twoFactor>…</template></TwoFactorCard>'],
     },
     '<SecuritySettings :sections> \'twoFactor\'': {
-      finds: ['<SecuritySettings :sections="[\'passkeys\', \'twoFactor\']" />', 'const sections: SecuritySection[] = [\'twoFactor\', \'sessions\']'],
-      skips: ['<SecuritySettings :sections="[\'passkeys\', \'two-factor\']" />', 'const tables = [\'user\', \'twoFactor\']', 'useTwoFactor()'],
+      finds: ['<SecuritySettings :sections="[\'passkeys\', \'twoFactor\']" />', 'const sections: SecuritySection[] = [\'twoFactor\', \'sessions\']', 'const shown = computed(() => (hasApp ? [\'passkeys\', \'twoFactor\'] : [\'passkeys\']))\n</script>\n<template>\n  <SecuritySettings :sections="shown" />\n</template>', '<security-settings :sections="sections" />\n<script setup>\nconst sections = ["twoFactor"]\n</script>'],
+      skips: ['<SecuritySettings :sections="[\'passkeys\', \'two-factor\']" />', 'const tables = [\'user\', \'twoFactor\']', 'useTwoFactor()', '<SecuritySettings />\n<script setup>\nconst { twoFactor } = useSecuritySettings()\n</script>'],
     },
     'useAuthFormView(part)': {
       finds: ['import { useAuthFormView } from \'#backend/runtime/auth/components/auth-form\'', 'const view = useAuthFormView(\'AuthFormCode\')'],

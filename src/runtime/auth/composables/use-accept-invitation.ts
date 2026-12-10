@@ -22,7 +22,7 @@ export interface UseAcceptInvitationReturn {
   invitation: Readonly<Ref<InvitationDetails | null>>
   /** `true` while the invitation is read, in the browser. */
   isLoading: ComputedRef<boolean>
-  /** `true` once the invitation has been read, or there is none to read. */
+  /** `true` once the invitation has been read, or there is none to read; `false` when it could not be read. */
   isReady: ComputedRef<boolean>
   /** Whether an answer is on its way. */
   isPending: ComputedRef<boolean>
@@ -111,7 +111,7 @@ export function useAcceptInvitation(options: UseAcceptInvitationOptions = {}): U
     state: readonly(state),
     invitation: readonly(invitation) as Readonly<Ref<InvitationDetails | null>>,
     isLoading: computed(() => state.value === 'loading'),
-    isReady: computed(() => state.value !== 'loading'),
+    isReady: computed(() => invitation.value !== null || state.value === 'missing'),
     isPending: computed(() => answering.value !== null),
     answering: readonly(answering),
     error: computed(() => failed.value),

@@ -151,7 +151,7 @@ agent files and skills.
 | `<Gate> #placeholder` | `<Gate> #loading` | renamed | the slot for while the checks load |
 | `<AccessDenied> #title, #message, #actions` | `<AccessDenied> #header, #default, #footer` | renamed | the heading, why, and the ways on |
 | `<SecuritySettings> #twoFactor` | `<SecuritySettings> #two-factor` | renamed | the authenticator app, kebab-case like every other slot |
-| `<SecuritySettings :sections> 'twoFactor'` | `<SecuritySettings :sections> 'two-factor'` | renamed | the section has its slot's name |
+| `<SecuritySettings :sections> 'twoFactor'` | `<SecuritySettings :sections> 'two-factor'` | renamed | the section has its slot's name. It lists every `'twoFactor'` string in a file that renders `<SecuritySettings>` or names `SecuritySection`, wherever the list is built; a list built in another file needs a search of your own |
 | `useWaitlistFormView()` | `injectWaitlistFormContext` | renamed |  |
 | `provideWaitlistFormView(context)` | `provideWaitlistFormContext` | renamed | the same argument |
 | `useAuthFormView(part)` | `injectAuthFormContext` | renamed | the same argument |

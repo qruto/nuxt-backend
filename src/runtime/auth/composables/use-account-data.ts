@@ -15,10 +15,10 @@ export interface UseAccountDataOptions {
 export interface UseAccountDataReturn {
   /** The account itself: its export and its deletion, as `useAccount` reads them. */
   account: UseAccountReturn
-  /** The newest export whose link still works, or `null`. */
-  latestExport: ComputedRef<AccountExport | null>
-  /** The deletion waiting out its grace period, or `null`. */
-  deletion: ComputedRef<AccountDeletion | null>
+  /** The newest export whose link still works, `null` when there is none, `undefined` while it is read. */
+  latestExport: ComputedRef<AccountExport | null | undefined>
+  /** The deletion waiting out its grace period, `null` when none is, `undefined` while it is read. */
+  deletion: ComputedRef<AccountDeletion | null | undefined>
   /** What the person typed to confirm a deletion: the account's address. */
   typed: Ref<string>
   /** Whether `typed` is the account's address, so the deletion may go. */
@@ -33,7 +33,7 @@ export interface UseAccountDataReturn {
   isPending: ComputedRef<boolean>
   /** Which action runs (`export`, `delete`), or `null`. */
   pendingAction: Readonly<Ref<AccountDataSection | null>>
-  /** Why the last action failed, or `null`. */
+  /** Why the last action failed, else why the account could not be read, or `null`. */
   error: ComputedRef<BackendError | null>
   /** `error` as a sentence in the reader's language, or `null`. */
   errorText: ComputedRef<string | null>
@@ -52,7 +52,9 @@ export interface UseAccountDataReturn {
 /**
  * `<AccountData>` without its markup: the account's export and its
  * deletion, with the typed confirmation, one action at a time, and what
- * each did in words.
+ * each did in words. The deletion asks for a recent sign-in through
+ * `<ReauthenticateDialog>`: markup of your own mounts one beside it, or it
+ * waits on a dialog that never opens.
  *
  * @example
  * ```ts
@@ -68,6 +70,7 @@ export function useAccountData(options: UseAccountDataOptions = {}): UseAccountD
   const failure = shallowRef<BackendError | null>(null)
   const status = ref('')
   const mismatched = ref(false)
+  const error = computed(() => failure.value ?? account.error.value)
   const isConfirmed = computed(() => account.confirmation.value !== '' && typed.value.trim().toLowerCase() === account.confirmation.value.toLowerCase())
 
   /** Run one action, once: `undefined` while another runs; its failure kept in `error`, and thrown. */
@@ -115,8 +118,8 @@ export function useAccountData(options: UseAccountDataOptions = {}): UseAccountD
 
   return {
     account,
-    latestExport: computed(() => account.latestExport.value ?? null),
-    deletion: computed(() => account.deletion.value ?? null),
+    latestExport: account.latestExport,
+    deletion: account.deletion,
     typed,
     isConfirmed,
     isMismatched: readonly(mismatched),
@@ -124,8 +127,8 @@ export function useAccountData(options: UseAccountDataOptions = {}): UseAccountD
     isReady: account.isReady,
     isPending: computed(() => pending.value !== null),
     pendingAction: readonly(pending),
-    error: computed(() => failure.value),
-    errorText: computed(() => (failure.value ? labels.errorMessage(failure.value) : null)),
+    error,
+    errorText: computed(() => (error.value ? labels.errorMessage(error.value) : null)),
     status: readonly(status),
     exportData,
     deleteAccount,
