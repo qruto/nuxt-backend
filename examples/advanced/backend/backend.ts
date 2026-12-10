@@ -65,6 +65,14 @@ export const backend = defineBackend({
       },
     },
   },
+  // The rails for selling metered AI features: every metered action or
+  // stream is rate-limited and paid for in prepaid credits with reserve →
+  // run → settle, so a failed run consumes nothing. spendLimit is the most a
+  // UTC day of model calls may cost the whole app: past it, AI pauses until
+  // the day ends. A sandbox deployment, a public demo, refuses AI without one.
+  ai: {
+    spendLimit: { usdPerDay: 10 },
+  },
 })
 
 // The builders of your own functions, each named for who may call what it
@@ -104,6 +112,14 @@ export const onSignup = backend.workflows.define({
       text: `Hi${user.name ? ` ${user.name}` : ''}, you signed up three days ago. Reply to this email if anything is in your way.`,
     })
   },
+})
+
+// A metered action: swap the echo for your model call. Costs 1 credit from
+// the 'credits' meter per call (billing.catalog.ts).
+export const transform = backend.ai.meteredAction({
+  meter: 'credits',
+  args: { prompt: v.string() },
+  handler: async (ctx, { prompt }) => ({ echo: prompt.toUpperCase(), chargedTo: ctx.usage.entityId }),
 })
 
 // Send a transactional email from your own server code, or with `npx convex

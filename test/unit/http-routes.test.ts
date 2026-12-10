@@ -75,3 +75,26 @@ describe('registerBackendRoutes', () => {
     expect(calls).toContainEqual(expect.objectContaining({ path: '/hooks/ai', method: 'POST' }))
   })
 })
+
+describe('registerBackendRoutes on an app\'s own router, with a domain defineBackend was not asked for', () => {
+  type Route = { path: string, method: string, handler: { _handler: (ctx: unknown, request: Request) => Promise<Response> } }
+  const route = (http: unknown, path: string, method: string) => (http as { route: ReturnType<typeof vi.fn> }).route.mock.calls.map(([spec]) => spec as Route).find(spec => spec.path === path && spec.method === method)!
+
+  it('answers 503 unconfigured on the AI stream and the billing webhook, and preflights with a real origin', async () => {
+    const { dormant } = await import('../../src/convex/core/dormant')
+    const http = makeHttp()
+    registerBackendRoutes(http, { ...makeOptions(), billing: dormant('billing'), ai: dormant('ai'), billingPath: '/hooks/billing' })
+
+    const stream = await route(http, '/ai/stream', 'POST').handler._handler({}, new Request('https://site.test/ai/stream', { method: 'POST', body: '{}' }))
+    expect(stream.status).toBe(503)
+    expect(await stream.json()).toEqual({ code: 'unavailable', service: 'ai', reason: 'unconfigured' })
+    expect(stream.headers.get('Access-Control-Allow-Origin')).toBe('*')
+
+    const preflight = await route(http, '/ai/stream', 'OPTIONS').handler._handler({}, new Request('https://site.test/ai/stream', { method: 'OPTIONS' }))
+    expect(preflight.headers.get('Access-Control-Allow-Origin')).toBe('*')
+
+    const webhook = await route(http, '/hooks/billing', 'POST').handler._handler({}, new Request('https://site.test/hooks/billing', { method: 'POST', body: '{}' }))
+    expect(webhook.status).toBe(503)
+    expect(await webhook.json()).toEqual({ code: 'unavailable', service: 'billing', reason: 'unconfigured' })
+  })
+})

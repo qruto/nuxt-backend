@@ -1,6 +1,7 @@
 import { httpActionGeneric, httpRouter, type HttpRouter } from 'convex/server'
 import { onEntityCreated, onEntityDeleting } from './auth/entities.js'
 import { DEFAULT_HEALTH_PATH } from './core/constants.js'
+import { DORMANT_ROUTES, isDormant } from './core/dormant.js'
 import { SIGNED_URL_PATH } from './data/files.js'
 import { UNSUBSCRIBE_ROUTE } from './email/preferences/index.js'
 import { healthRoute } from './core/health.js'
@@ -129,7 +130,13 @@ function missingParts(options: RegisterBackendRoutesOptions): string[] {
  * export default http
  * ```
  */
-export function registerBackendRoutes(http: HttpRouter, options: RegisterBackendRoutesOptions): void {
+export function registerBackendRoutes(http: HttpRouter, given: RegisterBackendRoutesOptions): void {
+  // `backend.billing` and `backend.ai` of an app without the key: their routes refuse with 503, as the managed router's do.
+  const options: RegisterBackendRoutesOptions = {
+    ...given,
+    billing: isDormant(given.billing) ? DORMANT_ROUTES.billing : given.billing,
+    ai: isDormant(given.ai) ? DORMANT_ROUTES.ai : given.ai,
+  }
   // Checked before anything mounts, so a half-registered router never deploys.
   const missing = missingParts(options)
   if (missing.length > 0) {
