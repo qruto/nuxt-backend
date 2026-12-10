@@ -611,7 +611,7 @@ export function setupStorage<DM extends GenericDataModel = GenericDataModel>(com
 
   const shareableOf = (table: string): ShareableOptions<DM, TableNamesInDataModel<DM>> => {
     const found = shareables.get(table)
-    if (!found) throw backendError('invalid_input', { field: 'table' }, `[nuxt-backend] '${table}' is not marked shareable: call storage.shareable('${table}', { path, canShare }) in backend/storage.ts.`)
+    if (!found) throw backendError('invalid_input', { field: 'table' }, `[nuxt-backend] '${table}' is not marked shareable: call backend.storage.shareable('${table}', { path, canShare }) in backend/backend.ts.`)
     return found
   }
 

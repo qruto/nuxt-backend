@@ -188,7 +188,7 @@ async function loadRag(): Promise<RagModule> {
     throw backendError(
       'unavailable',
       { service: 'ai', reason: 'not_configured' },
-      `[nuxt-backend] ai.knowledge needs Convex's RAG component: \`pnpm add @convex-dev/rag\`, then \`app.use(rag)\` in backend/convex.config.ts. (${error instanceof Error ? error.message : String(error)})`,
+      `[nuxt-backend] ai.knowledge needs Convex's RAG component: \`pnpm add @convex-dev/rag\`, then mount it in backend/convex.config.ts: delete the file's first line (the marker, so the file is yours) and add its import and \`app.use(rag)\`. (${error instanceof Error ? error.message : String(error)})`,
     )
   }
 }
