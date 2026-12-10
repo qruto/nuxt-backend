@@ -1,7 +1,7 @@
 // The `backend:error` hook is typed beside the action state, which this file imports.
 import { defineNuxtPlugin } from '#imports'
 import { isReportable, LOCAL_LOG_ROUTE, localEntry } from '../monitoring/report'
-import type { BackendErrorContext } from '../core/utils/action-state'
+import type { BackendErrorContext } from '../core/utils/error-hook'
 
 /**
  * Dev only: what the browser captures goes to the dev server's local error
