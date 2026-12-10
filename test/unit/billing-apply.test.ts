@@ -406,11 +406,19 @@ describe('a refund', () => {
 
 describe('whose a delivery is (S15)', () => {
   it('is the linked customer\'s entity, the named one for a new customer, and no one\'s when the two disagree', () => {
-    expect(entityOf('entity_1', 'entity_1')).toBe('entity_1')
-    expect(entityOf('entity_1', null)).toBe('entity_1')
-    expect(entityOf(null, 'entity_2')).toBe('entity_2')
-    expect(entityOf('entity_1', 'entity_2')).toBeNull()
-    expect(entityOf(null, null)).toBeNull()
+    expect(entityOf('entity_1', 'entity_1', true)).toBe('entity_1')
+    expect(entityOf('entity_1', null, true)).toBe('entity_1')
+    expect(entityOf(null, 'entity_2', true)).toBe('entity_2')
+    expect(entityOf('entity_1', 'entity_2', true)).toBeNull()
+    expect(entityOf(null, null, true)).toBeNull()
+  })
+
+  it('links a new customer only to an entity the app holds: the provider\'s word alone names no one', () => {
+    expect(entityOf(null, 'entity_2', false)).toBeNull()
+    // A linked customer's entity stands whether or not the claim's can still be looked up.
+    expect(entityOf('entity_1', 'entity_1', false)).toBe('entity_1')
+    expect(entityOf('entity_1', null, false)).toBe('entity_1')
+    expect(entityOf('entity_1', 'entity_2', false)).toBeNull()
   })
 })
 

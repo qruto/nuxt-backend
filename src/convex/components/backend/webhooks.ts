@@ -12,33 +12,28 @@ import { vDeliveryOutcome } from './schema.js'
  * proved who sent it:
  *
  * - A delivery whose signature verified (`ok`, `unknown_type`,
- *   `handler_error`) gets a row of its own, in a ring of the newest
- *   {@link RING_CAP}. Recording one inserts the row and reads the one trim
- *   schedule row, never the ring, so concurrent deliveries do not contend.
- *   The ring is trimmed off that path: a delivery that finds no trim pending
- *   schedules one {@link TRIM_INTERVAL_MS} later.
+ *   `handler_error`, `unreadable`, `refused`) gets a row of its own,
+ *   kept {@link RETENTION_MS}: an `ok` row is the delivery's claim, so a
+ *   provider's redelivery within those 30 days finds it (Stripe resends
+ *   for up to three days, Polar's and Dodo's retries span about a day).
+ *   Recording one is an insert and reads nothing, so concurrent deliveries
+ *   do not contend. A cron (`webhook log prune`) deletes what is older.
  * - A request answered before any signature verified — refused for a missing
  *   secret, an oversized body or a bad signature, or answered as a
  *   `duplicate` of a processed id — is counted per service and outcome
  *   instead, keeping the latest one's id. Anyone can send one, so a flood of
- *   them neither grows the log nor pushes a verified delivery out of the ring
+ *   them neither grows the log nor holds a row a verified delivery would need
  *   (and with it the dedupe of its redelivery).
  */
 
-/** Verified deliveries the ring keeps. */
-const RING_CAP = 200
+/** How long a verified delivery's row, and with it a claim, is kept. */
+const RETENTION_MS = 30 * 24 * 60 * 60 * 1000
 
-/** How long a trim waits after the delivery that scheduled it: at most one runs per interval. */
-const TRIM_INTERVAL_MS = 60 * 60 * 1000
-
-/**
- * Rows younger than this wait for the next trim. A trim reads only rows older
- * than any delivery still being recorded, so it never conflicts with one.
- */
-const TRIM_GRACE_MS = 60 * 1000
-
-/** Rows one trim deletes before it hands the rest to a fresh transaction. */
+/** Rows one prune deletes before it hands the rest to a fresh transaction. */
 const TRIM_BATCH = 500
+
+/** The most rows `listRecent` serves. */
+const FEED_CAP = 200
 
 /** A tally starts counting afresh after a day without a request of its kind. */
 const TALLY_WINDOW_MS = 24 * 60 * 60 * 1000
@@ -94,19 +89,28 @@ async function tally(ctx: MutationCtx, entry: Entry, outcome: TalliedOutcome, no
   await ctx.db.patch('webhookTallies', existing._id, { ...entry, count, receivedAt: now })
 }
 
-/**
- * Schedule the ring's trim unless one is already pending. The schedule row is
- * written once per interval, so it is the only point where deliveries being
- * recorded at the same moment can conflict, and the one that retries then
- * finds the trim scheduled.
- */
-async function scheduleTrim(ctx: MutationCtx, now: number): Promise<void> {
-  const pending = await ctx.db.query('webhookTrims').first()
-  if (pending && pending.dueAt > now) return
-  const dueAt = now + TRIM_INTERVAL_MS
-  await ctx.scheduler.runAt(dueAt, internal.webhooks.trim, {})
-  if (pending) await ctx.db.patch('webhookTrims', pending._id, { dueAt })
-  else await ctx.db.insert('webhookTrims', { dueAt })
+/** An entry clipped to what a row keeps: the id and the type come off a request, so neither is trusted to be short. */
+function clipped({ service, deliveryId, type, note }: Entry): Entry {
+  return {
+    service,
+    deliveryId: clip(deliveryId, DELIVERY_ID_LIMIT),
+    type: type === undefined ? undefined : clip(type, TYPE_LIMIT),
+    note: note === undefined ? undefined : clip(note, NOTE_LIMIT),
+  }
+}
+
+/** Log one verified delivery in the caller's transaction: an `ok` row is its claim (the billing pipeline's `applyDelivery`). */
+export async function logDelivery(ctx: MutationCtx, entry: Entry & { outcome: Exclude<DeliveryOutcome, TalliedOutcome> }, now: number): Promise<void> {
+  const { outcome, ...rest } = entry
+  await ctx.db.insert('webhookDeliveries', { ...clipped(rest), outcome, receivedAt: now })
+}
+
+/** The claim of a delivery: its `ok` row, matched the way `record` stores the id, or `null`. */
+export function claimOf(ctx: { db: QueryCtx['db'] }, service: string, deliveryId: string) {
+  return ctx.db
+    .query('webhookDeliveries')
+    .withIndex('service_deliveryId_outcome', q => q.eq('service', service).eq('deliveryId', clip(deliveryId, DELIVERY_ID_LIMIT)).eq('outcome', 'ok'))
+    .first()
 }
 
 export const record = mutation({
@@ -122,27 +126,22 @@ export const record = mutation({
     const now = Date.now()
     // The id and type come straight off the request — a header and the body
     // of a delivery not yet verified — so neither is trusted to be short.
-    const entry: Entry = {
-      service,
-      deliveryId: clip(deliveryId, DELIVERY_ID_LIMIT),
-      type: type === undefined ? undefined : clip(type, TYPE_LIMIT),
-      note: note === undefined ? undefined : clip(note, NOTE_LIMIT),
-    }
+    const entry = clipped({ service, deliveryId, type, note })
     if (isTallied(outcome)) {
       await tally(ctx, entry, outcome, now)
       return null
     }
     await ctx.db.insert('webhookDeliveries', { ...entry, outcome, receivedAt: now })
-    await scheduleTrim(ctx, now)
     return null
   },
 })
 
 /**
- * Cut the ring back to its newest {@link RING_CAP} rows, counting only rows
- * older than {@link TRIM_GRACE_MS}: younger ones are left for the next trim,
- * so this never reads where deliveries are being inserted. A burst more than
- * a batch over the cap carries on in a fresh transaction.
+ * Delete the rows older than {@link RETENTION_MS}, oldest first, a batch
+ * per transaction: it reads only rows far older than any delivery being
+ * recorded, so it never conflicts with one. The cron runs it hourly; a
+ * backlog carries on in a fresh transaction. Also clears the schedule row
+ * the 0.6 ring trim left (`webhookTrims`).
  */
 export const trim = internalMutation({
   args: {},
@@ -150,27 +149,13 @@ export const trim = internalMutation({
   // Annotated: the body schedules this same function, which TypeScript
   // cannot infer through.
   handler: async (ctx): Promise<null> => {
-    const settled = await ctx.db
-      .query('webhookDeliveries')
-      .withIndex('receivedAt', q => q.lt('receivedAt', Date.now() - TRIM_GRACE_MS))
-      .order('desc')
-      .take(RING_CAP + 1)
-    // The newest row past the cap: it and everything older goes.
-    const boundary = settled[RING_CAP]
-    if (!boundary) return null
     const stale = await ctx.db
       .query('webhookDeliveries')
-      .withIndex('receivedAt', q => q.lte('receivedAt', boundary.receivedAt))
-      .order('asc')
+      .withIndex('receivedAt', q => q.lt('receivedAt', Date.now() - RETENTION_MS))
       .take(TRIM_BATCH)
-    let deleted = 0
-    for (const row of stale) {
-      // The index orders equal times by creation: past the boundary, the cap keeps them.
-      if (row.receivedAt === boundary.receivedAt && row._creationTime > boundary._creationTime) break
-      await ctx.db.delete('webhookDeliveries', row._id)
-      deleted += 1
-    }
-    if (deleted === TRIM_BATCH) await ctx.scheduler.runAfter(0, internal.webhooks.trim, {})
+    for (const row of stale) await ctx.db.delete('webhookDeliveries', row._id)
+    for (const left of await ctx.db.query('webhookTrims').take(10)) await ctx.db.delete('webhookTrims', left._id)
+    if (stale.length === TRIM_BATCH) await ctx.scheduler.runAfter(0, internal.webhooks.trim, {})
     return null
   },
 })
@@ -182,10 +167,7 @@ export const find = query({
   handler: async (ctx, { service, deliveryId }) => {
     // Matched the way `record` stores it.
     const id = clip(deliveryId, DELIVERY_ID_LIMIT)
-    const row = await ctx.db
-      .query('webhookDeliveries')
-      .withIndex('service_deliveryId_outcome', q => q.eq('service', service).eq('deliveryId', id).eq('outcome', 'ok'))
-      .first()
+    const row = await claimOf(ctx, service, deliveryId)
       ?? await ctx.db
         .query('webhookDeliveries')
         .withIndex('service_deliveryId', q => q.eq('service', service).eq('deliveryId', id))
@@ -195,7 +177,7 @@ export const find = query({
   },
 })
 
-/** A ring row, or a tally standing for `count` requests. */
+/** A log row, or a tally standing for `count` requests. */
 function feedRow(doc: Doc<'webhookDeliveries'> | Doc<'webhookTallies'>) {
   return {
     service: doc.service,
@@ -209,10 +191,10 @@ function feedRow(doc: Doc<'webhookDeliveries'> | Doc<'webhookTallies'>) {
   }
 }
 
-/** The feed size asked for, kept to a whole number within the ring. */
+/** The feed size asked for, kept to a whole number within the feed cap. */
 function feedSize(limit: number | undefined): number {
   if (limit === undefined || !Number.isFinite(limit)) return DEFAULT_FEED_SIZE
-  return Math.min(Math.max(Math.trunc(limit), 0), RING_CAP)
+  return Math.min(Math.max(Math.trunc(limit), 0), FEED_CAP)
 }
 
 /**
@@ -255,7 +237,7 @@ async function newestRow(ctx: { db: QueryCtx['db'] }, service: string, deliveryI
 
 /**
  * One delivery of the log, by its service and provider id: its type and
- * outcome, and when it was last replayed. `null` for an id the ring does
+ * outcome, and when it was last replayed. `null` for an id the log does
  * not hold, a request counted before its signature verified included:
  * only a verified delivery can be replayed.
  */
@@ -271,7 +253,7 @@ export const entry = query({
 
 /**
  * Stamp a delivery the provider was asked to send again: its newest row
- * gets `replayedAt`. Answers the time, or `null` when the ring no longer
+ * gets `replayedAt`. Answers the time, or `null` when the log no longer
  * holds it (trimmed between the ask and the stamp).
  */
 export const markReplayed = mutation({

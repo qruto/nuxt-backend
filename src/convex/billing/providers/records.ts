@@ -36,11 +36,14 @@ export interface BillingEntity {
  * - `past_due`: a renewal failed and the provider is retrying. Polar and
  *   Stripe `past_due`, Dodo `on_hold`, Creem `unpaid` (never observed live:
  *   Creem's test store cannot fail a renewal).
- * - `paused`: Polar, Stripe and Creem `paused`. Polar pauses at the
+ * - `paused`: Polar, Stripe and Creem `paused`, and Stripe `unpaid`, read
+ *   with no period end: Stripe stopped charging and the features go, and
+ *   paying the latest invoice brings it back to `active`, so it is never
+ *   `ended`. Polar pauses at the
  *   period's end: until then the subscription stays `active`. Dodo pauses
  *   by keeping the subscription `active` with a collection pause, which
  *   its adapter reads as `paused`.
- * - `ended`: over for good. Polar and Stripe `canceled`, `unpaid` and
+ * - `ended`: over for good. Polar and Stripe `canceled`, Stripe
  *   `incomplete_expired`, Dodo `cancelled`, `failed` and `expired`, Creem
  *   `canceled` and `expired`. A row that reached it never leaves it.
  */
@@ -186,7 +189,8 @@ export type Invoice = { state: 'ready', url: string, kind: 'link' | 'pdf' } | { 
  *   adapter could not read whole (a status it has no word for, a field
  *   missing). Never `ignored`: nothing is applied, and the delivery log
  *   holds it as a failure under the object's id, where a state dropped
- *   in silence would look like no change.
+ *   in silence would look like no change. With `refetch`, the object is
+ *   read by id in its place, and applied when the API's answer can be read.
  *
  * `version` is the one thing a state is ordered by: the provider's own
  * time for the object's state, set by the adapter: Polar `modified_at`,
@@ -206,6 +210,10 @@ export type Invoice = { state: 'ready', url: string, kind: 'link' | 'pdf' } | { 
  * applies the event: set by an adapter whose provider cannot order its
  * events (Stripe, always) or whose payload is partial. The read is
  * ordered by the object's own time, else by when the read started.
+ * Nothing of the payload of an event with `version: null` is applied: the
+ * read stands in for it. An `ignored` event may name one too, for a
+ * payload that holds nothing the package keeps and says an object moved
+ * (a Stripe subscription schedule names its subscription).
  */
 export type BillingEvent = (
   | { type: 'subscription.updated', subscription: Subscription, version: number | null }

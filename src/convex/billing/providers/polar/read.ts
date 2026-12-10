@@ -263,5 +263,12 @@ export function polarEvent(payload: unknown): BillingEvent {
   const read = READERS[providerType]!(envelope?.data)
   if (read) return { ...read, providerType }
   const unpaid = providerType.startsWith('order.') && !polarOrderPaid(envelope?.data)
-  return unpaid ? { type: 'ignored', providerType } : { type: 'unreadable', objectId: loggableId(raw(envelope?.data)?.id) ?? null, providerType }
+  if (unpaid) return { type: 'ignored', providerType }
+  const objectId = loggableId(raw(envelope?.data)?.id) ?? null
+  const kind = KINDS.find(prefix => providerType.startsWith(`${prefix}.`))
+  // What to read in its place: the API may answer the object where the webhook's body could not be read.
+  return { type: 'unreadable', objectId, providerType, ...(objectId && kind ? { refetch: { kind, id: objectId } } : {}) }
 }
+
+/** The objects an event's name can be about, as a refetch names them: Polar's `subscription.*`, `order.*` and `refund.*`. */
+const KINDS = ['subscription', 'order', 'refund'] as const

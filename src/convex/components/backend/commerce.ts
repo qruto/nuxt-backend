@@ -1,5 +1,5 @@
 import { paginationOptsValidator } from 'convex/server'
-import { v } from 'convex/values'
+import { type ObjectType, v } from 'convex/values'
 import type { Doc } from './_generated/dataModel.js'
 import { type MutationCtx, mutation, query, type QueryCtx } from './_generated/server.js'
 import { activePendings } from './billing.js'
@@ -313,7 +313,7 @@ const PLAN_GRANTS_READ = 200
  * gone as they would be now (see {@link restore}). Answers how many
  * credits lapsed.
  */
-async function lapsePlanGrants(ctx: MutationCtx, userId: string, meter: MeterState, keep: readonly string[] = [], closes: (grant: Doc<'billingCreditGrants'>) => boolean = () => true): Promise<number> {
+export async function lapsePlanGrants(ctx: MutationCtx, userId: string, meter: MeterState, keep: readonly string[] = [], closes: (grant: Doc<'billingCreditGrants'>) => boolean = () => true): Promise<number> {
   // The meter's latest plan grants, oldest first, whatever packs landed between them: far more than the months any open grant shares.
   const plans: Array<Doc<'billingCreditGrants'>> = []
   const grants = ctx.db.query('billingCreditGrants').withIndex('userId_meterId', q => q.eq('userId', userId).eq('meterId', meter.meterId)).order('desc')
@@ -343,6 +343,63 @@ async function lapsePlanGrants(ctx: MutationCtx, userId: string, meter: MeterSta
   return lapsed
 }
 
+/** `grantCredits`'s arguments. */
+const vGrantCredits = {
+  userId: v.string(),
+  meterId: v.string(),
+  amount: v.number(),
+  externalId: v.string(),
+  source: v.union(v.literal('plan'), v.literal('pack'), v.literal('grant')),
+  rollover: v.boolean(),
+  cycleStart: v.optional(v.number()),
+  cycleEnd: v.optional(v.number()),
+  keep: v.optional(v.array(v.string())),
+  orderId: v.optional(v.string()),
+  /**
+   * A yearly plan's month: the subscription whose order pays for it, and
+   * since when that order can have been recorded (its period's start).
+   * Read in this same transaction, so a refund or an order landing
+   * meanwhile is never missed; a period whose order was taken back whole
+   * grants nothing.
+   */
+  paidBy: v.optional(v.object({ subscriptionId: v.string(), since: v.number() })),
+}
+
+/** The order a grant is paid by: a yearly plan's month's, read now; the order named; or none. */
+async function payerOf(ctx: MutationCtx, paidBy: GrantCreditsArgs['paidBy'], orderId: string | undefined) {
+  if (paidBy) return payingOrder(ctx, paidBy)
+  return orderId === undefined ? null : { orderId, status: 'paid' as const }
+}
+
+/** What {@link grantCreditsIn} takes: `grantCredits`'s arguments, and the subscription a plan's grant is for (the billing pipeline's), which its end lapses. */
+type GrantCreditsArgs = ObjectType<typeof vGrantCredits> & { subscriptionId?: string }
+
+/** {@link grantCredits} in the caller's transaction: the billing pipeline's `order.grant`. */
+export async function grantCreditsIn(ctx: MutationCtx, { userId, meterId, amount, externalId, source, rollover, cycleStart, cycleEnd, keep, orderId, paidBy, subscriptionId }: GrantCreditsArgs): Promise<{ granted: boolean, balance: number }> {
+  if (!Number.isFinite(amount) || amount <= 0) throw new Error(`[nuxt-backend] commerce.grantCredits: \`amount\` must be a finite number above zero (got ${amount}).`)
+  const row = await entitlementRow(ctx, userId)
+  const index = row.meters.findIndex(meter => meter.meterId === meterId)
+  const meter = index === -1 ? { meterId, consumedUnits: 0, creditedUnits: 0, balance: 0 } : row.meters[index]!
+  if (await ctx.db.query('billingCreditGrants').withIndex('externalId', q => q.eq('externalId', externalId)).first()) {
+    return { granted: false, balance: meter.balance }
+  }
+  const paying = await payerOf(ctx, paidBy, orderId)
+  if (paying && (paying.status === 'refunded' || paying.status === 'disputed')) return { granted: false, balance: meter.balance }
+  const lapsed = source === 'plan' ? await lapsePlanGrants(ctx, userId, meter, keep) : 0
+  const now = Date.now()
+  const forSubscription = paidBy?.subscriptionId ?? subscriptionId
+  await ctx.db.insert('billingCreditGrants', { userId, meterId, externalId, amount, source, rollover, consumedAtGrant: meter.consumedUnits, ...(paying ? { orderId: paying.orderId } : {}), ...(forSubscription ? { subscriptionId: forSubscription } : {}), at: now })
+  const next = {
+    ...meter,
+    balance: meter.balance - lapsed + amount,
+    creditedUnits: meter.creditedUnits - lapsed + amount,
+    ...(source === 'plan' ? { ...pick({ cycleStart, cycleEnd }), rollover } : {}),
+  }
+  const meters = index === -1 ? [...row.meters, next] : row.meters.map((entry, at) => at === index ? next : entry)
+  await ctx.db.patch('billingEntitlements', row._id, { meters, updatedAt: now })
+  return { granted: true, balance: next.balance }
+}
+
 /**
  * Grant credits once per `externalId`, on a meter the row may not list yet.
  * A plan's grant (`source: 'plan'`) first lapses what is left of the
@@ -353,50 +410,9 @@ async function lapsePlanGrants(ctx: MutationCtx, userId: string, meter: MeterSta
  * the balance.
  */
 export const grantCredits = mutation({
-  args: {
-    userId: v.string(),
-    meterId: v.string(),
-    amount: v.number(),
-    externalId: v.string(),
-    source: v.union(v.literal('plan'), v.literal('pack'), v.literal('grant')),
-    rollover: v.boolean(),
-    cycleStart: v.optional(v.number()),
-    cycleEnd: v.optional(v.number()),
-    keep: v.optional(v.array(v.string())),
-    orderId: v.optional(v.string()),
-    /**
-     * A yearly plan's month: the subscription whose order pays for it, and
-     * since when that order can have been recorded (its period's start).
-     * Read in this same transaction, so a refund or an order landing
-     * meanwhile is never missed; a period whose order was taken back whole
-     * grants nothing.
-     */
-    paidBy: v.optional(v.object({ subscriptionId: v.string(), since: v.number() })),
-  },
+  args: vGrantCredits,
   returns: v.object({ granted: v.boolean(), balance: v.number() }),
-  handler: async (ctx, { userId, meterId, amount, externalId, source, rollover, cycleStart, cycleEnd, keep, orderId, paidBy }) => {
-    if (!Number.isFinite(amount) || amount <= 0) throw new Error(`[nuxt-backend] commerce.grantCredits: \`amount\` must be a finite number above zero (got ${amount}).`)
-    const row = await entitlementRow(ctx, userId)
-    const index = row.meters.findIndex(meter => meter.meterId === meterId)
-    const meter = index === -1 ? { meterId, consumedUnits: 0, creditedUnits: 0, balance: 0 } : row.meters[index]!
-    if (await ctx.db.query('billingCreditGrants').withIndex('externalId', q => q.eq('externalId', externalId)).first()) {
-      return { granted: false, balance: meter.balance }
-    }
-    const paying = paidBy ? await payingOrder(ctx, paidBy) : orderId === undefined ? null : { orderId, status: 'paid' as const }
-    if (paying && (paying.status === 'refunded' || paying.status === 'disputed')) return { granted: false, balance: meter.balance }
-    const lapsed = source === 'plan' ? await lapsePlanGrants(ctx, userId, meter, keep) : 0
-    const now = Date.now()
-    await ctx.db.insert('billingCreditGrants', { userId, meterId, externalId, amount, source, rollover, consumedAtGrant: meter.consumedUnits, ...(paying ? { orderId: paying.orderId } : {}), ...(paidBy ? { subscriptionId: paidBy.subscriptionId } : {}), at: now })
-    const next = {
-      ...meter,
-      balance: meter.balance - lapsed + amount,
-      creditedUnits: meter.creditedUnits - lapsed + amount,
-      ...(source === 'plan' ? { ...pick({ cycleStart, cycleEnd }), rollover } : {}),
-    }
-    const meters = index === -1 ? [...row.meters, next] : row.meters.map((entry, at) => at === index ? next : entry)
-    await ctx.db.patch('billingEntitlements', row._id, { meters, updatedAt: now })
-    return { granted: true, balance: next.balance }
-  },
+  handler: (ctx, args) => grantCreditsIn(ctx, args),
 })
 
 /**
@@ -490,7 +506,7 @@ function payingOrder(ctx: { db: QueryCtx['db'] }, { subscriptionId, since }: { s
 }
 
 /** Close one grant, as many of its credits as the balance still holds: `0` for one already closed. */
-async function revoke(ctx: MutationCtx, grant: Doc<'billingCreditGrants'>): Promise<number> {
+export async function revoke(ctx: MutationCtx, grant: Doc<'billingCreditGrants'>): Promise<number> {
   if (grant.closed !== undefined) return 0
   const row = await ctx.db.query('billingEntitlements').withIndex('userId', q => q.eq('userId', grant.userId)).unique()
   const index = row ? row.meters.findIndex(meter => meter.meterId === grant.meterId) : -1
@@ -513,7 +529,7 @@ async function revoke(ctx: MutationCtx, grant: Doc<'billingCreditGrants'>): Prom
  * `0` for one no refund took, or one that would have lapsed since (a later
  * plan grant, its subscription's end), which a lapse left no longer revoked.
  */
-async function restore(ctx: MutationCtx, grant: Doc<'billingCreditGrants'>): Promise<number> {
+export async function restore(ctx: MutationCtx, grant: Doc<'billingCreditGrants'>): Promise<number> {
   if (!grant.revoked) return 0
   const back = grant.closed ?? 0
   await ctx.db.patch('billingCreditGrants', grant._id, { closed: undefined, revoked: undefined })

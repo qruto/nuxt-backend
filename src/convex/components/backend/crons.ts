@@ -24,6 +24,9 @@ crons.interval('gift sweep', { hours: 1 }, internal.gifts.sweep, {})
 // Referrals: the rewards whose hold has ended. A read and nothing more without a program.
 crons.interval('referral sweep', { hours: 1 }, internal.referrals.sweep, {})
 
+// The webhook log: rows, and with them the claims of deliveries, older than 30 days. A read and nothing more on a quiet day.
+crons.interval('webhook log prune', { hours: 1 }, internal.webhooks.trim, {})
+
 // The URL clock: a live query that signed a file's URL runs again, so its page never holds an expired one. One write.
 crons.interval('signed URL clock', { minutes: SIGNED_URL_REFRESH_MS / 60_000 }, internal.storage.tickUrlClock, {})
 

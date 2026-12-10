@@ -1,0 +1,319 @@
+import type { FunctionHandle } from 'convex/server'
+import { type Infer, v } from 'convex/values'
+import { wakeAtOf } from '../../billing/pipeline/apply.js'
+import type { ApplyDeliveryArgs, Effect, LedgerMove, OrderRow, RefundRow, SubscriptionRow } from '../../billing/pipeline/apply.js'
+import { type DeliveryStore, type DeliveryWrites, planDelivery } from '../../billing/pipeline/deliver.js'
+import type { BillingProviderName } from '../../billing/providers/types.js'
+import type { Doc } from './_generated/dataModel.js'
+import { type MutationCtx, mutation, query, type QueryCtx } from './_generated/server.js'
+import { grantCreditsIn, lapsePlanGrants, restore, revoke } from './commerce.js'
+import { vBillingProvider } from './schema.js'
+import { claimOf, logDelivery } from './webhooks.js'
+
+// The one mutation a verified billing delivery runs through
+// (pipeline/apply.ts `ApplyDeliveryArgs`): in one transaction it checks the
+// claim, decides with `planDelivery` over the billing tables, and writes
+// the rows, the customers' links, the ledger moves, the effects and the
+// claim, or, when an event asks for a read first, nothing at all. The HTTP
+// action reads what it asks for from the provider and calls it again.
+
+const vPendingChange = v.union(v.null(), v.object({ productId: v.string(), appliesAt: v.number() }))
+const vNullableNumber = v.union(v.null(), v.number())
+const vNullableString = v.union(v.null(), v.string())
+
+/** A subscription as an adapter reads one (providers/records.ts `Subscription`). */
+const vSubscription = v.object({
+  id: v.string(),
+  customerId: v.string(),
+  entityId: vNullableString,
+  productId: v.string(),
+  status: v.union(v.literal('incomplete'), v.literal('trialing'), v.literal('active'), v.literal('past_due'), v.literal('paused'), v.literal('ended')),
+  cancelAtPeriodEnd: v.boolean(),
+  currentPeriodStart: v.number(),
+  currentPeriodEnd: vNullableNumber,
+  trialEnd: vNullableNumber,
+  endedAt: vNullableNumber,
+  amount: vNullableNumber,
+  currency: vNullableString,
+  pendingChange: vPendingChange,
+  resumesAt: vNullableNumber,
+  updatedAt: vNullableNumber,
+})
+
+/** A paid order as an adapter reads one (`Order`). */
+const vOrder = v.object({
+  id: v.string(),
+  customerId: v.string(),
+  entityId: vNullableString,
+  productId: vNullableString,
+  subscriptionId: vNullableString,
+  checkoutId: vNullableString,
+  reason: v.union(v.literal('purchase'), v.literal('subscription_create'), v.literal('subscription_cycle'), v.literal('subscription_update')),
+  amount: v.number(),
+  taxAmount: vNullableNumber,
+  currency: v.string(),
+  periodStart: vNullableNumber,
+  periodEnd: vNullableNumber,
+  paidAt: v.number(),
+  metadata: v.record(v.string(), v.string()),
+  updatedAt: vNullableNumber,
+})
+
+/** A refund or a dispute as an adapter reads one (`Refund`). */
+const vRefund = v.object({
+  id: v.string(),
+  kind: v.union(v.literal('refund'), v.literal('dispute')),
+  orderId: vNullableString,
+  status: v.union(v.literal('pending'), v.literal('succeeded'), v.literal('failed')),
+  amount: v.number(),
+  currency: v.string(),
+  reason: vNullableString,
+  createdAt: v.number(),
+  updatedAt: vNullableNumber,
+})
+
+const stated = { provider: vBillingProvider, version: v.number(), source: v.union(v.literal('delivery'), v.literal('read')), free: v.optional(v.boolean()) }
+const vSubscriptionState = v.object({ type: v.literal('subscription.updated'), subscription: vSubscription, entityId: vNullableString, ...stated })
+
+/** A state of a delivery, or the provider's answer to a refetch (`ApplicableEvent`). */
+const vApplicableEvent = v.union(
+  vSubscriptionState,
+  v.object({ type: v.literal('order.paid'), order: vOrder, entityId: vNullableString, history: v.optional(v.boolean()), subscription: v.optional(v.object({ subscription: vSubscription, entityId: vNullableString, ...stated })), ...stated }),
+  v.object({ type: v.union(v.literal('order.refunded'), v.literal('order.disputed')), refund: vRefund, ...stated }),
+)
+
+/** One event of a delivery (`DeliveredEvent`). */
+const vDeliveredEvent = v.union(
+  vApplicableEvent,
+  v.object({ type: v.literal('customer.deleted'), provider: vBillingProvider, customerId: v.string() }),
+  v.object({ type: v.literal('checkout.expired'), provider: vBillingProvider, checkoutId: v.string() }),
+  v.object({ type: v.literal('refetch'), provider: vBillingProvider, kind: v.union(v.literal('subscription'), v.literal('order'), v.literal('refund')), id: v.string(), productId: v.optional(v.string()) }),
+)
+
+/** What a product grants when its order is paid: the catalog's credits, resolved by the app. */
+const vProductCredits = v.object({
+  productId: v.string(),
+  meterId: v.string(),
+  units: v.number(),
+  /** A plan's period, which the next period's grant replaces, or a pack's, which stays. */
+  source: v.union(v.literal('plan'), v.literal('pack')),
+  rollover: v.boolean(),
+})
+
+const vOutcome = v.union(v.literal('applied'), v.literal('unchanged'), v.literal('stale'), v.literal('final'), v.literal('free'), v.literal('refetch'), v.literal('refused'))
+
+/** The mutation's answer (`ApplyDeliveryResult`). */
+const vApplyDeliveryResult = v.object({
+  duplicate: v.boolean(),
+  outcomes: v.array(vOutcome),
+  effects: v.number(),
+  refetch: v.array(v.object({ kind: v.union(v.literal('subscription'), v.literal('order'), v.literal('refund')), id: v.string() })),
+  claimed: v.boolean(),
+})
+
+/** The catalog as the mutation reads it: the free products, and what each product's paid order grants. */
+type Catalog = { free: string[], credits: Array<Infer<typeof vProductCredits>> }
+
+/** A billing entity the app's own records hold: a user, a workspace, or one a provider's customer was linked to before. `null` for none. */
+async function entityKind(ctx: { db: QueryCtx['db'] }, entityId: string): Promise<'user' | 'workspace' | null> {
+  const user = ctx.db.normalizeId('user', entityId)
+  if (user && await ctx.db.get('user', user)) return 'user'
+  const workspace = ctx.db.normalizeId('organization', entityId)
+  if (workspace && await ctx.db.get('organization', workspace)) return 'workspace'
+  const linked = await ctx.db.query('billingCustomers').withIndex('entityId_provider', q => q.eq('entityId', entityId)).first()
+  return linked?.kind ?? null
+}
+
+/** Strip a document to its row: the fields `planDelivery` compares. */
+function rowOf<Row>(doc: Record<string, unknown> | null, drop: readonly string[]): Row | null {
+  if (!doc) return null
+  const row: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(doc)) if (!key.startsWith('_') && !drop.includes(key)) row[key] = value
+  return row as Row
+}
+
+/** The billing tables of one provider, as `planDelivery` reads them. */
+function tableStore(ctx: { db: QueryCtx['db'] }, provider: BillingProviderName, kinds: Map<string, 'user' | 'workspace'>): DeliveryStore {
+  const subscription = (id: string) => ctx.db.query('billingSubscriptions').withIndex('provider_subscriptionId', q => q.eq('provider', provider).eq('subscriptionId', id)).unique()
+  const order = (id: string) => ctx.db.query('billingOrders').withIndex('provider_orderId', q => q.eq('provider', provider).eq('orderId', id)).unique()
+  const refund = (id: string) => ctx.db.query('billingReversals').withIndex('provider_refundId', q => q.eq('provider', provider).eq('refundId', id)).unique()
+  return {
+    claimed: async deliveryId => await claimOf(ctx, 'billing', deliveryId) !== null,
+    subscription: async id => rowOf<SubscriptionRow>(await subscription(id), ['createdAt', 'wakeAt']),
+    order: async id => rowOf<OrderRow>(await order(id), []),
+    refund: async id => rowOf<RefundRow>(await refund(id), ['requestedBy']),
+    heldRefunds: async (orderId) => {
+      const held = await ctx.db.query('billingReversals').withIndex('provider_orderId', q => q.eq('provider', provider).eq('orderId', orderId)).collect()
+      return held.flatMap(row => row.entityId === null ? [rowOf<RefundRow>(row, ['requestedBy'])!] : [])
+    },
+    linked: async (customerId) => {
+      const link = await ctx.db.query('billingCustomers').withIndex('provider_customerId', q => q.eq('provider', provider).eq('customerId', customerId)).first()
+      return link?.entityId ?? null
+    },
+    holds: async (entityId) => {
+      const kind = await entityKind(ctx, entityId)
+      if (kind) kinds.set(entityId, kind)
+      return kind !== null
+    },
+    effectHeld: async effectId => await ctx.db.query('billingEffects').withIndex('effectId', q => q.eq('effectId', effectId)).first() !== null,
+  }
+}
+
+/** Write the rows in place of the stored ones, keeping the tables' own fields (`createdAt`, `requestedBy`; rule 21). */
+async function writeRows(ctx: MutationCtx, provider: BillingProviderName, writes: DeliveryWrites, now: number): Promise<void> {
+  for (const row of writes.subscriptions) await writeSubscription(ctx, provider, row, now)
+  for (const row of writes.orders) {
+    const stored = await ctx.db.query('billingOrders').withIndex('provider_orderId', q => q.eq('provider', provider).eq('orderId', row.orderId)).unique()
+    await (stored ? ctx.db.patch('billingOrders', stored._id, row) : ctx.db.insert('billingOrders', row))
+  }
+  for (const row of writes.refunds) {
+    const stored = await ctx.db.query('billingReversals').withIndex('provider_refundId', q => q.eq('provider', provider).eq('refundId', row.refundId)).unique()
+    await (stored ? ctx.db.patch('billingReversals', stored._id, row) : ctx.db.insert('billingReversals', row))
+  }
+}
+
+/** A subscription's row, with the time it next changes on its own (`wakeAt`) and, on first sight, `createdAt`. */
+async function writeSubscription(ctx: MutationCtx, provider: BillingProviderName, row: SubscriptionRow, now: number): Promise<void> {
+  const stored = await ctx.db.query('billingSubscriptions').withIndex('provider_subscriptionId', q => q.eq('provider', provider).eq('subscriptionId', row.subscriptionId)).unique()
+  const wakeAt = wakeAtOf(row, now) ?? undefined
+  if (stored) await ctx.db.patch('billingSubscriptions', stored._id, { ...row, wakeAt })
+  else await ctx.db.insert('billingSubscriptions', { ...row, createdAt: now, ...(wakeAt === undefined ? {} : { wakeAt }) })
+}
+
+/** The grants an order paid for, of its entity. */
+function orderGrants(ctx: MutationCtx, entityId: string, orderId: string) {
+  return ctx.db.query('billingCreditGrants').withIndex('userId_orderId', q => q.eq('userId', entityId).eq('orderId', orderId)).collect()
+}
+
+/** The order the grant of a ledger move names: its credits are keyed by the provider and the order. */
+const grantKey = (provider: BillingProviderName, orderId: string, meterId: string): string => `order:${provider}:${orderId}:${meterId}`
+
+/** End a subscription's plan credits: what is left of each open plan grant it or one of its orders made lapses. */
+async function lapseSubscription(ctx: MutationCtx, provider: BillingProviderName, entityId: string, subscriptionId: string): Promise<void> {
+  const orders = new Set((await ctx.db.query('billingOrders').withIndex('subscriptionId_paidAt', q => q.eq('subscriptionId', subscriptionId)).collect()).filter(order => order.provider === provider).map(order => order.orderId))
+  const row = await ctx.db.query('billingEntitlements').withIndex('userId', q => q.eq('userId', entityId)).unique()
+  if (!row) return
+  const meters: Doc<'billingEntitlements'>['meters'] = []
+  for (const meter of row.meters) {
+    const lapsed = await lapsePlanGrants(ctx, entityId, meter, [], grant => grant.subscriptionId === subscriptionId || (grant.orderId !== undefined && orders.has(grant.orderId)))
+    meters.push(lapsed > 0 ? { ...meter, balance: meter.balance - lapsed, creditedUnits: meter.creditedUnits - lapsed } : meter)
+  }
+  await ctx.db.patch('billingEntitlements', row._id, { meters, updatedAt: Date.now() })
+}
+
+/**
+ * Move the credit ledger as a delivery's changes ask (`LedgerMove`), in the
+ * same transaction. A plan's grant replaces the meter's open plan grant; a
+ * refund or a dispute takes the order's grants back once the order is
+ * refunded in full or disputed (a part refunded keeps them, as on 0.6), and
+ * gives them back when it fails or is won.
+ */
+async function moveLedger(ctx: MutationCtx, provider: BillingProviderName, catalog: Catalog, { entityId, move }: { entityId: string, move: LedgerMove }): Promise<void> {
+  if (move.kind === 'order.grant') return grantOrder(ctx, provider, catalog, entityId, move)
+  if (move.kind === 'plan.lapse') return lapseSubscription(ctx, provider, entityId, move.subscriptionId)
+  return moveOrderGrants(ctx, provider, entityId, move)
+}
+
+/** Grant what the catalog says a paid order's product buys: a plan's credits for the subscription's period, a pack's for good. */
+async function grantOrder(ctx: MutationCtx, provider: BillingProviderName, catalog: Catalog, entityId: string, move: Extract<LedgerMove, { kind: 'order.grant' }>): Promise<void> {
+  const period = move.periodStart === null ? {} : { cycleStart: move.periodStart, ...(move.periodEnd === null ? {} : { cycleEnd: move.periodEnd }) }
+  for (const credit of catalog.credits.filter(entry => entry.productId === move.productId && entry.units > 0)) {
+    const forSubscription = credit.source === 'plan' && move.subscriptionId ? { subscriptionId: move.subscriptionId } : {}
+    await grantCreditsIn(ctx, { userId: entityId, meterId: credit.meterId, amount: credit.units, externalId: grantKey(provider, move.orderId, credit.meterId), source: credit.source, rollover: credit.rollover, orderId: move.orderId, ...forSubscription, ...period })
+  }
+}
+
+/** Take back, or give back, what an order granted, as its status says once the refund or the dispute is counted. */
+async function moveOrderGrants(ctx: MutationCtx, provider: BillingProviderName, entityId: string, move: Extract<LedgerMove, { kind: 'order.revoke' | 'order.restore' }>): Promise<void> {
+  const order = await ctx.db.query('billingOrders').withIndex('provider_orderId', q => q.eq('provider', provider).eq('orderId', move.orderId)).unique()
+  if (!order) return
+  const takenBack = order.status === 'refunded' || order.status === 'disputed'
+  if (move.kind === 'order.revoke' && takenBack) for (const grant of await orderGrants(ctx, entityId, move.orderId)) await revoke(ctx, grant)
+  if (move.kind === 'order.restore' && !takenBack) for (const grant of await orderGrants(ctx, entityId, move.orderId)) await restore(ctx, grant)
+}
+
+/** Insert the delivery's new effects into the outbox, each once by its id. */
+async function writeEffects(ctx: MutationCtx, effects: Effect[], now: number): Promise<void> {
+  for (const effect of effects) {
+    const { id, ...rest } = effect
+    await ctx.db.insert('billingEffects', { effectId: id, ...rest, status: 'pending', attempts: 0, createdAt: now })
+  }
+}
+
+/** What the delivery's events say of a customer or a checkout: a customer deleted at the provider, a checkout that expired unpaid. */
+async function writeNotices(ctx: MutationCtx, provider: BillingProviderName, events: ApplyDeliveryArgs['events'], now: number): Promise<void> {
+  for (const event of events) {
+    if (event.type === 'customer.deleted') {
+      const link = await ctx.db.query('billingCustomers').withIndex('provider_customerId', q => q.eq('provider', provider).eq('customerId', event.customerId)).first()
+      if (link && link.deletedAt === undefined) await ctx.db.patch('billingCustomers', link._id, { deletedAt: now })
+    }
+    if (event.type === 'checkout.expired') {
+      const checkout = await ctx.db.query('billingCheckouts').withIndex('provider_checkoutId', q => q.eq('provider', provider).eq('checkoutId', event.checkoutId)).first()
+      if (checkout && checkout.status === 'open') await ctx.db.patch('billingCheckouts', checkout._id, { status: 'expired' })
+    }
+  }
+}
+
+/**
+ * Apply a verified billing delivery: `ApplyDeliveryArgs` in,
+ * `ApplyDeliveryResult` out (pipeline/apply.ts). `type` is the provider's
+ * event name for the delivery log; `catalog` is what the app's catalog says
+ * of the products; `runEffects` the handle of the app's outbox runner,
+ * scheduled when effects went into the outbox.
+ */
+export const applyDelivery = mutation({
+  args: {
+    provider: vBillingProvider,
+    deliveryId: v.string(),
+    receivedAt: v.number(),
+    type: v.optional(v.string()),
+    events: v.array(vDeliveredEvent),
+    reads: v.optional(v.array(vApplicableEvent)),
+    unreadable: v.optional(v.array(v.object({ providerType: v.string(), objectId: vNullableString }))),
+    catalog: v.object({ free: v.array(v.string()), credits: v.array(vProductCredits) }),
+    runEffects: v.optional(v.string()),
+  },
+  returns: vApplyDeliveryResult,
+  handler: async (ctx, { provider, type, catalog, runEffects, ...delivery }) => {
+    const kinds = new Map<string, 'user' | 'workspace'>()
+    const free = new Set(catalog.free)
+    const { result, writes } = await planDelivery(tableStore(ctx, provider, kinds), { service: 'billing', provider, ...delivery }, productId => free.has(productId))
+    if (!writes) return result
+    const now = Date.now()
+    await writeRows(ctx, provider, writes, now)
+    for (const { customerId, entityId } of writes.links) await ctx.db.insert('billingCustomers', { provider, customerId, entityId, kind: kinds.get(entityId) ?? 'user', createdAt: now })
+    for (const move of writes.ledger) await moveLedger(ctx, provider, catalog, move)
+    await writeEffects(ctx, writes.effects, now)
+    await writeNotices(ctx, provider, delivery.events, now)
+    if (writes.effects.length > 0 && runEffects) await ctx.scheduler.runAfter(0, runEffects as FunctionHandle<'action'>, {})
+    await logDelivery(ctx, { service: 'billing', deliveryId: delivery.deliveryId, ...(type === undefined ? {} : { type }), ...deliveryNote(result.outcomes, writes) }, now)
+    return result
+  },
+})
+
+/** What the delivery log records of a delivery that wrote: `ok`, its claim; `unreadable` with the objects it could not read; `refused` (S15). Neither of the last two is a claim. */
+function deliveryNote(outcomes: string[], writes: DeliveryWrites): { outcome: 'ok' | 'unreadable' | 'refused', note?: string } {
+  if (writes.unreadable.length > 0) return { outcome: 'unreadable', note: writes.unreadable.map(event => `${event.providerType} ${event.objectId ?? '(no id)'}`).join(', ') }
+  if (outcomes.includes('refused')) return { outcome: 'refused', note: 'the entity it names is not its customer\'s, or not the app\'s' }
+  return { outcome: 'ok' }
+}
+
+/**
+ * The billing deliveries the adapter could not read since `since`, newest
+ * first, with the objects they named: the doctor's finding (rule 18). The
+ * log keeps 30 days.
+ */
+export const unreadableDeliveries = query({
+  args: { since: v.number(), limit: v.optional(v.number()) },
+  returns: v.array(v.object({ deliveryId: v.string(), type: v.optional(v.string()), objects: v.string(), receivedAt: v.number() })),
+  handler: async (ctx, { since, limit = 50 }) => {
+    const found: Array<{ deliveryId: string, type?: string, objects: string, receivedAt: number }> = []
+    const rows = ctx.db.query('webhookDeliveries').withIndex('receivedAt', q => q.gte('receivedAt', since)).order('desc')
+    for await (const row of rows) {
+      if (row.service !== 'billing' || row.outcome !== 'unreadable') continue
+      found.push({ deliveryId: row.deliveryId, ...(row.type === undefined ? {} : { type: row.type }), objects: row.note ?? '', receivedAt: row.receivedAt })
+      if (found.length >= Math.min(Math.max(Math.trunc(limit), 1), 200)) break
+    }
+    return found
+  },
+})

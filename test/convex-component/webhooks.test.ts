@@ -20,8 +20,8 @@ afterEach(() => {
 })
 
 describe('webhook delivery log (component)', () => {
-  // The documented numbers: a ring of 200 verified deliveries, trimmed at
-  // most once an hour, leaving the last minute's deliveries to the next trim.
+  // The documented numbers: verified deliveries kept 30 days, pruned by the
+  // component's hourly cron, a batch of 500 rows per transaction.
   const HOUR = 60 * 60 * 1000
   const DAY = 24 * HOUR
 
@@ -46,7 +46,7 @@ describe('webhook delivery log (component)', () => {
   const pendingTrims = () => t.run(async ctx => (await ctx.db.system.query('_scheduled_functions').collect())
     .filter(job => job.name === 'webhooks:trim' && job.state.kind === 'pending').length)
 
-  /** Insert ring rows directly, at fixed times — what a burst leaves before its trim. */
+  /** Insert log rows directly, at fixed times. */
   const seedRing = (count: number, at: (index: number) => number) => t.run(async (ctx) => {
     for (let index = 0; index < count; index++) {
       await ctx.db.insert('webhookDeliveries', { service: 'billing', deliveryId: `r_${index}`, outcome: 'ok', receivedAt: at(index) })
@@ -91,86 +91,60 @@ describe('webhook delivery log (component)', () => {
     expect(await t.query(api.webhooks.find, { service: 'email', deliveryId: 'wh_1' })).toBeNull()
   })
 
-  test('a verified delivery is an insert and one read of the trim schedule: concurrent deliveries never read the ring', async () => {
+  test('a verified delivery is an insert that reads nothing: concurrent deliveries never contend', async () => {
     for (let i = 0; i < 20; i++) await record({ service: 'billing', deliveryId: `d_${i}`, outcome: 'ok' })
 
-    expect(await tablesReadBy({ service: 'billing', deliveryId: 'd_new', type: 'order.paid', outcome: 'ok' })).toEqual(['webhookTrims'])
-    expect(await tablesReadBy({ service: 'email', deliveryId: 'd_bad', type: 'email.bounced', outcome: 'handler_error', note: 'boom' })).toEqual(['webhookTrims'])
+    expect(await tablesReadBy({ service: 'billing', deliveryId: 'd_new', type: 'order.paid', outcome: 'ok' })).toEqual([])
+    expect(await tablesReadBy({ service: 'email', deliveryId: 'd_bad', type: 'email.bounced', outcome: 'handler_error', note: 'boom' })).toEqual([])
     // A refused request touches only its own tally.
     expect(await tablesReadBy({ service: 'billing', deliveryId: 'junk', outcome: 'invalid_signature' })).toEqual(['webhookTallies'])
     expect(await rowCount()).toBe(22)
-  })
-
-  test('the ring is trimmed off the hot path, once for a whole burst, back to its newest 200', async () => {
-    for (let i = 0; i < 210; i++) await record({ service: 'email', deliveryId: `d_${i}`, outcome: 'ok' })
-
-    // Recording never trims; the first delivery scheduled the one trim.
-    expect(await rowCount()).toBe(210)
-    expect(await pendingTrims()).toBe(1)
-
-    await t.finishAllScheduledFunctions(vi.runAllTimers)
-
-    expect(await rowCount()).toBe(200)
-    const recent = await t.query(api.webhooks.listRecent, { limit: 500 })
-    expect(recent).toHaveLength(200)
-    expect(recent[0]?.deliveryId).toBe('d_209')
-    expect(recent.at(-1)?.deliveryId).toBe('d_10')
-    // The oldest rows fell off the ring.
-    expect(await t.query(api.webhooks.find, { service: 'email', deliveryId: 'd_9' })).toBeNull()
-  })
-
-  test('a delivery after the trim schedules the next one; deliveries before it schedule nothing', async () => {
-    await record({ service: 'billing', deliveryId: 'd_1', outcome: 'ok' })
-    vi.advanceTimersByTime(HOUR / 2)
-    await record({ service: 'billing', deliveryId: 'd_2', outcome: 'ok' })
-    expect(await pendingTrims()).toBe(1)
-
-    await t.finishAllScheduledFunctions(vi.runAllTimers)
+    // Recording schedules nothing: the cron prunes.
     expect(await pendingTrims()).toBe(0)
+  })
 
-    await record({ service: 'billing', deliveryId: 'd_3', outcome: 'ok' })
+  test('a claim is kept 30 days, however many deliveries come after it: the 0.6 ring of 200 no longer pushes it out', async () => {
+    await record({ service: 'billing', deliveryId: 'wh_first', type: 'order.paid', outcome: 'ok' })
+    for (let i = 0; i < 1000; i++) await record({ service: 'email', deliveryId: `d_${i}`, outcome: 'ok' })
+    await t.mutation(internal.webhooks.trim, {})
+    expect(await rowCount()).toBe(1001)
+    expect(await t.query(api.webhooks.find, { service: 'billing', deliveryId: 'wh_first' })).toMatchObject({ outcome: 'ok' })
+    // A day short of 30, still claimed.
+    vi.advanceTimersByTime(29 * DAY)
+    await t.mutation(internal.webhooks.trim, {})
+    expect(await t.query(api.webhooks.find, { service: 'billing', deliveryId: 'wh_first' })).toMatchObject({ outcome: 'ok' })
+    // Past 30 days, the prune takes it and everything as old.
+    vi.advanceTimersByTime(DAY + 1)
+    await t.mutation(internal.webhooks.trim, {})
+    await t.finishAllScheduledFunctions(vi.runAllTimers)
+    expect(await t.query(api.webhooks.find, { service: 'billing', deliveryId: 'wh_first' })).toBeNull()
+    expect(await rowCount()).toBe(0)
+  })
+
+  test('the prune deletes only what is older than 30 days, oldest first, a batch per transaction', async () => {
+    const cut = Date.now() - 30 * DAY
+    await seedRing(1300, index => cut - 2000 + index)
+    await t.run(async ctx => ctx.db.insert('webhookTrims', { dueAt: 0 }))
+
+    await t.mutation(internal.webhooks.trim, {})
+    // One batch in this transaction, the rest handed on.
+    expect(await rowCount()).toBe(800)
     expect(await pendingTrims()).toBe(1)
-  })
-
-  test('the trim leaves the last minute\'s deliveries for the next one: it never reads where deliveries land', async () => {
-    for (let i = 0; i < 210; i++) await record({ service: 'billing', deliveryId: `old_${i}`, outcome: 'ok' })
-    // Half a minute before the trim is due.
-    vi.advanceTimersByTime(HOUR - 30_000 - 210)
-    for (let i = 0; i < 5; i++) await record({ service: 'billing', deliveryId: `new_${i}`, outcome: 'ok' })
-
     await t.finishAllScheduledFunctions(vi.runAllTimers)
 
-    // 200 settled rows, and every young one past the cap.
-    expect(await rowCount()).toBe(205)
-    const ids = await t.run(async ctx => (await ctx.db.query('webhookDeliveries').collect()).map(row => row.deliveryId))
-    expect(ids.filter(id => id.startsWith('new_'))).toHaveLength(5)
-    expect(ids).not.toContain('old_9')
-    expect(ids).toContain('old_10')
+    // Rows 0 to 1999 ms before the cut went; those at or after it stay.
+    expect(await t.query(api.webhooks.find, { service: 'billing', deliveryId: 'r_1999' })).toBeNull()
+    expect(await rowCount()).toBe(0)
+    expect(await t.run(async ctx => (await ctx.db.query('webhookTrims').collect()).length)).toBe(0)
+
+    await seedRing(3, index => Date.now() - 30 * DAY + 1 + index)
+    await t.mutation(internal.webhooks.trim, {})
+    expect(await rowCount()).toBe(3)
   })
 
-  test('a burst more than a batch over the cap is trimmed across transactions', async () => {
-    await seedRing(1300, index => Date.now() - DAY + index)
-
-    await t.mutation(internal.webhooks.trim, {})
-    await t.finishAllScheduledFunctions(vi.runAllTimers)
-
-    expect(await rowCount()).toBe(200)
-    expect(await t.query(api.webhooks.find, { service: 'billing', deliveryId: 'r_1099' })).toBeNull()
-    expect(await t.query(api.webhooks.find, { service: 'billing', deliveryId: 'r_1100' })).toMatchObject({ outcome: 'ok' })
-  })
-
-  test('rows sharing the boundary\'s time are cut in creation order', async () => {
-    const at = Date.now() - DAY
-    await seedRing(202, () => at)
-
-    await t.mutation(internal.webhooks.trim, {})
-
-    expect(await rowCount()).toBe(200)
-    expect(await t.query(api.webhooks.find, { service: 'billing', deliveryId: 'r_1' })).toBeNull()
-    expect(await t.query(api.webhooks.find, { service: 'billing', deliveryId: 'r_2' })).toMatchObject({ outcome: 'ok' })
-    // At the cap, a trim deletes nothing.
-    await t.mutation(internal.webhooks.trim, {})
-    expect(await rowCount()).toBe(200)
+  test('the component\'s cron runs the prune', async () => {
+    const crons = (await import('../../src/convex/components/backend/crons')).default as unknown as { crons: Record<string, { name: string }> }
+    expect(crons.crons['webhook log prune']?.name).toBe('webhooks:trim')
   })
 
   test('caller-supplied strings are truncated, and find matches a long id the way it was stored', async () => {
@@ -209,8 +183,8 @@ describe('webhook delivery log (component)', () => {
       ['billing', 'ok', 'wh_paid', undefined],
     ])
 
-    // Even past a trim, the flood has pushed nothing out.
-    await t.finishAllScheduledFunctions(vi.runAllTimers)
+    // Even past a prune, the flood has pushed nothing out.
+    await t.mutation(internal.webhooks.trim, {})
     expect(await t.query(api.webhooks.find, { service: 'billing', deliveryId: 'wh_paid' })).toMatchObject({ outcome: 'ok' })
   })
 

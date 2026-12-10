@@ -10,14 +10,20 @@ export const vDeliveryOutcome = v.union(
   v.literal('duplicate'),
   v.literal('oversized'),
   v.literal('missing_secret'),
+  // A verified billing delivery the adapter could not read (the note holds the object id), or one whose entity was refused (S15): logged, never a claim.
+  v.literal('unreadable'),
+  v.literal('refused'),
 )
 
 /**
  * The webhook delivery log (see `webhooks.ts`) — powers redelivery dedupe and
  * the DevTools Webhooks page, never a source of truth. A delivery whose
- * signature verified gets a row in the `webhookDeliveries` ring; a request
+ * signature verified gets a row in `webhookDeliveries`, kept 30 days (an `ok`
+ * row is the delivery's claim, keyed `(service, deliveryId)`); a request
  * answered before any signature verified is counted in `webhookTallies`, one
- * row per service and outcome; `webhookTrims` holds the ring's next trim.
+ * row per service and outcome. `webhookTrims` held the 0.6 ring's next trim:
+ * no longer written, its row deleted by the prune, the table dropped with
+ * the 0.7 data migration.
  */
 export const webhookTables = {
   webhookDeliveries: defineTable({
@@ -57,7 +63,7 @@ export const webhookTables = {
     .index('service_outcome', ['service', 'outcome'])
     .index('receivedAt', ['receivedAt']),
   webhookTrims: defineTable({
-    /** When the scheduled trim runs; the first delivery after it schedules the next. */
+    /** When the 0.6 ring's trim was due. Written no more. */
     dueAt: v.number(),
   }),
 }

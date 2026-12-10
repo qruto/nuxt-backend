@@ -1,0 +1,273 @@
+/// <reference types="vite/client" />
+
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { convexTest } from 'convex-test'
+import type { FunctionArgs } from 'convex/server'
+import component from 'nuxt-backend/test'
+import schema from '#hub/component-schema'
+import { api } from '#hub/component-api'
+import type { Order, Refund, Subscription } from '../../src/convex/billing/providers/records'
+
+// The one mutation of the billing pipeline (components/backend/pipeline.ts)
+// through convex-test: the claim, the order of states, the two-phase read,
+// the customers' links (S15), the ledger and the outbox, in one transaction.
+
+type Args = FunctionArgs<typeof api.pipeline.applyDelivery>
+
+const DAY = 24 * 60 * 60 * 1000
+const T0 = Date.UTC(2026, 11, 1)
+const catalog: Args['catalog'] = {
+  free: ['prod_free'],
+  credits: [
+    { productId: 'prod_pro', meterId: 'credits', units: 100, source: 'plan', rollover: false },
+    { productId: 'prod_pack', meterId: 'credits', units: 50, source: 'pack', rollover: true },
+  ],
+}
+
+let t: ReturnType<typeof convexTest>
+let entity: string
+
+beforeEach(async () => {
+  vi.useFakeTimers({ now: T0 + DAY })
+  t = convexTest(schema, component.modules)
+  entity = await t.run(async ctx => ctx.db.insert('user', { name: 'Ada Example', email: 'ada@resend.dev', emailVerified: true, createdAt: T0, updatedAt: T0 }))
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+const subscription = (patch: Partial<Subscription> = {}): Subscription => ({
+  id: 'sub_1',
+  customerId: 'cus_1',
+  entityId: null,
+  productId: 'prod_pro',
+  status: 'active',
+  cancelAtPeriodEnd: false,
+  currentPeriodStart: T0,
+  currentPeriodEnd: T0 + 30 * DAY,
+  trialEnd: null,
+  endedAt: null,
+  amount: 1000,
+  currency: 'usd',
+  pendingChange: null,
+  resumesAt: null,
+  updatedAt: T0,
+  ...patch,
+})
+
+const order = (patch: Partial<Order> = {}): Order => ({
+  id: 'ord_1',
+  customerId: 'cus_1',
+  entityId: null,
+  productId: 'prod_pro',
+  subscriptionId: 'sub_1',
+  checkoutId: null,
+  reason: 'subscription_create',
+  amount: 1000,
+  taxAmount: null,
+  currency: 'usd',
+  periodStart: T0,
+  periodEnd: T0 + 30 * DAY,
+  paidAt: T0,
+  metadata: {},
+  updatedAt: T0,
+  ...patch,
+})
+
+const refund = (patch: Partial<Refund> = {}): Refund => ({
+  id: 're_1',
+  kind: 'refund',
+  orderId: 'ord_1',
+  status: 'succeeded',
+  amount: 1000,
+  currency: 'usd',
+  reason: null,
+  createdAt: T0 + DAY,
+  updatedAt: T0 + DAY,
+  ...patch,
+})
+
+type Event = Args['events'][number]
+const updated = (state: Subscription, version: number, provider: Args['provider'] = 'polar'): Event => ({ type: 'subscription.updated', subscription: state, entityId: entity, provider, version, source: 'delivery' })
+const paid = (state: Order, version: number, provider: Args['provider'] = 'polar'): Event => ({ type: 'order.paid', order: state, entityId: entity, provider, version, source: 'delivery' })
+const refunded = (state: Refund, version: number): Event => ({ type: 'order.refunded', refund: state, provider: 'polar', version, source: 'delivery' })
+
+const apply = (deliveryId: string, events: Event[], rest: Partial<Args> = {}) =>
+  t.mutation(api.pipeline.applyDelivery, { provider: 'polar', deliveryId, receivedAt: Date.now(), events, catalog, ...rest })
+
+/** The state as the provider's read answers it. */
+const asRead = (event: Event): never => ({ ...event, source: 'read' }) as never
+
+/** A subscription's first sight: never inserted from a delivery alone, so the delivery asks for a read and the second call carries it. */
+async function known(deliveryId: string, state: Subscription, version: number, events: Event[] = [], provider: Args['provider'] = 'polar') {
+  const delivered = [updated(state, version, provider), ...events]
+  const asked = await apply(deliveryId, delivered, { provider })
+  expect(asked).toMatchObject({ outcomes: expect.arrayContaining(['refetch']), claimed: false, refetch: [{ kind: 'subscription', id: state.id }] })
+  return apply(deliveryId, delivered, { provider, reads: [asRead(updated(state, version, provider))] })
+}
+
+const row = () => t.run(async ctx => ctx.db.query('billingSubscriptions').first())
+const effects = () => t.run(async ctx => (await ctx.db.query('billingEffects').collect()).map(effect => effect.effectId))
+const log = () => t.run(async ctx => (await ctx.db.query('webhookDeliveries').collect()).map(entry => [entry.deliveryId, entry.outcome]))
+const balance = () => t.run(async ctx => (await ctx.db.query('billingEntitlements').first())?.meters.find(meter => meter.meterId === 'credits')?.balance ?? 0)
+
+describe('applyDelivery: the claim', () => {
+  test('a delivery writes its rows, its effects and its claim at once; its redelivery is a duplicate that writes nothing', async () => {
+    const first = await known('wh_1', subscription(), T0)
+    expect(first).toMatchObject({ duplicate: false, outcomes: ['applied'], claimed: true, refetch: [] })
+    expect(first.effects).toBeGreaterThan(0)
+    expect(await row()).toMatchObject({ subscriptionId: 'sub_1', entityId: entity, status: 'active', createdAt: expect.any(Number) })
+    expect(await log()).toEqual([['wh_1', 'ok']])
+
+    const written = await effects()
+    expect(await apply('wh_1', [updated(subscription({ status: 'past_due' }), T0 + 1)])).toMatchObject({ duplicate: true, claimed: true, effects: 0 })
+    expect((await row())?.status).toBe('active')
+    expect(await effects()).toEqual(written)
+  })
+
+  test('the claim outlives the 0.6 ring: a redelivery after a thousand other deliveries is still a duplicate', async () => {
+    await known('wh_old', subscription(), T0)
+    await t.run(async (ctx) => {
+      for (let i = 0; i < 1000; i++) await ctx.db.insert('webhookDeliveries', { service: 'email', deliveryId: `m_${i}`, outcome: 'ok', receivedAt: Date.now() })
+    })
+    expect((await apply('wh_old', [updated(subscription(), T0)])).duplicate).toBe(true)
+  })
+})
+
+describe('applyDelivery: #292 interleavings through the real mutation', () => {
+  test('an older state delivered after a newer one is stale: the newer period stays, nothing is announced again', async () => {
+    const renewed = subscription({ currentPeriodStart: T0 + 30 * DAY, currentPeriodEnd: T0 + 60 * DAY, updatedAt: T0 + 30 * DAY })
+    await known('wh_new', renewed, T0 + 30 * DAY)
+    const before = await effects()
+
+    // The older `subscription.paid`-shaped state, delivered late.
+    const late = await apply('wh_late', [updated(subscription(), T0), paid(order(), T0)])
+    expect(late.outcomes[0]).toBe('stale')
+    expect(await row()).toMatchObject({ currentPeriodStart: T0 + 30 * DAY, currentPeriodEnd: T0 + 60 * DAY })
+    expect((await effects()).filter(id => id.startsWith('sub:'))).toEqual(before.filter(id => id.startsWith('sub:')))
+  })
+
+  test('a repeated past_due under a new delivery id is unchanged: one `subscription.past_due` effect, not two', async () => {
+    await known('wh_1', subscription(), T0)
+    const due = subscription({ status: 'past_due', updatedAt: T0 + DAY })
+    expect((await apply('wh_2', [updated(due, T0 + DAY)])).outcomes).toEqual(['applied'])
+    // The provider says it again: a retry of the charge, a second event, the same state.
+    expect((await apply('wh_3', [updated(due, T0 + DAY)])).outcomes).toEqual(['unchanged'])
+    expect((await effects()).filter(id => id.includes('past_due'))).toHaveLength(1)
+    expect(await log()).toEqual([['wh_1', 'ok'], ['wh_2', 'ok'], ['wh_3', 'ok']])
+  })
+
+  test('on a refetch provider, the late delivery reads the current state: never back to the older one', async () => {
+    await known('wh_a', subscription({ status: 'past_due' }), T0 + 2 * DAY, [], 'dodo')
+    // Dodo's late `subscription.active`: no version of its own, so it asks for a read.
+    const asked = await apply('wh_b', [{ type: 'refetch', provider: 'dodo', kind: 'subscription', id: 'sub_1' }], { provider: 'dodo' })
+    expect(asked).toMatchObject({ outcomes: ['refetch'], claimed: false, refetch: [{ kind: 'subscription', id: 'sub_1' }] })
+    expect(await log()).toEqual([['wh_a', 'ok']])
+
+    const done = await apply('wh_b', [{ type: 'refetch', provider: 'dodo', kind: 'subscription', id: 'sub_1' }], { provider: 'dodo', reads: [asRead(updated(subscription({ status: 'past_due' }), T0 + 3 * DAY, 'dodo'))] })
+    expect(done).toMatchObject({ claimed: true, outcomes: ['unchanged'] })
+    expect((await row())?.status).toBe('past_due')
+  })
+})
+
+describe('applyDelivery: the outbox', () => {
+  test('an effect is inserted once by its id: one the outbox already holds, even run and done, is not written again', async () => {
+    await t.run(async ctx => ctx.db.insert('billingEffects', { effectId: 'order:polar:ord_1:paid', kind: 'order.paid', provider: 'polar', entityId: entity, data: {}, status: 'done', attempts: 1, createdAt: T0, doneAt: T0 }))
+    await known('wh_1', subscription(), T0, [paid(order(), T0)])
+    expect((await effects()).filter(id => id === 'order:polar:ord_1:paid')).toHaveLength(1)
+  })
+})
+
+describe('applyDelivery: the two-phase read', () => {
+  test('an event that asks for a read writes nothing and claims nothing; the call with the read applies it', async () => {
+    const asked = await apply('wh_1', [{ type: 'refetch', provider: 'stripe', kind: 'subscription', id: 'sub_1' }], { provider: 'stripe' })
+    expect(asked).toEqual({ duplicate: false, outcomes: ['refetch'], effects: 0, refetch: [{ kind: 'subscription', id: 'sub_1' }], claimed: false })
+    expect(await row()).toBeNull()
+    expect(await effects()).toEqual([])
+    expect(await log()).toEqual([])
+
+    const done = await apply('wh_1', [{ type: 'refetch', provider: 'stripe', kind: 'subscription', id: 'sub_1' }], { provider: 'stripe', reads: [asRead(updated(subscription(), Date.now(), 'stripe'))] })
+    expect(done).toMatchObject({ claimed: true, outcomes: ['applied'] })
+    expect(await row()).toMatchObject({ provider: 'stripe', status: 'active' })
+  })
+
+  test('an unknown subscription of the free product answers `free` with no read and no row', async () => {
+    const result = await apply('wh_1', [{ type: 'refetch', provider: 'dodo', kind: 'subscription', id: 'sub_free', productId: 'prod_free' }], { provider: 'dodo' })
+    expect(result).toMatchObject({ outcomes: ['free'], refetch: [], claimed: true })
+    expect(await row()).toBeNull()
+  })
+})
+
+describe('applyDelivery: whose delivery it is (S15)', () => {
+  test('an unknown customer is linked to an entity the app holds, as that entity\'s kind', async () => {
+    await known('wh_1', subscription(), T0)
+    const links = await t.run(async ctx => ctx.db.query('billingCustomers').collect())
+    expect(links).toEqual([expect.objectContaining({ provider: 'polar', customerId: 'cus_1', entityId: entity, kind: 'user' })])
+  })
+
+  test('an entity the app does not hold is refused: nothing written, logged `refused`, not claimed, so a resend runs again', async () => {
+    const stranger = { ...updated(subscription(), T0), entityId: 'not-an-entity' } as Event
+    const result = await apply('wh_1', [stranger])
+    expect(result).toMatchObject({ outcomes: ['refused'], claimed: false })
+    expect(await row()).toBeNull()
+    expect(await t.run(async ctx => ctx.db.query('billingCustomers').collect())).toEqual([])
+    expect(await log()).toEqual([['wh_1', 'refused']])
+    // The claim was not consumed: the resend is applied, not a duplicate.
+    expect((await apply('wh_1', [updated(subscription(), T0)])).outcomes).toEqual(['refetch'])
+  })
+
+  test('a customer linked to another entity refuses an event that names this one', async () => {
+    const other = await t.run(async ctx => ctx.db.insert('user', { name: 'Bo Example', email: 'bo@resend.dev', emailVerified: true, createdAt: T0, updatedAt: T0 }))
+    await t.run(async ctx => ctx.db.insert('billingCustomers', { provider: 'polar', customerId: 'cus_1', entityId: other, kind: 'user', createdAt: T0 }))
+    expect((await apply('wh_1', [updated(subscription(), T0)])).outcomes).toEqual(['refused'])
+  })
+})
+
+describe('applyDelivery: what could not be read (rule 18)', () => {
+  test('an unreadable event is logged with its object, never claimed, and the doctor lists it', async () => {
+    const result = await apply('wh_1', [], { unreadable: [{ providerType: 'subscription.updated', objectId: 'sub_9' }] })
+    expect(result.claimed).toBe(false)
+    expect(await log()).toEqual([['wh_1', 'unreadable']])
+    expect(await t.query(api.pipeline.unreadableDeliveries, { since: 0 })).toEqual([
+      expect.objectContaining({ deliveryId: 'wh_1', objects: 'subscription.updated sub_9' }),
+    ])
+  })
+})
+
+describe('applyDelivery: the ledger, in the same transaction', () => {
+  test('a paid order grants its product\'s credits once; a full refund takes them back; a pack stays', async () => {
+    await known('wh_1', subscription(), T0, [paid(order(), T0)])
+    expect(await balance()).toBe(100)
+    await apply('wh_2', [paid(order({ id: 'ord_pack', productId: 'prod_pack', subscriptionId: null, reason: 'purchase' }), T0)])
+    expect(await balance()).toBe(150)
+    // A redelivery of the same order under a new id grants nothing more.
+    await apply('wh_3', [paid(order(), T0)])
+    expect(await balance()).toBe(150)
+
+    await apply('wh_4', [refunded(refund(), T0 + DAY)])
+    expect(await balance()).toBe(50)
+    expect(await effects()).toEqual(expect.arrayContaining(['order:polar:ord_1:paid', 'refund:polar:re_1:order.refunded']))
+  })
+
+  test('the next period\'s paid order replaces the plan\'s credits instead of adding to them', async () => {
+    await known('wh_1', subscription(), T0, [paid(order(), T0)])
+    const next = subscription({ currentPeriodStart: T0 + 30 * DAY, currentPeriodEnd: T0 + 60 * DAY, updatedAt: T0 + 30 * DAY })
+    await apply('wh_2', [updated(next, T0 + 30 * DAY), paid(order({ id: 'ord_2', reason: 'subscription_cycle', periodStart: T0 + 30 * DAY, periodEnd: T0 + 60 * DAY, paidAt: T0 + 30 * DAY }), T0 + 30 * DAY)])
+    expect(await balance()).toBe(100)
+  })
+
+  test('the end of a paid plan lapses what is left of its credits', async () => {
+    await known('wh_1', subscription(), T0, [paid(order(), T0)])
+    await apply('wh_2', [updated(subscription({ status: 'ended', endedAt: T0 + 2 * DAY, updatedAt: T0 + 2 * DAY }), T0 + 2 * DAY)])
+    expect(await balance()).toBe(0)
+  })
+})
+
+describe('applyDelivery: what the delivery says of customers and checkouts', () => {
+  test('a customer deleted at the provider is marked, and its delivery claimed', async () => {
+    await t.run(async ctx => ctx.db.insert('billingCustomers', { provider: 'polar', customerId: 'cus_1', entityId: entity, kind: 'user', createdAt: T0 }))
+    expect((await apply('wh_1', [{ type: 'customer.deleted', provider: 'polar', customerId: 'cus_1' }])).claimed).toBe(true)
+    expect((await t.run(async ctx => ctx.db.query('billingCustomers').first()))?.deletedAt).toBeGreaterThan(T0)
+  })
+})
