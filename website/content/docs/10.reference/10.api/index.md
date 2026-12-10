@@ -17,6 +17,7 @@ navigation:
 | [nuxt-backend/account](/docs/reference/api/account) | - |
 | [nuxt-backend/admin](/docs/reference/api/admin) | - |
 | [nuxt-backend/ai](/docs/reference/api/ai) | The rails for selling metered AI features — `nuxt-backend/ai`: wrap any Convex action so it is rate-limited, prepaid-credit-metered (reserve → run → settle — a failed run consumes nothing), and optionally token-streamed to the browser with the text persisted server-side (reload mid-stream and it continues). |
+| [nuxt-backend/api](/docs/reference/api/api) | - |
 | [nuxt-backend/app](/docs/reference/api/app) | - |
 | [nuxt-backend/audit](/docs/reference/api/audit) | - |
 | [nuxt-backend/auth.config](/docs/reference/api/auth-config) | - |
@@ -33,6 +34,7 @@ navigation:
 | [nuxt-backend/presence](/docs/reference/api/presence) | Who is here: Convex's presence component, behind the backend's sign-in. A heartbeat counts the signed-in account, never an id the browser names; the room token it hands back is what lists the room, so only someone the room let in reads who else is there, by name. |
 | [nuxt-backend/rate-limit](/docs/reference/api/rate-limit) | - |
 | [nuxt-backend/search](/docs/reference/api/search) | - |
+| [nuxt-backend/server](/docs/reference/api/server) | - |
 | [nuxt-backend/storage](/docs/reference/api/storage) | - |
 | [nuxt-backend/test-utils](/docs/reference/api/test-utils) | Test helpers for an app's Vue side — `nuxt-backend/test-utils`: [createBackendMock](/docs/reference/api/test-utils#createbackendmock), a fake backend and session that the package's composables and components, and the base module's, read in a component or page test; [resetBackendMock](/docs/reference/api/test-utils#resetbackendmock), which forgets it; [backendMockProvides](/docs/reference/api/test-utils#backendmockprovides), what a plain `mount()` provides it with; [backendTestAliases](/docs/reference/api/test-utils#backendtestaliases), the Vitest aliases that point them at it, so a test needs no `vi.mock`; and [renderEmail](/docs/reference/api/test-utils#renderemail), which renders an email the package sends as your `setupEmail` options would. Your Convex functions are tested with `nuxt-backend/test` instead. |
 | [nuxt-backend/workflows](/docs/reference/api/workflows) | - |

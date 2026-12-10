@@ -34,6 +34,7 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 | Export | What it is |
 |---|---|
 | `registerBackendRoutes()` | Mount every route the backend serves on the app's HTTP router: the auth routes, the billing and email webhooks, the metered AI stream, and the health. |
+| `default` | The router of an app `defineBackend` wires: the auth routes, the billing and email webhooks, the AI stream, the file route and the health, mounted from the instance in `backend/backend.ts`. |
 
 Types: `RegisterBackendRoutesOptions`.
 

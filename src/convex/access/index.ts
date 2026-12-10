@@ -22,6 +22,7 @@ import {
   newLinkToken,
 } from './tickets.js'
 import { DEFAULT_ADMIN_ROLES, IMPERSONATED_BY_CLAIM } from '../core/constants.js'
+import { ACCESS_INVITATION_FUNCTION } from '../core/function-names.js'
 import { checkedWaitlistRule, statusToken, type WaitlistBoostRule, type WaitlistOptions, type WaitlistRule } from './waitlist/rules.js'
 import { readEnv } from '../core/delivery.js'
 import { authSecrets, liveSecrets } from '../core/secrets.js'
@@ -385,9 +386,6 @@ export interface AccessEmail {
    */
   preferences: Pick<EmailPreferences, 'prepare'>
 }
-
-/** The app function "Email them" schedules, by name: `emailInvitations` in `backend/access.ts`. */
-const ACCESS_INVITATION_FUNCTION = 'access:emailInvitations'
 
 /** The `backend` component (and the rate limiter) as access reads them. */
 export interface AccessComponents {

@@ -1001,7 +1001,7 @@ The functions behind `useJob()` and the admin console's Queue tab, to re-export 
 | <a id="retryjob"></a> `retryJob` | `RegisteredMutation`\<`"public"`, \{ `jobId`: `string`; \}, `Promise`\<`null`\>\> | **`Experimental`** |
 | <a id="discardjob"></a> `discardJob` | `RegisteredMutation`\<`"public"`, \{ `jobId`: `string`; \}, `Promise`\<`null`\>\> | **`Experimental`** |
 | <a id="runqueue"></a> `runQueue` | `RegisteredMutation`\<`"internal"`, `Record`\<`string`, `unknown`\>, `Promise`\<`null`\>\> | **`Experimental`** Internal: the pick, the stall sweep, a job's progress and each job's end. |
-| <a id="billjob"></a> `billJob` | `RegisteredAction`\<`"internal"`, \{ `op`: `"report"` \| `"owed"` \| `"refund"` \| `"charge"` \| `"hold"` \| `"moderate"`; `jobId`: `string`; `attempt?`: `number`; `amount?`: `number`; `metadata?`: `Record`\<`string`, `string`\>; `input?`: [`ModerationInput`](#moderationinput) & `Pick`\<[`ModerationSubject`](#moderationsubject), `"subject"` \| `"stage"`\>; \}, `Promise`\< \| \{ `blocked`: `Record`\<`string`, `unknown`\>; \} \| \{ `wait`: `number`; \} \| `null`\>\> | **`Experimental`** Internal: a job's charge, refund and cost report. |
+| <a id="billjob"></a> `billJob` | `RegisteredAction`\<`"internal"`, \{ `op`: `"report"` \| `"owed"` \| `"hold"` \| `"refund"` \| `"charge"` \| `"moderate"`; `jobId`: `string`; `attempt?`: `number`; `amount?`: `number`; `metadata?`: `Record`\<`string`, `string`\>; `input?`: [`ModerationInput`](#moderationinput) & `Pick`\<[`ModerationSubject`](#moderationsubject), `"subject"` \| `"stage"`\>; \}, `Promise`\< \| \{ `blocked`: `Record`\<`string`, `unknown`\>; \} \| \{ `wait`: `number`; \} \| `null`\>\> | **`Experimental`** Internal: a job's charge, refund and cost report. |
 
 ***
 

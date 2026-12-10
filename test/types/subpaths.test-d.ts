@@ -7,9 +7,11 @@ import { describe, expectTypeOf, test } from 'vitest'
 import type pkg from '../../package.json'
 import backendModule, { type ModuleOptions } from 'nuxt-backend'
 import { setupAuth, type SetupAuthOptions } from 'nuxt-backend/auth'
-import { registerBackendRoutes } from 'nuxt-backend/http'
+import packagedRouter, { registerBackendRoutes } from 'nuxt-backend/http'
+import { type Backend, defineBackend, type PackagedApi } from 'nuxt-backend/server'
+import type * as packagedApi from 'nuxt-backend/api'
 import { createFunctions, defineRetention, normalizeEmail, randomToken, RECENT_SIGN_IN_SECONDS, type RetentionResult, scheduleRetention, SENSITIVE_ACTIONS, sha256Hex } from 'nuxt-backend/functions'
-import { type BackendEnvironment, backendEnv, backendEnvironment } from 'nuxt-backend/app'
+import { type BackendEnvironment, backendEnv, backendEnvironment, env, forwardEnv, type ForwardedEnv, stage } from 'nuxt-backend/app'
 import { ALL_BILLING_EVENTS, type BillingAccessRule, type BillingEntity, type BillingEntityCtx, defineBillingCatalog, type SetupBillingConfig, setupBilling } from 'nuxt-backend/billing'
 import type { ALL_EMAIL_EVENTS, EmailWebhookEventType } from 'nuxt-backend/email'
 import { setupEmail } from 'nuxt-backend/email'
@@ -27,7 +29,7 @@ import { type Notifications, type NotificationsPage, type NotifyOptions, setupNo
 import { type AiRateLimiter, type ImageStoreContext, priceTokens, setupAi, type MeteredContext, type ModelStatus, type ReportedCost, type StepResult } from 'nuxt-backend/ai'
 import { checkIn, MONITORING_TAGS, reportError, reportingErrors } from 'nuxt-backend/monitoring'
 import backendComponent from 'nuxt-backend/convex.config'
-import authConfig, { defineBackendAuthConfig } from 'nuxt-backend/auth.config'
+import authConfig, { defineAuthConfig, defineBackendAuthConfig } from 'nuxt-backend/auth.config'
 import backendTest, { asUser, type BackendTestApp, defineBackendTestApp, drain, register, seedBilling, seedCredits, seedWorkspace, stubStorageFetch, upload } from 'nuxt-backend/test'
 import { BACKEND_ESLINT_RULES, backendEslint } from 'nuxt-backend/eslint'
 import { backendMockProvides, backendTestAliases, type BackendMock, type BackendMockUser, createBackendMock, resetBackendMock } from 'nuxt-backend/test-utils'
@@ -56,6 +58,8 @@ type Untyped
 type Tested
   = | '.'
     | './auth'
+    | './server'
+    | './api'
     | './http'
     | './functions'
     | './app'
@@ -115,7 +119,22 @@ describe('integrations', () => {
     expectTypeOf<SetupAuthOptions>().not.toHaveProperty('integrations')
   })
 
+  test('nuxt-backend/server', () => {
+    // One call, no type argument and no components; every option is optional.
+    expectTypeOf(defineBackend).toBeCallableWith()
+    expectTypeOf(defineBackend).returns.toEqualTypeOf<Backend>()
+    expectTypeOf<Backend['functions']>().toHaveProperty('member')
+  })
+
+  test('nuxt-backend/api', () => {
+    // Every packaged function is an export, and nothing else is.
+    expectTypeOf<keyof typeof packagedApi>().toEqualTypeOf<keyof PackagedApi>()
+    expectTypeOf<typeof packagedApi.getAuthUser>().toEqualTypeOf<PackagedApi['getAuthUser']>()
+  })
+
   test('nuxt-backend/http', () => {
+    // The router of an app defineBackend wires, as the managed http.ts exports it.
+    expectTypeOf(packagedRouter).toEqualTypeOf<HttpRouter>()
     // Mounts onto the app's router and returns nothing.
     expectTypeOf(registerBackendRoutes).parameter(0).toEqualTypeOf<HttpRouter>()
     expectTypeOf(registerBackendRoutes).returns.toBeVoid()
@@ -142,6 +161,11 @@ describe('integrations', () => {
     // The kind of deployment, for an app's own code.
     expectTypeOf(backendEnvironment()).toEqualTypeOf<BackendEnvironment | undefined>()
     expectTypeOf<BackendEnvironment>().toEqualTypeOf<'development' | 'preview' | 'sandbox' | 'production'>()
+    // The names the managed convex.config.ts imports.
+    expectTypeOf(env).toEqualTypeOf(backendEnv)
+    expectTypeOf(stage).toEqualTypeOf(backendEnvironment)
+    expectTypeOf(forwardEnv).parameter(0).toExtend<ForwardedEnv>()
+    expectTypeOf(forwardEnv({ ...env, MINE: 1 })).not.toHaveProperty('MINE')
   })
 
   test('nuxt-backend/billing', () => {
@@ -429,6 +453,7 @@ describe('integrations', () => {
   test('nuxt-backend/auth.config', () => {
     expectTypeOf(authConfig).toEqualTypeOf<AuthConfig>()
     expectTypeOf(defineBackendAuthConfig).returns.toEqualTypeOf<AuthConfig>()
+    expectTypeOf(defineAuthConfig).returns.toEqualTypeOf<AuthConfig>()
   })
 
   test('nuxt-backend/test', () => {

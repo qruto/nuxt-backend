@@ -3,10 +3,10 @@ import { v } from 'convex/values'
 import { readEnv } from '../../core/delivery.js'
 import type { EmailMessage, EmailRenderContext, EmailTemplateData, EmailTemplateName } from '../templates.js'
 import { backendError } from '../../core/errors.js'
+import { NOTIFICATION_DELIVERY_FUNCTION } from '../../core/function-names.js'
 import { logBackend } from '../../core/log.js'
 import {
   declaredChannels,
-  NOTIFICATION_DELIVERY_FUNCTION,
   NOTIFICATION_KINDS,
   type NotificationChannel,
   choosableChannels,

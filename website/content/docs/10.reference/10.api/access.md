@@ -219,6 +219,10 @@ Member tickets, from [Access.memberTickets](#membertickets-2).
 
 The app's launch access, from [setupAccess](#setupaccess).
 
+#### Extended by
+
+- [`BackendAccess`](/docs/reference/api/server#backendaccess)
+
 #### Properties
 
 | Property | Type | Description |

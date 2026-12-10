@@ -3,6 +3,7 @@
   "source": "src/convex/http.ts",
   "kind": "convex",
   "exports": [
+    "default",
     "registerBackendRoutes"
   ]
 }

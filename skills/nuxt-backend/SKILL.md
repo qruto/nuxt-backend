@@ -80,7 +80,7 @@ Common guesses that don't exist here; write the name after the arrow. Older name
 - **Components:** `<SignIn>` → `<AuthForm>`; `<LoginForm>` → `<AuthForm>`; `<PricingPlans>` → `<PricingTable>`; `<CheckoutButton>` → `<BillingCheckoutLink>`; `<CustomerPortalButton>` → `<BillingPortalLink>`; `<AuthGuard>` → `<Gate>` (a page: `definePageMeta({ auth: true })`); `<Paywall>` → `<Gate>` (with `feature`); `<UserProfile>` → `<ProfileSettings>`.
 - **Env:** `BETTER_AUTH_SECRET` → `AUTH_SECRET`; `BETTER_AUTH_URL` → `SITE_URL`; `RESEND_API_KEY` → `EMAIL_API_KEY`; `RESEND_WEBHOOK_SECRET` → `EMAIL_WEBHOOK_SECRET`; `POLAR_ACCESS_TOKEN` → `BILLING_ACCESS_TOKEN`; `POLAR_WEBHOOK_SECRET` → `BILLING_WEBHOOK_SECRET`; `POLAR_SERVER` → `BACKEND_ENVIRONMENT` (sandbox everywhere but production).
 - **Commands (`npx nuxt-backend …`):** `setup` → `init`; `check` → `doctor`; `sync` → `billing sync`.
-- **Imports:** `nuxt-backend/server` → `#backend/server`; `nuxt-backend/better-auth` → `nuxt-backend/auth`; `nuxt-backend/polar` → `nuxt-backend/billing`; `nuxt-backend/resend` → `nuxt-backend/email`; `nuxt-backend/convex` → `nuxt-backend/convex.config`.
+- **Imports:** `nuxt-backend/better-auth` → `nuxt-backend/auth`; `nuxt-backend/polar` → `nuxt-backend/billing`; `nuxt-backend/resend` → `nuxt-backend/email`; `nuxt-backend/convex` → `nuxt-backend/convex.config`.
 <!-- /generated:wrong-names -->
 
 ## Commands
@@ -115,9 +115,11 @@ name, [references/surface.json](references/surface.json) the same as data.
 <!-- generated:api -->
 - `nuxt-backend`
 - `nuxt-backend/auth`: `storesLastSignInCookie`, `setupAuth`
+- `nuxt-backend/server`: `defineBackend`
+- `nuxt-backend/api`
 - `nuxt-backend/http`: `registerBackendRoutes`
 - `nuxt-backend/functions`: `backendError`, `getBackendError`
-- `nuxt-backend/app`: `backendEnvironment`
+- `nuxt-backend/app`: `backendEnvironment`, `forwardEnv`
 - `nuxt-backend/billing`: `defineBillingCatalog`, `billingProviderName`
 - `nuxt-backend/email`: `setupEmail`, `escapeHtml`
 - `nuxt-backend/presence`: `setupPresence`
@@ -134,7 +136,7 @@ name, [references/surface.json](references/surface.json) the same as data.
 - `nuxt-backend/notifications`: `setupNotifications`
 - `nuxt-backend/monitoring`: `isReportable`, `reportError`
 - `nuxt-backend/convex.config`
-- `nuxt-backend/auth.config`: `defineBackendAuthConfig`
+- `nuxt-backend/auth.config`: `defineBackendAuthConfig`, `defineAuthConfig`
 - `nuxt-backend/test`: `register`, `defineBackendTestApp`
 - `nuxt-backend/test-utils`: `backendTestAliases`, `renderEmail`
 - `nuxt-backend/eslint`: `backendEslint`

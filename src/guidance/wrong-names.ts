@@ -62,7 +62,6 @@ export const WRONG_NAMES: readonly WrongName[] = [
   { wrong: 'npx nuxt-backend check', right: 'npx nuxt-backend doctor', kind: 'command' },
   { wrong: 'npx nuxt-backend sync', right: 'npx nuxt-backend billing sync', kind: 'command' },
 
-  { wrong: 'nuxt-backend/server', right: '#backend/server', kind: 'import' },
   { wrong: 'nuxt-backend/better-auth', right: 'nuxt-backend/auth', kind: 'import' },
   { wrong: 'nuxt-backend/polar', right: 'nuxt-backend/billing', kind: 'import' },
   { wrong: 'nuxt-backend/resend', right: 'nuxt-backend/email', kind: 'import' },

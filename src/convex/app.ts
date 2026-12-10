@@ -151,3 +151,55 @@ export type { BackendEnvironment } from './core/environment.js'
 export function backendEnvironment(): BackendEnvironment | undefined {
   return parseBackendEnvironment((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.BACKEND_ENVIRONMENT)
 }
+
+/**
+ * {@link backendEnv} by the name the managed `convex.config.ts` of an app
+ * `defineBackend` wires imports it under: `defineApp({ env })`.
+ */
+export const env = backendEnv
+
+/**
+ * {@link backendEnvironment} by the name the managed `convex.config.ts`
+ * reads the deployment's stage under.
+ */
+export const stage = backendEnvironment
+
+/**
+ * The variables the `backend` component declares for itself
+ * (components/backend/convex.config.ts), each as the app hands it over.
+ */
+export interface ForwardedEnv<Ref = unknown> {
+  BACKEND_ENVIRONMENT: Ref
+  EMAIL_API_KEY: Ref
+  EMAIL_FROM: Ref
+  EMAIL_WEBHOOK_SECRET: Ref
+  MONITORING_DSN: Ref
+}
+
+const FORWARDED_ENV = ['BACKEND_ENVIRONMENT', 'EMAIL_API_KEY', 'EMAIL_FROM', 'EMAIL_WEBHOOK_SECRET', 'MONITORING_DSN'] as const satisfies ReadonlyArray<keyof ForwardedEnv>
+
+/**
+ * The app's env references the `backend` component reads, for the managed
+ * `convex.config.ts`: `app.use(backend, { env: forwardEnv(app.env) })`.
+ * `app.env` lists no keys, so each name is read off it; one the app does
+ * not declare fails the push, naming it.
+ *
+ * @example
+ * ```ts [backend/convex.config.ts]
+ * import { defineApp } from 'convex/server'
+ * import { env, forwardEnv } from 'nuxt-backend/app'
+ * import backend from 'nuxt-backend/convex.config'
+ *
+ * const app = defineApp({ env })
+ * app.use(backend, { env: forwardEnv(app.env) })
+ *
+ * export default app
+ * ```
+ *
+ * @param appEnv - `app.env`, from `defineApp({ env })`.
+ */
+export function forwardEnv<E extends ForwardedEnv>(appEnv: E): Pick<E, keyof ForwardedEnv> {
+  const forwarded: Partial<Pick<E, keyof ForwardedEnv>> = {}
+  for (const name of FORWARDED_ENV) forwarded[name] = appEnv[name]
+  return forwarded as Pick<E, keyof ForwardedEnv>
+}

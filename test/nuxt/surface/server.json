@@ -1,0 +1,21 @@
+{
+  "entry": "./server",
+  "source": "src/convex/server.ts",
+  "kind": "convex",
+  "exports": [
+    "BACKEND_ERRORS",
+    "DAY",
+    "DEFAULT_LIMITS",
+    "HOUR",
+    "MINUTE",
+    "MONITORING_TAGS",
+    "SECOND",
+    "backendError",
+    "checkIn",
+    "defineBackend",
+    "getBackendError",
+    "isReportable",
+    "reportError",
+    "verifyHuman"
+  ]
+}

@@ -72,6 +72,7 @@ Types: `BackendPaths`, `AuthMutationCtx`, `AuthEmail`, `AuthRateLimitName`, `Aut
 | Export | What it is |
 |---|---|
 | `defineBackendAuthConfig()` | The Convex auth config that trusts the backend's tokens: the session JWTs the `backend` component signs, verified against its JWKS on the deployment's site URL, under the auth route nuxt.config names (`backend.authRoute`). |
+| `defineAuthConfig()` | The Convex auth config of an app `defineBackend` wires: the managed `backend/auth.config.ts` hands it the generated config, whose paths name the auth route. |
 | `default` | The default export. |
 
 Types: `BackendPaths`, `DefineBackendAuthConfigOptions`.

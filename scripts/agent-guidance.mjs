@@ -410,7 +410,11 @@ function wrongNamesBlock() {
  * references/api.md lists everything.
  */
 function apiBlock(data) {
+  // Where the first two functions do not stand for an entry: one call is all of
+  // `nuxt-backend/server` (the rest it re-exports), and the packaged functions are one list, in api.md.
+  const chosen = { 'nuxt-backend/server': ['defineBackend'], 'nuxt-backend/api': [] }
   const primary = (entry) => {
+    if (Object.hasOwn(chosen, entry.path)) return chosen[entry.path]
     const values = entry.exports.filter(item => !item.type && item.name !== 'default')
     const own = values.filter(item => item.fn && item.origin.startsWith('src/'))
     return (own.length > 0 ? own : values).slice(0, 2).map(item => item.name)

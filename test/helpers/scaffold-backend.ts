@@ -4,8 +4,8 @@ import { builtEntry } from '../aliases.ts'
 
 /** A directory as Vite writes module ids: forward slashes, on Windows too. */
 const dir = (path: string) => fileURLToPath(new URL(path, import.meta.url)).replaceAll('\\', '/')
-/** The backends run as an app runs them: the scaffold, and the Panels template's. */
-const backends = [dir('../fixtures/registration/backend/'), dir('../../templates/panels/backend/')]
+/** The backends run as an app runs them: the scaffold, the zero-scaffold layout's app, and the Panels template's. */
+const backends = [dir('../fixtures/registration/backend/'), dir('../fixtures/zero-scaffold/backend/'), dir('../../templates/panels/backend/')]
 
 /** What `convex codegen` writes as JavaScript: generic builders and references, the same in every app. */
 const GENERATED: Record<string, string> = {
@@ -28,7 +28,8 @@ export const env = process.env`,
 const VIRTUAL = '\0scaffold-generated:'
 
 /**
- * Run `test/fixtures/registration/backend`, the scaffold an app gets, and
+ * Run `test/fixtures/registration/backend`, the scaffold an app gets,
+ * `test/fixtures/zero-scaffold/backend`, an app `defineBackend` wires, and
  * `templates/panels/backend`, the tutorial's app, as that app would: its `nuxt-backend/*` imports resolve to this package
  * through its `exports`, as from the app's node_modules, and
  * `./_generated/api` and `./_generated/server` to what codegen writes. No

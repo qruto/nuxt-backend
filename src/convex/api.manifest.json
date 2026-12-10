@@ -1,0 +1,1164 @@
+{
+  "functions": [
+    {
+      "name": "acceptSaveOffer",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "fc0c5d66ab3e286d",
+      "returns": "bcde375ebd4cbacf"
+    },
+    {
+      "name": "admitEmails",
+      "domain": "access",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "cc04eba69b847d1c",
+      "returns": null
+    },
+    {
+      "name": "admitWaitlist",
+      "domain": "waitlist",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "83b9496ea233184e",
+      "returns": null
+    },
+    {
+      "name": "authConfig",
+      "domain": "auth",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": null
+    },
+    {
+      "name": "cancelAccountDeletion",
+      "domain": "account",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "719cffd6966fb0aa",
+      "returns": "7cb541e84f226754"
+    },
+    {
+      "name": "cancelAnnouncement",
+      "domain": "email",
+      "kind": "action",
+      "visibility": "public",
+      "args": "8b114161049d5d20",
+      "returns": null
+    },
+    {
+      "name": "cancelGift",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "30bd241cd1372db9",
+      "returns": null
+    },
+    {
+      "name": "cancelPendingChange",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "cf4f59da78824b17",
+      "returns": null
+    },
+    {
+      "name": "cancelSubscription",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "aec210c8fc2e565a",
+      "returns": "4f6b6883d4fca959"
+    },
+    {
+      "name": "changeGiftRecipient",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "d55a6afb07289b63",
+      "returns": null
+    },
+    {
+      "name": "checkInvite",
+      "domain": "access",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "7ce6507fc4db4d21",
+      "returns": null
+    },
+    {
+      "name": "chooseStorage",
+      "domain": "account",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "e27ee7cb7bb5ee73",
+      "returns": "bcde375ebd4cbacf"
+    },
+    {
+      "name": "claimGift",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "b53e13e238394180",
+      "returns": null
+    },
+    {
+      "name": "claimReferral",
+      "domain": "referrals",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "6f1de6fdccdb2666",
+      "returns": null
+    },
+    {
+      "name": "completeOnboarding",
+      "domain": "account",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "f733e1633c8e6199"
+    },
+    {
+      "name": "confirmEmailTopic",
+      "domain": "email",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "0a0481a8978df301",
+      "returns": null
+    },
+    {
+      "name": "createInvite",
+      "domain": "access",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "4ffafafa0bacec7a",
+      "returns": null
+    },
+    {
+      "name": "declineWaitlist",
+      "domain": "waitlist",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "3701365d8cd2bb26",
+      "returns": null
+    },
+    {
+      "name": "deliverNotification",
+      "domain": "notifications",
+      "kind": "action",
+      "visibility": "internal",
+      "args": "10896ca8082f2381",
+      "returns": null
+    },
+    {
+      "name": "dismissActivation",
+      "domain": "events",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "bcde375ebd4cbacf"
+    },
+    {
+      "name": "dismissAnnouncement",
+      "domain": "email",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "8b114161049d5d20",
+      "returns": "bcde375ebd4cbacf"
+    },
+    {
+      "name": "emailInvitations",
+      "domain": "access",
+      "kind": "action",
+      "visibility": "internal",
+      "args": "b67b074b9a2f2e30",
+      "returns": null
+    },
+    {
+      "name": "enableShareLink",
+      "domain": "storage",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "9e3d423606adeb8f",
+      "returns": "43c33bdc77c2c013"
+    },
+    {
+      "name": "endAnnouncement",
+      "domain": "email",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "8b114161049d5d20",
+      "returns": null
+    },
+    {
+      "name": "eraseAccountData",
+      "domain": "account",
+      "kind": "action",
+      "visibility": "internal",
+      "args": "9d303169c08875db",
+      "returns": "bcde375ebd4cbacf"
+    },
+    {
+      "name": "exportAccountData",
+      "domain": "account",
+      "kind": "action",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "971943ca9fb0f300"
+    },
+    {
+      "name": "exposeExperiment",
+      "domain": "flags",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "e00eac8d754dbc28",
+      "returns": "747b30d1f4904d56"
+    },
+    {
+      "name": "generateCheckoutLink",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "21362f7c373a89f2",
+      "returns": "54a27eed635f2569"
+    },
+    {
+      "name": "generateCustomerPortalUrl",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "b59d01022c4862cc",
+      "returns": "54a27eed635f2569"
+    },
+    {
+      "name": "generateUploadUrl",
+      "domain": "storage",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "00404e686415370f"
+    },
+    {
+      "name": "getAccessConsole",
+      "domain": "access",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": null
+    },
+    {
+      "name": "getAccessPhase",
+      "domain": "access",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": null
+    },
+    {
+      "name": "getAccountDeletion",
+      "domain": "account",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "cb5ceb5b5212c8f2"
+    },
+    {
+      "name": "getAccountExport",
+      "domain": "account",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "cc8084826b922afc"
+    },
+    {
+      "name": "getActivation",
+      "domain": "events",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "1821d43a8eff42ac"
+    },
+    {
+      "name": "getAnnouncements",
+      "domain": "email",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": null
+    },
+    {
+      "name": "getAnnouncementsConsole",
+      "domain": "email",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": null
+    },
+    {
+      "name": "getAuthUser",
+      "domain": "auth",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": null
+    },
+    {
+      "name": "getBillingAccess",
+      "domain": "billing",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": null
+    },
+    {
+      "name": "getBillingConsole",
+      "domain": "billing",
+      "kind": "query",
+      "visibility": "public",
+      "args": "8d49614b92e13c35",
+      "returns": null
+    },
+    {
+      "name": "getCancelFlow",
+      "domain": "billing",
+      "kind": "query",
+      "visibility": "public",
+      "args": "cf4f59da78824b17",
+      "returns": "e8b31a5bdc1e4fc6"
+    },
+    {
+      "name": "getConfiguredProducts",
+      "domain": "billing",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": null
+    },
+    {
+      "name": "getConsentTerms",
+      "domain": "account",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "49a78a82282c78d9"
+    },
+    {
+      "name": "getConsents",
+      "domain": "account",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "aef00783e9e7a30a"
+    },
+    {
+      "name": "getCosts",
+      "domain": "ai",
+      "kind": "query",
+      "visibility": "public",
+      "args": "e78aa252a693279c",
+      "returns": null
+    },
+    {
+      "name": "getCredits",
+      "domain": "billing",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": null
+    },
+    {
+      "name": "getCurrentSubscription",
+      "domain": "billing",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": null
+    },
+    {
+      "name": "getEmailLink",
+      "domain": "email",
+      "kind": "query",
+      "visibility": "public",
+      "args": "06f13d8a258beac3",
+      "returns": null
+    },
+    {
+      "name": "getEmailPreferences",
+      "domain": "email",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": null
+    },
+    {
+      "name": "getEmailStatus",
+      "domain": "email",
+      "kind": "query",
+      "visibility": "public",
+      "args": "89a0bddf79860c14",
+      "returns": null
+    },
+    {
+      "name": "getExperiments",
+      "domain": "flags",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": null
+    },
+    {
+      "name": "getFeatures",
+      "domain": "billing",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": null
+    },
+    {
+      "name": "getFileUrl",
+      "domain": "storage",
+      "kind": "query",
+      "visibility": "public",
+      "args": "8c7a079e770de215",
+      "returns": "9eb9d9bb9dd67fb0"
+    },
+    {
+      "name": "getFlags",
+      "domain": "flags",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": null
+    },
+    {
+      "name": "getFunnel",
+      "domain": "admin",
+      "kind": "query",
+      "visibility": "public",
+      "args": "a7998442b9f0787d",
+      "returns": null
+    },
+    {
+      "name": "getInboxConsole",
+      "domain": "email",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": null
+    },
+    {
+      "name": "getInvoiceUrl",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "05d90b8c910b2b07",
+      "returns": null
+    },
+    {
+      "name": "getModerationStatement",
+      "domain": "ai",
+      "kind": "query",
+      "visibility": "public",
+      "args": "acefabfc02a44459",
+      "returns": null
+    },
+    {
+      "name": "getNotificationChannels",
+      "domain": "notifications",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": null
+    },
+    {
+      "name": "getOnboarding",
+      "domain": "account",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "ce2f7399bce03d27"
+    },
+    {
+      "name": "getOrders",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "aec95d7e75640c37",
+      "returns": null
+    },
+    {
+      "name": "getPricing",
+      "domain": "billing",
+      "kind": "query",
+      "visibility": "public",
+      "args": "d79be52005dcce59",
+      "returns": null
+    },
+    {
+      "name": "getPushConfig",
+      "domain": "notifications",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": null
+    },
+    {
+      "name": "getReceivedGifts",
+      "domain": "billing",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": null
+    },
+    {
+      "name": "getReferralCode",
+      "domain": "referrals",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": null
+    },
+    {
+      "name": "getReferralConsole",
+      "domain": "referrals",
+      "kind": "query",
+      "visibility": "public",
+      "args": "be97a5eba404c810",
+      "returns": null
+    },
+    {
+      "name": "getReferrals",
+      "domain": "referrals",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": null
+    },
+    {
+      "name": "getRevenue",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "e3b79b6fbc1909d2",
+      "returns": null
+    },
+    {
+      "name": "getSandboxInbox",
+      "domain": "email",
+      "kind": "action",
+      "visibility": "public",
+      "args": "4065713dec16fc26",
+      "returns": null
+    },
+    {
+      "name": "getSentGifts",
+      "domain": "billing",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": null
+    },
+    {
+      "name": "getShareLink",
+      "domain": "storage",
+      "kind": "query",
+      "visibility": "public",
+      "args": "9e3d423606adeb8f",
+      "returns": "07d1ce80e65e07b6"
+    },
+    {
+      "name": "getSource",
+      "domain": "events",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "715d6816c17231ba"
+    },
+    {
+      "name": "getSuppressions",
+      "domain": "email",
+      "kind": "query",
+      "visibility": "public",
+      "args": "aba4a69d6728db62",
+      "returns": null
+    },
+    {
+      "name": "getUnreadCount",
+      "domain": "notifications",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": null
+    },
+    {
+      "name": "getUsageHistory",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "ee3f2b62a9910048",
+      "returns": null
+    },
+    {
+      "name": "getUser",
+      "domain": "admin",
+      "kind": "query",
+      "visibility": "public",
+      "args": "3b83ee450a3cde21",
+      "returns": null
+    },
+    {
+      "name": "getWaitlistCaps",
+      "domain": "waitlist",
+      "kind": "action",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": null
+    },
+    {
+      "name": "getWaitlistConsole",
+      "domain": "waitlist",
+      "kind": "query",
+      "visibility": "public",
+      "args": "6c72de9205a1c222",
+      "returns": null
+    },
+    {
+      "name": "getWaitlistQuestions",
+      "domain": "waitlist",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": null
+    },
+    {
+      "name": "getWebhookDeliveries",
+      "domain": "webhooks",
+      "kind": "query",
+      "visibility": "public",
+      "args": "f14bd0a6d604268b",
+      "returns": null
+    },
+    {
+      "name": "getWithdrawal",
+      "domain": "billing",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "da13fbe023e84568"
+    },
+    {
+      "name": "getWorkspace",
+      "domain": "admin",
+      "kind": "query",
+      "visibility": "public",
+      "args": "654ee45f2e2e313e",
+      "returns": null
+    },
+    {
+      "name": "giftCheckout",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "609b9dcc624b871a",
+      "returns": null
+    },
+    {
+      "name": "grantConsent",
+      "domain": "account",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "b008494887eb1b61",
+      "returns": "bcde375ebd4cbacf"
+    },
+    {
+      "name": "joinWaitlist",
+      "domain": "waitlist",
+      "kind": "action",
+      "visibility": "public",
+      "args": "0348a745758b0170",
+      "returns": "bb3e25606225156f"
+    },
+    {
+      "name": "leaveWaitlist",
+      "domain": "waitlist",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "220a4e46249e56ca",
+      "returns": "bcde375ebd4cbacf"
+    },
+    {
+      "name": "liftSuppression",
+      "domain": "email",
+      "kind": "action",
+      "visibility": "public",
+      "args": "92a026eb059d4cf1",
+      "returns": null
+    },
+    {
+      "name": "listActivity",
+      "domain": "events",
+      "kind": "query",
+      "visibility": "public",
+      "args": "aba4a69d6728db62",
+      "returns": null
+    },
+    {
+      "name": "listAllActivity",
+      "domain": "events",
+      "kind": "query",
+      "visibility": "public",
+      "args": "aba4a69d6728db62",
+      "returns": null
+    },
+    {
+      "name": "listAllSubscriptions",
+      "domain": "billing",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": null
+    },
+    {
+      "name": "listFlags",
+      "domain": "flags",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": null
+    },
+    {
+      "name": "listModerationFlags",
+      "domain": "ai",
+      "kind": "query",
+      "visibility": "public",
+      "args": "e5b5488147c5a859",
+      "returns": null
+    },
+    {
+      "name": "listNotifications",
+      "domain": "notifications",
+      "kind": "query",
+      "visibility": "public",
+      "args": "aba4a69d6728db62",
+      "returns": null
+    },
+    {
+      "name": "listSessions",
+      "domain": "auth",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": null
+    },
+    {
+      "name": "listSignInAlerts",
+      "domain": "auth",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": null
+    },
+    {
+      "name": "listUsers",
+      "domain": "admin",
+      "kind": "query",
+      "visibility": "public",
+      "args": "75f7fd920a06c8b0",
+      "returns": null
+    },
+    {
+      "name": "listWorkspaceActivity",
+      "domain": "events",
+      "kind": "query",
+      "visibility": "public",
+      "args": "aba4a69d6728db62",
+      "returns": null
+    },
+    {
+      "name": "listWorkspaces",
+      "domain": "admin",
+      "kind": "query",
+      "visibility": "public",
+      "args": "75f7fd920a06c8b0",
+      "returns": null
+    },
+    {
+      "name": "markNotificationsRead",
+      "domain": "notifications",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "62f6cca53f179468",
+      "returns": null
+    },
+    {
+      "name": "noteWaitlist",
+      "domain": "waitlist",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "ede81bbfd632fbd3",
+      "returns": "bcde375ebd4cbacf"
+    },
+    {
+      "name": "pauseSubscription",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "5c79a2987840e85b",
+      "returns": null
+    },
+    {
+      "name": "planWaitlistWave",
+      "domain": "waitlist",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "0657562c39bbab40",
+      "returns": "bcde375ebd4cbacf"
+    },
+    {
+      "name": "previewAnnouncement",
+      "domain": "email",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "8b114161049d5d20",
+      "returns": null
+    },
+    {
+      "name": "previewEmails",
+      "domain": "email",
+      "kind": "query",
+      "visibility": "internal",
+      "args": "ce54fcef5458a793",
+      "returns": null
+    },
+    {
+      "name": "previewReferral",
+      "domain": "referrals",
+      "kind": "query",
+      "visibility": "public",
+      "args": "7ce6507fc4db4d21",
+      "returns": null
+    },
+    {
+      "name": "publishAnnouncement",
+      "domain": "email",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "4d5f5cc321092147",
+      "returns": null
+    },
+    {
+      "name": "recordSource",
+      "domain": "events",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "e2bd072d01c3fde1",
+      "returns": "3189ee9f75319a35"
+    },
+    {
+      "name": "recordTimeZone",
+      "domain": "email",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "ed1bfbf327d15b4c",
+      "returns": null
+    },
+    {
+      "name": "refundOrder",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "7007dd424f3121c5",
+      "returns": null
+    },
+    {
+      "name": "replayWebhookDelivery",
+      "domain": "webhooks",
+      "kind": "action",
+      "visibility": "public",
+      "args": "288a17af565adebc",
+      "returns": null
+    },
+    {
+      "name": "replyToInbox",
+      "domain": "email",
+      "kind": "action",
+      "visibility": "public",
+      "args": "27e5d2ac912b7242",
+      "returns": "bcde375ebd4cbacf"
+    },
+    {
+      "name": "rescheduleGift",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "b14512a01f6a0930",
+      "returns": null
+    },
+    {
+      "name": "resendGift",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "30bd241cd1372db9",
+      "returns": null
+    },
+    {
+      "name": "resolveReferral",
+      "domain": "referrals",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "b6daba4adebb2e0a",
+      "returns": null
+    },
+    {
+      "name": "resumeSubscription",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "cf4f59da78824b17",
+      "returns": null
+    },
+    {
+      "name": "resyncEntitlements",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "internal",
+      "args": "72586dc324ba88ef",
+      "returns": "655daeae807cc409"
+    },
+    {
+      "name": "revokeInvite",
+      "domain": "access",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "8b114161049d5d20",
+      "returns": "bcde375ebd4cbacf"
+    },
+    {
+      "name": "revokeSession",
+      "domain": "auth",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "4218da486dff337f",
+      "returns": null
+    },
+    {
+      "name": "revokeShareLink",
+      "domain": "storage",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "9e3d423606adeb8f",
+      "returns": "bcde375ebd4cbacf"
+    },
+    {
+      "name": "runGiftSweep",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "internal",
+      "args": "d714928d76ab84be",
+      "returns": null
+    },
+    {
+      "name": "runReferralSweep",
+      "domain": "referrals",
+      "kind": "action",
+      "visibility": "internal",
+      "args": "b7cff88cc32e8139",
+      "returns": null
+    },
+    {
+      "name": "sendAnnouncement",
+      "domain": "email",
+      "kind": "action",
+      "visibility": "public",
+      "args": "748364b9916b7d73",
+      "returns": null
+    },
+    {
+      "name": "sendEmailPreview",
+      "domain": "email",
+      "kind": "mutation",
+      "visibility": "internal",
+      "args": "d6880000aae58bbe",
+      "returns": null
+    },
+    {
+      "name": "setAccessPhase",
+      "domain": "access",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "d460f38ef261db0b",
+      "returns": "bcde375ebd4cbacf"
+    },
+    {
+      "name": "setEmailTopic",
+      "domain": "email",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "8c3b2235e40243ec",
+      "returns": null
+    },
+    {
+      "name": "setFlag",
+      "domain": "flags",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "8f94d00fce510c03",
+      "returns": "bcde375ebd4cbacf"
+    },
+    {
+      "name": "setNotificationChannel",
+      "domain": "notifications",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "6cbd4ac7e06d47d6",
+      "returns": null
+    },
+    {
+      "name": "setReferralSharing",
+      "domain": "referrals",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "edd47dbd4e993724",
+      "returns": "bcde375ebd4cbacf"
+    },
+    {
+      "name": "setUserRole",
+      "domain": "auth",
+      "kind": "mutation",
+      "visibility": "internal",
+      "args": "2dc10abe5b74ceb5",
+      "returns": "bcde375ebd4cbacf"
+    },
+    {
+      "name": "startFreePlan",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "internal",
+      "args": "7192d70015401506",
+      "returns": null
+    },
+    {
+      "name": "submitContactMessage",
+      "domain": "email",
+      "kind": "action",
+      "visibility": "public",
+      "args": "878e7c9d0ef101e6",
+      "returns": "659c95f1433090dc"
+    },
+    {
+      "name": "subscribePush",
+      "domain": "notifications",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "4376d8ff4f2d6fa7",
+      "returns": null
+    },
+    {
+      "name": "syncEmail",
+      "domain": "email",
+      "kind": "action",
+      "visibility": "internal",
+      "args": "1be04099d86f5a63",
+      "returns": null
+    },
+    {
+      "name": "syncEntitlements",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "eea42dd0ecc89d58",
+      "returns": null
+    },
+    {
+      "name": "syncInbound",
+      "domain": "email",
+      "kind": "action",
+      "visibility": "internal",
+      "args": "1b331df74005bd80",
+      "returns": null
+    },
+    {
+      "name": "syncProducts",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "internal",
+      "args": "5151b7eb8536aa97",
+      "returns": null
+    },
+    {
+      "name": "uncancelSubscription",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "cf4f59da78824b17",
+      "returns": null
+    },
+    {
+      "name": "unsubscribeAllTopics",
+      "domain": "email",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": null
+    },
+    {
+      "name": "unsubscribeByLink",
+      "domain": "email",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "d136d6b47d2a66cf",
+      "returns": null
+    },
+    {
+      "name": "unsubscribePush",
+      "domain": "notifications",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "e4de164b04a2cca0",
+      "returns": null
+    },
+    {
+      "name": "updateProfile",
+      "domain": "auth",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "c65d613d63397626",
+      "returns": null
+    },
+    {
+      "name": "updateSubscription",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "a8999ef5bcc7372a",
+      "returns": null
+    },
+    {
+      "name": "waitlistStatus",
+      "domain": "waitlist",
+      "kind": "query",
+      "visibility": "public",
+      "args": "220a4e46249e56ca",
+      "returns": null
+    },
+    {
+      "name": "withdraw",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "cf4f59da78824b17",
+      "returns": "4ba6aa80b3717c02"
+    },
+    {
+      "name": "withdrawConsent",
+      "domain": "account",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "680df0efc0b45b30",
+      "returns": "bcde375ebd4cbacf"
+    }
+  ]
+}

@@ -10,6 +10,29 @@ navigation:
 
 # nuxt-backend/app
 
+## Interfaces
+
+### ForwardedEnv
+
+The variables the `backend` component declares for itself
+(components/backend/convex.config.ts), each as the app hands it over.
+
+#### Type Parameters
+
+| Type Parameter | Default type |
+| ------ | ------ |
+| <a id="type-parameter-ref"></a> `Ref` | `unknown` |
+
+#### Properties
+
+| Property | Type |
+| ------ | ------ |
+| <a id="backend_environment"></a> `BACKEND_ENVIRONMENT` | `Ref` |
+| <a id="email_api_key"></a> `EMAIL_API_KEY` | `Ref` |
+| <a id="email_from"></a> `EMAIL_FROM` | `Ref` |
+| <a id="email_webhook_secret"></a> `EMAIL_WEBHOOK_SECRET` | `Ref` |
+| <a id="monitoring_dsn"></a> `MONITORING_DSN` | `Ref` |
+
 ## Type Aliases
 
 ### BackendEnv
@@ -164,6 +187,102 @@ Extend the set for your own vars (the env proxy throws on undeclared ones):
 | <a id="property-protection_challenge_secret_key"></a> `PROTECTION_CHALLENGE_SECRET_KEY` | `VString`\<`string` \| `undefined`, `"optional"`\> |
 | <a id="property-monitoring_dsn"></a> `MONITORING_DSN` | `VString`\<`string` \| `undefined`, `"optional"`\> |
 
+***
+
+### env
+
+```ts
+const env: {
+  AUTH_SECRET: VString<string, "required">;
+  SITE_URL: VString<string, "required">;
+  BACKEND_ENVIRONMENT: VUnion<"preview" | "development" | "sandbox" | "production" | undefined, [VLiteral<"development", "required">, VLiteral<"preview", "required">, VLiteral<"sandbox", "required">, VLiteral<"production", "required">], "optional", never>;
+  EMAIL_API_KEY: VString<string | undefined, "optional">;
+  EMAIL_FROM: VString<string | undefined, "optional">;
+  EMAIL_MARKETING_FROM: VString<string | undefined, "optional">;
+  EMAIL_REGION: VUnion<"us-east-1" | "eu-west-1" | "sa-east-1" | "ap-northeast-1" | undefined, [VLiteral<"us-east-1", "required">, VLiteral<"eu-west-1", "required">, VLiteral<"sa-east-1", "required">, VLiteral<"ap-northeast-1", "required">], "optional", never>;
+  EMAIL_WEBHOOK_SECRET: VString<string | undefined, "optional">;
+  EMAIL_DEV_INBOX: VString<string | undefined, "optional">;
+  BILLING_PROVIDER: VUnion<"polar" | "stripe" | "dodo" | "creem" | undefined, [VLiteral<"polar", "required">, VLiteral<"stripe", "required">, VLiteral<"dodo", "required">, VLiteral<"creem", "required">], "optional", never>;
+  BILLING_ACCESS_TOKEN: VString<string | undefined, "optional">;
+  BILLING_WEBHOOK_SECRET: VString<string | undefined, "optional">;
+  AI_GATEWAY_API_KEY: VString<string | undefined, "optional">;
+  CONTENT_SAFETY_ENDPOINT: VString<string | undefined, "optional">;
+  CONTENT_SAFETY_KEY: VString<string | undefined, "optional">;
+  SECOND_OPINION_KEY: VString<string | undefined, "optional">;
+  KNOWN_ABUSE_KEY: VString<string | undefined, "optional">;
+  PROVENANCE_PRIVATE_KEY: VString<string | undefined, "optional">;
+  PROVENANCE_CERTIFICATE: VString<string | undefined, "optional">;
+  PUSH_PUBLIC_KEY: VString<string | undefined, "optional">;
+  PUSH_PRIVATE_KEY: VString<string | undefined, "optional">;
+  PROTECTION_PROOF_SECRET: VString<string | undefined, "optional">;
+  PROTECTION_CHALLENGE_SECRET_KEY: VString<string | undefined, "optional">;
+  MONITORING_DSN: VString<string | undefined, "optional">;
+} = backendEnv;
+```
+
+[backendEnv](#backendenv) by the name the managed `convex.config.ts` of an app
+`defineBackend` wires imports it under: `defineApp({ env })`.
+
+#### Type Declaration
+
+| Name | Type |
+| ------ | ------ |
+| <a id="property-auth_secret-1"></a> `AUTH_SECRET` | `VString`\<`string`, `"required"`\> |
+| <a id="property-site_url-1"></a> `SITE_URL` | `VString`\<`string`, `"required"`\> |
+| <a id="property-backend_environment-1"></a> `BACKEND_ENVIRONMENT` | `VUnion`\<`"preview"` \| `"development"` \| `"sandbox"` \| `"production"` \| `undefined`, \[`VLiteral`\<`"development"`, `"required"`\>, `VLiteral`\<`"preview"`, `"required"`\>, `VLiteral`\<`"sandbox"`, `"required"`\>, `VLiteral`\<`"production"`, `"required"`\>\], `"optional"`, `never`\> |
+| <a id="property-email_api_key-1"></a> `EMAIL_API_KEY` | `VString`\<`string` \| `undefined`, `"optional"`\> |
+| <a id="property-email_from-1"></a> `EMAIL_FROM` | `VString`\<`string` \| `undefined`, `"optional"`\> |
+| <a id="property-email_marketing_from-1"></a> `EMAIL_MARKETING_FROM` | `VString`\<`string` \| `undefined`, `"optional"`\> |
+| <a id="property-email_region-1"></a> `EMAIL_REGION` | `VUnion`\<`"us-east-1"` \| `"eu-west-1"` \| `"sa-east-1"` \| `"ap-northeast-1"` \| `undefined`, \[`VLiteral`\<`"us-east-1"`, `"required"`\>, `VLiteral`\<`"eu-west-1"`, `"required"`\>, `VLiteral`\<`"sa-east-1"`, `"required"`\>, `VLiteral`\<`"ap-northeast-1"`, `"required"`\>\], `"optional"`, `never`\> |
+| <a id="property-email_webhook_secret-1"></a> `EMAIL_WEBHOOK_SECRET` | `VString`\<`string` \| `undefined`, `"optional"`\> |
+| <a id="property-email_dev_inbox-1"></a> `EMAIL_DEV_INBOX` | `VString`\<`string` \| `undefined`, `"optional"`\> |
+| <a id="property-billing_provider-1"></a> `BILLING_PROVIDER` | `VUnion`\<`"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"` \| `undefined`, \[`VLiteral`\<`"polar"`, `"required"`\>, `VLiteral`\<`"stripe"`, `"required"`\>, `VLiteral`\<`"dodo"`, `"required"`\>, `VLiteral`\<`"creem"`, `"required"`\>\], `"optional"`, `never`\> |
+| <a id="property-billing_access_token-1"></a> `BILLING_ACCESS_TOKEN` | `VString`\<`string` \| `undefined`, `"optional"`\> |
+| <a id="property-billing_webhook_secret-1"></a> `BILLING_WEBHOOK_SECRET` | `VString`\<`string` \| `undefined`, `"optional"`\> |
+| <a id="property-ai_gateway_api_key-1"></a> `AI_GATEWAY_API_KEY` | `VString`\<`string` \| `undefined`, `"optional"`\> |
+| <a id="property-content_safety_endpoint-1"></a> `CONTENT_SAFETY_ENDPOINT` | `VString`\<`string` \| `undefined`, `"optional"`\> |
+| <a id="property-content_safety_key-1"></a> `CONTENT_SAFETY_KEY` | `VString`\<`string` \| `undefined`, `"optional"`\> |
+| <a id="property-second_opinion_key-1"></a> `SECOND_OPINION_KEY` | `VString`\<`string` \| `undefined`, `"optional"`\> |
+| <a id="property-known_abuse_key-1"></a> `KNOWN_ABUSE_KEY` | `VString`\<`string` \| `undefined`, `"optional"`\> |
+| <a id="property-provenance_private_key-1"></a> `PROVENANCE_PRIVATE_KEY` | `VString`\<`string` \| `undefined`, `"optional"`\> |
+| <a id="property-provenance_certificate-1"></a> `PROVENANCE_CERTIFICATE` | `VString`\<`string` \| `undefined`, `"optional"`\> |
+| <a id="property-push_public_key-1"></a> `PUSH_PUBLIC_KEY` | `VString`\<`string` \| `undefined`, `"optional"`\> |
+| <a id="property-push_private_key-1"></a> `PUSH_PRIVATE_KEY` | `VString`\<`string` \| `undefined`, `"optional"`\> |
+| <a id="property-protection_proof_secret-1"></a> `PROTECTION_PROOF_SECRET` | `VString`\<`string` \| `undefined`, `"optional"`\> |
+| <a id="property-protection_challenge_secret_key-1"></a> `PROTECTION_CHALLENGE_SECRET_KEY` | `VString`\<`string` \| `undefined`, `"optional"`\> |
+| <a id="property-monitoring_dsn-1"></a> `MONITORING_DSN` | `VString`\<`string` \| `undefined`, `"optional"`\> |
+
+***
+
+### stage
+
+```ts
+const stage: () => BackendEnvironment | undefined = backendEnvironment;
+```
+
+[backendEnvironment](#backendenvironment) by the name the managed `convex.config.ts`
+reads the deployment's stage under.
+
+The kind of deployment your functions run on, as its `BACKEND_ENVIRONMENT`
+says: `development`, `preview`, `sandbox` or `production`. `undefined`
+when it is unset or none of the four, which every mode of the package
+reads as the safe one: providers in their test modes, nothing local
+trusted. Read it where your own code behaves differently on a demo or a
+preview, the same way the package's email, billing and auth do.
+
+#### Returns
+
+[`BackendEnvironment`](#backendenvironment-3) \| `undefined`
+
+#### Example
+
+```ts [backend/strips.ts]
+import { backendEnvironment } from 'nuxt-backend/app'
+
+// A public demo draws from canned ideas only.
+const demo = backendEnvironment() === 'sandbox'
+```
+
 ## Functions
 
 ### backendEnvironment()
@@ -190,4 +309,46 @@ import { backendEnvironment } from 'nuxt-backend/app'
 
 // A public demo draws from canned ideas only.
 const demo = backendEnvironment() === 'sandbox'
+```
+
+***
+
+### forwardEnv()
+
+```ts
+function forwardEnv<E>(appEnv): Pick<E, keyof ForwardedEnv>;
+```
+
+The app's env references the `backend` component reads, for the managed
+`convex.config.ts`: `app.use(backend, { env: forwardEnv(app.env) })`.
+`app.env` lists no keys, so each name is read off it; one the app does
+not declare fails the push, naming it.
+
+#### Type Parameters
+
+| Type Parameter |
+| ------ |
+| <a id="type-parameter-e"></a> `E` *extends* [`ForwardedEnv`](#forwardedenv)\<`unknown`\> |
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `appEnv` | `E` | `app.env`, from `defineApp({ env })`. |
+
+#### Returns
+
+`Pick`\<`E`, keyof [`ForwardedEnv`](#forwardedenv)\>
+
+#### Example
+
+```ts [backend/convex.config.ts]
+import { defineApp } from 'convex/server'
+import { env, forwardEnv } from 'nuxt-backend/app'
+import backend from 'nuxt-backend/convex.config'
+
+const app = defineApp({ env })
+app.use(backend, { env: forwardEnv(app.env) })
+
+export default app
 ```

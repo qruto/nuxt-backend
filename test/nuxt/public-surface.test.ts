@@ -591,12 +591,15 @@ describe('the registry', () => {
 /** A name that says a provider: the billing or the email service this package wraps. */
 const PROVIDER_NAME = /polar|resend/i
 
+/** Names where the word is the verb, not the service: a function that sends something a second time. */
+const SENDS_AGAIN = new Set(['resendGift'])
+
 describe('brand-neutral names', () => {
   it('no export of any entry, value or type, names a provider', () => {
     const named = Object.entries(ENTRIES)
       .filter(([, entry]) => entry.kind !== 'css')
       .flatMap(([key, entry]) => reachableExports(join(root, entry.source))
-        .filter(candidate => PROVIDER_NAME.test(candidate.name))
+        .filter(candidate => PROVIDER_NAME.test(candidate.name) && !SENDS_AGAIN.has(candidate.name))
         .map(candidate => `${key} → ${candidate.name}`))
     expect(named).toEqual([])
   })

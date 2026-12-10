@@ -68,7 +68,9 @@
     "src/runtime/test-utils/index.ts",
     "src/convex/auth.config.ts",
     "src/convex/components/backend/convex.config.ts",
-    "src/eslint.ts"
+    "src/eslint.ts",
+    "src/convex/server.ts",
+    "src/convex/api.ts"
   ],
   "entryPointStrategy": "resolve",
 

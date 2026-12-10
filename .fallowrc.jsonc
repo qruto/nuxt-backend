@@ -47,6 +47,9 @@
     // and scaffolding compares it with the templates, so every file there is
     // read by path. The one directory entry, and the reason it is one.
     "test/fixtures/registration/backend/*.ts",
+    // The same for the app on the zero-scaffold layout: Convex function modules,
+    // loaded by glob in test/convex-component/define-backend.test.ts.
+    "test/fixtures/zero-scaffold/backend/*.ts",
     "src/convex/components/backend/*.ts",
     // Copied into a starter app and run there by CI's `pack` job.
     "test/fixtures/test-utils/**/*.ts",

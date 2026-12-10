@@ -166,12 +166,6 @@ export const HEALTH_ROUTE = '/api/backend/health'
 export const VISITOR_IP_ROUTE = '/api/backend/visitor-ip'
 /** The Nuxt dev server's local error log: a dev-only route, never in a build. */
 export const LOCAL_LOG_ROUTE = '/api/backend/_monitoring'
-/**
- * The scaffold's billing function that starts the catalog's free plan for
- * one billing entity (`billing.ts` re-exports it as `startFreePlan`): the
- * queue runs it by this name, as every billing function goes by its module.
- */
-export const START_FREE_PLAN_FUNCTION = 'billing:startFreePlan'
 
 /**
  * How long a credit the entitlement cache added ahead of the provider (a
@@ -180,28 +174,12 @@ export const START_FREE_PLAN_FUNCTION = 'billing:startFreePlan'
  * grant reads the balance back once it has passed.
  */
 export const PENDING_CREDIT_TTL_MS = 5 * 60 * 1000
-/**
- * The scaffold's entitlement resync (`billing.api.resyncEntitlements`), by
- * the module name every billing function goes by: `nuxt-backend billing
- * resync` runs it, and it queues itself for each billing entity and each
- * next page.
- */
-export const RESYNC_ENTITLEMENTS_FUNCTION = 'billing:resyncEntitlements'
-/**
- * The scaffold's gift sweep (`billing.api.runGiftSweep`), by the module name
- * every billing function goes by: the component's cron wakes it, and a gift
- * dated for later is scheduled on it.
- */
-export const RUN_GIFT_SWEEP_FUNCTION = 'billing:runGiftSweep'
-/**
- * The referral sweep, by the name the app's `backend/referrals.ts` exports it
- * under: the component's cron wakes it when a hold has ended.
- */
-export const RUN_REFERRAL_SWEEP_FUNCTION = 'referrals:runReferralSweep'
-/**
- * The scaffold's account function that runs the providers' and the app's
- * own part of an erasure (`account.ts` re-exports it as
- * `eraseAccountData`): an erasure starts it by this name, as every account
- * function goes by its module.
- */
-export const ERASE_ACCOUNT_FUNCTION = 'account:eraseAccountData'
+
+// The packaged functions the package calls by name follow the app's layout: see function-names.ts.
+export {
+  ERASE_ACCOUNT_FUNCTION,
+  RESYNC_ENTITLEMENTS_FUNCTION,
+  RUN_GIFT_SWEEP_FUNCTION,
+  RUN_REFERRAL_SWEEP_FUNCTION,
+  START_FREE_PLAN_FUNCTION,
+} from './function-names.js'
