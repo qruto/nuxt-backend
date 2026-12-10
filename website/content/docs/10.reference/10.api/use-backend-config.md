@@ -23,8 +23,8 @@ components read content (plan catalog, labels, brand) through this, so a
 partial user config is always safe to read. Every section the defaults
 name is here, read from `useAppConfig` when you ask for it: a read inside
 a `computed` or a template follows the app config as it changes (HMR, or
-`updateAppConfig`). It is for reading: a section cannot be replaced, and
-its type is read-only all the way down.
+`updateAppConfig`). It is for reading: every section is a frozen copy, so
+neither a section nor any key under it can be changed through it.
 
 #### Returns
 

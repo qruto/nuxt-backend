@@ -46,13 +46,22 @@ describe('openUrl', () => {
     expect(win.location.href).toBe('https://app.test/billing')
   })
 
-  it('still opens the tab in a DOM whose opener cannot be set, as a test\'s is', () => {
+  it('closes a tab whose opener stays set, and opens the address nowhere: the page could reach back into the app', () => {
     const win = stubWindow()
-    const tab = Object.defineProperty({ location: { href: 'about:blank' } }, 'opener', { get: () => win })
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const close = vi.fn()
+    const tab = Object.defineProperty({ location: { href: 'about:blank' }, close }, 'opener', { get: () => win })
     win.open.mockReturnValue(tab as unknown as Tab)
-    expect(() => openUrl('https://polar.test/checkout')).not.toThrow()
-    expect(tab.location.href).toBe('https://polar.test/checkout')
+    for (const development of [false, true]) {
+      diagnostics.enabled = development
+      expect(() => openUrl('https://polar.test/checkout')).not.toThrow()
+    }
+    expect(close).toHaveBeenCalledTimes(2)
+    expect(tab.location.href).toBe('about:blank')
     expect(win.location.href).toBe('https://app.test/billing')
+    // Development says why; production says nothing.
+    expect(warned).toHaveBeenCalledTimes(1)
+    expect(warned.mock.calls[0]![0]).toContain('kept its opener')
   })
 
   it('navigates in place when the browser blocks the new tab, as it may once the click is long past', () => {

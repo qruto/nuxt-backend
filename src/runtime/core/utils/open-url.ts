@@ -28,7 +28,8 @@ function mayOpen(target: URL, page: URL): boolean {
  * address, so the page it loads cannot reach back into the app. (Asking
  * `window.open` for `noopener` would do the same, but it answers `null`
  * for a tab that did open, which reads as a blocked one.) Every browser lets
- * a page set `opener`; a DOM that does not (a test's) still gets its tab.
+ * a page set `opener`; where it stays set, the tab is closed and the address
+ * is not opened at all, since `redirect` was not asked for.
  *
  * Those URLs come from the billing provider through the app's own actions,
  * never from the page, but the browser does not know that: see `mayOpen`
@@ -51,6 +52,12 @@ export function openUrl(url: string, options: { redirect?: boolean } = {}): void
     const tab = window.open('', '_blank')
     if (tab) {
       Reflect.set(tab, 'opener', null)
+      if (tab.opener !== null) {
+        // The tab could reach back into the app: open nothing rather than that.
+        tab.close()
+        if (diagnostics.enabled) console.warn(`[nuxt-backend] openUrl(): ${target.protocol}//${target.host} was not opened: the new tab kept its opener. Pass { redirect: true } to open it in place.`)
+        return
+      }
       // fallow-ignore-next-line security-sink -- provider-issued destination, scheme-checked above; verified 2026-12-10
       tab.location.href = target.href
       return

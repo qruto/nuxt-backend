@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DATE_AND_TIME, displayName, formatDate, formatList, formatListParts, formatMoney, formatNumber, formatPercent, pluralRule, toDate } from '../../src/runtime/core/utils/format'
+import { activeIntlLocale } from '../../src/runtime/core/utils/active-locale'
 import { inRuntimeLocale } from '../helpers/runtime-locale'
 
 // The one formatter module (src/runtime/core/utils/format.ts): everything
@@ -172,6 +173,23 @@ describe('formatMoney', () => {
     expect(formatMoney(1999, 'eur', 'de-DE')).toBe('19,99 €')
     await inRuntimeLocale('de-DE', () => {
       expect(formatMoney(1999, 'usd', 'not a tag')).toBe('$19.99')
+    })
+  })
+})
+
+describe('an app without @nuxtjs/i18n', () => {
+  // The package's own words are English without i18n, and so are its numbers
+  // and dates: never the visitor's runtime default, which a server render and
+  // the browser read apart. 0.6 formatted some of them in that default.
+  it('formats money and a date in English, whatever the runtime\'s own default', async () => {
+    await inRuntimeLocale('de-DE', () => {
+      // The runtime's default is German here: what an inline `Intl` call wrote.
+      expect(new Intl.NumberFormat(undefined, { style: 'currency', currency: 'EUR' }).format(19.99).replace(/\s/g, ' ')).toBe('19,99 €')
+      expect(new Date(NOON).toLocaleDateString(undefined, { dateStyle: 'medium', timeZone: 'UTC' })).toBe('01.02.2027')
+      // No i18n, so no active locale: the package writes English.
+      expect(activeIntlLocale()).toBeUndefined()
+      expect(formatMoney(1999, 'eur')).toBe('€19.99')
+      expect(formatDate(NOON, { dateStyle: 'medium', timeZone: 'UTC' })).toBe('Feb 1, 2027')
     })
   })
 })

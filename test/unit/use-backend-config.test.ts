@@ -71,14 +71,40 @@ describe('useBackendConfig', () => {
     expect(name.value).toBe('Strips')
   })
 
-  it('is for reading: a section cannot be replaced, and a key set on one changes neither the config nor the defaults', () => {
+  it('is for reading all the way down: a section, a key and a list refuse a change alike', () => {
+    app.config = reactive({ backend: { billing: { plans: [{ key: 'pro' }] } } })
     const config = read()
     expect(() => {
       config.billing = { plans: [{ key: 'pro' }] }
     }).toThrow(TypeError)
-    config.billing!.lowCreditsThreshold = 99
+    expect(() => {
+      config.billing!.lowCreditsThreshold = 99
+    }).toThrow(TypeError)
+    expect(() => {
+      (config.billing!.plans as Array<Record<string, unknown>>)[0]!.key = 'team'
+    }).toThrow(TypeError)
+    expect(() => (config.billing!.plans as unknown[]).push({ key: 'team' })).toThrow(TypeError)
+    expect(() => (config.consent!.purposes as unknown[]).push('marketing')).toThrow(TypeError)
+    // Nothing changed: not the app's config, not the defaults every request of a server shares.
     expect(read().billing!.lowCreditsThreshold).toBe(10)
-    expect(config.billing!.lowCreditsThreshold).toBe(10)
+    expect(app.config.backend!.billing!.plans).toEqual([{ key: 'pro' }])
     expect(backendAppConfigDefaults.billing.lowCreditsThreshold).toBe(10)
+    expect(backendAppConfigDefaults.consent.purposes).toEqual(defaults.consent!.purposes)
+    expect(Object.isFrozen(backendAppConfigDefaults.consent.purposes)).toBe(false)
+  })
+
+  it('hands back the same section until a key of it changes, however often it is read', () => {
+    app.config = reactive({ backend: { brand: { name: 'Panels' } } })
+    const first = useBackendConfig()
+    expect(first.labels).toBe(first.labels)
+    expect(useBackendConfig().labels).toBe(first.labels)
+    const brand = first.brand
+    expect(useBackendConfig().brand).toBe(brand)
+
+    app.config.backend!.brand!.name = 'Strips'
+    expect(first.brand).not.toBe(brand)
+    expect(first.brand.name).toBe('Strips')
+    // The other sections did not change, so they are the same objects.
+    expect(useBackendConfig().labels).toBe(first.labels)
   })
 })

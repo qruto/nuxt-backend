@@ -4,6 +4,7 @@ import { COMPOSABLE_SHAPE } from './sections'
 /** 0.7.0's renames of the browser: composables, components, pages and the client entry points. */
 export const CLIENT_RENAMES: readonly Rename[] = [
   { release: '0.7.0', kind: 'function', from: 'formatBillingAmount()', to: 'formatMoney()', change: 'renamed', section: COMPOSABLE_SHAPE, scope: ['app/**/*.{vue,ts}', 'components/**/*.vue', 'pages/**/*.vue', 'composables/**/*.ts', 'layouts/**/*.vue'], match: '\\bformatBillingAmount\\b', auto: true },
+  { release: '0.7.0', kind: 'function', from: 'toBillingDate()', to: null, change: 'removed', section: COMPOSABLE_SHAPE, note: 'the billing module\'s timestamp parser is internal now: read a provider timestamp with `new Date(value)`', scope: ['app/**/*.{vue,ts}', 'components/**/*.vue', 'pages/**/*.vue', 'composables/**/*.ts', 'layouts/**/*.vue'], match: '\\btoBillingDate\\b' },
   { release: '0.7.0', kind: 'composable', from: 'useBackendConfig()', to: 'useBackendConfig()', change: 'reshaped', section: COMPOSABLE_SHAPE, note: 'read-only all the way down, with every section the defaults name (`billing.contact` and `monitoring` were missing): a section cannot be replaced, so change the config with `updateAppConfig`, and read a section where you use it, in a `computed` or a template, to follow it', scope: ['app/**/*.{vue,ts}', 'components/**/*.vue', 'pages/**/*.vue', 'composables/**/*.ts', 'layouts/**/*.vue'], match: '\\buseBackendConfig\\b' },
 ]
 

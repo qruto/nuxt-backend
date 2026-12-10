@@ -42,4 +42,5 @@ agent files and skills.
 | Was | Now | Change | Note |
 |---|---|---|---|
 | `formatBillingAmount()` | `formatMoney()` | renamed |  |
+| `toBillingDate()` | — | removed | the billing module's timestamp parser is internal now: read a provider timestamp with `new Date(value)` |
 | `useBackendConfig()` | `useBackendConfig()` | reshaped | read-only all the way down, with every section the defaults name (`billing.contact` and `monitoring` were missing): a section cannot be replaced, so change the config with `updateAppConfig`, and read a section where you use it, in a `computed` or a template, to follow it |

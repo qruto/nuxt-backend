@@ -57,6 +57,24 @@
     },
     {
       "release": "0.7.0",
+      "kind": "function",
+      "from": "toBillingDate()",
+      "to": null,
+      "change": "removed",
+      "section": "Composables take their subject first, and billing reads one query",
+      "note": "the billing module's timestamp parser is internal now: read a provider timestamp with `new Date(value)`",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\btoBillingDate\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
+    },
+    {
+      "release": "0.7.0",
       "kind": "composable",
       "from": "useBackendConfig()",
       "to": "useBackendConfig()",
