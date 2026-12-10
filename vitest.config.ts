@@ -181,7 +181,22 @@ export default defineConfig({
             enabled: true,
             only: true,
             include: ['test/types/**/*.test-d.ts'],
+            exclude: ['test/types/define-backend.test-d.ts'],
             tsconfig: 'test/types/tsconfig.json',
+          },
+        },
+      },
+      {
+        // An app's data model on `Register`, in a program of its own: the
+        // `types` program has the website's (test/types/app/tsconfig.json).
+        test: {
+          name: 'types-app',
+          include: [],
+          typecheck: {
+            enabled: true,
+            only: true,
+            include: ['test/types/define-backend.test-d.ts'],
+            tsconfig: 'test/types/app/tsconfig.json',
           },
         },
       },

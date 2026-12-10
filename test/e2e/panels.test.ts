@@ -27,7 +27,7 @@ const CATALOG: BackendAppConfigInput = {
   },
 }
 
-/** Canned `billing:getPricing`: Studio by the month, and the pack. */
+/** Canned `backend:getPricing`: Studio by the month, and the pack. */
 const PRICING = {
   plans: [{
     key: 'studio',
@@ -42,9 +42,9 @@ const PRICING = {
 
 const stub = await startConvexStub({
   handlers: {
-    'billing:getPricing': () => PRICING,
-    'billing:getConfiguredProducts': () => ({ studio: { id: 'prod_studio', name: 'Studio' }, credits100: { id: 'prod_credits100', name: '100 credits' } }),
-    'billing:getCredits': () => null,
+    'backend:getPricing': () => PRICING,
+    'backend:getConfiguredProducts': () => ({ studio: { id: 'prod_studio', name: 'Studio' }, credits100: { id: 'prod_credits100', name: '100 credits' } }),
+    'backend:getCredits': () => null,
     // A token that opens nothing: revoked, rotated or never made.
     'strips:shared': () => null,
   },

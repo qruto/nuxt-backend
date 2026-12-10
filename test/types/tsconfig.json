@@ -19,5 +19,5 @@
   "include": ["./**/*.test-d.ts", "../../.nuxt/nuxt.d.ts", "../../.nuxt/nuxt.node.d.ts", "../../src/runtime/test-utils/base-modules.d.ts", "./vue-sfc.d.ts"],
   // `exclude` is inherited too, and the root one lists `test/types` — which
   // would drop this directory's own files and leave tsc checking nothing.
-  "exclude": ["../../node_modules", "../../dist"]
+  "exclude": ["../../node_modules", "../../dist", "./define-backend.test-d.ts", "./app"]
 }
