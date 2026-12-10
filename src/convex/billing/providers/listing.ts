@@ -25,14 +25,21 @@ export function listedItems<T>(provider: BillingProviderName, { operation, read,
   })
 }
 
-/** Every page of a list, one after the other, from the first. */
-export async function everyPage<T>(pageOf: (cursor?: string) => Promise<ProviderPage<T>>): Promise<T[]> {
+/**
+ * Every page of a list, one after the other, from the first. A next cursor
+ * the list already answered (a page that names itself, or one before it)
+ * fails the listing as an answer the adapter cannot read: it would loop.
+ */
+export async function everyPage<T>(provider: BillingProviderName, operation: string, pageOf: (cursor?: string) => Promise<ProviderPage<T>>): Promise<T[]> {
   const all: T[] = []
+  const seen = new Set<string>()
   let cursor: string | undefined
   do {
     const page = await pageOf(cursor)
     all.push(...page.items)
     cursor = page.next ?? undefined
+    if (cursor !== undefined && seen.has(cursor)) throw new ProviderAnswerError(provider, operation)
+    if (cursor !== undefined) seen.add(cursor)
   } while (cursor)
   return all
 }

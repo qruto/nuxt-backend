@@ -45,7 +45,9 @@ export interface BillingEntity {
  *   its adapter reads as `paused`.
  * - `ended`: over for good. Polar and Stripe `canceled`, Stripe
  *   `incomplete_expired`, Dodo `cancelled`, `failed` and `expired`, Creem
- *   `canceled` and `expired`. A row that reached it never leaves it.
+ *   `canceled` only: Creem's docs keep `expired` open to payment retries
+ *   (its adapter reads it as `past_due`). A row that reached it never
+ *   leaves it.
  */
 export type SubscriptionStatus = 'incomplete' | 'trialing' | 'active' | 'past_due' | 'paused' | 'ended'
 

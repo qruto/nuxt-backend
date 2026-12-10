@@ -70,7 +70,7 @@ async function pageOf<T>(call: ProviderCall, listing: Listing<T, Raw>, cursor?: 
 }
 
 /** Every page of a Stripe list. */
-const everyStripePage = <T>(call: ProviderCall, listing: Listing<T, Raw>): Promise<T[]> => everyPage(cursor => pageOf(call, listing, cursor))
+const everyStripePage = <T>(call: ProviderCall, listing: Listing<T, Raw>): Promise<T[]> => everyPage('stripe', listing.operation, cursor => pageOf(call, listing, cursor))
 
 /** An entity's id as a value of Stripe's search language: quoted, its own quotes and backslashes escaped. */
 const searchValue = (value: string): string => `'${value.replace(/[\\']/g, '\\$&')}'`

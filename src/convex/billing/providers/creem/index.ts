@@ -1,7 +1,8 @@
 import { BILLING_CAPABILITIES } from '../capabilities.js'
 import { constantTimeEqual, ENTITY_METADATA_KEY, idOf, loggableId, num, pathSegment, providerClient, providerUrl, sha256Hex, str } from '../http.js'
 import type { ProviderCall } from '../http.js'
-import type { BillingProvider, BillingProviderOptions, ProviderPage, ProviderProduct } from '../provider.js'
+import { everyPage } from '../listing.js'
+import type { BillingProvider, BillingProviderOptions, ProviderPage } from '../provider.js'
 import type { Refund, Subscription } from '../records.js'
 import { ProviderAnswerError, ProviderHttpError, ProviderUnsupportedError } from '../types.js'
 import { creemEvents, creemOrder, creemProduct, creemRefundStatus, readCreemSubscription, creemTransactionKept } from './read.js'
@@ -55,7 +56,8 @@ function queryId(id: string): string {
 }
 
 /**
- * One page of a Creem search; the cursor is the page's number. `read`
+ * One page of a Creem search; the cursor is the page's number, and a
+ * `next_page` that is not past it fails the page (a list that would loop). `read`
  * answers `undefined` for an item the package does not keep and `null` for
  * one it cannot read, which fails the whole page, naming the object: a
  * resync must never take "could not read" for "is not there".
@@ -70,6 +72,7 @@ async function searched<T>(call: ProviderCall, operation: string, path: string, 
     if (record !== undefined) items.push(record)
   }
   const next = num(answer.pagination?.next_page)
+  if (next !== null && next <= Number(cursor ?? '1')) throw new ProviderAnswerError('creem', operation)
   return { items, next: next === null ? null : String(next) }
 }
 
@@ -213,16 +216,7 @@ export function createCreemProvider({ apiKey, environment, fetch: fetchImpl, tim
     getRefund: async () => unsupported('read a refund or a dispute', 'Creem\'s API reads neither by id: `refund.created` and `dispute.created` carry all there is.'),
     getInvoice: async () => unsupported('read an invoice', 'Creem emails each receipt and lists invoices in its customer portal.'),
     catalog: {
-      list: async () => {
-        const products: ProviderProduct[] = []
-        let cursor: string | undefined
-        do {
-          const page = await searched(call, 'product list', 'products/search', {}, cursor, creemProduct)
-          products.push(...page.items)
-          cursor = page.next ?? undefined
-        } while (cursor)
-        return products
-      },
+      list: () => everyPage('creem', 'product list', cursor => searched(call, 'product list', 'products/search', {}, cursor, creemProduct)),
       upsert: async () => unsupported('write a product', 'the adapter reads Creem\'s catalog and does not write it: make the product in Creem\'s dashboard.'),
       archive: async () => unsupported('archive a product', 'the adapter reads Creem\'s catalog and does not write it: archive the product in Creem\'s dashboard.'),
     },

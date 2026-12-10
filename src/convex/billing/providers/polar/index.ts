@@ -60,7 +60,7 @@ async function pageOf<T>(call: ProviderCall, listing: Listing<T, Record<string, 
 }
 
 /** Every page of a Polar list. */
-const everyPolarPage = <T>(call: ProviderCall, listing: Listing<T, Record<string, string>>): Promise<T[]> => everyPage(cursor => pageOf(call, listing, cursor))
+const everyPolarPage = <T>(call: ProviderCall, listing: Listing<T, Record<string, string>>): Promise<T[]> => everyPage('polar', listing.operation, cursor => pageOf(call, listing, cursor))
 
 /** Polar's own refund reasons; anything else is sent as `other`, with the text as the comment. */
 const REFUND_REASONS = new Set(['duplicate', 'fraudulent', 'customer_request', 'service_disruption', 'satisfaction_guarantee', 'dispute_prevention', 'other'])

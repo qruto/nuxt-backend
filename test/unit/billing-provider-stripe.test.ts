@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { keepsPlan } from '../../src/convex/billing/pipeline/apply'
 import { createStripeProvider, STRIPE_WEBHOOK_EVENTS } from '../../src/convex/billing/providers/stripe/index'
+import { everyPage } from '../../src/convex/billing/providers/listing'
 import { stripeCancellationDetails, stripeChangePhases } from '../../src/convex/billing/providers/stripe/forms'
 import { stripeDisputeOf, stripeOrderOfInvoice, stripeOrderOfSession, stripeProductOf, stripeRefundOf, stripeSubscriptionOf } from '../../src/convex/billing/providers/stripe/read'
 import { ProviderAnswerError, ProviderHttpError, ProviderUnsupportedError } from '../../src/convex/billing/providers/types'
@@ -694,5 +695,19 @@ describe('stripe, beyond the suite', () => {
       const { adapter } = harness(request => request.url.pathname.endsWith('/invoices') ? { object: 'list' } : undefined)
       await expect(adapter.listOrders('cus_1')).rejects.toBeInstanceOf(ProviderAnswerError)
     })
+  })
+})
+
+describe('every page of a list', () => {
+  it('follows the cursor to the last page, and fails a list whose cursor comes back: Stripe\'s `has_more` with the same last id', async () => {
+    const pages: Record<string, { items: string[], next: string | null }> = { first: { items: ['a', 'b'], next: 'b' }, b: { items: ['c'], next: null } }
+    expect(await everyPage('stripe', 'price list', async cursor => pages[cursor ?? 'first']!)).toEqual(['a', 'b', 'c'])
+    let calls = 0
+    const looping = everyPage('stripe', 'price list', async () => {
+      calls += 1
+      return { items: ['a'], next: 'a' }
+    })
+    await expect(looping).rejects.toBeInstanceOf(ProviderAnswerError)
+    expect(calls).toBe(2)
   })
 })

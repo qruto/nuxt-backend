@@ -123,23 +123,27 @@ describe('webhook delivery log (component)', () => {
 
   test('the prune deletes only what is older than 30 days, oldest first, a batch per transaction', async () => {
     const cut = Date.now() - 30 * DAY
-    await seedRing(1300, index => cut - 2000 + index)
-    await t.run(async ctx => ctx.db.insert('webhookTrims', { dueAt: 0 }))
+    // 1300 rows the last 1300 ms before the cut, and two the prune keeps: one at the cut, one a minute after it.
+    await seedRing(1300, index => cut - 1300 + index)
+    await t.run(async (ctx) => {
+      await ctx.db.insert('webhookDeliveries', { service: 'billing', deliveryId: 'at_cut', outcome: 'ok', receivedAt: cut })
+      await ctx.db.insert('webhookDeliveries', { service: 'billing', deliveryId: 'after_cut', outcome: 'ok', receivedAt: cut + 60_000 })
+      await ctx.db.insert('webhookTrims', { dueAt: 0 })
+    })
 
     await t.mutation(internal.webhooks.trim, {})
-    // One batch in this transaction, the rest handed on.
-    expect(await rowCount()).toBe(800)
+    // One batch in this transaction, the oldest, and the rest handed on.
+    expect(await rowCount()).toBe(802)
+    expect(await t.query(api.webhooks.find, { service: 'billing', deliveryId: 'r_499' })).toBeNull()
+    expect(await t.query(api.webhooks.find, { service: 'billing', deliveryId: 'r_500' })).not.toBeNull()
+    expect(await t.query(api.webhooks.find, { service: 'billing', deliveryId: 'at_cut' })).not.toBeNull()
     expect(await pendingTrims()).toBe(1)
     await t.finishAllScheduledFunctions(vi.runAllTimers)
 
-    // Rows 0 to 1999 ms before the cut went; those at or after it stay.
-    expect(await t.query(api.webhooks.find, { service: 'billing', deliveryId: 'r_1999' })).toBeNull()
-    expect(await rowCount()).toBe(0)
+    // Every row before the cut went, the newest of them too; the one after it stays.
+    expect(await t.query(api.webhooks.find, { service: 'billing', deliveryId: 'r_1299' })).toBeNull()
+    expect(await t.run(async ctx => (await ctx.db.query('webhookDeliveries').collect()).map(row => row.deliveryId).filter(id => id !== 'at_cut'))).toEqual(['after_cut'])
     expect(await t.run(async ctx => (await ctx.db.query('webhookTrims').collect()).length)).toBe(0)
-
-    await seedRing(3, index => Date.now() - 30 * DAY + 1 + index)
-    await t.mutation(internal.webhooks.trim, {})
-    expect(await rowCount()).toBe(3)
   })
 
   test('the component\'s cron runs the prune', async () => {

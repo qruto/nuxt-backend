@@ -722,6 +722,13 @@ describe('creem, on the wire', () => {
     const trial = wire(() => ({ items: [{ ...products[3], trial_period_days: 7, status: 'archived', metadata: { key: 'studio' } }] }))
     expect(await trial.adapter.catalog.list()).toMatchObject([{ key: 'studio', trialDays: 7, archived: true }])
     await expect(wire(() => ({ items: [{ ...products[3], billing_period: 'every-three-months' }] })).adapter.catalog.list()).rejects.toMatchObject({ code: 'unreadable_answer', objectId: STUDIO })
+    // A next page that is not past the one read would loop: the listing fails as an answer it cannot read, after one request.
+    for (const next of [1, 0]) {
+      const looping = wire(() => ({ items: products.slice(0, 1), pagination: { next_page: next } }))
+      await expect(looping.adapter.catalog.list()).rejects.toMatchObject({ code: 'unreadable_answer' })
+      await expect(looping.adapter.listSubscriptions('cust_1')).rejects.toBeInstanceOf(ProviderAnswerError)
+      expect(looping.sent).toHaveLength(2)
+    }
     await expect(adapter.catalog.archive(STUDIO)).rejects.toBeInstanceOf(ProviderUnsupportedError)
     expect(sent).toHaveLength(2)
   })
