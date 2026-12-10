@@ -90,7 +90,7 @@ export const PROVIDER_CAPABILITIES: Readonly<Record<BillingProviderName, Provide
  */
 export const BILLING_CAPABILITIES: Readonly<Record<BillingProviderName, BillingCapabilities>> = {
   polar: { pause: 'until-date', refunds: 'partial', invoices: 'link', redirect: 'plain', trials: 'checkout', discounts: true, meters: true, catalog: true, currencies: true, erasure: true, checkedAt: '2026-12-10' },
-  stripe: { pause: 'none', refunds: 'partial', invoices: 'link', redirect: 'plain', trials: 'checkout', discounts: true, meters: false, catalog: false, currencies: false, erasure: false, checkedAt: '2026-11-24' },
-  dodo: { pause: 'until-resumed', refunds: 'partial', invoices: 'pdf', redirect: 'plain', trials: 'checkout', discounts: true, meters: false, catalog: false, currencies: false, erasure: false, checkedAt: '2026-11-24' },
+  stripe: { pause: 'none', refunds: 'partial', invoices: 'link', redirect: 'plain', trials: 'checkout', discounts: true, meters: false, catalog: false, currencies: false, erasure: true, checkedAt: '2026-12-10' },
+  dodo: { pause: 'until-resumed', refunds: 'partial', invoices: 'pdf', redirect: 'plain', trials: 'checkout', discounts: true, meters: false, catalog: false, currencies: false, erasure: false, checkedAt: '2026-12-10' },
   creem: { pause: 'until-resumed', refunds: 'full', invoices: 'none', redirect: 'signed', trials: 'product', discounts: true, meters: false, catalog: false, currencies: false, erasure: false, checkedAt: '2026-12-08' },
 }
