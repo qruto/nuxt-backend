@@ -127,7 +127,12 @@ export function createLedgerCycle(context: BillingContext, adapter: BillingAdapt
    * order of this period, which the grant reads as it lands.
    */
   const monthlyCredits = async (ctx: RunWriteCtx, entityId: string, now: number): Promise<CycleMonth[]> => {
-    const live = (await reads.subscriptions(ctx, entityId)).filter(subscription => subscription.endedAt == null && LIVE_STATUSES.has(subscription.status) && grantsAt(subscription, now))
+    const held = (await reads.subscriptions(ctx, entityId)).filter(subscription => subscription.endedAt == null && LIVE_STATUSES.has(subscription.status))
+    // A paused plan past the period it paid for: its own credits lapse now, whatever the free plan grants in their place.
+    for (const paused of held.filter(subscription => !grantsAt(subscription, now))) {
+      await ctx.runMutation(ledger.lapseSubscription, { provider: adapter.name, entityId, subscriptionId: paused.id })
+    }
+    const live = held.filter(subscription => grantsAt(subscription, now))
     if (live.length === 0) {
       const free = context.catalogIds?.free ? monthOfPlan(productOf(freePlan?.productId)) : null
       return free ? [{ ...free, externalId: `cycle:${entityId}:${free.key}:${monthOf(now)}`, start: Date.UTC(new Date(now).getUTCFullYear(), new Date(now).getUTCMonth(), 1), end: nextMonth(now) }] : []

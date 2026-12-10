@@ -1051,8 +1051,13 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         await deliverAs(onPlan(basic, 'pro'))
         expect(await credits(ada)).toBe(400)
         await spend(ada, 3)
-        // Back to Basic in the same month: its month was granted once already, so flipping plans grants nothing more.
+        // Back to Basic in the same month: its month comes back as it was left (97), Pro's lapsing; flipping plans grants nothing new.
         await deliverAs(onPlan(basic, 'basic'))
+        expect(await credits(ada)).toBe(97)
+        await deliverAs(onPlan(basic, 'pro'))
+        expect(await credits(ada)).toBe(397)
+        // The same delivery again changes nothing.
+        await deliverAs(onPlan(basic, 'pro'))
         expect(await credits(ada)).toBe(397)
       }
       finally {
@@ -1091,6 +1096,98 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       }
     })
 
+    /** 0.6's grant of a yearly plan's calendar month, as its adapter keyed it, with `spent` of it gone. */
+    const legacyGrant = async (ada: Caller, month: string, spent: number) => {
+      await t.mutation(components.backend.ledger.grantCredits, { userId: ada.workspaceId!, meterId: 'credits', amount: 400, externalId: `cycle:${ada.workspaceId!}:pro:${month}`, source: 'plan', rollover: false })
+      await spend(ada, spent)
+    }
+    /** `billing resync` reading the subscription back: its cycle starts. */
+    const resynced = async (subscription: Record<string, unknown>) => {
+      api.subscriptions[String(subscription.id ?? subscription.subscription_id)] = subscription
+      expect((await deliver(events.created(subscription))).status).toBe(200)
+      await runScheduledNow()
+    }
+
+    test('takes over 0.6\'s month only where it landed in the period\'s month: a period from the 25th, resynced on the 27th', async () => {
+      // The yearly period started on 25 December; 0.6 granted January's calendar month on 1 January.
+      vi.useFakeTimers({ toFake: ['setTimeout', 'Date'], now: Date.UTC(2026, 11, 25, 12) })
+      try {
+        const ada = await freeAda()
+        const subscription = events.yearly(ada.workspaceId!)
+        vi.setSystemTime(Date.UTC(2027, 0, 1, 0, 5))
+        await legacyGrant(ada, '2027-01', 3)
+        // Resync on 27 January: the period's month from 25 January is a new one, granted whole; 0.6's January lapses.
+        vi.setSystemTime(Date.UTC(2027, 0, 27, 12))
+        await resynced(subscription)
+        expect(await credits(ada)).toBe(400)
+      }
+      finally {
+        vi.useRealTimers()
+      }
+    })
+
+    test('lapses an old month of 0.6\'s rather than taking it over, when resync runs late', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'Date'], now: Date.UTC(2026, 10, 5, 12) })
+      try {
+        const ada = await freeAda()
+        const subscription = events.yearly(ada.workspaceId!)
+        await legacyGrant(ada, '2026-11', 390)
+        expect(await credits(ada)).toBe(10)
+        // The first 0.7 cycle runs on 20 February: November's leftover is no February.
+        vi.setSystemTime(Date.UTC(2027, 1, 20, 12))
+        await resynced(subscription)
+        expect(await credits(ada)).toBe(400)
+      }
+      finally {
+        vi.useRealTimers()
+      }
+    })
+
+    test('grants a past-due plan recovering after the upgrade its month, not 0.6\'s from before it', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'Date'], now: Date.UTC(2027, 0, 10, 12) })
+      try {
+        const ada = await freeAda()
+        const subscription = events.yearly(ada.workspaceId!)
+        await legacyGrant(ada, '2027-01', 3)
+        // Resynced past due: its cycle grants nothing, and takes 0.6's month over as it stands.
+        await resynced({ ...subscription, status: 'past_due' })
+        expect(await credits(ada)).toBe(397)
+        // Paid again in the period's second month: that month lands whole, January's leftover lapsing.
+        vi.setSystemTime(Date.UTC(2027, 1, 12, 12))
+        expect((await deliver(events.updated(subscription))).status).toBe(200)
+        await runScheduledNow()
+        expect(await credits(ada)).toBe(400)
+      }
+      finally {
+        vi.useRealTimers()
+      }
+    })
+
+    test('lapses a paused plan\'s credits when its paid period ends, though the free plan grants nothing new that month', async () => {
+      // On 1 January: the free plan's January lands, the plan's month replaces it, and the period ends on 31 January.
+      vi.useFakeTimers({ toFake: ['setTimeout', 'Date'], now: Date.UTC(2027, 0, 1, 0, 30) })
+      try {
+        const { ada, subscription } = await subscribedAda()
+        expect(await credits(ada)).toBe(400)
+        const id = String(subscription.id ?? subscription.subscription_id)
+        await ada.action(fn<'action'>('billing:pauseSubscription'), {})
+        expect((await deliver(events.updated(api.subscriptions[id]!))).status).toBe(200)
+        // Past the paid period, still in January: the free plan's January was granted already, so only the lapse can end the plan's credits.
+        vi.setSystemTime(Date.UTC(2027, 0, 31, 12))
+        await t.action(internalFn('billing:startFreePlan'), { entityId: ada.workspaceId! })
+        expect(await credits(ada)).toBe(0)
+        await t.action(internalFn('billing:startFreePlan'), { entityId: ada.workspaceId! })
+        expect(await credits(ada)).toBe(0)
+        // February: the free plan's month.
+        vi.setSystemTime(Date.UTC(2027, 1, 1, 0, 30))
+        await t.action(internalFn('billing:startFreePlan'), { entityId: ada.workspaceId! })
+        expect(await credits(ada)).toBe(30)
+      }
+      finally {
+        vi.useRealTimers()
+      }
+    })
+
     test('grants Basic\'s month whole on a change down from Pro that keeps the period, Pro\'s lapsing', async () => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'Date'], now: Date.UTC(2027, 0, 10, 12) })
       try {
@@ -1107,6 +1204,12 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         expect((await deliver(events.updated(basic))).status).toBe(200)
         await runScheduledNow()
         expect(await credits(ada)).toBe(100)
+        await spend(ada, 5)
+        // Back up to Pro in the same month: Pro's month as Ada left it (397), not lost behind Basic's, and not whole again.
+        api.subscriptions[id] = pro
+        expect((await deliver(events.updated(pro))).status).toBe(200)
+        await runScheduledNow()
+        expect(await credits(ada)).toBe(397)
       }
       finally {
         vi.useRealTimers()

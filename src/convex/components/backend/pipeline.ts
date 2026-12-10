@@ -4,9 +4,8 @@ import { wakeAtOf } from '../../billing/pipeline/apply.js'
 import type { ApplyDeliveryArgs, Effect, LedgerMove, OrderRow, RefundRow, SubscriptionRow } from '../../billing/pipeline/apply.js'
 import { type DeliveryStore, type DeliveryWrites, planDelivery } from '../../billing/pipeline/deliver.js'
 import type { BillingProviderName } from '../../billing/providers/types.js'
-import type { Doc } from './_generated/dataModel.js'
 import { type MutationCtx, mutation, query, type QueryCtx } from './_generated/server.js'
-import { grantCreditsIn, lapsePlanGrants, restore, revoke } from './ledger.js'
+import { grantCreditsIn, lapseSubscriptionIn, restore, revoke } from './ledger.js'
 import { billingEffectFields, vBillingProvider } from './schema.js'
 import { claimOf, logDelivery } from './webhooks.js'
 
@@ -197,19 +196,6 @@ function orderGrants(ctx: MutationCtx, entityId: string, orderId: string) {
 /** The order the grant of a ledger move names: its credits are keyed by the provider and the order. */
 const grantKey = (provider: BillingProviderName, orderId: string, meterId: string): string => `order:${provider}:${orderId}:${meterId}`
 
-/** End a subscription's plan credits: what is left of each open plan grant it or one of its orders made lapses. */
-async function lapseSubscription(ctx: MutationCtx, provider: BillingProviderName, entityId: string, subscriptionId: string): Promise<void> {
-  const orders = new Set((await ctx.db.query('billingOrders').withIndex('subscriptionId_paidAt', q => q.eq('subscriptionId', subscriptionId)).collect()).filter(order => order.provider === provider).map(order => order.orderId))
-  const row = await ctx.db.query('billingEntitlements').withIndex('userId', q => q.eq('userId', entityId)).unique()
-  if (!row) return
-  const meters: Doc<'billingEntitlements'>['meters'] = []
-  for (const meter of row.meters) {
-    const lapsed = await lapsePlanGrants(ctx, entityId, meter, [], grant => grant.subscriptionId === subscriptionId || (grant.orderId !== undefined && orders.has(grant.orderId)))
-    meters.push(lapsed > 0 ? { ...meter, balance: meter.balance - lapsed, creditedUnits: meter.creditedUnits - lapsed } : meter)
-  }
-  await ctx.db.patch('billingEntitlements', row._id, { meters, updatedAt: Date.now() })
-}
-
 /**
  * Move the credit ledger as a delivery's changes ask (`LedgerMove`), in the
  * same transaction. A plan's grant replaces the meter's open plan grant; a
@@ -219,7 +205,7 @@ async function lapseSubscription(ctx: MutationCtx, provider: BillingProviderName
  */
 async function moveLedger(ctx: MutationCtx, provider: BillingProviderName, catalog: Catalog, { entityId, move }: { entityId: string, move: LedgerMove }): Promise<void> {
   if (move.kind === 'order.grant') return grantOrder(ctx, provider, catalog, entityId, move)
-  if (move.kind === 'plan.lapse') return lapseSubscription(ctx, provider, entityId, move.subscriptionId)
+  if (move.kind === 'plan.lapse') return lapseSubscriptionIn(ctx, provider, entityId, move.subscriptionId)
   return moveOrderGrants(ctx, provider, entityId, move)
 }
 

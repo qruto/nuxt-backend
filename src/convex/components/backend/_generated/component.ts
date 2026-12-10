@@ -5614,6 +5614,17 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         string | null,
         Name
       >;
+      lapseSubscription: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          entityId: string;
+          provider: "polar" | "stripe" | "dodo" | "creem";
+          subscriptionId: string;
+        },
+        null,
+        Name
+      >;
       revokeGrant: FunctionReference<
         "mutation",
         "internal",
