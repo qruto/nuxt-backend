@@ -15,12 +15,9 @@ import { VISITOR_IP_ROUTE } from './convex/core/constants'
 import { monitoringDependency, monitoringWiring, registerMonitoring, type MonitoringPublicConfig } from './nuxt/monitoring'
 import { assertModuleOptions } from './nuxt/options'
 import { registerModulePages } from './nuxt/pages'
-import { registerAppConfigFiles } from './nuxt/brand'
 import { registerInstallable } from './nuxt/installable'
 import type { InstallableOptions } from './installable'
-import { registerPathsFile } from './nuxt/paths'
-import { registerConfigFile } from './nuxt/config-file'
-import { usesScaffoldedLayout } from './layout'
+import { registerBackendConfig } from './nuxt/config-file'
 import { hideBaseBrandNames, registerBackendApi, registerBaseComponentAliases, registerPageAccess, registerSaasComposables } from './nuxt/registry'
 import { imageDependency } from './nuxt/image'
 import { registerStyles } from './nuxt/styles'
@@ -347,15 +344,8 @@ export default defineNuxtModule<ModuleOptions>({
     // Every ready-made page reads the Better Auth session: Convex Auth mode mounts none.
     const pagesInfo = registerModulePages(betterAuth ? options : { ...options, pages: pagesOff() }, resolver, nuxt)
     // The paths the backend links to, and the brand and the labels its emails and
-    // notifications read, carried from this config and app.config into the
-    // functions directory: one file, three in an app laid out as 0.6 scaffolded it.
-    if (usesScaffoldedLayout(nuxt.options.rootDir)) {
-      registerPathsFile(options, nuxt)
-      registerAppConfigFiles(nuxt)
-    }
-    else {
-      registerConfigFile(options, nuxt)
-    }
+    // notifications read, carried from this config and app.config into the functions directory.
+    registerBackendConfig(options, nuxt)
     // The web push worker, and the web app manifest from the brand and two icons.
     registerInstallable(resolver, nuxt, options.installable)
 

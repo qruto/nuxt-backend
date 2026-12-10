@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { posix, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadNuxt, nuxtCtx, runWithNuxtContext } from '@nuxt/kit'
@@ -1397,5 +1397,54 @@ describe('dev boot under a test runner (test: true) with devtools: false', () =>
     expect(nuxt.options.dev).toBe(true)
     expect(nuxt.options.test).toBe(true)
     expect(devtoolsPlugins(nuxt)).toEqual([])
+  })
+})
+
+describe('an app on the backend.ts layout', () => {
+  // A copy of an app's own files in the repository's ignored `.tmp/`, so Nuxt
+  // resolves the module's dependencies from the repository's node_modules.
+  const appDir = join(repoRoot, '.tmp/registration-backend')
+  let nuxt: Nuxt
+
+  beforeAll(async () => {
+    rmSync(appDir, { recursive: true, force: true })
+    const write = (file: string, text: string) => {
+      mkdirSync(posix.dirname(join(appDir, file)), { recursive: true })
+      writeFileSync(join(appDir, file), text)
+    }
+    write('package.json', '{ "private": true, "type": "module" }\n')
+    write('nuxt.config.ts', `export default defineNuxtConfig({ modules: ['nuxt-backend'], alias: { 'nuxt-backend': ${JSON.stringify(join(repoRoot, 'src/module.ts'))} } })\n`)
+    write('app.vue', '<template><NuxtPage /></template>\n')
+    write('backend/backend.ts', [
+      'import { defineBackend } from \'nuxt-backend/server\'',
+      'import { config } from \'./config.generated\'',
+      'export * from \'nuxt-backend/api\'',
+      'export const backend = defineBackend({ ...config, billing: { catalog: {} } })',
+      '',
+    ].join('\n'))
+    // Codegen's api: the one packaged module, and one of the app's own.
+    write('backend/_generated/api.d.ts', 'declare const fullApi: ApiFromModules<{\n  backend: typeof backend;\n  notes: typeof notes;\n}>;\n')
+    // `test: false`: under a test runner the config file is never synced.
+    nuxt = await loadNuxt({ cwd: appDir, dev: false, ready: true, overrides: { telemetry: false, test: false } as Overrides })
+  })
+
+  afterAll(async () => {
+    await nuxt?.close()
+    rmSync(appDir, { recursive: true, force: true })
+  })
+
+  it('carries the paths, the brand and the labels into one config.generated.ts, not the three files of 0.6', () => {
+    expect(existsSync(join(appDir, 'backend/config.generated.ts'))).toBe(true)
+    for (const file of ['paths.generated.ts', 'brand.generated.ts', 'labels.generated.ts']) expect(existsSync(join(appDir, 'backend', file)), file).toBe(false)
+  })
+
+  it('maps the namespaces backend.ts turns on onto api.backend, and leaves the app\'s own module and the domains it leaves off', async () => {
+    const plugin = await templateContents(nuxt, 'nuxt-backend-provide-api.mjs')
+    const served = JSON.parse(/const served = new Set\((\[[^\]]*\])\)/.exec(plugin)?.[1] ?? 'null') as string[]
+    expect(served).toContain('billing')
+    expect(served).toContain('auth')
+    expect(served).not.toContain('referrals')
+    expect(served).not.toContain('ai')
+    expect(plugin).toContain('"notes"')
   })
 })
