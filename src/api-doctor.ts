@@ -198,7 +198,7 @@ export async function backendLayoutFindings(rootDir: string): Promise<PreflightF
   ]
 }
 
-/** What the doctor reads of billing on the deployment: the sweep handles (a backend.ts layout only) and the meter mirror's lag. */
+/** What the doctor reads of billing on the deployment: the sweep handles and the meter mirror's lag. */
 export async function billingDeploymentFindings(rootDir: string, { prod }: { prod: boolean }): Promise<PreflightFinding[]> {
   const [handles, mirror] = await Promise.all([sweepHandleFindings(rootDir, { prod }), meterMirrorFindings(rootDir, { prod })])
   return [...handles, ...mirror]
