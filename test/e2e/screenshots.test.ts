@@ -6,10 +6,11 @@ import type { NuxtConfig } from '@nuxt/schema'
 import { BACKEND_PAGE_DEFS, resolvedBackendPages } from '../../src/pages'
 import type { BackendAppConfigInput } from '../../src/runtime/config'
 import { startConvexStub } from './helpers/convex-stub'
-import { prepareExampleApp } from './helpers/example-app'
+import { prepareStarterVariant } from './helpers/example-app'
 
 // Every page the module mounts, photographed: the production build of
-// `templates/starter` against a stub deployment, signed in for the pages
+// `templates/starter`, with `billing` turned on in `backend.ts` so the
+// pricing page has plans to show, against a stub deployment, signed in for the pages
 // behind the auth middleware, at a phone and a desktop width, in the light
 // and the dark scheme. The screenshots land in `.qa/module-pages/` (CI uploads them
 // as the `module-page-screenshots` artifact), so a pull request that changes
@@ -17,7 +18,6 @@ import { prepareExampleApp } from './helpers/example-app'
 //
 // `pnpm qa:screenshots` runs this file alone.
 
-const rootDir = fileURLToPath(new URL('../../templates/starter', import.meta.url))
 const outDir = fileURLToPath(new URL('../../.qa/module-pages/', import.meta.url))
 
 process.env.NUXT_TELEMETRY_DISABLED ||= '1'
@@ -47,31 +47,31 @@ const CATALOG: BackendAppConfigInput = {
 
 const stub = await startConvexStub({
   handlers: {
-    'auth:getAuthUser': () => USER,
-    'auth:listWorkspaces': () => [{ id: WORKSPACE.id, name: WORKSPACE.name, slug: WORKSPACE.slug, role: 'owner', active: true }, { id: SIDE.id, name: SIDE.name, slug: SIDE.slug, role: 'member', active: false }],
-    'auth:listWorkspaceMembers': () => WORKSPACE.members,
-    'auth:listSessions': () => [{ id: SESSION.id, userAgent: SESSION.userAgent, createdAt: Date.parse(SESSION.createdAt), updatedAt: Date.parse(SESSION.updatedAt), expiresAt: Date.parse(SESSION.expiresAt), current: true }],
-    'billing:getPricing': () => ({
+    'backend:getAuthUser': () => USER,
+    'backend:listWorkspaces': () => [{ id: WORKSPACE.id, name: WORKSPACE.name, slug: WORKSPACE.slug, role: 'owner', active: true }, { id: SIDE.id, name: SIDE.name, slug: SIDE.slug, role: 'member', active: false }],
+    'backend:listWorkspaceMembers': () => WORKSPACE.members,
+    'backend:listSessions': () => [{ id: SESSION.id, userAgent: SESSION.userAgent, createdAt: Date.parse(SESSION.createdAt), updatedAt: Date.parse(SESSION.updatedAt), expiresAt: Date.parse(SESSION.expiresAt), current: true }],
+    'backend:getPricing': () => ({
       plans: [
         { key: 'starter', name: 'Starter plan', description: null, retired: false, features: [], prices: { month: { productId: 'prod_starter', amount: 900, currency: 'usd', monthly: 900, credits: { meter: 'credits', units: 100, rollover: false } }, year: { productId: 'prod_starter_year', amount: 9000, currency: 'usd', monthly: 750, savings: 16 } } },
         { key: 'pro', name: 'Pro plan', description: null, retired: false, features: [], prices: { month: { productId: 'prod_pro', amount: 2900, currency: 'usd', monthly: 2900, credits: { meter: 'credits', units: 500, rollover: false } }, year: { productId: 'prod_pro_year', amount: 29000, currency: 'usd', monthly: 29000 / 12, savings: 16 } } },
       ],
       packs: [{ key: 'credits500', productId: 'prod_credits500', name: '500 credits', description: null, amount: 2000, currency: 'usd', credits: { meter: 'credits', units: 500, rollover: true }, isBestValue: false }],
     }),
-    'billing:getConfiguredProducts': () => ({
+    'backend:getConfiguredProducts': () => ({
       starter: { id: 'prod_starter', name: 'Starter plan', prices: [{ priceAmount: 900, priceCurrency: 'usd' }] },
       pro: { id: 'prod_pro', name: 'Pro plan', prices: [{ priceAmount: 2900, priceCurrency: 'usd' }] },
       credits500: { id: 'prod_credits500', name: '500 credits', prices: [{ priceAmount: 2000, priceCurrency: 'usd' }] },
     }),
-    'billing:getCurrentSubscription': () => null,
-    'billing:listAllSubscriptions': () => [],
-    'billing:getCredits': () => ({ meters: [{ key: 'credits', name: 'credits', balance: 120, creditedUnits: 500, consumedUnits: 380 }] }),
-    'billing:getFeatures': () => ({ features: [] }),
-    'billing:getReceivedGifts': () => [],
+    'backend:getCurrentSubscription': () => null,
+    'backend:listAllSubscriptions': () => [],
+    'backend:getCredits': () => ({ meters: [{ key: 'credits', name: 'credits', balance: 120, creditedUnits: 500, consumedUnits: 380 }] }),
+    'backend:getFeatures': () => ({ features: [] }),
+    'backend:getReceivedGifts': () => [],
     // The workspace's owner: the pages show the buttons a billing manager gets.
-    'billing:getBillingAccess': () => ({ canManage: true }),
+    'backend:getBillingAccess': () => ({ canManage: true }),
     // The admin console's accounts: the administrator and one other.
-    'admin:listUsers': () => ({
+    'backend:listUsers': () => ({
       page: [
         { id: 'user_grace', email: 'grace@example.com', name: 'Grace Hopper', image: null, role: 'user', administrator: false, banned: false, banReason: null, banExpires: null, emailVerified: true, lastSignInMethod: 'passkey', createdAt: Date.parse('2026-02-01') },
         { id: USER.id, email: USER.email, name: USER.name, image: null, role: 'admin', administrator: true, banned: false, banReason: null, banExpires: null, emailVerified: true, lastSignInMethod: 'email-otp', createdAt: Date.parse(USER.createdAt) },
@@ -96,7 +96,8 @@ stub
   .route('GET /api/auth/list-sessions', () => ({ body: [SESSION] }))
   .route('GET /api/auth/organization/get-invitation', () => ({ body: { id: 'inv_1', organizationName: 'Acme', inviterEmail: 'grace@example.com', role: 'member', status: 'pending' } }))
 
-const app = prepareExampleApp(rootDir)
+const app = prepareStarterVariant('screenshots', 'billing: { catalog: {} }')
+const rootDir = app.rootDir
 
 afterAll(async () => {
   await stub.close()

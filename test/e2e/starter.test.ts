@@ -1,8 +1,5 @@
-import { execFileSync } from 'node:child_process'
-import { readFileSync, writeFileSync } from 'node:fs'
 import { request as httpRequest } from 'node:http'
 import { gunzipSync, gzipSync } from 'node:zlib'
-import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
 import { $fetch, createPage, fetch, setup, url } from '@nuxt/test-utils/e2e'
@@ -11,18 +8,17 @@ import type { Page } from 'playwright-core'
 import type { BackendAppConfigInput } from '../../src/runtime/config'
 import { axeViolations } from './helpers/axe'
 import { startConvexStub } from './helpers/convex-stub'
-import { prepareExampleApp } from './helpers/example-app'
+import { appFiles, prepareStarterVariant } from './helpers/example-app'
 
 // Full production build + serve of `templates/starter` — the out-of-the-box
-// app (`modules: ['nuxt-backend']`, scaffolded backend, no custom code) —
+// app (`modules: ['nuxt-backend']`, scaffolded backend, no custom code),
+// with `billing` and `referrals` turned on in `backend.ts` as the
+// Quickstart's second checkpoint does (the starter itself sells nothing) —
 // against a stub deployment: the module's ready-made pages over SSR, the
 // auth middleware, the Better Auth proxy, the Convex-aware CSP, and a browser leg that
 // drives the passwordless sign-in form and a live query through the stub's
 // sync WebSocket, then checks each step a signed-out visitor reaches with
 // axe-core, in the light and the dark scheme.
-
-const rootDir = fileURLToPath(new URL('../../templates/starter', import.meta.url))
-const repoDir = fileURLToPath(new URL('../..', import.meta.url))
 
 // Keep Nuxt's telemetry out of the build entirely (it is also disabled via
 // config below) — a build must not touch the example app, and the run
@@ -116,25 +112,17 @@ stub
     const subject = call.token ? JSON.parse(Buffer.from(call.token.split('.')[1] ?? '', 'base64url').toString('utf8')).sub : undefined
     return { benefits: subject === 'user_admin' ? [{ benefitId: 'benefit_priority', metadata: { key: 'priority-support' } }] : [] }
   })
-const app = prepareExampleApp(rootDir)
-// The stub answers `referrals:*` as an app with `backend/referrals.ts`
-// deployed does, so codegen lists the module too: the packaged plugin
-// provides only the namespaces codegen lists. Only codegen this run wrote.
-if (app.generated) {
-  const types = join(app.generatedDir, 'api.d.ts')
-  writeFileSync(types, readFileSync(types, 'utf8')
-    .replace('declare const fullApi: ApiFromModules<{', 'declare const referrals: Record<string, never>;\ndeclare const fullApi: ApiFromModules<{\n  referrals: typeof referrals;'))
-}
+// The keys the stub answers for: the pricing page, the referral link's
+// offer and the plan feature read the namespaces they turn on.
+const app = prepareStarterVariant('starter', 'billing: { catalog: {} }, referrals: {}')
+const rootDir = app.rootDir
 afterAll(async () => {
   await stub.close()
   app.cleanup()
 })
 
-const gitStatus = () => execFileSync('git', ['status', '--porcelain', '--', 'templates/starter'], { cwd: repoDir, encoding: 'utf8' })
-  .split('\n')
-  .filter(Boolean)
 // Snapshot before the build so the run can prove it wrote nothing into the app.
-const statusBeforeBuild = gitStatus()
+const filesBeforeBuild = appFiles(rootDir)
 
 await setup({
   rootDir,
@@ -396,10 +384,8 @@ describe('templates/starter (production build)', { timeout: 60_000 }, () => {
   })
 
   it('writes nothing into the example app (zero scaffold writes)', () => {
-    const status = gitStatus()
-    expect(status).toEqual(statusBeforeBuild)
-    // Only the generated api the test itself provisions may show up.
-    expect(status.filter(line => !line.includes('backend/_generated'))).toEqual([])
+    // The generated api the test itself provisions, and the build's own output, are left out.
+    expect(appFiles(rootDir)).toEqual(filesBeforeBuild)
   })
 })
 
