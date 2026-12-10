@@ -9,7 +9,7 @@ import { agentsSection, installedVersion, mergeAgentsMd, PROJECT_SKILLS } from '
 import { AGENT_SKILLS } from '../../src/guidance/skills'
 import { main } from '../../src/cli/main'
 import { scaffoldBackendFiles } from '../../src/scaffold'
-import { DEFAULT_INDEX_PAGE_TEMPLATE, DEFAULT_LAYOUT_TEMPLATE } from '../../src/templates'
+import { BACKEND_FILE_TEMPLATES, DEFAULT_INDEX_PAGE_TEMPLATE, DEFAULT_LAYOUT_TEMPLATE, MANAGED_FILE_TEMPLATES } from '../../src/templates'
 
 vi.mock('@polar-sh/sdk/funcs/organizationsListOrganizations.js', () => ({ organizationsListOrganizations: vi.fn() }))
 
@@ -41,24 +41,59 @@ async function run(args: string[]) {
 }
 
 describe('scaffoldBackendFiles options', () => {
-  it('scaffolds only the requested files subset', () => {
-    scaffoldBackendFiles(rootDir, { files: ['billing.ts'], log: () => {} })
-    expect(existsSync(join(rootDir, 'backend/billing.ts'))).toBe(true)
-    expect(existsSync(join(rootDir, 'backend/auth.ts'))).toBe(false)
-    // Subset scaffolds never write convex.json (init owns that).
-    expect(existsSync(join(rootDir, 'convex.json'))).toBe(false)
+  it('writes backend.ts, the generated config, the lock and the three managed files, and points Convex at backend/', () => {
+    const written = scaffoldBackendFiles(rootDir, { log: () => {} })
+    expect(written.sort()).toEqual([...Object.keys(BACKEND_FILE_TEMPLATES).map(file => `backend/${file}`), 'convex.json'].sort())
+    expect(readdirSync(join(rootDir, 'backend')).sort()).toEqual(Object.keys(BACKEND_FILE_TEMPLATES).sort())
+    for (const [file, content] of Object.entries(BACKEND_FILE_TEMPLATES)) expect(readFileSync(join(rootDir, 'backend', file), 'utf-8'), file).toBe(content)
+    expect(JSON.parse(readFileSync(join(rootDir, 'convex.json'), 'utf-8'))).toEqual({ functions: 'backend/' })
+    // A second run finds every file, and writes none.
+    expect(scaffoldBackendFiles(rootDir, { log: () => {} })).toEqual([])
   })
 
   it('never overwrites without force', () => {
-    scaffoldBackendFiles(rootDir, { files: ['billing.ts'], log: () => {} })
-    const target = join(rootDir, 'backend/billing.ts')
+    scaffoldBackendFiles(rootDir, { log: () => {} })
+    const target = join(rootDir, 'backend/backend.ts')
     writeFileSync(target, '// customized')
 
-    scaffoldBackendFiles(rootDir, { files: ['billing.ts'], log: () => {} })
+    scaffoldBackendFiles(rootDir, { log: () => {} })
     expect(readFileSync(target, 'utf-8')).toBe('// customized')
 
-    scaffoldBackendFiles(rootDir, { files: ['billing.ts'], force: true, log: () => {} })
-    expect(readFileSync(target, 'utf-8')).not.toBe('// customized')
+    scaffoldBackendFiles(rootDir, { force: true, log: () => {} })
+    expect(readFileSync(target, 'utf-8')).toBe(BACKEND_FILE_TEMPLATES['backend.ts'])
+  })
+
+  it('keeps a managed file the app made its own, forced too, and says so; force takes an edited one back', () => {
+    scaffoldBackendFiles(rootDir, { log: () => {} })
+    const target = join(rootDir, 'backend/http.ts')
+    writeFileSync(target, 'export { default } from \'./router\'\n')
+
+    expect(scaffoldBackendFiles(rootDir, { log: () => {} })).toEqual([])
+    expect(readFileSync(target, 'utf-8')).toBe('export { default } from \'./router\'\n')
+
+    const lines: string[] = []
+    expect(scaffoldBackendFiles(rootDir, { force: true, log: line => lines.push(line) })).not.toContain('backend/http.ts')
+    expect(readFileSync(target, 'utf-8')).toBe('export { default } from \'./router\'\n')
+    expect(lines.join('\n')).toContain('Kept backend/http.ts')
+
+    // Edited under the marker: force takes the package's text back.
+    const edited = `${MANAGED_FILE_TEMPLATES['auth.config.ts']}// mine\nexport const extra = 1\n`
+    writeFileSync(join(rootDir, 'backend/auth.config.ts'), edited)
+    expect(scaffoldBackendFiles(rootDir, { log: () => {} })).toEqual([])
+    expect(readFileSync(join(rootDir, 'backend/auth.config.ts'), 'utf-8')).toBe(edited)
+    expect(scaffoldBackendFiles(rootDir, { force: true, log: () => {} })).toContain('backend/auth.config.ts')
+    expect(readFileSync(join(rootDir, 'backend/auth.config.ts'), 'utf-8')).toBe(MANAGED_FILE_TEMPLATES['auth.config.ts'])
+  })
+
+  it('leaves an app on the 0.6 layout as it is, unless it is moving it', () => {
+    mkdirSync(join(rootDir, 'backend'))
+    writeFileSync(join(rootDir, 'backend/auth.ts'), 'export {}\n')
+
+    expect(scaffoldBackendFiles(rootDir, { log: () => {} })).toEqual([])
+    expect(readdirSync(join(rootDir, 'backend'))).toEqual(['auth.ts'])
+
+    expect(scaffoldBackendFiles(rootDir, { move: true, log: () => {} })).toContain('backend/backend.ts')
+    expect(readFileSync(join(rootDir, 'backend/auth.ts'), 'utf-8')).toBe('export {}\n')
   })
 })
 
@@ -160,7 +195,7 @@ describe('init — agent files', () => {
     expect(existsSync(join(rootDir, 'AGENTS.md'))).toBe(false)
     expect(existsSync(join(rootDir, '.mcp.json'))).toBe(false)
     expect(existsSync(join(rootDir, PROJECT_SKILLS))).toBe(false)
-    expect(existsSync(join(rootDir, 'backend/auth.ts'))).toBe(true)
+    expect(existsSync(join(rootDir, 'backend/backend.ts'))).toBe(true)
   })
 
   describe('under pnpm', () => {
@@ -226,7 +261,8 @@ describe('init', () => {
     await run(['init'])
 
     expect(existsSync(join(rootDir, 'backend/convex.config.ts'))).toBe(true)
-    expect(existsSync(join(rootDir, 'backend/functions.ts'))).toBe(true)
+    expect(existsSync(join(rootDir, 'backend/backend.ts'))).toBe(true)
+    expect(existsSync(join(rootDir, 'backend/api.lock.json'))).toBe(true)
     expect(readFileSync(join(rootDir, '.env.example'), 'utf-8')).toContain('nuxt-backend env push')
     expect(readFileSync(join(rootDir, 'nuxt.config.ts'), 'utf-8')).toContain('nuxt-backend')
   })
@@ -465,7 +501,7 @@ describe('init', () => {
 
   it('falls back to printed instructions without a nuxt.config', async () => {
     await run(['init'])
-    expect(existsSync(join(rootDir, 'backend/auth.ts'))).toBe(true)
+    expect(existsSync(join(rootDir, 'backend/backend.ts'))).toBe(true)
     const logs = vi.mocked(console.log).mock.calls.flat().join('\n')
     expect(logs).toContain('Add the module yourself')
   })
@@ -473,14 +509,14 @@ describe('init', () => {
   it('re-running init repairs missing files without touching customized ones', async () => {
     await run(['init'])
 
-    const authPath = join(rootDir, 'backend/auth.ts')
-    writeFileSync(authPath, '// customized')
-    rmSync(join(rootDir, 'backend/billing.ts'))
+    const backendPath = join(rootDir, 'backend/backend.ts')
+    writeFileSync(backendPath, '// customized')
+    rmSync(join(rootDir, 'backend/http.ts'))
 
     await run(['init'])
 
-    expect(existsSync(join(rootDir, 'backend/billing.ts'))).toBe(true)
-    expect(readFileSync(authPath, 'utf-8')).toBe('// customized')
+    expect(readFileSync(join(rootDir, 'backend/http.ts'), 'utf-8')).toBe(MANAGED_FILE_TEMPLATES['http.ts'])
+    expect(readFileSync(backendPath, 'utf-8')).toBe('// customized')
   })
 })
 
@@ -610,9 +646,9 @@ describe('doctor', () => {
 describe('doctor --fix', () => {
   const logged = () => vi.mocked(console.log).mock.calls.flat().join('\n')
 
-  it('restores a deleted scaffold file', async () => {
+  it('restores a deleted managed file', async () => {
     scaffoldBackendFiles(rootDir, { log: () => {} })
-    const target = join(rootDir, 'backend/billing.ts')
+    const target = join(rootDir, 'backend/http.ts')
     const scaffolded = readFileSync(target, 'utf-8')
     rmSync(target)
 
@@ -623,10 +659,14 @@ describe('doctor --fix', () => {
 
   it('never overwrites a file you changed', async () => {
     scaffoldBackendFiles(rootDir, { log: () => {} })
-    const target = join(rootDir, 'backend/auth.ts')
+    const target = join(rootDir, 'backend/backend.ts')
     writeFileSync(target, '// customized\n')
+    const own = join(rootDir, 'backend/convex.config.ts')
+    writeFileSync(own, MANAGED_FILE_TEMPLATES['convex.config.ts'].split('\n').slice(1).join('\n'))
 
     await run(['doctor', '--fix'])
+
+    expect(readFileSync(own, 'utf-8')).toBe(MANAGED_FILE_TEMPLATES['convex.config.ts'].split('\n').slice(1).join('\n'))
 
     expect(readFileSync(target, 'utf-8')).toBe('// customized\n')
   })
@@ -649,15 +689,15 @@ describe('doctor --fix', () => {
 
   it('keeps stdout one JSON document with --json: the files it restores are reported on stderr', async () => {
     scaffoldBackendFiles(rootDir, { log: () => {} })
-    rmSync(join(rootDir, 'backend/billing.ts'))
+    rmSync(join(rootDir, 'backend/http.ts'))
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
 
     await run(['doctor', '--fix', '--json'])
 
     const report = JSON.parse(logged()) as { findings: Array<{ id: string }> }
     expect(report.findings.length).toBeGreaterThan(0)
-    expect(error.mock.calls.flat().join('\n')).toContain('Created backend/billing.ts')
-    expect(existsSync(join(rootDir, 'backend/billing.ts'))).toBe(true)
+    expect(error.mock.calls.flat().join('\n')).toContain('Created backend/http.ts')
+    expect(existsSync(join(rootDir, 'backend/http.ts'))).toBe(true)
   })
 })
 

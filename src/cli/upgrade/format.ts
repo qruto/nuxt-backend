@@ -20,6 +20,32 @@ function scaffold(report: UpgradeReport): string[] {
   return [...lines, ...diffs.flatMap(indented)]
 }
 
+/** The move from 0.6's layout: the files both layouts name, and the 0.6 files left for the app's author to delete. */
+function layout(report: UpgradeReport): string[] {
+  const { moved, replaced, kept, delete: leftover } = report.layout
+  if (!moved && leftover.length === 0) return []
+  const lines = ['Layout (0.6\'s file per domain → backend.ts)']
+  lines.push(...replaced.map(file => `  ${report.dryRun ? 'would replace' : '✓ replaced'} ${file} with the managed file`))
+  lines.push(...kept.map(({ file, reads }) => `  · ${file} is yours and stays: ${reads}`))
+  if (leftover.length > 0) {
+    lines.push('  Nothing is deleted. Move each file\'s options into defineBackend in backend.ts, then delete:')
+    lines.push(...leftover.map(file => `    ${file}`))
+    lines.push('  Until they are gone, their functions deploy beside the packaged ones.')
+  }
+  return [...lines, '']
+}
+
+/** What the lock gained, lost and saw change: the app's public API, as this version moves it. */
+function lock(report: UpgradeReport): string[] {
+  const { added, removed, changed } = report.lock
+  if (added.length + removed.length + changed.length === 0) return []
+  const lines = ['Public API (api.lock.json)']
+  lines.push(...added.map(fn => `  + ${fn.name} (${fn.kind}, ${fn.domain})`))
+  lines.push(...removed.map(name => `  - ${name}`))
+  lines.push(...changed.map(name => `  ~ ${name}: its arguments or its return changed`))
+  return [...lines, '']
+}
+
 const MARKS = { done: '✓', running: '…', pending: '·', failed: '✗' } as const
 
 /** Where the deployment is with each package migration, or why the step did not run. */
@@ -54,6 +80,8 @@ export function formatUpgrade(report: UpgradeReport): string[] {
     '',
     ...scaffold(report),
     '',
+    ...layout(report),
+    ...lock(report),
     ...(report.ejected.length ? [...formatEjected(report.ejected), ''] : []),
     ...data(report),
     '',

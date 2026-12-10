@@ -273,24 +273,34 @@ describe('the email previews', () => {
     const html = '<html><style>@media (prefers-color-scheme: dark){.x{}}</style></html>'
     cli.runConvex.mockResolvedValueOnce({ stdout: JSON.stringify({ locales: ['en', 'de'], locale: 'de', previews: [{ key: 'welcome', template: 'welcome', note: 'n', to: 'a@b.com', subject: 'S', html, text: 't' }, { key: 42 }] }), stderr: '' })
     const read = await readEmailPreviews(rootDir, 'DE', () => 5)
-    expect(cli.runConvex).toHaveBeenCalledWith(rootDir, ['run', 'email:previewEmails', '{"locale":"de"}'], expect.anything())
+    expect(cli.runConvex).toHaveBeenCalledWith(rootDir, ['run', 'backend:previewEmails', '{"locale":"de"}'], expect.anything())
     expect(read).toMatchObject({ status: 'ok', readAt: 5, locale: 'de', locales: ['en', 'de'] })
     expect(read.previews).toHaveLength(1)
     expect(read.previews[0]).toMatchObject({ key: 'welcome', html: expect.stringContaining('@media not all{'), htmlDark: expect.stringContaining('@media all{') })
   })
 
-  it('say which line to add when the app does not export them, and send only a preview\'s key', async () => {
+  it('say what keeps them exported when the deployment lacks them, and send only a preview\'s key', async () => {
     writeFileSync(join(rootDir, '.env.local'), 'CONVEX_DEPLOYMENT=dev:brave-fox-123\n')
-    cli.runConvex.mockRejectedValueOnce(Object.assign(new Error('convex run failed'), { stderrTail: 'Could not find public function for \'email:previewEmails\'' }))
-    expect(await readEmailPreviews(rootDir)).toMatchObject({ status: 'missing', reason: expect.stringContaining(PREVIEW_EXPORT) })
+    cli.runConvex.mockRejectedValueOnce(Object.assign(new Error('convex run failed'), { stderrTail: 'Could not find public function for \'backend:previewEmails\'' }))
+    expect(await readEmailPreviews(rootDir)).toMatchObject({ status: 'missing', reason: expect.stringContaining('The deployment has no preview functions: backend/backend.ts must keep') })
     // A deployment the CLI cannot find is no missing export.
     cli.runConvex.mockRejectedValueOnce(Object.assign(new Error('convex run failed'), { stderrTail: 'Deployment not found' }))
-    expect(await readEmailPreviews(rootDir)).toMatchObject({ status: 'unavailable', reason: expect.not.stringContaining(PREVIEW_EXPORT) })
+    expect(await readEmailPreviews(rootDir)).toMatchObject({ status: 'unavailable', reason: 'The Convex CLI could not run backend:previewEmails (is the dev deployment running this version?).' })
 
     expect(await sendEmailPreview(rootDir, { key: 'welcome"; rm -rf' })).toMatchObject({ status: 'unavailable' })
     expect(cli.runConvex).toHaveBeenCalledTimes(2)
     cli.runConvex.mockResolvedValueOnce({ stdout: '"email_1"', stderr: '' })
     expect(await sendEmailPreview(rootDir, { key: 'otp-sign-in', locale: 'fr' })).toEqual({ status: 'sent', to: 'delivered@resend.dev', emailId: 'email_1' })
-    expect(cli.runConvex).toHaveBeenLastCalledWith(rootDir, ['run', 'email:sendEmailPreview', '{"key":"otp-sign-in","to":"delivered@resend.dev","locale":"fr"}'], expect.anything())
+    expect(cli.runConvex).toHaveBeenLastCalledWith(rootDir, ['run', 'backend:sendEmailPreview', '{"key":"otp-sign-in","to":"delivered@resend.dev","locale":"fr"}'], expect.anything())
+  })
+
+  it('run email:previewEmails in an app on the scaffolded layout, and say which line to add when it does not export them', async () => {
+    const { mkdirSync } = await import('node:fs')
+    mkdirSync(join(rootDir, 'backend'))
+    writeFileSync(join(rootDir, 'backend/auth.ts'), 'export {}\n')
+    writeFileSync(join(rootDir, '.env.local'), 'CONVEX_DEPLOYMENT=dev:brave-fox-123\n')
+    cli.runConvex.mockRejectedValueOnce(Object.assign(new Error('convex run failed'), { stderrTail: 'Could not find public function for \'email:previewEmails\'' }))
+    expect(await readEmailPreviews(rootDir)).toMatchObject({ status: 'missing', reason: expect.stringContaining(PREVIEW_EXPORT) })
+    expect(cli.runConvex).toHaveBeenLastCalledWith(rootDir, ['run', 'email:previewEmails', '{}'], expect.anything())
   })
 })

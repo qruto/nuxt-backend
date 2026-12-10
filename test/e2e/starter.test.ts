@@ -1,8 +1,5 @@
-import { execFileSync } from 'node:child_process'
-import { readFileSync, writeFileSync } from 'node:fs'
 import { request as httpRequest } from 'node:http'
 import { gunzipSync, gzipSync } from 'node:zlib'
-import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
 import { $fetch, createPage, fetch, setup, url } from '@nuxt/test-utils/e2e'
@@ -11,18 +8,17 @@ import type { Page } from 'playwright-core'
 import type { BackendAppConfigInput } from '../../src/runtime/config'
 import { axeViolations } from './helpers/axe'
 import { startConvexStub } from './helpers/convex-stub'
-import { prepareExampleApp } from './helpers/example-app'
+import { appFiles, prepareStarterVariant } from './helpers/example-app'
 
 // Full production build + serve of `templates/starter` — the out-of-the-box
-// app (`modules: ['nuxt-backend']`, scaffolded backend, no custom code) —
+// app (`modules: ['nuxt-backend']`, scaffolded backend, no custom code),
+// with `billing` and `referrals` turned on in `backend.ts` as the
+// Quickstart's second checkpoint does (the starter itself sells nothing) —
 // against a stub deployment: the module's ready-made pages over SSR, the
 // auth middleware, the Better Auth proxy, the Convex-aware CSP, and a browser leg that
 // drives the passwordless sign-in form and a live query through the stub's
 // sync WebSocket, then checks each step a signed-out visitor reaches with
 // axe-core, in the light and the dark scheme.
-
-const rootDir = fileURLToPath(new URL('../../templates/starter', import.meta.url))
-const repoDir = fileURLToPath(new URL('../..', import.meta.url))
 
 // Keep Nuxt's telemetry out of the build entirely (it is also disabled via
 // config below) — a build must not touch the example app, and the run
@@ -31,7 +27,7 @@ process.env.NUXT_TELEMETRY_DISABLED ||= '1'
 
 /**
  * The pricing copy (`appConfig.backend.billing`) — names, prices and
- * credits resolve live from `billing:getPricing` (canned below).
+ * credits resolve live from `backend:getPricing` (canned below).
  */
 const CATALOG: BackendAppConfigInput = {
   billing: {
@@ -40,7 +36,7 @@ const CATALOG: BackendAppConfigInput = {
   },
 }
 
-/** Canned `billing:getPricing` result: Pro by the month and the year, and one pack. */
+/** Canned `backend:getPricing` result: Pro by the month and the year, and one pack. */
 const PRICING = {
   plans: [{
     key: 'pro',
@@ -58,13 +54,13 @@ const PRICING = {
 
 const stub = await startConvexStub({
   handlers: {
-    'billing:getPricing': () => PRICING,
+    'backend:getPricing': () => PRICING,
     // `useBilling()` still reads the products by key.
-    'billing:getConfiguredProducts': () => ({ pro: { id: 'prod_pro', name: 'Pro plan' }, credits500: { id: 'prod_credits500', name: '500 credits' } }),
+    'backend:getConfiguredProducts': () => ({ pro: { id: 'prod_pro', name: 'Pro plan' }, credits500: { id: 'prod_credits500', name: '500 credits' } }),
     // `useCredits()` subscribes unconditionally; signed out there is no balance.
-    'billing:getCredits': () => null,
+    'backend:getCredits': () => null,
     // The page a referral link opens reads this on the server too.
-    'referrals:previewReferral': ({ code }: { code: string }) => (code === 'ADA123' ? { inviter: 'Ada', program: { referred: { kind: 'trial', days: 14 }, referrer: null, holdDays: 30, caps: { perReferrer: null, perMonth: null } } } : null),
+    'backend:previewReferral': ({ code }: { code: string }) => (code === 'ADA123' ? { inviter: 'Ada', program: { referred: { kind: 'trial', days: 14 }, referrer: null, holdDays: 30, caps: { perReferrer: null, perMonth: null } } } : null),
   },
 })
 
@@ -110,31 +106,23 @@ stub
     return { body: who ? [{ id: 'org_1', name: 'Acme', slug: 'acme', createdAt: '2026-01-01T00:00:00.000Z' }] : [] }
   })
   // The browser reports its time zone after a sign-in, for the email sending rules.
-  .on('email:recordTimeZone', () => null)
+  .on('backend:recordTimeZone', () => null)
   // The admin's plan includes priority support; the member's includes nothing.
-  .on('billing:getFeatures', (_args, call) => {
+  .on('backend:getFeatures', (_args, call) => {
     const subject = call.token ? JSON.parse(Buffer.from(call.token.split('.')[1] ?? '', 'base64url').toString('utf8')).sub : undefined
     return { benefits: subject === 'user_admin' ? [{ benefitId: 'benefit_priority', metadata: { key: 'priority-support' } }] : [] }
   })
-const app = prepareExampleApp(rootDir)
-// The stub answers `referrals:*` as an app with `backend/referrals.ts`
-// deployed does, so codegen lists the module too: the packaged plugin
-// provides only the namespaces codegen lists. Only codegen this run wrote.
-if (app.generated) {
-  const types = join(app.generatedDir, 'api.d.ts')
-  writeFileSync(types, readFileSync(types, 'utf8')
-    .replace('declare const fullApi: ApiFromModules<{', 'declare const referrals: Record<string, never>;\ndeclare const fullApi: ApiFromModules<{\n  referrals: typeof referrals;'))
-}
+// The keys the stub answers for: the pricing page, the referral link's
+// offer and the plan feature read the namespaces they turn on.
+const app = prepareStarterVariant('starter', 'billing: { catalog: {} }, referrals: {}')
+const rootDir = app.rootDir
 afterAll(async () => {
   await stub.close()
   app.cleanup()
 })
 
-const gitStatus = () => execFileSync('git', ['status', '--porcelain', '--', 'templates/starter'], { cwd: repoDir, encoding: 'utf8' })
-  .split('\n')
-  .filter(Boolean)
 // Snapshot before the build so the run can prove it wrote nothing into the app.
-const statusBeforeBuild = gitStatus()
+const filesBeforeBuild = appFiles(rootDir)
 
 await setup({
   rootDir,
@@ -243,7 +231,7 @@ describe('templates/starter (production build)', { timeout: 60_000 }, () => {
     expect(html).toContain('<meta name="description" content="Plans and prices.">')
     // No SEO module in the starter: no Open Graph tags, no structured data.
     expect(html).not.toContain('application/ld+json')
-    expect(stub.calls.some(call => call.path === 'billing:getPricing' && call.transport === 'http')).toBe(true)
+    expect(stub.calls.some(call => call.path === 'backend:getPricing' && call.transport === 'http')).toBe(true)
   })
 
   it('puts a referral link\'s offer in the first paint, and says a code that is none no longer works', async () => {
@@ -251,7 +239,7 @@ describe('templates/starter (production build)', { timeout: 60_000 }, () => {
     expect(html).toContain('data-state="ready"')
     expect(html).toContain('Ada invited you.')
     expect(html).not.toContain('Checking the link')
-    expect(stub.calls.some(call => call.path === 'referrals:previewReferral' && call.transport === 'http')).toBe(true)
+    expect(stub.calls.some(call => call.path === 'backend:previewReferral' && call.transport === 'http')).toBe(true)
 
     const unknown = await $fetch<string>('/r/NOPE')
     expect(unknown).toContain('data-state="invalid"')
@@ -396,10 +384,8 @@ describe('templates/starter (production build)', { timeout: 60_000 }, () => {
   })
 
   it('writes nothing into the example app (zero scaffold writes)', () => {
-    const status = gitStatus()
-    expect(status).toEqual(statusBeforeBuild)
-    // Only the generated api the test itself provisions may show up.
-    expect(status.filter(line => !line.includes('backend/_generated'))).toEqual([])
+    // The generated api the test itself provisions, and the build's own output, are left out.
+    expect(appFiles(rootDir)).toEqual(filesBeforeBuild)
   })
 })
 
@@ -458,7 +444,7 @@ describe('templates/starter in a browser', { timeout: 90_000 }, () => {
     expect(signIn).toBe('/login?redirect=%2Fpricing')
 
     // The server's read rides in the payload; the page then stays live over the socket.
-    const pricingCalls = stub.calls.filter(c => c.path === 'billing:getPricing' && c.transport === 'ws')
+    const pricingCalls = stub.calls.filter(c => c.path === 'backend:getPricing' && c.transport === 'ws')
     expect(pricingCalls.length).toBeGreaterThan(0)
     expect(pricingCalls[0]!.kind).toBe('query')
 

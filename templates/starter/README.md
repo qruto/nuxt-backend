@@ -1,10 +1,10 @@
 # Nuxt backend starter
 
 A Nuxt app with [`nuxt-backend`](https://nuxt-backend.dev) installed: passwordless sign-in with
-passkeys and email codes, workspaces with emailed invitations, subscriptions, prepaid credits and
-gifts, and delivery-tracked email, all running on a [Convex](https://convex.dev) deployment of your
-own. Every file in `backend/` is what `npx nuxt-backend init` generates, so the app has no custom
-backend code yet.
+passkeys and email codes, workspaces with emailed invitations and delivery-tracked email, all
+running on a [Convex](https://convex.dev) deployment of your own. `backend/backend.ts` is the whole
+backend: one `defineBackend` call, and the package's functions exported beside it. The other files
+in `backend/` are the package's to keep, so the app has no custom backend code yet.
 
 Look at the [Nuxt documentation](https://nuxt.com/docs/getting-started/introduction) and the
 [nuxt-backend documentation](https://nuxt-backend.dev/docs/start) to learn more.
@@ -61,27 +61,35 @@ typed `any`.
 
 Pick **Start without an account** when the first run asks, and the deployment runs on this machine.
 Sign in with a test address such as `delivered+you@resend.dev`; its code prints in the terminal. Then
-click through the pages the module mounts: `/login`, `/pricing`, `/settings` (workspace, plan and
-credits), `/profile` and `/security`. Billing and email read `missing` until you connect the providers'
-sandboxes below, and their pages show empty states until then.
+click through the pages the module mounts: `/login`, `/settings` (the workspace and its members),
+`/profile` and `/security`. Email reads `missing` until you connect the provider's sandbox below,
+and billing is off until `backend/backend.ts` turns it on.
 [Develop on real sandboxes](https://nuxt-backend.dev/docs/develop/sandboxes) covers each provider's
 test mode.
 
 ## Connect services
 
-Email and billing are optional until you connect them. Copy the names you need from
-`.env.example` into `.env.local`, then push them to the dev deployment:
+Email is optional until you connect it. Copy the names you need from `.env.example` into
+`.env.local`, then push them to the dev deployment:
 
 ```bash
 npx nuxt-backend env push
 ```
 
-`backend/billing.catalog.ts` is what `/pricing` sells. Once a Polar sandbox token is in `.env.local`,
-push it to the provider's sandbox:
+Billing, credits and AI are one key each of `defineBackend` in `backend/backend.ts`
+([Project files](https://nuxt-backend.dev/docs/reference/configuration/project-files)). An app that
+sells adds `backend/billing.catalog.ts`, what `/pricing` sells, and with a Polar sandbox token in
+`.env.local` pushes it to the provider's sandbox:
 
 ```bash
 npx nuxt-backend billing sync   # creates the products, writes backend/billing.generated.ts, loads them into the deployment
 ```
+
+The files in `backend/` whose first line is `// nuxt-backend: managed` are rewritten by the CLI when
+a version of the package changes them (`init`, `dev`, `deploy`, `upgrade`, `doctor --fix`). Delete
+that line and the file is yours: the way to mount a Convex component of your own in
+`convex.config.ts`. `api.lock.json` lists the public functions this version deploys; `upgrade`
+rewrites it and says what a version adds.
 
 `npx nuxt-backend doctor` checks the whole setup and says what is missing.
 

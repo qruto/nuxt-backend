@@ -308,8 +308,11 @@ export function usesProvenance(rootDir: string): boolean {
   return backendSources(rootDir).some(code => PROVENANCE_ON.test(code.replace(STRINGS_AND_COMMENTS, token => token.startsWith('/') ? '' : token)))
 }
 
-/** `setupAi(...)`, and the `spendLimit` option of one. */
-const SETUP_AI_CALL = /\bsetupAi\s*\(/
+/**
+ * The AI domain turned on: `setupAi(...)` in a 0.6 app, the `ai` key of
+ * `defineBackend({ … })` in `backend.ts`; and the `spendLimit` option of either.
+ */
+const SETUP_AI_CALL = /\bsetupAi\s*\(|\bdefineBackend\s*\(\s*\{[\s\S]*?(?:^|[\s,{])ai\s*:/m
 const SPEND_LIMIT = /\bspendLimit\s*:/
 
 /** `ai.chat(...)` / `ai.knowledge(...)`: the calls that need Convex's Agent and RAG components mounted. */

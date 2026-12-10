@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -191,7 +191,7 @@ describe('doctor --prod target', () => {
 
 describe('the page paths', () => {
   // The deployment reports the paths it links to and serves on (the
-  // `auth:authConfig` read); nuxt.config declares them, here the defaults.
+  // `backend:authConfig` read); nuxt.config declares them, here the defaults.
   // They differ when the deployed code does not carry the generated file.
   const paths = (acceptInvitation: string) => ({ paths: { authRoute: '/api/auth', acceptInvitation, keepAccount: '/account/keep', security: '/security', waitlist: '/waitlist' } })
 
@@ -213,6 +213,16 @@ describe('the page paths', () => {
     const report = await doctor(['--only', 'auth'])
 
     expect(report.findings.filter(finding => finding.id === 'page-paths').map(finding => [finding.id, finding.status, finding.capability])).toEqual([['page-paths', 'fail', 'auth']])
+    expect(vi.mocked(runConvex).mock.calls.map(([, args]) => args)).toContainEqual(['run', 'backend:authConfig'])
+  })
+
+  it('reads auth:authConfig in an app on the scaffolded layout', async () => {
+    mkdirSync(join(rootDir, 'backend'))
+    writeFileSync(join(rootDir, 'backend', 'auth.ts'), 'export {}\n')
+    deployed.authConfig = paths('/join')
+    const report = await doctor(['--only', 'auth'])
+
+    expect(report.findings.find(finding => finding.id === 'page-paths')?.status).toBe('fail')
     expect(vi.mocked(runConvex).mock.calls.map(([, args]) => args)).toContainEqual(['run', 'auth:authConfig'])
   })
 

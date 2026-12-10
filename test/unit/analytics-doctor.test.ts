@@ -65,17 +65,20 @@ describe('the analytics-activation finding', () => {
     rmSync(root, { recursive: true, force: true })
   })
 
-  const audit = (options: string) => writeFileSync(join(root, 'backend/audit.ts'), `import { setupAudit } from 'nuxt-backend/audit'\nexport const audit = setupAudit(components, ${options})\n`)
+  const events = (options: string) => writeFileSync(join(root, 'backend/backend.ts'), `export * from 'nuxt-backend/api'\nexport const backend = defineBackend({ events: ${options} })\n`)
 
-  it('says nothing without a named activation, or without backend/audit.ts', () => {
+  it('says nothing without a named activation, or without backend/backend.ts', () => {
     expect(activationFindings(root)).toEqual([])
-    audit('{ notifications }')
+    events('{ notifications }')
     expect(activationFindings(root)).toEqual([])
   })
 
-  it('warns when no backend file records the kind setupAudit names', () => {
-    audit(`{ activation: 'app.strip_published' }`)
-    expect(activationFindings(root)).toEqual([expect.objectContaining({ id: 'analytics-activation', capability: 'analytics', status: 'warn' })])
+  it('warns when no backend file records the kind defineBackend names', () => {
+    events(`{ activation: 'app.strip_published' }`)
+    const [found] = activationFindings(root)
+    expect(found).toMatchObject({ id: 'analytics-activation', capability: 'analytics', status: 'warn' })
+    expect(found!.message).toContain('defineBackend({ events: { activation } })')
+    expect(found!.fixHint).toContain('backend.events.recordBackendEvent')
     // A generated file or a test naming it records nothing.
     mkdirSync(join(root, 'backend/_generated'))
     writeFileSync(join(root, 'backend/_generated/api.ts'), `export const kind = 'app.strip_published'\n`)
@@ -84,7 +87,19 @@ describe('the analytics-activation finding', () => {
   })
 
   it('passes once a backend file records it', () => {
+    events(`{ activation: 'app.strip_published' }`)
+    writeFileSync(join(root, 'backend/strips.ts'), `await backend.events.recordBackendEvent(ctx, { type: 'app.strip_published' })\n`)
+    expect(activationFindings(root)).toEqual([expect.objectContaining({ id: 'analytics-activation', status: 'pass' })])
+  })
+
+  it('reads setupAudit in backend/audit.ts on the scaffolded (0.6) layout', () => {
+    writeFileSync(join(root, 'backend/auth.ts'), 'export {}\n')
+    const audit = (options: string) => writeFileSync(join(root, 'backend/audit.ts'), `import { setupAudit } from 'nuxt-backend/audit'\nexport const audit = setupAudit(components, ${options})\n`)
+    expect(activationFindings(root)).toEqual([])
     audit(`{ activation: 'app.strip_published' }`)
+    const [found] = activationFindings(root)
+    expect(found).toMatchObject({ id: 'analytics-activation', status: 'warn' })
+    expect(found!.message).toContain('setupAudit({ activation })')
     writeFileSync(join(root, 'backend/strips.ts'), `await audit.recordBackendEvent(ctx, { type: 'app.strip_published' })\n`)
     expect(activationFindings(root)).toEqual([expect.objectContaining({ id: 'analytics-activation', status: 'pass' })])
   })
@@ -95,10 +110,10 @@ describe('the analytics-activation finding, in comments', () => {
     const root = mkdtempSync(join(tmpdir(), 'nb-activation-'))
     mkdirSync(join(root, 'backend'))
     writeFileSync(join(root, 'convex.json'), JSON.stringify({ functions: 'backend/' }))
-    writeFileSync(join(root, 'backend/audit.ts'), `// setupAudit(components, { activation: 'app.project_published' })\nexport const audit = setupAudit(components, { notifications })\n`)
+    writeFileSync(join(root, 'backend/backend.ts'), `// defineBackend({ events: { activation: 'app.project_published' } })\nexport const backend = defineBackend({ events: { notifications } })\n`)
     expect(activationFindings(root)).toEqual([])
-    writeFileSync(join(root, 'backend/audit.ts'), `export const audit = setupAudit(components, { activation: 'app.strip_published' })\n`)
-    writeFileSync(join(root, 'backend/strips.ts'), `// await audit.recordBackendEvent(ctx, { type: 'app.strip_published' })\n`)
+    writeFileSync(join(root, 'backend/backend.ts'), `export const backend = defineBackend({ events: { activation: 'app.strip_published' } })\n`)
+    writeFileSync(join(root, 'backend/strips.ts'), `// await backend.events.recordBackendEvent(ctx, { type: 'app.strip_published' })\n`)
     expect(activationFindings(root)[0]!.status).toBe('warn')
     rmSync(root, { recursive: true, force: true })
   })

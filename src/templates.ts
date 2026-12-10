@@ -1,631 +1,67 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import dedent from 'dedent'
-import { DEFAULT_BACKEND_PATHS } from './convex/core/paths'
-import { BRAND_FILE, renderBrandFile } from './brand-file'
-import { LABELS_FILE, renderLabelsFile } from './labels-file'
-import { PATHS_FILE, renderPathsFile } from './paths-file'
-
-const AUTH_CONFIG_TEMPLATE = dedent`
-  import { defineBackendAuthConfig } from 'nuxt-backend/auth.config'
-  import { paths } from './paths.generated'
-
-  // Trust the session tokens the backend signs, under the auth route
-  // nuxt.config names (\`backend.authRoute\`), which the Nuxt module writes
-  // to paths.generated.ts.
-  export default defineBackendAuthConfig({ paths })
-  ` + '\n'
-
-const HTTP_TEMPLATE = dedent`
-  import { registerBackendRoutes } from 'nuxt-backend/http'
-  import { httpRouter } from 'convex/server'
-  import { ai } from './ai'
-  import { authComponent, createAuth } from './auth'
-  import { billing } from './billing'
-  import { email } from './email'
-
-  // Mounts every inbound route the backend handles: the auth routes, the
-  // billing events endpoint (/billing/events, BILLING_WEBHOOK_SECRET) that
-  // keeps the reactive feature/credit cache fresh and fulfils gifts, the
-  // email events endpoint (/email/events, EMAIL_WEBHOOK_SECRET) that makes
-  // useEmailStatus reactive, and the metered AI stream endpoint (/ai/stream).
-  // Every webhook delivery is signature-verified, deduped, logged, and
-  // fail-closed (503 until its secret is set). React to events via
-  // \`setupBilling({ events })\` / \`setupEmail({ events })\`.
-  const http = httpRouter()
-  registerBackendRoutes(http, {
-    auth: { authComponent, createAuth },
-    billing,
-    email,
-    ai,
-  })
-
-  export default http
-  ` + '\n'
+import { LOCK_FILE, lockOf, packagedFunctions, renderLock } from './api-lock'
+import { CONFIG_FILE, DEFAULT_CONFIG_PARTS, renderConfigFile } from './config-file'
+import { packageDir } from './dirs'
+import { BACKEND_FILE } from './backend-file'
+import { MANAGED_FILES, type ManagedFile, stamped } from './managed-files'
 
 /**
- * The feature setup files. Each is config-free —
- * the deployment env vars are the only configuration (AUTH_SECRET + SITE_URL
- * required; the rest optional with designed fallbacks — \`nuxt-backend env push\`
- * syncs them from .env.local).
+ * The starter's functions directory, in the package: the one copy of the
+ * files a new app starts with. `npm create nuxt -- -t gh:qruto/nuxt-backend/templates/starter`
+ * clones it, and `init` and `dev` write the same files into an app that
+ * has none, read from here.
  */
-const BILLING_CATALOG_TEMPLATE = dedent`
-  import { defineBillingCatalog } from 'nuxt-backend/billing'
+const STARTER_BACKEND = join(packageDir, 'templates', 'starter', 'backend')
 
-  // Your billing catalog as code: meters, plans, packs, feature benefits, and
-  // the checkout fields they collect. Push it with
-  // \`npx nuxt-backend billing sync\` — objects are created in the billing
-  // provider (find-or-create, tagged, never deleted) and the id map lands in
-  // billing.generated.ts. A plan is sold at each interval it has a price for,
-  // one product per price, so a subscriber switches between monthly and
-  // yearly like between plans. Credit granting is provider-native: a plan's
-  // \`credits\` become a meter-credit benefit granted every cycle (a year's
-  // worth on the yearly price); a pack's are granted once at purchase. This
-  // catalog is a starting point for the sandbox: a new plan, pack or price,
-  // and a changed trial, reach /pricing on the next sync. A price or credit
-  // grant already synced is reported as drift, never rewritten: change it in
-  // the provider dashboard, or publish it under a new key. Retire a plan with
-  // \`retired: true\` — its subscribers keep it, nobody new buys it — rather
-  // than deleting it.
-  export default defineBillingCatalog({
-    meters: { credits: {} },
-    plans: {
-      starter: {
-        name: 'Starter',
-        prices: { month: 900, year: 9000 },
-        credits: { meter: 'credits', units: 100 },
-      },
-      pro: {
-        name: 'Pro',
-        prices: { month: 2900, year: 29000 },
-        credits: { meter: 'credits', units: 500 },
-        features: ['priority_support'],
-        trial: { interval: 'day', count: 14 },
-        // Pay-as-you-go past the allowance, and a field checkout collects:
-        // usage: [{ meter: 'credits', unitAmount: 5 }],
-        // customFields: ['company'],
-      },
-    },
-    packs: {
-      credits100: { name: '100 credits', price: 1000, credits: { meter: 'credits', units: 100 } },
-      credits500: { name: '500 credits', price: 4000, credits: { meter: 'credits', units: 500 } },
-    },
-    features: {
-      priority_support: { description: 'Priority support' },
-    },
-    // customFields: {
-    //   company: { type: 'text', name: 'Company' },
-    // },
-  })
-  ` + '\n'
-
-const BILLING_GENERATED_TEMPLATE = `/* Generated by \`npx nuxt-backend billing sync\` — do not edit. */
-import type { BillingCatalogIds } from 'nuxt-backend/billing'
-
-export const catalog: Partial<Record<'sandbox' | 'production', BillingCatalogIds>> = {}
-`
-
-const FEATURE_FILE_TEMPLATES: Record<string, string> = {
-  'billing.catalog.ts': BILLING_CATALOG_TEMPLATE,
-  'billing.generated.ts': BILLING_GENERATED_TEMPLATE,
-  'ai.ts': dedent`
-    import { setupAi } from 'nuxt-backend/ai'
-    import { v } from 'convex/values'
-    import { components } from './_generated/api'
-    import { billing } from './billing'
-    import { rateLimiter } from './rateLimiter'
-
-    // The rails for selling metered AI features: every metered action or
-    // stream is rate-limited (the 'ai' limit by default) and paid for in
-    // prepaid credits with reserve → run → settle, so a failed run consumes
-    // nothing. Usage lands in the billing provider as ingested events.
-    // Declare your credit meter in billing.catalog.ts.
-    // spendLimit is the most a UTC day of model calls may cost the whole app:
-    // past it, the pause_ai switch turns on until the day ends. Raise it as
-    // your app grows; a sandbox deployment, a public demo, refuses AI without one.
-    // Model ids go through the Convex AI Gateway on a paid plan, else the Vercel
-    // AI Gateway with AI_GATEWAY_API_KEY: \`gateway: 'convex'\` or \`'vercel'\`
-    // picks one (https://nuxt-backend.dev/docs/services/ai-gateway#choose-a-gateway).
-    export const ai = setupAi(components, { billing, rateLimiter, spendLimit: { usdPerDay: 10 } })
-
-    // What each person's AI calls cost, and what the safety classifier flagged:
-    // the admin console's Costs and Moderation tabs read them, for administrators only.
-    export const { getCosts, listModerationFlags } = ai.api
-
-    // A metered action — swap the echo for your model call. Costs 1 credit
-    // from the 'credits' meter per call (see billing.catalog.ts).
-    export const transform = ai.meteredAction({
-      meter: 'credits',
-      args: { prompt: v.string() },
-      handler: async (ctx, { prompt }) => {
-        // const completion = await yourModel(prompt)
-        return { echo: prompt.toUpperCase(), chargedTo: ctx.usage.entityId }
-      },
-    })
-    ` + '\n',
-  'functions.ts': dedent`
-    import { createFunctions } from 'nuxt-backend/functions'
-    import { components } from './_generated/api'
-    import { action, mutation, query } from './_generated/server'
-    import { billing } from './billing'
-    import { rateLimiter } from './rateLimiter'
-
-    // Every access tier of your backend, from this one call. Each is a
-    // drop-in for query/mutation/action that checks the caller first:
-    //   authed.query({ ... })              ctx.user (signed in, not banned)
-    //   workspace.mutation({ ... })        + ctx.workspace (fresh membership)
-    //   admin.action({ ... })              the app-wide admin role
-    //   withRole('editor').query({ ... })  an app-wide role of yours
-    //   withFeature('reports').query(...)  workspace + a plan's feature
-    // setUserRole is the internal mutation \`npx nuxt-backend doctor --fix\`
-    // runs to make your first administrator.
-    export const { authed, workspace, admin, withRole, withFeature, setUserRole } = createFunctions(
-      { query, mutation, action },
-      // Every signed-in write spends the 'write' limit (rateLimiter.ts), per account.
-      { components, billing, rateLimiter, limits: { authed: 'write', workspace: 'write' } },
-    )
-    ` + '\n',
-
-  'billing.ts': dedent`
-    import { setupBilling } from 'nuxt-backend/billing'
-    import { components } from './_generated/api'
-    import { audit } from './audit'
-    import { catalog } from './billing.generated'
-    import { email } from './email'
-    import { paths } from './paths.generated'
-
-    // Subscriptions, discounts, prepaid credits & gift purchases. Billing
-    // follows the tenant: with the default \`billTo: 'workspace'\` the active
-    // workspace owns the subscription and credits (members share them); switch to
-    // \`billTo: 'user'\` for per-user B2C billing. The billing entity resolves from
-    // identity claims automatically, configuration comes from the BILLING_* env
-    // vars (optional — billing stays empty until BILLING_ACCESS_TOKEN is set),
-    // and the reactive feature/credit cache lives inside the backend component —
-    // nothing to add to your schema. The catalog (plans, packs, credit meters)
-    // is declared in billing.catalog.ts and pushed with
-    // \`npx nuxt-backend billing sync\`, which fills billing.generated.ts.
-    // A gift's recipient hears of it through \`email\` (email.ts), which holds
-    // the template. Checkouts, plan changes, refunds, gifts and the provider's
-    // webhooks are recorded on the activity trail through \`audit\` (audit.ts).
-    // functions.ts builds its withFeature tier on this instance, and ai.ts
-    // spends credits through it; this file imports nothing from functions.ts.
-    // \`paths\` (paths.generated.ts) is the settings page its emails link to.
-    export const billing = setupBilling(components, { catalog, email, audit, paths })
-
-    // Every function the billing composables call, by name: checkout, the
-    // portal and the price list (the server sells only the catalog's plans and
-    // packs, and sends buyers back only to SITE_URL), the reactive
-    // subscription, feature and credit reads, the gifts, the subscription's
-    // lifecycle (each resolves the caller's own billing entity), the order and
-    // usage history read live from the provider, the admin-only refund and
-    // revenue metrics (the admin console's Revenue view), the free plan every new
-    // workspace starts on (internal; run by the workpool), the entitlement resync
-    // (internal; \`nuxt-backend billing resync\` runs it), and the gift sweep
-    // (internal; woken by the component's cron, and scheduled for a gift dated
-    // for later).
-    export const {
-      getPricing, getConfiguredProducts, getBillingAccess, getFeatures, getCredits,
-      getCurrentSubscription, listAllSubscriptions, syncEntitlements, syncProducts, startFreePlan, resyncEntitlements,
-      generateCheckoutLink, generateCustomerPortalUrl,
-      updateSubscription, cancelSubscription, getCancelFlow, acceptSaveOffer, uncancelSubscription,
-      cancelPendingChange, pauseSubscription, resumeSubscription,
-      getOrders, getInvoiceUrl, getUsageHistory, refundOrder, getWithdrawal, withdraw,
-      giftCheckout, getReceivedGifts, claimGift, getSentGifts, resendGift, changeGiftRecipient,
-      rescheduleGift, cancelGift, runGiftSweep, getRevenue, getBillingConsole,
-    } = billing.api
-
-    // Credits are prepaid: a credit pack is a one-time product whose Credits
-    // benefit tops up a meter balance (\`useCredits().topUp(packId)\`, or as a gift
-    // by its catalog key: \`useGifts().send('credits500', { recipientEmail })\`).
-    // Spend them from your own server code when a metered feature is used —
-    // \`spendCredits\` blocks (throws) when the balance is too low, so credits are
-    // never billed as overage. Uncomment and point \`meterId\` at your credit meter:
-    //
-    // export const consumeCredit = action({
-    //   args: { meterId: v.string() },
-    //   handler: async (ctx, { meterId }) => {
-    //     // The billing entity (active workspace or user) resolves from identity.
-    //     await billing.spendCredits(ctx, { name: 'credits', meterId })
-    //   },
-    // })
-
-    // Quotas (experimental): how many of a thing a plan allows, declared as
-    // \`quotas\` in billing.catalog.ts. Count one in the mutation that makes
-    // the thing, where the check and the count are one transaction, and give
-    // it back in the one that removes it (\`workspace\` from ./functions):
-    //
-    // export const createProject = workspace.mutation({
-    //   args: { name: v.string() },
-    //   handler: async (ctx, { name }) => {
-    //     await billing.requireQuota(ctx, 'projects')
-    //     return ctx.db.insert('projects', { name, workspaceId: ctx.workspace.id })
-    //   },
-    // })
-    ` + '\n',
-
-  'email.ts': dedent`
-    import { setupEmail } from 'nuxt-backend/email'
-    import { v } from 'convex/values'
-    import { components } from './_generated/api'
-    import { internalAction } from './_generated/server'
-    import { brand } from './brand.generated'
-    import { labels } from './labels.generated'
-    import { paths } from './paths.generated'
-
-    // Transactional + marketing email over the backend component's email module.
-    // Delivery uses the EMAIL_* env vars (optional — sends no-op until
-    // EMAIL_API_KEY is set). It also holds the templates of every email the
-    // package sends (sign-in codes, welcome, invitations, gifts): auth.ts and
-    // billing.ts send through it. Restyle one, keeping the rest of its body:
-    //   templates: { welcome: (data, { byDefault }) => ({ ...byDefault(data), subject: 'Hi!' }) }
-    // React to delivery events with
-    // \`setupEmail(components, { events: { 'email.bounced': async (ctx, event) => { ... } } })\`.
-    // \`paths\` (paths.generated.ts) is where an email's unsubscribe link opens, and
-    // \`brand\` (brand.generated.ts) the name, logo and postal address app.config
-    // declares (\`backend.brand\`): the emails name the app as its pages do.
-    // \`labels\` (labels.generated.ts) are the labels app.config sets
-    // (\`backend.labels\`): emails, notification emails and push say what the pages say.
-    export const email = setupEmail(components, { paths, brand, labels })
-
-    // The read behind useEmailStatus, and the DevTools Email tab's previews
-    // (internal: only the Convex CLI reaches them, on a dev deployment).
-    export const { getEmailStatus, previewEmails, sendEmailPreview } = email.api
-
-    // The preference center: the profile's Email section and useEmailPreferences,
-    // the unsubscribe page, and \`npx nuxt-backend email sync\` (internal).
-    export const { getEmailPreferences, setEmailTopic, unsubscribeAllTopics, getEmailLink, unsubscribeByLink, confirmEmailTopic, recordTimeZone, syncEmail } = email.api
-
-    // Announcements: the notice <BackendNotices> shows every signed-in person,
-    // and the admin console's Announcements tab that publishes it and sends its broadcast.
-    export const { getAnnouncements, dismissAnnouncement, getAnnouncementsConsole, publishAnnouncement, endAnnouncement, previewAnnouncement, sendAnnouncement, cancelAnnouncement } = email.api
-
-    // Addresses the provider stopped delivering to (a hard bounce, a complaint),
-    // mirrored from its webhook: sign-in shows them an undeliverable step instead
-    // of sending a code, and the admin console's Suppressions tab lifts one.
-    export const { getSuppressions, liftSuppression } = email.api
-
-    // Send a transactional email from your own server code: another action, a
-    // scheduled function, or \`npx convex run email:send\`. Internal on purpose —
-    // a public action that takes the recipient is an open relay on your verified
-    // domain for anyone who can sign in.
-    export const send = internalAction({
-      args: { to: v.string(), subject: v.string(), text: v.string() },
-      returns: v.union(v.string(), v.null()),
-      handler: async (ctx, args) => email.send(ctx, args),
-    })
-    ` + '\n',
-
-  'rateLimiter.ts': dedent`
-    import { setupRateLimiter } from 'nuxt-backend/rate-limit'
-    import { components } from './_generated/api'
-
-    // Application rate limiting. Pre-seeded with the package defaults
-    // (DEFAULT_LIMITS in nuxt-backend/rate-limit) — add your own named limits here.
-    export const rateLimiter = setupRateLimiter(components)
-    ` + '\n',
-
-  'workflows.ts': dedent`
-    import { defineEmailSequence, setupWorkflows } from 'nuxt-backend/workflows'
-    import { v } from 'convex/values'
-    import { components } from './_generated/api'
-
-    export const workflow = setupWorkflows(components)
-
-    // Runs once on signup (started from auth.ts's onUserCreated): a durable
-    // onboarding drip through the backend component's email module. Steps
-    // sleep durably (they survive restarts and deploys), each email is
-    // delivery-tracked, and a step returning null is skipped. Extend it, or
-    // cancel a running sequence with \`workflow.cancel(ctx, id)\`.
-    export const onSignup = defineEmailSequence(workflow, components, {
-      args: { userId: v.string(), email: v.string(), name: v.string() },
-      steps: [
-        // The packaged welcome email goes out at signup; the sequence follows up.
-        {
-          after: 3 * 24 * 60 * 60 * 1000, // three days later
-          email: ({ email, name }) => ({
-            to: email,
-            subject: 'How is it going?',
-            text: \`Hi\${name ? \` \${name}\` : ''}, you signed up three days ago. Reply to this email if anything is in your way.\`,
-          }),
-        },
-      ],
-    })
-    ` + '\n',
-
-  'audit.ts': dedent`
-    import { setupAudit } from 'nuxt-backend/audit'
-    import { components } from './_generated/api'
-    import { notifications } from './notifications'
-
-    // The activity trail. Every sign-in and sign-out, passkey and email
-    // change, signed-out device, workspace invitation, membership and role
-    // change and administrator impersonation is recorded
-    // here and kept a year: your own on /security, the workspace's on
-    // /settings for its owners and admins, and every event for admins.
-    // Record your own under \`app.\`:
-    //   await audit.recordBackendEvent(ctx, { type: 'app.project_archived', targetId: project._id })
-    // Hear of every event in an internal action of yours, taking
-    // \`{ event: vBackendEvent }\`:
-    //   setupAudit(components, { notifications, onEvent: internal.audit.onEvent })
-    // The notifications instance lets an event of your own that notify names
-    // reach the inbox as it is recorded (notifications.ts).
-    export const audit = setupAudit(components, { notifications })
-
-    // The reads behind useAuditLog and <AuditLog>, and the activation checklist
-    // behind useActivation: declare one with defineActivation, then pass it as
-    // setupAudit(components, { checklist }). Without one it reads nothing.
-    // Name the event that says a person got value from the app, the growth
-    // funnel's activation, with setupAudit(components, { activation: 'app.project_published' });
-    // until you do, a person's first event of your own counts. getSource and
-    // recordSource are behind <HowDidYouHear> and the first-touch campaign.
-    export const { listActivity, listWorkspaceActivity, listAllActivity, getActivation, dismissActivation, getSource, recordSource } = audit.api
-    ` + '\n',
-
-  'notifications.ts': dedent`
-    import { setupNotifications } from 'nuxt-backend/notifications'
-    import { components } from './_generated/api'
-    import { email } from './email'
-    import { paths } from './paths.generated'
-
-    // Notifications: the in-app inbox, email and web push. Every event the
-    // backend records about a person (a role, a passkey, an invitation, a
-    // payment, a gift, a bounce) reaches the inbox with nothing set up, live
-    // and in their language, and the kinds that allow it by email (the
-    // \`email\` instance words and sends them) and as a push to each device
-    // they allowed (PUSH_PUBLIC_KEY and PUSH_PRIVATE_KEY, which env push
-    // generates). An event of your own joins through notify: record it under
-    // \`app.\` with audit.recordBackendEvent, say what it becomes here, and give
-    // its words as labels (app.config's \`backend.labels.notifications\`, which reach
-    // the email and the push through labels.generated.ts):
-    //   notify: { 'app.project_archived': { channels: ['app', 'email', 'push'], link: event => \`/projects/\${event.targetId}\` } }
-    export const notifications = setupNotifications(components, { email, paths })
-
-    // The reads and writes behind useNotifications and <NotificationInbox>.
-    export const { listNotifications, getUnreadCount, markNotificationsRead } = notifications.api
-
-    // Each person's channels, kind by kind (the profile's Email section), the
-    // devices behind usePushSubscription, and the delivery the backend
-    // schedules for an email or a push (internal, called by name).
-    export const { getNotificationChannels, setNotificationChannel, getPushConfig, subscribePush, unsubscribePush, deliverNotification } = notifications.api
-    ` + '\n',
-
-  'account.ts': dedent`
-    import { setupAccount } from 'nuxt-backend/account'
-    import { components } from './_generated/api'
-    import { audit } from './audit'
-    import { billing } from './billing'
-    import { email } from './email'
-    import { paths } from './paths.generated'
-
-    // Export and deletion of an account. /security offers both: the export, one
-    // JSON file behind a link that expires within the hour, with the account's
-    // files as zip parts beside it, and a deletion the person confirms by typing
-    // their address. It waits out a grace period (graceMs, 30 days unless you
-    // say otherwise) the person can cancel, with a link in an email, then erases
-    // them everywhere: the backend's tables, the files, the billing customer and
-    // the email contact. Your own tables join through
-    // \`sources\`, each with an internal query that exports an account's rows
-    // and an internal mutation that erases a batch of them:
-    //   sources: { todos: { description: 'To-dos', export: internal.todos.exportFor, forget: internal.todos.forgetFor } }
-    // \`paths\` carries the keep-account page's path from nuxt.config, for the
-    // link in the deletion email.
-    export const account = setupAccount(components, { audit, billing, email, paths })
-
-    // The export behind useAccount and <AccountData>, and the providers'
-    // and your sources' part of an erasure, which it runs by this name.
-    export const {
-      exportAccountData,
-      getAccountExport,
-      eraseAccountData,
-      getAccountDeletion,
-      cancelAccountDeletion,
-      getConsents,
-      getConsentTerms,
-      grantConsent,
-      withdrawConsent,
-      chooseStorage,
-      getOnboarding,
-      completeOnboarding,
-    } = account.api
-    ` + '\n',
-
-  'admin.ts': dedent`
-    import { setupAdmin } from 'nuxt-backend/admin'
-    import { components } from './_generated/api'
-
-    // The admin console (/admin): every account and every workspace, for the
-    // app-wide admin role, read fresh on every call. Workspaces are read-only:
-    // an admin acts inside one only by impersonating a member, for thirty
-    // minutes at most, and an admin's own account is never impersonated.
-    // Make the first admin with \`npx nuxt-backend doctor --fix\`, which asks
-    // for your address.
-    const admin = setupAdmin(components)
-
-    // The reads behind useAdmin, <AdminUsers> and <AdminWorkspaces>, and the
-    // Analytics tab's growth funnel (getFunnel), counted inside the deployment.
-    export const { listUsers, getUser, listWorkspaces, getWorkspace, getFunnel } = admin.api
-    ` + '\n',
-
-  'webhooks.ts': dedent`
-    import { setupWebhooks } from 'nuxt-backend/admin'
-    import { components } from './_generated/api'
-
-    // The webhook delivery log of both providers (/billing/events and
-    // /email/events), for the app-wide admin role, read fresh on every call:
-    // the admin console's Webhooks tab and DevTools' webhook feed. Replay asks
-    // the provider to send a delivery again, signed, to the same route; it
-    // takes a recent sign-in and is recorded on the activity trail.
-    export const webhooks = setupWebhooks(components)
-
-    export const { getWebhookDeliveries, replayWebhookDelivery } = webhooks.api
-    ` + '\n',
-
-  'flags.ts': dedent`
-    import { defineFlags, setupFlags } from 'nuxt-backend/flags'
-    import { components } from './_generated/api'
-    import { audit } from './audit'
-    import { billing } from './billing'
-
-    // Feature flags, read inside your own queries and mutations, and the
-    // kill switches the package honors: pause sign-ups, checkout or AI, and
-    // put up a maintenance banner. Flip them from the admin console's Flags
-    // tab; every change takes a recent sign-in and is recorded on the
-    // activity trail. Declare yours here, then read one on the server:
-    //   await flags.requireFlag(ctx, 'newEditor')
-    // and in a page: const { isEnabled } = useFlag('newEditor')
-    // A flag with variants is an experiment: read it with useExperiment(key)
-    // in a page and flags.variant(ctx, key) on the server, and compare the
-    // variants in the admin console's Analytics tab.
-    export const flags = setupFlags(components, {
-      flags: defineFlags({
-        // newEditor: { default: false, description: 'The rewritten editor.' },
-      }),
-      audit,
-      // A flag's plan targets match the plans the caller's billing entity is on.
-      billing,
-    })
-
-    // The reads behind useFlag, useExperiment, useFlagAdmin, <BackendNotices>,
-    // the Flags tab and the Experiments view.
-    export const { getFlags, listFlags, setFlag, exposeExperiment, getExperiments } = flags.api
-    ` + '\n',
-
+/** One of the starter's files, as the package ships it. */
+function starter(file: string): string {
+  return readFileSync(join(STARTER_BACKEND, file), 'utf8')
 }
 
 /**
- * Default `convex.config.ts`: the explicit app definition — every component
- * imported and mounted in the root file, one `app.use` each. Deliberately
- * NOT a one-call helper: current (2026-08) Convex backends crash the push
- * (`start_push 500`) when a `convex.config` import is reached through an
- * intermediate module or `app.use` runs in a loop. Mounts the all-in-one
- * `backend` component (auth + email + billing + gifts) plus the upstream
- * components its setup helpers use (persistent text streaming, Polar, rate
- * limiter, sharded counter for plan quotas, workflows, workpool),
- * declares the deployment env via `backendEnv`, and forwards the email env.
+ * A record whose values are read on first use. The Nuxt module imports this
+ * file's neighbours at every start, and only the CLI reads a template.
  */
-const DEFAULT_CONVEX_CONFIG = dedent`
-  import { defineApp } from 'convex/server'
-  import { backendEnv } from 'nuxt-backend/app'
-  import backend from 'nuxt-backend/convex.config'
-  import persistentTextStreaming from '@convex-dev/persistent-text-streaming/convex.config'
-  import polar from '@convex-dev/polar/convex.config'
-  import rateLimiter from '@convex-dev/rate-limiter/convex.config'
-  import shardedCounter from '@convex-dev/sharded-counter/convex.config'
-  import workflow from '@convex-dev/workflow/convex.config'
-  import workpool from '@convex-dev/workpool/convex.config'
-
-  // Explicit on purpose. Convex discovers components by intercepting every
-  // \`convex.config\` import while bundling this file, and current backends
-  // reject the push (start_push 500) when such an import is reached through an
-  // intermediate module or the components are mounted in a loop — so every
-  // component is imported and mounted right here, one app.use() per component.
-  // Mount your own components after them: the action cache, an aggregate,
-  // migrations or crons, when your code imports one.
-  //
-  // The env contract is the package's: AUTH_SECRET + SITE_URL are required,
-  // the rest optional with designed fallbacks (\`npx nuxt-backend env push\`
-  // syncs them from .env.local). Extend it with your own vars:
-  // defineApp({ env: { ...backendEnv, MY_VAR: v.optional(v.string()) } })
-  const app = defineApp({ env: backendEnv })
-
-  // Components are isolated from the app env — forward the email config by
-  // reference so the deployment's values reach the backend component (auth,
-  // email, billing cache, gifts — the email provider is nested inside).
-  app.use(backend, {
-    env: {
-      BACKEND_ENVIRONMENT: app.env.BACKEND_ENVIRONMENT,
-      EMAIL_API_KEY: app.env.EMAIL_API_KEY,
-      EMAIL_FROM: app.env.EMAIL_FROM,
-      EMAIL_WEBHOOK_SECRET: app.env.EMAIL_WEBHOOK_SECRET,
-      MONITORING_DSN: app.env.MONITORING_DSN,
-    },
-  })
-  app.use(persistentTextStreaming)
-  app.use(polar)
-  app.use(rateLimiter)
-  app.use(shardedCounter)
-  app.use(workflow)
-  app.use(workpool)
-
-  export default app
-  ` + '\n'
+function lazy<Key extends string>(entries: Record<Key, () => string>): Readonly<Record<Key, string>> {
+  const held: Partial<Record<Key, string>> = {}
+  const record = {} as Record<Key, string>
+  for (const key of Object.keys(entries) as Key[]) {
+    Object.defineProperty(record, key, { enumerable: true, get: () => held[key] ??= entries[key]() })
+  }
+  return record
+}
 
 /**
- * Auto-scaffolded backend file templates.
+ * The managed files' text for this version, each with its marker stamped
+ * (src/managed-files.ts): what the CLI writes and measures an app's own
+ * against.
  *
- * Each key is a filename relative to the backend functions directory;
- * the value is the file content that will be written when the file
- * does not yet exist.
+ * @internal
+ */
+export const MANAGED_FILE_TEMPLATES = lazy(Object.fromEntries(MANAGED_FILES.map(file => [file, () => stamped(starter(file))])) as Record<ManagedFile, () => string>)
+
+/**
+ * The files of a new app's functions directory, by name: `backend.ts`
+ * (the app's own), the three managed files, `config.generated.ts` at its
+ * defaults until the Nuxt module writes the app's own, and the lock of the
+ * functions this version deploys.
+ *
+ * The first four are the starter's own files (templates/starter/backend);
+ * the last two are rendered by the code that keeps them, and the starter
+ * holds what it renders (`pnpm generate`).
  *
  * Exported for the scaffolder and its tests.
  *
  * @internal
  */
-export const BACKEND_FILE_TEMPLATES: Record<string, string> = {
-  'convex.config.ts': DEFAULT_CONVEX_CONFIG,
-  'auth.config.ts': AUTH_CONFIG_TEMPLATE,
-  'auth.ts': dedent`
-    import { setupAuth } from 'nuxt-backend/auth'
-    import { components, internal } from './_generated/api'
-    import { query } from './_generated/server'
-    import { account } from './account'
-    import { audit } from './audit'
-    import { email } from './email'
-    import { paths } from './paths.generated'
-    import { rateLimiter } from './rateLimiter'
-    import { workflow } from './workflows'
-
-    export const {
-      authComponent,
-      createAuth,
-      getAuthUser,
-      authConfig,
-      updateProfile,
-      listSessions,
-      revokeSession,
-      listSignInAlerts,
-    } = setupAuth(components, query, {
-      // App-wide roles (admin plugin) and workspaces
-      // come built in, with a personal workspace per user and emailed
-      // workspace invitations with an /accept-invitation page. Customize them
-      // with \`admin: { … }\` and \`workspaces: { … }\`: how long invitations
-      // last, and onCreate / onMemberAdded / onMemberRemoved.
-      //
-      // The auth route and the pages the auth emails link to, as nuxt.config
-      // declares them (\`backend.authRoute\`, \`backend.pages\`): the Nuxt module
-      // writes them to paths.generated.ts.
-      paths,
-      // Every auth email (sign-in and email-change codes, welcome,
-      // invitations) goes out through email.ts, which holds the templates.
-      email,
-      // Throttle code sends and other auth-sensitive flows.
-      rateLimiter,
-      // Record sign-ins, passkeys, workspace and administrator changes on the
-      // activity trail through audit.ts, so they reach its onEvent too.
-      audit,
-      // Erase a deleted account everywhere through account.ts: the backend's
-      // tables, the billing customer, the email contact and your sources.
-      account,
-      // Launching in phases (early access, invite only)? Add backend/access.ts
-      // with setupAccess, and pass it here as \`access\`.
-      // Start the onboarding sequence (workflows.ts) when a user signs up. The
-      // packaged welcome email has already gone out.
-      onUserCreated: async (ctx, user) => {
-        await workflow.start(ctx, internal.workflows.onSignup, {
-          userId: user.id,
-          email: user.email,
-          name: user.name,
-        })
-      },
-    })
-    ` + '\n',
-  'http.ts': HTTP_TEMPLATE,
-  ...FEATURE_FILE_TEMPLATES,
-  // The paths nuxt.config declares, at their defaults until the module writes the app's own.
-  [PATHS_FILE]: renderPathsFile(DEFAULT_BACKEND_PATHS),
-  // The brand app.config declares, empty until the module writes the app's own.
-  [BRAND_FILE]: renderBrandFile({}),
-  // The labels app.config sets, empty until the module writes the app's own.
-  [LABELS_FILE]: renderLabelsFile({}),
-}
+export const BACKEND_FILE_TEMPLATES: Readonly<Record<string, string>> = lazy<string>({
+  [BACKEND_FILE]: () => starter(BACKEND_FILE),
+  ...Object.fromEntries(MANAGED_FILES.map(file => [file, () => MANAGED_FILE_TEMPLATES[file]])),
+  [CONFIG_FILE]: () => renderConfigFile(DEFAULT_CONFIG_PARTS),
+  [LOCK_FILE]: () => renderLock(lockOf(packagedFunctions())),
+})
 
 /**
  * `layouts/default.vue`, the frame `npx nuxt-backend init` writes beside an

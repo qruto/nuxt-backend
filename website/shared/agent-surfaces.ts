@@ -142,8 +142,9 @@ export const LLMS_DETAILS: string[] = [
   `How to work on an app: install the skills first. The core skill, \`${CORE_SKILL.name}\`, holds the rules, the CLI and `
   + `the env, and routes each task to a task skill (${TASK_SKILL_NAMES}); in an app, the copies in `
   + '`node_modules/nuxt-backend/skills/` match the installed version. Read a page through its `.md` twin. Never edit '
-  + '`backend/_generated/`: `convex dev` rewrites it. Keep the scaffolded exports in `backend/`, which the '
-  + 'composables call by name: add functions beside them, never rename or delete them. Use the package\'s neutral '
+  + '`backend/_generated/`: `convex dev` rewrites it. Keep `export * from \'nuxt-backend/api\'` in '
+  + '`backend/backend.ts`, which serves the functions the composables call by name: add yours in other files, '
+  + 'and never edit a file whose first line is `// nuxt-backend: managed`. Use the package\'s neutral '
   + `names, never a provider's: check a name against \`${SURFACE_URL}\` before you write it, and look up a 0.1 name `
   + `in \`${RENAMES_URL}\`. Name the env you add by what it does, and never author or rename a \`CONVEX_*\` `
   + 'variable: the Convex CLI owns those. Verify with `npx nuxt-backend doctor --json`, and open `/d/<finding-id>` '

@@ -86,6 +86,30 @@
           "to": "/docs/reference/cli/diagnostics#labels-file"
         },
         {
+          "name": "backend-file",
+          "to": "/docs/reference/cli/diagnostics#backend-file"
+        },
+        {
+          "name": "config-file",
+          "to": "/docs/reference/cli/diagnostics#config-file"
+        },
+        {
+          "name": "managed-files",
+          "to": "/docs/reference/cli/diagnostics#managed-files"
+        },
+        {
+          "name": "api-lock",
+          "to": "/docs/reference/cli/diagnostics#api-lock"
+        },
+        {
+          "name": "api-overrides",
+          "to": "/docs/reference/cli/diagnostics#api-overrides"
+        },
+        {
+          "name": "api-exports",
+          "to": "/docs/reference/cli/diagnostics#api-exports"
+        },
+        {
           "name": "dev-script",
           "to": "/docs/reference/cli/diagnostics#dev-script"
         },
@@ -727,6 +751,10 @@
         {
           "name": "billing-meter-usage",
           "to": "/docs/reference/cli/diagnostics#billing-meter-usage"
+        },
+        {
+          "name": "billing-sweep-handle",
+          "to": "/docs/reference/cli/diagnostics#billing-sweep-handle"
         },
         {
           "name": "billing-organization",
@@ -1721,9 +1749,9 @@
       "kind": "Findings",
       "items": [
         {
-          "name": "115 in all",
+          "name": "122 in all",
           "to": "/docs/reference/cli/diagnostics",
-          "label": "115 findings in all"
+          "label": "122 findings in all"
         }
       ]
     }
@@ -1733,6 +1761,10 @@
       "kind": "Your files",
       "items": [
         {
+          "name": "backend/backend.ts",
+          "to": "/docs/reference/configuration/project-files#every-file"
+        },
+        {
           "name": "backend/convex.config.ts",
           "to": "/docs/reference/configuration/project-files#every-file"
         },
@@ -1741,75 +1773,15 @@
           "to": "/docs/reference/configuration/project-files#every-file"
         },
         {
-          "name": "backend/auth.ts",
-          "to": "/docs/reference/configuration/project-files#every-file"
-        },
-        {
           "name": "backend/http.ts",
           "to": "/docs/reference/configuration/project-files#every-file"
         },
         {
-          "name": "backend/billing.catalog.ts",
+          "name": "backend/config.generated.ts",
           "to": "/docs/reference/configuration/project-files#every-file"
         },
         {
-          "name": "backend/ai.ts",
-          "to": "/docs/reference/configuration/project-files#every-file"
-        },
-        {
-          "name": "backend/functions.ts",
-          "to": "/docs/reference/configuration/project-files#every-file"
-        },
-        {
-          "name": "backend/billing.ts",
-          "to": "/docs/reference/configuration/project-files#every-file"
-        },
-        {
-          "name": "backend/email.ts",
-          "to": "/docs/reference/configuration/project-files#every-file"
-        },
-        {
-          "name": "backend/rateLimiter.ts",
-          "to": "/docs/reference/configuration/project-files#every-file"
-        },
-        {
-          "name": "backend/workflows.ts",
-          "to": "/docs/reference/configuration/project-files#every-file"
-        },
-        {
-          "name": "backend/audit.ts",
-          "to": "/docs/reference/configuration/project-files#every-file"
-        },
-        {
-          "name": "backend/notifications.ts",
-          "to": "/docs/reference/configuration/project-files#every-file"
-        },
-        {
-          "name": "backend/account.ts",
-          "to": "/docs/reference/configuration/project-files#every-file"
-        },
-        {
-          "name": "backend/admin.ts",
-          "to": "/docs/reference/configuration/project-files#every-file"
-        },
-        {
-          "name": "backend/webhooks.ts",
-          "to": "/docs/reference/configuration/project-files#every-file"
-        },
-        {
-          "name": "backend/flags.ts",
-          "to": "/docs/reference/configuration/project-files#every-file"
-        },
-        {
-          "name": "backend/paths.generated.ts",
-          "to": "/docs/reference/configuration/project-files#every-file"
-        },
-        {
-          "name": "backend/brand.generated.ts",
-          "to": "/docs/reference/configuration/project-files#every-file"
-        },
-        {
-          "name": "backend/labels.generated.ts",
+          "name": "backend/api.lock.json",
           "to": "/docs/reference/configuration/project-files#every-file"
         }
       ]
@@ -1817,10 +1789,6 @@
     {
       "kind": "Regenerated files",
       "items": [
-        {
-          "name": "backend/billing.generated.ts",
-          "to": "/docs/reference/configuration/project-files#every-file"
-        },
         {
           "name": "backend/_generated/",
           "to": "/docs/reference/configuration/project-files#every-file"

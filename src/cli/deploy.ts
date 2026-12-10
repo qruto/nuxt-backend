@@ -3,6 +3,7 @@ import { defineCommand } from 'citty'
 import { runConvex, spawnConvex } from '../convex-cli'
 import { runDoctorChecks } from '../doctor'
 import { deploymentBackendEnvironment, deploymentEnvNames, deploymentFunctionSpec, nonProductionDeployKey, readEnvFiles, setDeploymentEnv } from '../env-push'
+import { keepManagedFiles } from '../scaffold'
 import { runBillingSync } from './billing'
 import { runEmailSync } from './email'
 import { progress, withContract } from './contract'
@@ -13,6 +14,7 @@ import { ensureEmailWebhook } from './deploy/email-webhook'
 import { buildCommandAdvice, deployHost } from './deploy/host'
 import { runDeploy, type DeployBackend } from './deploy/run'
 import { migrateDeployment } from './upgrade/data'
+import { functionPath } from '../layout'
 
 /** The name of the deploy key `deploy` creates for the app's host. */
 const HOST_KEY_NAME = 'nuxt-backend-host'
@@ -35,9 +37,13 @@ function convexBackend(rootDir: string, { json }: { json: boolean }): DeployBack
     },
     setEnv: (name, value) => setDeploymentEnv(rootDir, name, value, prod),
     // At a terminal the push prints as it goes; under --json its output stays off stdout.
-    push: () => json
-      ? runConvex(rootDir, ['deploy'], { timeout: 600_000 }).then(() => 0, () => 1)
-      : spawnConvex(rootDir, ['deploy']),
+    push: () => {
+      // A managed file an earlier version wrote takes this version's text before the push.
+      keepManagedFiles(rootDir, progress(json))
+      return json
+        ? runConvex(rootDir, ['deploy'], { timeout: 600_000 }).then(() => 0, () => 1)
+        : spawnConvex(rootDir, ['deploy'])
+    },
     url: async () => (await deploymentFunctionSpec(rootDir, prod))?.url ?? null,
     createDeployKey: async () => deployKeyOf((await runConvex(rootDir, ['deployment', 'token', 'create', HOST_KEY_NAME, '--prod'])).stdout),
   }
@@ -78,7 +84,7 @@ export const deploy = withContract('deploy', {
         return
       }
       const print = (line: string) => console.error(line)
-      process.exitCode = await runBuild({ backend: convexBackend(rootDir, { json: false }), convexDeploy: deployArgs => spawnConvex(rootDir, deployArgs), env: process.env, packageManager: packageManagerOf(rootDir), migrate: () => migrateDeployment(rootDir, { prod: true, dryRun: false, print, command: 'deploy --build' }), print })
+      process.exitCode = await runBuild({ backend: convexBackend(rootDir, { json: false }), convexDeploy: deployArgs => spawnConvex(rootDir, deployArgs), env: process.env, packageManager: packageManagerOf(rootDir), productSync: functionPath(rootDir, 'billing', 'syncProducts'), migrate: () => migrateDeployment(rootDir, { prod: true, dryRun: false, print, command: 'deploy --build' }), print })
       return
     }
     const key = nonProductionDeployKey({ ...readEnvFiles(rootDir), ...process.env })

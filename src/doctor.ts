@@ -26,6 +26,11 @@ import { GATEWAY_KEY_FIX, GATEWAY_ORDER_UNREAD, gatewayKeyIsTheFix } from './cap
 import { capabilityOfGroup, type CapabilityName } from './capabilities'
 import { billingWebhookSecretHint, collectPreflightFindings } from './preflight'
 import { resolveFunctionsDir } from './scaffold'
+import { backendLayoutFindings, sweepHandleFindings } from './api-doctor'
+import { lockLocation, readLock } from './api-lock'
+import { type BackendFile, backendFileOf, setsOption } from './backend-file'
+import { configFileFinding, configPartsOf } from './config-file'
+import { BACKEND_MODULE, backendFileName, byLayout, functionPath, usesScaffoldedLayout } from './layout'
 import { missingContractFunctions } from './contract'
 import type { ModulePagesOptions } from './pages'
 import { BACKEND_PATH_KEYS, type BackendPaths } from './convex/core/paths'
@@ -112,9 +117,14 @@ async function loadedBackendOptions(appConfig: () => Promise<AppConfig | null>):
   return config ? pathsSourceOf(config) : null
 }
 
-/** The files the module generates, against what nuxt.config and app.config declare: the paths, brand and labels files, with codegen. */
+/**
+ * The files the module generates, against what nuxt.config and app.config
+ * declare, with codegen: `config.generated.ts`, or the paths, brand and
+ * labels files of an app still on the 0.6 layout.
+ */
 async function generatedFileFindings(rootDir: string, appConfig: () => Promise<AppConfig | null>): Promise<PreflightFinding[]> {
   const config = await appConfig() as never
+  if (!usesScaffoldedLayout(rootDir)) return [codegenFinding(rootDir), ...configFileFinding(rootDir, await configPartsOf(config))]
   return [codegenFinding(rootDir), ...pathsFileFinding(rootDir, await loadedBackendOptions(appConfig)), ...brandFileFinding(rootDir, await appBrandOf(config)), ...labelsFileFinding(rootDir, await appLabelsOf(config))]
 }
 
@@ -146,7 +156,7 @@ type DeployedAuthConfig = Partial<BackendPaths>
  */
 async function deployedAuthConfig(rootDir: string, prod: boolean): Promise<DeployedAuthConfig | null> {
   try {
-    const { stdout } = await runConvex(rootDir, ['run', ...deploymentFlags({ prod }), 'auth:authConfig'])
+    const { stdout } = await runConvex(rootDir, ['run', ...deploymentFlags({ prod }), functionPath(rootDir, 'auth', 'authConfig')])
     const parsed = JSON.parse(stdout) as { paths?: Record<string, unknown> }
     const config: DeployedAuthConfig = {}
     for (const key of BACKEND_PATH_KEYS) {
@@ -165,15 +175,29 @@ async function deployedAuthConfig(rootDir: string, prod: boolean): Promise<Deplo
  * every name in the contract must exist as a deployed function, or the
  * matching composable silently degrades to undefineds.
  */
-function functionContractFindings(identifiers: ReadonlySet<string>): PreflightFinding[] {
-  const missing = missingContractFunctions(identifiers)
+function functionContractFindings(rootDir: string, identifiers: ReadonlySet<string>): PreflightFinding[] {
+  if (usesScaffoldedLayout(rootDir)) {
+    const missing = missingContractFunctions(identifiers)
+    return [missing.length === 0
+      ? finding('function-contract', 'pass', 'All functions the composables bind to are deployed.')
+      : finding(
+          'function-contract',
+          'fail',
+          `Deployed functions missing: ${missing.join(', ')} — the matching composables (useBilling/useCredits/useGifts/useFeatures/useEmailStatus/useAuth) degrade to undefineds.`,
+          'A backend/ file was renamed or its exports trimmed. Restore with `npx nuxt-backend init`, then let `npx convex dev` push.',
+        )]
+  }
+  // The lock is the contract: each public function it lists, under the one module.
+  const lock = readLock(rootDir)
+  if (!lock || 'unreadable' in lock) return []
+  const missing = missingContractFunctions(identifiers, Object.keys(lock.functions).map(name => `${BACKEND_MODULE}:${name}`))
   return [missing.length === 0
-    ? finding('function-contract', 'pass', 'All functions the composables bind to are deployed.')
+    ? finding('function-contract', 'pass', `The deployment has the ${Object.keys(lock.functions).length} public functions ${lockLocation(rootDir).name} lists.`)
     : finding(
         'function-contract',
         'fail',
-        `Deployed functions missing: ${missing.join(', ')} — the matching composables (useBilling/useCredits/useGifts/useFeatures/useEmailStatus/useAuth) degrade to undefineds.`,
-        'A backend/ file was renamed or its exports trimmed. Restore with `npx nuxt-backend init`, then let `npx convex dev` push.',
+        `Deployed functions missing: ${missing.slice(0, 12).join(', ')}${missing.length > 12 ? ` and ${missing.length - 12} more` : ''} — the composables that call them get nothing back.`,
+        'The deployment holds another version\'s push, or backend.ts leaves them out. Push with `npx nuxt-backend dev` (`npx nuxt-backend deploy` for production).',
       )]
 }
 
@@ -363,7 +387,7 @@ async function billingProviderFindings(rootDir: string, env: Record<string, stri
 
 /** The email setup as the deployment's own email sync reads it, as a dry run; nothing when it cannot run, or the deployment has no `email:syncEmail`. */
 async function emailSetupFindings(rootDir: string, { prod, reachable, identifiers }: { prod: boolean, reachable: boolean, identifiers: ReadonlySet<string> | null | undefined }): Promise<PreflightFinding[]> {
-  if (!reachable || !identifiers?.has('email:syncEmail')) return []
+  if (!reachable || !identifiers?.has(functionPath(rootDir, 'email', 'syncEmail'))) return []
   try {
     const report = await runEmailSync(rootDir, { prod, dryRun: true })
     return report ? emailSyncFindings(report, { prod }) : []
@@ -755,7 +779,8 @@ function deploymentRoute(kind: ReturnType<typeof computeDeployment>['kind'], pro
  */
 function deploymentEnvFindings(rootDir: string, deployed: string[] | null, { prod, local, linked, cloud, posture }: { prod: boolean, local: boolean, linked: boolean, cloud: boolean, posture: ProductionPosture | null }): PreflightFinding[] {
   // A sandbox production that re-exports the dev inbox's reader publishes it on purpose: unset, its demo reads no code.
-  const sandboxInbox = prod && posture?.environment === 'sandbox' && reExportsName(rootDir, 'getSandboxInbox')
+  // (The star of backend.ts always exports it; a 0.6 email.ts says so by name.)
+  const sandboxInbox = prod && posture?.environment === 'sandbox' && (!usesScaffoldedLayout(rootDir) || reExportsName(rootDir, 'getSandboxInbox'))
   if (!deployed) {
     return [finding('deployment-env', 'warn', 'Could not read the deployment env (no deployment configured, or `npx convex env list` failed).', 'Run `npx convex dev` once to provision, then re-run doctor.')]
   }
@@ -905,6 +930,16 @@ async function envDefaultsFindings(rootDir: string): Promise<PreflightFinding[]>
       )]
 }
 
+/**
+ * Whether the deployment serves the metered AI stream, so its route is
+ * probed: a function of `ai.ts` is deployed in the 0.6 layout, `backend.ts`
+ * sets its `ai` key in the other. Probed when neither can be read.
+ */
+function servesAiStream(rootDir: string, identifiers: ReadonlySet<string> | null | undefined, file: BackendFile | null): boolean {
+  if (usesScaffoldedLayout(rootDir)) return identifiers ? [...identifiers].some(id => id.startsWith('ai:')) : true
+  return setsOption(file, 'ai') !== false
+}
+
 /** Whether the app's `backend/email.ts` re-exports `name`: `submitContactMessage` makes it a contact form, `getSandboxInbox` publishes the dev inbox. */
 function reExportsName(rootDir: string, name: string): boolean {
   const file = join(rootDir, 'backend', 'email.ts')
@@ -922,7 +957,9 @@ function reExportsName(rootDir: string, name: string): boolean {
  * production's app, and .env.local is what it must not share. A Vercel
  * link (or a run on Vercel) says the app's server signs proofs.
  */
-function protectionInput(rootDir: string, { prod, deployed, env, local, siteUrl }: { prod: boolean, deployed: string[] | null, env: Record<string, string | undefined>, local: boolean, siteUrl: string | undefined }): ProtectionDoctorInput {
+function protectionInput(rootDir: string, { prod, deployed, env, local, siteUrl, backendFile }: { prod: boolean, deployed: string[] | null, env: Record<string, string | undefined>, local: boolean, siteUrl: string | undefined, backendFile: BackendFile | null }): ProtectionDoctorInput {
+  // In the 0.6 layout a file says each; in the other, the key of defineBackend that turns it on.
+  const scaffolded = usesScaffoldedLayout(rootDir)
   return {
     env: prod ? process.env : env,
     ...(prod ? { devEnv: readEnvFiles(rootDir) } : {}),
@@ -930,8 +967,8 @@ function protectionInput(rootDir: string, { prod, deployed, env, local, siteUrl 
     prod,
     local,
     vercel: process.env.VERCEL === '1' || existsSync(join(rootDir, '.vercel', 'project.json')),
-    waitlist: existsSync(join(rootDir, 'backend', 'waitlist.ts')),
-    contact: reExportsName(rootDir, 'submitContactMessage'),
+    waitlist: scaffolded ? existsSync(join(rootDir, 'backend', 'waitlist.ts')) : setsOption(backendFile, 'access.waitlist') === true,
+    contact: scaffolded ? reExportsName(rootDir, 'submitContactMessage') : setsOption(backendFile, 'email.contact') === true,
     ...(siteUrl ? { siteUrl } : {}),
   }
 }
@@ -984,25 +1021,29 @@ async function deployedSurfaceFindings(rootDir: string, { prod, deployed, env, l
   // report nothing when it is unreadable) run side by side.
   // Bot protection: the deployment's names, the keys visible here, and a
   // proof signed with the secret here, which the deployment takes or not.
-  const [routes, pages, protection, site, admins, email, billing] = await Promise.all([
+  const backendFile = await backendFileOf(rootDir)
+  const [routes, pages, protection, site, admins, email, billing, sweeps] = await Promise.all([
     probes && probeSiteUrl
-      ? webhookRouteFindings(probeSiteUrl, { ai: identifiers ? [...identifiers].some(id => id.startsWith('ai:')) : true, wants, prod })
+      ? webhookRouteFindings(probeSiteUrl, { ai: servesAiStream(rootDir, identifiers, backendFile), wants, prod })
       : [],
     authConfig ? pagePathFindings(appConfig, authConfig) : [],
-    wants('protection') ? protectionFindings(protectionInput(rootDir, { prod, deployed, env, local, siteUrl: probeSiteUrl })) : [],
+    wants('protection') ? protectionFindings(protectionInput(rootDir, { prod, deployed, env, local, siteUrl: probeSiteUrl, backendFile })) : [],
     prod ? liveSiteFindings(posture, { appConfig, deploymentUrl, wants }) : [],
     // The first administrator, read off the deployment's auth tables.
-    reachable && wants('auth') ? deploymentHasAdmin(rootDir, { prod }).then(hasAdmin => adminBootstrapFindings(hasAdmin, { prod })) : [],
+    reachable && wants('auth') ? deploymentHasAdmin(rootDir, { prod }).then(hasAdmin => adminBootstrapFindings(hasAdmin, { prod, rootDir })) : [],
     // The topics, the webhook's events and the key's reach, as the deployment's own email sync reads them (a dry run).
     emailSetupFindings(rootDir, { prod, reachable: reachable && wants('email'), identifiers }),
     wants('billing') ? billingProviderFindings(rootDir, env, { prod, reachable, siteUrl: probeSiteUrl }) : [],
+    // A sweep the component still wakes for a domain backend.ts dropped.
+    reachable && wants('billing') && !usesScaffoldedLayout(rootDir) ? sweepHandleFindings(rootDir, { prod }) : [],
   ])
   return [
     ...routes,
     ...billing,
+    ...sweeps,
     ...protection,
     // The composable function contract.
-    ...identifiers && wants('scaffold') ? functionContractFindings(identifiers) : [],
+    ...identifiers && wants('scaffold') ? functionContractFindings(rootDir, identifiers) : [],
     ...pages,
     ...admins,
     ...email,
@@ -1082,8 +1123,13 @@ function aiSpendLimitFinding(rootDir: string, posture: ProductionPosture): Prefl
     'ai-spend-limit',
     'warn',
     'Production is a sandbox (BACKEND_ENVIRONMENT=sandbox), and setupAi sets no spendLimit: every metered call, stream, job and chat reply is refused (not_ready, reason no_budget).',
-    'Pass `spendLimit: { usdPerDay }` to setupAi in backend/ai.ts: once a UTC day costs that much, pause_ai turns on until the day ends.',
+    `Pass \`spendLimit: { usdPerDay }\` to ${aiOptionsAt(rootDir)}: once a UTC day costs that much, pause_ai turns on until the day ends.`,
   )]
+}
+
+/** Where the AI options are set: the `ai` key of defineBackend, or setupAi in a 0.6 app's ai.ts. */
+function aiOptionsAt(rootDir: string): string {
+  return byLayout(rootDir, `the \`ai\` key of defineBackend in ${backendFileName(rootDir)}`, 'setupAi in backend/ai.ts')
 }
 
 /** Each gateway by name, and its own cap in dollars: where it lives, and how to set it. Neither is read here. */
@@ -1141,7 +1187,7 @@ function aiGatewayBudgetFinding(rootDir: string, posture: ProductionPosture, { d
     'ai-gateway-budget',
     'warn',
     `${through}, and setupAi sets no spendLimit: nothing doctor can read caps what they cost in dollars. ${unchecked}`,
-    `Pass \`spendLimit: { usdPerDay }\` to setupAi in backend/ai.ts: once a UTC day costs that much, AI pauses itself until the day ends. And cap the gateway: ${fixes}`,
+    `Pass \`spendLimit: { usdPerDay }\` to ${aiOptionsAt(rootDir)}: once a UTC day costs that much, AI pauses itself until the day ends. And cap the gateway: ${fixes}`,
   )]
 }
 
@@ -1157,10 +1203,11 @@ const BETTER_AUTH_ONLY: ReadonlySet<string> = new Set(['auth-secret', 'site-url'
 /** In Convex Auth mode, what runs and what is off, in place of the checks that do not apply. */
 const authProviderFinding = (): PreflightFinding => finding('auth-provider', 'warn', `${CONVEX_AUTH_NOTICE} The checks of AUTH_SECRET, SITE_URL, the /api/auth proxy and billing do not apply, and are left out.`, `What runs, and how to set it up: ${CONVEX_AUTH_DOCS_URL}`)
 
-/** The scaffold's own checks, on local files only: the generated files, the dev script, the mounts and routes, the agent files, `.env.example` and name collisions. */
+/** The scaffold's own checks, on local files only: the generated files, `backend.ts` with the managed files and the lock, the dev script, the mounts and routes, the agent files, `.env.example` and name collisions. */
 async function scaffoldFindings(rootDir: string, appConfig: () => Promise<AppConfig | null>): Promise<PreflightFinding[]> {
   return [
     ...await generatedFileFindings(rootDir, appConfig),
+    ...usesScaffoldedLayout(rootDir) ? [] : await backendLayoutFindings(rootDir),
     ...devScriptFinding(rootDir),
     await convexConfigFinding(rootDir),
     agentFilesFinding(rootDir, installedVersion(rootDir)),
@@ -1256,7 +1303,7 @@ export async function runDoctorChecks(rootDir: string, { prod, only, deployedNam
     ...catalog,
     ...metrics,
   ].filter(reported => wantsCapability(reported.capability) && !(convexAuth && BETTER_AUTH_ONLY.has(reported.id)))
-  return prod ? productionFindings(findings, { posture, launch }) : findings
+  return prod ? productionFindings(findings, { posture, launch, startFreePlan: functionPath(rootDir, 'billing', 'startFreePlan') }) : findings
 }
 
 /**
@@ -1265,7 +1312,7 @@ export async function runDoctorChecks(rootDir: string, { prod, only, deployedNam
  * purpose), and so has billing's launch state: before billing launches, the
  * findings that only say so warn rather than fail (`billing-launch`).
  */
-function productionFindings(findings: PreflightFinding[], { posture, launch }: { posture: ProductionPosture | null, launch: BillingLaunch | null }): PreflightFinding[] {
-  const launched = launch ? withBillingLaunch(findings, launch) : { findings, settled: [] }
+function productionFindings(findings: PreflightFinding[], { posture, launch, startFreePlan }: { posture: ProductionPosture | null, launch: BillingLaunch | null, startFreePlan: string }): PreflightFinding[] {
+  const launched = launch ? withBillingLaunch(findings, launch, startFreePlan) : { findings, settled: [] }
   return applyProductionPosture(launched.findings, new Set([...posture ? ['deployment-backend-environment'] : [], ...launched.settled]))
 }

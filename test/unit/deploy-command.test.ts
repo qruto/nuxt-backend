@@ -209,8 +209,8 @@ describe('nuxt-backend deploy, the command', () => {
     const steps = Object.fromEntries(report.steps.map(step => [step.id, step]))
     expect(steps['email-webhook']).toMatchObject({ outcome: 'failed', detail: expect.stringContaining('(a key restricted to sending cannot manage webhooks)') })
     // Production's own email sync ran on the deployment, which has none to run.
-    expect(steps['email-sync']).toMatchObject({ outcome: 'skipped', detail: expect.stringContaining('production has no email:syncEmail') })
-    expect(production.calls.some(call => call.args.join(' ').startsWith('run --prod email:syncEmail'))).toBe(true)
+    expect(steps['email-sync']).toMatchObject({ outcome: 'skipped', detail: expect.stringContaining('production has no syncEmail function') })
+    expect(production.calls.some(call => call.args.join(' ').startsWith('run --prod backend:syncEmail'))).toBe(true)
     expect(report.doctor).not.toBeNull()
     expect(process.exitCode).toBe(1)
     expect(`${stdout.join('\n')}\n${stderr.join('\n')}`).not.toContain(key)

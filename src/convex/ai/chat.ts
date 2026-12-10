@@ -167,7 +167,7 @@ export async function loadAgent(): Promise<AgentModule> {
     throw backendError(
       'unavailable',
       { service: 'ai', reason: 'not_configured' },
-      `[nuxt-backend] ai.chat needs Convex's Agent component: \`pnpm add @convex-dev/agent\`, then \`app.use(agent)\` in backend/convex.config.ts. (${error instanceof Error ? error.message : String(error)})`,
+      `[nuxt-backend] ai.chat needs Convex's Agent component: \`pnpm add @convex-dev/agent\`, then mount it in backend/convex.config.ts: delete the file's first line (the marker, so the file is yours) and add its import and \`app.use(agent)\`. (${error instanceof Error ? error.message : String(error)})`,
     )
   }
 }

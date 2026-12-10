@@ -46,7 +46,7 @@ beforeEach(() => {
   for (const name of ['CONVEX_DEPLOY_KEY', 'CONVEX_DEPLOYMENT_TOKEN', 'CONVEX_DEPLOYMENT', 'BILLING_ACCESS_TOKEN', 'EMAIL_API_KEY', 'EMAIL_FROM', 'AUTH_SECRET', 'SITE_URL', 'BACKEND_ENVIRONMENT', 'NUXT_PUBLIC_BACKEND_URL']) vi.stubEnv(name, undefined)
   deployment.reachable = true
   deployment.env = new Map([['AUTH_SECRET', 'a-secret-value-never-answered'], ['SITE_URL', 'https://panels.example'], ['EMAIL_TEST_MODE', '1']])
-  deployment.functions = ['billing.js:getPricing', 'auth.js:listSessions']
+  deployment.functions = ['backend.js:getPricing', 'backend.js:listSessions']
   vi.spyOn(console, 'error').mockImplementation(() => {})
   vi.stubGlobal('fetch', vi.fn(async () => {
     throw new TypeError('fetch failed')
@@ -107,19 +107,32 @@ describe('the project tools, as an agent calls them', () => {
     await close()
   })
 
-  it('functions: each scaffold function, whether the deployment has it, and what a call takes', async () => {
+  it('functions: each packaged function, whether the deployment has it, and what a call takes', async () => {
     const { call, close } = await connect()
     const { deployment: url, functions } = (await call('functions')).data() as { deployment: string, functions: Array<{ name: string, deployed: boolean | null, takes: unknown }> }
     expect(url).toBe(CLOUD)
     const named = Object.fromEntries(functions.map(entry => [entry.name, entry]))
-    expect(named['billing:getPricing']).toMatchObject({ deployed: true })
-    expect(named['auth:listSessions']).toMatchObject({ deployed: true })
-    expect(named['auth:revokeSession']).toMatchObject({ deployed: false, takes: { recentSignIn: null, impersonation: 'refused', limit: null } })
+    expect(named['backend:getPricing']).toMatchObject({ deployed: true })
+    expect(named['backend:listSessions']).toMatchObject({ deployed: true })
+    expect(named['backend:revokeSession']).toMatchObject({ deployed: false, takes: { recentSignIn: null, impersonation: 'refused', limit: null } })
 
     deployment.reachable = false
     const unread = (await call('functions')).data() as { deployment: string | null, functions: Array<{ deployed: boolean | null }> }
     expect(unread.deployment).toBeNull()
     expect(unread.functions.every(entry => entry.deployed === null)).toBe(true)
+    await close()
+  })
+
+  it('functions: the scaffold\'s exports, each under its own module, in an app on the scaffolded layout', async () => {
+    mkdirSync(join(dir, 'backend'))
+    writeFileSync(join(dir, 'backend', 'auth.ts'), 'export {}\n')
+    deployment.functions = ['billing.js:getPricing', 'auth.js:listSessions']
+    const { call, close } = await connect()
+    const { functions } = (await call('functions')).data() as { functions: Array<{ name: string, deployed: boolean | null, takes: unknown }> }
+    const named = Object.fromEntries(functions.map(entry => [entry.name, entry]))
+    expect(named['billing:getPricing']).toMatchObject({ deployed: true })
+    expect(named['auth:revokeSession']).toMatchObject({ deployed: false, takes: { recentSignIn: null, impersonation: 'refused', limit: null } })
+    expect(named['backend:getPricing']).toBeUndefined()
     await close()
   })
 

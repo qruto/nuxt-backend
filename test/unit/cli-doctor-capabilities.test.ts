@@ -10,7 +10,6 @@ import { REQUIRED_FUNCTION_EXPORTS } from '../../src/contract'
 import { runConvex } from '#hub/convex-cli'
 import { CAPABILITY_NAMES } from '../../src/capabilities'
 import { scaffoldBackendFiles } from '../../src/scaffold'
-import { BACKEND_FILE_TEMPLATES } from '../../src/templates'
 import { aheadOfCode, contentFile, read } from '../docs/helpers'
 
 // The capabilities `nuxt-backend doctor` opens with: its checks, run once,
@@ -21,13 +20,18 @@ import { aheadOfCode, contentFile, read } from '../docs/helpers'
 // values it reads, and only where the deployment sets them.
 const deployed = vi.hoisted(() => ({ names: [] as string[], values: {} as Record<string, string>, unreadable: false }))
 vi.mock('#hub/convex-cli', () => ({
-  runConvex: vi.fn(async (_rootDir: string, args: string[]) => {
+  runConvex: vi.fn(async (rootDir: string, args: string[]) => {
     if (args[0] === 'env' && args[1] === 'default') return { stdout: 'AUTH_SECRET\nSITE_URL\n', stderr: '' }
     if (args[0] === 'env' && args[1] === 'get') return { stdout: `${deployed.values[args.at(-1)!] ?? ''}\n`, stderr: '' }
     if (args[0] === 'env' && deployed.unreadable) throw new Error('could not reach the deployment')
     if (args[0] === 'env') return { stdout: `${deployed.names.join('\n')}\n`, stderr: '' }
     if (args[0] === 'function-spec') {
-      const functions = Object.entries(REQUIRED_FUNCTION_EXPORTS).flatMap(([module, names]) => names.map(name => ({ identifier: `${module}.js:${name}` })))
+      // Every public function the app's lock lists, each under backend.js: a deployment that took the push.
+      const { readLock } = await import('../../src/api-lock')
+      const lock = readLock(rootDir)
+      // A 0.6 app's contract besides, by file.
+      const scaffolded = Object.entries(REQUIRED_FUNCTION_EXPORTS).flatMap(([module, names]) => names.map(name => `${module}.js:${name}`))
+      const functions = [...Object.keys(lock && 'functions' in lock ? lock.functions : {}).map(name => `backend.js:${name}`), ...scaffolded].map(identifier => ({ identifier }))
       return { stdout: JSON.stringify({ url: 'https://happy-otter-123.convex.cloud', functions }), stderr: '' }
     }
     if (args[0] === 'run') return { stdout: '{}', stderr: '' }
@@ -195,11 +199,13 @@ describe('the capabilities nuxt-backend doctor opens with', () => {
   it('catches production left in test mode or the sandbox, which the names alone would hide', async () => {
     deployed.names = PRODUCTION
     deployed.values = { BACKEND_ENVIRONMENT: 'sandbox', SITE_URL: 'https://app.example.com' }
-    // The scaffold caps the day's AI spend, so AI on a sandbox runs, in its test mode too.
+    // AI on a sandbox runs, in its test mode too.
     const states = async () => Object.fromEntries((await capabilities(['--prod'])).capabilities.map(capability => [capability.name, capability.state]))
     expect(await states()).toMatchObject({ auth: 'test', email: 'test', billing: 'test', ai: 'test' })
-    // Without spendLimit, AI on a sandbox is failing: it refuses every call.
-    writeFileSync(join(rootDir, 'backend/ai.ts'), BACKEND_FILE_TEMPLATES['ai.ts']!.replace(', spendLimit: { usdPerDay: 10 }', ''))
+    // Without spendLimit, AI on a sandbox is failing: it refuses every call. Read off setupAi in a 0.6 app's backend/ai.ts.
+    rmSync(join(rootDir, 'backend/backend.ts'))
+    writeFileSync(join(rootDir, 'backend/auth.ts'), 'export {}\n')
+    writeFileSync(join(rootDir, 'backend/ai.ts'), 'export const ai = setupAi(components, { models: { default: \'openai/gpt-5-mini\' } })\n')
     vi.mocked(console.log).mockClear()
     const report = await capabilities(['--prod'])
     expect(report.capabilities.find(capability => capability.name === 'ai')).toMatchObject({ state: 'failing', top: { id: 'ai-spend-limit', status: 'fail' } })

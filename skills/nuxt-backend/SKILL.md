@@ -11,8 +11,8 @@ description: The core skill for Nuxt apps on nuxt-backend, the all-in-one SaaS b
 - an **all-in-one Convex component**, `backend`: the auth tables, email, the billing cache,
   gifts, AI metering and the webhook log.
 
-The app's own Convex functions live in `backend/`, and each scaffolded file there re-exports the
-package's setup. Docs: https://nuxt-backend.dev (agents: https://nuxt-backend.dev/llms.txt);
+The app's Convex functions live in `backend/`: `backend.ts` calls `defineBackend` and
+re-exports every packaged function (`api.backend.<name>`). Docs: https://nuxt-backend.dev (agents: https://nuxt-backend.dev/llms.txt);
 any docs page answers as Markdown with `.md` added to its URL. The docs MCP server (read-only,
 no sign-in): https://mcp.nuxt-backend.dev/mcp.
 
@@ -34,15 +34,14 @@ no sign-in): https://mcp.nuxt-backend.dev/mcp.
   name. Keep provider names out of app code, UI labels and env names.
 - **Never edit `backend/_generated/`.** `convex dev` rewrites it. Import from `#backend/api`,
   `#backend/dataModel` and `#backend/server` in the app, and from `./_generated/*` inside `backend/`.
-- **Keep the scaffolded exports.** The composables call functions by name (`getAuthUser` in
-  `auth.ts`, `getCurrentSubscription` in `billing.ts`).
-  Add yours beside them; never rename or delete them. `npx nuxt-backend doctor` checks the
-  contract against the deployment.
+- **Keep `export * from 'nuxt-backend/api'` in `backend.ts`.** The composables call those
+  functions. Add yours in other files; never edit `config.generated.ts`, `api.lock.json`
+  (`upgrade` rewrites it) or a file whose first line is `// nuxt-backend: managed`.
 - **Convex rules apply** inside `backend/`: validators on every function's `args`, indexes over
   `.filter()`, no `process.env` outside the env contract. `npx convex ai-files install` writes
   Convex's own guidelines.
-- **User-scoped functions use the builders** `backend/functions.ts` exports (`authed`, `workspace`,
-  `admin`), never the bare `query` and `mutation`. With `backend.auth:
+- **User-scoped functions use the builders** `backend.ts` exports (`user`, `member`, `admin`),
+  never the bare `query` and `mutation`. With `backend.auth:
   'convex-auth'`, read the caller with `getAuthUserId(ctx)` instead.
 - **Refusals are codes:** a `ConvexError` with a stable code. Read it with `getBackendError(error)`;
   refuse from your own functions with `backendError(code, data)` from `nuxt-backend/functions`.
@@ -87,7 +86,7 @@ Common guesses that don't exist here; write the name after the arrow. Older name
 
 | Command | What it does |
 |---|---|
-| `npx nuxt-backend init` | Scaffolds `backend/`, `convex.json`, `.env.example` and the agent files (`AGENTS.md`, `.mcp.json`, these skills in `.agents/skills/`), and adds the module to `nuxt.config`. `--agents`: only the agent files, after an upgrade |
+| `npx nuxt-backend init` | Writes `backend/`, `convex.json`, `.env.example` and the agent files (`AGENTS.md`, `.mcp.json`, these skills in `.agents/skills/`), and adds the module to `nuxt.config`. `--agents`: only the agent files, after an upgrade |
 | `npx nuxt-backend dev` | The `dev` script: creates a dev deployment on first run, pushes its env, runs Convex and Nuxt together. `--anonymous`: an account-free local deployment |
 | `npx nuxt-backend doctor` | Each capability as live, test, missing or failing, then checks env, codegen, routes, the function contract, webhooks, the catalog and agent files. `--fix` repairs what it can, `--prod` checks production, `--only <capability>` one capability |
 | `npx nuxt-backend env push` | Syncs `.env` and `.env.local` to the deployment |

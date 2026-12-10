@@ -2,13 +2,16 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { finding, type PreflightFinding } from '../findings'
 import type { Node } from '../source-text'
+import { backendFileName, byLayout } from '../layout'
+import { resolveFunctionsDir } from '../functions-dir'
 
-// doctor's consent half: every required consent `backend/account.ts`
-// declares links its document. The sign-up form's agreement line and the
+// doctor's consent half: every required consent the app declares
+// (`defineBackend({ account: { consents } })` in `backend/backend.ts`;
+// `setupAccount` in a 0.6 app's `backend/account.ts`) links its document. The sign-up form's agreement line and the
 // prompt that asks again after a change link each kind to its `url`, so a
 // required kind without one points nowhere. The declaration is read from the
 // source, not run: a `consents` that is not an object literal in the call to
-// `setupAccount` is left alone.
+// `setupAccount` or `defineBackend` is left alone.
 
 /** A node's children that are nodes. */
 function children(node: Node): Node[] {
@@ -27,16 +30,23 @@ function propertyOf(object: Node, name: string): Node | undefined {
   return (object.properties as Node[] | undefined)?.find(property => property.type === 'ObjectProperty' && keyOf(property) === name)
 }
 
-/** Every call to `setupAccount` in a tree. */
-function* setupAccountCalls(node: Node): Generator<Node> {
+/** Every call to `setupAccount` or `defineBackend` in a tree. */
+function* declaringCalls(node: Node): Generator<Node> {
   const callee = node.callee as Node | undefined
-  if (node.type === 'CallExpression' && callee?.type === 'Identifier' && callee.name === 'setupAccount') yield node
-  for (const child of children(node)) yield* setupAccountCalls(child)
+  if (node.type === 'CallExpression' && callee?.type === 'Identifier' && (callee.name === 'setupAccount' || callee.name === 'defineBackend')) yield node
+  for (const child of children(node)) yield* declaringCalls(child)
 }
 
-/** The `consents` object literal of a `setupAccount` call, or `undefined` when it is not one. */
+/** The account options of a call: `setupAccount`'s second argument, the `account` key of `defineBackend`'s first. */
+function accountOptionsOf(call: Node): Node | undefined {
+  const args = call.arguments as Node[] | undefined
+  if ((call.callee as Node).name === 'setupAccount') return args?.[1]
+  return args?.[0]?.type === 'ObjectExpression' ? propertyOf(args[0], 'account')?.value as Node | undefined : undefined
+}
+
+/** The `consents` object literal a call declares, or `undefined` when it is not one. */
 function consentsOf(call: Node): Node | undefined {
-  const options = (call.arguments as Node[] | undefined)?.[1]
+  const options = accountOptionsOf(call)
   const consents = options?.type === 'ObjectExpression' ? propertyOf(options, 'consents')?.value as Node | undefined : undefined
   return consents?.type === 'ObjectExpression' ? consents : undefined
 }
@@ -54,11 +64,11 @@ function lacksUrl(declaration: Node): boolean {
 }
 
 /**
- * The required kinds a `setupAccount` call declares, and which of them have
+ * The required kinds a `setupAccount` or `defineBackend` call declares, and which of them have
  * no `url`; `null` when the declaration can't be read from the source.
  */
 export function requiredConsentUrls(program: Node): { required: string[], withoutUrl: string[] } | null {
-  for (const call of setupAccountCalls(program)) {
+  for (const call of declaringCalls(program)) {
     const consents = consentsOf(call)
     if (!consents) continue
     const declared = (consents.properties as Node[])
@@ -70,11 +80,11 @@ export function requiredConsentUrls(program: Node): { required: string[], withou
 }
 
 /**
- * Under `--prod`, whether each required consent of `backend/account.ts`
- * links its document. Nothing for an app that declares none.
+ * Under `--prod`, whether each required consent the app declares links
+ * its document. Nothing for an app that declares none.
  */
 export async function consentFindings(rootDir: string, { prod }: { prod: boolean }): Promise<PreflightFinding[]> {
-  const file = join(rootDir, 'backend', 'account.ts')
+  const file = join(rootDir, resolveFunctionsDir(rootDir), byLayout(rootDir, 'backend.ts', 'account.ts'))
   if (!prod || !existsSync(file)) return []
   let read: ReturnType<typeof requiredConsentUrls>
   try {
@@ -90,6 +100,6 @@ export async function consentFindings(rootDir: string, { prod }: { prod: boolean
     'consent-urls',
     'warn',
     `The required consent${read.withoutUrl.length === 1 ? '' : 's'} ${read.withoutUrl.join(', ')} ${read.withoutUrl.length === 1 ? 'has' : 'have'} no \`url\`, so the agreement line on the sign-up form and the prompt that asks again point nowhere.`,
-    'Add the page of the document as the kind\'s `url` in `setupAccount({ consents })` (backend/account.ts), such as `/terms`.',
+    `Add the page of the document as the kind's \`url\` in ${byLayout(rootDir, `\`defineBackend({ account: { consents } })\` (${backendFileName(rootDir)})`, '`setupAccount({ consents })` (backend/account.ts)')}, such as \`/terms\`.`,
   )]
 }

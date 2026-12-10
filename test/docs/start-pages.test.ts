@@ -54,13 +54,18 @@ describe('the Quickstart', () => {
     expect(quickstart).toContain('(/docs/develop/sandboxes)')
   })
 
-  it('presses buttons the starter has', () => {
-    const buttons = [...section(quickstart, `## ${checkpoints[1]}`).matchAll(/\*\*([^*]+)\*\*/g)].map(([, label]) => label!).filter(label => label !== 'Pay' && !label.startsWith('You should'))
+  it('presses buttons of the page it adds, on a starter that sells nothing yet', () => {
+    const checkpoint = section(quickstart, `## ${checkpoints[1]}`)
+    const buttons = [...checkpoint.matchAll(/\*\*([^*]+)\*\*/g)].map(([, label]) => label!).filter(label => label !== 'Pay' && !label.startsWith('You should'))
     expect(buttons).toEqual(['Buy 500 credits', 'Spend 1 credit'])
-    for (const label of buttons) expect(starterApp, label).toContain(label)
-    // The spend is the scaffold's own metered action.
-    expect(starterApp).toContain('useAction(api.ai.transform)')
-    expect(BACKEND_FILE_TEMPLATES['ai.ts']).toContain('export const transform = ai.meteredAction(')
+    const page = checkpoint.slice(checkpoint.indexOf('```vue [app/pages/credits.vue]'))
+    for (const label of buttons) expect(page, label).toContain(label)
+    // The spend is the metered action the checkpoint adds to backend.ts, which the star's module deploys.
+    expect(page).toContain('useAction(api.backend.transform)')
+    expect(checkpoint).toContain('export const transform = backend.ai.meteredAction(')
+    // The starter turns no billing on: the checkpoint is what adds it.
+    expect(BACKEND_FILE_TEMPLATES['backend.ts']).not.toMatch(/billing\s*:/)
+    expect(starterApp).not.toContain('useBilling')
   })
 
   it('quotes the sign-in refusals in their own words', () => {
@@ -87,7 +92,7 @@ describe('What you just got', () => {
   it('lists every file the scaffold writes, and says which are regenerated', () => {
     const files = [...names('Your files'), ...names('Regenerated files')]
     expect(files.sort()).toEqual([...Object.keys(BACKEND_FILE_TEMPLATES).map(file => `backend/${file}`), 'backend/_generated/'].sort())
-    expect(names('Regenerated files')).toContain('backend/billing.generated.ts')
+    expect(names('Regenerated files')).toContain('backend/_generated/')
   })
 
   it('lists every page, the env the first run sets and the maintenance it starts', () => {

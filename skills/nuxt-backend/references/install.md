@@ -91,17 +91,17 @@ Check what `init` printed:
   line. The skill this guide came from follows the website, and the app needs the skills of the
   version it installed.
 
-Existing Convex files: `init` keeps a `convex.config.ts`, `http.ts`, `schema.ts` or
-`auth.config.ts` that was already in the functions folder, and says nothing about it. The backend
-does not run until those four carry its parts: `env: backendEnv` in `defineApp` and
-`app.use(backend, { env: { … } })` forwarding `BACKEND_ENVIRONMENT`, the email variables
-(`EMAIL_API_KEY`, `EMAIL_FROM`, `EMAIL_WEBHOOK_SECRET`) and `MONITORING_DSN`, each as `app.env.<NAME>`, in
-`convex.config.ts` (a bare `app.use(backend)` leaves the component without them, and it sends no
-email, sign-in codes included, even with `EMAIL_API_KEY` on the deployment), `registerBackendRoutes`
-in `http.ts`, the auth tables in `schema.ts` and the auth provider in `auth.config.ts`. Compare
-each kept file with the
-[scaffolded files](https://nuxt-backend.dev/raw/docs/build/auth/setup.md) and propose the merge to
-the user before editing it; don't overwrite their code.
+Existing Convex files: `init` keeps a `convex.config.ts`, `http.ts` or `auth.config.ts` that was
+already in the functions folder: without the `// nuxt-backend: managed` first line it is the app's
+own, and no command rewrites it. The backend does not run until those three carry its parts:
+`convex.config.ts` mounts the `backend` component with `env: forwardEnv(app.env)` (from
+`nuxt-backend/app`, with `defineApp({ env })`) and the components beside it, `http.ts` imports
+`./backend` and default-exports the router of `nuxt-backend/http`, and `auth.config.ts`
+default-exports `defineAuthConfig(config)`. The package's own copies are in
+`node_modules/nuxt-backend/templates/starter/backend/`: compare each kept file with its copy and
+propose the merge to the user before editing it, or, when the file holds nothing of theirs,
+deleting it and running `npx nuxt-backend doctor --fix`, which writes the managed one. Don't
+overwrite their code.
 
 pnpm notes:
 

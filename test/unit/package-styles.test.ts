@@ -29,11 +29,26 @@ describe('the package stylesheets', () => {
     expect(both).toContainEqual({ file: 'shell/components/NoticeGift.css', name: undefined })
   })
 
-  it('detect billing by the functions directory\'s billing catalog', () => {
+  it('detect billing by the billing key backend.ts sets', async () => {
     root = mkdtempSync(join(tmpdir(), 'nb-styles-'))
-    expect([...styledCapabilities(root)]).toEqual(['auth'])
+    expect([...await styledCapabilities(root)]).toEqual(['auth'])
     mkdirSync(join(root, 'backend'))
+    const backend = (options: string) => writeFileSync(join(root!, 'backend/backend.ts'), `import { defineBackend } from 'nuxt-backend/server'\nimport { config } from './config.generated'\n\nexport * from 'nuxt-backend/api'\nexport const backend = defineBackend(${options})\n`)
+    backend('config')
+    expect([...await styledCapabilities(root)]).toEqual(['auth', 'notifications'])
+    backend('{ ...config, billing: { plans } }')
+    expect([...await styledCapabilities(root)]).toEqual(['auth', 'billing', 'notifications'])
+    // Options it cannot read: loading too much beats an unstyled pricing table.
+    backend('makeOptions()')
+    expect([...await styledCapabilities(root)]).toEqual(['auth', 'billing', 'notifications'])
+  })
+
+  it('detect billing by its file in a 0.6 app', async () => {
+    root = mkdtempSync(join(tmpdir(), 'nb-styles-'))
+    mkdirSync(join(root, 'backend'))
+    writeFileSync(join(root, 'backend/auth.ts'), 'export {}\n')
+    expect([...await styledCapabilities(root)]).toEqual(['auth'])
     writeFileSync(join(root, 'backend/billing.ts'), '')
-    expect([...styledCapabilities(root)]).toEqual(['auth', 'billing'])
+    expect([...await styledCapabilities(root)]).toEqual(['auth', 'billing'])
   })
 })

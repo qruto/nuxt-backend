@@ -3,6 +3,7 @@ import { Linter } from 'eslint'
 import { describe, expect, it } from 'vitest'
 import rootConfig from '../../eslint.config.js'
 import { BACKEND_ESLINT_RULES, backendEslint } from 'nuxt-backend/eslint'
+import { MANAGED_FILES } from '../../src/managed-files'
 import { BACKEND_FILE_TEMPLATES } from '../../src/templates'
 
 const PREFIX = '@convex-dev/'
@@ -49,7 +50,9 @@ describe('BACKEND_ESLINT_RULES', () => {
 describe('backendEslint', () => {
   it('scopes the rules to the functions directory and ignores its codegen', () => {
     const [generated, convex] = backendEslint()
-    expect(generated).toEqual({ name: 'nuxt-backend:generated', ignores: ['backend/**/_generated/**', 'backend/brand.generated.ts', 'backend/paths.generated.ts', 'backend/labels.generated.ts', 'backend/billing.generated.ts'] })
+    expect(generated).toEqual({ name: 'nuxt-backend:generated', ignores: ['backend/**/_generated/**', 'backend/config.generated.ts', 'backend/brand.generated.ts', 'backend/paths.generated.ts', 'backend/labels.generated.ts', 'backend/billing.generated.ts', 'backend/convex.config.ts', 'backend/auth.config.ts', 'backend/http.ts'] })
+    // The managed files, as src/managed-files.ts lists them: a lint fix in one would read as an edit by hand.
+    for (const file of MANAGED_FILES) expect(generated!.ignores).toContain(`backend/${file}`)
     expect(convex).toMatchObject({
       name: 'nuxt-backend:convex',
       files: ['backend/**/*.ts'],
@@ -91,14 +94,15 @@ describe('this repository', () => {
     const config: Linter.Config[] = [...backendEslint(), { files: ['**/*.ts'], languageOptions: { parser } }]
     const linter = new Linter({ configType: 'flat' })
     const findings: string[] = []
-    let linted = 0
-    for (const [file, source] of Object.entries(BACKEND_FILE_TEMPLATES)) {
-      linted++
+    const linted: string[] = []
+    // Its TypeScript files: api.lock.json is no source.
+    for (const [file, source] of Object.entries(BACKEND_FILE_TEMPLATES).filter(([file]) => file.endsWith('.ts'))) {
+      linted.push(file)
       for (const message of linter.verify(source, config, { filename: `backend/${file}` })) {
         if (message.fatal || message.ruleId?.startsWith(PREFIX)) findings.push(`backend/${file}:${message.line} ${message.ruleId ?? 'parse'}: ${message.message}`)
       }
     }
-    expect(linted).toBeGreaterThan(10)
+    expect(linted.sort()).toEqual(['auth.config.ts', 'backend.ts', 'config.generated.ts', 'convex.config.ts', 'http.ts'])
     expect(findings).toEqual([])
   })
 })

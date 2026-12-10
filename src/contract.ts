@@ -65,17 +65,22 @@ export const REQUIRED_FUNCTION_EXPORTS = {
 } as const satisfies Record<string, readonly string[]>
 
 /**
- * The contract names a deployment lacks, given its function identifiers
+ * The contract as function paths (`module:name`), in an app laid out as
+ * 0.6 scaffolded it. On the 0.7 layout the contract is the lock: every
+ * public function it lists, as `backend:<name>`.
+ *
+ * @internal
+ */
+export function scaffoldedContract(): string[] {
+  return Object.entries(REQUIRED_FUNCTION_EXPORTS).flatMap(([module, names]) => names.map(name => `${module}:${name}`))
+}
+
+/**
+ * The contract paths a deployment lacks, given its function identifiers
  * (`module:name`).
  *
  * @internal
  */
-export function missingContractFunctions(identifiers: ReadonlySet<string>): string[] {
-  const missing: string[] = []
-  for (const [module, names] of Object.entries(REQUIRED_FUNCTION_EXPORTS)) {
-    for (const name of names) {
-      if (!identifiers.has(`${module}:${name}`)) missing.push(`${module}:${name}`)
-    }
-  }
-  return missing
+export function missingContractFunctions(identifiers: ReadonlySet<string>, contract: readonly string[] = scaffoldedContract()): string[] {
+  return contract.filter(path => !identifiers.has(path))
 }

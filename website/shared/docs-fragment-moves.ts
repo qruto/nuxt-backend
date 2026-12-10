@@ -138,7 +138,10 @@ export const DOCS_FRAGMENT_MOVES: Record<string, string> = {
   '/docs/start/quickstart#install-the-module': '/docs/start/quickstart#create-the-app',
   '/docs/start/quickstart#start-convex-and-nuxt': '/docs/start/quickstart#start-it',
   '/docs/start/quickstart#declare-a-billing-catalog-and-sync-it': '/docs/start/quickstart#checkpoint-2-credits-bought-and-spent',
-  '/docs/start/quickstart#spend-credits': '/docs/start/quickstart#spend-a-credit',
+  '/docs/start/quickstart#spend-credits': '/docs/start/quickstart#buy-a-pack-and-spend-a-credit',
+  '/docs/start/quickstart#connect-polars-sandbox': '/docs/start/quickstart#declare-a-catalog-and-sync-it',
+  '/docs/start/quickstart#buy-a-credit-pack': '/docs/start/quickstart#buy-a-pack-and-spend-a-credit',
+  '/docs/start/quickstart#spend-a-credit': '/docs/start/quickstart#buy-a-pack-and-spend-a-credit',
   '/docs/start/quickstart#deploy': '/docs/ship/deploy',
   // Start (D5): Installation is three tabs; the env tables, the env split and upgrading have their homes.
   '/docs/start/installation#with-an-ai-agent': '/docs/start/installation#install',

@@ -15,10 +15,9 @@ import { VISITOR_IP_ROUTE } from './convex/core/constants'
 import { monitoringDependency, monitoringWiring, registerMonitoring, type MonitoringPublicConfig } from './nuxt/monitoring'
 import { assertModuleOptions } from './nuxt/options'
 import { registerModulePages } from './nuxt/pages'
-import { registerAppConfigFiles } from './nuxt/brand'
 import { registerInstallable } from './nuxt/installable'
 import type { InstallableOptions } from './installable'
-import { registerPathsFile } from './nuxt/paths'
+import { registerBackendConfig } from './nuxt/config-file'
 import { hideBaseBrandNames, registerBackendApi, registerBaseComponentAliases, registerPageAccess, registerSaasComposables } from './nuxt/registry'
 import { imageDependency } from './nuxt/image'
 import { registerStyles } from './nuxt/styles'
@@ -318,7 +317,7 @@ export default defineNuxtModule<ModuleOptions>({
     // The tokens and each detected capability's component styles, first in
     // line and layered (`@layer nuxt-backend`), so any app rule wins over
     // them; none with `css: false` (src/nuxt/styles.ts).
-    registerStyles(options.css, resolver, nuxt)
+    await registerStyles(options.css, resolver, nuxt)
 
     // The page guard, the one way a page says who may open it: `definePageMeta({ auth })`.
     // Convex Auth mode guards a page with the base module's `convex-auth` middleware.
@@ -344,10 +343,9 @@ export default defineNuxtModule<ModuleOptions>({
 
     // Every ready-made page reads the Better Auth session: Convex Auth mode mounts none.
     const pagesInfo = registerModulePages(betterAuth ? options : { ...options, pages: pagesOff() }, resolver, nuxt)
-    // The paths the backend links to, carried from this config into the functions directory.
-    registerPathsFile(options, nuxt)
-    // The brand and the labels the backend's emails and notifications read, carried from app.config beside it.
-    registerAppConfigFiles(nuxt)
+    // The paths the backend links to, and the brand and the labels its emails and
+    // notifications read, carried from this config and app.config into the functions directory.
+    registerBackendConfig(options, nuxt)
     // The web push worker, and the web app manifest from the brand and two icons.
     registerInstallable(resolver, nuxt, options.installable)
 
@@ -361,7 +359,7 @@ export default defineNuxtModule<ModuleOptions>({
     if (betterAuth) addServerHandler({ route: VISITOR_IP_ROUTE, method: 'get', handler: { nuxt: resolver.resolve('./runtime/server/visitor-ip') } })
     // The admin console's Queue tab, once backend/jobs.ts defines a job queue.
     registerJobs(nuxt)
-    registerReports(nuxt)
+    await registerReports(nuxt)
 
     // The preflight checks Better Auth's env; Convex Auth mode says once what runs instead.
     if (betterAuth) runPreflight(options, nuxt)

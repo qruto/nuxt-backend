@@ -12,6 +12,8 @@ export const BILLING_FINDINGS = {
   'billing-webhook-enabled': { title: 'Billing webhook endpoint', prod: 'fail', fixable: true },
   'billing-webhook-events': { title: 'Billing webhook events', fixable: true },
   'billing-meter-usage': { title: 'Billing meters' },
+  // A sweep the component still wakes after backend.ts dropped its domain; the row goes by hand.
+  'billing-sweep-handle': { title: 'Sweep handles' },
   'billing-organization': { title: 'Billing organization' },
   // The customers the deployment maps entities onto, asked of the token's organization; `billing reset` clears them, never `doctor --fix`.
   'billing-customer-mapping': { title: 'Customer mappings', prod: 'fail' },

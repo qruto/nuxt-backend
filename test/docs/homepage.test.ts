@@ -52,6 +52,8 @@ describe('the console', () => {
     app = mkdtempSync(join(tmpdir(), 'homepage-console-'))
     mkdirSync(join(app, 'backend'))
     writeFileSync(join(app, '.env.local'), 'CONVEX_DEPLOYMENT=dev:happy-otter-123\nBILLING_ACCESS_TOKEN=polar_oat_example\n')
+    // Laid out as 0.6 laid it out, as the homepage's transcripts were read; B1c moves it to backend.ts.
+    writeFileSync(join(app, 'backend/auth.ts'), 'export {}\n')
     writeFileSync(join(app, 'backend/billing.catalog.ts'), 'export default { plans: { pro: { name: \'Pro\', prices: { month: 1000 } }, team: { name: \'Team\', prices: { month: 3000 } } } }\n')
   })
   afterAll(() => rmSync(app, { recursive: true, force: true }))

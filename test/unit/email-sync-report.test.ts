@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runCommand } from 'citty'
@@ -37,12 +37,12 @@ vi.mock('#hub/convex-cli', async importOriginal => ({
       deployment.env.set(args.at(-1)!, options.input!)
       return { stdout: '', stderr: '' }
     }
-    const fn = args.find(arg => arg.startsWith('email:'))!
+    const fn = args.find(arg => /^(?:backend|email):sync(?:Email|Inbound)$/.test(arg))!
     if (deployment.missing.has(fn)) throw Object.assign(new Error('convex run exited with code 1'), { missingFunction: true })
     if (deployment.failing.has(fn)) throw deployment.failing.get(fn)
     // The sync reports the dry run it was asked for.
     const asked = JSON.parse(args.at(-1)!) as { dryRun?: boolean }
-    return { stdout: JSON.stringify(fn === 'email:syncEmail' ? { ...deployment.report as object, dryRun: asked.dryRun === true } : deployment.inbound), stderr: '' }
+    return { stdout: JSON.stringify(fn.endsWith(':syncEmail') ? { ...deployment.report as object, dryRun: asked.dryRun === true } : deployment.inbound), stderr: '' }
   }),
 }))
 
@@ -227,20 +227,28 @@ describe('email sync, the command', () => {
     const restricted = await runEmailSyncCommand(rootDir, {}, print)
     expect(restricted.exitCode).toBe(1)
     // A sending-only key cannot manage the support inbox either: its sync is not run.
-    expect(deployment.calls.some(call => call.args.includes('email:syncInbound'))).toBe(false)
+    expect(deployment.calls.some(call => call.args.includes('backend:syncInbound'))).toBe(false)
 
-    deployment.missing.add('email:syncEmail')
+    deployment.missing.add('backend:syncEmail')
     expect(await runEmailSyncCommand(rootDir, {}, print)).toEqual({ exitCode: 1, output: null })
-    expect(printed.at(-1)).toContain('The deployment has no email:syncEmail.')
+    expect(printed.at(-1)).toBe('[nuxt-backend] The deployment has no backend:syncEmail: backend/backend.ts must keep `export * from \'nuxt-backend/api\'`, which exports it; then push the backend (npx nuxt-backend dev, or deploy).')
 
     deployment.missing.clear()
-    deployment.failing.set('email:syncEmail', new Error('convex run exited with code 1: Uncaught Error: provider says 500'))
+    deployment.failing.set('backend:syncEmail', new Error('convex run exited with code 1: Uncaught Error: provider says 500'))
     expect(await runEmailSyncCommand(rootDir, {}, print)).toEqual({ exitCode: 1, output: null })
     expect(printed.at(-1)).toBe('[nuxt-backend] email sync failed: convex run exited with code 1: Uncaught Error: provider says 500')
   })
 
+  it('says where to re-export email:syncEmail in an app on the scaffolded layout that lacks it', async () => {
+    mkdirSync(join(rootDir, 'backend'))
+    writeFileSync(join(rootDir, 'backend', 'auth.ts'), 'export {}\n')
+    deployment.missing.add('email:syncEmail')
+    expect(await runEmailSyncCommand(rootDir, {}, print)).toEqual({ exitCode: 1, output: null })
+    expect(printed.at(-1)).toBe('[nuxt-backend] The deployment has no email:syncEmail. Re-export it from backend/email.ts (`export const { syncEmail } = email.api`), then push the backend.')
+  })
+
   it('keeps the rest of the sync when the support inbox\'s fails, and exits 1', async () => {
-    deployment.failing.set('email:syncInbound', new Error('convex run exited with code 1: the inbox address is taken'))
+    deployment.failing.set('backend:syncInbound', new Error('convex run exited with code 1: the inbox address is taken'))
     const { exitCode, output } = await runEmailSyncCommand(rootDir, {}, print)
     expect(exitCode).toBe(1)
     expect(output).toMatchObject({ deployment: 'dev', inbound: null, webhook: { url: WEBHOOK, action: 'exists', secret: 'none' } })
@@ -252,7 +260,7 @@ describe('email sync, the command', () => {
     expect(exitCode).toBe(0)
     expect(printed).toContain('  ·             inbox     none: setupEmail({ inbound: { support } }) names no support address')
     const sync = deployment.calls[0]!.args
-    expect(sync.slice(0, 3)).toEqual(['run', '--prod', 'email:syncEmail'])
+    expect(sync.slice(0, 3)).toEqual(['run', '--prod', 'backend:syncEmail'])
     expect(JSON.parse(sync[3]!)).toEqual({ dryRun: false, webhook: 'https://panels.example/email/events' })
   })
 

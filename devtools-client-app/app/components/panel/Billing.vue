@@ -243,7 +243,7 @@ const day = (time: number | undefined) => time ? new Date(time).toLocaleDateStri
         <span
           v-if="!catalog.synced.length && catalog.plans.length + catalog.packs.length"
           class="op65"
-        >Run <code>npx nuxt-backend billing sync</code>, then <code>npx convex run billing:syncProducts</code>.</span>
+        >Run <code>npx nuxt-backend billing sync</code>: it loads the products on the deployment too.</span>
       </div>
       <div
         v-if="unknownKeys.length"

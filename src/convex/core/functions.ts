@@ -320,7 +320,7 @@ export function createFunctions<DM extends GenericDataModel>(
     withFeature: (feature: string) => {
       const { billing } = options
       if (!billing) {
-        throw new TypeError('[nuxt-backend] withFeature needs billing: pass your setupBilling instance to createFunctions in backend/functions.ts — createFunctions({ query, mutation, action }, { components, billing }) (see https://nuxt-backend.dev/docs/build/billing/subscriptions/feature-gating#enforce-it-on-the-server).')
+        throw new TypeError('[nuxt-backend] withFeature needs billing: set the `billing` key of defineBackend in backend/backend.ts (see https://nuxt-backend.dev/docs/build/billing/subscriptions/feature-gating#enforce-it-on-the-server).')
       }
       if (typeof feature !== 'string' || feature === '') {
         throw new TypeError(`[nuxt-backend] withFeature takes a feature's catalog key, a non-empty string, not ${JSON.stringify(feature) ?? String(feature)}.`)

@@ -13,12 +13,20 @@ import { UI_PARTS } from '../../src/ui/registry'
 let root: string
 const version = packageVersion()
 const read = (file: string) => readFileSync(join(root, file), 'utf8')
+/** The app's backend.ts, as the starter ships it unless `options` stands in for `config`. */
+const backendFile = (dir: string, options = 'config') => writeFileSync(join(root, dir, 'backend.ts'), `import { defineBackend } from 'nuxt-backend/server'\nimport { config } from './config.generated'\n\nexport * from 'nuxt-backend/api'\nexport const backend = defineBackend(${options})\n`)
+/** A 0.6 app: auth.ts and no backend.ts, its templates on setupEmail in email.ts. */
+function scaffolded() {
+  rmSync(join(root, 'backend/backend.ts'))
+  writeFileSync(join(root, 'backend/auth.ts'), 'export {}\n')
+  writeFileSync(join(root, 'backend/email.ts'), 'import { setupEmail } from \'nuxt-backend/email\'\nimport { components } from \'./_generated/api\'\n\nexport const email = setupEmail(components)\n')
+}
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'nb-eject-'))
   mkdirSync(join(root, 'app'), { recursive: true })
   mkdirSync(join(root, 'backend'), { recursive: true })
-  writeFileSync(join(root, 'backend/email.ts'), 'import { setupEmail } from \'nuxt-backend/email\'\nimport { components } from \'./_generated/api\'\n\nexport const email = setupEmail(components)\n')
+  backendFile('backend')
 })
 afterEach(() => rmSync(root, { recursive: true, force: true }))
 
@@ -58,7 +66,29 @@ describe('eject', () => {
     expect(read('app/pages/login.vue')).toContain('from \'#backend/runtime/shell/components/PageFrame.vue\'')
   })
 
-  it('copies an email\'s own source as an override and adds it to setupEmail\'s templates', () => {
+  it('copies an email\'s own source as an override, and names the line backend.ts needs', () => {
+    const report = eject(root, 'email:invite')
+    expect(report.written).toEqual(['backend/emails/invite.ts'])
+    expect(report.todo).toBe('Add `invite` to `defineBackend({ email: { templates } })` in backend/backend.ts: `import { invite } from \'./emails/invite\'`.')
+    expect(read('backend/emails/invite.ts').split('\n').slice(0, 2)).toEqual([
+      `// nuxt-backend eject: email:invite@${version}`,
+      '// Sent in place of the packaged `invite` email: ../backend.ts lists it in `defineBackend({ email: { templates } })`.',
+    ])
+    // The blocks and the words as the package writes them, not a call back into the package.
+    expect(read('backend/emails/invite.ts')).toContain('blocks: [{ paragraph: intro }, ...linkBlocks(link, t(\'email.invite.action\'), context)]')
+    expect(read('backend/emails/invite.ts')).not.toContain('byDefault')
+    expect(read('backend/backend.ts')).not.toContain('./emails/invite')
+  })
+
+  it('adds an email to the templates backend.ts already lists', () => {
+    backendFile('backend', '{ ...config, email: { templates: { invite } } }')
+    expect(eject(root, 'email:emailChanged').written).toEqual(['backend/emails/email-changed.ts', 'backend/backend.ts'])
+    expect(read('backend/backend.ts')).toContain('import { emailChanged } from \'./emails/email-changed\'')
+    expect(read('backend/backend.ts')).toContain('email: { templates: { emailChanged, invite } }')
+  })
+
+  it('adds an email to setupEmail\'s templates in a 0.6 app\'s email.ts', () => {
+    scaffolded()
     expect(eject(root, 'email:invite').written).toEqual(['backend/emails/invite.ts', 'backend/email.ts'])
     expect(read('backend/emails/invite.ts').split('\n')[0]).toBe(`// nuxt-backend eject: email:invite@${version}`)
     // The blocks and the words as the package writes them, not a call back into the package.
@@ -71,21 +101,22 @@ describe('eject', () => {
   })
 
   it('copies the notification email, which switches on the kind, as the one template every notification sends', () => {
-    expect(eject(root, 'email:notification').written).toEqual(['backend/emails/notification.ts', 'backend/email.ts'])
+    backendFile('backend', '{ ...config, email: { templates: { invite } } }')
+    expect(eject(root, 'email:notification').written).toEqual(['backend/emails/notification.ts', 'backend/backend.ts'])
     const copy = read('backend/emails/notification.ts')
     expect(copy.split('\n')[0]).toBe(`// nuxt-backend eject: email:notification@${version}`)
     expect(copy).toContain('import type { EmailMessage, EmailRenderContext, NotificationEmailData } from \'nuxt-backend/email\'')
     expect(copy).toContain('export function notification({ email, words, link }: NotificationEmailData, context: EmailRenderContext): EmailMessage {')
-    expect(read('backend/email.ts')).toContain('setupEmail(components, { templates: { notification } })')
+    expect(read('backend/backend.ts')).toContain('email: { templates: { notification, invite } }')
   })
 
   it('puts an email in the functions directory convex.json names, and finds it there', () => {
     rmSync(join(root, 'backend'), { recursive: true })
     mkdirSync(join(root, 'convex'))
     writeFileSync(join(root, 'convex.json'), JSON.stringify({ functions: 'convex/' }))
-    writeFileSync(join(root, 'convex/email.ts'), 'import { setupEmail } from \'nuxt-backend/email\'\nimport { components } from \'./_generated/api\'\n\nexport const email = setupEmail(components)\n')
-    expect(eject(root, 'email:invite').written).toEqual(['convex/emails/invite.ts', 'convex/email.ts'])
-    expect(read('convex/email.ts')).toContain('setupEmail(components, { templates: { invite } })')
+    backendFile('convex', '{ ...config, email: { templates: { otp } } }')
+    expect(eject(root, 'email:invite').written).toEqual(['convex/emails/invite.ts', 'convex/backend.ts'])
+    expect(read('convex/backend.ts')).toContain('email: { templates: { invite, otp } }')
     expect(ejectedFiles(root)).toEqual([expect.objectContaining({ target: 'email:invite', file: 'convex/emails/invite.ts' })])
   })
 
@@ -107,6 +138,8 @@ describe('eject', () => {
   })
 
   it('writes the invite email the Templates page shows', () => {
+    // The page shows a 0.6 app, its templates on setupEmail in email.ts.
+    scaffolded()
     const page = readFileSync(join(import.meta.dirname, '../../website/content/docs/04.build/3.email/2.templates/index.md'), 'utf8')
     const shown = page.match(/```ts \[backend\/emails\/invite\.ts\]\n([\s\S]*?)```/)![1]!
     eject(root, 'email:invite')

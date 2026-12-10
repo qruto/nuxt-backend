@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { REQUIRED_FUNCTION_EXPORTS } from '../../../src/contract'
-import { BACKEND_FILE_TEMPLATES } from '../../../src/templates'
 import { SENSITIVE_ACTIONS } from '../../../src/convex/core/sensitive-actions'
 import { BACKEND_FLAG_KEYS, FLAG_TARGETS_MAX, PAUSE_FLAGS, ROLLOUT_BUCKETS } from '../../../src/convex/flags/rules'
 import { contentFile, read } from '../helpers'
@@ -32,7 +31,6 @@ describe('the flags page', () => {
   it('pins the scaffold\'s exports it names to the contract', () => {
     const line = page.match(/^export const \{ ([^}]+) \} = flags\.api$/m)?.[1]?.split(', ') ?? []
     expect(line).toEqual(expect.arrayContaining([...REQUIRED_FUNCTION_EXPORTS.flags]))
-    expect(BACKEND_FILE_TEMPLATES['flags.ts']).toContain(`export const { ${line.join(', ')} } = flags.api`)
     expect(SENSITIVE_ACTIONS['flags:setFlag']?.recentSignIn).not.toBeNull()
   })
 })

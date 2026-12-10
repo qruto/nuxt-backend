@@ -9,7 +9,9 @@ import { z } from 'zod'
 import { capabilityOfEnv, CAPABILITY_NAMES, type CapabilityName } from '../capabilities'
 import { runBillingSync } from '../cli/billing'
 import { collectStatus } from '../cli/status'
-import { REQUIRED_FUNCTION_EXPORTS } from '../contract'
+import { lockOf, packagedFunctions, readLock } from '../api-lock'
+import { scaffoldedContract } from '../contract'
+import { BACKEND_MODULE, usesScaffoldedLayout } from '../layout'
 import { SENSITIVE_ACTIONS } from '../convex/core/sensitive-actions'
 import { runDoctorChecks } from '../doctor'
 import { BACKEND_ENV, REMOVED_DEPLOYMENT_ENV } from '../env-registry'
@@ -67,9 +69,9 @@ export async function envReport(rootDir: string, prod: boolean): Promise<EnvRepo
   }
 }
 
-/** One scaffold function as the `functions` tool answers it. */
+/** One packaged function as the `functions` tool answers it. */
 export interface FunctionReport {
-  /** As the client calls it: `billing:getPricing`. */
+  /** Its path on the deployment: `backend:getPricing`. */
   name: string
   /** Whether the deployment has it; null when its functions could not be read. */
   deployed: boolean | null
@@ -82,17 +84,28 @@ export interface FunctionReport {
   takes: { recentSignIn: number | null, impersonation: 'allowed' | 'refused', limit: unknown } | null
 }
 
+/**
+ * The contract's paths, each with its row of the sensitive-action table:
+ * the public functions `api.lock.json` lists (the package's, without a
+ * lock) under the one module, or 0.6's scaffold exports in an app still
+ * laid out that way. The table keys a function by its domain; a packaged
+ * name is unique across them.
+ */
+function contractPaths(rootDir: string): Array<{ name: string, row: (typeof SENSITIVE_ACTIONS)[string] | undefined }> {
+  if (usesScaffoldedLayout(rootDir)) return scaffoldedContract().map(name => ({ name, row: SENSITIVE_ACTIONS[name] }))
+  const held = readLock(rootDir)
+  const lock = held && !('unreadable' in held) ? held : lockOf(packagedFunctions())
+  const rows = new Map(Object.entries(SENSITIVE_ACTIONS).filter(([key]) => !key.startsWith('/')).map(([key, row]) => [key.slice(key.indexOf(':') + 1), row]))
+  return Object.keys(lock.functions).map(name => ({ name: `${BACKEND_MODULE}:${name}`, row: rows.get(name) }))
+}
+
 /** The function contract against the deployment's functions. */
 export async function functionsReport(rootDir: string, prod: boolean): Promise<{ deployment: string | null, functions: FunctionReport[] }> {
   const spec = await deploymentFunctionSpec(rootDir, { prod })
-  const functions = Object.entries(REQUIRED_FUNCTION_EXPORTS).flatMap(([module, names]) => names.map((fn): FunctionReport => {
-    const name = `${module}:${fn}`
-    const row = SENSITIVE_ACTIONS[name]
-    return {
-      name,
-      deployed: spec ? spec.identifiers.has(name) : null,
-      takes: row ? { recentSignIn: row.recentSignIn, impersonation: row.impersonation, limit: row.limit } : null,
-    }
+  const functions = contractPaths(rootDir).map(({ name, row }): FunctionReport => ({
+    name,
+    deployed: spec ? spec.identifiers.has(name) : null,
+    takes: row ? { recentSignIn: row.recentSignIn, impersonation: row.impersonation, limit: row.limit } : null,
   }))
   return { deployment: spec?.url ?? null, functions }
 }
@@ -137,7 +150,7 @@ export function projectTools(): DevTool[] {
     defineTool({
       name: 'functions',
       title: 'Function contract',
-      description: 'Every function the scaffold exports (`billing:getPricing`, `auth:listSessions`, …): whether the deployment has it, and what a call takes: a recent sign-in, no administrator acting as the account, the limits it spends. The contract `doctor`\'s function-contract finding checks.',
+      description: 'Every public function the package serves (`backend:getPricing`, `backend:listSessions`, …): whether the deployment has it, and what a call takes: a recent sign-in, no administrator acting as the account, the limits it spends. The contract `doctor`\'s function-contract finding checks.',
       input: z.object({}),
       run: async (_args, { rootDir, prod }) => functionsReport(rootDir, prod),
     }),

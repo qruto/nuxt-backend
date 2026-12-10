@@ -19,8 +19,7 @@ import { logger } from './logger'
  */
 export function registerAppConfigFiles(nuxt: Nuxt): void {
   const rootDir = nuxt.options.rootDir
-  if (nuxt.options.test || resolve(rootDir) === resolve(packageDir)) return
-  const sync = async () => {
+  syncOnConfigChange(nuxt, async () => {
     const brand = await appBrandOf(nuxt.options as never)
     if (brand && syncBrandFile(rootDir, brand) === 'written') {
       logger.info(`Wrote ${brandFileLocation(rootDir).name}: the backend's brand follows app.config (\`backend.brand\`).`)
@@ -29,9 +28,18 @@ export function registerAppConfigFiles(nuxt: Nuxt): void {
     if (labels && syncLabelsFile(rootDir, labels) === 'written') {
       logger.info(`Wrote ${labelsFileLocation(rootDir).name}: the backend's emails and notifications follow app.config's labels (\`backend.labels\`).`)
     }
-  }
+  })
+}
+
+/**
+ * Run `sync` once the modules are done, and in dev again whenever a script
+ * changes (app.config itself, or a copy file it imports): how the module
+ * keeps a generated file of the functions directory in step with the app's
+ * config. Never under a test runner, nor in this package's own root.
+ */
+export function syncOnConfigChange(nuxt: Nuxt, sync: () => Promise<void>): void {
+  if (nuxt.options.test || resolve(nuxt.options.rootDir) === resolve(packageDir)) return
   nuxt.hook('modules:done', sync)
-  // In dev, again whenever a script changes: app.config itself, or a copy file it imports.
   nuxt.hook('builder:watch', async (_event, path) => {
     if (/\.[mc]?[jt]s$/.test(path) && !/\.generated\.ts$/.test(path)) await sync()
   })

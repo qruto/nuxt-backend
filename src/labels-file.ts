@@ -27,7 +27,7 @@ function keyOf(key: string): string {
 }
 
 /** A label tree's lines, indented under its parent. */
-function treeLines(tree: LabelTree, indent: string): string[] {
+export function treeLines(tree: LabelTree, indent: string): string[] {
   return Object.entries(tree).flatMap(([key, value]) => typeof value === 'string'
     ? [`${indent}${keyOf(key)}: ${quoted(value)},`]
     : [`${indent}${keyOf(key)}: {`, ...treeLines(value, `${indent}  `), `${indent}},`])

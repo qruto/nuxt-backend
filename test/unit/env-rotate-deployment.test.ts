@@ -175,7 +175,7 @@ describe('env rotate EMAIL_WEBHOOK_SECRET, through the deployment\'s email sync'
 
   it('plans both steps on a dry run and writes nothing', async () => {
     const asked: unknown[] = []
-    deployment.functions['email:syncEmail'] = (args) => {
+    deployment.functions['backend:syncEmail'] = (args) => {
       asked.push(args)
       return synced()(args)
     }
@@ -188,7 +188,7 @@ describe('env rotate EMAIL_WEBHOOK_SECRET, through the deployment\'s email sync'
   })
 
   it('stores the provider\'s new secret on env set\'s stdin', async () => {
-    deployment.functions['email:syncEmail'] = synced()
+    deployment.functions['backend:syncEmail'] = synced()
     const { output } = await runRotate(rootDir, 'EMAIL_WEBHOOK_SECRET', {}, print, clock)
     expect(output?.state).toBe('rotated')
     expect(deployment.env.get('EMAIL_WEBHOOK_SECRET')).toBe('whsec_resend_rotated')
@@ -196,14 +196,14 @@ describe('env rotate EMAIL_WEBHOOK_SECRET, through the deployment\'s email sync'
   })
 
   it.each([
-    ['the deployment has no email sync', null, 'The deployment has no email:syncEmail.'],
+    ['the deployment has no email sync', null, 'The deployment has no backend:syncEmail: backend/backend.ts must keep'],
     ['no key is set', synced({ key: 'missing' }), 'EMAIL_API_KEY is not set on the deployment.'],
     ['the key may only send', synced({ key: 'restricted' }), 'EMAIL_API_KEY may only send: rotating the webhook\'s secret needs a full-access key.'],
     ['no webhook points at the deployment', synced({ webhook: { url: null, action: 'skipped' } }), 'Run `npx nuxt-backend email sync` to create it.'],
     ['the provider lost the webhook', synced({ webhook: { action: 'missing' } }), 'The email provider has no webhook for the deployment\'s /email/events.'],
     ['the provider returned no new secret', synced({ webhook: { secret: undefined } }), 'The email provider did not return the new signing secret.'],
   ])('refuses when %s, and writes nothing', async (_case, handler, message) => {
-    if (handler) deployment.functions['email:syncEmail'] = handler as (args: Record<string, unknown>) => unknown
+    if (handler) deployment.functions['backend:syncEmail'] = handler as (args: Record<string, unknown>) => unknown
     expect(await runRotate(rootDir, 'EMAIL_WEBHOOK_SECRET', {}, print, clock)).toEqual({ exitCode: 1, output: null })
     expect(lines.at(-1)).toContain(message)
     expect(lines.at(-1)).toMatch(/^\[nuxt-backend\] env rotate refused: /)

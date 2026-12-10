@@ -507,7 +507,7 @@ async function emailSyncStep(state: DeployState): Promise<void> {
 
 /** What production's email sync did, or would do, as a step's outcome. */
 function emailSyncOutcome(report: EmailSyncReport | null, dryRun: boolean): Pick<DeployStep, 'outcome' | 'detail'> {
-  if (!report) return { outcome: 'skipped', detail: 'production has no email:syncEmail: backend/email.ts predates 0.2.0 (npx nuxt-backend upgrade)' }
+  if (!report) return { outcome: 'skipped', detail: 'production has no syncEmail function: the backend it holds predates it (npx nuxt-backend upgrade, then deploy)' }
   if (report.key !== 'full') return { outcome: 'failed', detail: report.key === 'missing' ? 'EMAIL_API_KEY is not set on production' : 'EMAIL_API_KEY may only send: topics, segments and flows need a full-access key' }
   const changed = report.log.filter(entry => entry.action !== 'exists').map(entry => `${entry.kind} ${entry.key}`)
   if (dryRun) return { outcome: 'planned', detail: changed.length ? `would make ${changed.join(', ')}` : 'nothing to change' }

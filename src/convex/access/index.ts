@@ -603,7 +603,7 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
   }
 
   async function admitRows(ctx: AccessWriteCtx & { scheduler?: { runAfter: (delay: number, fn: FunctionReference<'action', 'internal'>, args: { ids: string[] }) => Promise<unknown> } }, input: { emails: string[], label?: string, email?: boolean }, createdBy: string | undefined): Promise<AdmitResult> {
-    if (input.email && !options.email) throw backendError('invalid_input', { field: 'email' }, '[nuxt-backend] admit: emailing invitations needs the email instance: setupAccess(components, { email }), with emailInvitations re-exported from backend/access.ts.')
+    if (input.email && !options.email) throw backendError('invalid_input', { field: 'email' }, '[nuxt-backend] admit: emailing invitations needs the backend\'s email, which defineBackend (backend/backend.ts) hands to access, and emailInvitations, which the star of backend.ts exports.')
     if (input.emails.length > ADMIT_BATCH_MAX) throw backendError('invalid_input', { field: 'emails', reason: 'too_many' }, `[nuxt-backend] admit: at most ${ADMIT_BATCH_MAX} addresses at a time.`)
     const label = input.label?.trim() ? checkLabel(input.label, 'admit') : undefined
     const { clean, skipped } = cleanAddresses(input.emails)
@@ -803,7 +803,7 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
     if (!Number.isInteger(uses) || uses < 1 || uses > INVITE_USES_MAX) throw new TypeError(`[nuxt-backend] access.memberTickets: \`uses\` is a whole number from 1 to ${INVITE_USES_MAX}.`)
     if (!Number.isInteger(lifetime) || lifetime < 60_000 || lifetime > MEMBER_TICKET_LIFETIME_MAX_MS) throw new TypeError('[nuxt-backend] access.memberTickets: `lifetime` is a whole number of milliseconds, from a minute to a year.')
     // One program per access: a sign-up checks a member's link against it.
-    if (program) throw new TypeError('[nuxt-backend] access.memberTickets: the program is declared once, in backend/access.ts.')
+    if (program) throw new TypeError('[nuxt-backend] access.memberTickets: the program is declared once, by one `backend.access.memberTickets(…)` call in backend/backend.ts.')
     const referrals = ticketOptions.referrals
     if (referrals !== undefined && typeof (referrals as Partial<Referrals> | null)?.claimFor !== 'function') {
       throw new TypeError('[nuxt-backend] access.memberTickets: `referrals` is not a setupReferrals instance. Pass the app\'s, from referrals.ts: `access.memberTickets({ referrals })`.')

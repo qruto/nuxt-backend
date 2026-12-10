@@ -2,7 +2,10 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
 import { DEFAULT_AUTH_ROUTE } from '../convex/core/constants'
+import { BACKEND_FILE } from '../backend-file'
+import { REPLACED_FILES } from '../cli/upgrade/layout'
 import { computeDeployment } from '../deployment'
+import { functionPath } from '../layout'
 import { detectCapabilities } from '../capabilities'
 import { appMonitoringDsn, monitoringSdkInstalled } from '../monitoring'
 import { collectPreflightFindings, OPTIONAL_DEPLOYMENT_ENV, REQUIRED_DEPLOYMENT_ENV, type PreflightFinding } from '../preflight'
@@ -126,6 +129,7 @@ export function buildDevtoolsInfo(input: BuildDevtoolsInfoInput): DevtoolsServer
   })
   return {
     functionsDir: input.functionsDir,
+    setUserRole: functionPath(input.rootDir, 'functions', 'setUserRole'),
     options: {
       authRoute: options.authRoute ?? DEFAULT_AUTH_ROUTE,
     },
@@ -149,6 +153,10 @@ export function buildDevtoolsInfo(input: BuildDevtoolsInfoInput): DevtoolsServer
  * plain relative paths inside the functions dir resolve (segments split on
  * either separator, so a backslash-spelled traversal is caught on Windows
  * too); anything else returns `{}`.
+ *
+ * The panel still names a domain's file as 0.6 scaffolded it (`email.ts`):
+ * where the app has none, the domain is set up in `backend.ts`, and that
+ * is the file to open.
  */
 export function resolveBackendSource(rootDir: string, functionsDir: string, file: string): { filepath?: string } {
   if (!file || file.split(/[\\/]/).some(segment => segment === '' || segment === '.' || segment === '..')) {
@@ -158,7 +166,9 @@ export function resolveBackendSource(rootDir: string, functionsDir: string, file
   for (const candidate of [base, `${base}.ts`, `${base}.js`]) {
     if (existsSync(candidate)) return { filepath: candidate }
   }
-  return {}
+  const backendFile = join(rootDir, functionsDir, BACKEND_FILE)
+  const scaffoldedName = file.endsWith('.ts') ? file : `${file}.ts`
+  return (REPLACED_FILES as readonly string[]).includes(scaffoldedName) && existsSync(backendFile) ? { filepath: backendFile } : {}
 }
 
 /**

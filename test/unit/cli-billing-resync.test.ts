@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -9,7 +9,7 @@ import type { BillingResyncReport } from '../../src/cli/billing/resync'
 import { ConvexCliError, runConvex } from '#hub/convex-cli'
 
 // `nuxt-backend billing resync`: the CLI half. It queues the deployment's
-// `billing:resyncEntitlements` and says what the first page queued; the
+// `backend:resyncEntitlements` and says what the first page queued; the
 // paging and each entity's read run in
 // test/convex-component/billing-accounts.test.ts. The deployment is a stub
 // of `convex run`.
@@ -46,7 +46,7 @@ describe('billing resync', () => {
   it('queues every billing entity on the dev deployment, and says the first page\'s count', async () => {
     vi.mocked(runConvex).mockResolvedValueOnce({ stdout: JSON.stringify({ queued: 100, more: true }), stderr: '' })
     expect(await resync()).toEqual({ deployment: 'dev', status: 'queued', queued: 100, more: true, entities: [] })
-    expect(vi.mocked(runConvex).mock.calls.map(([, args]) => args)).toEqual([['run', 'billing:resyncEntitlements', '{}']])
+    expect(vi.mocked(runConvex).mock.calls.map(([, args]) => args)).toEqual([['run', 'backend:resyncEntitlements', '{}']])
     expect(stderr.join('\n')).toContain('started on the dev deployment, 100 billing entities on its first page, and more pages after it. It reads them in turn, at most one a second')
     // Where its outcome shows: each entity given up on, and the tally at the end.
     expect(stderr.join('\n')).toContain('(billing.resync_failed) and, at the end, how many were read (billing.resync_done): npx convex logs --history 100')
@@ -57,12 +57,24 @@ describe('billing resync', () => {
     vi.stubEnv('CONVEX_DEPLOY_KEY', `prod:app|${randomBytes(8).toString('hex')}`)
     vi.mocked(runConvex).mockResolvedValueOnce({ stdout: JSON.stringify({ queued: 1, more: false }), stderr: '' })
     expect(await resync('--prod')).toMatchObject({ deployment: 'production', status: 'queued', queued: 1 })
-    expect(vi.mocked(runConvex).mock.calls[0]![1]).toEqual(['run', '--prod', 'billing:resyncEntitlements', '{}'])
+    expect(vi.mocked(runConvex).mock.calls[0]![1]).toEqual(['run', '--prod', 'backend:resyncEntitlements', '{}'])
   })
 
-  it('names the export an app scaffolded before it lacks, and fails', async () => {
+  it('says the star of backend.ts exports it, when the deployment lacks it, and fails', async () => {
+    vi.mocked(runConvex).mockRejectedValueOnce(new ConvexCliError('convex run exited with code 1', { code: 1, signal: null, timedOut: false, stderrTail: '• backend:syncProducts', missingFunction: true }))
+    const report = await resync()
+    expect(report).toMatchObject({ status: 'missing', queued: 0 })
+    expect(report.note).toContain('the deployment has no backend:resyncEntitlements')
+    expect(report.note).toContain('must keep `export * from \'nuxt-backend/api\'`')
+    expect(process.exitCode).toBe(1)
+  })
+
+  it('runs billing:resyncEntitlements in an app on the scaffolded layout, and names the export it lacks', async () => {
+    mkdirSync(join(dir, 'backend'))
+    writeFileSync(join(dir, 'backend', 'auth.ts'), 'export {}\n')
     vi.mocked(runConvex).mockRejectedValueOnce(new ConvexCliError('convex run exited with code 1', { code: 1, signal: null, timedOut: false, stderrTail: '• billing:syncProducts', missingFunction: true }))
     const report = await resync()
+    expect(vi.mocked(runConvex).mock.calls[0]![1]).toEqual(['run', 'billing:resyncEntitlements', '{}'])
     expect(report).toMatchObject({ status: 'missing', queued: 0 })
     expect(report.note).toContain('Add `resyncEntitlements` to the names billing.ts re-exports from `billing.api`')
     expect(process.exitCode).toBe(1)

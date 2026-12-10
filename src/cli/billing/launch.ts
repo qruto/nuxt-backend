@@ -4,6 +4,7 @@ import type { adapterProviderOf } from './adapter-doctor'
 import { loadAdapterProducts } from './adapter-doctor'
 import { loadCatalog } from './doctor'
 import { loadGenerated } from './generated'
+import { BACKEND_MODULE } from '../../layout'
 
 // Under `doctor --prod`, whether billing sells on production yet, by the
 // rule the deployment itself follows (src/convex/billing/launch.ts): a
@@ -53,19 +54,19 @@ const NOT_LAUNCHED_BECAUSE = {
 } as const
 
 /** The launch steps still to take, from the reason. */
-function launchSteps(reason: keyof typeof NOT_LAUNCHED_BECAUSE): string {
+function launchSteps(reason: keyof typeof NOT_LAUNCHED_BECAUSE, startFreePlan: string): string {
   const token = 'put the live organization token in .env.local as BILLING_ACCESS_TOKEN and run `npx nuxt-backend env push --prod`; '
-  return `Once the provider has reviewed the organization: ${reason === 'no_access_token' ? token : ''}run \`npx nuxt-backend billing sync --env production\` with production's deploy key, commit and deploy the billing.generated.ts it writes (on Stripe, Dodo and Creem: put the live product ids under \`production\` in billing.products.ts, and deploy), then start everyone who joined meanwhile on the free plan: \`npx convex run --prod billing:startFreePlan '{}'\`.`
+  return `Once the provider has reviewed the organization: ${reason === 'no_access_token' ? token : ''}run \`npx nuxt-backend billing sync --env production\` with production's deploy key, commit and deploy the billing.generated.ts it writes (on Stripe, Dodo and Creem: put the live product ids under \`production\` in billing.products.ts, and deploy), then start everyone who joined meanwhile on the free plan: \`npx convex run --prod ${startFreePlan} '{}'\`.`
 }
 
 /** `billing-launch`: production's billing launched, or the state it is in until then and the steps that launch it. */
-function billingLaunchFinding(launch: BillingLaunch): PreflightFinding {
+function billingLaunchFinding(launch: BillingLaunch, startFreePlan: string): PreflightFinding {
   if (launch.launched) return finding('billing-launch', 'pass', 'Billing is launched on production: it holds BILLING_ACCESS_TOKEN and the catalog has production products, so its pricing sells.')
   return finding(
     'billing-launch',
     'warn',
     `Billing is not launched on production yet: ${NOT_LAUNCHED_BECAUSE[launch.reason]}. Its pricing reads "Plans open soon" and every sale is refused (unavailable, reason not_launched); the rest of the app runs. Until it launches, the token, webhook and production catalog findings warn rather than fail.`,
-    launchSteps(launch.reason),
+    launchSteps(launch.reason, startFreePlan),
   )
 }
 
@@ -76,13 +77,14 @@ function billingLaunchFinding(launch: BillingLaunch): PreflightFinding {
  * the launch has not happened names that state, and is `settled`: it
  * stays a warning under production posture.
  */
-export function withBillingLaunch(findings: readonly PreflightFinding[], launch: BillingLaunch): { findings: PreflightFinding[], settled: readonly FindingId[] } {
+export function withBillingLaunch(findings: readonly PreflightFinding[], launch: BillingLaunch, startFreePlan = `${BACKEND_MODULE}:startFreePlan`): { findings: PreflightFinding[], settled: readonly FindingId[] } {
   const said = launch.launched
     ? [...findings]
     : findings.map(reported => PRELAUNCH_FINDINGS.has(reported.id as FindingId) && reported.status === 'warn'
         ? { ...reported, message: `${reported.message} (billing is not launched yet: see billing-launch)` }
         : reported)
   const at = said.findIndex(reported => reported.capability === 'billing')
-  const led = at === -1 ? [...said, billingLaunchFinding(launch)] : [...said.slice(0, at), billingLaunchFinding(launch), ...said.slice(at)]
+  const steps = billingLaunchFinding(launch, startFreePlan)
+  const led = at === -1 ? [...said, steps] : [...said.slice(0, at), steps, ...said.slice(at)]
   return { findings: led, settled: launch.launched ? [] : [...PRELAUNCH_FINDINGS] }
 }

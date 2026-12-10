@@ -90,6 +90,14 @@ for (const required of [
   'src/convex/components/backend/_generated/api.ts',
   'src/convex/components/backend/_generated/component.ts',
   'src/convex/components/backend/_generated/server.ts',
+  // What `init`, `dev` and `upgrade` write into an app's functions directory:
+  // the starter's own files, read where the package is installed, and the
+  // list of packaged functions `api.lock.json` is rendered from.
+  'templates/starter/backend/backend.ts',
+  'templates/starter/backend/convex.config.ts',
+  'templates/starter/backend/auth.config.ts',
+  'templates/starter/backend/http.ts',
+  'src/convex/api.manifest.json',
   // The agent guidance, read from node_modules so it matches the installed
   // version: the AGENTS.md section `init` writes points at the core skill's
   // SKILL.md, and `init` copies every skill below into an app. Each task
@@ -119,10 +127,11 @@ if (devtools.length === 0) {
   problems.push('dist/devtools-client carries no built assets — the DevTools panel would proxy to localhost:3631 for every consumer')
 }
 
-// Sources: only the Convex half, and never its tests.
+// Sources: only the Convex half, and never its tests, besides the starter's backend files the CLI
+// copies into an app as they are.
 const sources = files.filter(f => /\.[mc]?ts$/.test(f) && !/\.d\.(?:vue\.)?[mc]?ts$/.test(f))
 for (const file of sources) {
-  if (!file.startsWith('package/src/convex/')) {
+  if (!file.startsWith('package/src/convex/') && !file.startsWith('package/templates/starter/backend/')) {
     problems.push(`TypeScript source outside src/convex: ${file} — dist/runtime is probably still the dev:prepare symlink into src/`)
   }
 }
