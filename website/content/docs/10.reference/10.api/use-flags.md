@@ -12,6 +12,41 @@ navigation:
 
 ## Interfaces
 
+### FlagValues
+
+Every flag's value for the caller, as `getFlags` answers it.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="flags"></a> `flags` | `Record`\<`string`, `boolean`\> | Each flag by key, the app's own and the package's: `true` while it is on for the caller. |
+| <a id="maintenance"></a> `maintenance` | \| \{ `message`: `string`; \} \| `null` | The maintenance banner while it is on, with its message (`''` for the default sentence); `null` while it is off. |
+| <a id="variants"></a> `variants` | `Record`\<`string`, `string`\> | Each experiment's variant for the caller, by key: the control while it is off for them or they are signed out, the winner once one is picked. |
+| <a id="running"></a> `running` | `string`[] | The experiments the caller is in right now (running, signed in, exposure still to be recorded or recorded), by key. |
+| <a id="discounts"></a> `discounts` | `Record`\<`string`, `string`\> | A price test's promotion for the caller, by experiment key: the catalog promotion their variant shows and applies. |
+
+***
+
+### AdminFlag
+
+One flag as the admin console lists it.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="key"></a> `key` | `string` | - |
+| <a id="description"></a> `description` | `string` | What it turns on. |
+| <a id="builtin"></a> `builtIn` | `boolean` | One of the package's own: a kill switch, or the maintenance banner. It is on or off for everyone. |
+| <a id="default"></a> `default` | `boolean` | Its value for everyone while no override is stored. |
+| <a id="by"></a> `by` | [`FlagRolloutSubject`](/docs/reference/api/flags#flagrolloutsubject) | Who a percentage rollout picks. |
+| <a id="declared"></a> `declared` | `boolean` | Whether the code declares it (or it is one of the package's own). `false` for an override left behind by a flag the code no longer declares: it turns nothing on, and `setFlag(key, null)` removes it, so a flag declared again under the key starts from its default. |
+| <a id="override"></a> `override` | [`FlagOverride`](#flagoverride) \| `null` | What an administrator stored, or `null` while it holds its default. |
+| <a id="updatedat"></a> `updatedAt` | `number` \| `null` | When the override was stored, epoch ms; `null` without one. |
+
+***
+
 ### FlagOverride
 
 What an administrator stores for a flag. Every field is optional: an
@@ -39,8 +74,8 @@ The functions re-exported from your `backend/flags.ts`.
 
 | Property | Type |
 | ------ | ------ |
-| <a id="getflags"></a> `getFlags?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, `Record`\<`string`, `never`\>, [`FlagValues`](/docs/reference/api/flags#flagvalues)\> |
-| <a id="listflags"></a> `listFlags?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, `Record`\<`string`, `never`\>, [`AdminFlag`](/docs/reference/api/flags#adminflag)[] \| `null`\> |
+| <a id="getflags"></a> `getFlags?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, `Record`\<`string`, `never`\>, [`FlagValues`](#flagvalues)\> |
+| <a id="listflags"></a> `listFlags?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, `Record`\<`string`, `never`\>, [`AdminFlag`](#adminflag)[] \| `null`\> |
 | <a id="setflag"></a> `setFlag?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"public"`, \{ `key`: `string`; `override`: [`FlagOverride`](#flagoverride) \| `null`; \}, `null`\> |
 
 ***
@@ -72,11 +107,11 @@ The functions re-exported from your `backend/flags.ts`.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="flags"></a> `flags` | `ComputedRef`\<[`AdminFlag`](/docs/reference/api/flags#adminflag)[] \| `undefined`\> | Every flag with its default and override, the package's own first, live: `[]` for a caller who is no administrator, `undefined` while it is read. |
+| <a id="flags-1"></a> `flags` | `ComputedRef`\<[`AdminFlag`](#adminflag)[] \| `undefined`\> | Every flag with its default and override, the package's own first, live: `[]` for a caller who is no administrator, `undefined` while it is read. |
 | <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` while the list is first read. |
 | <a id="isready"></a> `isReady` | `ComputedRef`\<`boolean`\> | `true` once the first read has landed without an error, telling "nothing yet" from "nothing". |
 | <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while a change is saved. |
-| <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last change failed, else why the list could not be read (`forbidden` for a caller who is no administrator), else `null`. Reads never reject. |
+| <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/server#backenderror) \| `null`\> | Why the last change failed, else why the list could not be read (`forbidden` for a caller who is no administrator), else `null`. Reads never reject. |
 | <a id="setflag-1"></a> `setFlag` | (`key`, `override`) => `Promise`\<`void`\> | Store a flag's override: on or off for everyone, its targets and its rollout; `null` removes it, so the flag holds its default. Takes a recent sign-in (`useReauthentication().withReauthentication` asks for one). Rejects on failure. |
 
 ## Functions
@@ -159,15 +194,3 @@ const { withReauthentication } = useReauthentication()
 const pauseCheckout = (on: boolean) => withReauthentication(() => setFlag('pause_checkout', { enabled: on }))
 </script>
 ```
-
-## References
-
-### AdminFlag
-
-Re-exports [AdminFlag](/docs/reference/api/flags#adminflag)
-
-***
-
-### FlagValues
-
-Re-exports [FlagValues](/docs/reference/api/flags#flagvalues)

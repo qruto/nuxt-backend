@@ -7,14 +7,15 @@ import { MockLanguageModelV4 } from 'ai/test'
 import backendTest, { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { backendError, getBackendError } from '#hub/errors'
-import { arachnidShield, azureContentSafety, defineJobQueue, openaiModeration, setupAi } from 'nuxt-backend/ai'
+import { arachnidShield, azureContentSafety, defineJobQueue, openaiModeration } from 'nuxt-backend/ai'
+import { setupAi } from '#hub/ai'
 import { TEST_MODERATION_PROVIDERS } from '../../src/convex/ai/moderation-providers'
 import { TEST_FAINT, TEST_KNOWN_ABUSE, TEST_UNSAFE } from '../../src/convex/ai/test-moderation'
 import { MODERATION_TIMEOUT_MS, readVerdict } from '../../src/convex/ai/moderation'
 import { MAINTENANCE_TASKS } from '../../src/convex/components/backend/maintenance'
 import type { Billing } from 'nuxt-backend/billing'
-import { setupRateLimiter } from 'nuxt-backend/rate-limit'
-import { setupStorage } from 'nuxt-backend/storage'
+import { setupRateLimiter } from '#hub/rate-limit'
+import { setupStorage } from '#hub/storage'
 
 // Content safety's check, the way an app uses it: ai.requireSafe on an
 // upload not yet claimed (read from the component's storage through

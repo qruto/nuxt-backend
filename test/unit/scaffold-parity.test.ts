@@ -70,7 +70,7 @@ describe('templates/starter', () => {
 // generated config and their lock are what the module and upgrade write.
 describe.each([
   { app: 'templates/panels', own: ['convex.config.ts'], extras: ['billing.catalog.ts', 'billing.generated.ts', 'billing.products.ts', 'crons.ts', 'demo.ts', 'jobs.ts', 'presence.ts', 'routes.ts', 'schema.ts', 'strips.test.ts', 'strips.ts'] },
-  { app: 'examples/advanced', own: ['convex.config.ts', 'http.ts'], extras: ['billing.catalog.ts', 'billing.generated.ts', 'schema.ts'] },
+  { app: 'examples/advanced', own: ['convex.config.ts'], extras: ['billing.catalog.ts', 'billing.generated.ts', 'schema.ts'] },
 ])('', ({ app, own, extras }) => {
   const appDir = join(rootDir, app)
   const backendDir = join(appDir, 'backend')

@@ -183,7 +183,7 @@ export interface AuditCtx {
   auth: GenericActionCtx<GenericDataModel>['auth']
 }
 
-/** The shared event path for one app, from {@link setupAudit}. */
+/** The shared event path for one app: `backend.events`, from the `events` key of `defineBackend`. */
 export interface Audit {
   /**
    * Record one event on the audit trail, in the caller's transaction when
@@ -312,7 +312,7 @@ function rowOf(event: BackendEventInput<BackendEventType | AppEventType>, actor:
  *
  * @example
  * ```ts [backend/audit.ts]
- * import { setupAudit } from 'nuxt-backend/audit'
+ * import { setupAudit } from 'nuxt-backend/events'
  * import { components } from './_generated/api'
  *
  * export const audit = setupAudit(components)

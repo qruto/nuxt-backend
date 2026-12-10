@@ -162,8 +162,8 @@ function checkRule(options: { fn: string, table: string, index: string, match?: 
  * @example
  * ```ts
  * // backend/retention.ts
- * import { defineRetention } from 'nuxt-backend/functions'
- * import { DAY } from 'nuxt-backend/rate-limit'
+ * import { defineRetention } from 'nuxt-backend/server'
+ * import { DAY } from 'nuxt-backend/server'
  * import { internalMutation } from './_generated/server'
  *
  * export const pruneDrafts = defineRetention(internalMutation, {
@@ -241,7 +241,7 @@ export function defineRetention<
  * ```ts
  * // backend/crons.ts
  * import { cronJobs } from 'convex/server'
- * import { scheduleRetention } from 'nuxt-backend/functions'
+ * import { scheduleRetention } from 'nuxt-backend/server'
  * import * as retention from './retention'
  *
  * const crons = cronJobs()

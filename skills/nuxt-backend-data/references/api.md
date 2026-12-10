@@ -32,61 +32,19 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 
 ## Import paths
 
-### `nuxt-backend/functions`
+### `nuxt-backend/data`
 
 | Export | What it is |
 |---|---|
-| `BACKEND_ERRORS` | Every code the package throws, with the HTTP status an auth route answers it with and the validator its data is checked against where it is thrown. |
-| `backendError()` | Build the error for a refusal: `throw backendError('forbidden', { reason: 'role' })`. |
-| `getBackendError()` | Read a refusal out of anything a call threw or resolved with: a `backendError()` from a Convex function, the rate limiter's own `RateLimited` error, an auth client's `{ data, error }` result or its `error`, a Better Auth `APIError`, and any of these as an `Error`'s `cause`. |
-| `RECENT_SIGN_IN_SECONDS` | How recent a sign-in a sensitive action takes, in seconds: ten minutes. |
-| `SENSITIVE_ACTIONS` | The table, by Better Auth route (its path under the auth base path) or by scaffold function (`module:export`, as the client calls it). |
-| `defineRetention()` | Delete a table's rows once they pass an age, a batch per transaction, until none is left. |
-| `scheduleRetention()` | Start every retention rule that has a `schedule` from your `backend/crons.ts`: one cron each, named after the rule's `fn`. |
-| `normalizeEmail()` | The address trimmed and lower-cased: the form to store and compare it in, so `Ana@Example.com ` and `ana@example.com` are one person. |
-| `randomToken()` | A random token from the platform's secure random source: 32 bytes by default, written as 43 URL-safe characters (`A-Z a-z 0-9 - _`), so it goes into a path or a query as it is. |
-| `sha256Hex()` | The text's SHA-256 as 64 lower-case hex characters, from its UTF-8 bytes. |
-| `createFunctions()` | Every access tier of your backend, from one call in `backend/functions.ts`: each a drop-in `{ query, mutation, action }` that checks the caller before the handler runs. |
-| `verifyHuman()` | Check that a call comes from a person, in a function of your own: a waitlist join, a contact form, a referral claim, any call that reaches the deployment over the live connection and never through the app's server. |
-
-Types: `BackendError`, `BackendErrorArgs`, `BackendErrorCode`, `BackendErrorData`, `BackendErrorPayload`, `RetentionArgs`, `RetentionOptions`, `RetentionResult`, `RetentionSchedule`, `SensitiveAction`, `SensitiveLimit`, `AuthorizationComponents`, `AuthorizationCtx`, `FunctionUser`, `AuthorizationWorkspace`, `CallerRule`, `FunctionWorkspace`, `FunctionDeclaration`, `FunctionsRateLimiter`, `FunctionsBilling`, `FunctionsComponents`, `CreateFunctionsOptions`.
-
-### `nuxt-backend/search`
-
-| Export | What it is |
-|---|---|
-| `search()` | A fluent, type-safe builder over Convex's native full-text search. |
+| `setupPresence()` | Who is here, for a page, a document or a workspace: Convex's presence component (`@convex-dev/presence`, mounted as `presence` in `convex.config.ts`) behind the backend's sign-in. |
 | `defineSearch()` | Define a ready-to-call Convex search query from a search-index config. |
-
-Types: `SearchConfig`.
-
-### `nuxt-backend/workflows`
-
-| Export | What it is |
-|---|---|
-| `setupWorkflows()` | Configure the Workflow component for durable, long-running, multi-step functions. |
-| `defineEmailSequence()` | A durable, multi-step email sequence (onboarding drips, cancellation follow-ups): each step sleeps its `after` delay durably (survives restarts and deploys via the workflow component), then sends through the backend component's email module — delivery-tracked like every other transactional email. |
-
-Types: `WorkflowId`, `WorkflowStatus`, `WorkflowComponents`, `EmailSequenceStep`.
-
-### `nuxt-backend/storage`
-
-| Export | What it is |
-|---|---|
-| `setupStorage()` | Checked uploads, expiring private URLs and share links on Convex file storage, kept in the `backend` component's storage beside one owner record per file: the orphan sweep, an account's export and its erasure see every file the app keeps. |
+| `search()` | A fluent, type-safe builder over Convex's native full-text search. |
 | `DEFAULT_ACCEPTED_TYPES` | The types `setupStorage` keeps by default: raster images whose metadata it strips. |
 | `DEFAULT_MAX_FILE_SIZE` | The largest file `setupStorage` keeps by default: 10 MB. |
 | `SIGNED_URL_TTL_MAX_MS` | The longest a signed URL works: seven days. |
 | `SIGNED_URL_TTL_MS` | How long a signed URL works by default: an hour. |
 | `sniffContentType()` | The type a file is, read from its signature (its first bytes), or `null` for one the package does not recognise. |
 | `stripImageMetadata()` | An image's bytes without its EXIF, XMP, IPTC and GPS data, its container rewritten and its pixels untouched, so quality is unchanged: JPEG, PNG and WebP. |
+| `defineEmailSequence()` | A durable, multi-step email sequence (onboarding drips, cancellation follow-ups): each step sleeps its `after` delay durably (survives restarts and deploys via the workflow component), then sends through the backend component's email module — delivery-tracked like every other transactional email. |
 
-Types: `FileOwner`, `StoredFile`, `ResolvedShareLink`, `ShareLinkState`, `MintedShareLink`, `StorageApi`, `StorageReadCtx`, `StorageWriteCtx`, `ShareCtx`, `ShareMutationCtx`, `EnabledShareLink`, `ShareableOptions`, `UploadSafety`, `AcceptUploadOptions`, `StorageQuota`, `SetupStorageOptions`, `Storage`, `StorageComponents`.
-
-### `nuxt-backend/presence`
-
-| Export | What it is |
-|---|---|
-| `setupPresence()` | Who is here, for a page, a document or a workspace: Convex's presence component (`@convex-dev/presence`, mounted as `presence` in `convex.config.ts`) behind the backend's sign-in. |
-
-Types: `PresenceComponents`, `PresenceRoomCheck`, `SetupPresenceOptions`, `RoomMember`, `PresenceSetup`.
+Types: `PresenceComponents`, `PresenceRoomCheck`, `PresenceSetup`, `RoomMember`, `SetupPresenceOptions`, `SearchConfig`, `AcceptUploadOptions`, `EnabledShareLink`, `FileOwner`, `MintedShareLink`, `ResolvedShareLink`, `ShareableOptions`, `ShareCtx`, `ShareLinkState`, `ShareMutationCtx`, `StorageQuota`, `StorageReadCtx`, `StorageWriteCtx`, `StoredFile`, `UploadSafety`, `WorkflowId`, `WorkflowStatus`, `StorageOptions`.

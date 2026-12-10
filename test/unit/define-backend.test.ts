@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { actionGeneric, httpRouter, mutationGeneric, queryGeneric } from 'convex/server'
+import { actionGeneric, mutationGeneric, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { API_FILE, apiText, functionRow, functionRows, GATES, MANIFEST_FILE, manifestText, neededKeys, readFunctionRows, STATIC_MODULES, validatorHash } from '../../scripts/packaged-api.mjs'
@@ -80,7 +80,7 @@ const NO_BACKEND = { code: 'unavailable', service: 'backend', reason: 'unconfigu
 const unconfigured = (service: string) => ({ code: 'unavailable', service, reason: 'unconfigured' })
 
 afterEach(() => {
-  vi.doUnmock('nuxt-backend/auth')
+  vi.doUnmock('#hub/auth')
   vi.doUnmock('../../src/convex/auth/admin/webhooks')
 })
 
@@ -93,7 +93,8 @@ describe('before defineBackend', () => {
   it('every entry loads: nothing reads the instance while a module is evaluated', () => {
     expect(Object.keys(loaded.api).length).toBeGreaterThan(100)
     expect(loaded.http.default.isRouter).toBe(true)
-    expect(typeof loaded.http.registerBackendRoutes).toBe('function')
+    // The router alone: an app's routes are the `routes` key of defineBackend, never a router of its own.
+    expect(Object.keys(loaded.http)).toEqual(['default'])
   })
 
   it('a packaged function says its kind and visibility without an instance', () => {
@@ -371,8 +372,8 @@ describe('the hooks', () => {
   async function authOptionsFor(hooks: Record<string, unknown> | undefined) {
     vi.resetModules()
     const seen: Array<Record<string, unknown>> = []
-    vi.doMock('nuxt-backend/auth', async (original) => {
-      const real = await original<typeof import('nuxt-backend/auth')>()
+    vi.doMock('#hub/auth', async (original) => {
+      const real = await original<typeof import('#hub/auth')>()
       return { ...real, setupAuth: (components: never, builder: never, options: never) => (seen.push(options), real.setupAuth(components, builder, options)) }
     })
     const { defineBackend } = await import('nuxt-backend/server')
@@ -474,11 +475,13 @@ describe('the managed files\' helpers', () => {
     expect(defineAuthConfig()).toEqual(defineBackendAuthConfig())
   })
 
-  it('registerBackendRoutes still mounts on an app\'s own router, with no instance', async () => {
+  it('mounts the webhooks and the AI stream where the `routes` key says, and nothing at their defaults', async () => {
     vi.resetModules()
-    const { registerBackendRoutes } = await import('nuxt-backend/http')
-    const http = httpRouter()
-    expect(() => registerBackendRoutes(http, {} as never)).toThrow(/registerBackendRoutes is missing/)
+    const [{ defineBackend }, http] = await Promise.all([import('nuxt-backend/server'), import('nuxt-backend/http')])
+    defineBackend({ routes: { billing: '/hooks/billing', email: '/hooks/email', ai: '/hooks/ai' } })
+    const routes = http.default.getRoutes().map(([path, method]) => `${method} ${path}`)
+    expect(routes).toEqual(expect.arrayContaining(['POST /hooks/billing', 'POST /hooks/email', 'POST /hooks/ai', 'OPTIONS /hooks/ai']))
+    expect(routes.filter(route => /\/(?:billing|email)\/events$|\/ai\/stream$/.test(route))).toEqual([])
   })
 })
 

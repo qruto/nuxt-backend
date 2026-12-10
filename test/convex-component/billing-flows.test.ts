@@ -14,6 +14,7 @@ import { getBackendError } from '#hub/errors'
 import type { Billing } from '../../src/convex/billing/types/surface'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
+import { registrationBackend } from '../helpers/registration-backend'
 
 // The billing flows end to end on the fake provider: the scaffold an app
 // gets, with a sandbox access token set, makes every provider call through the
@@ -79,15 +80,17 @@ const testApp = defineBackendTestApp(defineSchema({}), {
   [`${SCAFFOLD}_generated/api.js`]: () => Promise.resolve({}),
   // A metered feature of the app's own: spends credits through the scaffold's billing.
   [`${SCAFFOLD}metered.ts`]: async () => {
-    const { billing } = (await import('../fixtures/registration/backend/backend') as unknown as { backend: { billing: { spendCredits: (ctx: unknown, event: { meter: string, value: number }) => Promise<void> } } }).backend
+    const { billing } = await registrationBackend<{ billing: { spendCredits: (ctx: unknown, event: { meter: string, value: number }) => Promise<void> } }>()
     return { spend: actionGeneric({ args: { value: v.number() }, handler: (ctx, { value }) => billing.spendCredits(ctx, { meter: 'credits', value }) }) }
   },
   // Functions behind a plan's feature, on the withFeature tier, built on the scaffold's billing and limits.
   [`${SCAFFOLD}gated.ts`]: async () => {
     // The fixture runs the build; its `billing` is typed as the sources' `Billing`, as every `nuxt-backend/*` import is here.
-    const { billing, limits } = (await import('../fixtures/registration/backend/backend') as unknown as { backend: { billing: Billing, limits: unknown } }).backend
+    const { billing, limits } = await registrationBackend<{ billing: Billing, limits: unknown }>()
     // The package as the app runs it: the scaffold's backend and this tier share one build.
-    const { createFunctions } = await import('#dist/functions')
+    // By a name the type check leaves alone: the alias points at dist, which has no types of its own here.
+    const built = '#hub/built-functions'
+    const { createFunctions } = await import(/* @vite-ignore */ built) as typeof import('#hub/functions')
     const builders = { query: queryGeneric, mutation: mutationGeneric, action: actionGeneric }
     const { withFeature } = createFunctions(builders, { components: componentsGeneric() as never, billing: billing as never, rateLimiter: limits as never, limits: { authed: 'write', workspace: 'write' } })
     return {
@@ -109,7 +112,7 @@ const testApp = defineBackendTestApp(defineSchema({}), {
   // A plan's quotas, counted where an app makes and removes the thing.
   [`${SCAFFOLD}projects.ts`]: async () => {
     // The fixture runs the build; its `billing` is typed as the sources' `Billing`, as every `nuxt-backend/*` import is here.
-    const { billing } = (await import('../fixtures/registration/backend/backend') as unknown as { backend: { billing: Billing } }).backend
+    const { billing } = await registrationBackend<{ billing: Billing }>()
     const vQuota = { quota: v.optional(v.string()), amount: v.optional(v.number()) }
     return {
       create: mutationGeneric({ args: vQuota, handler: (ctx, { quota, amount }) => billing.requireQuota(ctx, quota ?? 'projects', amount) }),
@@ -132,7 +135,7 @@ const testApp = defineBackendTestApp(defineSchema({}), {
   },
   // A plan change the app's server schedules for the period's end: a client may not pick that proration.
   [`${SCAFFOLD}plans.ts`]: async () => {
-    const { billing } = (await import('../fixtures/registration/backend/backend') as unknown as { backend: { billing: { updateSubscription: (ctx: unknown, options: { productId: string, proration: 'next_period' }) => Promise<unknown> } } }).backend
+    const { billing } = await registrationBackend<{ billing: { updateSubscription: (ctx: unknown, options: { productId: string, proration: 'next_period' }) => Promise<unknown> } }>()
     return { changeAtPeriodEnd: actionGeneric({ args: { productId: v.string() }, handler: async (ctx, { productId }) => {
       await billing.updateSubscription(ctx, { productId, proration: 'next_period' })
       return null

@@ -63,7 +63,7 @@ The FTC has [enforced it since 2026-05-19](https://www.ftc.gov/news-events/news/
 The Reports tab needs to know what each subject is, whose it is and how to hide it. Pass `reports` to `setupAdmin`, with the app's `email`, which sends the receipts, outcomes and statements of reasons ([Keep content safe](/docs/build/ai/content-safety#review-reports)):
 
 ```ts [backend/admin.ts]
-import { setupAdmin } from 'nuxt-backend/admin'
+import { setupAdmin } from 'nuxt-backend/auth'
 import { components } from './_generated/api'
 import { email } from './email'
 

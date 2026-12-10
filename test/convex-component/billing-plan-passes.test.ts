@@ -12,6 +12,7 @@ import { getBackendError } from '#hub/errors'
 import { addMonths } from '../../src/convex/billing/passes'
 import { asUser, defineBackendTestApp, seedWorkspace } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
+import { registrationBackend, REGISTRATION_BACKEND } from '../helpers/registration-backend'
 
 // Plan passes from the package's sources, on the fake provider: the claims a
 // pass refuses or survives (a workspace that holds one, two at once, one on
@@ -107,7 +108,7 @@ vi.stubEnv('AUTH_SECRET', 'plan-passes-suite-secret-0123456789abcdefghijklm')
 
 /** The scaffold's backend.ts, loaded: defineBackend builds the instances above. */
 const instances = async () => {
-  await import('../fixtures/registration/backend/backend')
+  await import(/* @vite-ignore */ REGISTRATION_BACKEND)
   return built.instances
 }
 
@@ -141,7 +142,7 @@ beforeAll(async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'setInterval', 'Date'] })
   for (const level of ['log', 'info', 'warn', 'error'] as const) vi.spyOn(console, level).mockImplementation(() => {})
   // Loaded once, before any function runs: defineBackend builds the one billing every packaged function reads.
-  const { billing } = (await import('../fixtures/registration/backend/backend') as unknown as { backend: { billing: unknown } }).backend
+  const { billing } = await registrationBackend<{ billing: unknown }>()
   expect(billing).toBe(built.instances.billing)
 })
 

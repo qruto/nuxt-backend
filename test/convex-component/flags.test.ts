@@ -7,10 +7,12 @@ import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { RECENT_SIGN_IN_SECONDS } from '#hub/constants'
 import { FLAG_ROWS_MAX } from '../../src/convex/flags/rules'
 import { getBackendError } from '#hub/errors'
-import { setupAi } from 'nuxt-backend/ai'
-import { type AuditPage, setupAudit } from 'nuxt-backend/audit'
+import { setupAi } from '#hub/ai'
+import type { AuditPage } from 'nuxt-backend/events'
+import { setupAudit } from '#hub/audit'
 import { setupBilling } from 'nuxt-backend/billing'
-import { type AdminFlag, defineFlags, type FlagOverride, type FlagValues, flagBucket, setupFlags } from 'nuxt-backend/flags'
+import { type AdminFlag, defineFlags, type FlagOverride, type FlagValues, flagBucket } from 'nuxt-backend/flags'
+import { setupFlags } from '#hub/flags'
 
 // Feature flags over the mounted component: the app's own instance (as
 // `backend/flags.ts` builds it) evaluated inside queries and mutations for

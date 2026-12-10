@@ -10,7 +10,7 @@
  * @module
  * @experimental
  */
-import { Presence } from '@convex-dev/presence'
+import type { Presence } from '@convex-dev/presence'
 import { v } from 'convex/values'
 import { type FunctionReference, type GenericMutationCtx, type GenericDataModel, mutationGeneric, queryGeneric, type RegisteredMutation, type RegisteredQuery } from 'convex/server'
 import { backendError } from '../core/errors.js'
@@ -84,6 +84,31 @@ export interface PresenceSetup {
   presence: Presence
 }
 
+/**
+ * The component's client, loaded on its first call: `nuxt-backend/data`
+ * loads without `@convex-dev/presence`, an optional peer, and an app that
+ * calls `setupPresence` without it is told to install it. Every method of
+ * the client is async, so a stand-in that loads it first keeps its shape.
+ */
+function loadedPresence(component: PresenceComponent): Presence {
+  let client: Promise<Presence> | undefined
+  const load = async (): Promise<Presence> => {
+    try {
+      const { Presence: Client } = await import('@convex-dev/presence')
+      return new Client(component)
+    }
+    catch (error) {
+      throw backendError('unavailable', { service: 'presence', reason: 'not_configured' }, `[nuxt-backend] setupPresence needs Convex's presence component: install it with \`pnpm add @convex-dev/presence\` and mount it in convex.config.ts. (${error instanceof Error ? error.message : String(error)})`)
+    }
+  }
+  return new Proxy({} as Presence, {
+    get: (_target, key) => async (...args: unknown[]) => {
+      const loaded = await (client ??= load())
+      return (loaded[key as keyof Presence] as (...params: unknown[]) => unknown).apply(loaded, args)
+    },
+  })
+}
+
 /** The fewest and most heartbeat intervals the server accepts, in milliseconds. */
 const INTERVAL = { min: 1_000, max: 5 * 60_000 }
 /** The longest room id: a document's id or a key of the app's own. */
@@ -100,14 +125,14 @@ const MEMBER_CHECK_MAX = 1_000
  *
  * @example
  * ```ts [backend/presence.ts]
- * import { setupPresence } from 'nuxt-backend/presence'
+ * import { setupPresence } from 'nuxt-backend/data'
  * import { components } from './_generated/api'
  *
  * export const { list, heartbeat, disconnect } = setupPresence(components)
  * ```
  */
 export function setupPresence(components: PresenceComponents, options: SetupPresenceOptions = {}): PresenceSetup {
-  const presence = new Presence(components.presence)
+  const presence = loadedPresence(components.presence)
   const limit = options.limit ?? 50
   if (!Number.isInteger(limit) || limit < 1 || limit > 200) throw new TypeError('[nuxt-backend] setupPresence({ limit }): a whole number from 1 to 200.')
   const findUser = components.backend.adapter.findOne

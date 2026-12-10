@@ -12,6 +12,7 @@ import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import type { Billing } from '../../src/convex/billing/types/surface'
 import { asUser, defineBackendTestApp, seedWorkspace } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
+import { registrationBackend, REGISTRATION_BACKEND } from '../helpers/registration-backend'
 
 // The free plan's start from the package's sources, where an app is set up
 // short of the scaffold: a catalog with no free plan, a deployment with no
@@ -80,7 +81,7 @@ vi.stubEnv('SITE_URL', 'http://localhost:3000')
 vi.stubEnv('AUTH_SECRET', 'free-plan-starts-suite-secret-0123456789abcdefgh')
 
 const instances = async () => {
-  await import('../fixtures/registration/backend/backend')
+  await import(/* @vite-ignore */ REGISTRATION_BACKEND)
   return built.instances
 }
 
@@ -116,7 +117,7 @@ beforeAll(async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'setInterval', 'Date'] })
   for (const level of ['log', 'info', 'warn', 'error'] as const) vi.spyOn(console, level).mockImplementation(() => {})
   // Loaded once, before any function runs: defineBackend builds the one billing every packaged function reads.
-  const { billing } = (await import('../fixtures/registration/backend/backend') as unknown as { backend: { billing: unknown } }).backend
+  const { billing } = await registrationBackend<{ billing: unknown }>()
   expect(billing).toBe(built.instances.billing)
 })
 

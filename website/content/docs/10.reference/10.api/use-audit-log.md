@@ -12,6 +12,40 @@ navigation:
 
 ## Interfaces
 
+### AuditParty
+
+Someone an activity entry names, as its reader may know them.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="kind"></a> `kind` | `"user"` \| `"you"` \| `"administrator"` \| `"app"` \| `"erased"` | `you`: the reader. `user`: another account, by its name. `administrator`: an administrator, unnamed to the account they acted on. `app`: nobody signed in (a webhook, a job). `erased`: an account since erased. |
+| <a id="id"></a> `id` | `string` \| `null` | - |
+| <a id="name"></a> `name` | `string` \| `null` | - |
+
+***
+
+### AuditEntry
+
+One entry of a page of activity.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="id-1"></a> `id` | `string` | - |
+| <a id="type"></a> `type` | `string` | - |
+| <a id="at"></a> `at` | `number` | When it was recorded, epoch ms. |
+| <a id="actor"></a> `actor` | [`AuditParty`](#auditparty) | Who acted. |
+| <a id="subject"></a> `subject` | [`AuditParty`](#auditparty) \| `null` | The account it is about. |
+| <a id="workspace"></a> `workspace` | \| \{ `id`: `string`; `name`: `string` \| `null`; \} \| `null` | The workspace it happened in, by its name now. |
+| <a id="impersonated"></a> `impersonated` | `boolean` | An administrator acted for the account, in a session they opened as it. |
+| <a id="targetid"></a> `targetId` | `string` \| `null` | The thing acted on. |
+| <a id="data"></a> `data` | `Record`\<`string`, `string` \| `number` \| `boolean` \| `string`[]\> | The kind's own fields. |
+
+***
+
 ### AuditLogApi
 
 The reads re-exported from your `backend/audit.ts`.
@@ -20,9 +54,9 @@ The reads re-exported from your `backend/audit.ts`.
 
 | Property | Type |
 | ------ | ------ |
-| <a id="listactivity"></a> `listActivity?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, [`AuditPageArgs`](#auditpageargs), [`AuditPage`](/docs/reference/api/audit#auditpage) \| `null`\> |
-| <a id="listworkspaceactivity"></a> `listWorkspaceActivity?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, [`AuditPageArgs`](#auditpageargs), [`AuditPage`](/docs/reference/api/audit#auditpage) \| `null`\> |
-| <a id="listallactivity"></a> `listAllActivity?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, [`AuditPageArgs`](#auditpageargs), [`AuditPage`](/docs/reference/api/audit#auditpage) \| `null`\> |
+| <a id="listactivity"></a> `listActivity?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, [`AuditPageArgs`](#auditpageargs), [`AuditPage`](/docs/reference/api/events#auditpage) \| `null`\> |
+| <a id="listworkspaceactivity"></a> `listWorkspaceActivity?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, [`AuditPageArgs`](#auditpageargs), [`AuditPage`](/docs/reference/api/events#auditpage) \| `null`\> |
+| <a id="listallactivity"></a> `listAllActivity?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, [`AuditPageArgs`](#auditpageargs), [`AuditPage`](/docs/reference/api/events#auditpage) \| `null`\> |
 
 ***
 
@@ -44,13 +78,13 @@ The reads re-exported from your `backend/audit.ts`.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="events"></a> `events` | `ComputedRef`\<[`AuditEntry`](/docs/reference/api/audit#auditentry)[] \| `undefined`\> | The page in view, newest first, live: an event recorded while the first page is in view appears at its top. `[]` when signed out, when the caller may not read this scope, and when nothing was recorded; `undefined` while the session or the page is still being read. |
+| <a id="events"></a> `events` | `ComputedRef`\<[`AuditEntry`](#auditentry)[] \| `undefined`\> | The page in view, newest first, live: an event recorded while the first page is in view appears at its top. `[]` when signed out, when the caller may not read this scope, and when nothing was recorded; `undefined` while the session or the page is still being read. |
 | <a id="page"></a> `page` | `ComputedRef`\<`number`\> | The page in view, from 1. |
 | <a id="hasmore"></a> `hasMore` | `ComputedRef`\<`boolean`\> | Whether an older page exists. |
 | <a id="hasprevious"></a> `hasPrevious` | `ComputedRef`\<`boolean`\> | Whether a newer page exists. |
 | <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` while the page in view is being read. |
 | <a id="isready"></a> `isReady` | `ComputedRef`\<`boolean`\> | `true` once the page in view has landed without an error, telling "nothing yet" from "nothing". |
-| <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the page could not be read, else `null`: `forbidden` for a scope this caller may not read, a member who manages nothing or someone who is no administrator. Reads never reject. |
+| <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/server#backenderror) \| `null`\> | Why the page could not be read, else `null`: `forbidden` for a scope this caller may not read, a member who manages nothing or someone who is no administrator. Reads never reject. |
 | <a id="next"></a> `next` | () => `Promise`\<`void`\> | Show the next, older page once it is read (no-op on the last). |
 | <a id="previous"></a> `previous` | () => `Promise`\<`void`\> | Show the previous, newer page once it is read (no-op on the first). |
 | <a id="reset"></a> `reset` | () => `void` | Back to the first page, the newest events. |
@@ -133,15 +167,3 @@ const activity = useAuditLog({ scope: 'workspace', limit: 10 })
   <button :disabled="!activity.hasMore.value" @click="activity.next()">Older</button>
 </template>
 ```
-
-## References
-
-### AuditEntry
-
-Re-exports [AuditEntry](/docs/reference/api/audit#auditentry)
-
-***
-
-### AuditParty
-
-Re-exports [AuditParty](/docs/reference/api/audit#auditparty)

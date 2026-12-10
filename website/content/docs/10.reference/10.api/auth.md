@@ -1,6 +1,6 @@
 ---
 title: "nuxt-backend/auth"
-description: "Every export of nuxt-backend/auth, with its signature and where it is defined."
+description: "Sign-in, sessions, the account, workspaces and administration: the names of nuxt-backend/auth. The domain is wired by defineBackend({ auth, account, admin })…"
 kind: reference
 navigation:
   title: "nuxt-backend/auth"
@@ -10,12 +10,14 @@ navigation:
 
 # nuxt-backend/auth
 
+Sign-in, sessions, the account, workspaces and administration: the names of `nuxt-backend/auth`. The domain is wired by `defineBackend({ auth, account, admin })` (`nuxt-backend/server`).
+
 ## Classes
 
 ### APIError
 
 The auth layer's request error, re-exported so an app needs no direct
-dependency on the auth library. Throw it from a hook `setupAuth` passes
+dependency on the auth library. Throw it from a hook the `auth` key passes
 through (`authOptions.databaseHooks`, `authOptions.hooks`) to
 refuse with a status and a message the client shows, not a bare 500:
 `throw new APIError('BAD_REQUEST', { message: 'Invite a company address.' })`.
@@ -106,6 +108,231 @@ static from(
 
 ## Interfaces
 
+### ConsentDeclaration
+
+One consent an app declares in `setupAccount({ consents })`.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="version"></a> `version` | `string` | The document's or opt-in's version. Raise it when the text changes, and everyone is asked again. |
+| <a id="url"></a> `url?` | `string` | Where the document lives. Every prompt links to it. |
+| <a id="required"></a> `required?` | `boolean` | `true`: a person must accept it to use the app, so sign-up asks for it. Otherwise it is an opt-in. |
+| <a id="title"></a> `title?` | `string` | What the prompt calls it. Default: the `consent.kinds.<kind>` label, else the kind with spaces. |
+
+***
+
+### AccountDataRecord
+
+One participant of export and erasure: a store of personal data the package keeps.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="capability"></a> `capability` | \| `"data"` \| `"email"` \| `"auth"` \| `"ai"` \| `"billing"` \| `"flags"` \| `"analytics"` \| `"jobs"` \| `"protection"` \| `"monitoring"` \| `"notifications"` \| `"hosting"` | The app capability it belongs to (one of those `nuxt-backend doctor` lists): the data map lists it while the app uses that capability. |
+| <a id="where"></a> `where` | `"app"` \| `"component"` \| `"provider"` | Where it lives: the backend component's own tables, a component the app mounts, or a provider's records. |
+| <a id="tables"></a> `tables` | readonly `string`[] | The component tables it covers, or the provider record it names. |
+| <a id="holds"></a> `holds` | `string` | What it holds of a person, in a sentence. |
+| <a id="keyedby"></a> `keyedBy` | readonly [`ErasureKey`](#erasurekey)[] | What its rows are found by: the account's id, the address, the billing entity. |
+| <a id="erasure"></a> `erasure` | [`ErasureAction`](#erasureaction) | What an erasure does with them. |
+| <a id="erasurenote"></a> `erasureNote` | `string` | How an erasure treats them, and why, in a sentence. |
+| <a id="retention"></a> `retention` | `string` | How long they are kept otherwise. |
+| <a id="exported"></a> `exported` | `boolean` | Whether an export includes them. |
+
+***
+
+### AccountDataSource
+
+One of your own tables (or anything else you keep of a person), joining
+export and erasure: what it holds, the internal query that reads its rows
+of an account for an export, and the internal mutation that erases them.
+
+#### Example
+
+```ts [backend/account.ts]
+export const account = setupAccount(components, {
+  billing,
+  email,
+  sources: {
+    todos: {
+      description: 'The to-dos the account wrote.',
+      export: internal.todos.exportFor,
+      forget: internal.todos.forgetFor,
+    },
+  },
+})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="description"></a> `description` | `string` | What it holds of a person, in a sentence. |
+| <a id="export"></a> `export?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; \}, `unknown`\> | Your internal query that reads its rows of one account for an export, as any JSON value: `{ userId }`. The export carries it under the source's key. |
+| <a id="forget"></a> `forget?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId?`: `string`; `email?`: `string`; \}, \| \{ `done`: `boolean`; \} \| `null`\> | Your internal mutation that erases one batch of its rows: of the account (`userId`) and of the address (`email`), or of the address alone for someone without an account. Answer `{ done: false }` while rows are left, and it runs again; anything else is done. It may run more than once for the same account: make it idempotent. |
+
+***
+
+### OnboardingState
+
+Where an account is in the first run at `/welcome`.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="onboardedat"></a> `onboardedAt` | `number` \| `null` | When the account finished or skipped it, epoch ms; `null` while it has not. |
+
+***
+
+### ConsentView
+
+One kind of the app's, as the caller reads it.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="kind"></a> `kind` | `string` | - |
+| <a id="version-1"></a> `version` | `string` | The latest version the app declares. |
+| <a id="url-1"></a> `url?` | `string` | - |
+| <a id="title-1"></a> `title?` | `string` | - |
+| <a id="required-1"></a> `required` | `boolean` | - |
+| <a id="grantedversion"></a> `grantedVersion` | `string` \| `null` | The version the caller agreed to, `null` when they never did or withdrew it. |
+| <a id="grantedat"></a> `grantedAt` | `number` \| `null` | - |
+| <a id="current"></a> `current` | `boolean` | `true` when they agreed to the latest version. |
+
+***
+
+### ConsentTerms
+
+The required consents of an app, as a sign-in form names them.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="terms"></a> `terms` | \{ `kind`: `string`; `version`: `string`; `url?`: `string`; `title?`: `string`; \}[] | The required kinds, in the order the app declares them. |
+| <a id="documents"></a> `documents` | \{ `kind`: `string`; `version`: `string`; `url?`: `string`; `required`: `boolean`; \}[] | Every declared kind, required or not, in the order the app declares them, with its current version: what a legal page prints as its version. |
+| <a id="minimumage"></a> `minimumAge` | `number` \| `null` | The minimum age the app sets, `null` for none. |
+
+***
+
+### ConsentsView
+
+What a signed-in person has agreed to, against what the app declares now.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="consents"></a> `consents` | [`ConsentView`](#consentview)[] | - |
+| <a id="missing"></a> `missing` | `string`[] | The required kinds not yet accepted at their latest version, with `age` when the minimum age was raised or never answered. |
+| <a id="storage"></a> `storage` | [`StoragePurpose`](#storagepurpose)[] \| `null` | The purposes of optional storage the caller allowed, `null` when they never chose. |
+| <a id="minimumage-1"></a> `minimumAge` | `number` \| `null` | The minimum age the app sets, `null` for none. |
+
+***
+
+### AccountExportPart
+
+One zip of an export's files: its link, its size in bytes and how many files it holds.
+
+#### Properties
+
+| Property | Type |
+| ------ | ------ |
+| <a id="url-2"></a> `url` | `string` |
+| <a id="bytes"></a> `bytes` | `number` |
+| <a id="files"></a> `files` | `number` |
+
+***
+
+### AccountErasureTarget
+
+Who an erasure is for: an account, by its id, or someone without one, by address.
+
+#### Properties
+
+| Property | Type |
+| ------ | ------ |
+| <a id="userid"></a> `userId?` | `string` |
+| <a id="email"></a> `email?` | `string` |
+
+***
+
+### AdminUserPage
+
+A page of accounts, newest first.
+
+#### Properties
+
+| Property | Type |
+| ------ | ------ |
+| <a id="page"></a> `page` | [`AdminUser`](/docs/reference/api/use-admin-directory#adminuser)[] |
+| <a id="isdone"></a> `isDone` | `boolean` |
+| <a id="continuecursor"></a> `continueCursor` | `string` |
+
+***
+
+### AdminMembership
+
+One workspace an account belongs to.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="workspaceid"></a> `workspaceId` | `string` | - |
+| <a id="name-1"></a> `name` | `string` | - |
+| <a id="slug"></a> `slug` | `string` | - |
+| <a id="role"></a> `role` | `string` | The account's role in the workspace. |
+| <a id="joinedat"></a> `joinedAt` | `number` | When it joined, epoch ms. |
+
+***
+
+### AdminWorkspacePage
+
+A page of workspaces, newest first.
+
+#### Properties
+
+| Property | Type |
+| ------ | ------ |
+| <a id="page-1"></a> `page` | [`AdminWorkspace`](/docs/reference/api/use-admin-directory#adminworkspace)[] |
+| <a id="isdone-1"></a> `isDone` | `boolean` |
+| <a id="continuecursor-1"></a> `continueCursor` | `string` |
+
+***
+
+### AdminInvitation
+
+An invitation to a workspace that nobody answered yet.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="id"></a> `id` | `string` | - |
+| <a id="email-1"></a> `email` | `string` | - |
+| <a id="role-1"></a> `role` | `string` | - |
+| <a id="expiresat"></a> `expiresAt` | `number` | When it lapses, epoch ms. |
+
+***
+
+### WebhookReplay
+
+What a replay answered: the provider took it, and when the delivery was stamped.
+
+#### Properties
+
+| Property | Type |
+| ------ | ------ |
+| <a id="replayedat"></a> `replayedAt` | `number` |
+
+***
+
 ### AuthMutationCtx
 
 A DataModel-independent Convex context that can run mutations / queries and
@@ -124,70 +351,31 @@ ctx is narrowed to one of these. Kept structural (rather than
 
 ***
 
-### AuthRateLimiter
-
-Guards auth-sensitive flows. Satisfied by `setupRateLimiter(...)` from
-`nuxt-backend/rate-limit` (which seeds these named limits).
-
-#### Methods
-
-##### limit()
-
-```ts
-limit(
-   ctx, 
-   name, 
-   options?
-): Promise<{
-  ok: boolean;
-  retryAfter?: number;
-}>;
-```
-
-###### Parameters
-
-| Parameter | Type |
-| ------ | ------ |
-| `ctx` | `Pick`\<[`AuthMutationCtx`](#authmutationctx), `"runQuery"` \| `"runMutation"`\> |
-| `name` | [`AuthRateLimitName`](#authratelimitname) |
-| `options?` | \{ `key?`: `string`; `throws?`: `boolean`; \} |
-| `options.key?` | `string` |
-| `options.throws?` | `boolean` |
-
-###### Returns
-
-`Promise`\<\{
-  `ok`: `boolean`;
-  `retryAfter?`: `number`;
-\}\>
-
-***
-
 ### AuthCreatedUser
 
-The newly-created user passed to [AuthIntegrations.onUserCreated](#onusercreated-1).
-
-#### Properties
-
-| Property | Type |
-| ------ | ------ |
-| <a id="id"></a> `id` | `string` |
-| <a id="email"></a> `email` | `string` |
-| <a id="name-1"></a> `name` | `string` |
-
-***
-
-### AuthDeletedUser
-
-The user just deleted, passed to [AuthIntegrations.onUserDeleted](#onuserdeleted-1).
+The newly-created user passed to the `user:created` hook.
 
 #### Properties
 
 | Property | Type |
 | ------ | ------ |
 | <a id="id-1"></a> `id` | `string` |
-| <a id="email-1"></a> `email` | `string` |
+| <a id="email-2"></a> `email` | `string` |
 | <a id="name-2"></a> `name` | `string` |
+
+***
+
+### AuthDeletedUser
+
+The user just deleted, passed to the `user:deleted` hook.
+
+#### Properties
+
+| Property | Type |
+| ------ | ------ |
+| <a id="id-2"></a> `id` | `string` |
+| <a id="email-3"></a> `email` | `string` |
+| <a id="name-3"></a> `name` | `string` |
 
 ***
 
@@ -199,46 +387,10 @@ What [CanSignIn](#cansignin) is asked about.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="email-2"></a> `email` | `string` | The address, as Better Auth holds it (lower-cased). |
+| <a id="email-4"></a> `email` | `string` | The address, as Better Auth holds it (lower-cased). |
 | <a id="isnewuser"></a> `isNewUser` | `boolean` | `true` when no account exists for the address yet. |
 | <a id="purpose"></a> `purpose` | [`CanSignInPurpose`](#cansigninpurpose) | - |
 | <a id="ticket"></a> `ticket` | [`AccessTicket`](/docs/reference/api/access#accessticket) \| `null` | At `user-create`, the ticket that admits the address while the app is closed (`setupAuth({ access })`): `invite-code`, `access-link`, `invitation`, `waitlist`, `workspace-invitation`, `gift`, `domain` or `administrator`. `null` in an open phase, without `access`, for an existing account and at the other purposes. |
-
-***
-
-### AuthIntegrations
-
-The cross-component part of [SetupAuthOptions](#setupauthoptions): the `email`
-instance every auth email goes out through (required), a `rateLimiter` to
-throttle sending and checking codes and the privileged routes, `canSignIn`
-to gate who may sign in or sign up, and `onUserCreated` / `onUserDeleted`
-to run side effects (durable workflows, analytics, erasure) around the
-account lifecycle. A code or an invitation the deployment cannot deliver —
-no `EMAIL_API_KEY`, test mode, no `EMAIL_FROM` — is refused on the request,
-with a message the form shows and the setting to change in the logs (a
-`development` `BACKEND_ENVIRONMENT` echoes codes to the console instead).
-
-#### Extended by
-
-- [`SetupAuthOptions`](#setupauthoptions)
-
-#### Type Parameters
-
-| Type Parameter | Default type |
-| ------ | ------ |
-| <a id="type-parameter-dm-4"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="email-3"></a> `email` | [`AuthEmail`](#authemail) | The app's `setupEmail` instance: the sign-in codes and every other auth email go out through it. |
-| <a id="ratelimiter"></a> `rateLimiter?` | [`AuthRateLimiter`](#authratelimiter) | - |
-| <a id="onusercreated-1"></a> `onUserCreated?` | [`OnUserCreated`](#onusercreated)\<`DM`\> | Fired after an account is created, after its welcome email. See [OnUserCreated](#onusercreated). **Guarantee** - Runs: in the auth request that created the account (a mutation or action ctx), after its welcome email - Delivery: once, or twice when it throws: Better Auth runs a failed after-hook a second time - Order: after the account is created - When it throws: run again once; a second throw fails the sign-up request, and the account stays created - Idempotency: key what it starts on `user.id`, since it can run twice |
-| <a id="cansignin-1"></a> `canSignIn?` | [`CanSignIn`](#cansignin)\<`DM`\> | Gate sign-in / sign-up (invite-only, allow-list, closed beta). See [CanSignIn](#cansignin). **Guarantee** - Runs: in the auth request (a mutation or action ctx), before the write it guards - Delivery: every time the gate is asked: a code request, an account creation, each new session, and twice for an email change - Order: before any write, so a refusal leaves nothing behind - When it throws: the error propagates as thrown and fails the request; return `{ allowed: false }` to refuse with `forbidden`, reason `sign_in_refused` - Idempotency: a read only: it runs several times for one sign-in |
-| <a id="onuserdeleted-1"></a> `onUserDeleted?` | [`OnUserDeleted`](#onuserdeleted)\<`DM`\> | Fired after an account is deleted, after any consumer `afterDelete`. See [OnUserDeleted](#onuserdeleted). **Guarantee** - Runs: in the deletion request (a mutation or action ctx), after the app's own `user.deleteUser.afterDelete` - Delivery: once per deletion - Order: after the account is deleted - When it throws: the deletion request fails; the account is already deleted - Idempotency: make the erasure safe to run again, by `user.id` |
-| <a id="audit"></a> `audit?` | [`AuthAudit`](#authaudit) | The app's `setupAudit` instance (`backend/audit.ts`): the auth layer records its events through it, so they reach its `onEvent` action. Every event is recorded without it too, through the component, and never reaches `onEvent`. |
-| <a id="account"></a> `account?` | [`AuthAccount`](#authaccount) | The app's `setupAccount` instance (`backend/account.ts`): an account's deletion (`/delete-user`, `/admin/remove-user`) erases everything of it through it, the providers' records and the app's own sources included, and is refused while it is the only owner of a workspace others belong to. Without it, the component's own tables are erased and the refusal holds; the providers' records and the app's tables are left. |
 
 ***
 
@@ -250,9 +402,9 @@ A workspace as the workspace hooks receive it.
 
 | Property | Type |
 | ------ | ------ |
-| <a id="id-2"></a> `id` | `string` |
-| <a id="name-3"></a> `name` | `string` |
-| <a id="slug"></a> `slug` | `string` |
+| <a id="id-3"></a> `id` | `string` |
+| <a id="name-4"></a> `name` | `string` |
+| <a id="slug-1"></a> `slug` | `string` |
 
 ***
 
@@ -265,7 +417,7 @@ What [WorkspaceOptions.onCreate](#oncreate) receives: the new workspace and the 
 | Property | Type |
 | ------ | ------ |
 | <a id="workspace"></a> `workspace` | [`WorkspaceHookWorkspace`](#workspacehookworkspace) |
-| <a id="userid"></a> `userId` | `string` |
+| <a id="userid-1"></a> `userId` | `string` |
 
 ***
 
@@ -278,8 +430,8 @@ What [WorkspaceOptions.onMemberAdded](#onmemberadded) and [WorkspaceOptions.onMe
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="workspace-1"></a> `workspace` | [`WorkspaceHookWorkspace`](#workspacehookworkspace) | - |
-| <a id="userid-1"></a> `userId` | `string` | - |
-| <a id="role"></a> `role` | `string` | The member's role: `owner`, `admin` or `member`. |
+| <a id="userid-2"></a> `userId` | `string` | - |
+| <a id="role-2"></a> `role` | `string` | The member's role: `owner`, `admin` or `member`. |
 
 ***
 
@@ -291,9 +443,9 @@ What [WorkspaceOptions.canInvite](#caninvite) is asked about.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="email-4"></a> `email` | `string` | The address invited, lower-cased. |
-| <a id="role-1"></a> `role` | `string` | - |
-| <a id="workspaceid"></a> `workspaceId` | `string` | - |
+| <a id="email-5"></a> `email` | `string` | The address invited, lower-cased. |
+| <a id="role-3"></a> `role` | `string` | - |
+| <a id="workspaceid-1"></a> `workspaceId` | `string` | - |
 | <a id="inviterid"></a> `inviterId` | `string` | The account that invites. |
 
 ***
@@ -308,7 +460,7 @@ roles are the built-in `owner`, `admin` and `member`.
 
 | Type Parameter | Default type |
 | ------ | ------ |
-| <a id="type-parameter-dm-6"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
+| <a id="type-parameter-dm-4"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
 
 #### Properties
 
@@ -319,58 +471,6 @@ roles are the built-in `owner`, `admin` and `member`.
 | <a id="oncreate"></a> `onCreate?` | [`WorkspaceHook`](#workspacehook)\<[`WorkspaceCreatedEvent`](#workspacecreatedevent), `DM`\> | After a workspace is created, a personal one included. Runs again when it throws, like every after-hook: make it safe to repeat. |
 | <a id="onmemberadded"></a> `onMemberAdded?` | [`WorkspaceHook`](#workspacehook)\<[`WorkspaceMemberEvent`](#workspacememberevent), `DM`\> | After an account joins a workspace: its creator, an accepted invitation, an owner or admin adding it. |
 | <a id="onmemberremoved"></a> `onMemberRemoved?` | [`WorkspaceHook`](#workspacehook)\<[`WorkspaceMemberEvent`](#workspacememberevent), `DM`\> | After a member is removed from a workspace. |
-
-***
-
-### SetupAuthOptions
-
-Everything `setupAuth` takes: the auth library's own options, the bundled
-plugins' options, and the cross-component wiring of [AuthIntegrations](#authintegrations).
-
-#### Extends
-
-- [`AuthIntegrations`](#authintegrations)\<`DM`\>
-
-#### Type Parameters
-
-| Type Parameter | Default type |
-| ------ | ------ |
-| <a id="type-parameter-dm-7"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
-
-#### Properties
-
-| Property | Type | Description | Inherited from |
-| ------ | ------ | ------ | ------ |
-| <a id="email-5"></a> `email` | [`AuthEmail`](#authemail) | The app's `setupEmail` instance: the sign-in codes and every other auth email go out through it. | [`AuthIntegrations`](#authintegrations).[`email`](#email-3) |
-| <a id="ratelimiter-1"></a> `rateLimiter?` | [`AuthRateLimiter`](#authratelimiter) | - | [`AuthIntegrations`](#authintegrations).[`rateLimiter`](#ratelimiter) |
-| <a id="onusercreated-2"></a> `onUserCreated?` | [`OnUserCreated`](#onusercreated)\<`DM`\> | Fired after an account is created, after its welcome email. See [OnUserCreated](#onusercreated). **Guarantee** - Runs: in the auth request that created the account (a mutation or action ctx), after its welcome email - Delivery: once, or twice when it throws: Better Auth runs a failed after-hook a second time - Order: after the account is created - When it throws: run again once; a second throw fails the sign-up request, and the account stays created - Idempotency: key what it starts on `user.id`, since it can run twice | [`AuthIntegrations`](#authintegrations).[`onUserCreated`](#onusercreated-1) |
-| <a id="cansignin-2"></a> `canSignIn?` | [`CanSignIn`](#cansignin)\<`DM`\> | Gate sign-in / sign-up (invite-only, allow-list, closed beta). See [CanSignIn](#cansignin). **Guarantee** - Runs: in the auth request (a mutation or action ctx), before the write it guards - Delivery: every time the gate is asked: a code request, an account creation, each new session, and twice for an email change - Order: before any write, so a refusal leaves nothing behind - When it throws: the error propagates as thrown and fails the request; return `{ allowed: false }` to refuse with `forbidden`, reason `sign_in_refused` - Idempotency: a read only: it runs several times for one sign-in | [`AuthIntegrations`](#authintegrations).[`canSignIn`](#cansignin-1) |
-| <a id="onuserdeleted-2"></a> `onUserDeleted?` | [`OnUserDeleted`](#onuserdeleted)\<`DM`\> | Fired after an account is deleted, after any consumer `afterDelete`. See [OnUserDeleted](#onuserdeleted). **Guarantee** - Runs: in the deletion request (a mutation or action ctx), after the app's own `user.deleteUser.afterDelete` - Delivery: once per deletion - Order: after the account is deleted - When it throws: the deletion request fails; the account is already deleted - Idempotency: make the erasure safe to run again, by `user.id` | [`AuthIntegrations`](#authintegrations).[`onUserDeleted`](#onuserdeleted-1) |
-| <a id="audit-1"></a> `audit?` | [`AuthAudit`](#authaudit) | The app's `setupAudit` instance (`backend/audit.ts`): the auth layer records its events through it, so they reach its `onEvent` action. Every event is recorded without it too, through the component, and never reaches `onEvent`. | [`AuthIntegrations`](#authintegrations).[`audit`](#audit) |
-| <a id="account-1"></a> `account?` | [`AuthAccount`](#authaccount) | The app's `setupAccount` instance (`backend/account.ts`): an account's deletion (`/delete-user`, `/admin/remove-user`) erases everything of it through it, the providers' records and the app's own sources included, and is refused while it is the only owner of a workspace others belong to. Without it, the component's own tables are erased and the refusal holds; the providers' records and the app's tables are left. | [`AuthIntegrations`](#authintegrations).[`account`](#account) |
-| <a id="authconfig"></a> `authConfig?` | `AuthConfig` | Override the default auth config (e.g. to add custom providers) | - |
-| <a id="authoptions"></a> `authOptions?` | `BetterAuthOptions` | Override Better Auth options (merged with defaults) | - |
-| <a id="paths"></a> `paths?` | `Partial`\<[`BackendPaths`](#backendpaths)\> | The app's paths, from the `paths.generated.ts` the Nuxt module writes from nuxt.config (`backend.authRoute`, `backend.pages`): the auth routes' base path, and the pages the auth emails link to (an invitation, a recovered passkey-only account, a waitlist place). A key left out takes its page's default path. | - |
-| <a id="admin"></a> `admin?` | `AdminOptions` | Admin plugin options: roles via `adminRoles`/`ac`, ban, impersonation. | - |
-| <a id="workspaces"></a> `workspaces?` | [`WorkspaceOptions`](#workspaceoptions)\<`DM`\> | Workspace options: where invitation emails link, how long an invitation lasts, and the workspace hooks. | - |
-| <a id="access"></a> `access?` | [`AuthAccess`](#authaccess) | The app's `setupAccess` instance (`backend/access.ts`): the launch phase and the tickets that admit a new address. Existing accounts always sign in; `canSignIn` still runs after it, as your own veto. | - |
-
-***
-
-### AuthSetupComponents
-
-The component handles the auth setup reads from your generated `components`
-object. Pass the whole object — the `backend` key is picked structurally.
-
-`backend` is the package's all-in-one component: its `adapter` module is the
-Better Auth CRUD surface. Auth email goes out through the `email` option
-(see [AuthIntegrations](#authintegrations)).
-
-#### Properties
-
-| Property | Type |
-| ------ | ------ |
-| <a id="backend"></a> `backend` | `PublicAuthComponentRef` |
 
 ***
 
@@ -398,12 +498,12 @@ One of the caller's device sessions, as `listSessions` returns it.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="id-3"></a> `id` | `string` | - |
+| <a id="id-4"></a> `id` | `string` | - |
 | <a id="useragent"></a> `userAgent` | `string` \| `null` | - |
 | <a id="createdat"></a> `createdAt` | `number` | - |
 | <a id="updatedat"></a> `updatedAt` | `number` | - |
-| <a id="expiresat"></a> `expiresAt` | `number` | Epoch ms; a session past it no longer signs anyone in. |
-| <a id="current"></a> `current` | `boolean` | Whether this is the session the caller is signed in with. |
+| <a id="expiresat-1"></a> `expiresAt` | `number` | Epoch ms; a session past it no longer signs anyone in. |
+| <a id="current-1"></a> `current` | `boolean` | Whether this is the session the caller is signed in with. |
 
 ***
 
@@ -431,43 +531,152 @@ nuxt.config stays the one place an app writes a path.
 | <a id="settings"></a> `settings` | `string` | The workspace, plan and credit settings (`pages.settings`): where the billing emails' manage links open. |
 | <a id="privacy"></a> `privacy` | `string` | The privacy policy (`pages.privacy`, the packaged legal page): where an access invitation email ("Email them") links. |
 
+***
+
+### SensitiveLimit
+
+Where a limit's bucket is keyed, one per kind of key.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="caller"></a> `caller?` | [`AuthRateLimitName`](#authratelimitname) | Per signed-in caller, by user id: opening more sessions does not multiply it. |
+| <a id="address"></a> `address?` | [`AuthRateLimitName`](#authratelimitname) | Per address the request names, by a digest of it. |
+| <a id="client"></a> `client?` | [`AuthRateLimitName`](#authratelimitname) | Per client network address, by an HMAC of it under the auth secret. |
+| <a id="entity"></a> `entity?` | `string` | Per billing entity (the workspace, or the account with `billTo: 'user'`). |
+| <a id="global"></a> `global?` | [`AuthRateLimitName`](#authratelimitname) | One ceiling for the whole deployment, spent after every keyed bucket allowed the request. |
+
+***
+
+### SensitiveAction
+
+One row: what a write takes.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="recentsignin"></a> `recentSignIn` | `number` \| `null` | How recent a sign-in it takes, in seconds since the person signed in to the session (`RECENT_SIGN_IN_SECONDS`, ten minutes, on every row of the package's); `null` for none. An older sign-in is refused as `reauthentication_required`. An impersonated session never passes, since no sign-in of the person's own stands behind it: `forbidden`, reason `impersonating`. |
+| <a id="impersonation"></a> `impersonation` | `"refused"` \| `"allowed"` | A session an administrator opened by impersonating the account: `'refused'` as `forbidden`, reason `impersonating`. |
+| <a id="limit"></a> `limit` | [`SensitiveLimit`](#sensitivelimit) \| `null` | The limits it spends, each keyed as its field says; `null` for none. |
+
+***
+
+### WebhookDeliveryRow
+
+A row of the delivery log, as served to feeds.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="service"></a> `service` | `string` | - |
+| <a id="deliveryid"></a> `deliveryId` | `string` | - |
+| <a id="type"></a> `type?` | `string` | - |
+| <a id="outcome"></a> `outcome` | [`WebhookOutcome`](#webhookoutcome) | - |
+| <a id="note"></a> `note?` | `string` | - |
+| <a id="receivedat"></a> `receivedAt` | `number` | - |
+| <a id="count"></a> `count?` | `number` | Set on a tally of requests answered before their signature verified: how many it stands for (the latest one's id, type, note and time are the row's own). It counts afresh after a day without one. |
+| <a id="replayedat-1"></a> `replayedAt?` | `number` | When an administrator last had the provider send it again (`replayWebhookDelivery`). |
+
 ## Type Aliases
 
-### AuthEmail
+### ConsentDeclarations
 
 ```ts
-type AuthEmail = Pick<Email, "sendTemplate"> & Partial<Pick<Email, "lifecycle">>;
+type ConsentDeclarations = Readonly<Record<string, ConsentDeclaration>>;
 ```
 
-What the auth flows send their email through: the app's `setupEmail`
-instance, which holds the templates and sends through the package's own
-transport (the `backend` component's email module, on Resend). Restyle
-the sign-in code, welcome and invitation emails there,
-with `setupEmail(components, { templates })`.
+The consents an app declares, by kind.
 
 ***
 
-### AuthAudit
+### StoragePurpose
 
 ```ts
-type AuthAudit = Pick<Audit, "recordBackendEvent">;
+type StoragePurpose = "preferences" | "replay" | "analytics";
 ```
 
-Where the auth layer records its events (sign-ins, passkeys, workspace
-invitations and roles, impersonations): the app's
-`setupAudit` instance, from `nuxt-backend/audit`.
+A purpose of optional storage: the last-sign-in-method cookie (`preferences`), session replay (`replay`) or an analytics tool of yours (`analytics`).
 
 ***
 
-### AuthAccount
+### StorageChoice
 
 ```ts
-type AuthAccount = Pick<Account, "forget" | "soleOwnerships"> & Partial<Pick<Account, "gate" | "scheduleDeletion" | "keepPath">>;
+type StorageChoice = Partial<Record<StoragePurpose, boolean>>;
 ```
 
-What erases an account once it is deleted, and says whose deletion would
-leave a workspace without an owner: the app's `setupAccount` instance,
-from `nuxt-backend/account`.
+A person's choice, by purpose: `true` allowed, `false` declined.
+
+***
+
+### ErasureAction
+
+```ts
+type ErasureAction = "deleted" | "pseudonymized" | "anonymized" | "expires" | "kept";
+```
+
+How an erasure treats a participant's rows.
+
+***
+
+### ErasureKey
+
+```ts
+type ErasureKey = "account" | "email" | "entity";
+```
+
+What a participant's rows are found by.
+
+***
+
+### AccountDataSourceKey
+
+```ts
+type AccountDataSourceKey = keyof typeof ACCOUNT_DATA_SOURCES;
+```
+
+A participant of the package's own, by key.
+
+***
+
+### AccountConsentCtx
+
+```ts
+type AccountConsentCtx = Pick<GenericMutationCtx<GenericDataModel>, "runQuery" | "runMutation">;
+```
+
+The context an account's consent functions run in: a mutation's or an action's.
+
+***
+
+### AccountWriteCtx
+
+```ts
+type AccountWriteCtx = Pick<GenericActionCtx<GenericDataModel>, "runQuery" | "runMutation"> & {
+  scheduler: Scheduler;
+};
+```
+
+The context an erasure starts from: a mutation's or an action's.
+
+#### Type Declaration
+
+| Name | Type |
+| ------ | ------ |
+| `scheduler` | `Scheduler` |
+
+***
+
+### AccountReadCtx
+
+```ts
+type AccountReadCtx = Pick<GenericQueryCtx<GenericDataModel>, "runQuery">;
+```
+
+The context a read takes: any function's.
 
 ***
 
@@ -521,7 +730,7 @@ runs an after-hook a second time when it throws, so make it safe to repeat.
 
 | Type Parameter | Default type |
 | ------ | ------ |
-| <a id="type-parameter-dm-1"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
+| <a id="type-parameter-dm"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
 
 #### Parameters
 
@@ -553,7 +762,7 @@ also runs for a deletion from server code. Runs after a consumer-supplied
 
 | Type Parameter | Default type |
 | ------ | ------ |
-| <a id="type-parameter-dm-2"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
+| <a id="type-parameter-dm-1"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
 
 #### Parameters
 
@@ -630,7 +839,7 @@ reads that refusal.
 
 | Type Parameter | Default type |
 | ------ | ------ |
-| <a id="type-parameter-dm-3"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
+| <a id="type-parameter-dm-2"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
 
 #### Parameters
 
@@ -642,16 +851,6 @@ reads that refusal.
 #### Returns
 
 `Promise`\<[`CanSignInVerdict`](#cansigninverdict)\>
-
-***
-
-### AuthAccess
-
-```ts
-type AuthAccess = Pick<Access, "gate">;
-```
-
-What `setupAuth` reads of the `setupAccess` instance.
 
 ***
 
@@ -678,7 +877,7 @@ A workspace hook: the request's Convex ctx (a mutation or action ctx), and the e
 | Type Parameter | Default type |
 | ------ | ------ |
 | <a id="type-parameter-e"></a> `E` | - |
-| <a id="type-parameter-dm-5"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
+| <a id="type-parameter-dm-3"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
 
 #### Parameters
 
@@ -691,1307 +890,959 @@ A workspace hook: the request's Convex ctx (a mutation or action ctx), and the e
 
 `Promise`\<`void`\>
 
-## Functions
+***
 
-### setupAuth()
+### AuthOptions
 
 ```ts
-function setupAuth<DM>(
-   components, 
-   queryBuilder, 
-   options
-): {
-  getAuthUser: RegisteredQuery<"public", {
-   }, Promise<{
-     _creationTime: number;
-     _id: Id<"user">;
-     role?: string | null;
-     twoFactorEnabled?: boolean | null;
-     passkeyOnly?: boolean | null;
-     banned?: boolean | null;
-     banReason?: string | null;
-     image?: string | null;
-     banExpires?: number | null;
-     lastLoginMethod?: string | null;
-     locale?: string | null;
-     onboardedAt?: number | null;
-     activationDismissedAt?: number | null;
-     userId?: string | null;
-     name: string;
-     email: string;
-     emailVerified: boolean;
-     createdAt: number;
-     updatedAt: number;
-  }>>;
-  authConfig: RegisteredQuery<"public", {
-   }, Promise<{
-     paths: BackendPaths;
-  }>>;
-  updateProfile: RegisteredMutation<"public", {
-     name: string;
-  }, Promise<null>>;
-  listSessions: RegisteredQuery<"public", {
-  }, Promise<DeviceSession[] | null>>;
-  revokeSession: RegisteredMutation<"public", {
-     sessionId: string;
-  }, Promise<null>>;
-  listSignInAlerts: RegisteredQuery<"public", {
-  }, Promise<SignInAlert[] | null>>;
-  authComponent: {
-     adapter: (ctx) => AdapterFactory<BetterAuthOptions>;
-     getAnyUserById: (ctx, id) => Promise<
-        | {
-        _creationTime: number;
-        _id: Id<"user">;
-        role?: string | null;
-        twoFactorEnabled?: boolean | null;
-        passkeyOnly?: boolean | null;
-        banned?: boolean | null;
-        banReason?: string | null;
-        image?: string | null;
-        banExpires?: number | null;
-        lastLoginMethod?: string | null;
-        locale?: string | null;
-        recoveryCodeHash?: string | null;
-        onboardedAt?: number | null;
-        activationDismissedAt?: number | null;
-        userId?: string | null;
-        name: string;
-        email: string;
-        emailVerified: boolean;
-        createdAt: number;
-        updatedAt: number;
-      }
-       | null>;
-     setUserId: (ctx, authId, userId) => Promise<void>;
-     triggersApi: () => {
-        onCreate: RegisteredMutation<"internal", {
-           model: string;
-           doc: any;
-        }, Promise<void>>;
-        onUpdate: RegisteredMutation<"internal", {
-           model: string;
-           oldDoc: any;
-           newDoc: any;
-        }, Promise<void>>;
-        onDelete: RegisteredMutation<"internal", {
-           model: string;
-           doc: any;
-        }, Promise<void>>;
-     };
-     registerRoutes: (http, createAuth, opts?) => void;
-     registerRoutesLazy: <T>(http, createAuth, opts?) => void;
-     safeGetAuthUser: (ctx) => Promise<
-        | {
-        _creationTime: number;
-        _id: Id<"user">;
-        role?: string | null;
-        twoFactorEnabled?: boolean | null;
-        passkeyOnly?: boolean | null;
-        banned?: boolean | null;
-        banReason?: string | null;
-        image?: string | null;
-        banExpires?: number | null;
-        lastLoginMethod?: string | null;
-        locale?: string | null;
-        recoveryCodeHash?: string | null;
-        onboardedAt?: number | null;
-        activationDismissedAt?: number | null;
-        userId?: string | null;
-        name: string;
-        email: string;
-        emailVerified: boolean;
-        createdAt: number;
-        updatedAt: number;
-      }
-       | undefined>;
-     getAuthUser: (ctx) => Promise<{
-        _creationTime: number;
-        _id: Id<"user">;
-        role?: string | null;
-        twoFactorEnabled?: boolean | null;
-        passkeyOnly?: boolean | null;
-        banned?: boolean | null;
-        banReason?: string | null;
-        image?: string | null;
-        banExpires?: number | null;
-        lastLoginMethod?: string | null;
-        locale?: string | null;
-        recoveryCodeHash?: string | null;
-        onboardedAt?: number | null;
-        activationDismissedAt?: number | null;
-        userId?: string | null;
-        name: string;
-        email: string;
-        emailVerified: boolean;
-        createdAt: number;
-        updatedAt: number;
-     }>;
-     getHeaders: (ctx) => Promise<Headers>;
-     getAuth: <T>(createAuth, ctx) => Promise<{
-        auth: ReturnType<T>;
-        headers: Headers;
-     }>;
-     clientApi: () => {
-        getAuthUser: RegisteredQuery<"public", {
-         }, Promise<{
-           _creationTime: number;
-           _id: Id<"user">;
-           role?: string | null;
-           twoFactorEnabled?: boolean | null;
-           passkeyOnly?: boolean | null;
-           banned?: boolean | null;
-           banReason?: string | null;
-           image?: string | null;
-           banExpires?: number | null;
-           lastLoginMethod?: string | null;
-           locale?: string | null;
-           recoveryCodeHash?: string | null;
-           onboardedAt?: number | null;
-           activationDismissedAt?: number | null;
-           userId?: string | null;
-           name: string;
-           email: string;
-           emailVerified: boolean;
-           createdAt: number;
-           updatedAt: number;
-        }>>;
-     };
+type AuthOptions = Omit<SetupAuthOptions<RegisteredDataModel>, 
+  | "paths"
+  | "email"
+  | "rateLimiter"
+  | "audit"
+  | "account"
+  | "access"
+  | "onUserCreated"
+| "onUserDeleted">;
+```
+
+Sign-in, the `auth` key of `defineBackend`: methods, gates, workspaces.
+
+***
+
+### AccountOptions
+
+```ts
+type AccountOptions = Omit<SetupAccountOptions, "audit" | "billing" | "email" | "paths">;
+```
+
+Account data, the `account` key of `defineBackend`: export, erasure, consents.
+
+***
+
+### AdminOptions
+
+```ts
+type AdminOptions = Omit<SetupAdminOptions<RegisteredDataModel>, "email" | "paths">;
+```
+
+The admin console, the `admin` key of `defineBackend`. With `reports`, the content duties: the report functions exist once it is set.
+
+***
+
+### WebhookOutcome
+
+```ts
+type WebhookOutcome = 
+  | "ok"
+  | "invalid_signature"
+  | "unknown_type"
+  | "handler_error"
+  | "duplicate"
+  | "oversized"
+  | "missing_secret"
+  | "unreadable"
+  | "refused"
+  | "stale";
+```
+
+How a webhook route answered a request, as its row of the delivery log
+says: `ok` handled, `duplicate` a redelivery of one handled already,
+`unknown_type` verified but of a type the route does not parse,
+`handler_error` a handler threw (the provider retries), and
+`invalid_signature`, `oversized` and `missing_secret` refused before
+any signature verified. A billing delivery is also `unreadable` (an
+event the adapter could not read, logged with its object) or `refused`
+(its entity is not its customer's, S15): logged, never a claim; or
+`stale`, signed but outside the provider's time window, tallied.
+
+***
+
+### WebhookService
+
+```ts
+type WebhookService = "billing" | "email";
+```
+
+The routes behind the edge, each the service its deliveries are logged under.
+
+## Variables
+
+### ACCOUNT\_DATA\_SOURCES
+
+```ts
+const ACCOUNT_DATA_SOURCES: {
+  workspaces: {
+     capability: "auth";
+     where: "component";
+     tables: readonly ["organization", "member", "invitation"];
+     holds: "The workspaces an account belongs to, with its role in each, and the invitations it sent or was sent.";
+     keyedBy: readonly ["account", "email"];
+     erasure: "deleted";
+     erasureNote: "Its memberships are removed, and so are its personal workspace and every workspace it was the only member of, with their members, invitations, activity and billing cache. Deleting the only owner of a workspace others belong to is refused until ownership moves.";
+     retention: "As long as the account; an unanswered invitation 30 days past its expiry.";
+     exported: true;
   };
-  createAuth: (ctx) => Auth<{
-     appName?: string;
-     baseURL?: BaseURLConfig;
-     secret?: string;
-     secrets?: {
-        version: number;
-        value: string;
-     }[];
-     secondaryStorage?: SecondaryStorage;
-     emailVerification?: {
-        sendVerificationEmail?: (data, request?) => Promise<void>;
-        sendOnSignUp?: boolean;
-        sendOnSignIn?: boolean;
-        autoSignInAfterVerification?: boolean;
-        expiresIn?: number;
-        beforeEmailVerification?: (user, request?) => Promise<void>;
-        afterEmailVerification?: (user, request?) => Promise<void>;
-     };
-     socialProviders?: SocialProviders;
-     account?: BetterAuthDBOptions<"account", 
-        | "id"
-        | "createdAt"
-        | "updatedAt"
-        | "userId"
-        | "accountId"
-        | "providerId"
-        | "accessToken"
-        | "refreshToken"
-        | "idToken"
-        | "accessTokenExpiresAt"
-        | "refreshTokenExpiresAt"
-        | "scope"
-        | "password"> & {
-        updateAccountOnSignIn?: boolean;
-        accountLinking?: {
-           enabled?: boolean;
-           disableImplicitLinking?: boolean;
-           requireLocalEmailVerified?: boolean;
-           trustedProviders?: ...[] | ((request?) => ...);
-           allowDifferentEmails?: boolean;
-           allowUnlinkingAll?: boolean;
-           updateUserInfoOnLink?: boolean;
-        };
-        encryptOAuthTokens?: boolean;
-        skipStateCookieCheck?: boolean;
-        storeStateStrategy?: "cookie" | "database";
-        storeAccountCookie?: boolean;
-     };
-     verification?: BetterAuthDBOptions<"verification", "value" | "id" | "expiresAt" | "createdAt" | "updatedAt" | "identifier"> & {
-        disableCleanup?: boolean;
-        storeIdentifier?:   | StoreIdentifierOption
-           | {
-           default: StoreIdentifierOption;
-           overrides?: Record<..., ...>;
-         };
-        storeInDatabase?: boolean;
-     };
-     trustedOrigins?:   | string[]
-        | ((request?) => Awaitable<(string | null | undefined)[]>);
-     logger?: Logger;
-     databaseHooks?: {
-        user?: {
-           create?: {
-              before?: ... | ...;
-              after?: ... | ...;
-           };
-           update?: {
-              before?: ... | ...;
-              after?: ... | ...;
-           };
-           delete?: {
-              before?: ... | ...;
-              after?: ... | ...;
-           };
-        };
-        session?: {
-           create?: {
-              before?: ... | ...;
-              after?: ... | ...;
-           };
-           update?: {
-              before?: ... | ...;
-              after?: ... | ...;
-           };
-           delete?: {
-              before?: ... | ...;
-              after?: ... | ...;
-           };
-        };
-        account?: {
-           create?: {
-              before?: ... | ...;
-              after?: ... | ...;
-           };
-           update?: {
-              before?: ... | ...;
-              after?: ... | ...;
-           };
-           delete?: {
-              before?: ... | ...;
-              after?: ... | ...;
-           };
-        };
-        verification?: {
-           create?: {
-              before?: ... | ...;
-              after?: ... | ...;
-           };
-           update?: {
-              before?: ... | ...;
-              after?: ... | ...;
-           };
-           delete?: {
-              before?: ... | ...;
-              after?: ... | ...;
-           };
-        };
-     };
-     onAPIError?: {
-        throw?: boolean;
-        onError?: (error, ctx) => void | Promise<void>;
-        errorURL?: string;
-        customizeDefaultErrorPage?: {
-           colors?: {
-              background?: ... | ...;
-              foreground?: ... | ...;
-              primary?: ... | ...;
-              primaryForeground?: ... | ...;
-              mutedForeground?: ... | ...;
-              border?: ... | ...;
-              destructive?: ... | ...;
-              titleBorder?: ... | ...;
-              titleColor?: ... | ...;
-              gridColor?: ... | ...;
-              cardBackground?: ... | ...;
-              cornerBorder?: ... | ...;
-           };
-           size?: {
-              radiusSm?: ... | ...;
-              radiusMd?: ... | ...;
-              radiusLg?: ... | ...;
-              textSm?: ... | ...;
-              text2xl?: ... | ...;
-              text4xl?: ... | ...;
-              text6xl?: ... | ...;
-           };
-           font?: {
-              defaultFamily?: ... | ...;
-              monoFamily?: ... | ...;
-           };
-           disableTitleBorder?: boolean;
-           disableCornerDecorations?: boolean;
-           disableBackgroundGrid?: boolean;
-        };
-     };
-     telemetry?: {
-        enabled?: boolean;
-        debug?: boolean;
-     };
-     experimental?: {
-        instrumentation?: {
-           enabled?: boolean;
-        };
-     };
-     basePath: string;
-     database: AdapterFactory<BetterAuthOptions>;
-     disabledPaths: string[];
-     emailAndPassword: {
-        disableSignUp?: boolean;
-        requireEmailVerification?: boolean;
-        maxPasswordLength?: number;
-        minPasswordLength?: number;
-        sendResetPassword?: (data, request?) => Promise<void>;
-        resetPasswordTokenExpiresIn?: number;
-        onPasswordReset?: (data, request?) => Promise<void>;
-        password?: {
-           hash?: (password) => Promise<string>;
-           verify?: (data) => Promise<boolean>;
-        };
-        autoSignIn?: boolean;
-        revokeSessionsOnPasswordReset?: boolean;
-        onExistingUserSignUp?: (data, request?) => Promise<void>;
-        customSyntheticUser?: (params) => Record<string, unknown>;
-        enabled: boolean;
-     };
-     user: {
-        modelName?: "user" | LiteralString;
-        fields?: Partial<Record<"name" | "email" | "emailVerified" | "image" | "createdAt" | "updatedAt", string>>;
-        validateUserInfo?: (data, context) => Awaitable<void | ValidateUserInfoResult>;
-        changeEmail?: {
-           enabled: boolean;
-           sendChangeEmailConfirmation?: (data, request?) => Promise<void>;
-           updateEmailWithoutVerification?: boolean;
-        };
-        additionalFields: {
-           locale: {
-              type: "string";
-              required: false;
-              input: true;
-              validator: {
-                 input: {
-                    "~standard": {
-                       version: 1;
-                       vendor: string;
-                       validate: (value) => ...;
-                    };
-                 };
-              };
-           };
-           onboardedAt: {
-              type: "number";
-              required: false;
-              input: false;
-              returned: false;
-           };
-           activationDismissedAt: {
-              type: "number";
-              required: false;
-              input: false;
-              returned: false;
-           };
-        };
-        deleteUser: {
-           sendDeleteAccountVerification?: (data, request?) => Promise<void>;
-           beforeDelete?: (user, request?) => Promise<void>;
-           afterDelete?: (user, request?) => Promise<void>;
-           deleteTokenExpiresIn?: number;
-           enabled: boolean;
-        };
-     };
-     session: {
-        modelName?: "session" | LiteralString;
-        fields?: Partial<Record<
-           | "token"
-           | "expiresAt"
-           | "userAgent"
-           | "createdAt"
-           | "updatedAt"
-           | "userId"
-          | "ipAddress", string>>;
-        expiresIn?: number;
-        updateAge?: number;
-        disableSessionRefresh?: boolean;
-        deferSessionRefresh?: boolean;
-        storeSessionInDatabase?: boolean;
-        preserveSessionInDatabase?: boolean;
-        cookieCache?: {
-           maxAge?: number;
-           enabled?: boolean;
-           strategy?: "compact" | "jwt" | "jwe";
-           refreshCache?:   | boolean
-              | {
-              updateAge?: number;
-            };
-           version?:   | string
-              | ((session, user) => string)
-              | ((session, user) => Promise<string>);
-        };
-        additionalFields: {
-           signInMethod: {
-              type: "string";
-              required: false;
-              input: false;
-           };
-        };
-        freshAge: number;
-     };
-     rateLimit: {
-        window?: number;
-        max?: number;
-        modelName?: "rateLimit" | LiteralString;
-        fields?: Partial<Record<"key" | "count" | "lastRequest", string>>;
-        customRules?: {
-         [key: string]: 
-           | false
-           | BetterAuthRateLimitRule
-           | ((request, currentRule) => Awaitable<... | ...>);
-        };
-        storage?: "memory" | "database" | "secondary-storage";
-        customStorage?: BetterAuthRateLimitStorage;
-        enabled: boolean;
-     };
-     advanced: {
-        useSecureCookies?: boolean;
-        disableCSRFCheck?: boolean;
-        disableOriginCheck?: boolean;
-        crossSubDomainCookies?: {
-           enabled: boolean;
-           additionalCookies?: string[];
-           domain?: string;
-        };
-        cookies?: {
-         [key: string]: {
-           name?: string;
-           attributes?: CookieOptions;
-         };
-        };
-        defaultCookieAttributes?: CookieOptions;
-        cookiePrefix?: string;
-        database?: {
-           defaultFindManyLimit?: number;
-           generateId?: false | GenerateIdFn | "serial" | "uuid";
-           joins?: boolean;
-           validateSchema?: boolean;
-        };
-        trustedProxyHeaders?: boolean;
-        backgroundTasks?: {
-           handler: (promise) => void;
-        };
-        skipTrailingSlashes?: boolean;
-        ipAddress: {
-           disableIpTracking?: boolean;
-           ipv6Subnet?: number;
-           trustedProxies?: string[];
-           ipAddressHeaders: string[];
-        };
-     };
-     hooks:   | {
-        before?: MiddlewareHandler;
-        after?: MiddlewareHandler;
-      }
-        | undefined;
-     plugins: [BetterAuthPlugin, {
-        id: "convex";
-        init: (ctx) => void;
-        hooks: {
-           before: (
-              | {
-              matcher(context): boolean;
-              handler: Middleware<..., ...>;
-            }
-              | {
-              matcher: (ctx) => ...;
-              handler: Middleware<..., ...>;
-           })[];
-           after: {
-              matcher: (ctx) => boolean;
-              handler: Middleware<MiddlewareOptions, (inputContext) => ...>;
-           }[];
-        };
-        endpoints: {
-           getConvexOpenIdConfig: StrictEndpoint<"/convex/.well-known/openid-configuration", {
-              method: "GET";
-              metadata: {
-                 isAction: false;
-              };
-            }, {
-              issuer: string;
-              jwks_uri: string;
-              response_types_supported: string[];
-              subject_types_supported: string[];
-              id_token_signing_alg_values_supported: (... | ... | ...)[];
-              claims_supported: string[];
-           }>;
-           getConvexJwks: StrictEndpoint<"/convex/jwks", {
-              method: "GET";
-              metadata: {
-                 openapi: {
-                    description: ...;
-                    responses: ...;
-                 };
-              };
-            }, {
-              keys: JWK[];
-           }>;
-           getLatestJwks: StrictEndpoint<"/convex/latest-jwks", {
-              isAction: boolean;
-              method: "POST";
-              metadata: {
-                 SERVER_ONLY: true;
-                 openapi: {
-                    description: ...;
-                 };
-              };
-            }, {
-              alg: ... | ... | ...;
-              id: string;
-              publicKey: string;
-              privateKey: string;
-              createdAt: Date;
-              expiresAt?: ... | ...;
-              crv?: ... | ... | ... | ...;
-           }[]>;
-           rotateKeys: StrictEndpoint<"/convex/rotate-keys", {
-              isAction: boolean;
-              method: "POST";
-              metadata: {
-                 SERVER_ONLY: true;
-                 openapi: {
-                    description: ...;
-                 };
-              };
-            }, {
-              alg: ... | ... | ...;
-              id: string;
-              publicKey: string;
-              privateKey: string;
-              createdAt: Date;
-              expiresAt?: ... | ...;
-              crv?: ... | ... | ... | ...;
-           }[]>;
-           getConvexToken: StrictEndpoint<"/convex/token", {
-              method: "GET";
-              requireHeaders: true;
-              use: Middleware<..., ...>[];
-              metadata: {
-                 openapi: {
-                    description: ...;
-                    responses: ...;
-                 };
-              };
-            }, {
-              token: string;
-           }>;
-        };
-        schema: {
-           jwks: {
-              fields: {
-                 publicKey: {
-                    type: "string";
-                    required: true;
-                 };
-                 privateKey: {
-                    type: "string";
-                    required: true;
-                 };
-                 createdAt: {
-                    type: "date";
-                    required: true;
-                 };
-                 expiresAt: {
-                    type: "date";
-                    required: false;
-                 };
-                 alg: {
-                    type: "string";
-                    required: false;
-                 };
-                 crv: {
-                    type: "string";
-                    required: false;
-                 };
-              };
-           };
-           user: {
-              fields: {
-                 userId: {
-                    type: "string";
-                    required: false;
-                    input: false;
-                 };
-              };
-           };
-        };
-     }, ...(BetterAuthPlugin | { id: "email-otp"; version: string; init: any; endpoints: { sendVerificationOTP: StrictEndpoint<"/email-otp/send-verification-otp", { method: "POST"; use: (...)[]; body: ZodObject<(...), (...)>; metadata: { openapi: ... } }, { success: boolean }>; createVerificationOTP: StrictEndpoint<string, { method: "POST"; body: ZodObject<(...), (...)>; metadata: { openapi: ... } }, string>; getVerificationOTP: StrictEndpoint<string, { method: "GET"; query: ZodObject<(...), (...)>; metadata: { openapi: ... } }, { otp: ... } | { otp: ... }>; checkVerificationOTP: StrictEndpoint<"/email-otp/check-verification-otp", { method: "POST"; body: ZodObject<(...), (...)>; metadata: { openapi: ... } }, { success: boolean }>; verifyEmailOTP: StrictEndpoint<"/email-otp/verify-email", { method: "POST"; body: ZodObject<(...), (...)>; metadata: { openapi: ... } }, { status: ...; token: ...; user: ... } | { status: ...; token: ...; user: ... }>; signInEmailOTP: StrictEndpoint<"/sign-in/email-otp", { method: "POST"; body: ZodIntersection<(...), (...)>; metadata: { openapi: ... } }, { token: string; user: { id: ...; createdAt: ...; updatedAt: ...; email: ...; emailVerified: ...; name: ...; image?: ... } }>; requestPasswordResetEmailOTP: StrictEndpoint<"/email-otp/request-password-reset", { method: "POST"; body: ZodObject<(...), (...)>; metadata: { openapi: ... } }, { success: boolean }>; forgetPasswordEmailOTP: StrictEndpoint<"/forget-password/email-otp", { method: "POST"; body: ZodObject<(...), (...)>; metadata: { openapi: ... } }, { success: boolean }>; resetPasswordEmailOTP: StrictEndpoint<"/email-otp/reset-password", { method: "POST"; body: ZodObject<(...), (...)>; metadata: { openapi: ... } }, { success: boolean }>; requestEmailChangeEmailOTP: StrictEndpoint<"/email-otp/request-email-change", { method: "POST"; body: ZodObject<(...), (...)>; use: (...)[]; metadata: { openapi: ... } }, { success: boolean }>; changeEmailEmailOTP: StrictEndpoint<"/email-otp/change-email", { method: "POST"; body: ZodObject<(...), (...)>; use: (...)[]; metadata: { openapi: ... } }, { success: boolean }> }; hooks: { after: { matcher: any; handler: Middleware<(...), (...)> }[] }; rateLimit: ({ pathMatcher: any; window: number; max: number } | { pathMatcher: any; window: number; max: number } | { pathMatcher: any; window: number; max: number } | { pathMatcher: any; window: number; max: number } | { pathMatcher: any; window: number; max: number } | { pathMatcher: any; window: number; max: number } | { pathMatcher: any; window: number; max: number } | { pathMatcher: any; window: number; max: number } | { pathMatcher: any; window: number; max: number })[]; options: EmailOTPOptions; $ERROR_CODES: { OTP_EXPIRED: RawError<"OTP_EXPIRED">; INVALID_OTP: RawError<"INVALID_OTP">; TOO_MANY_ATTEMPTS: RawError<"TOO_MANY_ATTEMPTS"> } } | { id: "passkey"; version: string; init: any; endpoints: { generatePasskeyRegistrationOptions: StrictEndpoint<"/passkey/generate-register-options", { method: "GET"; use: (...)[]; query: ZodOptional<(...)>; metadata: { openapi: ... } }, PublicKeyCredentialCreationOptionsJSON>; generatePasskeyAuthenticationOptions: StrictEndpoint<"/passkey/generate-authenticate-options", { method: "GET"; metadata: { openapi: ... } }, PublicKeyCredentialRequestOptionsJSON>; verifyPasskeyRegistration: StrictEndpoint<"/passkey/verify-registration", { method: "POST"; body: ZodObject<(...), (...)>; use: (...)[]; metadata: { openapi: ... } }, Passkey>; verifyPasskeyAuthentication: StrictEndpoint<"/passkey/verify-authentication", { method: "POST"; body: ZodObject<(...), (...)>; metadata: { openapi: ...; $Infer: ... } }, { session: { id: ...; createdAt: ...; updatedAt: ...; userId: ...; expiresAt: ...; token: ...; ipAddress?: ...; userAgent?: ... }; user: { id: ...; createdAt: ...; updatedAt: ...; email: ...; emailVerified: ...; name: ...; image?: ... } }>; listPasskeys: StrictEndpoint<"/passkey/list-user-passkeys", { method: "GET"; use: (...)[]; metadata: { openapi: ... } }, Passkey[]>; deletePasskey: StrictEndpoint<"/passkey/delete-passkey", { method: "POST"; body: ZodObject<(...), (...)>; use: (...)[]; metadata: { openapi: ... } }, { status: boolean }>; updatePasskey: StrictEndpoint<"/passkey/update-passkey", { method: "POST"; body: ZodObject<(...), (...)>; use: (...)[]; metadata: { openapi: ... } }, { passkey: Passkey }> }; schema: { passkey: { fields: { name: { type: ...; required: ... }; publicKey: { type: ...; required: ... }; userId: { type: ...; references: ...; required: ...; index: ... }; credentialID: { type: ...; required: ...; index: ... }; counter: { type: ...; required: ... }; deviceType: { type: ...; required: ... }; backedUp: { type: ...; required: ... }; transports: { type: ...; required: ... }; createdAt: { type: ...; required: ... }; aaguid: { type: ...; required: ... } } } }; $ERROR_CODES: { ORIGIN_NOT_CONFIGURED: RawError<"ORIGIN_NOT_CONFIGURED">; CHALLENGE_NOT_FOUND: RawError<"CHALLENGE_NOT_FOUND">; YOU_ARE_NOT_ALLOWED_TO_REGISTER_THIS_PASSKEY: RawError<"YOU_ARE_NOT_ALLOWED_TO_REGISTER_THIS_PASSKEY">; FAILED_TO_VERIFY_REGISTRATION: RawError<"FAILED_TO_VERIFY_REGISTRATION">; PASSKEY_NOT_FOUND: RawError<"PASSKEY_NOT_FOUND">; AUTHENTICATION_FAILED: RawError<"AUTHENTICATION_FAILED">; UNABLE_TO_CREATE_SESSION: RawError<"UNABLE_TO_CREATE_SESSION">; USER_NOT_FOUND: RawError<"USER_NOT_FOUND">; FAILED_TO_UPDATE_PASSKEY: RawError<"FAILED_TO_UPDATE_PASSKEY">; PREVIOUSLY_REGISTERED: RawError<"PREVIOUSLY_REGISTERED">; REGISTRATION_CANCELLED: RawError<"REGISTRATION_CANCELLED">; AUTH_CANCELLED: RawError<"AUTH_CANCELLED">; UNKNOWN_ERROR: RawError<"UNKNOWN_ERROR">; SESSION_REQUIRED: RawError<"SESSION_REQUIRED">; RESOLVE_USER_REQUIRED: RawError<"RESOLVE_USER_REQUIRED">; RESOLVED_USER_INVALID: RawError<"RESOLVED_USER_INVALID"> }; options: PasskeyOptions | undefined } | { id: "last-login-method"; version: string; init: any; hooks: { after: { matcher: any; handler: Middleware<(...), (...)> }[] }; schema: { user: { fields: { lastLoginMethod: { type: ...; required: ...; input: ... } } } }; options: NoInfer<{ storeInDatabase: true; cookieName: string; beforeStoreCookie: (ctx: GenericEndpointContext) => boolean }> } | { id: "admin"; version: string; init: any; hooks: { after: { matcher: any; handler: Middleware<(...), (...)> }[] }; endpoints: { setRole: StrictEndpoint<"/admin/set-role", { method: "POST"; body: ZodObject<(...), (...)>; requireHeaders: true; use: (...)[]; metadata: { openapi: ...; $Infer: ... } }, { user: UserWithRole }>; getUser: StrictEndpoint<"/admin/get-user", { method: "GET"; query: ZodObject<(...), (...)>; use: (...)[]; metadata: { openapi: ... } }, UserWithRole>; createUser: StrictEndpoint<"/admin/create-user", { method: "POST"; body: ZodObject<(...), (...)>; metadata: { openapi: ...; $Infer: ... } }, { user: UserWithRole }>; adminUpdateUser: StrictEndpoint<"/admin/update-user", { method: "POST"; body: ZodObject<(...), (...)>; use: (...)[]; metadata: { openapi: ... } }, UserWithRole>; listUsers: StrictEndpoint<"/admin/list-users", { method: "GET"; use: (...)[]; query: ZodObject<(...), (...)>; metadata: { openapi: ... } }, { users: (...)[]; total: number }>; listUserSessions: StrictEndpoint<"/admin/list-user-sessions", { method: "POST"; use: (...)[]; body: ZodObject<(...), (...)>; metadata: { openapi: ... } }, { sessions: (...)[] }>; unbanUser: StrictEndpoint<"/admin/unban-user", { method: "POST"; body: ZodObject<(...), (...)>; use: (...)[]; metadata: { openapi: ... } }, { user: UserWithRole }>; banUser: StrictEndpoint<"/admin/ban-user", { method: "POST"; body: ZodObject<(...), (...)>; use: (...)[]; metadata: { openapi: ... } }, { user: UserWithRole }>; impersonateUser: StrictEndpoint<"/admin/impersonate-user", { method: "POST"; body: ZodObject<(...), (...)>; use: (...)[]; metadata: { openapi: ... } }, { session: { id: ...; createdAt: ...; updatedAt: ...; userId: ...; expiresAt: ...; token: ...; ipAddress?: ...; userAgent?: ... }; user: UserWithRole }>; stopImpersonating: StrictEndpoint<"/admin/stop-impersonating", { method: "POST"; requireHeaders: true }, { session: (...) & (...); user: (...) & (...) }>; revokeUserSession: StrictEndpoint<"/admin/revoke-user-session", { method: "POST"; body: ZodObject<(...), (...)>; use: (...)[]; metadata: { openapi: ... } }, { success: boolean }>; revokeUserSessions: StrictEndpoint<"/admin/revoke-user-sessions", { method: "POST"; body: ZodObject<(...), (...)>; use: (...)[]; metadata: { openapi: ... } }, { success: boolean }>; removeUser: StrictEndpoint<"/admin/remove-user", { method: "POST"; body: ZodObject<(...), (...)>; use: (...)[]; metadata: { openapi: ... } }, { success: boolean }>; setUserPassword: StrictEndpoint<"/admin/set-user-password", { method: "POST"; body: ZodObject<(...), (...)>; use: (...)[]; metadata: { openapi: ... } }, { status: boolean }>; userHasPermission: StrictEndpoint<"/admin/has-permission", { method: "POST"; body: ZodIntersection<(...), (...)>; metadata: { openapi: ...; $Infer: ... } }, { error: null; success: boolean }> }; $ERROR_CODES: { USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: RawError<"USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL">; FAILED_TO_CREATE_USER: RawError<"FAILED_TO_CREATE_USER">; USER_ALREADY_EXISTS: RawError<"USER_ALREADY_EXISTS">; YOU_CANNOT_BAN_YOURSELF: RawError<"YOU_CANNOT_BAN_YOURSELF">; YOU_ARE_NOT_ALLOWED_TO_CHANGE_USERS_ROLE: RawError<"YOU_ARE_NOT_ALLOWED_TO_CHANGE_USERS_ROLE">; YOU_ARE_NOT_ALLOWED_TO_CREATE_USERS: RawError<"YOU_ARE_NOT_ALLOWED_TO_CREATE_USERS">; YOU_ARE_NOT_ALLOWED_TO_LIST_USERS: RawError<"YOU_ARE_NOT_ALLOWED_TO_LIST_USERS">; YOU_ARE_NOT_ALLOWED_TO_LIST_USERS_SESSIONS: RawError<"YOU_ARE_NOT_ALLOWED_TO_LIST_USERS_SESSIONS">; YOU_ARE_NOT_ALLOWED_TO_BAN_USERS: RawError<"YOU_ARE_NOT_ALLOWED_TO_BAN_USERS">; YOU_ARE_NOT_ALLOWED_TO_IMPERSONATE_USERS: RawError<"YOU_ARE_NOT_ALLOWED_TO_IMPERSONATE_USERS">; YOU_ARE_NOT_ALLOWED_TO_REVOKE_USERS_SESSIONS: RawError<"YOU_ARE_NOT_ALLOWED_TO_REVOKE_USERS_SESSIONS">; YOU_ARE_NOT_ALLOWED_TO_DELETE_USERS: RawError<"YOU_ARE_NOT_ALLOWED_TO_DELETE_USERS">; YOU_ARE_NOT_ALLOWED_TO_SET_USERS_PASSWORD: RawError<"YOU_ARE_NOT_ALLOWED_TO_SET_USERS_PASSWORD">; BANNED_USER: RawError<"BANNED_USER">; YOU_ARE_NOT_ALLOWED_TO_GET_USER: RawError<"YOU_ARE_NOT_ALLOWED_TO_GET_USER">; NO_DATA_TO_UPDATE: RawError<"NO_DATA_TO_UPDATE">; YOU_ARE_NOT_ALLOWED_TO_UPDATE_USERS: RawError<"YOU_ARE_NOT_ALLOWED_TO_UPDATE_USERS">; YOU_CANNOT_REMOVE_YOURSELF: RawError<"YOU_CANNOT_REMOVE_YOURSELF">; YOU_ARE_NOT_ALLOWED_TO_SET_NON_EXISTENT_VALUE: RawError<"YOU_ARE_NOT_ALLOWED_TO_SET_NON_EXISTENT_VALUE">; YOU_CANNOT_IMPERSONATE_ADMINS: RawError<"YOU_CANNOT_IMPERSONATE_ADMINS">; INVALID_ROLE_TYPE: RawError<"INVALID_ROLE_TYPE">; YOU_ARE_NOT_ALLOWED_TO_SET_USERS_EMAIL: RawError<"YOU_ARE_NOT_ALLOWED_TO_SET_USERS_EMAIL">; YOU_ARE_NOT_ALLOWED_TO_SET_USERS_PHONE_NUMBER: RawError<"YOU_ARE_NOT_ALLOWED_TO_SET_USERS_PHONE_NUMBER">; PASSWORD_CANNOT_BE_UPDATED_VIA_UPDATE_USER: RawError<"PASSWORD_CANNOT_BE_UPDATED_VIA_UPDATE_USER">; USER_ID_CANNOT_BE_UPDATED: RawError<"USER_ID_CANNOT_BE_UPDATED"> }; schema: { user: { fields: { role: { type: ...; required: ...; input: ... }; banned: { type: ...; defaultValue: ...; required: ...; input: ... }; banReason: { type: ...; required: ...; input: ... }; banExpires: { type: ...; required: ...; input: ... } } }; session: { fields: { impersonatedBy: { type: ...; required: ...; input: ... } } } }; options: NoInfer<{ defaultRole?: string; adminRoles?: string | (...)[]; defaultBanReason?: string; defaultBanExpiresIn?: number; schema?: { user?: ...; session?: ... }; ac?: AccessControl; roles?: { [key: ...]: ... }; adminUserIds?: (...)[]; allowImpersonatingAdmins?: boolean; bannedUserMessage: string | ((user: ...) => ...); impersonationSessionDuration: number }> } | DefaultOrganizationPlugin<OrganizationOptions>)[]];
-  }>;
+  auth: {
+     capability: "auth";
+     where: "component";
+     tables: readonly ["user", "session", "account", "passkey", "twoFactor", "verification"];
+     holds: "The account: name, address, language, app role and ban, and whether it finished the first run and dismissed the activation checklist; its sessions with their browser and network address; its passkeys; its authenticator app's secret and backup codes, encrypted under the auth secret; the sign-in and email-change codes waiting for its address, stored as keyed hashes.";
+     keyedBy: readonly ["account", "email"];
+     erasure: "deleted";
+     erasureNote: "The account and everything of its sign-in are removed, codes waiting for its address included.";
+     retention: "As long as the account; a session a day past its expiry, a code an hour past its expiry.";
+     exported: true;
+  };
+  knownDevices: {
+     capability: "auth";
+     where: "component";
+     tables: readonly ["knownDevices"];
+     holds: "The devices the account signed in from, for new-device alerts: a keyed hash of each device's browser, system and network range (never the fingerprint itself), the browser and system names, when it was first and last seen, and whether its first sign-in was alerted.";
+     keyedBy: readonly ["account"];
+     erasure: "deleted";
+     erasureNote: "Every device of the account is removed.";
+     retention: "A year after the device was last seen.";
+     exported: false;
+  };
+  access: {
+     capability: "auth";
+     where: "component";
+     tables: readonly ["accessAdmissions", "accessRedemptions", "accessInvites", "waitlistEntries", "waitlistJoins"];
+     holds: "The invitations by address an administrator made for the address, which ticket admitted the account while the app was closed (the redemption ledger, which names the member whose ticket admitted a friend), the codes and links it made as an administrator, its member tickets (a hash of each link, its uses and its end), and its waitlist entry: the address, its answers, its place, where it came from (the form, followed by the page address's utm_source and utm_campaign, which whoever made the link chose and may carry an identifier) and the state of its launch-news contact (the launch-news consent itself is on the consent ledger).";
+     keyedBy: readonly ["account", "email"];
+     erasure: "deleted";
+     erasureNote: "The invitations by address waiting for it, the record of the ticket that admitted the account, its member tickets (a link it shared stops working) and its waitlist entry (with a join it began and what it gave a friend) are removed; the friends its member tickets admitted keep their ticket record, which names it no more; a code or link it made as an administrator stays, without its maker. Its launch-news contact goes with the email part of the erasure.";
+     retention: "An invitation by address until it is used or revoked; the ticket record as long as the account; a member ticket until 30 days after it ended; a waitlist entry until the person leaves or is erased, and a join whose code never checked a day.";
+     exported: true;
+  };
+  consents: {
+     capability: "auth";
+     where: "component";
+     tables: readonly ["consents"];
+     holds: "The consent ledger: one row for each time the account (or, before it signed up, a hash of its address) agreed to a document or an opt-in, withdrew it, or chose optional storage, with the kind, its version, the time and where it came from.";
+     keyedBy: readonly ["account", "email"];
+     erasure: "deleted";
+     erasureNote: "Every row of the account is removed, and so is every row kept by a hash of its address. An erasure by address removes the rows of that address alone.";
+     retention: "As long as the account; the rows of an address that never signed up until it is erased.";
+     exported: true;
+  };
+  referrals: {
+     capability: "billing";
+     where: "component";
+     tables: readonly ["referralCodes", "referrals", "referralCounters", "referralTallies"];
+     holds: "The account's share code, the referral that brought it (when it claimed one), and the referrals it brought, as states and times: claimed, held, rewarded or voided. Never who the other person is, an order or an amount. The counters hold totals per referrer and month, and the program's by state; the tallies how many referrals and rewards each referrer has.";
+     keyedBy: readonly ["account"];
+     erasure: "deleted";
+     erasureNote: "The account's codes, the referrals it brought, its own counter and its tally are removed, and the program's totals lose them. The referral that brought it stays its referrer's, without the account, its order or its billing entity: only a digest of its mailbox is left, so the address can't be referred again, and it is voided when it was not rewarded yet. A slot under the caps is given back only for a reward not granted. A waitlist entry's code goes with the entry. The rewards themselves are catalog products at the billing provider, kept under the billing participant.";
+     retention: "As long as the account.";
+     exported: true;
+  };
+  billing: {
+     capability: "billing";
+     where: "component";
+     tables: readonly ["billingEntitlements", "billingSubscriptionChanges", "billingDiscountAttempts", "billingQuotaKeys", "billingTrials", "billingDeletions", "billingSaveOffers", "billingCreditGrants", "billingUsage", "billingCustomers", "billingSubscriptions", "billingOrders", "billingReversals", "billingCheckouts", "billingEffects", "billingCommerceCustomers", "billingCommerceOrders"];
+     holds: "The cached plans, features and credit balances of the account's billing entities, their scheduled plan changes and quota keys, the save offers the cancel flow made them, and the trial the account used. On Stripe, Dodo or Creem also their customer ids at the provider, their subscriptions, paid orders and refunds (amounts, tax, currency, never a card), the credit grants those orders made and the credits they spent, and, until the 0.7.0 data migrations delete them, the customer ids and orders 0.6's adapters kept.";
+     keyedBy: readonly ["account", "entity"];
+     erasure: "deleted";
+     erasureNote: "The cache of every billing entity deleted with the account is removed, and so is the record of its trial. Each entity is marked as deleting first, so no free plan starts for it again.";
+     retention: "As long as the entity; a deletion mark 30 days.";
+     exported: true;
+  };
+  welcomeCredits: {
+     capability: "billing";
+     where: "component";
+     tables: readonly ["billingWelcomes"];
+     holds: "A digest (SHA-256) of the address welcome credits went to, its local part without tags and dots, and the billing entity that got them: never the address.";
+     keyedBy: readonly ["entity"];
+     erasure: "pseudonymized";
+     erasureNote: "The digest stays, without the entity: it keeps welcome credits to once per person, so signing up again does not get them twice (fraud prevention, the app's legitimate interest). It names no address, but anyone who knows an address can compute its digest, so it is still pseudonymous personal data.";
+     retention: "No expiry: it stays through an erasure, and after the app stops granting welcome credits, so they stay once per person.";
+     exported: false;
+  };
+  billingProofs: {
+     capability: "billing";
+     where: "component";
+     tables: readonly ["billingRenewalConsents", "billingWithdrawals"];
+     holds: "Proof of the consent to a renewing subscription (the plan, the price and interval shown, the terms version, when and by whom) and of each EU withdrawal: when and by whom.";
+     keyedBy: readonly ["account", "entity"];
+     erasure: "pseudonymized";
+     erasureNote: "California's automatic renewal law asks a seller to keep the consent proof three years, and a withdrawal is a record of the contract: both stay, the account's id and the billing entities deleted with it replaced by the pseudonym.";
+     retention: "Three years; a checkout's proof that started no subscription two days.";
+     exported: false;
+  };
+  gifts: {
+     capability: "billing";
+     where: "component";
+     tables: readonly ["billingGifts"];
+     holds: "The gifts the account bought, with the address it sent each to and its message, and the gifts sent to its address.";
+     keyedBy: readonly ["account", "email"];
+     erasure: "pseudonymized";
+     erasureNote: "A gift is a record of a payment, so it stays: the purchaser's or the recipient's id and address become a pseudonym, and the purchaser's name and the message go.";
+     retention: "As long as the purchase is on the books.";
+     exported: true;
+  };
+  billingCustomer: {
+     capability: "billing";
+     where: "provider";
+     tables: readonly ["billing provider customer"];
+     holds: "The provider customer of each billing entity: its name, the owner's address, its members, payment method, orders and invoices.";
+     keyedBy: readonly ["entity", "account"];
+     erasure: "anonymized";
+     erasureNote: "The customer of each entity deleted with the account is deleted and anonymized at the provider, which keeps its orders for its books; in a workspace the account leaves, only its member is removed.";
+     retention: "The provider's own, for its tax and accounting duties.";
+     exported: true;
+  };
+  billingSync: {
+     capability: "billing";
+     where: "app";
+     tables: readonly ["customers", "subscriptions"];
+     holds: "The provider's customers and subscriptions as the billing component the app mounts syncs them: each billing entity's id beside its provider customer's, and each subscription's plan, price, dates and status, with the reason and comment of a cancellation.";
+     keyedBy: readonly ["entity"];
+     erasure: "kept";
+     erasureNote: "Not erased yet: that component has no way to delete a customer or its subscriptions, which the package asked for upstream. What stays names the billing entity's id and its deleted provider customer's, never an address or a name; a cancellation keeps the reason and comment the customer gave.";
+     retention: "Until that component can delete them.";
+     exported: true;
+  };
+  rateLimits: {
+     capability: "auth";
+     where: "component";
+     tables: readonly ["rateLimit"];
+     holds: "Better Auth's own limiter, off unless an app turns it on: a counter per route and network address.";
+     keyedBy: readonly [];
+     erasure: "expires";
+     erasureNote: "Not erased one by one: it names an address on the network, never an account, and a day without requests deletes it.";
+     retention: "A day after its last request.";
+     exported: false;
+  };
+  aiRequests: {
+     capability: "ai";
+     where: "component";
+     tables: readonly ["aiRequests"];
+     holds: "The arguments of a metered AI stream the account started, while it runs.";
+     keyedBy: readonly ["account"];
+     erasure: "deleted";
+     erasureNote: "Every request of the account is removed.";
+     retention: "A day after it settles; a week if it never does.";
+     exported: false;
+  };
+  jobs: {
+     capability: "ai";
+     where: "component";
+     tables: readonly ["jobs", "jobBudgets", "guestTries"];
+     holds: "The generation jobs an account or its workspace queued (the job's arguments, who started it, its progress, result and cost), the budget each owner used per window, and how many guest tries the browser the account signed up in used, by its visitor cookie's id.";
+     keyedBy: readonly ["account", "entity"];
+     erasure: "deleted";
+     erasureNote: "Every job and budget window of a workspace deleted with the account is removed; a job it started for a workspace that stays keeps its place, its starter the pseudonym. The guest tries of the browser it signed up in are removed.";
+     retention: "Thirty days after a job ends, dead letters included; a budget window until its owner is erased; a browser's guest tries a year after its last, as long as the visitor cookie lasts.";
+     exported: false;
+  };
+  aiCosts: {
+     capability: "ai";
+     where: "component";
+     tables: readonly ["aiCosts"];
+     holds: "What each person's AI calls cost a day: the job queue's, metered actions, streams, chat replies and knowledge embeddings, in US dollars and tokens, with the billing entity that paid.";
+     keyedBy: readonly ["account", "entity"];
+     erasure: "pseudonymized";
+     erasureNote: "The day's costs of the account, and of the workspaces deleted with it, stay in the totals under the pseudonym, and so does the entity that paid when it goes too.";
+     retention: "90 days after the day.";
+     exported: false;
+  };
+  aiThreads: {
+     capability: "ai";
+     where: "component";
+     tables: readonly ["aiThreads"];
+     holds: "The chat threads an account started (`ai.chat`): which chat and workspace each belongs to, its title and when it last changed. The messages live in the app's Agent component.";
+     keyedBy: readonly ["account", "entity"];
+     erasure: "deleted";
+     erasureNote: "Every thread of the account, and every thread kept in a workspace deleted with it, goes with its messages.";
+     retention: "Until the person deletes the thread, or the account or the workspace goes.";
+     exported: true;
+  };
+  aiDocuments: {
+     capability: "ai";
+     where: "component";
+     tables: readonly ["aiDocuments"];
+     holds: "The knowledge documents an account added (`ai.knowledge`): their title, workspace and status. The passages and embeddings live in the app's RAG component.";
+     keyedBy: readonly ["account", "entity"];
+     erasure: "pseudonymized";
+     erasureNote: "Every document of a workspace deleted with the account goes with its passages, and the workspace's namespace in the RAG component goes once they are gone; a document it added to a workspace that stays keeps its place, its adder the pseudonym.";
+     retention: "Until a member removes it, or its workspace goes.";
+     exported: true;
+  };
+  aiFlags: {
+     capability: "ai";
+     where: "component";
+     tables: readonly ["aiFlags"];
+     holds: "What the safety classifier flagged in content an account sent (`setupAi({ moderation })`): the categories, whether it was refused or escalated, the classifier and the policy, and the app's id and stage of what was checked, never the content.";
+     keyedBy: readonly ["account", "entity"];
+     erasure: "deleted";
+     erasureNote: "Every flag about the account, and every flag of a workspace deleted with it, is removed, but for those on legal hold (escalated, or child sexual exploitation refused): kept as evidence the app may be obliged to keep (GDPR Art. 17(3)(b) and (e)), under the pseudonym, until they expire.";
+     retention: "The days the app keeps flags (`moderation.log.days`, 183 by default), or none with `log: false`.";
+     exported: false;
+  };
+  aiProvenance: {
+     capability: "ai";
+     where: "component";
+     tables: readonly ["aiProvenance"];
+     holds: "What made each generated image a workspace's jobs stored (`ctx.storeImage`): the models, when, and the ids of the rows and files it was made from, never their content.";
+     keyedBy: readonly ["entity"];
+     erasure: "deleted";
+     erasureNote: "Every record of a workspace deleted with the account is removed; the images themselves are the workspace's files (`files`), deleted with it.";
+     retention: "Until its workspace goes: the record is what shows an image was generated, for as long as the image is shown.";
+     exported: false;
+  };
+  audit: {
+     capability: "auth";
+     where: "component";
+     tables: readonly ["auditEvents"];
+     holds: "The account's activity: sign-ins, passkeys, email and session changes, workspace and billing events, as ids, never an address or a name.";
+     keyedBy: readonly ["account"];
+     erasure: "pseudonymized";
+     erasureNote: "The account's own record is removed, its personal workspace's with it; in the rows that stay (a workspace's trail, what it did to someone else, what an administrator did) its id becomes one random pseudonym.";
+     retention: "365 days.";
+     exported: true;
+  };
+  notifications: {
+     capability: "notifications";
+     where: "component";
+     tables: readonly ["notifications", "notificationChoices"];
+     holds: "What the app told the account in its inbox: the kind of event, when, whether it was read and the workspace and thing it names, as ids, never the words, an address or a name; and the channels the account turned on or off for each kind.";
+     keyedBy: readonly ["account"];
+     erasure: "deleted";
+     erasureNote: "Every notification for the account and every channel it chose are removed; in the notifications it caused for others, its id becomes one random pseudonym.";
+     retention: "A read notification 90 days after it was read, an unread one 365 days after it was recorded; a channel choice until the account changes it.";
+     exported: true;
+  };
+  pushSubscriptions: {
+     capability: "notifications";
+     where: "component";
+     tables: readonly ["pushSubscriptions"];
+     holds: "Each device the account allowed web push on: the push service's address for it and the keys messages to it are encrypted with.";
+     keyedBy: readonly ["account"];
+     erasure: "deleted";
+     erasureNote: "Every device of the account is removed, so nothing more reaches it.";
+     retention: "Until the push service says the device is gone, the account subscribes a newer one past twenty, or the device is subscribed by another account.";
+     exported: true;
+  };
+  announcements: {
+     capability: "email";
+     where: "component";
+     tables: readonly ["announcementDismissals", "announcements"];
+     holds: "Which announcements the account dismissed, and, for an administrator, the announcements they published or sent, by account id.";
+     keyedBy: readonly ["account"];
+     erasure: "pseudonymized";
+     erasureNote: "The account's dismissals are removed; on an announcement it published or sent, its id becomes one random pseudonym.";
+     retention: "An announcement and its dismissals 90 days after it expired.";
+     exported: false;
+  };
+  lifecycle: {
+     capability: "email";
+     where: "component";
+     tables: readonly ["lifecycleRuns"];
+     holds: "Each lifecycle email flow the account is in: which email, when it is due, its address, and whether it was sent, skipped by a sending rule or stopped.";
+     keyedBy: readonly ["account"];
+     erasure: "deleted";
+     erasureNote: "Every run is removed, the emails still waiting with them.";
+     retention: "A finished run of a flow that may run again 90 days after it was due; the record of a flow sent once until the account is erased.";
+     exported: false;
+  };
+  inbound: {
+     capability: "email";
+     where: "component";
+     tables: readonly ["contactMessages", "inboundMessages", "replyAddresses"];
+     holds: "The messages the account sent through the contact form, and the mail it (or its address) sent to the app: the sender's name and address, the subject, the text, the names and sizes of the attachments; and the reply addresses made for it, each a random token with the thread it answers.";
+     keyedBy: readonly ["account", "email"];
+     erasure: "deleted";
+     erasureNote: "Every message of the account and every message from its address is removed, and so are its reply addresses. The copy a message left in the team's own mailbox or support inbox is the team's: delete it there.";
+     retention: "A message 90 days; a reply address a year after the last email it went out in.";
+     exported: true;
+  };
+  reports: {
+     capability: "auth";
+     where: "component";
+     tables: readonly ["reports", "reportSubjects", "reportDecisions", "reportAppeals", "blockedFiles"];
+     holds: "The content the account reported in a click, and the notices sent from its address on the public form, with the notifier's name, address, language and typed signature. The decisions on content it wrote, with the text of its appeal. For an administrator, the decisions it made, the appeals it answered and the suspected crimes it flagged, by account id. The hashes of removed intimate images, which name no one.";
+     keyedBy: readonly ["account", "email"];
+     erasure: "pseudonymized";
+     erasureNote: "A host answers for every notice and decision, so the records stay and lose the person. A notice from the address loses its sender's name, address, language and signature; its reason, link and text stay, for the decision that rests on them. A report the account made loses its text, and the account's id becomes the pseudonym. A decision on its content keeps its statement of reasons and its appeal's outcome; its author becomes the pseudonym, and the appeal loses its text. As an administrator, its id becomes the pseudonym on what it decided, answered and flagged. A removed image's hash stays: it names no one, and it keeps the same image from coming back.";
+     retention: "A closed report or notice 548 days (18 months) after it was closed; a decision 548 days after it was made, with its appeal, once no appeal is open; a removed image's hash as long as the app keeps it.";
+     exported: true;
+  };
+  flags: {
+     capability: "flags";
+     where: "component";
+     tables: readonly ["flagOverrides"];
+     holds: "The flags an administrator turned on for the account by its id.";
+     keyedBy: readonly ["account"];
+     erasure: "deleted";
+     erasureNote: "The account leaves every flag's targets.";
+     retention: "Until an administrator changes the flag.";
+     exported: false;
+  };
+  funnel: {
+     capability: "analytics";
+     where: "component";
+     tables: readonly ["funnelPeople", "experimentExposures"];
+     holds: "How the growth funnel counts the account: its sign-up week, the invite, first campaign, referral code and promotion it came with, its answer to \"How did you hear about us?\" (with an \"Other\" answer's own words), the steps it reached and its last active week; and the experiments' variants it saw first.";
+     keyedBy: readonly ["account"];
+     erasure: "deleted";
+     erasureNote: "Its row and its own exposures are removed, and it leaves its workspace's. Every count stays: the counts are keyed by step, value and week, never by the account, so the funnel and the experiments' results do not change.";
+     retention: "Until the account is erased.";
+     exported: true;
+  };
+  email: {
+     capability: "email";
+     where: "component";
+     tables: readonly ["secretOutbox", "heldEmails"];
+     holds: "A code email waiting for the provider, and an email the person's quiet hours hold until they end.";
+     keyedBy: readonly ["email"];
+     erasure: "deleted";
+     erasureNote: "Every message held for the address is removed.";
+     retention: "A code email until the provider answers, at most ten minutes; a held email until the quiet hours end.";
+     exported: false;
+  };
+  emailRecords: {
+     capability: "email";
+     where: "component";
+     tables: readonly ["emails"];
+     holds: "The emails sent to the address: recipients, subject, body and delivery status.";
+     keyedBy: readonly ["email"];
+     erasure: "expires";
+     erasureNote: "Not erased one by one: the email component nested in the backend keeps its records with no index by recipient, and every one goes with its retention.";
+     retention: "7 days after a final status, 30 days without one (`setupEmail({ retention })`).";
+     exported: false;
+  };
+  emailPreferences: {
+     capability: "email";
+     where: "component";
+     tables: readonly ["emailContacts", "emailTopicChoices", "emailContactAliases"];
+     holds: "The address's choice for each email topic and how it was made, its time zone, when it last clicked an email or used the app, and when marketing mail went to it in the last 7 days.";
+     keyedBy: readonly ["account", "email"];
+     erasure: "deleted";
+     erasureNote: "The contact and every choice of it are removed; the consents it gave stay on the consent ledger until the ledger's own erasure.";
+     retention: "Until the account is erased.";
+     exported: true;
+  };
+  emailContact: {
+     capability: "email";
+     where: "provider";
+     tables: readonly ["email provider contact"];
+     holds: "The address as a contact of the email provider, with the segments and topics it is in.";
+     keyedBy: readonly ["email"];
+     erasure: "deleted";
+     erasureNote: "The contact is removed at the provider.";
+     retention: "Until it is removed.";
+     exported: false;
+  };
+  suppressions: {
+     capability: "email";
+     where: "component";
+     tables: readonly ["suppressions"];
+     holds: "The address, when the email provider stopped delivering to it after a hard bounce, a complaint or by hand: a copy of the provider's suppression list that sign-in reads before it sends a code.";
+     keyedBy: readonly ["email"];
+     erasure: "deleted";
+     erasureNote: "The address's row is removed. The provider keeps its own suppression, which is what keeps mail from going to it.";
+     retention: "While the provider suppresses the address; a week after it lifts the suppression.";
+     exported: false;
+  };
+  files: {
+     capability: "data";
+     where: "component";
+     tables: readonly ["files", "fileUsage", "shareLinks"];
+     holds: "The files an account uploaded through setupStorage and the images its jobs generated (`ctx.storeImage`), with their owner records (account, workspace, size, type) and quota counts, and the share links it turned on (the shared row, never the token).";
+     keyedBy: readonly ["account", "entity"];
+     erasure: "deleted";
+     erasureNote: "Its own files and every file of a workspace deleted with it are removed with their counts, and so are the links it shared; a file it uploaded to a workspace others keep stays with that workspace, its uploader the pseudonym.";
+     retention: "Until released by the app or erased; an upload nobody claimed a day.";
+     exported: true;
+  };
+  exports: {
+     capability: "auth";
+     where: "component";
+     tables: readonly ["accountExports", "accountExportParts"];
+     holds: "The account's data exports, each a file behind a link, and the zip parts that bundle its files beside it.";
+     keyedBy: readonly ["account"];
+     erasure: "deleted";
+     erasureNote: "Every export file, its zip parts and its record are removed.";
+     retention: "The file an hour; its record a day, which the export limit counts.";
+     exported: false;
+  };
+  deletions: {
+     capability: "auth";
+     where: "component";
+     tables: readonly ["accountDeletions"];
+     holds: "A deletion waiting out its grace period: the account's id, when it was asked for and when it runs, and a keyed hash of the token in the \"keep my account\" link.";
+     keyedBy: readonly ["account"];
+     erasure: "deleted";
+     erasureNote: "The record goes with the account, whether the grace period ended or an administrator removed it first.";
+     retention: "Until the deletion is cancelled or runs.";
+     exported: true;
+  };
+  erasures: {
+     capability: "auth";
+     where: "component";
+     tables: readonly ["accountErasures", "accountErasureFailures"];
+     holds: "An erasure in progress: the account's id and address, and the workspaces it deletes; and the plan of the app's part (the billing customer, the email contact) while a participant of it is retried.";
+     keyedBy: readonly ["account", "email"];
+     erasure: "deleted";
+     erasureNote: "Removed once every participant finished; one that kept failing stays for an operator to run again, at most 30 days.";
+     retention: "Until the erasure finishes; a failed one 30 days.";
+     exported: false;
+  };
+  monitoringUser: {
+     capability: "monitoring";
+     where: "provider";
+     tables: readonly ["monitoring service user"];
+     holds: "Error reports and cron check-ins with ids, never an address or a name. The package sets no user on a report.";
+     keyedBy: readonly ["account"];
+     erasure: "kept";
+     erasureNote: "Errors stop naming the account: nothing the package sends names it once it is deleted. Reports already sent keep their scrubbed contents until the service's retention removes them, because the service has no confirmed way to delete one user's events.";
+     retention: "The service's own retention.";
+     exported: false;
+  };
 };
 ```
 
-The app's auth, from one call: the auth instance factory, the functions the
-scaffold re-exports. Every auth email goes
-out through the `email` instance, with the templates it holds.
+The package's participants, by key, in the order an erasure runs them.
+An app's own tables join through `setupAccount({ sources })`.
 
-#### Type Parameters
+#### Type Declaration
 
-| Type Parameter |
-| ------ |
-| <a id="type-parameter-dm"></a> `DM` *extends* `GenericDataModel` |
-
-#### Parameters
-
-| Parameter | Type |
-| ------ | ------ |
-| `components` | [`AuthSetupComponents`](#authsetupcomponents) |
-| `queryBuilder` | `QueryBuilder`\<`DM`, `"public"`\> |
-| `options` | [`SetupAuthOptions`](#setupauthoptions)\<`DM`\> |
-
-#### Returns
-
-```ts
-{
-  getAuthUser: RegisteredQuery<"public", {
-   }, Promise<{
-     _creationTime: number;
-     _id: Id<"user">;
-     role?: string | null;
-     twoFactorEnabled?: boolean | null;
-     passkeyOnly?: boolean | null;
-     banned?: boolean | null;
-     banReason?: string | null;
-     image?: string | null;
-     banExpires?: number | null;
-     lastLoginMethod?: string | null;
-     locale?: string | null;
-     onboardedAt?: number | null;
-     activationDismissedAt?: number | null;
-     userId?: string | null;
-     name: string;
-     email: string;
-     emailVerified: boolean;
-     createdAt: number;
-     updatedAt: number;
-  }>>;
-  authConfig: RegisteredQuery<"public", {
-   }, Promise<{
-     paths: BackendPaths;
-  }>>;
-  updateProfile: RegisteredMutation<"public", {
-     name: string;
-  }, Promise<null>>;
-  listSessions: RegisteredQuery<"public", {
-  }, Promise<DeviceSession[] | null>>;
-  revokeSession: RegisteredMutation<"public", {
-     sessionId: string;
-  }, Promise<null>>;
-  listSignInAlerts: RegisteredQuery<"public", {
-  }, Promise<SignInAlert[] | null>>;
-  authComponent: {
-     adapter: (ctx) => AdapterFactory<BetterAuthOptions>;
-     getAnyUserById: (ctx, id) => Promise<
-        | {
-        _creationTime: number;
-        _id: Id<"user">;
-        role?: string | null;
-        twoFactorEnabled?: boolean | null;
-        passkeyOnly?: boolean | null;
-        banned?: boolean | null;
-        banReason?: string | null;
-        image?: string | null;
-        banExpires?: number | null;
-        lastLoginMethod?: string | null;
-        locale?: string | null;
-        recoveryCodeHash?: string | null;
-        onboardedAt?: number | null;
-        activationDismissedAt?: number | null;
-        userId?: string | null;
-        name: string;
-        email: string;
-        emailVerified: boolean;
-        createdAt: number;
-        updatedAt: number;
-      }
-       | null>;
-     setUserId: (ctx, authId, userId) => Promise<void>;
-     triggersApi: () => {
-        onCreate: RegisteredMutation<"internal", {
-           model: string;
-           doc: any;
-        }, Promise<void>>;
-        onUpdate: RegisteredMutation<"internal", {
-           model: string;
-           oldDoc: any;
-           newDoc: any;
-        }, Promise<void>>;
-        onDelete: RegisteredMutation<"internal", {
-           model: string;
-           doc: any;
-        }, Promise<void>>;
-     };
-     registerRoutes: (http, createAuth, opts?) => void;
-     registerRoutesLazy: <T>(http, createAuth, opts?) => void;
-     safeGetAuthUser: (ctx) => Promise<
-        | {
-        _creationTime: number;
-        _id: Id<"user">;
-        role?: string | null;
-        twoFactorEnabled?: boolean | null;
-        passkeyOnly?: boolean | null;
-        banned?: boolean | null;
-        banReason?: string | null;
-        image?: string | null;
-        banExpires?: number | null;
-        lastLoginMethod?: string | null;
-        locale?: string | null;
-        recoveryCodeHash?: string | null;
-        onboardedAt?: number | null;
-        activationDismissedAt?: number | null;
-        userId?: string | null;
-        name: string;
-        email: string;
-        emailVerified: boolean;
-        createdAt: number;
-        updatedAt: number;
-      }
-       | undefined>;
-     getAuthUser: (ctx) => Promise<{
-        _creationTime: number;
-        _id: Id<"user">;
-        role?: string | null;
-        twoFactorEnabled?: boolean | null;
-        passkeyOnly?: boolean | null;
-        banned?: boolean | null;
-        banReason?: string | null;
-        image?: string | null;
-        banExpires?: number | null;
-        lastLoginMethod?: string | null;
-        locale?: string | null;
-        recoveryCodeHash?: string | null;
-        onboardedAt?: number | null;
-        activationDismissedAt?: number | null;
-        userId?: string | null;
-        name: string;
-        email: string;
-        emailVerified: boolean;
-        createdAt: number;
-        updatedAt: number;
-     }>;
-     getHeaders: (ctx) => Promise<Headers>;
-     getAuth: <T>(createAuth, ctx) => Promise<{
-        auth: ReturnType<T>;
-        headers: Headers;
-     }>;
-     clientApi: () => {
-        getAuthUser: RegisteredQuery<"public", {
-         }, Promise<{
-           _creationTime: number;
-           _id: Id<"user">;
-           role?: string | null;
-           twoFactorEnabled?: boolean | null;
-           passkeyOnly?: boolean | null;
-           banned?: boolean | null;
-           banReason?: string | null;
-           image?: string | null;
-           banExpires?: number | null;
-           lastLoginMethod?: string | null;
-           locale?: string | null;
-           recoveryCodeHash?: string | null;
-           onboardedAt?: number | null;
-           activationDismissedAt?: number | null;
-           userId?: string | null;
-           name: string;
-           email: string;
-           emailVerified: boolean;
-           createdAt: number;
-           updatedAt: number;
-        }>>;
-     };
-  };
-  createAuth: (ctx) => Auth<{
-     appName?: string;
-     baseURL?: BaseURLConfig;
-     secret?: string;
-     secrets?: {
-        version: number;
-        value: string;
-     }[];
-     secondaryStorage?: SecondaryStorage;
-     emailVerification?: {
-        sendVerificationEmail?: (data, request?) => Promise<void>;
-        sendOnSignUp?: boolean;
-        sendOnSignIn?: boolean;
-        autoSignInAfterVerification?: boolean;
-        expiresIn?: number;
-        beforeEmailVerification?: (user, request?) => Promise<void>;
-        afterEmailVerification?: (user, request?) => Promise<void>;
-     };
-     socialProviders?: SocialProviders;
-     account?: BetterAuthDBOptions<"account", 
-        | "id"
-        | "createdAt"
-        | "updatedAt"
-        | "userId"
-        | "accountId"
-        | "providerId"
-        | "accessToken"
-        | "refreshToken"
-        | "idToken"
-        | "accessTokenExpiresAt"
-        | "refreshTokenExpiresAt"
-        | "scope"
-        | "password"> & {
-        updateAccountOnSignIn?: boolean;
-        accountLinking?: {
-           enabled?: boolean;
-           disableImplicitLinking?: boolean;
-           requireLocalEmailVerified?: boolean;
-           trustedProviders?: ...[] | ((request?) => ...);
-           allowDifferentEmails?: boolean;
-           allowUnlinkingAll?: boolean;
-           updateUserInfoOnLink?: boolean;
-        };
-        encryptOAuthTokens?: boolean;
-        skipStateCookieCheck?: boolean;
-        storeStateStrategy?: "cookie" | "database";
-        storeAccountCookie?: boolean;
-     };
-     verification?: BetterAuthDBOptions<"verification", "value" | "id" | "expiresAt" | "createdAt" | "updatedAt" | "identifier"> & {
-        disableCleanup?: boolean;
-        storeIdentifier?:   | StoreIdentifierOption
-           | {
-           default: StoreIdentifierOption;
-           overrides?: Record<..., ...>;
-         };
-        storeInDatabase?: boolean;
-     };
-     trustedOrigins?:   | string[]
-        | ((request?) => Awaitable<(string | null | undefined)[]>);
-     logger?: Logger;
-     databaseHooks?: {
-        user?: {
-           create?: {
-              before?: ... | ...;
-              after?: ... | ...;
-           };
-           update?: {
-              before?: ... | ...;
-              after?: ... | ...;
-           };
-           delete?: {
-              before?: ... | ...;
-              after?: ... | ...;
-           };
-        };
-        session?: {
-           create?: {
-              before?: ... | ...;
-              after?: ... | ...;
-           };
-           update?: {
-              before?: ... | ...;
-              after?: ... | ...;
-           };
-           delete?: {
-              before?: ... | ...;
-              after?: ... | ...;
-           };
-        };
-        account?: {
-           create?: {
-              before?: ... | ...;
-              after?: ... | ...;
-           };
-           update?: {
-              before?: ... | ...;
-              after?: ... | ...;
-           };
-           delete?: {
-              before?: ... | ...;
-              after?: ... | ...;
-           };
-        };
-        verification?: {
-           create?: {
-              before?: ... | ...;
-              after?: ... | ...;
-           };
-           update?: {
-              before?: ... | ...;
-              after?: ... | ...;
-           };
-           delete?: {
-              before?: ... | ...;
-              after?: ... | ...;
-           };
-        };
-     };
-     onAPIError?: {
-        throw?: boolean;
-        onError?: (error, ctx) => void | Promise<void>;
-        errorURL?: string;
-        customizeDefaultErrorPage?: {
-           colors?: {
-              background?: ... | ...;
-              foreground?: ... | ...;
-              primary?: ... | ...;
-              primaryForeground?: ... | ...;
-              mutedForeground?: ... | ...;
-              border?: ... | ...;
-              destructive?: ... | ...;
-              titleBorder?: ... | ...;
-              titleColor?: ... | ...;
-              gridColor?: ... | ...;
-              cardBackground?: ... | ...;
-              cornerBorder?: ... | ...;
-           };
-           size?: {
-              radiusSm?: ... | ...;
-              radiusMd?: ... | ...;
-              radiusLg?: ... | ...;
-              textSm?: ... | ...;
-              text2xl?: ... | ...;
-              text4xl?: ... | ...;
-              text6xl?: ... | ...;
-           };
-           font?: {
-              defaultFamily?: ... | ...;
-              monoFamily?: ... | ...;
-           };
-           disableTitleBorder?: boolean;
-           disableCornerDecorations?: boolean;
-           disableBackgroundGrid?: boolean;
-        };
-     };
-     telemetry?: {
-        enabled?: boolean;
-        debug?: boolean;
-     };
-     experimental?: {
-        instrumentation?: {
-           enabled?: boolean;
-        };
-     };
-     basePath: string;
-     database: AdapterFactory<BetterAuthOptions>;
-     disabledPaths: string[];
-     emailAndPassword: {
-        disableSignUp?: boolean;
-        requireEmailVerification?: boolean;
-        maxPasswordLength?: number;
-        minPasswordLength?: number;
-        sendResetPassword?: (data, request?) => Promise<void>;
-        resetPasswordTokenExpiresIn?: number;
-        onPasswordReset?: (data, request?) => Promise<void>;
-        password?: {
-           hash?: (password) => Promise<string>;
-           verify?: (data) => Promise<boolean>;
-        };
-        autoSignIn?: boolean;
-        revokeSessionsOnPasswordReset?: boolean;
-        onExistingUserSignUp?: (data, request?) => Promise<void>;
-        customSyntheticUser?: (params) => Record<string, unknown>;
-        enabled: boolean;
-     };
-     user: {
-        modelName?: "user" | LiteralString;
-        fields?: Partial<Record<"name" | "email" | "emailVerified" | "image" | "createdAt" | "updatedAt", string>>;
-        validateUserInfo?: (data, context) => Awaitable<void | ValidateUserInfoResult>;
-        changeEmail?: {
-           enabled: boolean;
-           sendChangeEmailConfirmation?: (data, request?) => Promise<void>;
-           updateEmailWithoutVerification?: boolean;
-        };
-        additionalFields: {
-           locale: {
-              type: "string";
-              required: false;
-              input: true;
-              validator: {
-                 input: {
-                    "~standard": {
-                       version: 1;
-                       vendor: string;
-                       validate: (value) => ...;
-                    };
-                 };
-              };
-           };
-           onboardedAt: {
-              type: "number";
-              required: false;
-              input: false;
-              returned: false;
-           };
-           activationDismissedAt: {
-              type: "number";
-              required: false;
-              input: false;
-              returned: false;
-           };
-        };
-        deleteUser: {
-           sendDeleteAccountVerification?: (data, request?) => Promise<void>;
-           beforeDelete?: (user, request?) => Promise<void>;
-           afterDelete?: (user, request?) => Promise<void>;
-           deleteTokenExpiresIn?: number;
-           enabled: boolean;
-        };
-     };
-     session: {
-        modelName?: "session" | LiteralString;
-        fields?: Partial<Record<
-           | "token"
-           | "expiresAt"
-           | "userAgent"
-           | "createdAt"
-           | "updatedAt"
-           | "userId"
-          | "ipAddress", string>>;
-        expiresIn?: number;
-        updateAge?: number;
-        disableSessionRefresh?: boolean;
-        deferSessionRefresh?: boolean;
-        storeSessionInDatabase?: boolean;
-        preserveSessionInDatabase?: boolean;
-        cookieCache?: {
-           maxAge?: number;
-           enabled?: boolean;
-           strategy?: "compact" | "jwt" | "jwe";
-           refreshCache?:   | boolean
-              | {
-              updateAge?: number;
-            };
-           version?:   | string
-              | ((session, user) => string)
-              | ((session, user) => Promise<string>);
-        };
-        additionalFields: {
-           signInMethod: {
-              type: "string";
-              required: false;
-              input: false;
-           };
-        };
-        freshAge: number;
-     };
-     rateLimit: {
-        window?: number;
-        max?: number;
-        modelName?: "rateLimit" | LiteralString;
-        fields?: Partial<Record<"key" | "count" | "lastRequest", string>>;
-        customRules?: {
-         [key: string]: 
-           | false
-           | BetterAuthRateLimitRule
-           | ((request, currentRule) => Awaitable<... | ...>);
-        };
-        storage?: "memory" | "database" | "secondary-storage";
-        customStorage?: BetterAuthRateLimitStorage;
-        enabled: boolean;
-     };
-     advanced: {
-        useSecureCookies?: boolean;
-        disableCSRFCheck?: boolean;
-        disableOriginCheck?: boolean;
-        crossSubDomainCookies?: {
-           enabled: boolean;
-           additionalCookies?: string[];
-           domain?: string;
-        };
-        cookies?: {
-         [key: string]: {
-           name?: string;
-           attributes?: CookieOptions;
-         };
-        };
-        defaultCookieAttributes?: CookieOptions;
-        cookiePrefix?: string;
-        database?: {
-           defaultFindManyLimit?: number;
-           generateId?: false | GenerateIdFn | "serial" | "uuid";
-           joins?: boolean;
-           validateSchema?: boolean;
-        };
-        trustedProxyHeaders?: boolean;
-        backgroundTasks?: {
-           handler: (promise) => void;
-        };
-        skipTrailingSlashes?: boolean;
-        ipAddress: {
-           disableIpTracking?: boolean;
-           ipv6Subnet?: number;
-           trustedProxies?: string[];
-           ipAddressHeaders: string[];
-        };
-     };
-     hooks:   | {
-        before?: MiddlewareHandler;
-        after?: MiddlewareHandler;
-      }
-        | undefined;
-     plugins: [BetterAuthPlugin, {
-        id: "convex";
-        init: (ctx) => void;
-        hooks: {
-           before: (
-              | {
-              matcher(context): boolean;
-              handler: Middleware<..., ...>;
-            }
-              | {
-              matcher: (ctx) => ...;
-              handler: Middleware<..., ...>;
-           })[];
-           after: {
-              matcher: (ctx) => boolean;
-              handler: Middleware<MiddlewareOptions, (inputContext) => ...>;
-           }[];
-        };
-        endpoints: {
-           getConvexOpenIdConfig: StrictEndpoint<"/convex/.well-known/openid-configuration", {
-              method: "GET";
-              metadata: {
-                 isAction: false;
-              };
-            }, {
-              issuer: string;
-              jwks_uri: string;
-              response_types_supported: string[];
-              subject_types_supported: string[];
-              id_token_signing_alg_values_supported: (... | ... | ...)[];
-              claims_supported: string[];
-           }>;
-           getConvexJwks: StrictEndpoint<"/convex/jwks", {
-              method: "GET";
-              metadata: {
-                 openapi: {
-                    description: ...;
-                    responses: ...;
-                 };
-              };
-            }, {
-              keys: JWK[];
-           }>;
-           getLatestJwks: StrictEndpoint<"/convex/latest-jwks", {
-              isAction: boolean;
-              method: "POST";
-              metadata: {
-                 SERVER_ONLY: true;
-                 openapi: {
-                    description: ...;
-                 };
-              };
-            }, {
-              alg: ... | ... | ...;
-              id: string;
-              publicKey: string;
-              privateKey: string;
-              createdAt: Date;
-              expiresAt?: ... | ...;
-              crv?: ... | ... | ... | ...;
-           }[]>;
-           rotateKeys: StrictEndpoint<"/convex/rotate-keys", {
-              isAction: boolean;
-              method: "POST";
-              metadata: {
-                 SERVER_ONLY: true;
-                 openapi: {
-                    description: ...;
-                 };
-              };
-            }, {
-              alg: ... | ... | ...;
-              id: string;
-              publicKey: string;
-              privateKey: string;
-              createdAt: Date;
-              expiresAt?: ... | ...;
-              crv?: ... | ... | ... | ...;
-           }[]>;
-           getConvexToken: StrictEndpoint<"/convex/token", {
-              method: "GET";
-              requireHeaders: true;
-              use: Middleware<..., ...>[];
-              metadata: {
-                 openapi: {
-                    description: ...;
-                    responses: ...;
-                 };
-              };
-            }, {
-              token: string;
-           }>;
-        };
-        schema: {
-           jwks: {
-              fields: {
-                 publicKey: {
-                    type: "string";
-                    required: true;
-                 };
-                 privateKey: {
-                    type: "string";
-                    required: true;
-                 };
-                 createdAt: {
-                    type: "date";
-                    required: true;
-                 };
-                 expiresAt: {
-                    type: "date";
-                    required: false;
-                 };
-                 alg: {
-                    type: "string";
-                    required: false;
-                 };
-                 crv: {
-                    type: "string";
-                    required: false;
-                 };
-              };
-           };
-           user: {
-              fields: {
-                 userId: {
-                    type: "string";
-                    required: false;
-                    input: false;
-                 };
-              };
-           };
-        };
-     }, ...(BetterAuthPlugin | { id: "email-otp"; version: string; init: any; endpoints: { sendVerificationOTP: StrictEndpoint<"/email-otp/send-verification-otp", { method: "POST"; use: (...)[]; body: ZodObject<(...), (...)>; metadata: { openapi: ... } }, { success: boolean }>; createVerificationOTP: StrictEndpoint<string, { method: "POST"; body: ZodObject<(...), (...)>; metadata: { openapi: ... } }, string>; getVerificationOTP: StrictEndpoint<string, { method: "GET"; query: ZodObject<(...), (...)>; metadata: { openapi: ... } }, { otp: ... } | { otp: ... }>; checkVerificationOTP: StrictEndpoint<"/email-otp/check-verification-otp", { method: "POST"; body: ZodObject<(...), (...)>; metadata: { openapi: ... } }, { success: boolean }>; verifyEmailOTP: StrictEndpoint<"/email-otp/verify-email", { method: "POST"; body: ZodObject<(...), (...)>; metadata: { openapi: ... } }, { status: ...; token: ...; user: ... } | { status: ...; token: ...; user: ... }>; signInEmailOTP: StrictEndpoint<"/sign-in/email-otp", { method: "POST"; body: ZodIntersection<(...), (...)>; metadata: { openapi: ... } }, { token: string; user: { id: ...; createdAt: ...; updatedAt: ...; email: ...; emailVerified: ...; name: ...; image?: ... } }>; requestPasswordResetEmailOTP: StrictEndpoint<"/email-otp/request-password-reset", { method: "POST"; body: ZodObject<(...), (...)>; metadata: { openapi: ... } }, { success: boolean }>; forgetPasswordEmailOTP: StrictEndpoint<"/forget-password/email-otp", { method: "POST"; body: ZodObject<(...), (...)>; metadata: { openapi: ... } }, { success: boolean }>; resetPasswordEmailOTP: StrictEndpoint<"/email-otp/reset-password", { method: "POST"; body: ZodObject<(...), (...)>; metadata: { openapi: ... } }, { success: boolean }>; requestEmailChangeEmailOTP: StrictEndpoint<"/email-otp/request-email-change", { method: "POST"; body: ZodObject<(...), (...)>; use: (...)[]; metadata: { openapi: ... } }, { success: boolean }>; changeEmailEmailOTP: StrictEndpoint<"/email-otp/change-email", { method: "POST"; body: ZodObject<(...), (...)>; use: (...)[]; metadata: { openapi: ... } }, { success: boolean }> }; hooks: { after: { matcher: any; handler: Middleware<(...), (...)> }[] }; rateLimit: ({ pathMatcher: any; window: number; max: number } | { pathMatcher: any; window: number; max: number } | { pathMatcher: any; window: number; max: number } | { pathMatcher: any; window: number; max: number } | { pathMatcher: any; window: number; max: number } | { pathMatcher: any; window: number; max: number } | { pathMatcher: any; window: number; max: number } | { pathMatcher: any; window: number; max: number } | { pathMatcher: any; window: number; max: number })[]; options: EmailOTPOptions; $ERROR_CODES: { OTP_EXPIRED: RawError<"OTP_EXPIRED">; INVALID_OTP: RawError<"INVALID_OTP">; TOO_MANY_ATTEMPTS: RawError<"TOO_MANY_ATTEMPTS"> } } | { id: "passkey"; version: string; init: any; endpoints: { generatePasskeyRegistrationOptions: StrictEndpoint<"/passkey/generate-register-options", { method: "GET"; use: (...)[]; query: ZodOptional<(...)>; metadata: { openapi: ... } }, PublicKeyCredentialCreationOptionsJSON>; generatePasskeyAuthenticationOptions: StrictEndpoint<"/passkey/generate-authenticate-options", { method: "GET"; metadata: { openapi: ... } }, PublicKeyCredentialRequestOptionsJSON>; verifyPasskeyRegistration: StrictEndpoint<"/passkey/verify-registration", { method: "POST"; body: ZodObject<(...), (...)>; use: (...)[]; metadata: { openapi: ... } }, Passkey>; verifyPasskeyAuthentication: StrictEndpoint<"/passkey/verify-authentication", { method: "POST"; body: ZodObject<(...), (...)>; metadata: { openapi: ...; $Infer: ... } }, { session: { id: ...; createdAt: ...; updatedAt: ...; userId: ...; expiresAt: ...; token: ...; ipAddress?: ...; userAgent?: ... }; user: { id: ...; createdAt: ...; updatedAt: ...; email: ...; emailVerified: ...; name: ...; image?: ... } }>; listPasskeys: StrictEndpoint<"/passkey/list-user-passkeys", { method: "GET"; use: (...)[]; metadata: { openapi: ... } }, Passkey[]>; deletePasskey: StrictEndpoint<"/passkey/delete-passkey", { method: "POST"; body: ZodObject<(...), (...)>; use: (...)[]; metadata: { openapi: ... } }, { status: boolean }>; updatePasskey: StrictEndpoint<"/passkey/update-passkey", { method: "POST"; body: ZodObject<(...), (...)>; use: (...)[]; metadata: { openapi: ... } }, { passkey: Passkey }> }; schema: { passkey: { fields: { name: { type: ...; required: ... }; publicKey: { type: ...; required: ... }; userId: { type: ...; references: ...; required: ...; index: ... }; credentialID: { type: ...; required: ...; index: ... }; counter: { type: ...; required: ... }; deviceType: { type: ...; required: ... }; backedUp: { type: ...; required: ... }; transports: { type: ...; required: ... }; createdAt: { type: ...; required: ... }; aaguid: { type: ...; required: ... } } } }; $ERROR_CODES: { ORIGIN_NOT_CONFIGURED: RawError<"ORIGIN_NOT_CONFIGURED">; CHALLENGE_NOT_FOUND: RawError<"CHALLENGE_NOT_FOUND">; YOU_ARE_NOT_ALLOWED_TO_REGISTER_THIS_PASSKEY: RawError<"YOU_ARE_NOT_ALLOWED_TO_REGISTER_THIS_PASSKEY">; FAILED_TO_VERIFY_REGISTRATION: RawError<"FAILED_TO_VERIFY_REGISTRATION">; PASSKEY_NOT_FOUND: RawError<"PASSKEY_NOT_FOUND">; AUTHENTICATION_FAILED: RawError<"AUTHENTICATION_FAILED">; UNABLE_TO_CREATE_SESSION: RawError<"UNABLE_TO_CREATE_SESSION">; USER_NOT_FOUND: RawError<"USER_NOT_FOUND">; FAILED_TO_UPDATE_PASSKEY: RawError<"FAILED_TO_UPDATE_PASSKEY">; PREVIOUSLY_REGISTERED: RawError<"PREVIOUSLY_REGISTERED">; REGISTRATION_CANCELLED: RawError<"REGISTRATION_CANCELLED">; AUTH_CANCELLED: RawError<"AUTH_CANCELLED">; UNKNOWN_ERROR: RawError<"UNKNOWN_ERROR">; SESSION_REQUIRED: RawError<"SESSION_REQUIRED">; RESOLVE_USER_REQUIRED: RawError<"RESOLVE_USER_REQUIRED">; RESOLVED_USER_INVALID: RawError<"RESOLVED_USER_INVALID"> }; options: PasskeyOptions | undefined } | { id: "last-login-method"; version: string; init: any; hooks: { after: { matcher: any; handler: Middleware<(...), (...)> }[] }; schema: { user: { fields: { lastLoginMethod: { type: ...; required: ...; input: ... } } } }; options: NoInfer<{ storeInDatabase: true; cookieName: string; beforeStoreCookie: (ctx: GenericEndpointContext) => boolean }> } | { id: "admin"; version: string; init: any; hooks: { after: { matcher: any; handler: Middleware<(...), (...)> }[] }; endpoints: { setRole: StrictEndpoint<"/admin/set-role", { method: "POST"; body: ZodObject<(...), (...)>; requireHeaders: true; use: (...)[]; metadata: { openapi: ...; $Infer: ... } }, { user: UserWithRole }>; getUser: StrictEndpoint<"/admin/get-user", { method: "GET"; query: ZodObject<(...), (...)>; use: (...)[]; metadata: { openapi: ... } }, UserWithRole>; createUser: StrictEndpoint<"/admin/create-user", { method: "POST"; body: ZodObject<(...), (...)>; metadata: { openapi: ...; $Infer: ... } }, { user: UserWithRole }>; adminUpdateUser: StrictEndpoint<"/admin/update-user", { method: "POST"; body: ZodObject<(...), (...)>; use: (...)[]; metadata: { openapi: ... } }, UserWithRole>; listUsers: StrictEndpoint<"/admin/list-users", { method: "GET"; use: (...)[]; query: ZodObject<(...), (...)>; metadata: { openapi: ... } }, { users: (...)[]; total: number }>; listUserSessions: StrictEndpoint<"/admin/list-user-sessions", { method: "POST"; use: (...)[]; body: ZodObject<(...), (...)>; metadata: { openapi: ... } }, { sessions: (...)[] }>; unbanUser: StrictEndpoint<"/admin/unban-user", { method: "POST"; body: ZodObject<(...), (...)>; use: (...)[]; metadata: { openapi: ... } }, { user: UserWithRole }>; banUser: StrictEndpoint<"/admin/ban-user", { method: "POST"; body: ZodObject<(...), (...)>; use: (...)[]; metadata: { openapi: ... } }, { user: UserWithRole }>; impersonateUser: StrictEndpoint<"/admin/impersonate-user", { method: "POST"; body: ZodObject<(...), (...)>; use: (...)[]; metadata: { openapi: ... } }, { session: { id: ...; createdAt: ...; updatedAt: ...; userId: ...; expiresAt: ...; token: ...; ipAddress?: ...; userAgent?: ... }; user: UserWithRole }>; stopImpersonating: StrictEndpoint<"/admin/stop-impersonating", { method: "POST"; requireHeaders: true }, { session: (...) & (...); user: (...) & (...) }>; revokeUserSession: StrictEndpoint<"/admin/revoke-user-session", { method: "POST"; body: ZodObject<(...), (...)>; use: (...)[]; metadata: { openapi: ... } }, { success: boolean }>; revokeUserSessions: StrictEndpoint<"/admin/revoke-user-sessions", { method: "POST"; body: ZodObject<(...), (...)>; use: (...)[]; metadata: { openapi: ... } }, { success: boolean }>; removeUser: StrictEndpoint<"/admin/remove-user", { method: "POST"; body: ZodObject<(...), (...)>; use: (...)[]; metadata: { openapi: ... } }, { success: boolean }>; setUserPassword: StrictEndpoint<"/admin/set-user-password", { method: "POST"; body: ZodObject<(...), (...)>; use: (...)[]; metadata: { openapi: ... } }, { status: boolean }>; userHasPermission: StrictEndpoint<"/admin/has-permission", { method: "POST"; body: ZodIntersection<(...), (...)>; metadata: { openapi: ...; $Infer: ... } }, { error: null; success: boolean }> }; $ERROR_CODES: { USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: RawError<"USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL">; FAILED_TO_CREATE_USER: RawError<"FAILED_TO_CREATE_USER">; USER_ALREADY_EXISTS: RawError<"USER_ALREADY_EXISTS">; YOU_CANNOT_BAN_YOURSELF: RawError<"YOU_CANNOT_BAN_YOURSELF">; YOU_ARE_NOT_ALLOWED_TO_CHANGE_USERS_ROLE: RawError<"YOU_ARE_NOT_ALLOWED_TO_CHANGE_USERS_ROLE">; YOU_ARE_NOT_ALLOWED_TO_CREATE_USERS: RawError<"YOU_ARE_NOT_ALLOWED_TO_CREATE_USERS">; YOU_ARE_NOT_ALLOWED_TO_LIST_USERS: RawError<"YOU_ARE_NOT_ALLOWED_TO_LIST_USERS">; YOU_ARE_NOT_ALLOWED_TO_LIST_USERS_SESSIONS: RawError<"YOU_ARE_NOT_ALLOWED_TO_LIST_USERS_SESSIONS">; YOU_ARE_NOT_ALLOWED_TO_BAN_USERS: RawError<"YOU_ARE_NOT_ALLOWED_TO_BAN_USERS">; YOU_ARE_NOT_ALLOWED_TO_IMPERSONATE_USERS: RawError<"YOU_ARE_NOT_ALLOWED_TO_IMPERSONATE_USERS">; YOU_ARE_NOT_ALLOWED_TO_REVOKE_USERS_SESSIONS: RawError<"YOU_ARE_NOT_ALLOWED_TO_REVOKE_USERS_SESSIONS">; YOU_ARE_NOT_ALLOWED_TO_DELETE_USERS: RawError<"YOU_ARE_NOT_ALLOWED_TO_DELETE_USERS">; YOU_ARE_NOT_ALLOWED_TO_SET_USERS_PASSWORD: RawError<"YOU_ARE_NOT_ALLOWED_TO_SET_USERS_PASSWORD">; BANNED_USER: RawError<"BANNED_USER">; YOU_ARE_NOT_ALLOWED_TO_GET_USER: RawError<"YOU_ARE_NOT_ALLOWED_TO_GET_USER">; NO_DATA_TO_UPDATE: RawError<"NO_DATA_TO_UPDATE">; YOU_ARE_NOT_ALLOWED_TO_UPDATE_USERS: RawError<"YOU_ARE_NOT_ALLOWED_TO_UPDATE_USERS">; YOU_CANNOT_REMOVE_YOURSELF: RawError<"YOU_CANNOT_REMOVE_YOURSELF">; YOU_ARE_NOT_ALLOWED_TO_SET_NON_EXISTENT_VALUE: RawError<"YOU_ARE_NOT_ALLOWED_TO_SET_NON_EXISTENT_VALUE">; YOU_CANNOT_IMPERSONATE_ADMINS: RawError<"YOU_CANNOT_IMPERSONATE_ADMINS">; INVALID_ROLE_TYPE: RawError<"INVALID_ROLE_TYPE">; YOU_ARE_NOT_ALLOWED_TO_SET_USERS_EMAIL: RawError<"YOU_ARE_NOT_ALLOWED_TO_SET_USERS_EMAIL">; YOU_ARE_NOT_ALLOWED_TO_SET_USERS_PHONE_NUMBER: RawError<"YOU_ARE_NOT_ALLOWED_TO_SET_USERS_PHONE_NUMBER">; PASSWORD_CANNOT_BE_UPDATED_VIA_UPDATE_USER: RawError<"PASSWORD_CANNOT_BE_UPDATED_VIA_UPDATE_USER">; USER_ID_CANNOT_BE_UPDATED: RawError<"USER_ID_CANNOT_BE_UPDATED"> }; schema: { user: { fields: { role: { type: ...; required: ...; input: ... }; banned: { type: ...; defaultValue: ...; required: ...; input: ... }; banReason: { type: ...; required: ...; input: ... }; banExpires: { type: ...; required: ...; input: ... } } }; session: { fields: { impersonatedBy: { type: ...; required: ...; input: ... } } } }; options: NoInfer<{ defaultRole?: string; adminRoles?: string | (...)[]; defaultBanReason?: string; defaultBanExpiresIn?: number; schema?: { user?: ...; session?: ... }; ac?: AccessControl; roles?: { [key: ...]: ... }; adminUserIds?: (...)[]; allowImpersonatingAdmins?: boolean; bannedUserMessage: string | ((user: ...) => ...); impersonationSessionDuration: number }> } | DefaultOrganizationPlugin<OrganizationOptions>)[]];
-  }>;
-}
-```
-
-| Name | Type | Description |
+| Name | Type | Default value |
 | ------ | ------ | ------ |
-| `getAuthUser` | `RegisteredQuery`\<`"public"`, \{ \}, `Promise`\<\{ `_creationTime`: `number`; `_id`: `Id`\<`"user"`\>; `role?`: `string` \| `null`; `twoFactorEnabled?`: `boolean` \| `null`; `passkeyOnly?`: `boolean` \| `null`; `banned?`: `boolean` \| `null`; `banReason?`: `string` \| `null`; `image?`: `string` \| `null`; `banExpires?`: `number` \| `null`; `lastLoginMethod?`: `string` \| `null`; `locale?`: `string` \| `null`; `onboardedAt?`: `number` \| `null`; `activationDismissedAt?`: `number` \| `null`; `userId?`: `string` \| `null`; `name`: `string`; `email`: `string`; `emailVerified`: `boolean`; `createdAt`: `number`; `updatedAt`: `number`; \}\>\> | - |
-| `authConfig` | `RegisteredQuery`\<`"public"`, \{ \}, `Promise`\<\{ `paths`: [`BackendPaths`](#backendpaths); \}\>\> | - |
-| `updateProfile` | `RegisteredMutation`\<`"public"`, \{ `name`: `string`; \}, `Promise`\<`null`\>\> | - |
-| `listSessions` | `RegisteredQuery`\<`"public"`, \{ \}, `Promise`\<[`DeviceSession`](#devicesession)[] \| `null`\>\> | - |
-| `revokeSession` | `RegisteredMutation`\<`"public"`, \{ `sessionId`: `string`; \}, `Promise`\<`null`\>\> | - |
-| `listSignInAlerts` | `RegisteredQuery`\<`"public"`, \{ \}, `Promise`\<[`SignInAlert`](#signinalert)[] \| `null`\>\> | - |
-| `authComponent` | \{ `adapter`: (`ctx`) => `AdapterFactory`\<`BetterAuthOptions`\>; `getAnyUserById`: (`ctx`, `id`) => `Promise`\< \| \{ `_creationTime`: `number`; `_id`: `Id`\<`"user"`\>; `role?`: `string` \| `null`; `twoFactorEnabled?`: `boolean` \| `null`; `passkeyOnly?`: `boolean` \| `null`; `banned?`: `boolean` \| `null`; `banReason?`: `string` \| `null`; `image?`: `string` \| `null`; `banExpires?`: `number` \| `null`; `lastLoginMethod?`: `string` \| `null`; `locale?`: `string` \| `null`; `recoveryCodeHash?`: `string` \| `null`; `onboardedAt?`: `number` \| `null`; `activationDismissedAt?`: `number` \| `null`; `userId?`: `string` \| `null`; `name`: `string`; `email`: `string`; `emailVerified`: `boolean`; `createdAt`: `number`; `updatedAt`: `number`; \} \| `null`\>; `setUserId`: (`ctx`, `authId`, `userId`) => `Promise`\<`void`\>; `triggersApi`: () => \{ `onCreate`: `RegisteredMutation`\<`"internal"`, \{ `model`: `string`; `doc`: `any`; \}, `Promise`\<`void`\>\>; `onUpdate`: `RegisteredMutation`\<`"internal"`, \{ `model`: `string`; `oldDoc`: `any`; `newDoc`: `any`; \}, `Promise`\<`void`\>\>; `onDelete`: `RegisteredMutation`\<`"internal"`, \{ `model`: `string`; `doc`: `any`; \}, `Promise`\<`void`\>\>; \}; `registerRoutes`: (`http`, `createAuth`, `opts?`) => `void`; `registerRoutesLazy`: \<`T`\>(`http`, `createAuth`, `opts?`) => `void`; `safeGetAuthUser`: (`ctx`) => `Promise`\< \| \{ `_creationTime`: `number`; `_id`: `Id`\<`"user"`\>; `role?`: `string` \| `null`; `twoFactorEnabled?`: `boolean` \| `null`; `passkeyOnly?`: `boolean` \| `null`; `banned?`: `boolean` \| `null`; `banReason?`: `string` \| `null`; `image?`: `string` \| `null`; `banExpires?`: `number` \| `null`; `lastLoginMethod?`: `string` \| `null`; `locale?`: `string` \| `null`; `recoveryCodeHash?`: `string` \| `null`; `onboardedAt?`: `number` \| `null`; `activationDismissedAt?`: `number` \| `null`; `userId?`: `string` \| `null`; `name`: `string`; `email`: `string`; `emailVerified`: `boolean`; `createdAt`: `number`; `updatedAt`: `number`; \} \| `undefined`\>; `getAuthUser`: (`ctx`) => `Promise`\<\{ `_creationTime`: `number`; `_id`: `Id`\<`"user"`\>; `role?`: `string` \| `null`; `twoFactorEnabled?`: `boolean` \| `null`; `passkeyOnly?`: `boolean` \| `null`; `banned?`: `boolean` \| `null`; `banReason?`: `string` \| `null`; `image?`: `string` \| `null`; `banExpires?`: `number` \| `null`; `lastLoginMethod?`: `string` \| `null`; `locale?`: `string` \| `null`; `recoveryCodeHash?`: `string` \| `null`; `onboardedAt?`: `number` \| `null`; `activationDismissedAt?`: `number` \| `null`; `userId?`: `string` \| `null`; `name`: `string`; `email`: `string`; `emailVerified`: `boolean`; `createdAt`: `number`; `updatedAt`: `number`; \}\>; `getHeaders`: (`ctx`) => `Promise`\<`Headers`\>; `getAuth`: \<`T`\>(`createAuth`, `ctx`) => `Promise`\<\{ `auth`: `ReturnType`\<`T`\>; `headers`: `Headers`; \}\>; `clientApi`: () => \{ `getAuthUser`: `RegisteredQuery`\<`"public"`, \{ \}, `Promise`\<\{ `_creationTime`: `number`; `_id`: `Id`\<`"user"`\>; `role?`: `string` \| `null`; `twoFactorEnabled?`: `boolean` \| `null`; `passkeyOnly?`: `boolean` \| `null`; `banned?`: `boolean` \| `null`; `banReason?`: `string` \| `null`; `image?`: `string` \| `null`; `banExpires?`: `number` \| `null`; `lastLoginMethod?`: `string` \| `null`; `locale?`: `string` \| `null`; `recoveryCodeHash?`: `string` \| `null`; `onboardedAt?`: `number` \| `null`; `activationDismissedAt?`: `number` \| `null`; `userId?`: `string` \| `null`; `name`: `string`; `email`: `string`; `emailVerified`: `boolean`; `createdAt`: `number`; `updatedAt`: `number`; \}\>\>; \}; \} | - |
-| `authComponent.adapter()` | (`ctx`) => `AdapterFactory`\<`BetterAuthOptions`\> | Returns the Convex database adapter for use in Better Auth options. |
-| `authComponent.getAnyUserById()` | (`ctx`, `id`) => `Promise`\< \| \{ `_creationTime`: `number`; `_id`: `Id`\<`"user"`\>; `role?`: `string` \| `null`; `twoFactorEnabled?`: `boolean` \| `null`; `passkeyOnly?`: `boolean` \| `null`; `banned?`: `boolean` \| `null`; `banReason?`: `string` \| `null`; `image?`: `string` \| `null`; `banExpires?`: `number` \| `null`; `lastLoginMethod?`: `string` \| `null`; `locale?`: `string` \| `null`; `recoveryCodeHash?`: `string` \| `null`; `onboardedAt?`: `number` \| `null`; `activationDismissedAt?`: `number` \| `null`; `userId?`: `string` \| `null`; `name`: `string`; `email`: `string`; `emailVerified`: `boolean`; `createdAt`: `number`; `updatedAt`: `number`; \} \| `null`\> | Returns a user by their Better Auth user id. |
-| `authComponent.setUserId()` | (`ctx`, `authId`, `userId`) => `Promise`\<`void`\> | Replaces 0.7 behavior of returning a new user id from onCreateUser **Deprecated** in 0.9 |
-| `authComponent.triggersApi()` | () => \{ `onCreate`: `RegisteredMutation`\<`"internal"`, \{ `model`: `string`; `doc`: `any`; \}, `Promise`\<`void`\>\>; `onUpdate`: `RegisteredMutation`\<`"internal"`, \{ `model`: `string`; `oldDoc`: `any`; `newDoc`: `any`; \}, `Promise`\<`void`\>\>; `onDelete`: `RegisteredMutation`\<`"internal"`, \{ `model`: `string`; `doc`: `any`; \}, `Promise`\<`void`\>\>; \} | Exposes functions for executing trigger callbacks in the app context. Callbacks are defined in the `triggers` option to the component client config. See [createClient](https://labs.convex.dev/better-auth) for more information. |
-| `authComponent.registerRoutes()` | (`http`, `createAuth`, `opts?`) => `void` | - |
-| `authComponent.registerRoutesLazy()` | \<`T`\>(`http`, `createAuth`, `opts?`) => `void` | - |
-| `authComponent.safeGetAuthUser()` | (`ctx`) => `Promise`\< \| \{ `_creationTime`: `number`; `_id`: `Id`\<`"user"`\>; `role?`: `string` \| `null`; `twoFactorEnabled?`: `boolean` \| `null`; `passkeyOnly?`: `boolean` \| `null`; `banned?`: `boolean` \| `null`; `banReason?`: `string` \| `null`; `image?`: `string` \| `null`; `banExpires?`: `number` \| `null`; `lastLoginMethod?`: `string` \| `null`; `locale?`: `string` \| `null`; `recoveryCodeHash?`: `string` \| `null`; `onboardedAt?`: `number` \| `null`; `activationDismissedAt?`: `number` \| `null`; `userId?`: `string` \| `null`; `name`: `string`; `email`: `string`; `emailVerified`: `boolean`; `createdAt`: `number`; `updatedAt`: `number`; \} \| `undefined`\> | - |
-| `authComponent.getAuthUser()` | (`ctx`) => `Promise`\<\{ `_creationTime`: `number`; `_id`: `Id`\<`"user"`\>; `role?`: `string` \| `null`; `twoFactorEnabled?`: `boolean` \| `null`; `passkeyOnly?`: `boolean` \| `null`; `banned?`: `boolean` \| `null`; `banReason?`: `string` \| `null`; `image?`: `string` \| `null`; `banExpires?`: `number` \| `null`; `lastLoginMethod?`: `string` \| `null`; `locale?`: `string` \| `null`; `recoveryCodeHash?`: `string` \| `null`; `onboardedAt?`: `number` \| `null`; `activationDismissedAt?`: `number` \| `null`; `userId?`: `string` \| `null`; `name`: `string`; `email`: `string`; `emailVerified`: `boolean`; `createdAt`: `number`; `updatedAt`: `number`; \}\> | - |
-| `authComponent.getHeaders()` | (`ctx`) => `Promise`\<`Headers`\> | - |
-| `authComponent.getAuth()` | \<`T`\>(`createAuth`, `ctx`) => `Promise`\<\{ `auth`: `ReturnType`\<`T`\>; `headers`: `Headers`; \}\> | - |
-| `authComponent.clientApi()` | () => \{ `getAuthUser`: `RegisteredQuery`\<`"public"`, \{ \}, `Promise`\<\{ `_creationTime`: `number`; `_id`: `Id`\<`"user"`\>; `role?`: `string` \| `null`; `twoFactorEnabled?`: `boolean` \| `null`; `passkeyOnly?`: `boolean` \| `null`; `banned?`: `boolean` \| `null`; `banReason?`: `string` \| `null`; `image?`: `string` \| `null`; `banExpires?`: `number` \| `null`; `lastLoginMethod?`: `string` \| `null`; `locale?`: `string` \| `null`; `recoveryCodeHash?`: `string` \| `null`; `onboardedAt?`: `number` \| `null`; `activationDismissedAt?`: `number` \| `null`; `userId?`: `string` \| `null`; `name`: `string`; `email`: `string`; `emailVerified`: `boolean`; `createdAt`: `number`; `updatedAt`: `number`; \}\>\>; \} | - |
-| `createAuth()` | (`ctx`) => `Auth`\<\{ `appName?`: `string`; `baseURL?`: `BaseURLConfig`; `secret?`: `string`; `secrets?`: \{ `version`: `number`; `value`: `string`; \}[]; `secondaryStorage?`: `SecondaryStorage`; `emailVerification?`: \{ `sendVerificationEmail?`: (`data`, `request?`) => `Promise`\<`void`\>; `sendOnSignUp?`: `boolean`; `sendOnSignIn?`: `boolean`; `autoSignInAfterVerification?`: `boolean`; `expiresIn?`: `number`; `beforeEmailVerification?`: (`user`, `request?`) => `Promise`\<`void`\>; `afterEmailVerification?`: (`user`, `request?`) => `Promise`\<`void`\>; \}; `socialProviders?`: `SocialProviders`; `account?`: `BetterAuthDBOptions`\<`"account"`, \| `"id"` \| `"createdAt"` \| `"updatedAt"` \| `"userId"` \| `"accountId"` \| `"providerId"` \| `"accessToken"` \| `"refreshToken"` \| `"idToken"` \| `"accessTokenExpiresAt"` \| `"refreshTokenExpiresAt"` \| `"scope"` \| `"password"`\> & \{ `updateAccountOnSignIn?`: `boolean`; `accountLinking?`: \{ `enabled?`: `boolean`; `disableImplicitLinking?`: `boolean`; `requireLocalEmailVerified?`: `boolean`; `trustedProviders?`: ...[] \| ((`request?`) => ...); `allowDifferentEmails?`: `boolean`; `allowUnlinkingAll?`: `boolean`; `updateUserInfoOnLink?`: `boolean`; \}; `encryptOAuthTokens?`: `boolean`; `skipStateCookieCheck?`: `boolean`; `storeStateStrategy?`: `"cookie"` \| `"database"`; `storeAccountCookie?`: `boolean`; \}; `verification?`: `BetterAuthDBOptions`\<`"verification"`, `"value"` \| `"id"` \| `"expiresAt"` \| `"createdAt"` \| `"updatedAt"` \| `"identifier"`\> & \{ `disableCleanup?`: `boolean`; `storeIdentifier?`: \| `StoreIdentifierOption` \| \{ `default`: `StoreIdentifierOption`; `overrides?`: `Record`\<..., ...\>; \}; `storeInDatabase?`: `boolean`; \}; `trustedOrigins?`: \| `string`[] \| ((`request?`) => `Awaitable`\<(`string` \| `null` \| `undefined`)[]\>); `logger?`: `Logger`; `databaseHooks?`: \{ `user?`: \{ `create?`: \{ `before?`: ... \| ...; `after?`: ... \| ...; \}; `update?`: \{ `before?`: ... \| ...; `after?`: ... \| ...; \}; `delete?`: \{ `before?`: ... \| ...; `after?`: ... \| ...; \}; \}; `session?`: \{ `create?`: \{ `before?`: ... \| ...; `after?`: ... \| ...; \}; `update?`: \{ `before?`: ... \| ...; `after?`: ... \| ...; \}; `delete?`: \{ `before?`: ... \| ...; `after?`: ... \| ...; \}; \}; `account?`: \{ `create?`: \{ `before?`: ... \| ...; `after?`: ... \| ...; \}; `update?`: \{ `before?`: ... \| ...; `after?`: ... \| ...; \}; `delete?`: \{ `before?`: ... \| ...; `after?`: ... \| ...; \}; \}; `verification?`: \{ `create?`: \{ `before?`: ... \| ...; `after?`: ... \| ...; \}; `update?`: \{ `before?`: ... \| ...; `after?`: ... \| ...; \}; `delete?`: \{ `before?`: ... \| ...; `after?`: ... \| ...; \}; \}; \}; `onAPIError?`: \{ `throw?`: `boolean`; `onError?`: (`error`, `ctx`) => `void` \| `Promise`\<`void`\>; `errorURL?`: `string`; `customizeDefaultErrorPage?`: \{ `colors?`: \{ `background?`: ... \| ...; `foreground?`: ... \| ...; `primary?`: ... \| ...; `primaryForeground?`: ... \| ...; `mutedForeground?`: ... \| ...; `border?`: ... \| ...; `destructive?`: ... \| ...; `titleBorder?`: ... \| ...; `titleColor?`: ... \| ...; `gridColor?`: ... \| ...; `cardBackground?`: ... \| ...; `cornerBorder?`: ... \| ...; \}; `size?`: \{ `radiusSm?`: ... \| ...; `radiusMd?`: ... \| ...; `radiusLg?`: ... \| ...; `textSm?`: ... \| ...; `text2xl?`: ... \| ...; `text4xl?`: ... \| ...; `text6xl?`: ... \| ...; \}; `font?`: \{ `defaultFamily?`: ... \| ...; `monoFamily?`: ... \| ...; \}; `disableTitleBorder?`: `boolean`; `disableCornerDecorations?`: `boolean`; `disableBackgroundGrid?`: `boolean`; \}; \}; `telemetry?`: \{ `enabled?`: `boolean`; `debug?`: `boolean`; \}; `experimental?`: \{ `instrumentation?`: \{ `enabled?`: `boolean`; \}; \}; `basePath`: `string`; `database`: `AdapterFactory`\<`BetterAuthOptions`\>; `disabledPaths`: `string`[]; `emailAndPassword`: \{ `disableSignUp?`: `boolean`; `requireEmailVerification?`: `boolean`; `maxPasswordLength?`: `number`; `minPasswordLength?`: `number`; `sendResetPassword?`: (`data`, `request?`) => `Promise`\<`void`\>; `resetPasswordTokenExpiresIn?`: `number`; `onPasswordReset?`: (`data`, `request?`) => `Promise`\<`void`\>; `password?`: \{ `hash?`: (`password`) => `Promise`\<`string`\>; `verify?`: (`data`) => `Promise`\<`boolean`\>; \}; `autoSignIn?`: `boolean`; `revokeSessionsOnPasswordReset?`: `boolean`; `onExistingUserSignUp?`: (`data`, `request?`) => `Promise`\<`void`\>; `customSyntheticUser?`: (`params`) => `Record`\<`string`, `unknown`\>; `enabled`: `boolean`; \}; `user`: \{ `modelName?`: `"user"` \| `LiteralString`; `fields?`: `Partial`\<`Record`\<`"name"` \| `"email"` \| `"emailVerified"` \| `"image"` \| `"createdAt"` \| `"updatedAt"`, `string`\>\>; `validateUserInfo?`: (`data`, `context`) => `Awaitable`\<`void` \| `ValidateUserInfoResult`\>; `changeEmail?`: \{ `enabled`: `boolean`; `sendChangeEmailConfirmation?`: (`data`, `request?`) => `Promise`\<`void`\>; `updateEmailWithoutVerification?`: `boolean`; \}; `additionalFields`: \{ `locale`: \{ `type`: `"string"`; `required`: `false`; `input`: `true`; `validator`: \{ `input`: \{ `"~standard"`: \{ `version`: `1`; `vendor`: `string`; `validate`: (`value`) => ...; \}; \}; \}; \}; `onboardedAt`: \{ `type`: `"number"`; `required`: `false`; `input`: `false`; `returned`: `false`; \}; `activationDismissedAt`: \{ `type`: `"number"`; `required`: `false`; `input`: `false`; `returned`: `false`; \}; \}; `deleteUser`: \{ `sendDeleteAccountVerification?`: (`data`, `request?`) => `Promise`\<`void`\>; `beforeDelete?`: (`user`, `request?`) => `Promise`\<`void`\>; `afterDelete?`: (`user`, `request?`) => `Promise`\<`void`\>; `deleteTokenExpiresIn?`: `number`; `enabled`: `boolean`; \}; \}; `session`: \{ `modelName?`: `"session"` \| `LiteralString`; `fields?`: `Partial`\<`Record`\< \| `"token"` \| `"expiresAt"` \| `"userAgent"` \| `"createdAt"` \| `"updatedAt"` \| `"userId"` \| `"ipAddress"`, `string`\>\>; `expiresIn?`: `number`; `updateAge?`: `number`; `disableSessionRefresh?`: `boolean`; `deferSessionRefresh?`: `boolean`; `storeSessionInDatabase?`: `boolean`; `preserveSessionInDatabase?`: `boolean`; `cookieCache?`: \{ `maxAge?`: `number`; `enabled?`: `boolean`; `strategy?`: `"compact"` \| `"jwt"` \| `"jwe"`; `refreshCache?`: \| `boolean` \| \{ `updateAge?`: `number`; \}; `version?`: \| `string` \| ((`session`, `user`) => `string`) \| ((`session`, `user`) => `Promise`\<`string`\>); \}; `additionalFields`: \{ `signInMethod`: \{ `type`: `"string"`; `required`: `false`; `input`: `false`; \}; \}; `freshAge`: `number`; \}; `rateLimit`: \{ `window?`: `number`; `max?`: `number`; `modelName?`: `"rateLimit"` \| `LiteralString`; `fields?`: `Partial`\<`Record`\<`"key"` \| `"count"` \| `"lastRequest"`, `string`\>\>; `customRules?`: \{ \[`key`: `string`\]: \| `false` \| `BetterAuthRateLimitRule` \| ((`request`, `currentRule`) => `Awaitable`\<... \| ...\>); \}; `storage?`: `"memory"` \| `"database"` \| `"secondary-storage"`; `customStorage?`: `BetterAuthRateLimitStorage`; `enabled`: `boolean`; \}; `advanced`: \{ `useSecureCookies?`: `boolean`; `disableCSRFCheck?`: `boolean`; `disableOriginCheck?`: `boolean`; `crossSubDomainCookies?`: \{ `enabled`: `boolean`; `additionalCookies?`: `string`[]; `domain?`: `string`; \}; `cookies?`: \{ \[`key`: `string`\]: \{ `name?`: `string`; `attributes?`: `CookieOptions`; \}; \}; `defaultCookieAttributes?`: `CookieOptions`; `cookiePrefix?`: `string`; `database?`: \{ `defaultFindManyLimit?`: `number`; `generateId?`: `false` \| `GenerateIdFn` \| `"serial"` \| `"uuid"`; `joins?`: `boolean`; `validateSchema?`: `boolean`; \}; `trustedProxyHeaders?`: `boolean`; `backgroundTasks?`: \{ `handler`: (`promise`) => `void`; \}; `skipTrailingSlashes?`: `boolean`; `ipAddress`: \{ `disableIpTracking?`: `boolean`; `ipv6Subnet?`: `number`; `trustedProxies?`: `string`[]; `ipAddressHeaders`: `string`[]; \}; \}; `hooks`: \| \{ `before?`: `MiddlewareHandler`; `after?`: `MiddlewareHandler`; \} \| `undefined`; `plugins`: \[`BetterAuthPlugin`, \{ `id`: `"convex"`; `init`: (`ctx`) => `void`; `hooks`: \{ `before`: ( \| \{ `matcher`(`context`): `boolean`; `handler`: `Middleware`\<..., ...\>; \} \| \{ `matcher`: (`ctx`) => ...; `handler`: `Middleware`\<..., ...\>; \})[]; `after`: \{ `matcher`: (`ctx`) => `boolean`; `handler`: `Middleware`\<`MiddlewareOptions`, (`inputContext`) => ...\>; \}[]; \}; `endpoints`: \{ `getConvexOpenIdConfig`: `StrictEndpoint`\<`"/convex/.well-known/openid-configuration"`, \{ `method`: `"GET"`; `metadata`: \{ `isAction`: `false`; \}; \}, \{ `issuer`: `string`; `jwks_uri`: `string`; `response_types_supported`: `string`[]; `subject_types_supported`: `string`[]; `id_token_signing_alg_values_supported`: (... \| ... \| ...)[]; `claims_supported`: `string`[]; \}\>; `getConvexJwks`: `StrictEndpoint`\<`"/convex/jwks"`, \{ `method`: `"GET"`; `metadata`: \{ `openapi`: \{ `description`: ...; `responses`: ...; \}; \}; \}, \{ `keys`: `JWK`[]; \}\>; `getLatestJwks`: `StrictEndpoint`\<`"/convex/latest-jwks"`, \{ `isAction`: `boolean`; `method`: `"POST"`; `metadata`: \{ `SERVER_ONLY`: `true`; `openapi`: \{ `description`: ...; \}; \}; \}, \{ `alg`: ... \| ... \| ...; `id`: `string`; `publicKey`: `string`; `privateKey`: `string`; `createdAt`: `Date`; `expiresAt?`: ... \| ...; `crv?`: ... \| ... \| ... \| ...; \}[]\>; `rotateKeys`: `StrictEndpoint`\<`"/convex/rotate-keys"`, \{ `isAction`: `boolean`; `method`: `"POST"`; `metadata`: \{ `SERVER_ONLY`: `true`; `openapi`: \{ `description`: ...; \}; \}; \}, \{ `alg`: ... \| ... \| ...; `id`: `string`; `publicKey`: `string`; `privateKey`: `string`; `createdAt`: `Date`; `expiresAt?`: ... \| ...; `crv?`: ... \| ... \| ... \| ...; \}[]\>; `getConvexToken`: `StrictEndpoint`\<`"/convex/token"`, \{ `method`: `"GET"`; `requireHeaders`: `true`; `use`: `Middleware`\<..., ...\>[]; `metadata`: \{ `openapi`: \{ `description`: ...; `responses`: ...; \}; \}; \}, \{ `token`: `string`; \}\>; \}; `schema`: \{ `jwks`: \{ `fields`: \{ `publicKey`: \{ `type`: `"string"`; `required`: `true`; \}; `privateKey`: \{ `type`: `"string"`; `required`: `true`; \}; `createdAt`: \{ `type`: `"date"`; `required`: `true`; \}; `expiresAt`: \{ `type`: `"date"`; `required`: `false`; \}; `alg`: \{ `type`: `"string"`; `required`: `false`; \}; `crv`: \{ `type`: `"string"`; `required`: `false`; \}; \}; \}; `user`: \{ `fields`: \{ `userId`: \{ `type`: `"string"`; `required`: `false`; `input`: `false`; \}; \}; \}; \}; \}, ...(BetterAuthPlugin \| \{ id: "email-otp"; version: string; init: any; endpoints: \{ sendVerificationOTP: StrictEndpoint\<"/email-otp/send-verification-otp", \{ method: "POST"; use: (...)\[\]; body: ZodObject\<(...), (...)\>; metadata: \{ openapi: ... \} \}, \{ success: boolean \}\>; createVerificationOTP: StrictEndpoint\<string, \{ method: "POST"; body: ZodObject\<(...), (...)\>; metadata: \{ openapi: ... \} \}, string\>; getVerificationOTP: StrictEndpoint\<string, \{ method: "GET"; query: ZodObject\<(...), (...)\>; metadata: \{ openapi: ... \} \}, \{ otp: ... \} \| \{ otp: ... \}\>; checkVerificationOTP: StrictEndpoint\<"/email-otp/check-verification-otp", \{ method: "POST"; body: ZodObject\<(...), (...)\>; metadata: \{ openapi: ... \} \}, \{ success: boolean \}\>; verifyEmailOTP: StrictEndpoint\<"/email-otp/verify-email", \{ method: "POST"; body: ZodObject\<(...), (...)\>; metadata: \{ openapi: ... \} \}, \{ status: ...; token: ...; user: ... \} \| \{ status: ...; token: ...; user: ... \}\>; signInEmailOTP: StrictEndpoint\<"/sign-in/email-otp", \{ method: "POST"; body: ZodIntersection\<(...), (...)\>; metadata: \{ openapi: ... \} \}, \{ token: string; user: \{ id: ...; createdAt: ...; updatedAt: ...; email: ...; emailVerified: ...; name: ...; image?: ... \} \}\>; requestPasswordResetEmailOTP: StrictEndpoint\<"/email-otp/request-password-reset", \{ method: "POST"; body: ZodObject\<(...), (...)\>; metadata: \{ openapi: ... \} \}, \{ success: boolean \}\>; forgetPasswordEmailOTP: StrictEndpoint\<"/forget-password/email-otp", \{ method: "POST"; body: ZodObject\<(...), (...)\>; metadata: \{ openapi: ... \} \}, \{ success: boolean \}\>; resetPasswordEmailOTP: StrictEndpoint\<"/email-otp/reset-password", \{ method: "POST"; body: ZodObject\<(...), (...)\>; metadata: \{ openapi: ... \} \}, \{ success: boolean \}\>; requestEmailChangeEmailOTP: StrictEndpoint\<"/email-otp/request-email-change", \{ method: "POST"; body: ZodObject\<(...), (...)\>; use: (...)\[\]; metadata: \{ openapi: ... \} \}, \{ success: boolean \}\>; changeEmailEmailOTP: StrictEndpoint\<"/email-otp/change-email", \{ method: "POST"; body: ZodObject\<(...), (...)\>; use: (...)\[\]; metadata: \{ openapi: ... \} \}, \{ success: boolean \}\> \}; hooks: \{ after: \{ matcher: any; handler: Middleware\<(...), (...)\> \}\[\] \}; rateLimit: (\{ pathMatcher: any; window: number; max: number \} \| \{ pathMatcher: any; window: number; max: number \} \| \{ pathMatcher: any; window: number; max: number \} \| \{ pathMatcher: any; window: number; max: number \} \| \{ pathMatcher: any; window: number; max: number \} \| \{ pathMatcher: any; window: number; max: number \} \| \{ pathMatcher: any; window: number; max: number \} \| \{ pathMatcher: any; window: number; max: number \} \| \{ pathMatcher: any; window: number; max: number \})\[\]; options: EmailOTPOptions; $ERROR\_CODES: \{ OTP\_EXPIRED: RawError\<"OTP\_EXPIRED"\>; INVALID\_OTP: RawError\<"INVALID\_OTP"\>; TOO\_MANY\_ATTEMPTS: RawError\<"TOO\_MANY\_ATTEMPTS"\> \} \} \| \{ id: "passkey"; version: string; init: any; endpoints: \{ generatePasskeyRegistrationOptions: StrictEndpoint\<"/passkey/generate-register-options", \{ method: "GET"; use: (...)\[\]; query: ZodOptional\<(...)\>; metadata: \{ openapi: ... \} \}, PublicKeyCredentialCreationOptionsJSON\>; generatePasskeyAuthenticationOptions: StrictEndpoint\<"/passkey/generate-authenticate-options", \{ method: "GET"; metadata: \{ openapi: ... \} \}, PublicKeyCredentialRequestOptionsJSON\>; verifyPasskeyRegistration: StrictEndpoint\<"/passkey/verify-registration", \{ method: "POST"; body: ZodObject\<(...), (...)\>; use: (...)\[\]; metadata: \{ openapi: ... \} \}, Passkey\>; verifyPasskeyAuthentication: StrictEndpoint\<"/passkey/verify-authentication", \{ method: "POST"; body: ZodObject\<(...), (...)\>; metadata: \{ openapi: ...; $Infer: ... \} \}, \{ session: \{ id: ...; createdAt: ...; updatedAt: ...; userId: ...; expiresAt: ...; token: ...; ipAddress?: ...; userAgent?: ... \}; user: \{ id: ...; createdAt: ...; updatedAt: ...; email: ...; emailVerified: ...; name: ...; image?: ... \} \}\>; listPasskeys: StrictEndpoint\<"/passkey/list-user-passkeys", \{ method: "GET"; use: (...)\[\]; metadata: \{ openapi: ... \} \}, Passkey\[\]\>; deletePasskey: StrictEndpoint\<"/passkey/delete-passkey", \{ method: "POST"; body: ZodObject\<(...), (...)\>; use: (...)\[\]; metadata: \{ openapi: ... \} \}, \{ status: boolean \}\>; updatePasskey: StrictEndpoint\<"/passkey/update-passkey", \{ method: "POST"; body: ZodObject\<(...), (...)\>; use: (...)\[\]; metadata: \{ openapi: ... \} \}, \{ passkey: Passkey \}\> \}; schema: \{ passkey: \{ fields: \{ name: \{ type: ...; required: ... \}; publicKey: \{ type: ...; required: ... \}; userId: \{ type: ...; references: ...; required: ...; index: ... \}; credentialID: \{ type: ...; required: ...; index: ... \}; counter: \{ type: ...; required: ... \}; deviceType: \{ type: ...; required: ... \}; backedUp: \{ type: ...; required: ... \}; transports: \{ type: ...; required: ... \}; createdAt: \{ type: ...; required: ... \}; aaguid: \{ type: ...; required: ... \} \} \} \}; $ERROR\_CODES: \{ ORIGIN\_NOT\_CONFIGURED: RawError\<"ORIGIN\_NOT\_CONFIGURED"\>; CHALLENGE\_NOT\_FOUND: RawError\<"CHALLENGE\_NOT\_FOUND"\>; YOU\_ARE\_NOT\_ALLOWED\_TO\_REGISTER\_THIS\_PASSKEY: RawError\<"YOU\_ARE\_NOT\_ALLOWED\_TO\_REGISTER\_THIS\_PASSKEY"\>; FAILED\_TO\_VERIFY\_REGISTRATION: RawError\<"FAILED\_TO\_VERIFY\_REGISTRATION"\>; PASSKEY\_NOT\_FOUND: RawError\<"PASSKEY\_NOT\_FOUND"\>; AUTHENTICATION\_FAILED: RawError\<"AUTHENTICATION\_FAILED"\>; UNABLE\_TO\_CREATE\_SESSION: RawError\<"UNABLE\_TO\_CREATE\_SESSION"\>; USER\_NOT\_FOUND: RawError\<"USER\_NOT\_FOUND"\>; FAILED\_TO\_UPDATE\_PASSKEY: RawError\<"FAILED\_TO\_UPDATE\_PASSKEY"\>; PREVIOUSLY\_REGISTERED: RawError\<"PREVIOUSLY\_REGISTERED"\>; REGISTRATION\_CANCELLED: RawError\<"REGISTRATION\_CANCELLED"\>; AUTH\_CANCELLED: RawError\<"AUTH\_CANCELLED"\>; UNKNOWN\_ERROR: RawError\<"UNKNOWN\_ERROR"\>; SESSION\_REQUIRED: RawError\<"SESSION\_REQUIRED"\>; RESOLVE\_USER\_REQUIRED: RawError\<"RESOLVE\_USER\_REQUIRED"\>; RESOLVED\_USER\_INVALID: RawError\<"RESOLVED\_USER\_INVALID"\> \}; options: PasskeyOptions \| undefined \} \| \{ id: "last-login-method"; version: string; init: any; hooks: \{ after: \{ matcher: any; handler: Middleware\<(...), (...)\> \}\[\] \}; schema: \{ user: \{ fields: \{ lastLoginMethod: \{ type: ...; required: ...; input: ... \} \} \} \}; options: NoInfer\<\{ storeInDatabase: true; cookieName: string; beforeStoreCookie: (ctx: GenericEndpointContext) =\> boolean \}\> \} \| \{ id: "admin"; version: string; init: any; hooks: \{ after: \{ matcher: any; handler: Middleware\<(...), (...)\> \}\[\] \}; endpoints: \{ setRole: StrictEndpoint\<"/admin/set-role", \{ method: "POST"; body: ZodObject\<(...), (...)\>; requireHeaders: true; use: (...)\[\]; metadata: \{ openapi: ...; $Infer: ... \} \}, \{ user: UserWithRole \}\>; getUser: StrictEndpoint\<"/admin/get-user", \{ method: "GET"; query: ZodObject\<(...), (...)\>; use: (...)\[\]; metadata: \{ openapi: ... \} \}, UserWithRole\>; createUser: StrictEndpoint\<"/admin/create-user", \{ method: "POST"; body: ZodObject\<(...), (...)\>; metadata: \{ openapi: ...; $Infer: ... \} \}, \{ user: UserWithRole \}\>; adminUpdateUser: StrictEndpoint\<"/admin/update-user", \{ method: "POST"; body: ZodObject\<(...), (...)\>; use: (...)\[\]; metadata: \{ openapi: ... \} \}, UserWithRole\>; listUsers: StrictEndpoint\<"/admin/list-users", \{ method: "GET"; use: (...)\[\]; query: ZodObject\<(...), (...)\>; metadata: \{ openapi: ... \} \}, \{ users: (...)\[\]; total: number \}\>; listUserSessions: StrictEndpoint\<"/admin/list-user-sessions", \{ method: "POST"; use: (...)\[\]; body: ZodObject\<(...), (...)\>; metadata: \{ openapi: ... \} \}, \{ sessions: (...)\[\] \}\>; unbanUser: StrictEndpoint\<"/admin/unban-user", \{ method: "POST"; body: ZodObject\<(...), (...)\>; use: (...)\[\]; metadata: \{ openapi: ... \} \}, \{ user: UserWithRole \}\>; banUser: StrictEndpoint\<"/admin/ban-user", \{ method: "POST"; body: ZodObject\<(...), (...)\>; use: (...)\[\]; metadata: \{ openapi: ... \} \}, \{ user: UserWithRole \}\>; impersonateUser: StrictEndpoint\<"/admin/impersonate-user", \{ method: "POST"; body: ZodObject\<(...), (...)\>; use: (...)\[\]; metadata: \{ openapi: ... \} \}, \{ session: \{ id: ...; createdAt: ...; updatedAt: ...; userId: ...; expiresAt: ...; token: ...; ipAddress?: ...; userAgent?: ... \}; user: UserWithRole \}\>; stopImpersonating: StrictEndpoint\<"/admin/stop-impersonating", \{ method: "POST"; requireHeaders: true \}, \{ session: (...) & (...); user: (...) & (...) \}\>; revokeUserSession: StrictEndpoint\<"/admin/revoke-user-session", \{ method: "POST"; body: ZodObject\<(...), (...)\>; use: (...)\[\]; metadata: \{ openapi: ... \} \}, \{ success: boolean \}\>; revokeUserSessions: StrictEndpoint\<"/admin/revoke-user-sessions", \{ method: "POST"; body: ZodObject\<(...), (...)\>; use: (...)\[\]; metadata: \{ openapi: ... \} \}, \{ success: boolean \}\>; removeUser: StrictEndpoint\<"/admin/remove-user", \{ method: "POST"; body: ZodObject\<(...), (...)\>; use: (...)\[\]; metadata: \{ openapi: ... \} \}, \{ success: boolean \}\>; setUserPassword: StrictEndpoint\<"/admin/set-user-password", \{ method: "POST"; body: ZodObject\<(...), (...)\>; use: (...)\[\]; metadata: \{ openapi: ... \} \}, \{ status: boolean \}\>; userHasPermission: StrictEndpoint\<"/admin/has-permission", \{ method: "POST"; body: ZodIntersection\<(...), (...)\>; metadata: \{ openapi: ...; $Infer: ... \} \}, \{ error: null; success: boolean \}\> \}; $ERROR\_CODES: \{ USER\_ALREADY\_EXISTS\_USE\_ANOTHER\_EMAIL: RawError\<"USER\_ALREADY\_EXISTS\_USE\_ANOTHER\_EMAIL"\>; FAILED\_TO\_CREATE\_USER: RawError\<"FAILED\_TO\_CREATE\_USER"\>; USER\_ALREADY\_EXISTS: RawError\<"USER\_ALREADY\_EXISTS"\>; YOU\_CANNOT\_BAN\_YOURSELF: RawError\<"YOU\_CANNOT\_BAN\_YOURSELF"\>; YOU\_ARE\_NOT\_ALLOWED\_TO\_CHANGE\_USERS\_ROLE: RawError\<"YOU\_ARE\_NOT\_ALLOWED\_TO\_CHANGE\_USERS\_ROLE"\>; YOU\_ARE\_NOT\_ALLOWED\_TO\_CREATE\_USERS: RawError\<"YOU\_ARE\_NOT\_ALLOWED\_TO\_CREATE\_USERS"\>; YOU\_ARE\_NOT\_ALLOWED\_TO\_LIST\_USERS: RawError\<"YOU\_ARE\_NOT\_ALLOWED\_TO\_LIST\_USERS"\>; YOU\_ARE\_NOT\_ALLOWED\_TO\_LIST\_USERS\_SESSIONS: RawError\<"YOU\_ARE\_NOT\_ALLOWED\_TO\_LIST\_USERS\_SESSIONS"\>; YOU\_ARE\_NOT\_ALLOWED\_TO\_BAN\_USERS: RawError\<"YOU\_ARE\_NOT\_ALLOWED\_TO\_BAN\_USERS"\>; YOU\_ARE\_NOT\_ALLOWED\_TO\_IMPERSONATE\_USERS: RawError\<"YOU\_ARE\_NOT\_ALLOWED\_TO\_IMPERSONATE\_USERS"\>; YOU\_ARE\_NOT\_ALLOWED\_TO\_REVOKE\_USERS\_SESSIONS: RawError\<"YOU\_ARE\_NOT\_ALLOWED\_TO\_REVOKE\_USERS\_SESSIONS"\>; YOU\_ARE\_NOT\_ALLOWED\_TO\_DELETE\_USERS: RawError\<"YOU\_ARE\_NOT\_ALLOWED\_TO\_DELETE\_USERS"\>; YOU\_ARE\_NOT\_ALLOWED\_TO\_SET\_USERS\_PASSWORD: RawError\<"YOU\_ARE\_NOT\_ALLOWED\_TO\_SET\_USERS\_PASSWORD"\>; BANNED\_USER: RawError\<"BANNED\_USER"\>; YOU\_ARE\_NOT\_ALLOWED\_TO\_GET\_USER: RawError\<"YOU\_ARE\_NOT\_ALLOWED\_TO\_GET\_USER"\>; NO\_DATA\_TO\_UPDATE: RawError\<"NO\_DATA\_TO\_UPDATE"\>; YOU\_ARE\_NOT\_ALLOWED\_TO\_UPDATE\_USERS: RawError\<"YOU\_ARE\_NOT\_ALLOWED\_TO\_UPDATE\_USERS"\>; YOU\_CANNOT\_REMOVE\_YOURSELF: RawError\<"YOU\_CANNOT\_REMOVE\_YOURSELF"\>; YOU\_ARE\_NOT\_ALLOWED\_TO\_SET\_NON\_EXISTENT\_VALUE: RawError\<"YOU\_ARE\_NOT\_ALLOWED\_TO\_SET\_NON\_EXISTENT\_VALUE"\>; YOU\_CANNOT\_IMPERSONATE\_ADMINS: RawError\<"YOU\_CANNOT\_IMPERSONATE\_ADMINS"\>; INVALID\_ROLE\_TYPE: RawError\<"INVALID\_ROLE\_TYPE"\>; YOU\_ARE\_NOT\_ALLOWED\_TO\_SET\_USERS\_EMAIL: RawError\<"YOU\_ARE\_NOT\_ALLOWED\_TO\_SET\_USERS\_EMAIL"\>; YOU\_ARE\_NOT\_ALLOWED\_TO\_SET\_USERS\_PHONE\_NUMBER: RawError\<"YOU\_ARE\_NOT\_ALLOWED\_TO\_SET\_USERS\_PHONE\_NUMBER"\>; PASSWORD\_CANNOT\_BE\_UPDATED\_VIA\_UPDATE\_USER: RawError\<"PASSWORD\_CANNOT\_BE\_UPDATED\_VIA\_UPDATE\_USER"\>; USER\_ID\_CANNOT\_BE\_UPDATED: RawError\<"USER\_ID\_CANNOT\_BE\_UPDATED"\> \}; schema: \{ user: \{ fields: \{ role: \{ type: ...; required: ...; input: ... \}; banned: \{ type: ...; defaultValue: ...; required: ...; input: ... \}; banReason: \{ type: ...; required: ...; input: ... \}; banExpires: \{ type: ...; required: ...; input: ... \} \} \}; session: \{ fields: \{ impersonatedBy: \{ type: ...; required: ...; input: ... \} \} \} \}; options: NoInfer\<\{ defaultRole?: string; adminRoles?: string \| (...)\[\]; defaultBanReason?: string; defaultBanExpiresIn?: number; schema?: \{ user?: ...; session?: ... \}; ac?: AccessControl; roles?: \{ \[key: ...\]: ... \}; adminUserIds?: (...)\[\]; allowImpersonatingAdmins?: boolean; bannedUserMessage: string \| ((user: ...) =\> ...); impersonationSessionDuration: number \}\> \} \| DefaultOrganizationPlugin\<OrganizationOptions\>)\[\]\]; \}\> | - |
-
-#### Example
-
-```ts
-import { setupAuth } from 'nuxt-backend/auth'
-import { components } from './_generated/api'
-import { query } from './_generated/server'
-import { email } from './email'
-
-export const { authComponent, createAuth, getAuthUser } = setupAuth(components, query, {
-  email,
-  canSignIn: async (ctx, { email }) => email.endsWith('@acme.com'),
-})
-```
+| <a id="property-workspaces"></a> `workspaces` | \{ `capability`: `"auth"`; `where`: `"component"`; `tables`: readonly \[`"organization"`, `"member"`, `"invitation"`\]; `holds`: `"The workspaces an account belongs to, with its role in each, and the invitations it sent or was sent."`; `keyedBy`: readonly \[`"account"`, `"email"`\]; `erasure`: `"deleted"`; `erasureNote`: `"Its memberships are removed, and so are its personal workspace and every workspace it was the only member of, with their members, invitations, activity and billing cache. Deleting the only owner of a workspace others belong to is refused until ownership moves."`; `retention`: `"As long as the account; an unanswered invitation 30 days past its expiry."`; `exported`: `true`; \} | - |
+| `workspaces.capability` | `"auth"` | `'auth'` |
+| `workspaces.where` | `"component"` | `'component'` |
+| `workspaces.tables` | readonly \[`"organization"`, `"member"`, `"invitation"`\] | - |
+| `workspaces.holds` | `"The workspaces an account belongs to, with its role in each, and the invitations it sent or was sent."` | `'The workspaces an account belongs to, with its role in each, and the invitations it sent or was sent.'` |
+| `workspaces.keyedBy` | readonly \[`"account"`, `"email"`\] | - |
+| `workspaces.erasure` | `"deleted"` | `'deleted'` |
+| `workspaces.erasureNote` | `"Its memberships are removed, and so are its personal workspace and every workspace it was the only member of, with their members, invitations, activity and billing cache. Deleting the only owner of a workspace others belong to is refused until ownership moves."` | `'Its memberships are removed, and so are its personal workspace and every workspace it was the only member of, with their members, invitations, activity and billing cache. Deleting the only owner of a workspace others belong to is refused until ownership moves.'` |
+| `workspaces.retention` | `"As long as the account; an unanswered invitation 30 days past its expiry."` | `'As long as the account; an unanswered invitation 30 days past its expiry.'` |
+| `workspaces.exported` | `true` | `true` |
+| <a id="property-auth"></a> `auth` | \{ `capability`: `"auth"`; `where`: `"component"`; `tables`: readonly \[`"user"`, `"session"`, `"account"`, `"passkey"`, `"twoFactor"`, `"verification"`\]; `holds`: `"The account: name, address, language, app role and ban, and whether it finished the first run and dismissed the activation checklist; its sessions with their browser and network address; its passkeys; its authenticator app's secret and backup codes, encrypted under the auth secret; the sign-in and email-change codes waiting for its address, stored as keyed hashes."`; `keyedBy`: readonly \[`"account"`, `"email"`\]; `erasure`: `"deleted"`; `erasureNote`: `"The account and everything of its sign-in are removed, codes waiting for its address included."`; `retention`: `"As long as the account; a session a day past its expiry, a code an hour past its expiry."`; `exported`: `true`; \} | - |
+| `auth.capability` | `"auth"` | `'auth'` |
+| `auth.where` | `"component"` | `'component'` |
+| `auth.tables` | readonly \[`"user"`, `"session"`, `"account"`, `"passkey"`, `"twoFactor"`, `"verification"`\] | - |
+| `auth.holds` | `"The account: name, address, language, app role and ban, and whether it finished the first run and dismissed the activation checklist; its sessions with their browser and network address; its passkeys; its authenticator app's secret and backup codes, encrypted under the auth secret; the sign-in and email-change codes waiting for its address, stored as keyed hashes."` | 'The account: name, address, language, app role and ban, and whether it finished the first run and dismissed the activation checklist; its sessions with their browser and network address; its passkeys; its authenticator app\\'s secret and backup codes, encrypted under the auth secret; the sign-in and email-change codes waiting for its address, stored as keyed hashes.' |
+| `auth.keyedBy` | readonly \[`"account"`, `"email"`\] | - |
+| `auth.erasure` | `"deleted"` | `'deleted'` |
+| `auth.erasureNote` | `"The account and everything of its sign-in are removed, codes waiting for its address included."` | `'The account and everything of its sign-in are removed, codes waiting for its address included.'` |
+| `auth.retention` | `"As long as the account; a session a day past its expiry, a code an hour past its expiry."` | `'As long as the account; a session a day past its expiry, a code an hour past its expiry.'` |
+| `auth.exported` | `true` | `true` |
+| <a id="property-knowndevices"></a> `knownDevices` | \{ `capability`: `"auth"`; `where`: `"component"`; `tables`: readonly \[`"knownDevices"`\]; `holds`: `"The devices the account signed in from, for new-device alerts: a keyed hash of each device's browser, system and network range (never the fingerprint itself), the browser and system names, when it was first and last seen, and whether its first sign-in was alerted."`; `keyedBy`: readonly \[`"account"`\]; `erasure`: `"deleted"`; `erasureNote`: `"Every device of the account is removed."`; `retention`: `"A year after the device was last seen."`; `exported`: `false`; \} | - |
+| `knownDevices.capability` | `"auth"` | `'auth'` |
+| `knownDevices.where` | `"component"` | `'component'` |
+| `knownDevices.tables` | readonly \[`"knownDevices"`\] | - |
+| `knownDevices.holds` | `"The devices the account signed in from, for new-device alerts: a keyed hash of each device's browser, system and network range (never the fingerprint itself), the browser and system names, when it was first and last seen, and whether its first sign-in was alerted."` | 'The devices the account signed in from, for new-device alerts: a keyed hash of each device\\'s browser, system and network range (never the fingerprint itself), the browser and system names, when it was first and last seen, and whether its first sign-in was alerted.' |
+| `knownDevices.keyedBy` | readonly \[`"account"`\] | - |
+| `knownDevices.erasure` | `"deleted"` | `'deleted'` |
+| `knownDevices.erasureNote` | `"Every device of the account is removed."` | `'Every device of the account is removed.'` |
+| `knownDevices.retention` | `"A year after the device was last seen."` | `'A year after the device was last seen.'` |
+| `knownDevices.exported` | `false` | `false` |
+| <a id="property-access"></a> `access` | \{ `capability`: `"auth"`; `where`: `"component"`; `tables`: readonly \[`"accessAdmissions"`, `"accessRedemptions"`, `"accessInvites"`, `"waitlistEntries"`, `"waitlistJoins"`\]; `holds`: `"The invitations by address an administrator made for the address, which ticket admitted the account while the app was closed (the redemption ledger, which names the member whose ticket admitted a friend), the codes and links it made as an administrator, its member tickets (a hash of each link, its uses and its end), and its waitlist entry: the address, its answers, its place, where it came from (the form, followed by the page address's utm_source and utm_campaign, which whoever made the link chose and may carry an identifier) and the state of its launch-news contact (the launch-news consent itself is on the consent ledger)."`; `keyedBy`: readonly \[`"account"`, `"email"`\]; `erasure`: `"deleted"`; `erasureNote`: `"The invitations by address waiting for it, the record of the ticket that admitted the account, its member tickets (a link it shared stops working) and its waitlist entry (with a join it began and what it gave a friend) are removed; the friends its member tickets admitted keep their ticket record, which names it no more; a code or link it made as an administrator stays, without its maker. Its launch-news contact goes with the email part of the erasure."`; `retention`: `"An invitation by address until it is used or revoked; the ticket record as long as the account; a member ticket until 30 days after it ended; a waitlist entry until the person leaves or is erased, and a join whose code never checked a day."`; `exported`: `true`; \} | - |
+| `access.capability` | `"auth"` | `'auth'` |
+| `access.where` | `"component"` | `'component'` |
+| `access.tables` | readonly \[`"accessAdmissions"`, `"accessRedemptions"`, `"accessInvites"`, `"waitlistEntries"`, `"waitlistJoins"`\] | - |
+| `access.holds` | `"The invitations by address an administrator made for the address, which ticket admitted the account while the app was closed (the redemption ledger, which names the member whose ticket admitted a friend), the codes and links it made as an administrator, its member tickets (a hash of each link, its uses and its end), and its waitlist entry: the address, its answers, its place, where it came from (the form, followed by the page address's utm_source and utm_campaign, which whoever made the link chose and may carry an identifier) and the state of its launch-news contact (the launch-news consent itself is on the consent ledger)."` | 'The invitations by address an administrator made for the address, which ticket admitted the account while the app was closed (the redemption ledger, which names the member whose ticket admitted a friend), the codes and links it made as an administrator, its member tickets (a hash of each link, its uses and its end), and its waitlist entry: the address, its answers, its place, where it came from (the form, followed by the page address\\'s utm\_source and utm\_campaign, which whoever made the link chose and may carry an identifier) and the state of its launch-news contact (the launch-news consent itself is on the consent ledger).' |
+| `access.keyedBy` | readonly \[`"account"`, `"email"`\] | - |
+| `access.erasure` | `"deleted"` | `'deleted'` |
+| `access.erasureNote` | `"The invitations by address waiting for it, the record of the ticket that admitted the account, its member tickets (a link it shared stops working) and its waitlist entry (with a join it began and what it gave a friend) are removed; the friends its member tickets admitted keep their ticket record, which names it no more; a code or link it made as an administrator stays, without its maker. Its launch-news contact goes with the email part of the erasure."` | `'The invitations by address waiting for it, the record of the ticket that admitted the account, its member tickets (a link it shared stops working) and its waitlist entry (with a join it began and what it gave a friend) are removed; the friends its member tickets admitted keep their ticket record, which names it no more; a code or link it made as an administrator stays, without its maker. Its launch-news contact goes with the email part of the erasure.'` |
+| `access.retention` | `"An invitation by address until it is used or revoked; the ticket record as long as the account; a member ticket until 30 days after it ended; a waitlist entry until the person leaves or is erased, and a join whose code never checked a day."` | `'An invitation by address until it is used or revoked; the ticket record as long as the account; a member ticket until 30 days after it ended; a waitlist entry until the person leaves or is erased, and a join whose code never checked a day.'` |
+| `access.exported` | `true` | `true` |
+| <a id="property-consents"></a> `consents` | \{ `capability`: `"auth"`; `where`: `"component"`; `tables`: readonly \[`"consents"`\]; `holds`: `"The consent ledger: one row for each time the account (or, before it signed up, a hash of its address) agreed to a document or an opt-in, withdrew it, or chose optional storage, with the kind, its version, the time and where it came from."`; `keyedBy`: readonly \[`"account"`, `"email"`\]; `erasure`: `"deleted"`; `erasureNote`: `"Every row of the account is removed, and so is every row kept by a hash of its address. An erasure by address removes the rows of that address alone."`; `retention`: `"As long as the account; the rows of an address that never signed up until it is erased."`; `exported`: `true`; \} | - |
+| `consents.capability` | `"auth"` | `'auth'` |
+| `consents.where` | `"component"` | `'component'` |
+| `consents.tables` | readonly \[`"consents"`\] | - |
+| `consents.holds` | `"The consent ledger: one row for each time the account (or, before it signed up, a hash of its address) agreed to a document or an opt-in, withdrew it, or chose optional storage, with the kind, its version, the time and where it came from."` | `'The consent ledger: one row for each time the account (or, before it signed up, a hash of its address) agreed to a document or an opt-in, withdrew it, or chose optional storage, with the kind, its version, the time and where it came from.'` |
+| `consents.keyedBy` | readonly \[`"account"`, `"email"`\] | - |
+| `consents.erasure` | `"deleted"` | `'deleted'` |
+| `consents.erasureNote` | `"Every row of the account is removed, and so is every row kept by a hash of its address. An erasure by address removes the rows of that address alone."` | `'Every row of the account is removed, and so is every row kept by a hash of its address. An erasure by address removes the rows of that address alone.'` |
+| `consents.retention` | `"As long as the account; the rows of an address that never signed up until it is erased."` | `'As long as the account; the rows of an address that never signed up until it is erased.'` |
+| `consents.exported` | `true` | `true` |
+| <a id="property-referrals"></a> `referrals` | \{ `capability`: `"billing"`; `where`: `"component"`; `tables`: readonly \[`"referralCodes"`, `"referrals"`, `"referralCounters"`, `"referralTallies"`\]; `holds`: `"The account's share code, the referral that brought it (when it claimed one), and the referrals it brought, as states and times: claimed, held, rewarded or voided. Never who the other person is, an order or an amount. The counters hold totals per referrer and month, and the program's by state; the tallies how many referrals and rewards each referrer has."`; `keyedBy`: readonly \[`"account"`\]; `erasure`: `"deleted"`; `erasureNote`: `"The account's codes, the referrals it brought, its own counter and its tally are removed, and the program's totals lose them. The referral that brought it stays its referrer's, without the account, its order or its billing entity: only a digest of its mailbox is left, so the address can't be referred again, and it is voided when it was not rewarded yet. A slot under the caps is given back only for a reward not granted. A waitlist entry's code goes with the entry. The rewards themselves are catalog products at the billing provider, kept under the billing participant."`; `retention`: `"As long as the account."`; `exported`: `true`; \} | - |
+| `referrals.capability` | `"billing"` | `'billing'` |
+| `referrals.where` | `"component"` | `'component'` |
+| `referrals.tables` | readonly \[`"referralCodes"`, `"referrals"`, `"referralCounters"`, `"referralTallies"`\] | - |
+| `referrals.holds` | `"The account's share code, the referral that brought it (when it claimed one), and the referrals it brought, as states and times: claimed, held, rewarded or voided. Never who the other person is, an order or an amount. The counters hold totals per referrer and month, and the program's by state; the tallies how many referrals and rewards each referrer has."` | 'The account\\'s share code, the referral that brought it (when it claimed one), and the referrals it brought, as states and times: claimed, held, rewarded or voided. Never who the other person is, an order or an amount. The counters hold totals per referrer and month, and the program\\'s by state; the tallies how many referrals and rewards each referrer has.' |
+| `referrals.keyedBy` | readonly \[`"account"`\] | - |
+| `referrals.erasure` | `"deleted"` | `'deleted'` |
+| `referrals.erasureNote` | `"The account's codes, the referrals it brought, its own counter and its tally are removed, and the program's totals lose them. The referral that brought it stays its referrer's, without the account, its order or its billing entity: only a digest of its mailbox is left, so the address can't be referred again, and it is voided when it was not rewarded yet. A slot under the caps is given back only for a reward not granted. A waitlist entry's code goes with the entry. The rewards themselves are catalog products at the billing provider, kept under the billing participant."` | 'The account\\'s codes, the referrals it brought, its own counter and its tally are removed, and the program\\'s totals lose them. The referral that brought it stays its referrer\\'s, without the account, its order or its billing entity: only a digest of its mailbox is left, so the address can\\'t be referred again, and it is voided when it was not rewarded yet. A slot under the caps is given back only for a reward not granted. A waitlist entry\\'s code goes with the entry. The rewards themselves are catalog products at the billing provider, kept under the billing participant.' |
+| `referrals.retention` | `"As long as the account."` | `'As long as the account.'` |
+| `referrals.exported` | `true` | `true` |
+| <a id="property-billing"></a> `billing` | \{ `capability`: `"billing"`; `where`: `"component"`; `tables`: readonly \[`"billingEntitlements"`, `"billingSubscriptionChanges"`, `"billingDiscountAttempts"`, `"billingQuotaKeys"`, `"billingTrials"`, `"billingDeletions"`, `"billingSaveOffers"`, `"billingCreditGrants"`, `"billingUsage"`, `"billingCustomers"`, `"billingSubscriptions"`, `"billingOrders"`, `"billingReversals"`, `"billingCheckouts"`, `"billingEffects"`, `"billingCommerceCustomers"`, `"billingCommerceOrders"`\]; `holds`: `"The cached plans, features and credit balances of the account's billing entities, their scheduled plan changes and quota keys, the save offers the cancel flow made them, and the trial the account used. On Stripe, Dodo or Creem also their customer ids at the provider, their subscriptions, paid orders and refunds (amounts, tax, currency, never a card), the credit grants those orders made and the credits they spent, and, until the 0.7.0 data migrations delete them, the customer ids and orders 0.6's adapters kept."`; `keyedBy`: readonly \[`"account"`, `"entity"`\]; `erasure`: `"deleted"`; `erasureNote`: `"The cache of every billing entity deleted with the account is removed, and so is the record of its trial. Each entity is marked as deleting first, so no free plan starts for it again."`; `retention`: `"As long as the entity; a deletion mark 30 days."`; `exported`: `true`; \} | - |
+| `billing.capability` | `"billing"` | `'billing'` |
+| `billing.where` | `"component"` | `'component'` |
+| `billing.tables` | readonly \[`"billingEntitlements"`, `"billingSubscriptionChanges"`, `"billingDiscountAttempts"`, `"billingQuotaKeys"`, `"billingTrials"`, `"billingDeletions"`, `"billingSaveOffers"`, `"billingCreditGrants"`, `"billingUsage"`, `"billingCustomers"`, `"billingSubscriptions"`, `"billingOrders"`, `"billingReversals"`, `"billingCheckouts"`, `"billingEffects"`, `"billingCommerceCustomers"`, `"billingCommerceOrders"`\] | - |
+| `billing.holds` | `"The cached plans, features and credit balances of the account's billing entities, their scheduled plan changes and quota keys, the save offers the cancel flow made them, and the trial the account used. On Stripe, Dodo or Creem also their customer ids at the provider, their subscriptions, paid orders and refunds (amounts, tax, currency, never a card), the credit grants those orders made and the credits they spent, and, until the 0.7.0 data migrations delete them, the customer ids and orders 0.6's adapters kept."` | 'The cached plans, features and credit balances of the account\\'s billing entities, their scheduled plan changes and quota keys, the save offers the cancel flow made them, and the trial the account used. On Stripe, Dodo or Creem also their customer ids at the provider, their subscriptions, paid orders and refunds (amounts, tax, currency, never a card), the credit grants those orders made and the credits they spent, and, until the 0.7.0 data migrations delete them, the customer ids and orders 0.6\\'s adapters kept.' |
+| `billing.keyedBy` | readonly \[`"account"`, `"entity"`\] | - |
+| `billing.erasure` | `"deleted"` | `'deleted'` |
+| `billing.erasureNote` | `"The cache of every billing entity deleted with the account is removed, and so is the record of its trial. Each entity is marked as deleting first, so no free plan starts for it again."` | `'The cache of every billing entity deleted with the account is removed, and so is the record of its trial. Each entity is marked as deleting first, so no free plan starts for it again.'` |
+| `billing.retention` | `"As long as the entity; a deletion mark 30 days."` | `'As long as the entity; a deletion mark 30 days.'` |
+| `billing.exported` | `true` | `true` |
+| <a id="property-welcomecredits"></a> `welcomeCredits` | \{ `capability`: `"billing"`; `where`: `"component"`; `tables`: readonly \[`"billingWelcomes"`\]; `holds`: `"A digest (SHA-256) of the address welcome credits went to, its local part without tags and dots, and the billing entity that got them: never the address."`; `keyedBy`: readonly \[`"entity"`\]; `erasure`: `"pseudonymized"`; `erasureNote`: `"The digest stays, without the entity: it keeps welcome credits to once per person, so signing up again does not get them twice (fraud prevention, the app's legitimate interest). It names no address, but anyone who knows an address can compute its digest, so it is still pseudonymous personal data."`; `retention`: `"No expiry: it stays through an erasure, and after the app stops granting welcome credits, so they stay once per person."`; `exported`: `false`; \} | - |
+| `welcomeCredits.capability` | `"billing"` | `'billing'` |
+| `welcomeCredits.where` | `"component"` | `'component'` |
+| `welcomeCredits.tables` | readonly \[`"billingWelcomes"`\] | - |
+| `welcomeCredits.holds` | `"A digest (SHA-256) of the address welcome credits went to, its local part without tags and dots, and the billing entity that got them: never the address."` | `'A digest (SHA-256) of the address welcome credits went to, its local part without tags and dots, and the billing entity that got them: never the address.'` |
+| `welcomeCredits.keyedBy` | readonly \[`"entity"`\] | - |
+| `welcomeCredits.erasure` | `"pseudonymized"` | `'pseudonymized'` |
+| `welcomeCredits.erasureNote` | `"The digest stays, without the entity: it keeps welcome credits to once per person, so signing up again does not get them twice (fraud prevention, the app's legitimate interest). It names no address, but anyone who knows an address can compute its digest, so it is still pseudonymous personal data."` | 'The digest stays, without the entity: it keeps welcome credits to once per person, so signing up again does not get them twice (fraud prevention, the app\\'s legitimate interest). It names no address, but anyone who knows an address can compute its digest, so it is still pseudonymous personal data.' |
+| `welcomeCredits.retention` | `"No expiry: it stays through an erasure, and after the app stops granting welcome credits, so they stay once per person."` | `'No expiry: it stays through an erasure, and after the app stops granting welcome credits, so they stay once per person.'` |
+| `welcomeCredits.exported` | `false` | `false` |
+| <a id="property-billingproofs"></a> `billingProofs` | \{ `capability`: `"billing"`; `where`: `"component"`; `tables`: readonly \[`"billingRenewalConsents"`, `"billingWithdrawals"`\]; `holds`: `"Proof of the consent to a renewing subscription (the plan, the price and interval shown, the terms version, when and by whom) and of each EU withdrawal: when and by whom."`; `keyedBy`: readonly \[`"account"`, `"entity"`\]; `erasure`: `"pseudonymized"`; `erasureNote`: `"California's automatic renewal law asks a seller to keep the consent proof three years, and a withdrawal is a record of the contract: both stay, the account's id and the billing entities deleted with it replaced by the pseudonym."`; `retention`: `"Three years; a checkout's proof that started no subscription two days."`; `exported`: `false`; \} | - |
+| `billingProofs.capability` | `"billing"` | `'billing'` |
+| `billingProofs.where` | `"component"` | `'component'` |
+| `billingProofs.tables` | readonly \[`"billingRenewalConsents"`, `"billingWithdrawals"`\] | - |
+| `billingProofs.holds` | `"Proof of the consent to a renewing subscription (the plan, the price and interval shown, the terms version, when and by whom) and of each EU withdrawal: when and by whom."` | `'Proof of the consent to a renewing subscription (the plan, the price and interval shown, the terms version, when and by whom) and of each EU withdrawal: when and by whom.'` |
+| `billingProofs.keyedBy` | readonly \[`"account"`, `"entity"`\] | - |
+| `billingProofs.erasure` | `"pseudonymized"` | `'pseudonymized'` |
+| `billingProofs.erasureNote` | `"California's automatic renewal law asks a seller to keep the consent proof three years, and a withdrawal is a record of the contract: both stay, the account's id and the billing entities deleted with it replaced by the pseudonym."` | 'California\\'s automatic renewal law asks a seller to keep the consent proof three years, and a withdrawal is a record of the contract: both stay, the account\\'s id and the billing entities deleted with it replaced by the pseudonym.' |
+| `billingProofs.retention` | `"Three years; a checkout's proof that started no subscription two days."` | 'Three years; a checkout\\'s proof that started no subscription two days.' |
+| `billingProofs.exported` | `false` | `false` |
+| <a id="property-gifts"></a> `gifts` | \{ `capability`: `"billing"`; `where`: `"component"`; `tables`: readonly \[`"billingGifts"`\]; `holds`: `"The gifts the account bought, with the address it sent each to and its message, and the gifts sent to its address."`; `keyedBy`: readonly \[`"account"`, `"email"`\]; `erasure`: `"pseudonymized"`; `erasureNote`: `"A gift is a record of a payment, so it stays: the purchaser's or the recipient's id and address become a pseudonym, and the purchaser's name and the message go."`; `retention`: `"As long as the purchase is on the books."`; `exported`: `true`; \} | - |
+| `gifts.capability` | `"billing"` | `'billing'` |
+| `gifts.where` | `"component"` | `'component'` |
+| `gifts.tables` | readonly \[`"billingGifts"`\] | - |
+| `gifts.holds` | `"The gifts the account bought, with the address it sent each to and its message, and the gifts sent to its address."` | `'The gifts the account bought, with the address it sent each to and its message, and the gifts sent to its address.'` |
+| `gifts.keyedBy` | readonly \[`"account"`, `"email"`\] | - |
+| `gifts.erasure` | `"pseudonymized"` | `'pseudonymized'` |
+| `gifts.erasureNote` | `"A gift is a record of a payment, so it stays: the purchaser's or the recipient's id and address become a pseudonym, and the purchaser's name and the message go."` | 'A gift is a record of a payment, so it stays: the purchaser\\'s or the recipient\\'s id and address become a pseudonym, and the purchaser\\'s name and the message go.' |
+| `gifts.retention` | `"As long as the purchase is on the books."` | `'As long as the purchase is on the books.'` |
+| `gifts.exported` | `true` | `true` |
+| <a id="property-billingcustomer"></a> `billingCustomer` | \{ `capability`: `"billing"`; `where`: `"provider"`; `tables`: readonly \[`"billing provider customer"`\]; `holds`: `"The provider customer of each billing entity: its name, the owner's address, its members, payment method, orders and invoices."`; `keyedBy`: readonly \[`"entity"`, `"account"`\]; `erasure`: `"anonymized"`; `erasureNote`: `"The customer of each entity deleted with the account is deleted and anonymized at the provider, which keeps its orders for its books; in a workspace the account leaves, only its member is removed."`; `retention`: `"The provider's own, for its tax and accounting duties."`; `exported`: `true`; \} | - |
+| `billingCustomer.capability` | `"billing"` | `'billing'` |
+| `billingCustomer.where` | `"provider"` | `'provider'` |
+| `billingCustomer.tables` | readonly \[`"billing provider customer"`\] | - |
+| `billingCustomer.holds` | `"The provider customer of each billing entity: its name, the owner's address, its members, payment method, orders and invoices."` | 'The provider customer of each billing entity: its name, the owner\\'s address, its members, payment method, orders and invoices.' |
+| `billingCustomer.keyedBy` | readonly \[`"entity"`, `"account"`\] | - |
+| `billingCustomer.erasure` | `"anonymized"` | `'anonymized'` |
+| `billingCustomer.erasureNote` | `"The customer of each entity deleted with the account is deleted and anonymized at the provider, which keeps its orders for its books; in a workspace the account leaves, only its member is removed."` | `'The customer of each entity deleted with the account is deleted and anonymized at the provider, which keeps its orders for its books; in a workspace the account leaves, only its member is removed.'` |
+| `billingCustomer.retention` | `"The provider's own, for its tax and accounting duties."` | 'The provider\\'s own, for its tax and accounting duties.' |
+| `billingCustomer.exported` | `true` | `true` |
+| <a id="property-billingsync"></a> `billingSync` | \{ `capability`: `"billing"`; `where`: `"app"`; `tables`: readonly \[`"customers"`, `"subscriptions"`\]; `holds`: `"The provider's customers and subscriptions as the billing component the app mounts syncs them: each billing entity's id beside its provider customer's, and each subscription's plan, price, dates and status, with the reason and comment of a cancellation."`; `keyedBy`: readonly \[`"entity"`\]; `erasure`: `"kept"`; `erasureNote`: `"Not erased yet: that component has no way to delete a customer or its subscriptions, which the package asked for upstream. What stays names the billing entity's id and its deleted provider customer's, never an address or a name; a cancellation keeps the reason and comment the customer gave."`; `retention`: `"Until that component can delete them."`; `exported`: `true`; \} | - |
+| `billingSync.capability` | `"billing"` | `'billing'` |
+| `billingSync.where` | `"app"` | `'app'` |
+| `billingSync.tables` | readonly \[`"customers"`, `"subscriptions"`\] | - |
+| `billingSync.holds` | `"The provider's customers and subscriptions as the billing component the app mounts syncs them: each billing entity's id beside its provider customer's, and each subscription's plan, price, dates and status, with the reason and comment of a cancellation."` | 'The provider\\'s customers and subscriptions as the billing component the app mounts syncs them: each billing entity\\'s id beside its provider customer\\'s, and each subscription\\'s plan, price, dates and status, with the reason and comment of a cancellation.' |
+| `billingSync.keyedBy` | readonly \[`"entity"`\] | - |
+| `billingSync.erasure` | `"kept"` | `'kept'` |
+| `billingSync.erasureNote` | `"Not erased yet: that component has no way to delete a customer or its subscriptions, which the package asked for upstream. What stays names the billing entity's id and its deleted provider customer's, never an address or a name; a cancellation keeps the reason and comment the customer gave."` | 'Not erased yet: that component has no way to delete a customer or its subscriptions, which the package asked for upstream. What stays names the billing entity\\'s id and its deleted provider customer\\'s, never an address or a name; a cancellation keeps the reason and comment the customer gave.' |
+| `billingSync.retention` | `"Until that component can delete them."` | `'Until that component can delete them.'` |
+| `billingSync.exported` | `true` | `true` |
+| <a id="property-ratelimits"></a> `rateLimits` | \{ `capability`: `"auth"`; `where`: `"component"`; `tables`: readonly \[`"rateLimit"`\]; `holds`: `"Better Auth's own limiter, off unless an app turns it on: a counter per route and network address."`; `keyedBy`: readonly \[\]; `erasure`: `"expires"`; `erasureNote`: `"Not erased one by one: it names an address on the network, never an account, and a day without requests deletes it."`; `retention`: `"A day after its last request."`; `exported`: `false`; \} | - |
+| `rateLimits.capability` | `"auth"` | `'auth'` |
+| `rateLimits.where` | `"component"` | `'component'` |
+| `rateLimits.tables` | readonly \[`"rateLimit"`\] | - |
+| `rateLimits.holds` | `"Better Auth's own limiter, off unless an app turns it on: a counter per route and network address."` | 'Better Auth\\'s own limiter, off unless an app turns it on: a counter per route and network address.' |
+| `rateLimits.keyedBy` | readonly \[\] | `[]` |
+| `rateLimits.erasure` | `"expires"` | `'expires'` |
+| `rateLimits.erasureNote` | `"Not erased one by one: it names an address on the network, never an account, and a day without requests deletes it."` | `'Not erased one by one: it names an address on the network, never an account, and a day without requests deletes it.'` |
+| `rateLimits.retention` | `"A day after its last request."` | `'A day after its last request.'` |
+| `rateLimits.exported` | `false` | `false` |
+| <a id="property-airequests"></a> `aiRequests` | \{ `capability`: `"ai"`; `where`: `"component"`; `tables`: readonly \[`"aiRequests"`\]; `holds`: `"The arguments of a metered AI stream the account started, while it runs."`; `keyedBy`: readonly \[`"account"`\]; `erasure`: `"deleted"`; `erasureNote`: `"Every request of the account is removed."`; `retention`: `"A day after it settles; a week if it never does."`; `exported`: `false`; \} | - |
+| `aiRequests.capability` | `"ai"` | `'ai'` |
+| `aiRequests.where` | `"component"` | `'component'` |
+| `aiRequests.tables` | readonly \[`"aiRequests"`\] | - |
+| `aiRequests.holds` | `"The arguments of a metered AI stream the account started, while it runs."` | `'The arguments of a metered AI stream the account started, while it runs.'` |
+| `aiRequests.keyedBy` | readonly \[`"account"`\] | - |
+| `aiRequests.erasure` | `"deleted"` | `'deleted'` |
+| `aiRequests.erasureNote` | `"Every request of the account is removed."` | `'Every request of the account is removed.'` |
+| `aiRequests.retention` | `"A day after it settles; a week if it never does."` | `'A day after it settles; a week if it never does.'` |
+| `aiRequests.exported` | `false` | `false` |
+| <a id="property-jobs"></a> `jobs` | \{ `capability`: `"ai"`; `where`: `"component"`; `tables`: readonly \[`"jobs"`, `"jobBudgets"`, `"guestTries"`\]; `holds`: `"The generation jobs an account or its workspace queued (the job's arguments, who started it, its progress, result and cost), the budget each owner used per window, and how many guest tries the browser the account signed up in used, by its visitor cookie's id."`; `keyedBy`: readonly \[`"account"`, `"entity"`\]; `erasure`: `"deleted"`; `erasureNote`: `"Every job and budget window of a workspace deleted with the account is removed; a job it started for a workspace that stays keeps its place, its starter the pseudonym. The guest tries of the browser it signed up in are removed."`; `retention`: `"Thirty days after a job ends, dead letters included; a budget window until its owner is erased; a browser's guest tries a year after its last, as long as the visitor cookie lasts."`; `exported`: `false`; \} | - |
+| `jobs.capability` | `"ai"` | `'ai'` |
+| `jobs.where` | `"component"` | `'component'` |
+| `jobs.tables` | readonly \[`"jobs"`, `"jobBudgets"`, `"guestTries"`\] | - |
+| `jobs.holds` | `"The generation jobs an account or its workspace queued (the job's arguments, who started it, its progress, result and cost), the budget each owner used per window, and how many guest tries the browser the account signed up in used, by its visitor cookie's id."` | 'The generation jobs an account or its workspace queued (the job\\'s arguments, who started it, its progress, result and cost), the budget each owner used per window, and how many guest tries the browser the account signed up in used, by its visitor cookie\\'s id.' |
+| `jobs.keyedBy` | readonly \[`"account"`, `"entity"`\] | - |
+| `jobs.erasure` | `"deleted"` | `'deleted'` |
+| `jobs.erasureNote` | `"Every job and budget window of a workspace deleted with the account is removed; a job it started for a workspace that stays keeps its place, its starter the pseudonym. The guest tries of the browser it signed up in are removed."` | `'Every job and budget window of a workspace deleted with the account is removed; a job it started for a workspace that stays keeps its place, its starter the pseudonym. The guest tries of the browser it signed up in are removed.'` |
+| `jobs.retention` | `"Thirty days after a job ends, dead letters included; a budget window until its owner is erased; a browser's guest tries a year after its last, as long as the visitor cookie lasts."` | 'Thirty days after a job ends, dead letters included; a budget window until its owner is erased; a browser\\'s guest tries a year after its last, as long as the visitor cookie lasts.' |
+| `jobs.exported` | `false` | `false` |
+| <a id="property-aicosts"></a> `aiCosts` | \{ `capability`: `"ai"`; `where`: `"component"`; `tables`: readonly \[`"aiCosts"`\]; `holds`: `"What each person's AI calls cost a day: the job queue's, metered actions, streams, chat replies and knowledge embeddings, in US dollars and tokens, with the billing entity that paid."`; `keyedBy`: readonly \[`"account"`, `"entity"`\]; `erasure`: `"pseudonymized"`; `erasureNote`: `"The day's costs of the account, and of the workspaces deleted with it, stay in the totals under the pseudonym, and so does the entity that paid when it goes too."`; `retention`: `"90 days after the day."`; `exported`: `false`; \} | - |
+| `aiCosts.capability` | `"ai"` | `'ai'` |
+| `aiCosts.where` | `"component"` | `'component'` |
+| `aiCosts.tables` | readonly \[`"aiCosts"`\] | - |
+| `aiCosts.holds` | `"What each person's AI calls cost a day: the job queue's, metered actions, streams, chat replies and knowledge embeddings, in US dollars and tokens, with the billing entity that paid."` | 'What each person\\'s AI calls cost a day: the job queue\\'s, metered actions, streams, chat replies and knowledge embeddings, in US dollars and tokens, with the billing entity that paid.' |
+| `aiCosts.keyedBy` | readonly \[`"account"`, `"entity"`\] | - |
+| `aiCosts.erasure` | `"pseudonymized"` | `'pseudonymized'` |
+| `aiCosts.erasureNote` | `"The day's costs of the account, and of the workspaces deleted with it, stay in the totals under the pseudonym, and so does the entity that paid when it goes too."` | 'The day\\'s costs of the account, and of the workspaces deleted with it, stay in the totals under the pseudonym, and so does the entity that paid when it goes too.' |
+| `aiCosts.retention` | `"90 days after the day."` | `'90 days after the day.'` |
+| `aiCosts.exported` | `false` | `false` |
+| <a id="property-aithreads"></a> `aiThreads` | \{ `capability`: `"ai"`; `where`: `"component"`; `tables`: readonly \[`"aiThreads"`\]; `holds`: `` "The chat threads an account started (`ai.chat`): which chat and workspace each belongs to, its title and when it last changed. The messages live in the app's Agent component." ``; `keyedBy`: readonly \[`"account"`, `"entity"`\]; `erasure`: `"deleted"`; `erasureNote`: `"Every thread of the account, and every thread kept in a workspace deleted with it, goes with its messages."`; `retention`: `"Until the person deletes the thread, or the account or the workspace goes."`; `exported`: `true`; \} | - |
+| `aiThreads.capability` | `"ai"` | `'ai'` |
+| `aiThreads.where` | `"component"` | `'component'` |
+| `aiThreads.tables` | readonly \[`"aiThreads"`\] | - |
+| `aiThreads.holds` | `` "The chat threads an account started (`ai.chat`): which chat and workspace each belongs to, its title and when it last changed. The messages live in the app's Agent component." `` | 'The chat threads an account started (\`ai.chat\`): which chat and workspace each belongs to, its title and when it last changed. The messages live in the app\\'s Agent component.' |
+| `aiThreads.keyedBy` | readonly \[`"account"`, `"entity"`\] | - |
+| `aiThreads.erasure` | `"deleted"` | `'deleted'` |
+| `aiThreads.erasureNote` | `"Every thread of the account, and every thread kept in a workspace deleted with it, goes with its messages."` | `'Every thread of the account, and every thread kept in a workspace deleted with it, goes with its messages.'` |
+| `aiThreads.retention` | `"Until the person deletes the thread, or the account or the workspace goes."` | `'Until the person deletes the thread, or the account or the workspace goes.'` |
+| `aiThreads.exported` | `true` | `true` |
+| <a id="property-aidocuments"></a> `aiDocuments` | \{ `capability`: `"ai"`; `where`: `"component"`; `tables`: readonly \[`"aiDocuments"`\]; `holds`: `` "The knowledge documents an account added (`ai.knowledge`): their title, workspace and status. The passages and embeddings live in the app's RAG component." ``; `keyedBy`: readonly \[`"account"`, `"entity"`\]; `erasure`: `"pseudonymized"`; `erasureNote`: `"Every document of a workspace deleted with the account goes with its passages, and the workspace's namespace in the RAG component goes once they are gone; a document it added to a workspace that stays keeps its place, its adder the pseudonym."`; `retention`: `"Until a member removes it, or its workspace goes."`; `exported`: `true`; \} | - |
+| `aiDocuments.capability` | `"ai"` | `'ai'` |
+| `aiDocuments.where` | `"component"` | `'component'` |
+| `aiDocuments.tables` | readonly \[`"aiDocuments"`\] | - |
+| `aiDocuments.holds` | `` "The knowledge documents an account added (`ai.knowledge`): their title, workspace and status. The passages and embeddings live in the app's RAG component." `` | 'The knowledge documents an account added (\`ai.knowledge\`): their title, workspace and status. The passages and embeddings live in the app\\'s RAG component.' |
+| `aiDocuments.keyedBy` | readonly \[`"account"`, `"entity"`\] | - |
+| `aiDocuments.erasure` | `"pseudonymized"` | `'pseudonymized'` |
+| `aiDocuments.erasureNote` | `"Every document of a workspace deleted with the account goes with its passages, and the workspace's namespace in the RAG component goes once they are gone; a document it added to a workspace that stays keeps its place, its adder the pseudonym."` | 'Every document of a workspace deleted with the account goes with its passages, and the workspace\\'s namespace in the RAG component goes once they are gone; a document it added to a workspace that stays keeps its place, its adder the pseudonym.' |
+| `aiDocuments.retention` | `"Until a member removes it, or its workspace goes."` | `'Until a member removes it, or its workspace goes.'` |
+| `aiDocuments.exported` | `true` | `true` |
+| <a id="property-aiflags"></a> `aiFlags` | \{ `capability`: `"ai"`; `where`: `"component"`; `tables`: readonly \[`"aiFlags"`\]; `holds`: `` "What the safety classifier flagged in content an account sent (`setupAi({ moderation })`): the categories, whether it was refused or escalated, the classifier and the policy, and the app's id and stage of what was checked, never the content." ``; `keyedBy`: readonly \[`"account"`, `"entity"`\]; `erasure`: `"deleted"`; `erasureNote`: `"Every flag about the account, and every flag of a workspace deleted with it, is removed, but for those on legal hold (escalated, or child sexual exploitation refused): kept as evidence the app may be obliged to keep (GDPR Art. 17(3)(b) and (e)), under the pseudonym, until they expire."`; `retention`: `` "The days the app keeps flags (`moderation.log.days`, 183 by default), or none with `log: false`." ``; `exported`: `false`; \} | - |
+| `aiFlags.capability` | `"ai"` | `'ai'` |
+| `aiFlags.where` | `"component"` | `'component'` |
+| `aiFlags.tables` | readonly \[`"aiFlags"`\] | - |
+| `aiFlags.holds` | `` "What the safety classifier flagged in content an account sent (`setupAi({ moderation })`): the categories, whether it was refused or escalated, the classifier and the policy, and the app's id and stage of what was checked, never the content." `` | 'What the safety classifier flagged in content an account sent (\`setupAi(\{ moderation \})\`): the categories, whether it was refused or escalated, the classifier and the policy, and the app\\'s id and stage of what was checked, never the content.' |
+| `aiFlags.keyedBy` | readonly \[`"account"`, `"entity"`\] | - |
+| `aiFlags.erasure` | `"deleted"` | `'deleted'` |
+| `aiFlags.erasureNote` | `"Every flag about the account, and every flag of a workspace deleted with it, is removed, but for those on legal hold (escalated, or child sexual exploitation refused): kept as evidence the app may be obliged to keep (GDPR Art. 17(3)(b) and (e)), under the pseudonym, until they expire."` | `'Every flag about the account, and every flag of a workspace deleted with it, is removed, but for those on legal hold (escalated, or child sexual exploitation refused): kept as evidence the app may be obliged to keep (GDPR Art. 17(3)(b) and (e)), under the pseudonym, until they expire.'` |
+| `aiFlags.retention` | `` "The days the app keeps flags (`moderation.log.days`, 183 by default), or none with `log: false`." `` | `` 'The days the app keeps flags (`moderation.log.days`, 183 by default), or none with `log: false`.' `` |
+| `aiFlags.exported` | `false` | `false` |
+| <a id="property-aiprovenance"></a> `aiProvenance` | \{ `capability`: `"ai"`; `where`: `"component"`; `tables`: readonly \[`"aiProvenance"`\]; `holds`: `` "What made each generated image a workspace's jobs stored (`ctx.storeImage`): the models, when, and the ids of the rows and files it was made from, never their content." ``; `keyedBy`: readonly \[`"entity"`\]; `erasure`: `"deleted"`; `erasureNote`: `` "Every record of a workspace deleted with the account is removed; the images themselves are the workspace's files (`files`), deleted with it." ``; `retention`: `"Until its workspace goes: the record is what shows an image was generated, for as long as the image is shown."`; `exported`: `false`; \} | - |
+| `aiProvenance.capability` | `"ai"` | `'ai'` |
+| `aiProvenance.where` | `"component"` | `'component'` |
+| `aiProvenance.tables` | readonly \[`"aiProvenance"`\] | - |
+| `aiProvenance.holds` | `` "What made each generated image a workspace's jobs stored (`ctx.storeImage`): the models, when, and the ids of the rows and files it was made from, never their content." `` | 'What made each generated image a workspace\\'s jobs stored (\`ctx.storeImage\`): the models, when, and the ids of the rows and files it was made from, never their content.' |
+| `aiProvenance.keyedBy` | readonly \[`"entity"`\] | - |
+| `aiProvenance.erasure` | `"deleted"` | `'deleted'` |
+| `aiProvenance.erasureNote` | `` "Every record of a workspace deleted with the account is removed; the images themselves are the workspace's files (`files`), deleted with it." `` | 'Every record of a workspace deleted with the account is removed; the images themselves are the workspace\\'s files (\`files\`), deleted with it.' |
+| `aiProvenance.retention` | `"Until its workspace goes: the record is what shows an image was generated, for as long as the image is shown."` | `'Until its workspace goes: the record is what shows an image was generated, for as long as the image is shown.'` |
+| `aiProvenance.exported` | `false` | `false` |
+| <a id="property-audit"></a> `audit` | \{ `capability`: `"auth"`; `where`: `"component"`; `tables`: readonly \[`"auditEvents"`\]; `holds`: `"The account's activity: sign-ins, passkeys, email and session changes, workspace and billing events, as ids, never an address or a name."`; `keyedBy`: readonly \[`"account"`\]; `erasure`: `"pseudonymized"`; `erasureNote`: `"The account's own record is removed, its personal workspace's with it; in the rows that stay (a workspace's trail, what it did to someone else, what an administrator did) its id becomes one random pseudonym."`; `retention`: `"365 days."`; `exported`: `true`; \} | - |
+| `audit.capability` | `"auth"` | `'auth'` |
+| `audit.where` | `"component"` | `'component'` |
+| `audit.tables` | readonly \[`"auditEvents"`\] | - |
+| `audit.holds` | `"The account's activity: sign-ins, passkeys, email and session changes, workspace and billing events, as ids, never an address or a name."` | 'The account\\'s activity: sign-ins, passkeys, email and session changes, workspace and billing events, as ids, never an address or a name.' |
+| `audit.keyedBy` | readonly \[`"account"`\] | - |
+| `audit.erasure` | `"pseudonymized"` | `'pseudonymized'` |
+| `audit.erasureNote` | `"The account's own record is removed, its personal workspace's with it; in the rows that stay (a workspace's trail, what it did to someone else, what an administrator did) its id becomes one random pseudonym."` | 'The account\\'s own record is removed, its personal workspace\\'s with it; in the rows that stay (a workspace\\'s trail, what it did to someone else, what an administrator did) its id becomes one random pseudonym.' |
+| `audit.retention` | `"365 days."` | `'365 days.'` |
+| `audit.exported` | `true` | `true` |
+| <a id="property-notifications"></a> `notifications` | \{ `capability`: `"notifications"`; `where`: `"component"`; `tables`: readonly \[`"notifications"`, `"notificationChoices"`\]; `holds`: `"What the app told the account in its inbox: the kind of event, when, whether it was read and the workspace and thing it names, as ids, never the words, an address or a name; and the channels the account turned on or off for each kind."`; `keyedBy`: readonly \[`"account"`\]; `erasure`: `"deleted"`; `erasureNote`: `"Every notification for the account and every channel it chose are removed; in the notifications it caused for others, its id becomes one random pseudonym."`; `retention`: `"A read notification 90 days after it was read, an unread one 365 days after it was recorded; a channel choice until the account changes it."`; `exported`: `true`; \} | - |
+| `notifications.capability` | `"notifications"` | `'notifications'` |
+| `notifications.where` | `"component"` | `'component'` |
+| `notifications.tables` | readonly \[`"notifications"`, `"notificationChoices"`\] | - |
+| `notifications.holds` | `"What the app told the account in its inbox: the kind of event, when, whether it was read and the workspace and thing it names, as ids, never the words, an address or a name; and the channels the account turned on or off for each kind."` | `'What the app told the account in its inbox: the kind of event, when, whether it was read and the workspace and thing it names, as ids, never the words, an address or a name; and the channels the account turned on or off for each kind.'` |
+| `notifications.keyedBy` | readonly \[`"account"`\] | - |
+| `notifications.erasure` | `"deleted"` | `'deleted'` |
+| `notifications.erasureNote` | `"Every notification for the account and every channel it chose are removed; in the notifications it caused for others, its id becomes one random pseudonym."` | `'Every notification for the account and every channel it chose are removed; in the notifications it caused for others, its id becomes one random pseudonym.'` |
+| `notifications.retention` | `"A read notification 90 days after it was read, an unread one 365 days after it was recorded; a channel choice until the account changes it."` | `'A read notification 90 days after it was read, an unread one 365 days after it was recorded; a channel choice until the account changes it.'` |
+| `notifications.exported` | `true` | `true` |
+| <a id="property-pushsubscriptions"></a> `pushSubscriptions` | \{ `capability`: `"notifications"`; `where`: `"component"`; `tables`: readonly \[`"pushSubscriptions"`\]; `holds`: `"Each device the account allowed web push on: the push service's address for it and the keys messages to it are encrypted with."`; `keyedBy`: readonly \[`"account"`\]; `erasure`: `"deleted"`; `erasureNote`: `"Every device of the account is removed, so nothing more reaches it."`; `retention`: `"Until the push service says the device is gone, the account subscribes a newer one past twenty, or the device is subscribed by another account."`; `exported`: `true`; \} | - |
+| `pushSubscriptions.capability` | `"notifications"` | `'notifications'` |
+| `pushSubscriptions.where` | `"component"` | `'component'` |
+| `pushSubscriptions.tables` | readonly \[`"pushSubscriptions"`\] | - |
+| `pushSubscriptions.holds` | `"Each device the account allowed web push on: the push service's address for it and the keys messages to it are encrypted with."` | 'Each device the account allowed web push on: the push service\\'s address for it and the keys messages to it are encrypted with.' |
+| `pushSubscriptions.keyedBy` | readonly \[`"account"`\] | - |
+| `pushSubscriptions.erasure` | `"deleted"` | `'deleted'` |
+| `pushSubscriptions.erasureNote` | `"Every device of the account is removed, so nothing more reaches it."` | `'Every device of the account is removed, so nothing more reaches it.'` |
+| `pushSubscriptions.retention` | `"Until the push service says the device is gone, the account subscribes a newer one past twenty, or the device is subscribed by another account."` | `'Until the push service says the device is gone, the account subscribes a newer one past twenty, or the device is subscribed by another account.'` |
+| `pushSubscriptions.exported` | `true` | `true` |
+| <a id="property-announcements"></a> `announcements` | \{ `capability`: `"email"`; `where`: `"component"`; `tables`: readonly \[`"announcementDismissals"`, `"announcements"`\]; `holds`: `"Which announcements the account dismissed, and, for an administrator, the announcements they published or sent, by account id."`; `keyedBy`: readonly \[`"account"`\]; `erasure`: `"pseudonymized"`; `erasureNote`: `"The account's dismissals are removed; on an announcement it published or sent, its id becomes one random pseudonym."`; `retention`: `"An announcement and its dismissals 90 days after it expired."`; `exported`: `false`; \} | - |
+| `announcements.capability` | `"email"` | `'email'` |
+| `announcements.where` | `"component"` | `'component'` |
+| `announcements.tables` | readonly \[`"announcementDismissals"`, `"announcements"`\] | - |
+| `announcements.holds` | `"Which announcements the account dismissed, and, for an administrator, the announcements they published or sent, by account id."` | `'Which announcements the account dismissed, and, for an administrator, the announcements they published or sent, by account id.'` |
+| `announcements.keyedBy` | readonly \[`"account"`\] | - |
+| `announcements.erasure` | `"pseudonymized"` | `'pseudonymized'` |
+| `announcements.erasureNote` | `"The account's dismissals are removed; on an announcement it published or sent, its id becomes one random pseudonym."` | 'The account\\'s dismissals are removed; on an announcement it published or sent, its id becomes one random pseudonym.' |
+| `announcements.retention` | `"An announcement and its dismissals 90 days after it expired."` | `'An announcement and its dismissals 90 days after it expired.'` |
+| `announcements.exported` | `false` | `false` |
+| <a id="property-lifecycle"></a> `lifecycle` | \{ `capability`: `"email"`; `where`: `"component"`; `tables`: readonly \[`"lifecycleRuns"`\]; `holds`: `"Each lifecycle email flow the account is in: which email, when it is due, its address, and whether it was sent, skipped by a sending rule or stopped."`; `keyedBy`: readonly \[`"account"`\]; `erasure`: `"deleted"`; `erasureNote`: `"Every run is removed, the emails still waiting with them."`; `retention`: `"A finished run of a flow that may run again 90 days after it was due; the record of a flow sent once until the account is erased."`; `exported`: `false`; \} | - |
+| `lifecycle.capability` | `"email"` | `'email'` |
+| `lifecycle.where` | `"component"` | `'component'` |
+| `lifecycle.tables` | readonly \[`"lifecycleRuns"`\] | - |
+| `lifecycle.holds` | `"Each lifecycle email flow the account is in: which email, when it is due, its address, and whether it was sent, skipped by a sending rule or stopped."` | `'Each lifecycle email flow the account is in: which email, when it is due, its address, and whether it was sent, skipped by a sending rule or stopped.'` |
+| `lifecycle.keyedBy` | readonly \[`"account"`\] | - |
+| `lifecycle.erasure` | `"deleted"` | `'deleted'` |
+| `lifecycle.erasureNote` | `"Every run is removed, the emails still waiting with them."` | `'Every run is removed, the emails still waiting with them.'` |
+| `lifecycle.retention` | `"A finished run of a flow that may run again 90 days after it was due; the record of a flow sent once until the account is erased."` | `'A finished run of a flow that may run again 90 days after it was due; the record of a flow sent once until the account is erased.'` |
+| `lifecycle.exported` | `false` | `false` |
+| <a id="property-inbound"></a> `inbound` | \{ `capability`: `"email"`; `where`: `"component"`; `tables`: readonly \[`"contactMessages"`, `"inboundMessages"`, `"replyAddresses"`\]; `holds`: `"The messages the account sent through the contact form, and the mail it (or its address) sent to the app: the sender's name and address, the subject, the text, the names and sizes of the attachments; and the reply addresses made for it, each a random token with the thread it answers."`; `keyedBy`: readonly \[`"account"`, `"email"`\]; `erasure`: `"deleted"`; `erasureNote`: `"Every message of the account and every message from its address is removed, and so are its reply addresses. The copy a message left in the team's own mailbox or support inbox is the team's: delete it there."`; `retention`: `"A message 90 days; a reply address a year after the last email it went out in."`; `exported`: `true`; \} | - |
+| `inbound.capability` | `"email"` | `'email'` |
+| `inbound.where` | `"component"` | `'component'` |
+| `inbound.tables` | readonly \[`"contactMessages"`, `"inboundMessages"`, `"replyAddresses"`\] | - |
+| `inbound.holds` | `"The messages the account sent through the contact form, and the mail it (or its address) sent to the app: the sender's name and address, the subject, the text, the names and sizes of the attachments; and the reply addresses made for it, each a random token with the thread it answers."` | 'The messages the account sent through the contact form, and the mail it (or its address) sent to the app: the sender\\'s name and address, the subject, the text, the names and sizes of the attachments; and the reply addresses made for it, each a random token with the thread it answers.' |
+| `inbound.keyedBy` | readonly \[`"account"`, `"email"`\] | - |
+| `inbound.erasure` | `"deleted"` | `'deleted'` |
+| `inbound.erasureNote` | `"Every message of the account and every message from its address is removed, and so are its reply addresses. The copy a message left in the team's own mailbox or support inbox is the team's: delete it there."` | 'Every message of the account and every message from its address is removed, and so are its reply addresses. The copy a message left in the team\\'s own mailbox or support inbox is the team\\'s: delete it there.' |
+| `inbound.retention` | `"A message 90 days; a reply address a year after the last email it went out in."` | `'A message 90 days; a reply address a year after the last email it went out in.'` |
+| `inbound.exported` | `true` | `true` |
+| <a id="property-reports"></a> `reports` | \{ `capability`: `"auth"`; `where`: `"component"`; `tables`: readonly \[`"reports"`, `"reportSubjects"`, `"reportDecisions"`, `"reportAppeals"`, `"blockedFiles"`\]; `holds`: `"The content the account reported in a click, and the notices sent from its address on the public form, with the notifier's name, address, language and typed signature. The decisions on content it wrote, with the text of its appeal. For an administrator, the decisions it made, the appeals it answered and the suspected crimes it flagged, by account id. The hashes of removed intimate images, which name no one."`; `keyedBy`: readonly \[`"account"`, `"email"`\]; `erasure`: `"pseudonymized"`; `erasureNote`: `"A host answers for every notice and decision, so the records stay and lose the person. A notice from the address loses its sender's name, address, language and signature; its reason, link and text stay, for the decision that rests on them. A report the account made loses its text, and the account's id becomes the pseudonym. A decision on its content keeps its statement of reasons and its appeal's outcome; its author becomes the pseudonym, and the appeal loses its text. As an administrator, its id becomes the pseudonym on what it decided, answered and flagged. A removed image's hash stays: it names no one, and it keeps the same image from coming back."`; `retention`: `"A closed report or notice 548 days (18 months) after it was closed; a decision 548 days after it was made, with its appeal, once no appeal is open; a removed image's hash as long as the app keeps it."`; `exported`: `true`; \} | - |
+| `reports.capability` | `"auth"` | `'auth'` |
+| `reports.where` | `"component"` | `'component'` |
+| `reports.tables` | readonly \[`"reports"`, `"reportSubjects"`, `"reportDecisions"`, `"reportAppeals"`, `"blockedFiles"`\] | - |
+| `reports.holds` | `"The content the account reported in a click, and the notices sent from its address on the public form, with the notifier's name, address, language and typed signature. The decisions on content it wrote, with the text of its appeal. For an administrator, the decisions it made, the appeals it answered and the suspected crimes it flagged, by account id. The hashes of removed intimate images, which name no one."` | 'The content the account reported in a click, and the notices sent from its address on the public form, with the notifier\\'s name, address, language and typed signature. The decisions on content it wrote, with the text of its appeal. For an administrator, the decisions it made, the appeals it answered and the suspected crimes it flagged, by account id. The hashes of removed intimate images, which name no one.' |
+| `reports.keyedBy` | readonly \[`"account"`, `"email"`\] | - |
+| `reports.erasure` | `"pseudonymized"` | `'pseudonymized'` |
+| `reports.erasureNote` | `"A host answers for every notice and decision, so the records stay and lose the person. A notice from the address loses its sender's name, address, language and signature; its reason, link and text stay, for the decision that rests on them. A report the account made loses its text, and the account's id becomes the pseudonym. A decision on its content keeps its statement of reasons and its appeal's outcome; its author becomes the pseudonym, and the appeal loses its text. As an administrator, its id becomes the pseudonym on what it decided, answered and flagged. A removed image's hash stays: it names no one, and it keeps the same image from coming back."` | 'A host answers for every notice and decision, so the records stay and lose the person. A notice from the address loses its sender\\'s name, address, language and signature; its reason, link and text stay, for the decision that rests on them. A report the account made loses its text, and the account\\'s id becomes the pseudonym. A decision on its content keeps its statement of reasons and its appeal\\'s outcome; its author becomes the pseudonym, and the appeal loses its text. As an administrator, its id becomes the pseudonym on what it decided, answered and flagged. A removed image\\'s hash stays: it names no one, and it keeps the same image from coming back.' |
+| `reports.retention` | `"A closed report or notice 548 days (18 months) after it was closed; a decision 548 days after it was made, with its appeal, once no appeal is open; a removed image's hash as long as the app keeps it."` | 'A closed report or notice 548 days (18 months) after it was closed; a decision 548 days after it was made, with its appeal, once no appeal is open; a removed image\\'s hash as long as the app keeps it.' |
+| `reports.exported` | `true` | `true` |
+| <a id="property-flags"></a> `flags` | \{ `capability`: `"flags"`; `where`: `"component"`; `tables`: readonly \[`"flagOverrides"`\]; `holds`: `"The flags an administrator turned on for the account by its id."`; `keyedBy`: readonly \[`"account"`\]; `erasure`: `"deleted"`; `erasureNote`: `"The account leaves every flag's targets."`; `retention`: `"Until an administrator changes the flag."`; `exported`: `false`; \} | - |
+| `flags.capability` | `"flags"` | `'flags'` |
+| `flags.where` | `"component"` | `'component'` |
+| `flags.tables` | readonly \[`"flagOverrides"`\] | - |
+| `flags.holds` | `"The flags an administrator turned on for the account by its id."` | `'The flags an administrator turned on for the account by its id.'` |
+| `flags.keyedBy` | readonly \[`"account"`\] | - |
+| `flags.erasure` | `"deleted"` | `'deleted'` |
+| `flags.erasureNote` | `"The account leaves every flag's targets."` | 'The account leaves every flag\\'s targets.' |
+| `flags.retention` | `"Until an administrator changes the flag."` | `'Until an administrator changes the flag.'` |
+| `flags.exported` | `false` | `false` |
+| <a id="property-funnel"></a> `funnel` | \{ `capability`: `"analytics"`; `where`: `"component"`; `tables`: readonly \[`"funnelPeople"`, `"experimentExposures"`\]; `holds`: "How the growth funnel counts the account: its sign-up week, the invite, first campaign, referral code and promotion it came with, its answer to \\"How did you hear about us?\\" (with an \\"Other\\" answer's own words), the steps it reached and its last active week; and the experiments' variants it saw first."; `keyedBy`: readonly \[`"account"`\]; `erasure`: `"deleted"`; `erasureNote`: `"Its row and its own exposures are removed, and it leaves its workspace's. Every count stays: the counts are keyed by step, value and week, never by the account, so the funnel and the experiments' results do not change."`; `retention`: `"Until the account is erased."`; `exported`: `true`; \} | - |
+| `funnel.capability` | `"analytics"` | `'analytics'` |
+| `funnel.where` | `"component"` | `'component'` |
+| `funnel.tables` | readonly \[`"funnelPeople"`, `"experimentExposures"`\] | - |
+| `funnel.holds` | "How the growth funnel counts the account: its sign-up week, the invite, first campaign, referral code and promotion it came with, its answer to \\"How did you hear about us?\\" (with an \\"Other\\" answer's own words), the steps it reached and its last active week; and the experiments' variants it saw first." | 'How the growth funnel counts the account: its sign-up week, the invite, first campaign, referral code and promotion it came with, its answer to "How did you hear about us?" (with an "Other" answer\\'s own words), the steps it reached and its last active week; and the experiments\\' variants it saw first.' |
+| `funnel.keyedBy` | readonly \[`"account"`\] | - |
+| `funnel.erasure` | `"deleted"` | `'deleted'` |
+| `funnel.erasureNote` | `"Its row and its own exposures are removed, and it leaves its workspace's. Every count stays: the counts are keyed by step, value and week, never by the account, so the funnel and the experiments' results do not change."` | 'Its row and its own exposures are removed, and it leaves its workspace\\'s. Every count stays: the counts are keyed by step, value and week, never by the account, so the funnel and the experiments\\' results do not change.' |
+| `funnel.retention` | `"Until the account is erased."` | `'Until the account is erased.'` |
+| `funnel.exported` | `true` | `true` |
+| <a id="property-email"></a> `email` | \{ `capability`: `"email"`; `where`: `"component"`; `tables`: readonly \[`"secretOutbox"`, `"heldEmails"`\]; `holds`: `"A code email waiting for the provider, and an email the person's quiet hours hold until they end."`; `keyedBy`: readonly \[`"email"`\]; `erasure`: `"deleted"`; `erasureNote`: `"Every message held for the address is removed."`; `retention`: `"A code email until the provider answers, at most ten minutes; a held email until the quiet hours end."`; `exported`: `false`; \} | - |
+| `email.capability` | `"email"` | `'email'` |
+| `email.where` | `"component"` | `'component'` |
+| `email.tables` | readonly \[`"secretOutbox"`, `"heldEmails"`\] | - |
+| `email.holds` | `"A code email waiting for the provider, and an email the person's quiet hours hold until they end."` | 'A code email waiting for the provider, and an email the person\\'s quiet hours hold until they end.' |
+| `email.keyedBy` | readonly \[`"email"`\] | - |
+| `email.erasure` | `"deleted"` | `'deleted'` |
+| `email.erasureNote` | `"Every message held for the address is removed."` | `'Every message held for the address is removed.'` |
+| `email.retention` | `"A code email until the provider answers, at most ten minutes; a held email until the quiet hours end."` | `'A code email until the provider answers, at most ten minutes; a held email until the quiet hours end.'` |
+| `email.exported` | `false` | `false` |
+| <a id="property-emailrecords"></a> `emailRecords` | \{ `capability`: `"email"`; `where`: `"component"`; `tables`: readonly \[`"emails"`\]; `holds`: `"The emails sent to the address: recipients, subject, body and delivery status."`; `keyedBy`: readonly \[`"email"`\]; `erasure`: `"expires"`; `erasureNote`: `"Not erased one by one: the email component nested in the backend keeps its records with no index by recipient, and every one goes with its retention."`; `retention`: `` "7 days after a final status, 30 days without one (`setupEmail({ retention })`)." ``; `exported`: `false`; \} | - |
+| `emailRecords.capability` | `"email"` | `'email'` |
+| `emailRecords.where` | `"component"` | `'component'` |
+| `emailRecords.tables` | readonly \[`"emails"`\] | - |
+| `emailRecords.holds` | `"The emails sent to the address: recipients, subject, body and delivery status."` | `'The emails sent to the address: recipients, subject, body and delivery status.'` |
+| `emailRecords.keyedBy` | readonly \[`"email"`\] | - |
+| `emailRecords.erasure` | `"expires"` | `'expires'` |
+| `emailRecords.erasureNote` | `"Not erased one by one: the email component nested in the backend keeps its records with no index by recipient, and every one goes with its retention."` | `'Not erased one by one: the email component nested in the backend keeps its records with no index by recipient, and every one goes with its retention.'` |
+| `emailRecords.retention` | `` "7 days after a final status, 30 days without one (`setupEmail({ retention })`)." `` | `` '7 days after a final status, 30 days without one (`setupEmail({ retention })`).' `` |
+| `emailRecords.exported` | `false` | `false` |
+| <a id="property-emailpreferences"></a> `emailPreferences` | \{ `capability`: `"email"`; `where`: `"component"`; `tables`: readonly \[`"emailContacts"`, `"emailTopicChoices"`, `"emailContactAliases"`\]; `holds`: `"The address's choice for each email topic and how it was made, its time zone, when it last clicked an email or used the app, and when marketing mail went to it in the last 7 days."`; `keyedBy`: readonly \[`"account"`, `"email"`\]; `erasure`: `"deleted"`; `erasureNote`: `"The contact and every choice of it are removed; the consents it gave stay on the consent ledger until the ledger's own erasure."`; `retention`: `"Until the account is erased."`; `exported`: `true`; \} | - |
+| `emailPreferences.capability` | `"email"` | `'email'` |
+| `emailPreferences.where` | `"component"` | `'component'` |
+| `emailPreferences.tables` | readonly \[`"emailContacts"`, `"emailTopicChoices"`, `"emailContactAliases"`\] | - |
+| `emailPreferences.holds` | `"The address's choice for each email topic and how it was made, its time zone, when it last clicked an email or used the app, and when marketing mail went to it in the last 7 days."` | 'The address\\'s choice for each email topic and how it was made, its time zone, when it last clicked an email or used the app, and when marketing mail went to it in the last 7 days.' |
+| `emailPreferences.keyedBy` | readonly \[`"account"`, `"email"`\] | - |
+| `emailPreferences.erasure` | `"deleted"` | `'deleted'` |
+| `emailPreferences.erasureNote` | `"The contact and every choice of it are removed; the consents it gave stay on the consent ledger until the ledger's own erasure."` | 'The contact and every choice of it are removed; the consents it gave stay on the consent ledger until the ledger\\'s own erasure.' |
+| `emailPreferences.retention` | `"Until the account is erased."` | `'Until the account is erased.'` |
+| `emailPreferences.exported` | `true` | `true` |
+| <a id="property-emailcontact"></a> `emailContact` | \{ `capability`: `"email"`; `where`: `"provider"`; `tables`: readonly \[`"email provider contact"`\]; `holds`: `"The address as a contact of the email provider, with the segments and topics it is in."`; `keyedBy`: readonly \[`"email"`\]; `erasure`: `"deleted"`; `erasureNote`: `"The contact is removed at the provider."`; `retention`: `"Until it is removed."`; `exported`: `false`; \} | - |
+| `emailContact.capability` | `"email"` | `'email'` |
+| `emailContact.where` | `"provider"` | `'provider'` |
+| `emailContact.tables` | readonly \[`"email provider contact"`\] | - |
+| `emailContact.holds` | `"The address as a contact of the email provider, with the segments and topics it is in."` | `'The address as a contact of the email provider, with the segments and topics it is in.'` |
+| `emailContact.keyedBy` | readonly \[`"email"`\] | - |
+| `emailContact.erasure` | `"deleted"` | `'deleted'` |
+| `emailContact.erasureNote` | `"The contact is removed at the provider."` | `'The contact is removed at the provider.'` |
+| `emailContact.retention` | `"Until it is removed."` | `'Until it is removed.'` |
+| `emailContact.exported` | `false` | `false` |
+| <a id="property-suppressions"></a> `suppressions` | \{ `capability`: `"email"`; `where`: `"component"`; `tables`: readonly \[`"suppressions"`\]; `holds`: `"The address, when the email provider stopped delivering to it after a hard bounce, a complaint or by hand: a copy of the provider's suppression list that sign-in reads before it sends a code."`; `keyedBy`: readonly \[`"email"`\]; `erasure`: `"deleted"`; `erasureNote`: `"The address's row is removed. The provider keeps its own suppression, which is what keeps mail from going to it."`; `retention`: `"While the provider suppresses the address; a week after it lifts the suppression."`; `exported`: `false`; \} | - |
+| `suppressions.capability` | `"email"` | `'email'` |
+| `suppressions.where` | `"component"` | `'component'` |
+| `suppressions.tables` | readonly \[`"suppressions"`\] | - |
+| `suppressions.holds` | `"The address, when the email provider stopped delivering to it after a hard bounce, a complaint or by hand: a copy of the provider's suppression list that sign-in reads before it sends a code."` | 'The address, when the email provider stopped delivering to it after a hard bounce, a complaint or by hand: a copy of the provider\\'s suppression list that sign-in reads before it sends a code.' |
+| `suppressions.keyedBy` | readonly \[`"email"`\] | - |
+| `suppressions.erasure` | `"deleted"` | `'deleted'` |
+| `suppressions.erasureNote` | `"The address's row is removed. The provider keeps its own suppression, which is what keeps mail from going to it."` | 'The address\\'s row is removed. The provider keeps its own suppression, which is what keeps mail from going to it.' |
+| `suppressions.retention` | `"While the provider suppresses the address; a week after it lifts the suppression."` | `'While the provider suppresses the address; a week after it lifts the suppression.'` |
+| `suppressions.exported` | `false` | `false` |
+| <a id="property-files"></a> `files` | \{ `capability`: `"data"`; `where`: `"component"`; `tables`: readonly \[`"files"`, `"fileUsage"`, `"shareLinks"`\]; `holds`: `` "The files an account uploaded through setupStorage and the images its jobs generated (`ctx.storeImage`), with their owner records (account, workspace, size, type) and quota counts, and the share links it turned on (the shared row, never the token)." ``; `keyedBy`: readonly \[`"account"`, `"entity"`\]; `erasure`: `"deleted"`; `erasureNote`: `"Its own files and every file of a workspace deleted with it are removed with their counts, and so are the links it shared; a file it uploaded to a workspace others keep stays with that workspace, its uploader the pseudonym."`; `retention`: `"Until released by the app or erased; an upload nobody claimed a day."`; `exported`: `true`; \} | - |
+| `files.capability` | `"data"` | `'data'` |
+| `files.where` | `"component"` | `'component'` |
+| `files.tables` | readonly \[`"files"`, `"fileUsage"`, `"shareLinks"`\] | - |
+| `files.holds` | `` "The files an account uploaded through setupStorage and the images its jobs generated (`ctx.storeImage`), with their owner records (account, workspace, size, type) and quota counts, and the share links it turned on (the shared row, never the token)." `` | `` 'The files an account uploaded through setupStorage and the images its jobs generated (`ctx.storeImage`), with their owner records (account, workspace, size, type) and quota counts, and the share links it turned on (the shared row, never the token).' `` |
+| `files.keyedBy` | readonly \[`"account"`, `"entity"`\] | - |
+| `files.erasure` | `"deleted"` | `'deleted'` |
+| `files.erasureNote` | `"Its own files and every file of a workspace deleted with it are removed with their counts, and so are the links it shared; a file it uploaded to a workspace others keep stays with that workspace, its uploader the pseudonym."` | `'Its own files and every file of a workspace deleted with it are removed with their counts, and so are the links it shared; a file it uploaded to a workspace others keep stays with that workspace, its uploader the pseudonym.'` |
+| `files.retention` | `"Until released by the app or erased; an upload nobody claimed a day."` | `'Until released by the app or erased; an upload nobody claimed a day.'` |
+| `files.exported` | `true` | `true` |
+| <a id="property-exports"></a> `exports` | \{ `capability`: `"auth"`; `where`: `"component"`; `tables`: readonly \[`"accountExports"`, `"accountExportParts"`\]; `holds`: `"The account's data exports, each a file behind a link, and the zip parts that bundle its files beside it."`; `keyedBy`: readonly \[`"account"`\]; `erasure`: `"deleted"`; `erasureNote`: `"Every export file, its zip parts and its record are removed."`; `retention`: `"The file an hour; its record a day, which the export limit counts."`; `exported`: `false`; \} | - |
+| `exports.capability` | `"auth"` | `'auth'` |
+| `exports.where` | `"component"` | `'component'` |
+| `exports.tables` | readonly \[`"accountExports"`, `"accountExportParts"`\] | - |
+| `exports.holds` | `"The account's data exports, each a file behind a link, and the zip parts that bundle its files beside it."` | 'The account\\'s data exports, each a file behind a link, and the zip parts that bundle its files beside it.' |
+| `exports.keyedBy` | readonly \[`"account"`\] | - |
+| `exports.erasure` | `"deleted"` | `'deleted'` |
+| `exports.erasureNote` | `"Every export file, its zip parts and its record are removed."` | `'Every export file, its zip parts and its record are removed.'` |
+| `exports.retention` | `"The file an hour; its record a day, which the export limit counts."` | `'The file an hour; its record a day, which the export limit counts.'` |
+| `exports.exported` | `false` | `false` |
+| <a id="property-deletions"></a> `deletions` | \{ `capability`: `"auth"`; `where`: `"component"`; `tables`: readonly \[`"accountDeletions"`\]; `holds`: "A deletion waiting out its grace period: the account's id, when it was asked for and when it runs, and a keyed hash of the token in the \\"keep my account\\" link."; `keyedBy`: readonly \[`"account"`\]; `erasure`: `"deleted"`; `erasureNote`: `"The record goes with the account, whether the grace period ended or an administrator removed it first."`; `retention`: `"Until the deletion is cancelled or runs."`; `exported`: `true`; \} | - |
+| `deletions.capability` | `"auth"` | `'auth'` |
+| `deletions.where` | `"component"` | `'component'` |
+| `deletions.tables` | readonly \[`"accountDeletions"`\] | - |
+| `deletions.holds` | "A deletion waiting out its grace period: the account's id, when it was asked for and when it runs, and a keyed hash of the token in the \\"keep my account\\" link." | 'A deletion waiting out its grace period: the account\\'s id, when it was asked for and when it runs, and a keyed hash of the token in the "keep my account" link.' |
+| `deletions.keyedBy` | readonly \[`"account"`\] | - |
+| `deletions.erasure` | `"deleted"` | `'deleted'` |
+| `deletions.erasureNote` | `"The record goes with the account, whether the grace period ended or an administrator removed it first."` | `'The record goes with the account, whether the grace period ended or an administrator removed it first.'` |
+| `deletions.retention` | `"Until the deletion is cancelled or runs."` | `'Until the deletion is cancelled or runs.'` |
+| `deletions.exported` | `true` | `true` |
+| <a id="property-erasures"></a> `erasures` | \{ `capability`: `"auth"`; `where`: `"component"`; `tables`: readonly \[`"accountErasures"`, `"accountErasureFailures"`\]; `holds`: `"An erasure in progress: the account's id and address, and the workspaces it deletes; and the plan of the app's part (the billing customer, the email contact) while a participant of it is retried."`; `keyedBy`: readonly \[`"account"`, `"email"`\]; `erasure`: `"deleted"`; `erasureNote`: `"Removed once every participant finished; one that kept failing stays for an operator to run again, at most 30 days."`; `retention`: `"Until the erasure finishes; a failed one 30 days."`; `exported`: `false`; \} | - |
+| `erasures.capability` | `"auth"` | `'auth'` |
+| `erasures.where` | `"component"` | `'component'` |
+| `erasures.tables` | readonly \[`"accountErasures"`, `"accountErasureFailures"`\] | - |
+| `erasures.holds` | `"An erasure in progress: the account's id and address, and the workspaces it deletes; and the plan of the app's part (the billing customer, the email contact) while a participant of it is retried."` | 'An erasure in progress: the account\\'s id and address, and the workspaces it deletes; and the plan of the app\\'s part (the billing customer, the email contact) while a participant of it is retried.' |
+| `erasures.keyedBy` | readonly \[`"account"`, `"email"`\] | - |
+| `erasures.erasure` | `"deleted"` | `'deleted'` |
+| `erasures.erasureNote` | `"Removed once every participant finished; one that kept failing stays for an operator to run again, at most 30 days."` | `'Removed once every participant finished; one that kept failing stays for an operator to run again, at most 30 days.'` |
+| `erasures.retention` | `"Until the erasure finishes; a failed one 30 days."` | `'Until the erasure finishes; a failed one 30 days.'` |
+| `erasures.exported` | `false` | `false` |
+| <a id="property-monitoringuser"></a> `monitoringUser` | \{ `capability`: `"monitoring"`; `where`: `"provider"`; `tables`: readonly \[`"monitoring service user"`\]; `holds`: `"Error reports and cron check-ins with ids, never an address or a name. The package sets no user on a report."`; `keyedBy`: readonly \[`"account"`\]; `erasure`: `"kept"`; `erasureNote`: `"Errors stop naming the account: nothing the package sends names it once it is deleted. Reports already sent keep their scrubbed contents until the service's retention removes them, because the service has no confirmed way to delete one user's events."`; `retention`: `"The service's own retention."`; `exported`: `false`; \} | - |
+| `monitoringUser.capability` | `"monitoring"` | `'monitoring'` |
+| `monitoringUser.where` | `"provider"` | `'provider'` |
+| `monitoringUser.tables` | readonly \[`"monitoring service user"`\] | - |
+| `monitoringUser.holds` | `"Error reports and cron check-ins with ids, never an address or a name. The package sets no user on a report."` | `'Error reports and cron check-ins with ids, never an address or a name. The package sets no user on a report.'` |
+| `monitoringUser.keyedBy` | readonly \[`"account"`\] | - |
+| `monitoringUser.erasure` | `"kept"` | `'kept'` |
+| `monitoringUser.erasureNote` | `"Errors stop naming the account: nothing the package sends names it once it is deleted. Reports already sent keep their scrubbed contents until the service's retention removes them, because the service has no confirmed way to delete one user's events."` | 'Errors stop naming the account: nothing the package sends names it once it is deleted. Reports already sent keep their scrubbed contents until the service\\'s retention removes them, because the service has no confirmed way to delete one user\\'s events.' |
+| `monitoringUser.retention` | `"The service's own retention."` | 'The service\\'s own retention.' |
+| `monitoringUser.exported` | `false` | `false` |
 
 ***
+
+### RECENT\_SIGN\_IN\_SECONDS
+
+```ts
+const RECENT_SIGN_IN_SECONDS: 600 = 600;
+```
+
+How recent a sign-in a sensitive action takes, in seconds: ten minutes.
+One constant for the whole package: Better Auth's `session.freshAge` (the
+passkey routes' own check), every row of the sensitive-action table that
+asks for a recent sign-in, and `requireRecentSignIn`'s default `within`.
+
+***
+
+### IMPERSONATION\_SESSION\_SECONDS
+
+```ts
+const IMPERSONATION_SESSION_SECONDS: 1800 = 1800;
+```
+
+How long a session an administrator opens by impersonating an account
+lasts, in seconds: thirty minutes, the longest the package allows. Better
+Auth's admin plugin keeps one an hour by default; an app's own
+`admin.impersonationSessionDuration` may only shorten it. When it ends,
+the administrator signs in again as themselves.
+
+***
+
+### SENSITIVE\_ACTIONS
+
+```ts
+const SENSITIVE_ACTIONS: Readonly<Record<string, SensitiveAction>> = ROWS;
+```
+
+The table, by Better Auth route (its path under the auth base path) or by
+scaffold function (`module:export`, as the client calls it). Reads appear
+where their impersonation rule or limit says something: an impersonated
+session may use only the routes whose row allows it.
+
+## Functions
 
 ### storesLastSignInCookie()
 
@@ -2017,3 +1868,57 @@ same choice.
 #### Returns
 
 `boolean`
+
+## References
+
+### AccountDeletion
+
+Re-exports [AccountDeletion](/docs/reference/api/use-account#accountdeletion)
+
+***
+
+### AccountExport
+
+Re-exports [AccountExport](/docs/reference/api/use-account#accountexport)
+
+***
+
+### AccountExportStatus
+
+Re-exports [AccountExportStatus](/docs/reference/api/use-account#accountexportstatus)
+
+***
+
+### AdminSession
+
+Re-exports [AdminSession](/docs/reference/api/use-admin-directory#adminsession)
+
+***
+
+### AdminUser
+
+Re-exports [AdminUser](/docs/reference/api/use-admin-directory#adminuser)
+
+***
+
+### AdminUserDetail
+
+Re-exports [AdminUserDetail](/docs/reference/api/use-admin-directory#adminuserdetail)
+
+***
+
+### AdminWorkspace
+
+Re-exports [AdminWorkspace](/docs/reference/api/use-admin-directory#adminworkspace)
+
+***
+
+### AdminWorkspaceDetail
+
+Re-exports [AdminWorkspaceDetail](/docs/reference/api/use-admin-directory#adminworkspacedetail)
+
+***
+
+### AdminWorkspaceMember
+
+Re-exports [AdminWorkspaceMember](/docs/reference/api/use-admin-directory#adminworkspacemember)

@@ -12,6 +12,56 @@ navigation:
 
 ## Interfaces
 
+### AccessPhaseState
+
+The launch phase as `getAccessPhase` answers it.
+
+#### Extended by
+
+- [`AccessConsole`](#accessconsole)
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="phase"></a> `phase` | [`AccessPhase`](#accessphase) | The phase the app is in now. |
+| <a id="phases"></a> `phases` | [`AccessPhase`](#accessphase)[] | The phases the app goes through, in order (`setupAccess`'s `phases`). |
+
+***
+
+### AccessConsole
+
+Everything the Access tab shows.
+
+#### Extends
+
+- [`AccessPhaseState`](#accessphasestate)
+
+#### Properties
+
+| Property | Type | Description | Inherited from |
+| ------ | ------ | ------ | ------ |
+| <a id="phase-1"></a> `phase` | [`AccessPhase`](#accessphase) | The phase the app is in now. | [`AccessPhaseState`](#accessphasestate).[`phase`](#phase) |
+| <a id="phases-1"></a> `phases` | [`AccessPhase`](#accessphase)[] | The phases the app goes through, in order (`setupAccess`'s `phases`). | [`AccessPhaseState`](#accessphasestate).[`phases`](#phases) |
+| <a id="invites"></a> `invites` | [`AccessInvite`](/docs/reference/api/access#accessinvite)[] | The newest codes and links, at most 200: the administrators' and server code's, never a member's ticket. | - |
+| <a id="membertickets"></a> `memberTickets` | [`AccessMemberTicket`](/docs/reference/api/access#accessmemberticket)[] | The member tickets that end last, at most 200 (`access.memberTickets`); none without the program. | - |
+| <a id="admissions"></a> `admissions` | [`AccessAdmission`](/docs/reference/api/access#accessadmission)[] | The newest invitations by address, at most 200. | - |
+
+***
+
+### AdmitResult
+
+What an admission did with each address it was given.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="admitted"></a> `admitted` | `string`[] | The addresses that hold an invitation now. |
+| <a id="skipped"></a> `skipped` | \{ `email`: `string`; `reason`: `"account"` \| `"malformed"` \| `"reserved"`; \}[] | The addresses it skipped, and why: `malformed`, `reserved` (a documentation or test domain), `account` (an account exists). |
+
+***
+
 ### AccessApiRefs
 
 The functions re-exported from your `backend/access.ts`.
@@ -20,15 +70,15 @@ The functions re-exported from your `backend/access.ts`.
 
 | Property | Type |
 | ------ | ------ |
-| <a id="getaccessphase"></a> `getAccessPhase?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, `Record`\<`string`, `never`\>, [`AccessPhaseState`](/docs/reference/api/access#accessphasestate)\> |
+| <a id="getaccessphase"></a> `getAccessPhase?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, `Record`\<`string`, `never`\>, [`AccessPhaseState`](#accessphasestate)\> |
 | <a id="checkinvite"></a> `checkInvite?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"public"`, \{ `code`: `string`; \}, \{ `status`: [`InviteStatus`](#invitestatus); \}\> |
-| <a id="getaccessconsole"></a> `getAccessConsole?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, `Record`\<`string`, `never`\>, [`AccessConsole`](/docs/reference/api/access#accessconsole) \| `null`\> |
+| <a id="getaccessconsole"></a> `getAccessConsole?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, `Record`\<`string`, `never`\>, [`AccessConsole`](#accessconsole) \| `null`\> |
 | <a id="setaccessphase"></a> `setAccessPhase?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"public"`, \{ `phase`: [`AccessPhase`](#accessphase); \}, `null`\> |
 | <a id="createinvite"></a> `createInvite?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"public"`, \{ `kind`: [`InviteKind`](#invitekind); `label`: `string`; `maxUses`: `number`; `expiresAt?`: `number`; \}, \{ `id`: `string`; `code`: `string`; \}\> |
 | <a id="revokeinvite"></a> `revokeInvite?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"public"`, \{ `id`: `string`; \}, `null`\> |
-| <a id="admitemails"></a> `admitEmails?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"public"`, \{ `emails`: `string`[]; `label?`: `string`; `email?`: `boolean`; \}, [`AdmitResult`](/docs/reference/api/access#admitresult)\> |
-| <a id="getmemberticket"></a> `getMemberTicket?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, `Record`\<`string`, `never`\>, [`MemberTicket`](/docs/reference/api/access#memberticket) \| `null`\> |
-| <a id="issuememberticket"></a> `issueMemberTicket?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"public"`, `Record`\<`string`, `never`\>, [`MemberTicket`](/docs/reference/api/access#memberticket)\> |
+| <a id="admitemails"></a> `admitEmails?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"public"`, \{ `emails`: `string`[]; `label?`: `string`; `email?`: `boolean`; \}, [`AdmitResult`](#admitresult)\> |
+| <a id="getmemberticket"></a> `getMemberTicket?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, `Record`\<`string`, `never`\>, [`MemberTicket`](#memberticket) \| `null`\> |
+| <a id="issuememberticket"></a> `issueMemberTicket?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"public"`, `Record`\<`string`, `never`\>, [`MemberTicket`](#memberticket)\> |
 
 ***
 
@@ -48,11 +98,11 @@ The functions re-exported from your `backend/access.ts`.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="phase"></a> `phase` | `ComputedRef`\<[`AccessPhase`](#accessphase) \| `undefined`\> | The app's launch phase, live: `'early-access'`, `'invite-only'` or `'public'`. `'public'` for an app without `backend/access.ts`. |
+| <a id="phase-2"></a> `phase` | `ComputedRef`\<[`AccessPhase`](#accessphase) \| `undefined`\> | The app's launch phase, live: `'early-access'`, `'invite-only'` or `'public'`. `'public'` for an app without `backend/access.ts`. |
 | <a id="ispublic"></a> `isPublic` | `ComputedRef`\<`boolean`\> | `true` once the app is public: anyone signs up. |
 | <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` until the phase is first read. |
 | <a id="isready"></a> `isReady` | `ComputedRef`\<`boolean`\> | `true` once the phase is known: read, or `'public'` in an app without `backend/access.ts`. |
-| <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the phase could not be read, else `null`. The read never throws. |
+| <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/server#backenderror) \| `null`\> | Why the phase could not be read, else `null`. The read never throws. |
 
 ***
 
@@ -76,7 +126,7 @@ The functions re-exported from your `backend/access.ts`.
 | <a id="check"></a> `check` | (`codeOrToken?`) => `Promise`\<[`InviteStatus`](#invitestatus) \| `null`\> | Check an invite code or an access link's token, and keep it for this tab while it is valid, so the next sign-in carries it. With no argument, it reads an access link's token from the address's fragment (`/invite#<token>`) and strips it from the address, or checks the one this tab keeps. Never rejects: a failed check is in `error`, and keeps the code for the next try; only an answer that it admits nobody drops it. |
 | <a id="status"></a> `status` | `Ref`\<[`InviteStatus`](#invitestatus) \| `null`\> | How the last check came out: `valid`, `expired`, `used-up`, `revoked` or `unknown`; `null` before one. |
 | <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while a check runs. |
-| <a id="error-1"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last check failed (a rate limit, say), else `null`. |
+| <a id="error-1"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/server#backenderror) \| `null`\> | Why the last check failed (a rate limit, say), else `null`. |
 | <a id="iskept"></a> `isKept` | `ComputedRef`\<`boolean`\> | Whether this tab keeps a valid code or token for its next sign-in. |
 | <a id="forget"></a> `forget` | () => `void` | Drop the kept code or token. |
 | <a id="linkchecked"></a> `linkChecked` | `Readonly`\<`Ref`\<`boolean`\>\> | `true` once the access link has been opened: with `fromAddress`, once the page mounted and the session settled (the server cannot read the fragment); from the start without it. |
@@ -102,15 +152,15 @@ The functions re-exported from your `backend/access.ts`.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="console"></a> `console` | `ComputedRef`\< \| [`AccessConsole`](/docs/reference/api/access#accessconsole) \| `null` \| `undefined`\> | The Access tab's data, live: the phase, the codes and links, the member tickets, the invitations by address. `null` for a caller who is no administrator, `undefined` while it is read. |
+| <a id="console"></a> `console` | `ComputedRef`\<[`AccessConsole`](#accessconsole) \| `null` \| `undefined`\> | The Access tab's data, live: the phase, the codes and links, the member tickets, the invitations by address. `null` for a caller who is no administrator, `undefined` while it is read. |
 | <a id="isloading-1"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` while it is first read. |
 | <a id="isready-1"></a> `isReady` | `ComputedRef`\<`boolean`\> | `true` once the first read has landed without an error, telling "nothing yet" from "nothing". |
 | <a id="ispending-1"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while a change is saved. |
-| <a id="error-2"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last change failed, else why the read failed (`forbidden` for a caller who is no administrator), else `null`. |
+| <a id="error-2"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/server#backenderror) \| `null`\> | Why the last change failed, else why the read failed (`forbidden` for a caller who is no administrator), else `null`. |
 | <a id="setphase"></a> `setPhase` | (`phase`) => `Promise`\<`void`\> | Move the app to a phase. Takes a recent sign-in. Rejects on failure. |
 | <a id="createinvite-1"></a> `createInvite` | (`input`) => `Promise`\<\{ `id`: `string`; `code`: `string`; \}\> | Make a code or a link and answer it, once. Takes a recent sign-in. Rejects on failure. |
 | <a id="revoke"></a> `revoke` | (`id`) => `Promise`\<`void`\> | Close a code, a link or a member's ticket, or delete an unused invitation by address. Takes a recent sign-in. Rejects on failure. |
-| <a id="admit"></a> `admit` | (`emails`, `label?`, `options?`) => `Promise`\<[`AdmitResult`](/docs/reference/api/access#admitresult)\> | Invite addresses: with no email, unless `email` asks for one ("Email them", about a hundred an hour). Takes a recent sign-in. Rejects on failure. |
+| <a id="admit"></a> `admit` | (`emails`, `label?`, `options?`) => `Promise`\<[`AdmitResult`](#admitresult)\> | Invite addresses: with no email, unless `email` asks for one ("Email them", about a hundred an hour). Takes a recent sign-in. Rejects on failure. |
 
 ***
 
@@ -130,15 +180,53 @@ The functions re-exported from your `backend/access.ts`.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="ticket"></a> `ticket` | `ComputedRef`\< \| [`MemberTicket`](/docs/reference/api/access#memberticket) \| `null` \| `undefined`\> | The signed-in member's ticket, live: `open` once the app is public, `off` while the program is, `none` until they ask for one, then `issued` with its token, its uses, the ones left and its end. `null` signed out, `undefined` while it is read. |
+| <a id="ticket"></a> `ticket` | `ComputedRef`\<[`MemberTicket`](#memberticket) \| `null` \| `undefined`\> | The signed-in member's ticket, live: `open` once the app is public, `off` while the program is, `none` until they ask for one, then `issued` with its token, its uses, the ones left and its end. `null` signed out, `undefined` while it is read. |
 | <a id="link"></a> `link` | `ComputedRef`\<`string` \| `null`\> | The link to share once issued, `<origin>/invite#<token>` on the page's own origin (on the server, the request's own host, never a forwarded one) and the `invite` page's path, else `null`. |
-| <a id="issue"></a> `issue` | () => `Promise`\<[`MemberTicket`](/docs/reference/api/access#memberticket)\> | Mint the member's ticket, or answer the one they hold. Rejects on failure, which `error` holds too. |
+| <a id="issue"></a> `issue` | () => `Promise`\<[`MemberTicket`](#memberticket)\> | Mint the member's ticket, or answer the one they hold. Rejects on failure, which `error` holds too. |
 | <a id="isloading-2"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` while the ticket is first read. |
 | <a id="isready-2"></a> `isReady` | `ComputedRef`\<`boolean`\> | `true` once the first read has landed without an error, telling "nothing yet" from "nothing". |
 | <a id="ispending-2"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while `issue` runs. |
-| <a id="error-3"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last `issue` failed, else why the read failed, else `null`. |
+| <a id="error-3"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/server#backenderror) \| `null`\> | Why the last `issue` failed, else why the read failed, else `null`. |
 
 ## Type Aliases
+
+### MemberTicket
+
+```ts
+type MemberTicket = 
+  | {
+  state: "open";
+}
+  | {
+  state: "off";
+}
+  | {
+  state: "none";
+  uses: number;
+}
+  | {
+  state: "issued";
+  token: string;
+  uses: number;
+  left: number;
+  expiresAt: number;
+};
+```
+
+A member's ticket as `getMemberTicket` answers it:
+
+- `open`: the app is public, and nobody needs a ticket;
+- `off`: the program is off now (`memberTickets({ enabled })` said so), or
+  for this member: one a member ticket admitted holds none, unless `chain`,
+  and an administrator revoked theirs (until it would have ended);
+- `none`: the member holds no ticket that works, and may ask for one of
+  `uses` (after a retired `AUTH_SECRET`, the uses their ticket has left:
+  asking gives it a new link);
+- `issued`: the member's access link token, for `/invite#<token>`, how many
+  new addresses it admits in all, how many it still admits, and when it
+  stops. Asking again answers the same ticket until it expires, used up or not.
+
+***
 
 ### AccessPhase
 
@@ -300,27 +388,3 @@ const { ticket, link, issue } = useMemberTicket()
   <p v-else-if="ticket?.state === 'issued'">{{ ticket.left }} of {{ ticket.uses }} left: {{ link }}</p>
 </template>
 ```
-
-## References
-
-### AccessConsole
-
-Re-exports [AccessConsole](/docs/reference/api/access#accessconsole)
-
-***
-
-### AccessPhaseState
-
-Re-exports [AccessPhaseState](/docs/reference/api/access#accessphasestate)
-
-***
-
-### AdmitResult
-
-Re-exports [AdmitResult](/docs/reference/api/access#admitresult)
-
-***
-
-### MemberTicket
-
-Re-exports [MemberTicket](/docs/reference/api/access#memberticket)

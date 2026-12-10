@@ -1,6 +1,6 @@
 {
   "entry": "./flags",
-  "source": "src/convex/flags/index.ts",
+  "source": "src/convex/entries/flags.ts",
   "kind": "convex",
   "exports": [
     "BACKEND_FLAGS",
@@ -8,7 +8,6 @@
     "MAINTENANCE_MESSAGE_MAX",
     "ROLLOUT_BUCKETS",
     "defineFlags",
-    "flagBucket",
-    "setupFlags"
+    "flagBucket"
   ]
 }

@@ -61,7 +61,7 @@ The `email` function group re-exported from your `backend/email.ts`.
 | <a id="code"></a> `code` | `ComputedRef`\<`string` \| `undefined`\> | The first six-digit code in the newest message — a sign-in code, typically. |
 | <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` until the first read for the current address lands; `false` without one. |
 | <a id="isready"></a> `isReady` | `ComputedRef`\<`boolean`\> | `true` once the first read has landed without an error, telling "nothing yet" from "nothing". |
-| <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the inbox could not be read, or `null`. |
+| <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/server#backenderror) \| `null`\> | Why the inbox could not be read, or `null`. |
 
 ## Functions
 

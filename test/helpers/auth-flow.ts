@@ -6,7 +6,7 @@ import type { AuthBuildOptions, AuthRateLimitName } from '../../src/convex/auth/
 import { buildAuthOptions } from '../../src/convex/auth/better-auth-options'
 import type { AuthRuntime } from '../../src/convex/auth/runtime'
 import { tables } from '#hub/component-schema'
-import { DEFAULT_LIMITS } from 'nuxt-backend/rate-limit'
+import { DEFAULT_LIMITS } from 'nuxt-backend/server'
 
 // Real Better Auth on a memory database, with the package's options and a
 // request runtime: what the route-level tests drive through `auth.handler`.

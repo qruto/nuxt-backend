@@ -288,7 +288,7 @@ export async function probeWebhookRoute(url: string): Promise<{ state: 'mounted'
  * means it is (signature verification correctly rejected the empty probe).
  */
 async function webhookRouteFindings(siteUrl: string, { ai, wants, prod }: { ai: boolean, wants: (group: FindingGroup) => boolean, prod: boolean }): Promise<PreflightFinding[]> {
-  // `group` is also the route group registerBackendRoutes takes.
+  // `group` is also the key of `defineBackend` that turns the route on.
   const routes: Array<{ id: 'billing-webhook-route' | 'email-webhook-route' | 'ai-stream-route', path: string, group: FindingGroup, secret: string | null }> = [
     { id: 'billing-webhook-route', path: '/billing/events', group: 'billing', secret: 'BILLING_WEBHOOK_SECRET' },
     { id: 'email-webhook-route', path: '/email/events', group: 'email', secret: 'EMAIL_WEBHOOK_SECRET' },
@@ -300,7 +300,7 @@ async function webhookRouteFindings(siteUrl: string, { ai, wants, prod }: { ai: 
     const url = `${siteUrl.replace(/\/+$/, '')}${route.path}`
     const { state, status } = await probeWebhookRoute(url)
     if (state === 'missing') {
-      return finding(route.id, 'fail', `${route.path} is not mounted on the deployment.`, `Pass \`${route.group}\` to registerBackendRoutes in http.ts and deploy.`)
+      return finding(route.id, 'fail', `${route.path} is not mounted on the deployment.`, `Keep the managed backend/http.ts, which mounts it once backend.ts sets \`${route.group}\`, and deploy.`)
     }
     if (state === 'fail-closed' && route.secret) {
       // The same designed degradation the *_WEBHOOK_SECRET findings report:

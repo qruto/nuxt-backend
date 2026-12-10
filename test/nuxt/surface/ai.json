@@ -1,6 +1,6 @@
 {
   "entry": "./ai",
-  "source": "src/convex/ai/index.ts",
+  "source": "src/convex/entries/ai.ts",
   "kind": "convex",
   "exports": [
     "DEFAULT_THRESHOLDS",
@@ -11,7 +11,6 @@
     "openaiModeration",
     "priceTokens",
     "retryable",
-    "setupAi",
     "vJobEnd",
     "vOwedCharge"
   ]

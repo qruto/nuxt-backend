@@ -12,6 +12,85 @@
     },
     {
       "release": "0.7.0",
+      "kind": "export",
+      "from": "setupRateLimiter",
+      "to": "defineBackend({ limits })",
+      "change": "removed",
+      "section": "One file, `backend.ts`, wires the backend",
+      "note": "one shared limiter: your own limits merge into `DEFAULT_LIMITS` through the `limits` option, and `backend.rateLimiter` checks them",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts"
+      ],
+      "match": "\\bsetupRateLimiter\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#one-file-backendts-wires-the-backend"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "registerBackendRoutes",
+      "to": "nuxt-backend/http",
+      "change": "removed",
+      "section": "Nineteen import paths, one per domain",
+      "note": "the managed `http.ts` re-exports the package's router, `export { default } from 'nuxt-backend/http'`; custom route paths are the `routes` option",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts"
+      ],
+      "match": "\\bregisterBackendRoutes\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#nineteen-import-paths-one-per-domain"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "import",
+      "from": "nuxt-backend/http",
+      "to": "nuxt-backend/http",
+      "change": "reshaped",
+      "section": "Nineteen import paths, one per domain",
+      "note": "exports the router as its default, for the managed `http.ts`; `registerBackendRoutes` is gone",
+      "scope": [
+        "backend/http.ts",
+        "convex/http.ts"
+      ],
+      "match": "(['\"])nuxt-backend\\/http\\1",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#nineteen-import-paths-one-per-domain"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "import",
+      "from": "nuxt-backend/rate-limit",
+      "to": "nuxt-backend/server",
+      "change": "renamed",
+      "section": "Nineteen import paths, one per domain",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "vitest.config.ts",
+        "eslint.config.*"
+      ],
+      "match": "(['\"])nuxt-backend\\/rate-limit\\1",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#nineteen-import-paths-one-per-domain"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "import",
+      "from": "nuxt-backend/monitoring",
+      "to": "nuxt-backend/server",
+      "change": "renamed",
+      "section": "Nineteen import paths, one per domain",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "vitest.config.ts",
+        "eslint.config.*"
+      ],
+      "match": "(['\"])nuxt-backend\\/monitoring\\1",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#nineteen-import-paths-one-per-domain"
+    },
+    {
+      "release": "0.7.0",
       "from": "workflow.list",
       "to": "workflow.list",
       "change": "reshaped",
@@ -36,6 +115,320 @@
       "section": "The package requires Convex 1.49, and the workflow component moves to 0.5",
       "note": "the workflow component 0.5 pages with Convex's own pagination: a cursor kept from before the upgrade is no longer valid, and a query that paginates anything else cannot call it",
       "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-package-requires-convex-149-and-the-workflow-component-moves-to-05"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "setupEmail",
+      "to": "defineBackend({ email })",
+      "change": "removed",
+      "section": "One file, `backend.ts`, wires the backend",
+      "note": "the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'`",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts"
+      ],
+      "match": "\\bsetupEmail\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#one-file-backendts-wires-the-backend"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "setupAccess",
+      "to": "defineBackend({ access })",
+      "change": "removed",
+      "section": "One file, `backend.ts`, wires the backend",
+      "note": "the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'`",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts"
+      ],
+      "match": "\\bsetupAccess\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#one-file-backendts-wires-the-backend"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "setupWaitlist",
+      "to": "defineBackend({ waitlist })",
+      "change": "removed",
+      "section": "One file, `backend.ts`, wires the backend",
+      "note": "the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'`",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts"
+      ],
+      "match": "\\bsetupWaitlist\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#one-file-backendts-wires-the-backend"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "setupFlags",
+      "to": "defineBackend({ flags })",
+      "change": "removed",
+      "section": "One file, `backend.ts`, wires the backend",
+      "note": "the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'`",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts"
+      ],
+      "match": "\\bsetupFlags\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#one-file-backendts-wires-the-backend"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "setupWorkflows",
+      "to": "backend.workflows",
+      "change": "removed",
+      "section": "One file, `backend.ts`, wires the backend",
+      "note": "the workflow manager is `backend.workflows`: `backend.workflows.start(ctx, ref, args)`",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts"
+      ],
+      "match": "\\bsetupWorkflows\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#one-file-backendts-wires-the-backend"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "setupAi",
+      "to": "defineBackend({ ai })",
+      "change": "removed",
+      "section": "One file, `backend.ts`, wires the backend",
+      "note": "the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'`",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts"
+      ],
+      "match": "\\bsetupAi\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#one-file-backendts-wires-the-backend"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "setupStorage",
+      "to": "defineBackend({ storage })",
+      "change": "removed",
+      "section": "One file, `backend.ts`, wires the backend",
+      "note": "the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'`",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts"
+      ],
+      "match": "\\bsetupStorage\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#one-file-backendts-wires-the-backend"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "setupNotifications",
+      "to": "defineBackend({ notifications })",
+      "change": "removed",
+      "section": "One file, `backend.ts`, wires the backend",
+      "note": "the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'`",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts"
+      ],
+      "match": "\\bsetupNotifications\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#one-file-backendts-wires-the-backend"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "import",
+      "from": "nuxt-backend/presence",
+      "to": "nuxt-backend/data",
+      "change": "renamed",
+      "section": "Nineteen import paths, one per domain",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "vitest.config.ts",
+        "eslint.config.*"
+      ],
+      "match": "(['\"])nuxt-backend\\/presence\\1",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#nineteen-import-paths-one-per-domain"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "import",
+      "from": "nuxt-backend/search",
+      "to": "nuxt-backend/data",
+      "change": "renamed",
+      "section": "Nineteen import paths, one per domain",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "vitest.config.ts",
+        "eslint.config.*"
+      ],
+      "match": "(['\"])nuxt-backend\\/search\\1",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#nineteen-import-paths-one-per-domain"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "import",
+      "from": "nuxt-backend/flags",
+      "to": "nuxt-backend/access",
+      "change": "renamed",
+      "section": "Nineteen import paths, one per domain",
+      "note": "these names only: `PausableService`",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "vitest.config.ts",
+        "eslint.config.*"
+      ],
+      "match": "\\b(?:PausableService)\\b[^;]*from (['\"])nuxt-backend\\/flags\\1",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#nineteen-import-paths-one-per-domain"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "import",
+      "from": "nuxt-backend/storage",
+      "to": "nuxt-backend/data",
+      "change": "renamed",
+      "section": "Nineteen import paths, one per domain",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "vitest.config.ts",
+        "eslint.config.*"
+      ],
+      "match": "(['\"])nuxt-backend\\/storage\\1",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#nineteen-import-paths-one-per-domain"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "import",
+      "from": "nuxt-backend/notifications",
+      "to": "nuxt-backend/email",
+      "change": "renamed",
+      "section": "Nineteen import paths, one per domain",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "vitest.config.ts",
+        "eslint.config.*"
+      ],
+      "match": "(['\"])nuxt-backend\\/notifications\\1",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#nineteen-import-paths-one-per-domain"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "setupAuth",
+      "to": "defineBackend({ auth })",
+      "change": "removed",
+      "section": "One file, `backend.ts`, wires the backend",
+      "note": "the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'`",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts"
+      ],
+      "match": "\\bsetupAuth\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#one-file-backendts-wires-the-backend"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "setupAudit",
+      "to": "defineBackend({ audit })",
+      "change": "removed",
+      "section": "One file, `backend.ts`, wires the backend",
+      "note": "the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'`",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts"
+      ],
+      "match": "\\bsetupAudit\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#one-file-backendts-wires-the-backend"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "setupAccount",
+      "to": "defineBackend({ account })",
+      "change": "removed",
+      "section": "One file, `backend.ts`, wires the backend",
+      "note": "the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'`",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts"
+      ],
+      "match": "\\bsetupAccount\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#one-file-backendts-wires-the-backend"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "setupAdmin",
+      "to": "defineBackend({ admin })",
+      "change": "removed",
+      "section": "One file, `backend.ts`, wires the backend",
+      "note": "the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'`",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts"
+      ],
+      "match": "\\bsetupAdmin\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#one-file-backendts-wires-the-backend"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "setupWebhooks",
+      "to": null,
+      "change": "removed",
+      "section": "One file, `backend.ts`, wires the backend",
+      "note": "the webhook delivery log needs no setup: `listAdminWebhooks` and `replayWebhook` arrive through the star",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts"
+      ],
+      "match": "\\bsetupWebhooks\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#one-file-backendts-wires-the-backend"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "import",
+      "from": "nuxt-backend/audit",
+      "to": "nuxt-backend/events",
+      "change": "renamed",
+      "section": "Nineteen import paths, one per domain",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "vitest.config.ts",
+        "eslint.config.*"
+      ],
+      "match": "(['\"])nuxt-backend\\/audit\\1",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#nineteen-import-paths-one-per-domain"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "import",
+      "from": "nuxt-backend/account",
+      "to": "nuxt-backend/auth",
+      "change": "renamed",
+      "section": "Nineteen import paths, one per domain",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "vitest.config.ts",
+        "eslint.config.*"
+      ],
+      "match": "(['\"])nuxt-backend\\/account\\1",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#nineteen-import-paths-one-per-domain"
     },
     {
       "release": "0.7.0",

@@ -13,6 +13,7 @@ import type { Pricing } from '#hub/billing-records'
 import type { Billing } from '../../src/convex/billing/types/surface'
 import { asUser, defineBackendTestApp, seedWorkspace } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
+import { registrationBackend } from '../helpers/registration-backend'
 
 // The free plan as a real subscription, and prices in two currencies, end to
 // end on the fake provider through the scaffold an app gets: a new
@@ -70,7 +71,7 @@ const testApp = defineBackendTestApp(defineSchema({}), {
   // A workspace the app made itself, queued for the free plan as registerBackendRoutes queues each new one.
   [`${SCAFFOLD}workspaces.ts`]: async () => {
     // The fixture runs the build; its `billing` is typed as the sources' `Billing`, as every `nuxt-backend/*` import is here.
-    const { billing } = (await import('../fixtures/registration/backend/backend') as unknown as { backend: { billing: Billing } }).backend
+    const { billing } = await registrationBackend<{ billing: Billing }>()
     return {
       created: mutationGeneric({ args: { entityId: v.string(), kind: v.optional(v.union(v.literal('workspace'), v.literal('user'))) }, handler: async (ctx, { entityId, kind }) => {
         await billing.entityCreated(ctx, { kind: kind ?? 'workspace', id: entityId })

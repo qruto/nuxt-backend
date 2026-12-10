@@ -180,7 +180,7 @@ async function send(reason: 'abuse' | 'sexual' | 'violence' | 'spam' | 'other') 
 The admin console's **Reports** tab, at `/admin?tab=reports`, lists open reports grouped by subject: requests to remove an intimate image first, by their 48-hour deadline, then the most reported. Tell the console how to show a subject and how to hide it, on `setupAdmin`, with the app's `email` for the emails a decision sends:
 
 ```ts [backend/admin.ts]
-import { setupAdmin } from 'nuxt-backend/admin'
+import { setupAdmin } from 'nuxt-backend/auth'
 import { components } from './_generated/api'
 import { email } from './email'
 

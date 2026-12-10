@@ -7,9 +7,9 @@ import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { backendError } from '#hub/errors'
 import { DIGITAL_SOURCE_TYPES, FORMAT_WRITERS } from '../../src/convex/ai/provenance/formats'
 import { readCredentials, type SigningCredentials, writeManifest } from '../../src/convex/ai/provenance/manifest'
-import { setupAi } from 'nuxt-backend/ai'
+import { setupAi } from '#hub/ai'
 import type { Billing } from 'nuxt-backend/billing'
-import { setupRateLimiter } from 'nuxt-backend/rate-limit'
+import { setupRateLimiter } from '#hub/rate-limit'
 import { generateProvenanceCredentials } from '../../src/provenance-keys'
 
 // ctx.storeImage at its edges, the way a metered action of the app's calls

@@ -4,7 +4,7 @@ import { componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric
 import { v } from 'convex/values'
 import presenceTest from '@convex-dev/presence/test'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
-import { setupPresence } from 'nuxt-backend/presence'
+import { setupPresence } from '#hub/presence'
 
 // Who is here, behind the backend's sign-in: a heartbeat counts the signed-in
 // account, the room may refuse it, and the room lists its people by name.

@@ -1,6 +1,5 @@
 import { backendEnvironment } from 'nuxt-backend/app'
-import { defineRetention } from 'nuxt-backend/functions'
-import { DAY } from 'nuxt-backend/rate-limit'
+import { defineRetention, DAY } from 'nuxt-backend/server'
 import { v } from 'convex/values'
 import { components, internal } from './_generated/api'
 import { internalMutation, type MutationCtx, query, type QueryCtx } from './_generated/server'

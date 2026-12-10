@@ -11,6 +11,7 @@ import type { Billing } from '../../src/convex/billing/types/surface'
 import type { Pricing } from '#hub/billing-records'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
+import { registrationBackend } from '../helpers/registration-backend'
 
 // Promotions end to end on the fake provider: the catalog's discounts
 // synced by `billing sync`, then applied by key at checkout (a client names
@@ -77,7 +78,7 @@ const testApp = defineBackendTestApp(defineSchema({}), {
   // applies, and a discount put on a subscription.
   [`${SCAFFOLD}promotions.ts`]: async () => {
     // The fixture runs the build; its `billing` is typed as the sources' `Billing`, as every `nuxt-backend/*` import is here.
-    const { billing } = (await import('../fixtures/registration/backend/backend') as unknown as { backend: { billing: Billing } }).backend
+    const { billing } = await registrationBackend<{ billing: Billing }>()
     const urls = { origin: SITE, successUrl: `${SITE}/billing` }
     return {
       founderCheckout: actionGeneric({ args: { productId: v.string() }, handler: (ctx, { productId }) => billing.checkout(ctx, { productIds: [productId], ...urls, discount: 'founder' }) }),
@@ -90,7 +91,7 @@ const testApp = defineBackendTestApp(defineSchema({}), {
   // Another billing setup with the cohort hook: every Pro checkout gets founder pricing.
   [`${SCAFFOLD}cohort.ts`]: async () => {
     const { setupBilling } = await import('nuxt-backend/billing')
-    const { email } = (await import('../fixtures/registration/backend/backend') as unknown as { backend: { email: Parameters<typeof setupBilling>[1]['email'] } }).backend
+    const { email } = await registrationBackend<{ email: Parameters<typeof setupBilling>[1]['email'] }>()
     const { catalog } = await import('../fixtures/registration/backend/billing.generated') as { catalog: Parameters<typeof setupBilling>[1]['catalog'] }
     const cohort = setupBilling(componentsGeneric() as never, {
       email,

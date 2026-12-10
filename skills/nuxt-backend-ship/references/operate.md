@@ -8,7 +8,7 @@ With `@sentry/nuxt` installed and a DSN set (`MONITORING_DSN`, or the `NEXT_PUBL
 integration sets), the module wires the SDK: the browser and the Nuxt server (`backendAuth(event)`'s
 calls included) report errors, tagged `backend.function` and `backend.code` for a failed backend
 call. `MONITORING_DSN` on the deployment lets the backend's actions report (`reportError`,
-`reportingErrors` from `nuxt-backend/monitoring`, experimental) and its jobs check in
+`reportingErrors` from `nuxt-backend/server`, experimental) and its jobs check in
 (`checkIn`; a mutation job schedules an action that checks in as its last step). Reports carry
 `BACKEND_ENVIRONMENT`; only `production` and `sandbox` check jobs in. A refusal is never reported. Point an uptime check at `/api/backend/health`. In dev without a DSN, DevTools › Monitoring
 lists a local error log. Never invent or print a DSN.

@@ -49,7 +49,7 @@ What the Waitlist tab narrows its list by; an empty field narrows nothing.
 | <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` while it is first read. |
 | <a id="isready"></a> `isReady` | `ComputedRef`\<`boolean`\> | `true` once the first read has landed without an error, telling "nothing yet" from "nothing". |
 | <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while a change is saved. |
-| <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last change failed, else why the read failed (`forbidden` for a caller who is no administrator), else `null`. |
+| <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/server#backenderror) \| `null`\> | Why the last change failed, else why the read failed (`forbidden` for a caller who is no administrator), else `null`. |
 | <a id="admit"></a> `admit` | (`input`) => `Promise`\<`number`\> | Admit entries by id, or the next `next` in line; each gets one "You're in" email. Takes a recent sign-in. Rejects on failure. |
 | <a id="decline"></a> `decline` | (`ids`, `options?`) => `Promise`\<`number`\> | Decline entries; `abuse` removes them as abuse and takes back what they gave friends. Takes a recent sign-in. Rejects on failure. |
 | <a id="note"></a> `note` | (`id`, `note`) => `Promise`\<`void`\> | Keep a note on an entry. Takes a recent sign-in. Rejects on failure. |

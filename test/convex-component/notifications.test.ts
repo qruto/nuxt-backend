@@ -9,8 +9,9 @@ import schema from '#hub/component-schema'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { CHANNEL_GATES, CHANNELS } from '../../src/convex/components/backend/notifications'
 import { getBackendError } from '#hub/errors'
-import { setupAudit } from 'nuxt-backend/audit'
-import { type NotificationEntry, type NotificationsPage, setupNotifications, type UnreadCount } from 'nuxt-backend/notifications'
+import { setupAudit } from '#hub/audit'
+import type { NotificationEntry, NotificationsPage, UnreadCount } from 'nuxt-backend/email'
+import { setupNotifications } from '#hub/notifications'
 
 // The in-app inbox end to end: the app's audit instance (as `backend/audit.ts`
 // builds it, with the notifications instance beside it) records into the

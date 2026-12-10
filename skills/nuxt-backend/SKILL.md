@@ -44,7 +44,7 @@ no sign-in): https://mcp.nuxt-backend.dev/mcp.
   never the bare `query` and `mutation`. With `backend.auth:
   'convex-auth'`, read the caller with `getAuthUserId(ctx)` instead.
 - **Refusals are codes:** a `ConvexError` with a stable code. Read it with `getBackendError(error)`;
-  refuse from your own functions with `backendError(code, data)` from `nuxt-backend/functions`.
+  refuse from your own functions with `backendError(code, data)` from `nuxt-backend/server`.
 - **App data goes in app tables**, keyed by user id; the component owns its own schema.
 
 ## Task skills
@@ -58,9 +58,9 @@ Each feature has a task skill in `node_modules/nuxt-backend/skills/<name>/`, and
 - `nuxt-backend-growth`: launch phases, offers, referrals, gifts, lifecycle email and the funnel. 13 tasks; reach for `useBilling()`, `useCampaign()`, `useGifts()`.
 - `nuxt-backend-email`: transactional email, templates, delivery tracking, the dev inbox and notifications. 15 tasks; reach for `useSandboxInbox()`, `nuxt-backend/email`, `useEmailStatus()`.
 - `nuxt-backend-ai`: metered AI actions, streams and the job queue. 13 tasks; reach for `nuxt-backend/ai`, `useAiStream()`.
-- `nuxt-backend-data`: the function tiers, queries and mutations, errors, search, workflows, uploads, share links, presence, retention, tokens and the Convex components for counts, queues, cached actions, crons and migrations. 13 tasks; reach for `nuxt-backend/functions`, `nuxt-backend/search`, `nuxt-backend/presence`.
+- `nuxt-backend-data`: the function tiers, queries and mutations, errors, search, workflows, uploads, share links, presence, retention, tokens and the Convex components for counts, queues, cached actions, crons and migrations. 13 tasks; reach for `nuxt-backend/server`, `nuxt-backend/data`.
 - `nuxt-backend-ui`: the packaged pages and components, their parts, theming, labels, translation, slots, the headless composables and eject. 10 tasks; reach for `useLabels()`.
-- `nuxt-backend-ship`: provider setup, tests, deploying, production checks, monitoring, flags and kill switches, webhooks and rate limits. 41 tasks; reach for `billingProviderName()`, `nuxt-backend/rate-limit`, `nuxt-backend/http`.
+- `nuxt-backend-ship`: provider setup, tests, deploying, production checks, monitoring, flags and kill switches, webhooks and rate limits. 41 tasks; reach for `billingProviderName()`, `nuxt-backend/server`, `nuxt-backend/http`.
 - `nuxt-backend-upgrade`: moving an app to a new version, and every name a release renamed or removed. 2 tasks.
 <!-- /generated:router -->
 
@@ -113,27 +113,18 @@ name, [references/surface.json](references/surface.json) the same as data.
 
 <!-- generated:api -->
 - `nuxt-backend`
-- `nuxt-backend/auth`: `storesLastSignInCookie`, `setupAuth`
 - `nuxt-backend/server`: `defineBackend`
 - `nuxt-backend/api`
-- `nuxt-backend/http`: `registerBackendRoutes`
-- `nuxt-backend/functions`: `backendError`, `getBackendError`
-- `nuxt-backend/app`: `backendEnvironment`, `forwardEnv`
+- `nuxt-backend/http`
+- `nuxt-backend/auth`: `storesLastSignInCookie`
 - `nuxt-backend/billing`: `defineBillingCatalog`, `billingProviderName`
-- `nuxt-backend/email`: `setupEmail`, `escapeHtml`
-- `nuxt-backend/presence`: `setupPresence`
-- `nuxt-backend/rate-limit`: `setupRateLimiter`
-- `nuxt-backend/search`: `search`, `defineSearch`
-- `nuxt-backend/audit`: `defineActivation`, `setupAudit`
-- `nuxt-backend/access`: `setupAccess`, `setupWaitlist`
-- `nuxt-backend/account`: `setupAccount`
-- `nuxt-backend/admin`: `setupWebhooks`, `setupAdmin`
-- `nuxt-backend/flags`: `setupFlags`, `defineFlags`
-- `nuxt-backend/workflows`: `setupWorkflows`, `defineEmailSequence`
-- `nuxt-backend/ai`: `priceTokens`, `setupAi`
-- `nuxt-backend/storage`: `setupStorage`, `sniffContentType`
-- `nuxt-backend/notifications`: `setupNotifications`
-- `nuxt-backend/monitoring`: `isReportable`, `reportError`
+- `nuxt-backend/email`: `describeOrigin`, `escapeHtml`
+- `nuxt-backend/ai`: `arachnidShield`, `azureContentSafety`
+- `nuxt-backend/data`: `setupPresence`, `defineSearch`
+- `nuxt-backend/access`: `ACCESS_PHASES`
+- `nuxt-backend/flags`: `defineFlags`, `flagBucket`
+- `nuxt-backend/events`: `defineActivation`
+- `nuxt-backend/app`: `backendEnvironment`, `forwardEnv`
 - `nuxt-backend/convex.config`
 - `nuxt-backend/auth.config`: `defineBackendAuthConfig`, `defineAuthConfig`
 - `nuxt-backend/test`: `register`, `defineBackendTestApp`

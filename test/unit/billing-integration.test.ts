@@ -10,7 +10,7 @@ import { checkoutsCreate } from '@polar-sh/sdk/funcs/checkoutsCreate.js'
 import { customerSessionsCreate } from '@polar-sh/sdk/funcs/customerSessionsCreate.js'
 import { productsList } from '@polar-sh/sdk/funcs/productsList.js'
 import { BILLING_CAPABILITIES, type Billing, type BillingEntityCtx, setupBilling, type SpendReservation } from 'nuxt-backend/billing'
-import { setupEmail } from 'nuxt-backend/email'
+import { setupEmail } from '#hub/email'
 import { backendError, getBackendError } from '#hub/errors'
 
 // Stub the standalone provider SDK functions the billing helpers call so

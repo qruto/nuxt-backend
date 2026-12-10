@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DRAFT_ADDITIONS, DRAFT_RENAMES } from '../../src/guidance/renames'
+import { DRAFT_ADDITIONS, DRAFT_RENAMES, RENAMES } from '../../src/guidance/renames'
 import * as SECTIONS from '../../src/guidance/renames/0.7/sections'
 import before from '../fixtures/upgrade/0.6.0/surface.json'
 import next from '../fixtures/upgrade/0.7.0/surface.next.json'
@@ -18,6 +18,8 @@ const promised: Surface = next.entrypoints
 const has = (surface: Surface, path: string, name: string) => Boolean(surface[path]?.values.includes(name) || surface[path]?.types.includes(name))
 const anywhere = (surface: Surface, name: string) => Object.keys(surface).some(path => has(surface, path, name))
 const exportsOf = (surface: Surface) => Object.entries(surface).flatMap(([path, { values, types }]) => [...values, ...types].map(name => [path, name] as const))
+/** The draft and the 0.7.0 entries a lane has landed: together, every difference. */
+const ENTRIES = [...DRAFT_RENAMES, ...RENAMES.filter(entry => entry.release === '0.7.0')]
 
 describe('the 0.7.0 surface the spec promises', () => {
   it('has nineteen import paths, and the two `.js` aliases Convex imports: twenty-one subpaths', () => {
@@ -37,20 +39,20 @@ describe('the 0.7.0 surface the spec promises', () => {
 describe('the draft of the 0.7.0 rename map', () => {
   it('carries every 0.6.0 export that 0.7.0 drops', () => {
     const gone = exportsOf(old).filter(([, name]) => !anywhere(promised, name))
-    const carried = new Set(DRAFT_RENAMES.filter(entry => entry.kind === 'export').map(entry => entry.from))
+    const carried = new Set(ENTRIES.filter(entry => entry.kind === 'export').map(entry => entry.from))
     expect(gone.length).toBeGreaterThan(500)
     expect(gone.filter(([, name]) => !carried.has(name))).toEqual([])
   })
 
   it('carries every 0.6.0 export that moves to another import path', () => {
     const moved = exportsOf(old).filter(([path, name]) => anywhere(promised, name) && !has(promised, path, name))
-    const imports = DRAFT_RENAMES.filter(entry => entry.kind === 'import')
+    const imports = ENTRIES.filter(entry => entry.kind === 'import')
     expect(moved.length).toBeGreaterThan(60)
     expect(moved.filter(([path, name]) => !imports.some(entry => entry.from === path && has(promised, entry.to!, name)))).toEqual([])
   })
 
   it('renames an export to a name the 0.7.0 surface promises', () => {
-    const renamed = DRAFT_RENAMES.filter(entry => entry.kind === 'export' && entry.change !== 'removed')
+    const renamed = ENTRIES.filter(entry => entry.kind === 'export' && entry.change !== 'removed')
     expect(renamed.filter(entry => !anywhere(promised, entry.to!)).map(entry => entry.to)).toEqual([])
   })
 

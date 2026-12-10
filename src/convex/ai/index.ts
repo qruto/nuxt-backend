@@ -23,7 +23,6 @@
  * release; `useAiStream` on the Vue side is experimental with it.
  *
  * @module
- * @experimental
  */
 // The entry only re-exports: the public types live in ai/config.ts and
 // ai/pricing.ts, `setupAi` in ai/setup.ts. TypeDoc lists a page's symbols by
@@ -43,7 +42,6 @@ export type {
   InferenceRegion,
   MeteredModel,
   ModelStatus,
-  SetupAiConfig,
   AiGuestConfig,
   GuestClaim,
   MeteredUsage,
@@ -85,7 +83,6 @@ export type {
   JobRecord,
   JobQueue,
   JobQueueApi,
-  JobQueueComponents,
   JobStepContext,
   JobStepDefinition,
   JobTier,

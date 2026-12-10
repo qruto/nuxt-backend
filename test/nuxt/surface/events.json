@@ -1,11 +1,10 @@
 {
-  "entry": "./audit",
-  "source": "src/convex/events/index.ts",
+  "entry": "./events",
   "kind": "convex",
+  "source": "src/convex/entries/events.ts",
   "exports": [
     "BACKEND_EVENTS",
     "defineActivation",
-    "setupAudit",
     "vBackendEvent"
   ]
 }

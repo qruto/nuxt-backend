@@ -33,7 +33,7 @@ navigation:
 | <a id="email"></a> `email` | `ComputedRef`\<`string` \| `null`\> | The address the code goes to: the signed-in account's own, never one typed in. |
 | <a id="otp"></a> `otp` | `Ref`\<`string`\> | The code the person typed, for `verifyCode`. |
 | <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while a step's call runs. |
-| <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last step failed, or `null`: a closed passkey prompt (`invalid_input` on `passkey`), a wrong code, another account's passkey (`forbidden`, reason `other_account`), a rate limit. Read-only: `clearError()` or `back()` clears it. |
+| <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/server#backenderror) \| `null`\> | Why the last step failed, or `null`: a closed passkey prompt (`invalid_input` on `passkey`), a wrong code, another account's passkey (`forbidden`, reason `other_account`), a rate limit. Read-only: `clearError()` or `back()` clears it. |
 | <a id="retryafter"></a> `retryAfter` | `ComputedRef`\<`number` \| `null`\> | Seconds until a rate-limited step can be retried; `null` otherwise. |
 | <a id="withpasskey"></a> `withPasskey` | () => `Promise`\<`void`\> | Sign in again with a passkey on this device. Never rejects: a failure stays in `error`. |
 | <a id="sendcode"></a> `sendCode` | () => `Promise`\<`void`\> | Email a code to the account's own address → `verify-code`. Never rejects. |

@@ -40,7 +40,7 @@ const DEFAULT_WORKPOOL_OPTIONS = {
  *
  * @example
  * ```ts
- * import { setupWorkflows } from 'nuxt-backend/workflows'
+ * import { setupWorkflows } from 'nuxt-backend/data'
  * import { components } from './_generated/api'
  *
  * export const workflow = setupWorkflows(components)

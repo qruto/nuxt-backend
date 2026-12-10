@@ -5,7 +5,7 @@ import { replaceEarlierCodes } from '../../src/convex/auth/codes'
 import { disabledRoutes } from '../../src/convex/auth/guards'
 import type { AuthAccount } from '../../src/convex/auth/types'
 import type { EmailMessage } from '../../src/convex/email/templates'
-import { setupEmail } from 'nuxt-backend/email'
+import { setupEmail } from '#hub/email'
 
 /** The component's account instance: no workspace the user alone owns. */
 const account: AuthAccount = { forget: vi.fn(async () => {}), soleOwnerships: vi.fn(async () => []) } as unknown as AuthAccount

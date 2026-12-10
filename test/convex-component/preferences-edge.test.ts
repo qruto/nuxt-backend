@@ -5,7 +5,7 @@ import { v } from 'convex/values'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { confirmationToken, DAY_MS, unsubscribeToken } from '../../src/convex/email/preferences/rules'
-import { setupEmail } from 'nuxt-backend/email'
+import { setupEmail } from '#hub/email'
 
 // The preference center's edges, past email-preferences.test.ts: each
 // contact's write to the provider (found there already, its segment, its

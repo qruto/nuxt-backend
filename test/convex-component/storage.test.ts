@@ -5,7 +5,7 @@ import { v } from 'convex/values'
 import backendTest, { asUser, defineBackendTestApp, seedWorkspace } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { backendError, getBackendError } from '#hub/errors'
-import { setupStorage } from 'nuxt-backend/storage'
+import { setupStorage } from '#hub/storage'
 import { exifJpeg, jpegSegments, orientationOf } from '../helpers/images'
 
 // setupStorage over the mounted component, the way backend/storage.ts and a

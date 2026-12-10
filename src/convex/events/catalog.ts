@@ -1,5 +1,5 @@
 // The backend event catalog: every kind of event the package records on the
-// shared event path (`recordBackendEvent`, nuxt-backend/audit), with what
+// shared event path (`recordBackendEvent`, nuxt-backend/events), with what
 // its `data` carries, who reads it and what it derives. Runtime-neutral
 // (no Vue, no Convex runtime), so the component that stores the rows, the
 // auth layer that records them and the docs that list them read one table.

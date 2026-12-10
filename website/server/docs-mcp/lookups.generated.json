@@ -209,7 +209,7 @@
       "capability": "billing",
       "title": "Billing webhook route",
       "url": "/docs/reference/cli/diagnostics#billing-webhook-route",
-      "entry": "### `billing-webhook-route`\n\nAn unsigned empty POST to `/billing/events` on the site URL: `404` is not mounted and fails; `503` is mounted but fail-closed, its secret unset, and warns; any other 4xx is mounted and passes; any other status warns as unexpected, and an unreachable site warns.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `billing` | Billing webhook route | Fails when the route answers `404`; otherwise warns | A warning fails, except before billing launches | No |\n\n**Why it matters:** The provider delivers events there; unmounted, entitlements never refresh on their own. **Fix:** Mount it with `registerBackendRoutes` in `backend/http.ts`, and run `billing sync`. Check it again with `npx nuxt-backend doctor --only billing`."
+      "entry": "### `billing-webhook-route`\n\nAn unsigned empty POST to `/billing/events` on the site URL: `404` is not mounted and fails; `503` is mounted but fail-closed, its secret unset, and warns; any other 4xx is mounted and passes; any other status warns as unexpected, and an unreachable site warns.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `billing` | Billing webhook route | Fails when the route answers `404`; otherwise warns | A warning fails, except before billing launches | No |\n\n**Why it matters:** The provider delivers events there; unmounted, entitlements never refresh on their own. **Fix:** Keep the managed `backend/http.ts`, which mounts it once `backend.ts` sets `billing`, and run `billing sync`. Check it again with `npx nuxt-backend doctor --only billing`."
     },
     "billing-webhook-enabled": {
       "capability": "billing",
@@ -425,7 +425,7 @@
       "capability": "email",
       "title": "Email webhook route",
       "url": "/docs/reference/cli/diagnostics#email-webhook-route",
-      "entry": "### `email-webhook-route`\n\nAn unsigned empty POST to `/email/events` on the site URL: `404` is not mounted and fails; `503` is mounted but fail-closed, its secret unset, and warns; any other 4xx is mounted and passes; any other status warns as unexpected, and an unreachable site warns.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `email` | Email webhook route | Fails when the route answers `404`; otherwise warns | A warning fails | No |\n\n**Why it matters:** The provider delivers events there; unmounted, every delivery is lost. **Fix:** Mount it with `registerBackendRoutes` in `backend/http.ts`, and set `EMAIL_WEBHOOK_SECRET`. Check it again with `npx nuxt-backend doctor --only email`."
+      "entry": "### `email-webhook-route`\n\nAn unsigned empty POST to `/email/events` on the site URL: `404` is not mounted and fails; `503` is mounted but fail-closed, its secret unset, and warns; any other 4xx is mounted and passes; any other status warns as unexpected, and an unreachable site warns.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `email` | Email webhook route | Fails when the route answers `404`; otherwise warns | A warning fails | No |\n\n**Why it matters:** The provider delivers events there; unmounted, every delivery is lost. **Fix:** Keep the managed `backend/http.ts`, which mounts it, and set `EMAIL_WEBHOOK_SECRET`. Check it again with `npx nuxt-backend doctor --only email`."
     },
     "deployment-email-dev-inbox": {
       "capability": "email",
@@ -521,7 +521,7 @@
       "capability": "ai",
       "title": "AI stream route",
       "url": "/docs/reference/cli/diagnostics#ai-stream-route",
-      "entry": "### `ai-stream-route`\n\nAn unsigned empty POST to `/ai/stream` on the site URL: `404` is not mounted and fails; any 4xx is mounted and passes; any other status warns as unexpected, and an unreachable site warns. Checked once `backend/ai.ts` exists.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `ai` | AI stream route | Fails when the route answers `404`; otherwise warns | As in dev | No |\n\n**Why it matters:** `useAiStream` starts its streams there. **Fix:** Mount it with `registerBackendRoutes` in `backend/http.ts`. Check it again with `npx nuxt-backend doctor --only ai`."
+      "entry": "### `ai-stream-route`\n\nAn unsigned empty POST to `/ai/stream` on the site URL: `404` is not mounted and fails; any 4xx is mounted and passes; any other status warns as unexpected, and an unreachable site warns. Checked once `backend/ai.ts` exists.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `ai` | AI stream route | Fails when the route answers `404`; otherwise warns | As in dev | No |\n\n**Why it matters:** `useAiStream` starts its streams there. **Fix:** Keep the managed `backend/http.ts`, which mounts it once `backend.ts` sets `ai`. Check it again with `npx nuxt-backend doctor --only ai`."
     },
     "ai-components": {
       "capability": "ai",

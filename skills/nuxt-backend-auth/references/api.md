@@ -61,11 +61,14 @@ Nitro auto-imports, in server code: `backendAuth`.
 
 | Export | What it is |
 |---|---|
+| `ACCOUNT_DATA_SOURCES` | The package's participants, by key, in the order an erasure runs them. |
+| `IMPERSONATION_SESSION_SECONDS` | How long a session an administrator opens by impersonating an account lasts, in seconds: thirty minutes, the longest the package allows. |
 | `APIError` | Re-exported from `better-auth/api`. |
 | `storesLastSignInCookie()` | Whether the browser that signs in allowed the `preferences` purpose of optional storage: its choice rides in a first-party cookie of the consent manager (`backend.storage`), which the request carries. |
-| `setupAuth()` | The app's auth, from one call: the auth instance factory, the functions the scaffold re-exports. |
+| `RECENT_SIGN_IN_SECONDS` | How recent a sign-in a sensitive action takes, in seconds: ten minutes. |
+| `SENSITIVE_ACTIONS` | The table, by Better Auth route (its path under the auth base path) or by scaffold function (`module:export`, as the client calls it). |
 
-Types: `BackendPaths`, `AuthMutationCtx`, `AuthEmail`, `AuthRateLimitName`, `AuthRateLimiter`, `AuthCreatedUser`, `OnUserCreated`, `AuthDeletedUser`, `OnUserDeleted`, `CanSignInPurpose`, `CanSignInInput`, `CanSignInVerdict`, `CanSignIn`, `AuthAccount`, `AuthAudit`, `AuthIntegrations`, `AdminPluginOptions`, `WorkspaceOptions`, `WorkspaceHook`, `WorkspaceHookWorkspace`, `WorkspaceCreatedEvent`, `WorkspaceMemberEvent`, `WorkspaceInviteInput`, `AuthAccess`, `SetupAuthOptions`, `AuthSetupComponents`, `DeviceSession`, `SignInAlert`.
+Types: `AccountConsentCtx`, `AccountDataRecord`, `AccountDataSource`, `AccountDataSourceKey`, `AccountDeletion`, `AccountErasureTarget`, `AccountExport`, `AccountExportPart`, `AccountExportStatus`, `AccountReadCtx`, `AccountWriteCtx`, `ConsentDeclaration`, `ConsentDeclarations`, `ConsentsView`, `ConsentTerms`, `ConsentView`, `ErasureAction`, `ErasureKey`, `OnboardingState`, `StorageChoice`, `StoragePurpose`, `AdminInvitation`, `AdminMembership`, `AdminSession`, `AdminUser`, `AdminUserDetail`, `AdminUserPage`, `AdminWorkspace`, `AdminWorkspaceDetail`, `AdminWorkspaceMember`, `AdminWorkspacePage`, `WebhookDeliveryRow`, `WebhookOutcome`, `WebhookReplay`, `WebhookService`, `AdminPluginOptions`, `AuthCreatedUser`, `AuthDeletedUser`, `AuthMutationCtx`, `AuthRateLimitName`, `BackendPaths`, `CanSignIn`, `CanSignInInput`, `CanSignInPurpose`, `CanSignInVerdict`, `DeviceSession`, `OnUserCreated`, `OnUserDeleted`, `SignInAlert`, `WorkspaceCreatedEvent`, `WorkspaceHook`, `WorkspaceHookWorkspace`, `WorkspaceInviteInput`, `WorkspaceMemberEvent`, `WorkspaceOptions`, `SensitiveAction`, `SensitiveLimit`, `AccountOptions`, `AdminOptions`, `AuthOptions`.
 
 ### `nuxt-backend/auth.config`
 
@@ -81,41 +84,19 @@ Types: `BackendPaths`, `DefineBackendAuthConfigOptions`.
 
 | Export | What it is |
 |---|---|
-| `setupAccess()` | Launch your app in phases: early access with a waitlist, then invite only, then public. |
-| `setupWaitlist()` | Run a waitlist for early access: joins proven by the sign-in code (the double opt-in), a place for everyone waiting, a boost for each friend who joins through their link, waves an administrator admits from the console's Waitlist tab, and a mirror of the people who asked for launch news to the email provider. |
 | `ACCESS_PHASES` | Every launch phase, in order: an app lists the ones it goes through. |
 
-Types: `AccessCtx`, `AccessWriteCtx`, `AccessPhaseState`, `AccessInvite`, `AccessMemberTicket`, `AccessAdmission`, `AccessConsole`, `AdmitResult`, `AccessApi`, `MemberTicket`, `MemberTicketsOptions`, `MemberTicketsApi`, `MemberTickets`, `Access`, `SetupAccessOptions`, `AccessEmail`, `AccessComponents`, `SetupWaitlistOptions`, `Waitlist`, `WaitlistApi`, `WaitlistCaps`, `WaitlistConsole`, `WaitlistEntryRow`, `WaitlistPlace`, `WaitlistStatusView`, `WaitlistWaveStanding`, `WaitlistBoostOptions`, `WaitlistBoostRule`, `WaitlistOptions`, `WaitlistQuestions`, `WaitlistRule`, `WaitlistStatus`, `AccessPhase`, `AccessTicket`, `InviteKind`, `InviteStatus`.
+Types: `Access`, `AccessAdmission`, `AccessApi`, `AccessConsole`, `AccessCtx`, `AccessInvite`, `AccessMemberTicket`, `AccessPhase`, `AccessPhaseState`, `AccessTicket`, `AccessWriteCtx`, `AdmitResult`, `InviteKind`, `InviteStatus`, `MemberTicket`, `MemberTickets`, `MemberTicketsApi`, `MemberTicketsOptions`, `Waitlist`, `WaitlistApi`, `WaitlistBoostOptions`, `WaitlistBoostRule`, `WaitlistCaps`, `WaitlistConsole`, `WaitlistEntryRow`, `WaitlistOptions`, `WaitlistPlace`, `WaitlistQuestions`, `WaitlistRule`, `WaitlistStatus`, `WaitlistStatusView`, `WaitlistWaveStanding`, `PausableService`, `AccessOptions`.
 
-### `nuxt-backend/audit`
+### `nuxt-backend/events`
 
 | Export | What it is |
 |---|---|
-| `defineActivation()` | The activation checklist: three to seven first tasks that lead to value, each done when one of your own events (or one the package records) is recorded for the person. |
 | `BACKEND_EVENTS` | The package's event kinds, by type. |
+| `defineActivation()` | The activation checklist: three to seven first tasks that lead to value, each done when one of your own events (or one the package records) is recorded for the person. |
 | `vBackendEvent` | The event `onEvent` receives: the row as recorded, with its id and when it was recorded (epoch ms). |
-| `setupAudit()` | The shared event path: record an event of the package's catalog or of your own, read the activity trail back, and hear of every event. |
 
-Types: `CampaignTouch`, `Activation`, `ActivationScope`, `ActivationTask`, `ActivationTaskView`, `ActivationView`, `AppEventType`, `BackendEventData`, `BackendEventDefinition`, `BackendEventType`, `EventChannel`, `EventDataValue`, `EventDeliveries`, `EventFieldsOf`, `EventFieldType`, `EventFieldValue`, `EventReader`, `EventScope`, `RecordedBackendEvent`, `OnBackendEvent`, `BackendEventActor`, `BackendEventInput`, `RecordedEventResult`, `AuditParty`, `AuditEntry`, `AuditPage`, `AuditApi`, `SourceView`, `AuditCtx`, `Audit`, `SetupAuditOptions`, `AuditComponents`.
-
-### `nuxt-backend/account`
-
-| Export | What it is |
-|---|---|
-| `ACCOUNT_DATA_SOURCES` | The package's participants, by key, in the order an erasure runs them. |
-| `setupAccount()` | Export and complete erasure of an account. |
-
-Types: `ConsentDeclaration`, `ConsentDeclarations`, `StorageChoice`, `StoragePurpose`, `AccountDataRecord`, `AccountDataSourceKey`, `ErasureAction`, `ErasureKey`, `AccountDataSource`, `SetupAccountOptions`, `OnboardingState`, `AccountConsentCtx`, `AccountGate`, `ConsentView`, `ConsentTerms`, `ConsentsView`, `AccountExportPart`, `AccountExport`, `AccountDeletion`, `AccountExportStatus`, `AccountErasurePlan`, `AccountErasureTarget`, `AccountWriteCtx`, `AccountReadCtx`, `Account`, `AccountComponents`.
-
-### `nuxt-backend/admin`
-
-| Export | What it is |
-|---|---|
-| `setupWebhooks()` | The webhook delivery log and its replay, for administrators: the two functions `backend/webhooks.ts` re-exports, behind the admin console's Webhooks tab and DevTools' webhook feed. |
-| `IMPERSONATION_SESSION_SECONDS` | How long a session an administrator opens by impersonating an account lasts, in seconds: thirty minutes, the longest the package allows. |
-| `setupAdmin()` | The implementation of both. |
-
-Types: `SetupWebhooksOptions`, `WebhookDeliveryRow`, `WebhookOutcome`, `WebhookReplay`, `Webhooks`, `WebhooksApi`, `WebhooksComponents`, `WebhookService`, `FunnelBreakdownRow`, `FunnelCohort`, `FunnelDimension`, `FunnelReport`, `FunnelStep`, `PersonStep`, `AppealView`, `DescribedSubject`, `NoticeInput`, `ReportAppeal`, `ReportedSubject`, `ReportNotice`, `ReportReason`, `ReportsApi`, `ReportsConsole`, `ReportsOptions`, `ReportSubject`, `AdminUser`, `AdminUserPage`, `AdminMembership`, `AdminSession`, `AdminUserDetail`, `AdminWorkspace`, `AdminWorkspacePage`, `AdminWorkspaceMember`, `AdminInvitation`, `AdminWorkspaceDetail`, `AdminApi`, `Admin`, `SetupAdminOptions`, `SetupAdminReportsOptions`, `AdminWithReports`, `AdminComponents`.
+Types: `FunnelBreakdownRow`, `FunnelCohort`, `FunnelDimension`, `FunnelReport`, `FunnelStep`, `PersonStep`, `Activation`, `ActivationScope`, `ActivationTask`, `ActivationTaskView`, `ActivationView`, `AppEventType`, `AuditCtx`, `AuditEntry`, `AuditPage`, `AuditParty`, `BackendEventActor`, `BackendEventData`, `BackendEventDefinition`, `BackendEventInput`, `BackendEventType`, `CampaignTouch`, `EventChannel`, `EventDataValue`, `EventDeliveries`, `EventFieldsOf`, `EventFieldType`, `EventFieldValue`, `EventReader`, `EventScope`, `RecordedBackendEvent`, `SourceView`, `AuditOptions`.
 
 ## CLI
 

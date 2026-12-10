@@ -7,10 +7,12 @@ import { asUser, defineBackendTestApp, seedWorkspace } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { getBackendError } from '#hub/errors'
 import { type FunnelReport, weekOf } from '../../src/convex/events/funnel'
-import { setupAdmin } from 'nuxt-backend/admin'
-import { type AuditPage, setupAudit, type SourceView } from 'nuxt-backend/audit'
+import { setupAdmin } from '#hub/admin'
+import type { AuditPage, SourceView } from 'nuxt-backend/events'
+import { setupAudit } from '#hub/audit'
 import { lifecycleSettings } from '../../src/convex/email/lifecycle/index'
-import { defineFlags, type ExperimentResult, type FlagOverride, type FlagValues, setupFlags } from 'nuxt-backend/flags'
+import { defineFlags, type ExperimentResult, type FlagOverride, type FlagValues } from 'nuxt-backend/flags'
+import { setupFlags } from '#hub/flags'
 
 // The growth funnel over the mounted component: every event the app's
 // audit instance records is counted inside the deployment (sign-up,

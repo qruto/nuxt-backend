@@ -3,7 +3,7 @@ title: Run the admin console
 description: "Make the first administrator, then run /admin: every account and workspace, bans, roles, signed-out devices and impersonation, the activity trail, flags and system health, with useAdminDirectory, <AdminUsers>, setupAdmin and tabs of your own."
 kind: how-to
 capability: auth
-api: /docs/reference/api/admin
+api: /docs/reference/api/auth
 source: src/convex/auth/admin/index.ts
 navigation:
   title: Admin console
@@ -105,7 +105,7 @@ None of this is legal advice. [Moderate user content](/docs/ship/compliance/mode
 The scaffold's `backend/admin.ts` builds the console's reads:
 
 ```ts [backend/admin.ts]
-import { setupAdmin } from 'nuxt-backend/admin'
+import { setupAdmin } from 'nuxt-backend/auth'
 import { components } from './_generated/api'
 
 const admin = setupAdmin(components)

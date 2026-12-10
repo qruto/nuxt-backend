@@ -7,7 +7,7 @@ import { asUser, defineBackendTestApp, type TestUser, type TestUserOptions } fro
 import { RECENT_SIGN_IN_SECONDS } from '#hub/constants'
 import { type BackendErrorCode, getBackendError } from '#hub/errors'
 import { setupBilling } from 'nuxt-backend/billing'
-import { setupEmail } from 'nuxt-backend/email'
+import { setupEmail } from '#hub/email'
 import type { Backend } from 'nuxt-backend/server'
 import { confirmationToken, unsubscribeToken } from '../../src/convex/email/preferences/rules'
 import { catalog } from '../fixtures/registration/backend/billing.generated'
@@ -16,6 +16,7 @@ import { sha256Hex } from '../../src/convex/core/tokens'
 import { billingPolicies } from './authorization-policies/billing'
 import { CALLERS, type InputRule, OPT_IN_POLICIES, type Policy, POLICIES, type Probe, refusingRule } from './authorization-policies'
 import { GAPS } from './authorization-gaps'
+import { registrationBackend } from '../helpers/registration-backend'
 
 // Every public function of the scaffold an app gets, called the way an
 // attacker would: signed out, as someone else, as someone who no longer
@@ -37,7 +38,7 @@ const PACK = 'credits500'
 // imports are for the Convex bundler only.
 const scaffold = import.meta.glob(['../fixtures/registration/backend/*.ts', '!**/convex.config.ts', '!**/auth.config.ts'])
 /** The scaffold's backend, as backend.ts built it. */
-const scaffoldBackend = async () => (await import('../fixtures/registration/backend/backend') as unknown as { backend: Backend }).backend
+const scaffoldBackend = async () => await registrationBackend<Backend>()
 const PNG = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='), char => char.charCodeAt(0))
 /** The app's own modules beside backend.ts: a metered action, and what the seed writes as the app would. */
 const own = {

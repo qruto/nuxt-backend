@@ -5,6 +5,7 @@ import { getBackendError } from '#hub/errors'
 import type { Pricing } from '#hub/billing-records'
 import type { Billing } from '../../src/convex/billing/types/surface'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import { registrationBackend } from '../helpers/registration-backend'
 
 // Billing not launched yet: a production deployment with no provider token
 // (the provider's account review comes after early access), through the
@@ -54,7 +55,7 @@ afterAll(() => {
 describe('billing not launched on production', () => {
   test('the instance names the state and why', async () => {
     // The fixture runs the build; its `billing` is typed as the sources' `Billing`, as every `nuxt-backend/*` import is here.
-    const { billing } = (await import('../fixtures/registration/backend/backend') as unknown as { backend: { billing: Billing } }).backend
+    const { billing } = await registrationBackend<{ billing: Billing }>()
     expect(billing.launch).toEqual({ launched: false, reason: 'no_access_token' })
   })
 

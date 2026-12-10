@@ -292,8 +292,8 @@ The scaffolded `backend/` files compose the backend from `nuxt-backend/*`:
 - `setupAi` (`nuxt-backend/ai`) — metered actions and persisted token streams: rate-limited, prepaid-credit-metered with reserve → run → settle (a failed run costs nothing), usage ingested into the billing provider; models named as `provider/model` ids reach the AI Gateway through the AI SDK (`ai`, an optional peer), each call charged at the cost it reports, through the Convex AI Gateway on a paid Convex plan or the Vercel AI Gateway with `AI_GATEWAY_API_KEY`
 - `registerBackendRoutes` — one call mounts every inbound route: auth routes, `/billing/events`, `/email/events`, `/ai/stream`, the agent token exchange at `/mcp/exchange`, and the backend's health at `/backend/health`
 - `setupEmail` — transactional and marketing email, and the templates of every email the package sends (auth and billing send through it), in one layout with your brand and in each recipient's language (`messages`, `user.locale`)
-- `verifyHuman` (`nuxt-backend/functions`) — checks that a person makes a call of your own (a waitlist join, a form): a proof the app's server signed after its bot check, or a challenge answer verified on the deployment
-- `nuxt-backend/monitoring` — `reportError`, `reportingErrors` and `checkIn`: error reports and cron check-ins from your own actions, posted with `fetch` (no SDK in the backend; experimental)
+- `verifyHuman` (`nuxt-backend/server`) — checks that a person makes a call of your own (a waitlist join, a form): a proof the app's server signed after its bot check, or a challenge answer verified on the deployment
+- `nuxt-backend/server` — `reportError`, `reportingErrors` and `checkIn`: error reports and cron check-ins from your own actions, posted with `fetch` (no SDK in the backend; experimental)
 - `setupRateLimiter`, `setupWorkflows`, `defineSearch`. Counters, workpools, cached actions, aggregates, crons and migrations: import the Convex component directly
 
 ### CLI

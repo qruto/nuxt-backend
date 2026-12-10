@@ -130,7 +130,7 @@ export interface AiComponents {
 export interface AiBudget {
   /** Credits an entity may spend per window. */
   units: number
-  /** Window length in ms — `HOUR` / `DAY` from `nuxt-backend/rate-limit`. */
+  /** Window length in ms — `HOUR` / `DAY` from `nuxt-backend/server`. */
   period: number
   /**
    * The named limit the window is recorded under. Default `'aiBudget'` (see

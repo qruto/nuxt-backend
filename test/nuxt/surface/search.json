@@ -1,9 +1,0 @@
-{
-  "entry": "./search",
-  "source": "src/convex/data/search.ts",
-  "kind": "convex",
-  "exports": [
-    "defineSearch",
-    "search"
-  ]
-}

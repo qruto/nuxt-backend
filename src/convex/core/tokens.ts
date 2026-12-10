@@ -54,7 +54,7 @@ export function toHex(bytes: ArrayBuffer | Uint8Array): string {
  *
  * @example
  * ```ts
- * import { randomToken, sha256Hex } from 'nuxt-backend/functions'
+ * import { randomToken, sha256Hex } from 'nuxt-backend/server'
  *
  * const token = randomToken()
  * const tokenHash = await sha256Hex(token) // store this
@@ -79,7 +79,7 @@ export function randomToken(bytes: number = 32): string {
  *
  * @example
  * ```ts
- * import { sha256Hex } from 'nuxt-backend/functions'
+ * import { sha256Hex } from 'nuxt-backend/server'
  *
  * await sha256Hex('abc') // 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
  * ```
@@ -96,7 +96,7 @@ export async function sha256Hex(text: string): Promise<string> {
  *
  * @example
  * ```ts
- * import { normalizeEmail } from 'nuxt-backend/functions'
+ * import { normalizeEmail } from 'nuxt-backend/server'
  *
  * normalizeEmail('  Ana@Example.com ') // 'ana@example.com'
  * ```

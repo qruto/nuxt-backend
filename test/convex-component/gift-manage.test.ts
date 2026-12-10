@@ -11,7 +11,7 @@ import { AUTH_TIME_CLAIM } from '#hub/constants'
 import { getBackendError } from '#hub/errors'
 import { setupBilling } from 'nuxt-backend/billing'
 import type { BillingCatalogIds } from '#hub/billing-records'
-import { setupEmail } from 'nuxt-backend/email'
+import { setupEmail } from '#hub/email'
 import { asUser, defineBackendTestApp, seedWorkspace } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
 

@@ -4,7 +4,7 @@ import { cronJobs, defineSchema, defineTable, internalMutationGeneric, makeFunct
 import { v } from 'convex/values'
 import { defineBackendTestApp } from 'nuxt-backend/test'
 import { defineRetention, scheduleRetention } from '../../src/convex/core/retention'
-import { DAY } from 'nuxt-backend/rate-limit'
+import { DAY } from 'nuxt-backend/server'
 
 // defineRetention over a real Convex schema: the rows a pass deletes, the
 // batches it schedules itself, what a failing batch leaves behind, and the

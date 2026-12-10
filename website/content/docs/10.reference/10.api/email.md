@@ -1,6 +1,6 @@
 ---
 title: "nuxt-backend/email"
-description: "Every export of nuxt-backend/email, with its signature and where it is defined."
+description: "Email and notifications: the names of nuxt-backend/email. The domain is wired by defineBackend({ email, notifications }) (nuxt-backend/server)."
 kind: reference
 navigation:
   title: "nuxt-backend/email"
@@ -10,7 +10,28 @@ navigation:
 
 # nuxt-backend/email
 
+Email and notifications: the names of `nuxt-backend/email`. The domain is wired by `defineBackend({ email, notifications })` (`nuxt-backend/server`).
+
 ## Interfaces
+
+### EmailSequenceStep
+
+One email in an [defineEmailSequence](/docs/reference/api/data#defineemailsequence) drip.
+
+#### Type Parameters
+
+| Type Parameter |
+| ------ |
+| <a id="type-parameter-data"></a> `Data` |
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="after"></a> `after` | `number` | Delay before this step, in milliseconds from the previous one. |
+| <a id="email"></a> `email` | (`data`, `context`) => [`EmailMessage`](#emailmessage) \| `null` | Build the email for this step — or return `null` to skip it (e.g. the user already activated and the nudge is moot). `context` holds the recipient's language (`locale`, and `t` over the `messages` of the sequence's `email`) and the `brand`. The `html` (a fragment: build it with `html` from `nuxt-backend/email`, which escapes what it interpolates) goes into the layout every packaged email uses, and the `text` gets the footer's words; an `html` that is a whole document (`<html …>`) is sent as it is. |
+
+***
 
 ### LiveAnnouncement
 
@@ -203,54 +224,6 @@ What `syncInbound` reports to `nuxt-backend email sync`, and to `doctor --fix`, 
 
 ***
 
-### InboundRateLimiter
-
-The rate limits the contact form, inbound mail and the Inbox tab's replies spend, as `setupEmail({ rateLimiter })` takes them.
-
-#### Properties
-
-| Property | Type |
-| ------ | ------ |
-| <a id="limit"></a> `limit` | (`ctx`, `name`, `options?`) => `Promise`\<\{ `ok`: `boolean`; `retryAfter?`: `number`; \}\> |
-
-***
-
-### EmailComponents
-
-The component handle `setupEmail` reads from your generated `components`
-object: the package's all-in-one `backend` component, whose email functions
-the app reaches as `components.backend.email.*` (see
-`src/convex/components/backend/email.ts`). Pass the whole `components`
-object — the key is picked structurally.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="backend"></a> `backend` | \{ `email`: \{ `send`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, [`SendEmailOptions`](#sendemailoptions) & \{ `retention?`: [`EmailRetention`](#emailretention); `expiresAt?`: `number`; \}, `string` \| `null`\>; `sendSecret`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, [`SendEmailOptions`](#sendemailoptions) & \{ `retention?`: [`EmailRetention`](#emailretention); `expiresAt?`: `number`; \}, `string` \| `null`\>; `status`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `emailId`: `string`; \}, [`EmailStatus`](#emailstatus) \| `null`\>; `get`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `emailId`: `string`; \}, [`EmailRecord`](#emailrecord) \| `null`\>; `cancel`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `emailId`: `string`; \}, `null`\>; `cleanup`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `olderThanMs?`: `number`; \}, `null`\>; `cleanupAbandoned`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `olderThanMs?`: `number`; \}, `null`\>; `handleWebhook`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"internal"`, \{ `body`: `string`; `headers`: `Record`\<`string`, `string`\>; \}, \{ `status`: `number`; `body`: `string`; `type?`: `string`; \}\>; `inbox`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"internal"`, \{ `address`: `string`; \}, [`SandboxMessage`](#sandboxmessage)[]\>; \}; `webhooks`: `WebhookLogRefs`; `preferences?`: `unknown`; `announcements?`: `unknown`; `suppressions?`: `unknown`; `waitlist?`: `unknown`; `lifecycle?`: `unknown`; `inbound?`: `Record`\<`string`, `unknown`\>; `adapter?`: \{ `findOne`: `unknown`; \}; \} | - |
-| `backend.email` | \{ `send`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, [`SendEmailOptions`](#sendemailoptions) & \{ `retention?`: [`EmailRetention`](#emailretention); `expiresAt?`: `number`; \}, `string` \| `null`\>; `sendSecret`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, [`SendEmailOptions`](#sendemailoptions) & \{ `retention?`: [`EmailRetention`](#emailretention); `expiresAt?`: `number`; \}, `string` \| `null`\>; `status`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `emailId`: `string`; \}, [`EmailStatus`](#emailstatus) \| `null`\>; `get`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `emailId`: `string`; \}, [`EmailRecord`](#emailrecord) \| `null`\>; `cancel`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `emailId`: `string`; \}, `null`\>; `cleanup`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `olderThanMs?`: `number`; \}, `null`\>; `cleanupAbandoned`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `olderThanMs?`: `number`; \}, `null`\>; `handleWebhook`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"internal"`, \{ `body`: `string`; `headers`: `Record`\<`string`, `string`\>; \}, \{ `status`: `number`; `body`: `string`; `type?`: `string`; \}\>; `inbox`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"internal"`, \{ `address`: `string`; \}, [`SandboxMessage`](#sandboxmessage)[]\>; \} | - |
-| `backend.email.send` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, [`SendEmailOptions`](#sendemailoptions) & \{ `retention?`: [`EmailRetention`](#emailretention); `expiresAt?`: `number`; \}, `string` \| `null`\> | - |
-| `backend.email.sendSecret` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, [`SendEmailOptions`](#sendemailoptions) & \{ `retention?`: [`EmailRetention`](#emailretention); `expiresAt?`: `number`; \}, `string` \| `null`\> | A send that leaves no record: the `otp` template's codes. |
-| `backend.email.status` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `emailId`: `string`; \}, [`EmailStatus`](#emailstatus) \| `null`\> | - |
-| `backend.email.get` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `emailId`: `string`; \}, [`EmailRecord`](#emailrecord) \| `null`\> | - |
-| `backend.email.cancel` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `emailId`: `string`; \}, `null`\> | - |
-| `backend.email.cleanup` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `olderThanMs?`: `number`; \}, `null`\> | Pruning of the provider component's email records, which the component's maintenance also runs. |
-| `backend.email.cleanupAbandoned` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `olderThanMs?`: `number`; \}, `null`\> | - |
-| `backend.email.handleWebhook` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"internal"`, \{ `body`: `string`; `headers`: `Record`\<`string`, `string`\>; \}, \{ `status`: `number`; `body`: `string`; `type?`: `string`; \}\> | - |
-| `backend.email.inbox` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"internal"`, \{ `address`: `string`; \}, [`SandboxMessage`](#sandboxmessage)[]\> | The dev inbox: the mail a test address received, read from the provider's log of sent email (test mode only). |
-| `backend.webhooks` | `WebhookLogRefs` | - |
-| `backend.preferences?` | `unknown` | Each person's topic choices and the sending rules' counts (`setupEmail({ topics, caps })`). |
-| `backend.announcements?` | `unknown` | The announcements the admin console publishes, and their broadcasts. |
-| `backend.suppressions?` | `unknown` | The provider's suppression list, mirrored from its webhook events: what sign-in reads before it sends a code. |
-| `backend.waitlist?` | `unknown` | The waitlist, whose launch-news contacts a launch announcement goes to. |
-| `backend.lifecycle?` | `unknown` | Each person's runs of the lifecycle flows, and the events `email.automations.track` sends. |
-| `backend.inbound?` | `Record`\<`string`, `unknown`\> | The contact form and inbound mail, in a backend component that has them; `setupEmail({ inbound, contact })` needs it. |
-| `backend.adapter?` | \{ `findOne`: `unknown`; \} | The auth tables' reader, where the recipient's language and the sender's are read (`user.locale`). The generated `components` object has it; without it, every email is written in the default locale. |
-| `backend.adapter.findOne` | `unknown` | - |
-| <a id="ratelimiter"></a> `rateLimiter?` | `unknown` | The rate limiter component, when the app mounts one: the contact form and inbound mail spend its limits. |
-
-***
-
 ### SandboxMessage
 
 A message in the dev inbox: what test mode sent to one of the provider's
@@ -381,7 +354,7 @@ the provider's API.
 | `thread.subject?` | `string` \| `null` |
 | `thread.folder?` | `string` |
 | `thread.read?` | `boolean` |
-| <a id="email"></a> `email?` | \{ `id?`: `string`; `direction?`: `string`; `from?`: `string`; `to?`: `string`[]; `subject?`: `string` \| `null`; `received_at?`: `string`; \} |
+| <a id="email-1"></a> `email?` | \{ `id?`: `string`; `direction?`: `string`; `from?`: `string`; `to?`: `string`[]; `subject?`: `string` \| `null`; `received_at?`: `string`; \} |
 | `email.id?` | `string` |
 | `email.direction?` | `string` |
 | `email.from?` | `string` |
@@ -408,7 +381,7 @@ the provider's API.
 | <a id="id-4"></a> `id?` | `string` | - |
 | <a id="segment_ids"></a> `segment_ids?` | `string`[] | The segments the contact belongs to. |
 | <a id="audience_id"></a> ~~`audience_id?`~~ | `string` | **Deprecated** The provider still sends it; read `segment_ids`. |
-| <a id="email-1"></a> `email?` | `string` | - |
+| <a id="email-2"></a> `email?` | `string` | - |
 | <a id="first_name"></a> `first_name?` | `string` | - |
 | <a id="last_name"></a> `last_name?` | `string` | - |
 | <a id="unsubscribed"></a> `unsubscribed?` | `boolean` | - |
@@ -429,7 +402,7 @@ the provider's API.
 
 | Property | Type |
 | ------ | ------ |
-| <a id="email-2"></a> `email?` | `string` |
+| <a id="email-3"></a> `email?` | `string` |
 | <a id="topics-1"></a> `topics?` | \{ `id`: `string`; `subscription`: `"opt_in"` \| `"opt_out"`; \}[] |
 
 ***
@@ -449,7 +422,7 @@ the provider's API.
 | Property | Type |
 | ------ | ------ |
 | <a id="id-5"></a> `id?` | `string` |
-| <a id="email-3"></a> `email?` | `string` |
+| <a id="email-4"></a> `email?` | `string` |
 | <a id="origin"></a> `origin?` | `string` |
 | <a id="source_id"></a> `source_id?` | `string` \| `null` |
 | <a id="created_at-1"></a> `created_at?` | `string` |
@@ -532,40 +505,6 @@ so a change applies from the next email sent.
 
 ***
 
-### SetupEmailOptions
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="retention"></a> `retention?` | [`EmailRetention`](#emailretention) | How long the email records are kept, longer or shorter than the defaults (7 days after a final status, 30 days without one). Both are windows in milliseconds; the component's maintenance prunes by them. Secret emails (sign-in codes, account deletion) leave no record at all. |
-| <a id="templates"></a> `templates?` | [`EmailTemplateOverrides`](#emailtemplateoverrides) | Restyle any email the package sends, by template name: `otp`, `emailChanged`, `deletionScheduled`, `deletionCanceled`, `welcome`, `invite`, `gift`, `notification` and the rest of [EmailTemplates](#emailtemplates). Each override gets the template's data and its render context, the default included: `invite: (data, { byDefault }) => ({ ...byDefault(data), subject: 'Join us' })`. The `notification` override is every notification's email: switch on `data.type` to give a kind its own, and return `byDefault(data)` for the rest. |
-| <a id="brand"></a> `brand?` | \{ `name?`: `string`; `logo?`: `string`; `address?`: `string`; \} | The app the emails are sent for, as the layout's header and footer show it. `name` defaults to the display name of `EMAIL_FROM` (`Acme` in `Acme <hello@acme.com>`), then the host of `SITE_URL`. `logo` is the image the header shows in its place: an absolute URL, or a path on `SITE_URL` (`/logo.png`). Keep both as `appConfig.backend.brand` has them: the backend cannot read app config. |
-| `brand.name?` | `string` | - |
-| `brand.logo?` | `string` | - |
-| `brand.address?` | `string` | - |
-| <a id="topics-2"></a> `topics?` | `Readonly`\<`Record`\<`string`, [`EmailTopic`](#emailtopic)\>\> | The topics your app sends under, keyed by the name your code sends by: `send({ topic })` checks each person's choice, adds the one-click unsubscribe and the postal address, and sends from the marketing sender. `npx nuxt-backend email sync` creates them at the provider. **Example** `topics: { productNews: { name: 'Product news', description: 'New features, about once a month.', subscribedByDefault: false, doubleOptIn: true }, }` |
-| <a id="caps"></a> `caps?` | [`EmailCaps`](#emailcaps) | The rules every send under a topic follows, with lifecycle email and the email and push channels of notifications: `perWeek` (no default), `quietHours` in each person's time zone (no default) and `sunsetAfterDays` (180). |
-| <a id="contactproperties"></a> `contactProperties?` | `Readonly`\<`Record`\<`string`, `"string"` \| `"number"` \| [`EmailContactProperty`](#emailcontactproperty)\>\> | The values your app keeps on each contact at the provider, which lifecycle email and broadcasts read (`plan: { type: 'string', fallback: 'free' }`). `npx nuxt-backend email sync` creates them. |
-| <a id="lifecycle"></a> `lifecycle?` | [`EmailLifecycle`](#emaillifecycle) | The ready-made lifecycle flows to turn on, by name: `welcome`, `activationNudge`, `firstResult`, `creditsLow`, `trialEnding`, `checkoutAbandoned`, `winBack`, `stalled`, `annualSwitch`, `reviewAsk`. Each is a template and an automation at the email provider, which `npx nuxt-backend email sync` makes; the package starts and stops each person's run from its own events, and checks a lifecycle or marketing flow's email against the person's topic, the sunset rule, the weekly cap and the quiet hours when it is due. Lifecycle and marketing flows name the `topic` they go under. **Example** `lifecycle: { welcome: true, activationNudge: { topic: 'tips' }, firstResult: { event: 'app.strip_ready' }, winBack: { topic: 'offers', days: [7, 30] } }` |
-| <a id="theme"></a> `theme?` | [`EmailTheme`](#emailtheme) | The look of every email's layout: `colors` for the light scheme (the page `background`, the message `card`, its `text`, the `accent` of buttons and the code block and the `accentText` on it), `dark` for readers in dark mode (derived from `colors` where left out), and `fonts` (`heading`, `body`) as CSS font stacks. Every key is optional: what you leave out keeps the package's default. Colors are hex; setup refuses anything else. **Example** `theme: { colors: { background: '#fff7e6', accent: '#d500f9' }, fonts: { heading: "'Archivo Black', Arial, sans-serif" }, }` |
-| <a id="messages"></a> `messages?` | [`EmailMessages`](#emailmessages) | The emails' words in other languages, keyed by locale: pass the app's i18n message files as they are (`messages: { de, fr }`). The package's keys are read under `backend.email` (`backend.email.welcome.subject`), an app's own (for its overrides and `compose`) from the root. A key a language leaves out reads English. Each email is written in its recipient's language (`user.locale`) when the app serves it (`locales`, else the languages here), else in `defaultLocale`. An app key a language leaves out reads `defaultLocale`'s, then English. |
-| <a id="labels"></a> `labels?` | [`AppLabels`](#applabels) | The labels app config sets (`appConfig.backend.labels`): pass the `labels` of `labels.generated.ts`, which the module rewrites from app config, as the scaffold does. Every email, notification email and push reads them before `messages`, as the app's pages read them before its i18n messages, so copy written once in app config reaches both: the `email` group's words, a package notification kind's, and your own kinds' (`notifications.<kind>.title`). |
-| <a id="locales"></a> `locales?` | readonly `string`[] | The languages the app serves, as its `@nuxtjs/i18n` `locales` codes (`['en', 'de', 'es']`). An email is written, and its links prefixed, only in one of these or `defaultLocale`, so a link never carries a language the app's pages don't answer in. Default: the languages `messages` carries; with no `messages`, the package's own translations (ru, de, es, fr) and English, unless `localePaths` prefixes the links, which then stay in `defaultLocale`. Name them to use a translation of the package's that your `messages` don't carry. |
-| <a id="defaultlocale"></a> `defaultLocale?` | `string` | The language for a recipient whose own has no messages, and for one whose language is unknown (an invitee without an account, whose inviter's is unknown too). Default `'en'`. |
-| <a id="localepaths"></a> `localePaths?` | [`EmailLocalePaths`](#emaillocalepaths) | Whether the links the emails carry to the app's pages (an invitation, a gift) carry the recipient's language in their path, as your `@nuxtjs/i18n` `strategy` does: `prefix_except_default` turns `/accept-invitation` into `/fr/accept-invitation` for a French reader. Default `no_prefix`: links stay as they are. |
-| <a id="events"></a> `events?` | [`EmailWebhookEventHandlers`](#emailwebhookeventhandlers) | React to any verified provider event, keyed by its event name (`'email.bounced'`, `'contact.created'`, …). Handlers run **after** the component has verified the signature and updated delivery status — `useEmailStatus` already reflects the event. A handler throw answers 500, so the provider redelivers (deliveries are deduped once fully processed). **Guarantee** - Runs: in the webhook's HTTP action, after the email's delivery status is updated - Delivery: at least once: a delivery already processed answers 200 without running it again, but one that threw is redelivered - Order: as the provider delivers: no order across events - When it throws: logged as `handler_error`, answered 500, and the provider retries - Idempotency: key what it writes on the event's id |
-| <a id="onunknownevent"></a> `onUnknownEvent?` | (`ctx`, `event`) => `Promise`\<`void`\> | Called for a **verified** event whose type is outside the known catalog (a provider newer than this package). Acknowledged 202 when it returns; a throw answers 500, and the provider redelivers. **Guarantee** - Runs: in the webhook's HTTP action, for a verified event of a type this package does not know - Delivery: at least once: answered 202 when it returns, and redelivered when it throws - Order: as the provider delivers: no order across events - When it throws: logged as `handler_error`, answered 500, and the provider retries - Idempotency: key what it writes on the event's id |
-| <a id="inbound"></a> `inbound?` | [`InboundOptions`](#inboundoptions) | Mail sent to your app: the receiving domain, the support inbox and the hooks that handle replies and workspace mail. Unset, an `email.received` event goes to `events` alone. |
-| <a id="contact"></a> `contact?` | [`ContactOptions`](#contactoptions) | The contact form (`<ContactForm>`, `submitContactMessage`): where a message is copied when there is no support inbox. |
-| <a id="ratelimiter-1"></a> `rateLimiter?` | [`InboundRateLimiter`](#inboundratelimiter) | Your `setupRateLimiter` instance, for the limits the contact form and inbound mail spend (`contact`, `contactGlobal`, `inboundMail`, `inboundMailGlobal`, and `admin` for a reply from the Inbox tab), so your overrides of them apply. Default: the rate limiter component mounted as `rateLimiter`, with the package's limits. |
-| <a id="audit"></a> `audit?` | `Pick`\<[`Audit`](/docs/reference/api/audit#audit), `"recordBackendEvent"`\> | The app's `setupAudit` instance (`backend/audit.ts`): a bounce to an account's address is recorded through it (`email.bounced`), so it reaches its `onEvent` too. Without it, on the component's own trail. |
-| <a id="adminroles"></a> `adminRoles?` | readonly `string`[] | The app-wide roles that run the admin console's email tabs (Announcements, and the Inbox's reads and replies), read fresh. Default `['admin']`: pass the same as `setupAdmin` and `setupAuth({ admin })`. |
-| <a id="adminuserids"></a> `adminUserIds?` | readonly `string`[] | Accounts that run the email tabs whatever their role, by id: pass the same as `setupAdmin`. |
-| <a id="paths"></a> `paths?` | `Partial`\<[`BackendPaths`](/docs/reference/api/auth#backendpaths)\> | The app's paths, from the `paths.generated.ts` the Nuxt module writes from nuxt.config: an email's unsubscribe and confirmation links open `{SITE_URL}{paths.unsubscribe}` (`pages.unsubscribe`, `/unsubscribe` by default). |
-
-***
-
 ### Email
 
 #### Extended by
@@ -577,10 +516,10 @@ so a change applies from the next email sent.
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="api"></a> `api` | \{ `getEmailStatus`: `RegisteredQuery`\<`"public"`\>; `getSandboxInbox`: `RegisteredAction`\<`"public"`\>; `previewEmails`: `RegisteredQuery`\<`"internal"`\>; `sendEmailPreview`: `RegisteredMutation`\<`"internal"`\>; `syncEmail`: `RegisteredAction`\<`"internal"`\>; `submitContactMessage`: `RegisteredAction`\<`"public"`\>; `getInboxConsole`: `RegisteredQuery`\<`"public"`\>; `replyToInbox`: `RegisteredAction`\<`"public"`\>; `syncInbound`: `RegisteredAction`\<`"internal"`\>; \} & [`EmailPreferencesApi`](#emailpreferencesapi) & [`AnnouncementsApi`](#announcementsapi) & [`SuppressionsApi`](#suppressionsapi) | Ready-made, client-callable functions to re-export from your `backend/email.ts`: `getEmailStatus` (the reactive query behind `useEmailStatus`) and `getSandboxInbox` (behind `useSandboxInbox`). |
-| <a id="locales-1"></a> `locales` | readonly `string`[] | The languages the emails are written in: the default locale first, then each one `messages` has, and English. |
-| <a id="brand-1"></a> `brand` | () => [`EmailBrand`](#emailbrand-1) | The app the emails are sent for, as the deployment names it now: `brand.name`, else the display name of `EMAIL_FROM`, else the host of `SITE_URL`; and the logo. `setupAuth` names the app after it where Better Auth shows a name (a passkey prompt). |
+| <a id="locales"></a> `locales` | readonly `string`[] | The languages the emails are written in: the default locale first, then each one `messages` has, and English. |
+| <a id="brand"></a> `brand` | () => [`EmailBrand`](#emailbrand-1) | The app the emails are sent for, as the deployment names it now: `brand.name`, else the display name of `EMAIL_FROM`, else the host of `SITE_URL`; and the logo. `setupAuth` names the app after it where Better Auth shows a name (a passkey prompt). |
 | <a id="send"></a> `send` | (`ctx`, `options`) => `Promise`\<`string` \| `null`\> | Send an email (call from your own gated action or mutation). Without a `topic` it is transactional and always goes. With one, it goes only to a person in the topic, under the sending rules, from the marketing sender, with the one-click unsubscribe and the postal address; else it resolves `null` and logs why (`email.skipped_unsubscribed`, `email.skipped_capped`, `email.skipped_sunset`). |
-| <a id="topics-3"></a> `topics` | [`EmailTopics`](#emailtopics-1) | The topics `setupEmail` declares. |
+| <a id="topics-2"></a> `topics` | [`EmailTopics`](#emailtopics-1) | The topics `setupEmail` declares. |
 | <a id="automations"></a> `automations` | [`EmailAutomations`](#emailautomations-1) | Events your code sends the email provider's automations: `track(ctx, { event, userId, data })`. |
 | <a id="replyaddress"></a> `replyAddress` | (`ctx`, `options`) => `Promise`\<`string`\> | An address on the receiving domain (`setupEmail({ inbound: { domain } })`) that carries a person and a thread, for an email's `replyTo`. The same pair always gets the same address. A reply to it reaches `inbound.onReply`, once the sender passes DMARC and is that person's own address. |
 | <a id="render"></a> `render` | \<`Name`\>(`name`, `data`, `options?`) => `Promise`\<[`EmailMessage`](#emailmessage)\> | Render one of the package's emails, your override or the packaged default, without sending it: what a preview page or a test shows, in `locale` (the default locale without one). Resolves once an async override has rendered. |
@@ -637,6 +576,192 @@ Events the app sends the email provider's automations for one account's contact.
 
 ***
 
+### NotificationParty
+
+Someone a notification names. `administrator`: unnamed, to the account they acted on, and to everyone for what they did while acting as an account. `app`: nobody signed in. `erased`: an account since erased.
+
+#### Properties
+
+| Property | Type |
+| ------ | ------ |
+| <a id="kind-1"></a> `kind` | `"user"` \| `"you"` \| `"administrator"` \| `"app"` \| `"erased"` |
+| <a id="name-4"></a> `name` | `string` \| `null` |
+
+***
+
+### NotificationEntry
+
+One notification as the inbox reads it: ids and values, never the words (they are labels).
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="id-8"></a> `id` | `string` | - |
+| <a id="type-1"></a> `type` | `string` | The event's type: a kind of the package's catalog, or one of your own under `app.`. |
+| <a id="at-1"></a> `at` | `number` | When it was recorded, epoch ms. |
+| <a id="readat"></a> `readAt` | `number` \| `null` | When it was read; `null` while unread. |
+| <a id="channels"></a> `channels` | `string`[] | The channels it went out on. |
+| <a id="actor"></a> `actor` | [`NotificationParty`](#notificationparty) | Who did it. |
+| <a id="workspace"></a> `workspace` | \| \{ `id`: `string`; `name`: `string` \| `null`; \} \| `null` | The workspace it happened in, by its name now. |
+| <a id="entity"></a> `entity` | [`NotificationEntity`](#notificationentity) \| `null` | Whose plan, credits or gift a billing, gift or referral kind is about: `account` the reader's own (`billTo: 'user'`), `workspace` the one `workspace` names. `null` for every other kind. The inbox words an `account` one with the kind's `titleYours` and `bodyYours`. |
+| <a id="targetid"></a> `targetId` | `string` \| `null` | The thing acted on. |
+| <a id="link-3"></a> `link` | `string` \| `null` | Where it links, for a kind of your own (`notify`'s `link`); `null` for a package kind, which links to a ready-made page by its type. |
+| <a id="data-1"></a> `data` | `Record`\<`string`, `string` \| `number` \| `boolean` \| `string`[]\> | The kind's own fields. |
+
+***
+
+### NotificationsPage
+
+A page of notifications, newest first, as a paginated query answers.
+
+#### Properties
+
+| Property | Type |
+| ------ | ------ |
+| <a id="page"></a> `page` | [`NotificationEntry`](#notificationentry)[] |
+| <a id="isdone"></a> `isDone` | `boolean` |
+| <a id="continuecursor"></a> `continueCursor` | `string` |
+| <a id="pagestatus"></a> `pageStatus?` | `"SplitRecommended"` \| `"SplitRequired"` \| `null` |
+| <a id="splitcursor"></a> `splitCursor?` | `string` \| `null` |
+
+***
+
+### UnreadCount
+
+The unread count: exact up to 99, then `more`.
+
+#### Properties
+
+| Property | Type |
+| ------ | ------ |
+| <a id="count"></a> `count` | `number` |
+| <a id="more"></a> `more` | `boolean` |
+
+***
+
+### NotificationKindChoice
+
+One kind of notification on the profile: each channel it allows, on or off for the person.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="type-2"></a> `type` | `string` | The kind: an event type of the package's catalog, or one of your own under `app.`. |
+| <a id="channels-1"></a> `channels` | \{ `channel`: [`NotificationChannel`](#notificationchannel); `enabled`: `boolean`; \}[] | The channels the kind allows, in order, each with the person's choice (on until they turn it off). |
+
+***
+
+### PushConfig
+
+What `usePushSubscription` needs from the deployment: the public key a device subscribes with, `null` while push is off.
+
+#### Properties
+
+| Property | Type |
+| ------ | ------ |
+| <a id="publickey"></a> `publicKey` | `string` \| `null` |
+
+***
+
+### NotificationKind
+
+What one kind of the package's catalog does as a notification.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="audience"></a> `audience` | [`NotificationAudience`](#notificationaudience) | - |
+| <a id="page-1"></a> `page` | [`NotificationDestination`](#notificationdestination) | Where it links: the page the person manages what the event is about on. |
+| <a id="skipself"></a> `skipSelf?` | `true` | Nobody hears of what they did themselves (a role they changed, a plan they switched). |
+| <a id="transactional"></a> `transactional?` | `true` | News about the account's own safety or money: its email and push skip the weekly cap and the quiet hours ([NotifyKind.transactional](#transactional-1)). |
+| <a id="feature"></a> `feature?` | [`NotificationFeature`](#notificationfeature) | The billing feature that records it: the channel list leaves the kind out while the deployment has never used it. |
+
+***
+
+### NotifyEvent
+
+An event as a `notify` entry's `link` reads it: the row as recorded, before it has an id.
+
+#### Properties
+
+| Property | Modifier | Type | Description |
+| ------ | ------ | ------ | ------ |
+| <a id="type-3"></a> `type` | `readonly` | `string` | The event's type, under `app.`. |
+| <a id="actorid"></a> `actorId?` | `readonly` | `string` | Who acted; absent for the app itself. |
+| <a id="impersonatorid"></a> `impersonatorId?` | `readonly` | `string` | The administrator behind an impersonated session. |
+| <a id="subjectid"></a> `subjectId?` | `readonly` | `string` | The account it is about, who is notified. |
+| <a id="entityid"></a> `entityId?` | `readonly` | `string` | The workspace it happened in. |
+| <a id="targetid-1"></a> `targetId?` | `readonly` | `string` | The thing acted on. |
+| <a id="data-2"></a> `data?` | `readonly` | `Readonly`\<`Record`\<`string`, `string` \| `number` \| `boolean` \| `string`[]\>\> | The event's own flat values. |
+
+***
+
+### NotifyKind
+
+What one event of an app's own becomes.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="channels-2"></a> `channels` | readonly [`NotificationChannel`](#notificationchannel)[] | The channels it may use: `app` the inbox, `email` and `push` where the kind allows them. Narrowed by the channel matrix and by each person's choices. |
+| <a id="link-4"></a> `link?` | (`event`) => `string` \| `null` \| `undefined` | Where the notification links, from the event; a path of the app. Left out, it links nowhere. |
+| <a id="transactional-1"></a> `transactional?` | `boolean` | News the person is waiting for (a print they ordered is ready, a job of theirs failed): its email and push skip the weekly cap and the quiet hours, and its email does not count toward the cap, as a transactional email does not. The person's choice of channels still holds, and so does the email provider's suppression list. Leave it off for anything a person could read tomorrow. |
+
+***
+
+### Delivery
+
+One notification's delivery: who it is for, the event behind it and where it links.
+
+#### Properties
+
+| Property | Type |
+| ------ | ------ |
+| <a id="userid"></a> `userId` | `string` |
+| <a id="event-1"></a> `event` | [`NotifyEvent`](#notifyevent) & \{ `id`: `string`; `at`: `number`; \} |
+| <a id="link-5"></a> `link` | `string` \| `null` |
+
+***
+
+### ChannelHandler
+
+What a channel does to deliver one notification: the inbox writes its row
+in the transaction that recorded the event, and email and push, once
+they exist, enqueue their send there. It resolves `true` when the
+notification was delivered (or enqueued), and never throws what would
+roll the event back: the caller logs a failure and goes on.
+
+#### Type Parameters
+
+| Type Parameter |
+| ------ |
+| <a id="type-parameter-ctx-1"></a> `Ctx` |
+
+#### Methods
+
+##### deliver()
+
+```ts
+deliver(ctx, delivery): Promise<boolean>;
+```
+
+###### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `ctx` | `Ctx` |
+| `delivery` | [`Delivery`](#delivery-1) |
+
+###### Returns
+
+`Promise`\<`boolean`\>
+
+***
+
 ### EmailTopicPreference
 
 One topic as a person's preferences show it.
@@ -646,7 +771,7 @@ One topic as a person's preferences show it.
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="key"></a> `key` | `string` | - |
-| <a id="name-4"></a> `name` | `string` | - |
+| <a id="name-5"></a> `name` | `string` | - |
 | <a id="description-1"></a> `description` | `string` | - |
 | <a id="subscribed"></a> `subscribed` | `boolean` | Whether the person gets the topic's email. |
 | <a id="pending"></a> `pending` | `boolean` | Asked to join, waiting for the confirmation click of a double opt-in. |
@@ -661,7 +786,7 @@ What an unsubscribe or confirmation link opens: the topic it names (`null` for e
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="kind-1"></a> `kind` | `"confirm"` \| `"unsubscribe"` | - |
+| <a id="kind-2"></a> `kind` | `"confirm"` \| `"unsubscribe"` | - |
 | <a id="topic-1"></a> `topic` | \| \{ `key`: `string`; `name`: `string`; `description`: `string`; \} \| `null` | The topic, or `null` for an unsubscribe link from every topic. |
 | <a id="subscribed-1"></a> `subscribed` | `boolean` | For an unsubscribe link: whether the person still gets the topic's email (any topic, for every topic). |
 
@@ -693,7 +818,7 @@ One email topic: what people read on the unsubscribe page and their profile, and
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="name-5"></a> `name` | `string` | What people read: at most 50 characters (the provider's limit). |
+| <a id="name-6"></a> `name` | `string` | What people read: at most 50 characters (the provider's limit). |
 | <a id="description-2"></a> `description` | `string` | One line about what the topic sends and how often: at most 200 characters. |
 | <a id="subscribedbydefault"></a> `subscribedByDefault` | `boolean` | Whether people are in the topic until they leave. Keep it `false` for marketing, so people join on purpose. The provider cannot change a topic's default after it creates it. |
 | <a id="doubleoptin"></a> `doubleOptIn?` | `boolean` | Ask for a confirmation click before a person joins (a newsletter). |
@@ -727,7 +852,7 @@ One suppressed address, as the admin console lists it.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="email-5"></a> `email` | `string` | - |
+| <a id="email-6"></a> `email` | `string` | - |
 | <a id="origin-1"></a> `origin` | [`SuppressionOrigin`](#suppressionorigin) | - |
 | <a id="suppressedat"></a> `suppressedAt` | `number` | When the provider suppressed it, epoch ms. |
 
@@ -741,9 +866,9 @@ A page of suppressed addresses, newest first.
 
 | Property | Type |
 | ------ | ------ |
-| <a id="page"></a> `page` | [`Suppression`](#suppression)[] |
-| <a id="isdone"></a> `isDone` | `boolean` |
-| <a id="continuecursor"></a> `continueCursor` | `string` |
+| <a id="page-2"></a> `page` | [`Suppression`](#suppression)[] |
+| <a id="isdone-1"></a> `isDone` | `boolean` |
+| <a id="continuecursor-1"></a> `continueCursor` | `string` |
 
 ***
 
@@ -768,7 +893,7 @@ One contact property the app keeps on each contact: a value lifecycle email and 
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="type-1"></a> `type` | `"string"` \| `"number"` | - |
+| <a id="type-4"></a> `type` | `"string"` \| `"number"` | - |
 | <a id="fallback"></a> `fallback?` | `string` \| `number` | What a contact without a value reads. |
 
 ***
@@ -782,9 +907,9 @@ One step of the sync, as the CLI's log shows it.
 | Property | Type |
 | ------ | ------ |
 | <a id="action"></a> `action` | [`EmailSyncAction`](#emailsyncaction) |
-| <a id="kind-2"></a> `kind` | `"topic"` \| `"segment"` \| `"property"` \| `"template"` \| `"automation"` |
+| <a id="kind-3"></a> `kind` | `"topic"` \| `"segment"` \| `"property"` \| `"template"` \| `"automation"` |
 | <a id="key-1"></a> `key` | `string` |
-| <a id="id-8"></a> `id?` | `string` |
+| <a id="id-9"></a> `id?` | `string` |
 | <a id="note"></a> `note?` | `string` |
 
 ***
@@ -812,7 +937,7 @@ What `email sync` found and did. `webhook.secret` is the new endpoint's signing 
 | <a id="region"></a> `region` | \{ `expected`: `string` \| `null`; `actual`: `string` \| `null`; \} | `EMAIL_REGION` against the transactional sender's domain. |
 | `region.expected` | `string` \| `null` | - |
 | `region.actual` | `string` \| `null` | - |
-| <a id="topics-4"></a> `topics` | `number` | How many topics `setupEmail` declares, and whether the brand has a postal address. |
+| <a id="topics-3"></a> `topics` | `number` | How many topics `setupEmail` declares, and whether the brand has a postal address. |
 | <a id="postaladdress-1"></a> `postalAddress` | `boolean` | - |
 | <a id="flows"></a> `flows` | \{ `declared`: `string`[]; `unsynced`: `string`[]; `retired?`: `string`[]; \} | The lifecycle flows `setupEmail` turns on, those the deployment does not run as the code declares them, and those it still runs that the code no longer declares (`retired`): `email sync` has not run since they changed. `retired` is absent from a backend older than it. |
 | `flows.declared` | `string`[] | - |
@@ -849,7 +974,7 @@ show it.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="name-6"></a> `name` | `string` | The app's name: `setupEmail`'s `brand.name`, else the display name of `EMAIL_FROM` (`Acme` in `Acme <hello@acme.com>`), else the host of `SITE_URL`. |
+| <a id="name-7"></a> `name` | `string` | The app's name: `setupEmail`'s `brand.name`, else the display name of `EMAIL_FROM` (`Acme` in `Acme <hello@acme.com>`), else the host of `SITE_URL`. |
 | <a id="url"></a> `url` | `string` | `SITE_URL`: where the footer links to. Empty without one. |
 | <a id="logo"></a> `logo?` | `string` | An absolute URL of the logo the layout's header shows in place of the name: `setupEmail`'s `brand.logo`, a path read against `SITE_URL`. Absent without one. |
 
@@ -865,9 +990,9 @@ What every template renders with, beside its own data.
 | ------ | ------ | ------ |
 | <a id="t"></a> `t` | [`Translate`](#translate) | The words, in the recipient's language: a package label by its key (`t('email.welcome.subject')`, read from `backend.email.welcome.subject` in `setupEmail`'s `messages`), or a key of the app's own from the root of those messages (`t('digest.subject')`). A key the language leaves out reads English. |
 | <a id="locale"></a> `locale` | `string` | The language the email is written in: the recipient's, matched against the locales `setupEmail` has messages for, else the default locale (`'en'` unless `defaultLocale` says otherwise). |
-| <a id="brand-2"></a> `brand` | [`EmailBrand`](#emailbrand-1) | - |
-| <a id="theme-1"></a> `theme` | [`ResolvedEmailTheme`](#resolvedemailtheme) | The look the layout renders with: both color schemes and the fonts, the package's defaults under `setupEmail`'s `theme`. For an email of your own built as `html`; `blocks` use it for you. |
-| <a id="link-3"></a> `link` | (`url`) => `string` | An app URL as a reader of `locale` opens it: under a prefixing `localePaths`, `https://acme.com/accept-invitation` becomes `https://acme.com/fr/accept-invitation`. Any other URL comes back as it was. |
+| <a id="brand-1"></a> `brand` | [`EmailBrand`](#emailbrand-1) | - |
+| <a id="theme"></a> `theme` | [`ResolvedEmailTheme`](#resolvedemailtheme) | The look the layout renders with: both color schemes and the fonts, the package's defaults under `setupEmail`'s `theme`. For an email of your own built as `html`; `blocks` use it for you. |
+| <a id="link-6"></a> `link` | (`url`) => `string` | An app URL as a reader of `locale` opens it: under a prefixing `localePaths`, `https://acme.com/accept-invitation` becomes `https://acme.com/fr/accept-invitation`. Any other URL comes back as it was. |
 
 ***
 
@@ -887,7 +1012,7 @@ the time may be missing; none of it is the requester's own text.
 | <a id="place"></a> `place?` | \{ `city?`: `string`; `country?`: `string`; \} | The city and the country (an ISO 3166 code), as the host's geolocation gives them; absent off such a host. |
 | `place.city?` | `string` | - |
 | `place.country?` | `string` | - |
-| <a id="at-1"></a> `at` | `number` | When, in epoch milliseconds. |
+| <a id="at-2"></a> `at` | `number` | When, in epoch milliseconds. |
 | <a id="timezone"></a> `timeZone?` | `string` | The requester's IANA time zone, when the host gives one: the email shows the time in it, else in UTC. |
 
 ***
@@ -900,9 +1025,9 @@ Data for the `otp` template.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="email-6"></a> `email` | `string` | - |
+| <a id="email-7"></a> `email` | `string` | - |
 | <a id="otp"></a> `otp` | `string` | - |
-| <a id="type-2"></a> `type` | [`OtpPurpose`](#otppurpose) | - |
+| <a id="type-5"></a> `type` | [`OtpPurpose`](#otppurpose) | - |
 | <a id="reason"></a> `reason?` | `"passkey-only"` \| `"email-change"` | Why the code was sent, where its type alone doesn't say: `'email-change'` for the `email-verification` code that confirms the current address at the start of an email change; `'passkey-only'` for a sign-in code asked for a passkey-only account, which sends no code (`otp` is empty) and says the account signs in with a passkey. |
 | <a id="requestedfrom"></a> `requestedFrom?` | [`RequestOrigin`](#requestorigin) | Who asked for it: the device, an approximate place and the time ([RequestOrigin](#requestorigin)). |
 
@@ -916,7 +1041,7 @@ Data for the `emailChanged` template.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="email-7"></a> `email` | `string` | The address the account had: the notice goes there. |
+| <a id="email-8"></a> `email` | `string` | The address the account had: the notice goes there. |
 | <a id="newemail"></a> `newEmail` | `string` | The address it has now, as the person typed it: escape it in HTML ([escapeHtml](#escapehtml)). |
 
 ***
@@ -929,7 +1054,7 @@ Data for the `passkeyRecovered` template.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="email-8"></a> `email` | `string` | - |
+| <a id="email-9"></a> `email` | `string` | - |
 | <a id="requestedfrom-1"></a> `requestedFrom?` | [`RequestOrigin`](#requestorigin) | Where the recovery code was used ([RequestOrigin](#requestorigin)). |
 | <a id="url-1"></a> `url` | `string` | The app's security page, where the person signs every other device out. |
 
@@ -943,7 +1068,7 @@ Data for the `newDevice` template.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="email-9"></a> `email` | `string` | - |
+| <a id="email-10"></a> `email` | `string` | - |
 | <a id="requestedfrom-2"></a> `requestedFrom?` | [`RequestOrigin`](#requestorigin) | The device that signed in, from where and when ([RequestOrigin](#requestorigin)). |
 | <a id="url-2"></a> `url` | `string` | The app's security page, where the person signs that device out. |
 
@@ -957,7 +1082,7 @@ Data for the `deletionScheduled` template.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="email-10"></a> `email` | `string` | The account's address: the notice goes there. |
+| <a id="email-11"></a> `email` | `string` | The account's address: the notice goes there. |
 | <a id="deletesat"></a> `deletesAt` | `number` | When the account is deleted unless it is kept (epoch ms). |
 | <a id="keepurl"></a> `keepUrl` | `string` | The link that keeps the account, with its token. It opens a page of the app and needs no sign-in. |
 
@@ -971,7 +1096,7 @@ Data for the `deletionCanceled` template.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="email-11"></a> `email` | `string` | The account's address: the confirmation goes there. |
+| <a id="email-12"></a> `email` | `string` | The account's address: the confirmation goes there. |
 
 ***
 
@@ -983,8 +1108,8 @@ Data for the `welcome` template.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="email-12"></a> `email` | `string` | - |
-| <a id="name-7"></a> `name` | `string` | The name the person signed up with: their own text, so escape it in HTML ([escapeHtml](#escapehtml)). |
+| <a id="email-13"></a> `email` | `string` | - |
+| <a id="name-8"></a> `name` | `string` | The name the person signed up with: their own text, so escape it in HTML ([escapeHtml](#escapehtml)). |
 
 ***
 
@@ -996,7 +1121,7 @@ Data for the `invite` template.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="email-13"></a> `email` | `string` | - |
+| <a id="email-14"></a> `email` | `string` | - |
 | <a id="url-3"></a> `url` | `string` | - |
 | <a id="invitername"></a> `inviterName` | `string` | The inviter's own name: user text, so escape it in HTML ([escapeHtml](#escapehtml)). |
 | <a id="inviteremail"></a> `inviterEmail` | `string` | - |
@@ -1034,9 +1159,9 @@ ordinary checkout of the plan, at `keepUrl`.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="email-14"></a> `email` | `string` | The billing manager written to. |
+| <a id="email-15"></a> `email` | `string` | The billing manager written to. |
 | <a id="plan"></a> `plan` | `string` | The plan the pass holds: its name. |
-| <a id="workspace"></a> `workspace?` | `string` | The workspace's name, as a member typed it: escape it in HTML. |
+| <a id="workspace-1"></a> `workspace?` | `string` | The workspace's name, as a member typed it: escape it in HTML. |
 | <a id="endsat"></a> `endsAt` | `number` | When the pass ends, epoch milliseconds. |
 | <a id="keepurl-1"></a> `keepUrl` | `string` | Where the plan is kept: the app's billing settings. |
 | <a id="trial"></a> `trial?` | `boolean` | A reverse trial's pass, which nobody gave: the template says the trial ends. |
@@ -1054,7 +1179,7 @@ reach (cycles under six months).
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="email-15"></a> `email` | `string` | The billing manager written to. |
+| <a id="email-16"></a> `email` | `string` | The billing manager written to. |
 | <a id="plan-1"></a> `plan` | `string` | The plan's name. |
 | <a id="amount"></a> `amount` | `number` | What each renewal charges, in the currency's smallest unit. |
 | <a id="currency"></a> `currency` | `string` | Lower-case ISO 4217. |
@@ -1075,7 +1200,7 @@ time (Consumer Rights Directive, Art. 11a).
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="email-16"></a> `email` | `string` | The person who withdrew. |
+| <a id="email-17"></a> `email` | `string` | The person who withdrew. |
 | <a id="plan-2"></a> `plan` | `string` | The plan withdrawn from: its name. |
 | <a id="withdrawnat"></a> `withdrawnAt` | `number` | When the withdrawal was received, epoch milliseconds. |
 
@@ -1089,7 +1214,7 @@ Data for the `waitlistConfirmation` template.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="email-17"></a> `email` | `string` | - |
+| <a id="email-18"></a> `email` | `string` | - |
 | <a id="statusurl"></a> `statusUrl` | `string` | The person's status page, with its signed token in the fragment: it shows their place without a sign-in code. |
 | <a id="position"></a> `position?` | `number` | Their place, 1-based, among the people waiting; absent when it is not known yet. |
 | <a id="total"></a> `total?` | `number` | How many people are waiting. |
@@ -1104,7 +1229,7 @@ Data for the `waitlistFriendJoined` template.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="email-18"></a> `email` | `string` | - |
+| <a id="email-19"></a> `email` | `string` | - |
 | <a id="statusurl-1"></a> `statusUrl` | `string` | The person's status page, with its signed token in the fragment. |
 | <a id="friends"></a> `friends` | `number` | How many friends have joined with their link so far. |
 | <a id="days-1"></a> `days` | `number` | How far up the line their friends moved them, in whole days. |
@@ -1119,7 +1244,7 @@ Data for the `topicConfirmation` template.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="email-19"></a> `email` | `string` | - |
+| <a id="email-20"></a> `email` | `string` | - |
 | <a id="topic-2"></a> `topic` | `string` | The topic's name, as `setupEmail({ topics })` declares it. |
 | <a id="confirmurl"></a> `confirmUrl` | `string` | The confirmation link: it joins the topic, once, within 7 days. |
 
@@ -1133,7 +1258,7 @@ Data for the `waitlistAdmitted` template.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="email-20"></a> `email` | `string` | - |
+| <a id="email-21"></a> `email` | `string` | - |
 | <a id="signinurl"></a> `signInUrl` | `string` | Where the person signs up, with the address they joined with. |
 
 ***
@@ -1146,7 +1271,7 @@ Data for the `noticeReceived` template.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="email-21"></a> `email` | `string` | The notifier's address. |
+| <a id="email-22"></a> `email` | `string` | The notifier's address. |
 | <a id="url-4"></a> `url?` | `string` | The link to the content, as the notifier gave it; absent for one outside the app, which the email never repeats. |
 | <a id="intimate"></a> `intimate?` | `boolean` | A request to remove an intimate image shared without consent: decided within 48 hours. |
 
@@ -1160,7 +1285,7 @@ Data for the `noticeDecided` template.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="email-22"></a> `email` | `string` | The notifier's address. |
+| <a id="email-23"></a> `email` | `string` | The notifier's address. |
 | <a id="url-5"></a> `url?` | `string` | The link to the content: the notifier's, when it is into the app, else where `describe` says it is shown; absent without either. |
 | <a id="outcome"></a> `outcome` | `"kept"` \| `"removed"` \| `"handled"` | `removed` when the content was hidden, `kept` when the notice was dismissed, `handled` when an administrator marked a notice the app could not place handled: nothing of the app's was hidden for it. |
 | <a id="reason-1"></a> `reason` | `string` | Why, as the administrator wrote it. |
@@ -1175,7 +1300,7 @@ Data for the `contentRestricted` template: a statement of reasons.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="email-23"></a> `email` | `string` | The author's address. |
+| <a id="email-24"></a> `email` | `string` | The author's address. |
 | <a id="title"></a> `title` | `string` | What was hidden, as `reports.describe` names it. |
 | <a id="reason-2"></a> `reason` | `string` | The facts and the term or law the decision rests on, as the administrator wrote them. |
 | <a id="ground"></a> `ground` | `"terms"` \| `"illegal"` | Whether the content was found illegal or against the app's terms. |
@@ -1193,7 +1318,7 @@ Data for the `appealDecided` template.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="email-24"></a> `email` | `string` | The author's address. |
+| <a id="email-25"></a> `email` | `string` | The author's address. |
 | <a id="title-1"></a> `title` | `string` | What the appeal was about, as `reports.describe` names it. |
 | <a id="outcome-1"></a> `outcome` | `"upheld"` \| `"reversed"` | `upheld` when the decision stands, `reversed` when it was undone. |
 | <a id="reason-3"></a> `reason` | `string` | Why, as the administrator wrote it. |
@@ -1210,12 +1335,12 @@ its own email and leave the rest to the default.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="email-25"></a> `email` | `string` | The person notified: the email goes to their account's address. |
-| <a id="type-3"></a> `type` | `string` | The kind: an event type of the package's catalog (`auth.passkey_added`), or one of yours under `app.` (`app.strip_shared`). |
+| <a id="email-26"></a> `email` | `string` | The person notified: the email goes to their account's address. |
+| <a id="type-6"></a> `type` | `string` | The kind: an event type of the package's catalog (`auth.passkey_added`), or one of yours under `app.` (`app.strip_shared`). |
 | <a id="words"></a> `words` | \{ `title`: `string`; `body?`: `string`; \} | The kind's words in the reader's language, as the inbox shows them: its `title`, and its `body` when it has one. The kind's own fields, the actor and the workspace are filled in. |
 | `words.title` | `string` | - |
 | `words.body?` | `string` | - |
-| <a id="link-4"></a> `link` | `string` | Where the notification opens, an absolute URL of the app: your kind's `link`, or the ready-made page a package kind is about. The default puts it in the reader's language with `context.link`. |
+| <a id="link-7"></a> `link` | `string` | Where the notification opens, an absolute URL of the app: your kind's `link`, or the ready-made page a package kind is about. The default puts it in the reader's language with `context.link`. |
 | <a id="fields"></a> `fields` | `Record`\<`string`, `string` \| `number` \| `boolean` \| `string`[]\> | The kind's own fields, as the event recorded them (`{ role }`, `{ balance }`): an email of your own can show what the words leave out. Values a person typed are their own text, so escape them in HTML ([escapeHtml](#escapehtml)). |
 
 ***
@@ -1389,6 +1514,26 @@ The words of a notification kind of the app's own, under its type without `app.`
 | <a id="bodyyours"></a> `bodyYours?` | `string` | For a notification about the reader's own account, read before `body`. |
 
 ## Type Aliases
+
+### EmailOptions
+
+```ts
+type EmailOptions = Omit<SetupEmailOptions, "paths" | "brand" | "labels">;
+```
+
+Email, the `email` key of `defineBackend`: templates, topics, the theme.
+
+***
+
+### NotificationsOptions
+
+```ts
+type NotificationsOptions = Omit<SetupNotificationsOptions, "email" | "paths">;
+```
+
+Notifications, the `notifications` key of `defineBackend`: which events notify, and on which channels.
+
+***
 
 ### AnnouncementAudience
 
@@ -1615,6 +1760,133 @@ A mutation's or an action's ctx: what tracking an event needs.
 
 ***
 
+### NotificationsWriteCtx
+
+```ts
+type NotificationsWriteCtx = Pick<GenericMutationCtx<GenericDataModel>, "runMutation">;
+```
+
+Where `forget` runs: a mutation or an action of yours.
+
+***
+
+### NotificationChannel
+
+```ts
+type NotificationChannel = "app" | "email" | "push";
+```
+
+The channels a notification may take. `app` is the inbox; `email` and
+`push` arrive with the preferences, behind [ChannelGate](#channelgate) and
+[ChannelHandler](#channelhandler).
+
+***
+
+### NotificationAudience
+
+```ts
+type NotificationAudience = "subject" | "inviter" | "entity";
+```
+
+Who a kind notifies:
+- `subject`: the account the event is about;
+- `inviter`: whoever sent the invitation the event's `targetId` names, while
+  they are still a member, else the owners and admins of the workspace it joined;
+- `entity`: the owners and admins of the workspace the event names
+  (`entityId`), else the account it is about. A billing entity is a
+  workspace, or an account billed on its own.
+
+***
+
+### NotificationDestination
+
+```ts
+type NotificationDestination = "profile" | "security" | "settings";
+```
+
+The ready-made page a notification links to, resolved by `pages.<key>` in the app's config.
+
+***
+
+### NotificationFeature
+
+```ts
+type NotificationFeature = "gifts" | "passes" | "trialPasses" | "referrals";
+```
+
+The billing feature a kind comes from, which an app may never use:
+- `gifts`: a gift someone bought (a credit pack, or a plan as a pass);
+- `passes`: a plan pass, gifted, a reverse trial's or a referral reward's;
+- `trialPasses`: a reverse trial (a catalog plan's `trial: { pass: true }`);
+- `referrals`: the referral program (`setupReferrals`).
+
+***
+
+### NotificationType
+
+```ts
+type NotificationType = keyof typeof NOTIFICATION_KINDS;
+```
+
+A kind of the package's catalog that notifies, by its event type (`billing.order_paid`).
+
+***
+
+### NotificationEntity
+
+```ts
+type NotificationEntity = "account" | "workspace";
+```
+
+Whose plan, credits or gift a billing kind is about: `account` the
+reader's own (`billTo: 'user'`, where the person is the billing entity),
+`workspace` one they manage.
+
+***
+
+### NotifyOptions
+
+```ts
+type NotifyOptions = Readonly<Record<`app.${string}`, NotifyKind>>;
+```
+
+The events of an app's own that notify: each type under `app.`, with what it becomes.
+
+***
+
+### ChannelGate
+
+```ts
+type ChannelGate<Ctx> = (ctx, userId, type, channel) => Promise<boolean>;
+```
+
+The person's own choices and limits for one channel of one kind: `false`
+skips it. Notifications ships the answer yes; the preferences replace it
+with each person's channel choices, the weekly cap and the quiet hours.
+The inbox never waits for a cap or quiet hours: only an explicit choice
+turns it off.
+
+#### Type Parameters
+
+| Type Parameter |
+| ------ |
+| <a id="type-parameter-ctx"></a> `Ctx` |
+
+#### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `ctx` | `Ctx` |
+| `userId` | `string` |
+| `type` | `string` |
+| `channel` | [`NotificationChannel`](#notificationchannel) |
+
+#### Returns
+
+`Promise`\<`boolean`\>
+
+***
+
 ### EmailTopics
 
 ```ts
@@ -1766,7 +2038,7 @@ type EmailLocalePaths = "no_prefix" | "prefix_except_default" | "prefix" | "pref
 ```
 
 How the app's pages answer in each language, as `@nuxtjs/i18n`'s
-`strategy` names it: what [EmailRenderContext.link](#link-3) adds to an app
+`strategy` names it: what [EmailRenderContext.link](#link-6) adds to an app
 URL. `no_prefix` (the default) leaves every URL as it is;
 `prefix_except_default` prefixes every locale but the default one;
 `prefix` and `prefix_and_default` prefix them all.
@@ -1964,47 +2236,6 @@ The `html` tag does it for every value it interpolates.
 
 ```ts
 gift: (data, { byDefault }) => ({ ...byDefault(data), html: `<p>From ${escapeHtml(data.purchaserName ?? 'someone')}</p>` })
-```
-
-***
-
-### setupEmail()
-
-```ts
-function setupEmail(components, options?): Email;
-```
-
-App-facing email helper over the `backend` component's email module: both
-**transactional** email (send / status / cancel + webhook) and **marketing**
-email (segments / contacts / broadcasts via the provider SDK). It also
-holds the templates of every email the package sends: `setupAuth` and
-`setupBilling` take this instance as their `email` option and send through
-it, so an override here restyles all of them.
-
-Both use the required `EMAIL_API_KEY` env var. While it's missing (e.g. a
-mid-configuration preview), transactional `send` logs instead of delivering.
-
-#### Parameters
-
-| Parameter | Type |
-| ------ | ------ |
-| `components` | [`EmailComponents`](#emailcomponents) |
-| `options?` | [`SetupEmailOptions`](#setupemailoptions) |
-
-#### Returns
-
-[`Email`](#email-4)
-
-#### Example
-
-```ts
-import { setupEmail } from 'nuxt-backend/email'
-import { components } from './_generated/api'
-
-export const email = setupEmail(components, {
-  templates: { invite: (data, { byDefault }) => ({ ...byDefault(data), subject: 'Join the team' }) },
-})
-export const { getEmailStatus } = email.api
 ```
 
 ***

@@ -4,7 +4,7 @@ import { actionGeneric, componentsGeneric, defineSchema, makeFunctionReference }
 import { v } from 'convex/values'
 import { defineBackendTestApp } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
-import { setupEmail } from 'nuxt-backend/email'
+import { setupEmail } from '#hub/email'
 import { dmarcPolicy, type EmailSyncReport, REQUIRED_EMAIL_WEBHOOK_EVENTS } from '../../src/convex/email/sync'
 
 // `email sync`, `doctor --fix` and `env rotate EMAIL_WEBHOOK_SECRET` at the

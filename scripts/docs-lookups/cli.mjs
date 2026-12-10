@@ -145,7 +145,7 @@ export const FINDING_DOCS = {
     checks: 'An unsigned empty POST to `/email/events` on the site URL: `404` is not mounted and fails; `503` is mounted but fail-closed, its secret unset, and warns; any other 4xx is mounted and passes; any other status warns as unexpected, and an unreachable site warns.',
     fails: 'the route answers `404`',
     why: 'The provider delivers events there; unmounted, every delivery is lost.',
-    fix: 'Mount it with `registerBackendRoutes` in `backend/http.ts`, and set `EMAIL_WEBHOOK_SECRET`.',
+    fix: 'Keep the managed `backend/http.ts`, which mounts it, and set `EMAIL_WEBHOOK_SECRET`.',
   },
   'billing-access': {
     prelaunch: true,
@@ -176,7 +176,7 @@ export const FINDING_DOCS = {
     checks: 'An unsigned empty POST to `/billing/events` on the site URL: `404` is not mounted and fails; `503` is mounted but fail-closed, its secret unset, and warns; any other 4xx is mounted and passes; any other status warns as unexpected, and an unreachable site warns.',
     fails: 'the route answers `404`',
     why: 'The provider delivers events there; unmounted, entitlements never refresh on their own.',
-    fix: 'Mount it with `registerBackendRoutes` in `backend/http.ts`, and run `billing sync`.',
+    fix: 'Keep the managed `backend/http.ts`, which mounts it once `backend.ts` sets `billing`, and run `billing sync`.',
   },
   'billing-webhook-enabled': {
     checks: 'Whether the billing provider still delivers to the deployment\'s `/billing/events` endpoint, read with the token visible here. Polar turns an endpoint off after 10 failed deliveries in a row. No finding without a token, or before `billing sync` made the endpoint.',
@@ -322,7 +322,7 @@ export const FINDING_DOCS = {
     checks: 'An unsigned empty POST to `/ai/stream` on the site URL: `404` is not mounted and fails; any 4xx is mounted and passes; any other status warns as unexpected, and an unreachable site warns. Checked once `backend/ai.ts` exists.',
     fails: 'the route answers `404`',
     why: '`useAiStream` starts its streams there.',
-    fix: 'Mount it with `registerBackendRoutes` in `backend/http.ts`.',
+    fix: 'Keep the managed `backend/http.ts`, which mounts it once `backend.ts` sets `ai`.',
   },
   'ai-components': {
     checks: 'Whether the components `ai.chat` and `ai.knowledge` run on are mounted: a backend file that declares a chat needs `app.use(agent)` of `@convex-dev/agent/convex.config`, and one that declares a knowledge store `app.use(rag)` of `@convex-dev/rag/convex.config`, in `convex.config.ts`. Read from the source.',

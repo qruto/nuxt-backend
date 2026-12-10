@@ -12,17 +12,18 @@ import {
   type QueryBuilder,
 } from 'convex/server'
 import type { ObjectType, PropertyValidators } from 'convex/values'
-import { type Access, type AccessComponents, setupAccess, type SetupAccessOptions } from './access/index.js'
-import { setupWaitlist, type SetupWaitlistOptions, type Waitlist } from './access/waitlist/index.js'
+import { type Access, type AccessComponents, setupAccess } from './access/index.js'
+import { setupWaitlist, type Waitlist } from './access/waitlist/index.js'
 import * as packaged from './api.js'
 import type { Ai, AiComponents, SetupAiConfig } from './ai/config.js'
 import { setupAi } from './ai/setup.js'
-import { type Account, type AccountComponents, setupAccount, type SetupAccountOptions } from './auth/account/index.js'
-import { type Admin, type AdminComponents, type ReportsApi, setupAdmin, type SetupAdminOptions } from './auth/admin/index.js'
+import { type Account, type AccountComponents, setupAccount } from './auth/account/index.js'
+import { type Admin, type AdminComponents, type ReportsApi, setupAdmin } from './auth/admin/index.js'
 import { setupWebhooks, type Webhooks, type WebhooksComponents } from './auth/admin/webhooks.js'
 import { onEntityCreated } from './auth/entities.js'
 import { setupAuth } from './auth/index.js'
 import type { AuthCreatedUser, AuthDeletedUser, AuthSetupComponents, SetupAuthOptions } from './auth/types.js'
+import type { AccessOptions, AccountOptions, AdminOptions, AiOptions, AuditOptions, AuthOptions, EmailOptions, NotificationsOptions, StorageOptions } from './core/options.js'
 import { setupBilling } from './billing/index.js'
 import { type ReferralComponents, type Referrals, setupReferrals, type SetupReferralsOptions } from './billing/referrals/index.js'
 import type { BillingComponents, BillingEvent, SetupBillingConfig } from './billing/types/setup.js'
@@ -33,14 +34,14 @@ import { createFunctions, type FunctionsComponents } from './core/functions.js'
 import type { BackendPaths } from './core/paths.js'
 import { type RateLimitConfig, type RateLimiterComponents, setupRateLimiter } from './core/rate-limit.js'
 import { claimBackend, type ForwardedFunction, isRegisteredFunction, type OptionalDomain, setBackend } from './core/registry.js'
-import { setupStorage, type SetupStorageOptions, type Storage, type StorageComponents } from './data/storage.js'
+import { setupStorage, type Storage, type StorageComponents } from './data/storage.js'
 import { defineEmailSequence, type EmailSequenceStep, setupWorkflows, type WorkflowComponents } from './data/workflows.js'
 import { type Email, type EmailComponents, setupEmail, type SetupEmailOptions } from './email/index.js'
-import { type Notifications, type NotificationsComponents, setupNotifications, type SetupNotificationsOptions } from './email/notifications/index.js'
-import { type Audit, type AuditComponents, setupAudit, type SetupAuditOptions } from './events/index.js'
+import { type Notifications, type NotificationsComponents, setupNotifications } from './email/notifications/index.js'
+import { type Audit, type AuditComponents, setupAudit } from './events/index.js'
 import { type Flags, type FlagsComponents, setupFlags } from './flags/index.js'
 import { defineFlags, type FlagDefinitions } from './flags/rules.js'
-import { registerBackendRoutes } from './http.js'
+import { registerBackendRoutes } from './core/routes.js'
 
 // `nuxt-backend/server`: the whole backend from one call in the app's
 // `backend/backend.ts`. No type argument and no `components`: the component
@@ -107,13 +108,7 @@ export interface BackendBuilders {
 }
 
 /** Limit definitions, in the rate limiter's own shape. */
-export type BackendLimits = Record<string, RateLimitConfig>
-
-/** The options of the access domain, the waitlist's under `waitlist`. */
-export interface BackendAccessOptions extends Omit<SetupAccessOptions, 'audit' | 'email' | 'paths' | 'rateLimiter' | 'waitlist'> {
-  /** The waitlist of the `early-access` phase: the rule its line runs on, and the questions asked beside the address. */
-  waitlist?: NonNullable<SetupAccessOptions['waitlist']> & Pick<SetupWaitlistOptions, 'questions'>
-}
+export type LimitsOptions = Record<string, RateLimitConfig>
 
 /**
  * The options of {@link defineBackend}: the generated config, the hooks, the
@@ -124,33 +119,49 @@ export interface BackendOptions extends BackendConfig {
   /** Every callback the package calls after something happened. */
   hooks?: BackendHooks
   /** Your limit definitions, merged over `DEFAULT_LIMITS`. Checked when `backend.ts` is evaluated: one that cannot work fails the push, naming the limit. */
-  limits?: BackendLimits
+  limits?: LimitsOptions
   /** Sign-in: methods, gates, workspaces. */
-  auth?: Omit<SetupAuthOptions<RegisteredDataModel>, 'paths' | 'email' | 'rateLimiter' | 'audit' | 'account' | 'access' | 'onUserCreated' | 'onUserDeleted'>
+  auth?: AuthOptions
   /** Account data: export, erasure, consents. */
-  account?: Omit<SetupAccountOptions, 'audit' | 'billing' | 'email' | 'paths'>
+  account?: AccountOptions
   /** The admin console. With `reports`, the content duties: the report functions exist once it is set. */
-  admin?: Omit<SetupAdminOptions<RegisteredDataModel>, 'email' | 'paths'>
+  admin?: AdminOptions
   /** Email: templates, topics, the theme. */
-  email?: Omit<SetupEmailOptions, 'paths' | 'brand' | 'labels'>
+  email?: EmailOptions
   /** Notifications: which events notify, and on which channels. */
-  notifications?: Omit<SetupNotificationsOptions, 'email' | 'paths'>
+  notifications?: NotificationsOptions
   /** The event trail. */
-  events?: Omit<SetupAuditOptions, 'notifications'>
+  events?: AuditOptions
   /** Launch phases, invites, the waitlist. Without it the app is open: the one phase `public`. */
-  access?: BackendAccessOptions
+  access?: AccessOptions
   /** The app's flags, by key. Checked when `backend.ts` is evaluated: a key or a definition that cannot work fails the push, naming the flag. */
   flags?: FlagDefinitions
   /** Files: accepted types, sizes, quotas. */
-  storage?: Omit<SetupStorageOptions, 'billing' | 'rateLimiter'>
+  storage?: StorageOptions
   /** Billing. Optional: without it billing is not built, and its functions and its webhook answer `unavailable`. */
   billing?: Omit<SetupBillingConfig, 'email' | 'audit' | 'paths' | 'hooks'>
   /** AI. Optional, and needs `billing` beside it: without it, AI's functions and its stream answer `unavailable`. */
-  ai?: Omit<SetupAiConfig, 'billing' | 'rateLimiter'>
+  ai?: AiOptions
   /** Referrals. Optional, and needs `billing` beside it: without it, the referral functions answer `unavailable`. */
   referrals?: Omit<SetupReferralsOptions, 'billing'>
   /** Only query, mutation and action builders of your own. */
   builders?: BackendBuilders
+  /**
+   * Where the provider webhooks and the AI stream mount, when not at their
+   * defaults (`/billing/events`, `/email/events`, `/ai/stream`). Point the
+   * provider dashboards at the paths you set.
+   */
+  routes?: BackendRoutes
+}
+
+/** The paths of the routes an app may move: each a path on the deployment's `.convex.site` origin. */
+export interface BackendRoutes {
+  /** The billing provider's webhook. Default `/billing/events`. */
+  billing?: string
+  /** The email provider's webhook. Default `/email/events`. */
+  email?: string
+  /** The AI stream. Default `/ai/stream`. */
+  ai?: string
 }
 
 /** The app's own function builders, each named for who may call what it builds. */
@@ -188,7 +199,7 @@ export interface Backend {
   /** The app's own function builders: `user`, `member`, `admin`. */
   functions: BackendFunctions
   /** The one rate limiter: the defaults and your `limits`. */
-  limits: ReturnType<typeof setupRateLimiter<BackendLimits>>
+  limits: ReturnType<typeof setupRateLimiter<LimitsOptions>>
   /** The workflow manager durable work runs on. */
   workflows: ReturnType<typeof setupWorkflows>
   auth: BackendAuth
@@ -259,7 +270,7 @@ function checkedFlags(flags: FlagDefinitions = {}): FlagDefinitions {
  * plain strings in the types (see {@link defineBackend}), so a definition
  * that cannot work is refused here, by name, and fails the push.
  */
-function checkedLimits(limits: BackendLimits = {}): BackendLimits {
+function checkedLimits(limits: LimitsOptions = {}): LimitsOptions {
   for (const [name, limit] of Object.entries(limits)) {
     const config: Partial<RateLimitConfig> | undefined = limit
     const problem = config?.kind !== 'token bucket' && config?.kind !== 'fixed window'
@@ -307,6 +318,15 @@ function authHooks(hooks: BackendHooks): Pick<SetupAuthOptions<RegisteredDataMod
 function accessParts(options: BackendOptions['access']) {
   const { waitlist: { questions, ...waitlistRule } = {}, ...rest } = options ?? {}
   return { questions, rule: options ? { ...rest, waitlist: waitlistRule } : { phases: ['public'] as const } }
+}
+
+/** The `routes` key as the router takes it: only the paths the app set. */
+function routePaths(routes: BackendRoutes = {}): { billingPath?: string, emailPath?: string, aiPath?: string } {
+  return {
+    ...(routes.billing ? { billingPath: routes.billing } : {}),
+    ...(routes.email ? { emailPath: routes.email } : {}),
+    ...(routes.ai ? { aiPath: routes.ai } : {}),
+  }
 }
 
 /** The hook billing calls, as billing takes it: what it returns is dropped. */
@@ -428,6 +448,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
         email,
         ai: ai ?? DORMANT_ROUTES.ai,
         storage,
+        ...routePaths(options.routes),
       })
     },
   // What `nuxt-backend/api` exports is what deploys: a function built here and missing there is refused.
@@ -461,3 +482,16 @@ export { verifyHuman } from './core/functions.js'
 export { checkIn, isReportable, MONITORING_TAGS, reportError } from './core/monitoring/index.js'
 export { DEFAULT_LIMITS } from './core/rate-limit.js'
 export { DAY, HOUR, MINUTE, SECOND } from '@convex-dev/rate-limiter'
+
+// What the 0.6 paths `functions`, `rate-limit` and `monitoring` held, and the
+// domain objects `Backend` is made of.
+export type { Account } from './auth/account/index.js'
+export type { Admin, AdminWithReports } from './auth/admin/index.js'
+export { defineRetention, scheduleRetention } from './core/functions.js'
+export type { AuthorizationCtx, AuthorizationWorkspace, BackendError, BackendErrorArgs, BackendErrorCode, BackendErrorData, BackendErrorPayload, CallerRule, FunctionDeclaration, FunctionUser, FunctionWorkspace, RetentionOptions, RetentionSchedule } from './core/functions.js'
+export { checkingIn, reportingErrors } from './core/monitoring/index.js'
+export type { BackendCronSchedule, CheckInOptions, CheckInStatus, CronInterval, ReportErrorOptions } from './core/monitoring/index.js'
+export type { RateLimitConfig } from './core/rate-limit.js'
+export type { Storage } from './data/storage.js'
+export type { Notifications } from './email/notifications/index.js'
+export type { Audit, OnBackendEvent } from './events/index.js'

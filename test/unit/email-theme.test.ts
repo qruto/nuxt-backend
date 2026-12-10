@@ -3,7 +3,8 @@ import { renderEmail } from '../../src/runtime/test-utils/email'
 import { contrastRatio, DEFAULT_EMAIL_COLORS, layoutStyles, resolveEmailTheme } from '../../src/convex/email/theme'
 import { renderBlocks } from '../../src/convex/email/blocks'
 import { createEmailRenderer, withLayout } from '../../src/convex/email/templates'
-import { type EmailMessage, type EmailTemplateOverrides, forceColorScheme, html, setupEmail } from 'nuxt-backend/email'
+import { type EmailMessage, type EmailTemplateOverrides, forceColorScheme, html } from 'nuxt-backend/email'
+import { setupEmail } from '#hub/email'
 
 afterEach(() => {
   vi.unstubAllEnvs()

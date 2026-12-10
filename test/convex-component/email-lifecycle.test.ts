@@ -5,7 +5,7 @@ import { v } from 'convex/values'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { getBackendError } from '#hub/errors'
-import { setupEmail } from 'nuxt-backend/email'
+import { setupEmail } from '#hub/email'
 import type { EmailSyncReport } from '../../src/convex/email/sync'
 
 // The ready-made lifecycle flows and the provider's automations, as the app

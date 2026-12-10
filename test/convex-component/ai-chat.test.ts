@@ -9,9 +9,9 @@ import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { IMPERSONATED_BY_CLAIM } from '#hub/constants'
 import { backendError, getBackendError } from '#hub/errors'
-import { setupAi } from 'nuxt-backend/ai'
+import { setupAi } from '#hub/ai'
 import type { Billing } from 'nuxt-backend/billing'
-import { setupRateLimiter } from 'nuxt-backend/rate-limit'
+import { setupRateLimiter } from '#hub/rate-limit'
 import { TEST_MODEL_USD, testEmbeddingModel, testModel } from '../../src/convex/ai/test-models'
 
 // ai.chat and ai.knowledge end to end, the way backend/chat.ts and

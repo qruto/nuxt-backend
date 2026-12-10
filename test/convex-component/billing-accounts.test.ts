@@ -12,6 +12,7 @@ import { getBackendError } from '#hub/errors'
 import type { Billing } from '../../src/convex/billing/types/surface'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
+import { registrationBackend } from '../helpers/registration-backend'
 
 // Billing per account (`billTo: 'user'`) from the package's sources, on the
 // fake provider: every account starts on its own free plan, adopting the
@@ -78,7 +79,7 @@ const testApp = defineBackendTestApp(defineSchema({}), {
   ...scaffold,
   [`${SCAFFOLD}_generated/api.js`]: () => Promise.resolve({}),
   [`${SCAFFOLD}projects.ts`]: async () => {
-    const { billing } = (await import('../fixtures/registration/backend/backend') as unknown as { backend: { billing: Billing } }).backend
+    const { billing } = await registrationBackend<{ billing: Billing }>()
     return { create: mutationGeneric({ args: {}, handler: ctx => billing.requireQuota(ctx, 'projects') }) }
   },
   // The backend component's entitlement cache, read and emptied as a test sees it.
@@ -103,7 +104,7 @@ beforeAll(async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'setInterval', 'Date'] })
   for (const level of ['log', 'info', 'warn', 'error'] as const) vi.spyOn(console, level).mockImplementation(() => {})
   // Loaded once, before any function runs: defineBackend builds the one billing every packaged function reads.
-  const { billing } = (await import('../fixtures/registration/backend/backend') as unknown as { backend: { billing: unknown } }).backend
+  const { billing } = await registrationBackend<{ billing: unknown }>()
   expect(billing).toBe(built.billing)
 })
 

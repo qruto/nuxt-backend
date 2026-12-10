@@ -6,10 +6,6 @@
         {
           "name": "defineBackend",
           "to": "/docs/reference/api/server"
-        },
-        {
-          "name": "registerBackendRoutes",
-          "to": "/docs/reference/api/http"
         }
       ]
     },
@@ -370,36 +366,8 @@
       "kind": "Setup helpers",
       "items": [
         {
-          "name": "setupAuth",
-          "to": "/docs/reference/api/auth"
-        },
-        {
-          "name": "createFunctions",
-          "to": "/docs/reference/api/functions"
-        },
-        {
           "name": "defineActivation",
-          "to": "/docs/reference/api/audit"
-        },
-        {
-          "name": "setupAudit",
-          "to": "/docs/reference/api/audit"
-        },
-        {
-          "name": "setupAccess",
-          "to": "/docs/reference/api/access"
-        },
-        {
-          "name": "setupWaitlist",
-          "to": "/docs/reference/api/access"
-        },
-        {
-          "name": "setupAccount",
-          "to": "/docs/reference/api/account"
-        },
-        {
-          "name": "setupAdmin",
-          "to": "/docs/reference/api/admin"
+          "to": "/docs/reference/api/events"
         },
         {
           "name": "defineAuthConfig",
@@ -932,16 +900,8 @@
       "kind": "Setup helpers",
       "items": [
         {
-          "name": "setupEmail",
-          "to": "/docs/reference/api/email"
-        },
-        {
           "name": "defineEmailSequence",
-          "to": "/docs/reference/api/workflows"
-        },
-        {
-          "name": "setupNotifications",
-          "to": "/docs/reference/api/notifications"
+          "to": "/docs/reference/api/data"
         }
       ]
     },
@@ -1107,10 +1067,6 @@
         {
           "name": "defineJobQueue",
           "to": "/docs/reference/api/ai"
-        },
-        {
-          "name": "setupAi",
-          "to": "/docs/reference/api/ai"
         }
       ]
     },
@@ -1241,23 +1197,15 @@
       "items": [
         {
           "name": "defineRetention",
-          "to": "/docs/reference/api/functions"
-        },
-        {
-          "name": "setupPresence",
-          "to": "/docs/reference/api/presence"
+          "to": "/docs/reference/api/server"
         },
         {
           "name": "defineSearch",
-          "to": "/docs/reference/api/search"
+          "to": "/docs/reference/api/data"
         },
         {
-          "name": "setupWorkflows",
-          "to": "/docs/reference/api/workflows"
-        },
-        {
-          "name": "setupStorage",
-          "to": "/docs/reference/api/storage"
+          "name": "setupPresence",
+          "to": "/docs/reference/api/data"
         }
       ]
     }
@@ -1611,19 +1559,7 @@
       "kind": "Setup helpers",
       "items": [
         {
-          "name": "setupRateLimiter",
-          "to": "/docs/reference/api/rate-limit"
-        },
-        {
-          "name": "setupWebhooks",
-          "to": "/docs/reference/api/admin"
-        },
-        {
           "name": "defineFlags",
-          "to": "/docs/reference/api/flags"
-        },
-        {
-          "name": "setupFlags",
           "to": "/docs/reference/api/flags"
         }
       ]
@@ -1709,9 +1645,9 @@
       "kind": "Setup helpers",
       "items": [
         {
-          "name": "29 in all",
+          "name": "13 in all",
           "to": "/docs/reference/backend",
-          "label": "29 setup helpers in all"
+          "label": "13 setup helpers in all"
         }
       ]
     },

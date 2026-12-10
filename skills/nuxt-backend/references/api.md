@@ -179,16 +179,6 @@ The base module's, under neutral names: `<Authenticated>`, `<Unauthenticated>`, 
 
 Types: `BackendAuthOptions`, `BackendAuthService`, `AccessDeniedData`, `AccessDeniedReason`, `PageAccessRules`, `AdminTabMeta`, `InstallableOptions`, `AuthProvider`, `ModuleRedirectsOptions`, `ModuleOptions`.
 
-### `nuxt-backend/auth`
-
-| Export | What it is |
-|---|---|
-| `APIError` | Re-exported from `better-auth/api`. |
-| `storesLastSignInCookie()` | Whether the browser that signs in allowed the `preferences` purpose of optional storage: its choice rides in a first-party cookie of the consent manager (`backend.storage`), which the request carries. |
-| `setupAuth()` | The app's auth, from one call: the auth instance factory, the functions the scaffold re-exports. |
-
-Types: `BackendPaths`, `AuthMutationCtx`, `AuthEmail`, `AuthRateLimitName`, `AuthRateLimiter`, `AuthCreatedUser`, `OnUserCreated`, `AuthDeletedUser`, `OnUserDeleted`, `CanSignInPurpose`, `CanSignInInput`, `CanSignInVerdict`, `CanSignIn`, `AuthAccount`, `AuthAudit`, `AuthIntegrations`, `AdminPluginOptions`, `WorkspaceOptions`, `WorkspaceHook`, `WorkspaceHookWorkspace`, `WorkspaceCreatedEvent`, `WorkspaceMemberEvent`, `WorkspaceInviteInput`, `AuthAccess`, `SetupAuthOptions`, `AuthSetupComponents`, `DeviceSession`, `SignInAlert`.
-
 ### `nuxt-backend/server`
 
 | Export | What it is |
@@ -207,8 +197,12 @@ Types: `BackendPaths`, `AuthMutationCtx`, `AuthEmail`, `AuthRateLimitName`, `Aut
 | `HOUR` | Re-exported from `@convex-dev/rate-limiter`. |
 | `MINUTE` | Re-exported from `@convex-dev/rate-limiter`. |
 | `SECOND` | Re-exported from `@convex-dev/rate-limiter`. |
+| `defineRetention()` | Delete a table's rows once they pass an age, a batch per transaction, until none is left. |
+| `scheduleRetention()` | Start every retention rule that has a `schedule` from your `backend/crons.ts`: one cron each, named after the rule's `fn`. |
+| `checkingIn()` | An action handler that checks its job in each time it runs: `ok` with how long the run took, or `error` (with the error reported, then rethrown) when it throws. |
+| `reportingErrors()` | An action handler that reports what it throws (`reportError`), then rethrows it: the caller still sees the failure. |
 
-Types: `Register`, `RegisteredDataModel`, `BackendConfig`, `BackendHookCtx`, `BackendHooks`, `BackendBuilders`, `BackendLimits`, `BackendAccessOptions`, `BackendOptions`, `BackendFunctions`, `BackendAuth`, `BackendEmail`, `BackendAccess`, `Backend`, `PackagedApi`.
+Types: `Register`, `RegisteredDataModel`, `BackendConfig`, `BackendHookCtx`, `BackendHooks`, `BackendBuilders`, `LimitsOptions`, `BackendOptions`, `BackendRoutes`, `BackendFunctions`, `BackendAuth`, `BackendEmail`, `BackendAccess`, `Backend`, `PackagedApi`, `Account`, `Admin`, `AdminWithReports`, `AuthorizationCtx`, `AuthorizationWorkspace`, `BackendError`, `BackendErrorArgs`, `BackendErrorCode`, `BackendErrorData`, `BackendErrorPayload`, `CallerRule`, `FunctionDeclaration`, `FunctionUser`, `FunctionWorkspace`, `RetentionOptions`, `RetentionSchedule`, `BackendCronSchedule`, `CheckInOptions`, `CheckInStatus`, `CronInterval`, `ReportErrorOptions`, `RateLimitConfig`, `Storage`, `Notifications`, `Audit`, `OnBackendEvent`.
 
 ### `nuxt-backend/api`
 
@@ -373,41 +367,20 @@ Types: `Register`, `RegisteredDataModel`, `BackendConfig`, `BackendHookCtx`, `Ba
 
 | Export | What it is |
 |---|---|
-| `registerBackendRoutes()` | Mount every route the backend serves on the app's HTTP router: the auth routes, the billing and email webhooks, the metered AI stream, and the health. |
 | `default` | The router of an app `defineBackend` wires: the auth routes, the billing and email webhooks, the AI stream, the file route and the health, mounted from the instance in `backend/backend.ts`. |
 
-Types: `RegisterBackendRoutesOptions`.
-
-### `nuxt-backend/functions`
+### `nuxt-backend/auth`
 
 | Export | What it is |
 |---|---|
-| `BACKEND_ERRORS` | Every code the package throws, with the HTTP status an auth route answers it with and the validator its data is checked against where it is thrown. |
-| `backendError()` | Build the error for a refusal: `throw backendError('forbidden', { reason: 'role' })`. |
-| `getBackendError()` | Read a refusal out of anything a call threw or resolved with: a `backendError()` from a Convex function, the rate limiter's own `RateLimited` error, an auth client's `{ data, error }` result or its `error`, a Better Auth `APIError`, and any of these as an `Error`'s `cause`. |
+| `ACCOUNT_DATA_SOURCES` | The package's participants, by key, in the order an erasure runs them. |
+| `IMPERSONATION_SESSION_SECONDS` | How long a session an administrator opens by impersonating an account lasts, in seconds: thirty minutes, the longest the package allows. |
+| `APIError` | Re-exported from `better-auth/api`. |
+| `storesLastSignInCookie()` | Whether the browser that signs in allowed the `preferences` purpose of optional storage: its choice rides in a first-party cookie of the consent manager (`backend.storage`), which the request carries. |
 | `RECENT_SIGN_IN_SECONDS` | How recent a sign-in a sensitive action takes, in seconds: ten minutes. |
 | `SENSITIVE_ACTIONS` | The table, by Better Auth route (its path under the auth base path) or by scaffold function (`module:export`, as the client calls it). |
-| `defineRetention()` | Delete a table's rows once they pass an age, a batch per transaction, until none is left. |
-| `scheduleRetention()` | Start every retention rule that has a `schedule` from your `backend/crons.ts`: one cron each, named after the rule's `fn`. |
-| `normalizeEmail()` | The address trimmed and lower-cased: the form to store and compare it in, so `Ana@Example.com ` and `ana@example.com` are one person. |
-| `randomToken()` | A random token from the platform's secure random source: 32 bytes by default, written as 43 URL-safe characters (`A-Z a-z 0-9 - _`), so it goes into a path or a query as it is. |
-| `sha256Hex()` | The text's SHA-256 as 64 lower-case hex characters, from its UTF-8 bytes. |
-| `createFunctions()` | Every access tier of your backend, from one call in `backend/functions.ts`: each a drop-in `{ query, mutation, action }` that checks the caller before the handler runs. |
-| `verifyHuman()` | Check that a call comes from a person, in a function of your own: a waitlist join, a contact form, a referral claim, any call that reaches the deployment over the live connection and never through the app's server. |
 
-Types: `BackendError`, `BackendErrorArgs`, `BackendErrorCode`, `BackendErrorData`, `BackendErrorPayload`, `RetentionArgs`, `RetentionOptions`, `RetentionResult`, `RetentionSchedule`, `SensitiveAction`, `SensitiveLimit`, `AuthorizationComponents`, `AuthorizationCtx`, `FunctionUser`, `AuthorizationWorkspace`, `CallerRule`, `FunctionWorkspace`, `FunctionDeclaration`, `FunctionsRateLimiter`, `FunctionsBilling`, `FunctionsComponents`, `CreateFunctionsOptions`.
-
-### `nuxt-backend/app`
-
-| Export | What it is |
-|---|---|
-| `backendEnv` | Environment variables the backend reads, in two tiers. |
-| `backendEnvironment()` | The kind of deployment your functions run on, as its `BACKEND_ENVIRONMENT` says: `development`, `preview`, `sandbox` or `production`. |
-| `env` | `backendEnv` by the name the managed `convex.config.ts` of an app `defineBackend` wires imports it under: `defineApp({ env })`. |
-| `stage` | `backendEnvironment` by the name the managed `convex.config.ts` reads the deployment's stage under. |
-| `forwardEnv()` | The app's env references the `backend` component reads, for the managed `convex.config.ts`: `app.use(backend, { env: forwardEnv(app.env) })`. |
-
-Types: `BackendEnv`, `BackendEnvironment`, `ForwardedEnv`.
+Types: `AccountConsentCtx`, `AccountDataRecord`, `AccountDataSource`, `AccountDataSourceKey`, `AccountDeletion`, `AccountErasureTarget`, `AccountExport`, `AccountExportPart`, `AccountExportStatus`, `AccountReadCtx`, `AccountWriteCtx`, `ConsentDeclaration`, `ConsentDeclarations`, `ConsentsView`, `ConsentTerms`, `ConsentView`, `ErasureAction`, `ErasureKey`, `OnboardingState`, `StorageChoice`, `StoragePurpose`, `AdminInvitation`, `AdminMembership`, `AdminSession`, `AdminUser`, `AdminUserDetail`, `AdminUserPage`, `AdminWorkspace`, `AdminWorkspaceDetail`, `AdminWorkspaceMember`, `AdminWorkspacePage`, `WebhookDeliveryRow`, `WebhookOutcome`, `WebhookReplay`, `WebhookService`, `AdminPluginOptions`, `AuthCreatedUser`, `AuthDeletedUser`, `AuthMutationCtx`, `AuthRateLimitName`, `BackendPaths`, `CanSignIn`, `CanSignInInput`, `CanSignInPurpose`, `CanSignInVerdict`, `DeviceSession`, `OnUserCreated`, `OnUserDeleted`, `SignInAlert`, `WorkspaceCreatedEvent`, `WorkspaceHook`, `WorkspaceHookWorkspace`, `WorkspaceInviteInput`, `WorkspaceMemberEvent`, `WorkspaceOptions`, `SensitiveAction`, `SensitiveLimit`, `AccountOptions`, `AdminOptions`, `AuthOptions`.
 
 ### `nuxt-backend/billing`
 
@@ -434,92 +407,62 @@ Types: `BillingRateLimiter`, `DiscountInput`, `ProrationBehavior`, `ClientProrat
 | Export | What it is |
 |---|---|
 | `ALL_EMAIL_EVENTS` | The provider's full webhook event catalog: every transactional delivery state, plus the contact and domain events the marketing surface (segments/contacts/broadcasts) generates. |
-| `setupEmail()` | App-facing email helper over the `backend` component's email module: both **transactional** email (send / status / cancel + webhook) and **marketing** email (segments / contacts / broadcasts via the provider SDK). |
+| `describeOrigin()` | Where a request came from, in the reader's language: `Requested from Chrome on macOS, near Lisbon, Portugal, at 27 Oct 2026, 14:02 WET.` Each part the request did not give is left out; the time is always there, in the requester's time zone when the host named one, else in UTC. |
 | `escapeHtml()` | Escape text for HTML: `&`, `<`, `>`, `"` and `'`. |
 | `forceColorScheme()` | A rendered email as a reader in `scheme` sees it, whatever the previewing page prefers: `dark` applies the layout's dark styles unconditionally, `light` drops them. |
 | `html()` | A tagged template for an email's HTML: every value it interpolates is escaped (`escapeHtml`), so a name or anything else a user typed cannot put markup into an email your domain sends. |
-| `trustedHtml()` | Mark markup as safe for `html` to insert unescaped: a fragment you built with `html` itself, or markup of your own that holds nothing a user typed. |
-| `describeOrigin()` | Where a request came from, in the reader's language: `Requested from Chrome on macOS, near Lisbon, Portugal, at 27 Oct 2026, 14:02 WET.` Each part the request did not give is left out; the time is always there, in the requester's time zone when the host named one, else in UTC. |
 | `linkBlocks()` | The blocks of an email's one link: a button, then the link written out for a mail app that shows no button (the `email.link.fallback` label). |
 | `plainName()` | A name someone typed as an email shows it: every link and bare domain taken out, whitespace collapsed, at most `max` characters; `undefined` when nothing is left. |
+| `trustedHtml()` | Mark markup as safe for `html` to insert unescaped: a fragment you built with `html` itself, or markup of your own that holds nothing a user typed. |
 
-Types: `EmailBlock`, `DeletionCanceledEmailData`, `DeletionScheduledEmailData`, `EmailBrand`, `EmailChangedEmailData`, `EmailColors`, `EmailFonts`, `EmailLocalePaths`, `EmailMessage`, `EmailMessages`, `EmailPreview`, `EmailRenderContext`, `EmailScheme`, `EmailTemplateData`, `EmailTemplateName`, `EmailTemplateOverrides`, `EmailTemplates`, `EmailTheme`, `GiftEmailData`, `GiftPassEndingEmailData`, `RenewalReminderEmailData`, `WithdrawalReceiptEmailData`, `InviteEmailData`, `OtpEmailData`, `OtpPurpose`, `ResolvedEmailTheme`, `PasskeyRecoveredEmailData`, `NewDeviceEmailData`, `RequestOrigin`, `TopicConfirmationEmailData`, `TrustedHtml`, `WaitlistAdmittedEmailData`, `WaitlistConfirmationEmailData`, `WaitlistFriendJoinedEmailData`, `WelcomeEmailData`, `NoticeReceivedEmailData`, `NoticeDecidedEmailData`, `ContentRestrictedEmailData`, `AppealDecidedEmailData`, `NotificationEmailData`, `AppLabels`, `AppNotificationLabels`, `LabelParams`, `Translate`, `ClockTime`, `EmailCaps`, `EmailTopic`, `EmailTopics`, `TopicSource`, `TopicState`, `EmailLinkView`, `EmailPreferencesApi`, `EmailTopicPreference`, `EmailContactProperty`, `EmailSyncAction`, `EmailSyncLogEntry`, `EmailSyncReport`, `EmailAutomations`, `EmailLifecycle`, `EmailRunCtx`, `LifecycleFlow`, `LifecycleFlowOptions`, `LifecycleKind`, `Suppression`, `SuppressionOrigin`, `SuppressionsApi`, `SuppressionsPage`, `AnnouncementAudience`, `AnnouncementBroadcastState`, `AnnouncementRow`, `AnnouncementsApi`, `AnnouncementsConsole`, `LiveAnnouncement`, `PublishAnnouncementInput`, `ContactOptions`, `InboundMessage`, `InboundOptions`, `InboundRateLimiter`, `InboundSyncReport`, `InboxConsole`, `InboxRow`, `EmailComponents`, `SandboxMessage`, `EmailStatus`, `EmailRecord`, `SendEmailOptions`, `EmailWebhookEventType`, `EmailEventData`, `InboxEmailEventData`, `ContactEventData`, `ContactTopicsEventData`, `SuppressionEventData`, `TopicEventData`, `DomainEventData`, `EmailWebhookEvent`, `EmailWebhookEventHandlers`, `EmailRetention`, `SetupEmailOptions`, `Email`.
+Types: `EmailSequenceStep`, `AnnouncementAudience`, `AnnouncementBroadcastState`, `AnnouncementRow`, `AnnouncementsApi`, `AnnouncementsConsole`, `AppealDecidedEmailData`, `AppLabels`, `AppNotificationLabels`, `ClockTime`, `ContactEventData`, `ContactOptions`, `ContactTopicsEventData`, `ContentRestrictedEmailData`, `DeletionCanceledEmailData`, `DeletionScheduledEmailData`, `DomainEventData`, `Email`, `EmailAutomations`, `EmailBlock`, `EmailBrand`, `EmailCaps`, `EmailChangedEmailData`, `EmailColors`, `EmailContactProperty`, `EmailEventData`, `EmailFonts`, `EmailLifecycle`, `EmailLinkView`, `EmailLocalePaths`, `EmailMessage`, `EmailMessages`, `EmailPreferencesApi`, `EmailPreview`, `EmailRecord`, `EmailRenderContext`, `EmailRetention`, `EmailRunCtx`, `EmailScheme`, `EmailStatus`, `EmailSyncAction`, `EmailSyncLogEntry`, `EmailSyncReport`, `EmailTemplateData`, `EmailTemplateName`, `EmailTemplateOverrides`, `EmailTemplates`, `EmailTheme`, `EmailTopic`, `EmailTopicPreference`, `EmailTopics`, `EmailWebhookEvent`, `EmailWebhookEventHandlers`, `EmailWebhookEventType`, `GiftEmailData`, `GiftPassEndingEmailData`, `InboundMessage`, `InboundOptions`, `InboundSyncReport`, `InboxConsole`, `InboxEmailEventData`, `InboxRow`, `InviteEmailData`, `LabelParams`, `LifecycleFlow`, `LifecycleFlowOptions`, `LifecycleKind`, `LiveAnnouncement`, `NewDeviceEmailData`, `NoticeDecidedEmailData`, `NoticeReceivedEmailData`, `NotificationEmailData`, `OtpEmailData`, `OtpPurpose`, `PasskeyRecoveredEmailData`, `PublishAnnouncementInput`, `RenewalReminderEmailData`, `RequestOrigin`, `ResolvedEmailTheme`, `SandboxMessage`, `SendEmailOptions`, `Suppression`, `SuppressionEventData`, `SuppressionOrigin`, `SuppressionsApi`, `SuppressionsPage`, `TopicConfirmationEmailData`, `TopicEventData`, `TopicSource`, `TopicState`, `Translate`, `TrustedHtml`, `WaitlistAdmittedEmailData`, `WaitlistConfirmationEmailData`, `WaitlistFriendJoinedEmailData`, `WelcomeEmailData`, `WithdrawalReceiptEmailData`, `ChannelGate`, `ChannelHandler`, `Delivery`, `NotificationAudience`, `NotificationChannel`, `NotificationDestination`, `NotificationEntity`, `NotificationEntry`, `NotificationFeature`, `NotificationKind`, `NotificationKindChoice`, `NotificationParty`, `NotificationsPage`, `NotificationsWriteCtx`, `NotificationType`, `NotifyEvent`, `NotifyKind`, `NotifyOptions`, `PushConfig`, `UnreadCount`, `EmailOptions`, `NotificationsOptions`.
 
-### `nuxt-backend/presence`
+### `nuxt-backend/ai`
+
+| Export | What it is |
+|---|---|
+| `arachnidShield()` | Project Arachnid Shield (the Canadian Centre for Child Protection): a match of an image's hashes against known child sexual abuse material, free once your organization is vetted. |
+| `azureContentSafety()` | Azure AI Content Safety, on your own Azure resource: text and images, in the region you created it in (processing stays there, and inputs are neither stored nor trained on). |
+| `DEFAULT_THRESHOLDS` | The score at or above which a category flags the content. |
+| `defineJobQueue()` | Declare the app's generation queue, once, in `backend/jobs.ts`: kinds of jobs (`jobs.define`) run their steps (`jobs.step`) in a fair line with tiers from plan features, each model under a limit that adapts to `429`s, credits held while a job waits, charged when it starts and refunded when it fails, and each job's cost reported to the billing provider. |
+| `MODERATION_CATEGORIES` | Every category, in the order a statement of reasons lists them. |
+| `openaiModeration()` | OpenAI's moderation endpoint (`omni-moderation-latest`), free with an OpenAI API key: text and images. |
+| `priceTokens()` | Price a model call in credits from its token usage and a price table the app owns. |
+| `retryable()` | An error a job step throws for a failure another attempt may not meet, such as a model that answered with no image: the queue waits and runs the step again, up to 4 attempts, as for a provider's passing error, instead of failing the job at once. |
+| `vJobEnd` | How a job ended, as `onJobEnd` receives it: use these as your function's `args` (`internalMutation({ args: vJobEnd, handler })`). |
+| `vOwedCharge` | How an owed charge ended, as `onOwedCharge` receives it: use these as your function's `args` (`internalMutation({ args: vOwedCharge, handler })`). |
+
+Types: `AdminJobView`, `Ai`, `AiApi`, `AiBudget`, `AiCosts`, `AiCreditsConfig`, `AiEmbeddingModel`, `AiGateway`, `AiGuestConfig`, `AiImageModel`, `AiModel`, `AiSpendLimit`, `AzureContentSafetyOptions`, `CancelOptions`, `CategoryScore`, `Chat`, `ChatConfig`, `ChatMessage`, `ChatReply`, `ChatThread`, `CreditsBalanceEvent`, `DefineJobQueueOptions`, `EnqueueOptions`, `FinalizedCost`, `GeneratedImage`, `GuestClaim`, `GuestJobs`, `ImageStoreContext`, `InferenceRegion`, `JobChargeOptions`, `JobContext`, `JobDefinition`, `JobEnd`, `JobModelLimit`, `JobOwed`, `JobProgress`, `JobProvenance`, `JobQueue`, `JobQueueApi`, `JobRecord`, `JobStepContext`, `JobStepDefinition`, `JobTier`, `JobView`, `Knowledge`, `KnowledgeAddCost`, `KnowledgeApi`, `KnowledgeConfig`, `KnowledgeDocument`, `KnowledgePassage`, `KnownAbuseProvider`, `MeteredActionConfig`, `MeteredContext`, `MeteredCost`, `MeteredModel`, `MeteredStreamConfig`, `MeteredUsage`, `ModelPrice`, `ModelRoutes`, `ModelStatus`, `ModerationCategory`, `ModerationConfig`, `ModerationCtx`, `ModerationFlag`, `ModerationImage`, `ModerationInput`, `ModerationLog`, `ModerationProvider`, `ModerationStatement`, `ModerationSubject`, `ModerationVerdict`, `OnJobEnd`, `OnOwedCharge`, `OwedCharge`, `PersonCost`, `ProvenanceConfig`, `ProviderEnv`, `ProviderInput`, `ProviderReading`, `QueueChange`, `ReportedCost`, `StepJob`, `StepResult`, `StoreImageOptions`, `TokenPriceTable`, `TokenUsage`, `AppealView`, `DescribedSubject`, `ReportAppeal`, `ReportedSubject`, `ReportNotice`, `ReportReason`, `ReportsConsole`, `ReportsOptions`, `ReportSubject`, `AiOptions`.
+
+### `nuxt-backend/data`
 
 | Export | What it is |
 |---|---|
 | `setupPresence()` | Who is here, for a page, a document or a workspace: Convex's presence component (`@convex-dev/presence`, mounted as `presence` in `convex.config.ts`) behind the backend's sign-in. |
-
-Types: `PresenceComponents`, `PresenceRoomCheck`, `SetupPresenceOptions`, `RoomMember`, `PresenceSetup`.
-
-### `nuxt-backend/rate-limit`
-
-| Export | What it is |
-|---|---|
-| `DEFAULT_LIMITS` | The package's default rate limits — `emailOtp`, `emailOtpGlobal`, `emailOtpAttempt`, `emailChange`, `billingSync`, `ai`, `aiBudget`, `aiGlobal`, `admin`, `invitation`, `invitationGlobal`, `workspaceCreate`, `accountDelete`, `passkeySignIn`, `passkeySignInGlobal`, `signUpOtpGlobal`, `inviteCheck`, `inviteCheckGlobal`, `waitlistJoin`, `waitlistJoinGlobal`, `contact`, `contactGlobal`, `inboundMail`, `inboundMailGlobal`, `report`, `reportGlobal`, `write` and `upload` — guarding the flows the package itself drives. |
-| `setupRateLimiter()` | Configure the Rate Limiter component, pre-seeded with `DEFAULT_LIMITS`. |
-| `DAY` | Re-exported from `@convex-dev/rate-limiter`. |
-| `HOUR` | Re-exported from `@convex-dev/rate-limiter`. |
-| `MINUTE` | Re-exported from `@convex-dev/rate-limiter`. |
-| `SECOND` | Re-exported from `@convex-dev/rate-limiter`. |
-
-Types: `RateLimiterComponents`, `RateLimitConfig`.
-
-### `nuxt-backend/search`
-
-| Export | What it is |
-|---|---|
-| `search()` | A fluent, type-safe builder over Convex's native full-text search. |
 | `defineSearch()` | Define a ready-to-call Convex search query from a search-index config. |
+| `search()` | A fluent, type-safe builder over Convex's native full-text search. |
+| `DEFAULT_ACCEPTED_TYPES` | The types `setupStorage` keeps by default: raster images whose metadata it strips. |
+| `DEFAULT_MAX_FILE_SIZE` | The largest file `setupStorage` keeps by default: 10 MB. |
+| `SIGNED_URL_TTL_MAX_MS` | The longest a signed URL works: seven days. |
+| `SIGNED_URL_TTL_MS` | How long a signed URL works by default: an hour. |
+| `sniffContentType()` | The type a file is, read from its signature (its first bytes), or `null` for one the package does not recognise. |
+| `stripImageMetadata()` | An image's bytes without its EXIF, XMP, IPTC and GPS data, its container rewritten and its pixels untouched, so quality is unchanged: JPEG, PNG and WebP. |
+| `defineEmailSequence()` | A durable, multi-step email sequence (onboarding drips, cancellation follow-ups): each step sleeps its `after` delay durably (survives restarts and deploys via the workflow component), then sends through the backend component's email module — delivery-tracked like every other transactional email. |
 
-Types: `SearchConfig`.
-
-### `nuxt-backend/audit`
-
-| Export | What it is |
-|---|---|
-| `defineActivation()` | The activation checklist: three to seven first tasks that lead to value, each done when one of your own events (or one the package records) is recorded for the person. |
-| `BACKEND_EVENTS` | The package's event kinds, by type. |
-| `vBackendEvent` | The event `onEvent` receives: the row as recorded, with its id and when it was recorded (epoch ms). |
-| `setupAudit()` | The shared event path: record an event of the package's catalog or of your own, read the activity trail back, and hear of every event. |
-
-Types: `CampaignTouch`, `Activation`, `ActivationScope`, `ActivationTask`, `ActivationTaskView`, `ActivationView`, `AppEventType`, `BackendEventData`, `BackendEventDefinition`, `BackendEventType`, `EventChannel`, `EventDataValue`, `EventDeliveries`, `EventFieldsOf`, `EventFieldType`, `EventFieldValue`, `EventReader`, `EventScope`, `RecordedBackendEvent`, `OnBackendEvent`, `BackendEventActor`, `BackendEventInput`, `RecordedEventResult`, `AuditParty`, `AuditEntry`, `AuditPage`, `AuditApi`, `SourceView`, `AuditCtx`, `Audit`, `SetupAuditOptions`, `AuditComponents`.
+Types: `PresenceComponents`, `PresenceRoomCheck`, `PresenceSetup`, `RoomMember`, `SetupPresenceOptions`, `SearchConfig`, `AcceptUploadOptions`, `EnabledShareLink`, `FileOwner`, `MintedShareLink`, `ResolvedShareLink`, `ShareableOptions`, `ShareCtx`, `ShareLinkState`, `ShareMutationCtx`, `StorageQuota`, `StorageReadCtx`, `StorageWriteCtx`, `StoredFile`, `UploadSafety`, `WorkflowId`, `WorkflowStatus`, `StorageOptions`.
 
 ### `nuxt-backend/access`
 
 | Export | What it is |
 |---|---|
-| `setupAccess()` | Launch your app in phases: early access with a waitlist, then invite only, then public. |
-| `setupWaitlist()` | Run a waitlist for early access: joins proven by the sign-in code (the double opt-in), a place for everyone waiting, a boost for each friend who joins through their link, waves an administrator admits from the console's Waitlist tab, and a mirror of the people who asked for launch news to the email provider. |
 | `ACCESS_PHASES` | Every launch phase, in order: an app lists the ones it goes through. |
 
-Types: `AccessCtx`, `AccessWriteCtx`, `AccessPhaseState`, `AccessInvite`, `AccessMemberTicket`, `AccessAdmission`, `AccessConsole`, `AdmitResult`, `AccessApi`, `MemberTicket`, `MemberTicketsOptions`, `MemberTicketsApi`, `MemberTickets`, `Access`, `SetupAccessOptions`, `AccessEmail`, `AccessComponents`, `SetupWaitlistOptions`, `Waitlist`, `WaitlistApi`, `WaitlistCaps`, `WaitlistConsole`, `WaitlistEntryRow`, `WaitlistPlace`, `WaitlistStatusView`, `WaitlistWaveStanding`, `WaitlistBoostOptions`, `WaitlistBoostRule`, `WaitlistOptions`, `WaitlistQuestions`, `WaitlistRule`, `WaitlistStatus`, `AccessPhase`, `AccessTicket`, `InviteKind`, `InviteStatus`.
-
-### `nuxt-backend/account`
-
-| Export | What it is |
-|---|---|
-| `ACCOUNT_DATA_SOURCES` | The package's participants, by key, in the order an erasure runs them. |
-| `setupAccount()` | Export and complete erasure of an account. |
-
-Types: `ConsentDeclaration`, `ConsentDeclarations`, `StorageChoice`, `StoragePurpose`, `AccountDataRecord`, `AccountDataSourceKey`, `ErasureAction`, `ErasureKey`, `AccountDataSource`, `SetupAccountOptions`, `OnboardingState`, `AccountConsentCtx`, `AccountGate`, `ConsentView`, `ConsentTerms`, `ConsentsView`, `AccountExportPart`, `AccountExport`, `AccountDeletion`, `AccountExportStatus`, `AccountErasurePlan`, `AccountErasureTarget`, `AccountWriteCtx`, `AccountReadCtx`, `Account`, `AccountComponents`.
-
-### `nuxt-backend/admin`
-
-| Export | What it is |
-|---|---|
-| `setupWebhooks()` | The webhook delivery log and its replay, for administrators: the two functions `backend/webhooks.ts` re-exports, behind the admin console's Webhooks tab and DevTools' webhook feed. |
-| `IMPERSONATION_SESSION_SECONDS` | How long a session an administrator opens by impersonating an account lasts, in seconds: thirty minutes, the longest the package allows. |
-| `setupAdmin()` | The implementation of both. |
-
-Types: `SetupWebhooksOptions`, `WebhookDeliveryRow`, `WebhookOutcome`, `WebhookReplay`, `Webhooks`, `WebhooksApi`, `WebhooksComponents`, `WebhookService`, `FunnelBreakdownRow`, `FunnelCohort`, `FunnelDimension`, `FunnelReport`, `FunnelStep`, `PersonStep`, `AppealView`, `DescribedSubject`, `NoticeInput`, `ReportAppeal`, `ReportedSubject`, `ReportNotice`, `ReportReason`, `ReportsApi`, `ReportsConsole`, `ReportsOptions`, `ReportSubject`, `AdminUser`, `AdminUserPage`, `AdminMembership`, `AdminSession`, `AdminUserDetail`, `AdminWorkspace`, `AdminWorkspacePage`, `AdminWorkspaceMember`, `AdminInvitation`, `AdminWorkspaceDetail`, `AdminApi`, `Admin`, `SetupAdminOptions`, `SetupAdminReportsOptions`, `AdminWithReports`, `AdminComponents`.
+Types: `Access`, `AccessAdmission`, `AccessApi`, `AccessConsole`, `AccessCtx`, `AccessInvite`, `AccessMemberTicket`, `AccessPhase`, `AccessPhaseState`, `AccessTicket`, `AccessWriteCtx`, `AdmitResult`, `InviteKind`, `InviteStatus`, `MemberTicket`, `MemberTickets`, `MemberTicketsApi`, `MemberTicketsOptions`, `Waitlist`, `WaitlistApi`, `WaitlistBoostOptions`, `WaitlistBoostRule`, `WaitlistCaps`, `WaitlistConsole`, `WaitlistEntryRow`, `WaitlistOptions`, `WaitlistPlace`, `WaitlistQuestions`, `WaitlistRule`, `WaitlistStatus`, `WaitlistStatusView`, `WaitlistWaveStanding`, `PausableService`, `AccessOptions`.
 
 ### `nuxt-backend/flags`
 
 | Export | What it is |
 |---|---|
-| `setupFlags()` | Feature flags, evaluated inside your own queries and mutations, and the package's kill switches. |
 | `BACKEND_FLAGS` | The package's own flags, which the package itself honors: three kill switches and the maintenance banner. |
 | `defineFlags()` | Declare the app's flags: each key with its default and what it turns on. |
 | `FLAG_TARGETS_MAX` | The most ids (or plan keys) one target list of an override names. |
@@ -527,69 +470,29 @@ Types: `SetupWebhooksOptions`, `WebhookDeliveryRow`, `WebhookOutcome`, `WebhookR
 | `MAINTENANCE_MESSAGE_MAX` | The longest maintenance message, in characters. |
 | `ROLLOUT_BUCKETS` | How finely a rollout is cut: a subject's bucket is one of this many, so a rollout takes hundredths of a percent. |
 
-Types: `FlagValues`, `ExperimentVariantResult`, `ExperimentResult`, `AdminFlag`, `FlagsApi`, `FlagCtx`, `FlagWriteCtx`, `Flags`, `SetupFlagsOptions`, `FlagsComponents`, `ExperimentVerdict`, `RateInterval`, `BackendFlag`, `FlagDefinition`, `FlagDefinitions`, `FlagOverride`, `FlagRolloutSubject`, `FlagSubject`, `PausableService`.
+Types: `AdminFlag`, `BackendFlag`, `ExperimentResult`, `ExperimentVariantResult`, `ExperimentVerdict`, `FlagCtx`, `FlagDefinition`, `FlagDefinitions`, `FlagOverride`, `FlagRolloutSubject`, `Flags`, `FlagsApi`, `FlagSubject`, `FlagValues`, `FlagWriteCtx`, `RateInterval`.
 
-### `nuxt-backend/workflows`
-
-| Export | What it is |
-|---|---|
-| `setupWorkflows()` | Configure the Workflow component for durable, long-running, multi-step functions. |
-| `defineEmailSequence()` | A durable, multi-step email sequence (onboarding drips, cancellation follow-ups): each step sleeps its `after` delay durably (survives restarts and deploys via the workflow component), then sends through the backend component's email module — delivery-tracked like every other transactional email. |
-
-Types: `WorkflowId`, `WorkflowStatus`, `WorkflowComponents`, `EmailSequenceStep`.
-
-### `nuxt-backend/ai`
+### `nuxt-backend/events`
 
 | Export | What it is |
 |---|---|
-| `priceTokens()` | Price a model call in credits from its token usage and a price table the app owns. |
-| `setupAi()` | Configure the AI rails over billing + rate limiting + streaming. |
-| `arachnidShield()` | Project Arachnid Shield (the Canadian Centre for Child Protection): a match of an image's hashes against known child sexual abuse material, free once your organization is vetted. |
-| `azureContentSafety()` | Azure AI Content Safety, on your own Azure resource: text and images, in the region you created it in (processing stays there, and inputs are neither stored nor trained on). |
-| `openaiModeration()` | OpenAI's moderation endpoint (`omni-moderation-latest`), free with an OpenAI API key: text and images. |
-| `DEFAULT_THRESHOLDS` | The score at or above which a category flags the content. |
-| `MODERATION_CATEGORIES` | Every category, in the order a statement of reasons lists them. |
-| `defineJobQueue()` | Declare the app's generation queue, once, in `backend/jobs.ts`: kinds of jobs (`jobs.define`) run their steps (`jobs.step`) in a fair line with tiers from plan features, each model under a limit that adapts to `429`s, credits held while a job waits, charged when it starts and refunded when it fails, and each job's cost reported to the billing provider. |
-| `vJobEnd` | How a job ended, as `onJobEnd` receives it: use these as your function's `args` (`internalMutation({ args: vJobEnd, handler })`). |
-| `vOwedCharge` | How an owed charge ended, as `onOwedCharge` receives it: use these as your function's `args` (`internalMutation({ args: vOwedCharge, handler })`). |
-| `retryable()` | An error a job step throws for a failure another attempt may not meet, such as a model that answered with no image: the queue waits and runs the step again, up to 4 attempts, as for a provider's passing error, instead of failing the job at once. |
+| `BACKEND_EVENTS` | The package's event kinds, by type. |
+| `defineActivation()` | The activation checklist: three to seven first tasks that lead to value, each done when one of your own events (or one the package records) is recorded for the person. |
+| `vBackendEvent` | The event `onEvent` receives: the row as recorded, with its id and when it was recorded (epoch ms). |
 
-Types: `AiRateLimiter`, `AiComponents`, `AiBudget`, `AiSpendLimit`, `CreditsBalanceEvent`, `AiCreditsConfig`, `AiModel`, `AiGateway`, `ModelRoutes`, `InferenceRegion`, `MeteredModel`, `ModelStatus`, `SetupAiConfig`, `AiGuestConfig`, `GuestClaim`, `MeteredUsage`, `FinalizedCost`, `ReportedCost`, `MeteredCost`, `MeteredContext`, `MeteredActionConfig`, `MeteredStreamConfig`, `PersonCost`, `AiCosts`, `AiApi`, `Ai`, `ModelPrice`, `TokenPriceTable`, `TokenUsage`, `GeneratedImage`, `ImageStoreContext`, `JobProvenance`, `ProvenanceConfig`, `StoreImageOptions`, `Chat`, `ChatConfig`, `ChatMessage`, `ChatReply`, `ChatThread`, `AiEmbeddingModel`, `Knowledge`, `KnowledgeAddCost`, `KnowledgeApi`, `KnowledgeConfig`, `KnowledgeDocument`, `KnowledgePassage`, `ModerationConfig`, `ModerationCtx`, `ModerationFlag`, `ModerationInput`, `ModerationLog`, `ModerationStatement`, `ModerationSubject`, `ModerationVerdict`, `AzureContentSafetyOptions`, `KnownAbuseProvider`, `ModerationImage`, `ModerationProvider`, `ProviderEnv`, `ProviderInput`, `CategoryScore`, `ModerationCategory`, `ProviderReading`, `AdminJobView`, `CancelOptions`, `DefineJobQueueOptions`, `EnqueueOptions`, `GuestJobs`, `JobContext`, `JobDefinition`, `JobChargeOptions`, `JobEnd`, `JobModelLimit`, `JobOwed`, `JobProgress`, `JobRecord`, `JobQueue`, `JobQueueApi`, `JobQueueComponents`, `JobStepContext`, `JobStepDefinition`, `JobTier`, `JobView`, `OnJobEnd`, `OnOwedCharge`, `OwedCharge`, `QueueChange`, `StepJob`, `StepResult`, `AiImageModel`.
+Types: `FunnelBreakdownRow`, `FunnelCohort`, `FunnelDimension`, `FunnelReport`, `FunnelStep`, `PersonStep`, `Activation`, `ActivationScope`, `ActivationTask`, `ActivationTaskView`, `ActivationView`, `AppEventType`, `AuditCtx`, `AuditEntry`, `AuditPage`, `AuditParty`, `BackendEventActor`, `BackendEventData`, `BackendEventDefinition`, `BackendEventInput`, `BackendEventType`, `CampaignTouch`, `EventChannel`, `EventDataValue`, `EventDeliveries`, `EventFieldsOf`, `EventFieldType`, `EventFieldValue`, `EventReader`, `EventScope`, `RecordedBackendEvent`, `SourceView`, `AuditOptions`.
 
-### `nuxt-backend/storage`
+### `nuxt-backend/app`
 
 | Export | What it is |
 |---|---|
-| `setupStorage()` | Checked uploads, expiring private URLs and share links on Convex file storage, kept in the `backend` component's storage beside one owner record per file: the orphan sweep, an account's export and its erasure see every file the app keeps. |
-| `DEFAULT_ACCEPTED_TYPES` | The types `setupStorage` keeps by default: raster images whose metadata it strips. |
-| `DEFAULT_MAX_FILE_SIZE` | The largest file `setupStorage` keeps by default: 10 MB. |
-| `SIGNED_URL_TTL_MAX_MS` | The longest a signed URL works: seven days. |
-| `SIGNED_URL_TTL_MS` | How long a signed URL works by default: an hour. |
-| `sniffContentType()` | The type a file is, read from its signature (its first bytes), or `null` for one the package does not recognise. |
-| `stripImageMetadata()` | An image's bytes without its EXIF, XMP, IPTC and GPS data, its container rewritten and its pixels untouched, so quality is unchanged: JPEG, PNG and WebP. |
+| `backendEnv` | Environment variables the backend reads, in two tiers. |
+| `backendEnvironment()` | The kind of deployment your functions run on, as its `BACKEND_ENVIRONMENT` says: `development`, `preview`, `sandbox` or `production`. |
+| `env` | `backendEnv` by the name the managed `convex.config.ts` of an app `defineBackend` wires imports it under: `defineApp({ env })`. |
+| `stage` | `backendEnvironment` by the name the managed `convex.config.ts` reads the deployment's stage under. |
+| `forwardEnv()` | The app's env references the `backend` component reads, for the managed `convex.config.ts`: `app.use(backend, { env: forwardEnv(app.env) })`. |
 
-Types: `FileOwner`, `StoredFile`, `ResolvedShareLink`, `ShareLinkState`, `MintedShareLink`, `StorageApi`, `StorageReadCtx`, `StorageWriteCtx`, `ShareCtx`, `ShareMutationCtx`, `EnabledShareLink`, `ShareableOptions`, `UploadSafety`, `AcceptUploadOptions`, `StorageQuota`, `SetupStorageOptions`, `Storage`, `StorageComponents`.
-
-### `nuxt-backend/notifications`
-
-| Export | What it is |
-|---|---|
-| `setupNotifications()` | The in-app inbox: what the backend recorded about a person, live, with the unread count and marking read, and the `notify` option that turns your own events into notifications. |
-
-Types: `ChannelGate`, `ChannelHandler`, `Delivery`, `NotificationAudience`, `NotificationChannel`, `NotificationEntity`, `NotificationFeature`, `NotificationKind`, `NotificationDestination`, `NotificationPlan`, `NotificationType`, `NotifyEvent`, `NotifyKind`, `NotifyOptions`, `NotificationParty`, `NotificationEntry`, `NotificationsPage`, `UnreadCount`, `MarkedRead`, `NotificationKindChoice`, `PushConfig`, `ScheduledDelivery`, `NotificationsApi`, `Notifications`, `NotificationsWriteCtx`, `ForgottenNotifications`, `NotificationsEmail`, `SetupNotificationsOptions`, `NotificationsComponents`.
-
-### `nuxt-backend/monitoring`
-
-| Export | What it is |
-|---|---|
-| `isReportable()` | Whether a failure is worth a report: a crash or an app's own error (no catalog code), or a service that cannot serve the call (`unavailable`). |
-| `MONITORING_TAGS` | The tags an event about a backend call carries. |
-| `reportError()` | Report an error to the monitoring service, from an action. |
-| `checkIn()` | Check a scheduled job in to its monitor, from an action: the job named `send weekly digest` checks in to `send-weekly-digest`. |
-| `reportingErrors()` | An action handler that reports what it throws (`reportError`), then rethrows it: the caller still sees the failure. |
-| `checkingIn()` | An action handler that checks its job in each time it runs: `ok` with how long the run took, or `error` (with the error reported, then rethrown) when it throws. |
-
-Types: `BackendCronSchedule`, `CheckInStatus`, `CronInterval`, `ReportErrorOptions`, `CheckInOptions`.
+Types: `BackendEnv`, `BackendEnvironment`, `ForwardedEnv`.
 
 ### `nuxt-backend/convex.config`
 

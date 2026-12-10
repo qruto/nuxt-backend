@@ -124,7 +124,7 @@ export interface FlagWriteCtx extends FlagCtx {
   runMutation: GenericActionCtx<GenericDataModel>['runMutation']
 }
 
-/** The app's flags, from {@link setupFlags}. */
+/** The app's flags: `backend.flags`, from the `flags` key of `defineBackend`. */
 export interface Flags<F extends FlagDefinitions = FlagDefinitions> {
   /** The flags as declared. */
   definitions: F

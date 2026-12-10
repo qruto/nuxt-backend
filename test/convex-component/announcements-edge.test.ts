@@ -13,7 +13,7 @@ import { MAINTENANCE_BATCH } from '../../src/convex/components/backend/maintenan
 import { ERASURE_BATCH } from '../../src/convex/components/backend/audit'
 import { getBackendError } from '#hub/errors'
 import type { AnnouncementsConsole, LiveAnnouncement } from '../../src/convex/email/announcements/index'
-import { setupEmail } from 'nuxt-backend/email'
+import { setupEmail } from '#hub/email'
 
 // What announcements.test.ts leaves out: how many notices show at once,
 // a broadcast's claim while two sends race or one dies holding it, a

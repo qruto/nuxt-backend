@@ -12,6 +12,112 @@ navigation:
 
 ## Interfaces
 
+### AdminUser
+
+One account, as the console lists it. Never a session token.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="id"></a> `id` | `string` | - |
+| <a id="email"></a> `email` | `string` | - |
+| <a id="name"></a> `name` | `string` | - |
+| <a id="image"></a> `image` | `string` \| `null` | - |
+| <a id="role"></a> `role` | `string` | The app-wide role (several comma-separated); `'user'` when unset. |
+| <a id="administrator"></a> `administrator` | `boolean` | Whether it is an administrator (one of the admin roles, or named by id): such an account is never impersonated. |
+| <a id="banned"></a> `banned` | `boolean` | - |
+| <a id="banreason"></a> `banReason` | `string` \| `null` | Why it was banned, as the administrator wrote it; `null` when not banned or none was given. |
+| <a id="banexpires"></a> `banExpires` | `number` \| `null` | When the ban lifts by itself, epoch ms; `null` for a ban until lifted. |
+| <a id="emailverified"></a> `emailVerified` | `boolean` | - |
+| <a id="lastsigninmethod"></a> `lastSignInMethod` | `string` \| `null` | How the account last signed in (`passkey`, `email-otp`), or `null`. |
+| <a id="passkeyonly"></a> `passkeyOnly` | `boolean` | Whether the account signs in with passkeys only, refusing sign-in codes. |
+| <a id="createdat"></a> `createdAt` | `number` | When the account was created, epoch ms. |
+
+***
+
+### AdminSession
+
+One device session of an account: its id and when it signs in until, never its token.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="id-1"></a> `id` | `string` | - |
+| <a id="useragent"></a> `userAgent` | `string` \| `null` | - |
+| <a id="createdat-1"></a> `createdAt` | `number` | When it signed in, epoch ms. |
+| <a id="updatedat"></a> `updatedAt` | `number` | When it was last extended, epoch ms. |
+| <a id="expiresat"></a> `expiresAt` | `number` | When it stops signing anyone in, epoch ms. Expired ones are listed until swept: compare with the clock. |
+| <a id="impersonated"></a> `impersonated` | `boolean` | An administrator opened it by impersonating the account. |
+
+***
+
+### AdminUserDetail
+
+An account in full, for the console's drawer.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="user"></a> `user` | [`AdminUser`](#adminuser) | - |
+| <a id="workspaces"></a> `workspaces` | [`AdminMembership`](/docs/reference/api/auth#adminmembership)[] | - |
+| <a id="sessions"></a> `sessions` | [`AdminSession`](#adminsession)[] | Latest expiry first. |
+| <a id="truncated"></a> `truncated` | `boolean` | Whether the account has more workspaces or sessions than the first 100 of each listed here. |
+| <a id="ticket"></a> `ticket` | \| \{ `kind`: `string`; `label?`: `string`; \} \| `null` | The ticket that admitted the account while the app was closed (`setupAccess`): its kind (`invite-code`, `access-link`, `invitation`, …) and the cohort's label; `null` for an account that needed none. |
+
+***
+
+### AdminWorkspace
+
+One workspace, as the console lists it.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="id-2"></a> `id` | `string` | - |
+| <a id="name-1"></a> `name` | `string` | - |
+| <a id="slug"></a> `slug` | `string` | - |
+| <a id="logo"></a> `logo` | `string` \| `null` | - |
+| <a id="createdat-2"></a> `createdAt` | `number` | When it was created, epoch ms. |
+
+***
+
+### AdminWorkspaceMember
+
+One member of a workspace, as the console shows it.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="userid"></a> `userId` | `string` | - |
+| <a id="name-2"></a> `name` | `string` | - |
+| <a id="email-1"></a> `email` | `string` | - |
+| <a id="role-1"></a> `role` | `string` | The member's role in the workspace. |
+| <a id="administrator-1"></a> `administrator` | `boolean` | The member's account is an administrator's (one of the admin roles, or named by id): it cannot be impersonated. |
+| <a id="banned-1"></a> `banned` | `boolean` | - |
+| <a id="joinedat"></a> `joinedAt` | `number` | When they joined, epoch ms. |
+
+***
+
+### AdminWorkspaceDetail
+
+A workspace in full, read-only.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="workspace"></a> `workspace` | [`AdminWorkspace`](#adminworkspace) | - |
+| <a id="members"></a> `members` | [`AdminWorkspaceMember`](#adminworkspacemember)[] | - |
+| <a id="invitations"></a> `invitations` | [`AdminInvitation`](/docs/reference/api/auth#admininvitation)[] | - |
+| <a id="truncated-1"></a> `truncated` | `boolean` | Whether the workspace has more members or invitations than the first 100 of each read here. |
+
+***
+
 ### AdminApiRefs
 
 The reads re-exported from your `backend/admin.ts`.
@@ -20,10 +126,10 @@ The reads re-exported from your `backend/admin.ts`.
 
 | Property | Type |
 | ------ | ------ |
-| <a id="listusers"></a> `listUsers?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, [`AdminPageArgs`](#adminpageargs), [`AdminUserPage`](/docs/reference/api/admin#adminuserpage) \| `null`\> |
-| <a id="getuser"></a> `getUser?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, \{ `userId`: `string`; \}, \| [`AdminUserDetail`](/docs/reference/api/admin#adminuserdetail) \| `null`\> |
-| <a id="listworkspaces"></a> `listWorkspaces?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, [`AdminPageArgs`](#adminpageargs), \| [`AdminWorkspacePage`](/docs/reference/api/admin#adminworkspacepage) \| `null`\> |
-| <a id="getworkspace"></a> `getWorkspace?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, \{ `workspaceId`: `string`; \}, \| [`AdminWorkspaceDetail`](/docs/reference/api/admin#adminworkspacedetail) \| `null`\> |
+| <a id="listusers"></a> `listUsers?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, [`AdminPageArgs`](#adminpageargs), [`AdminUserPage`](/docs/reference/api/auth#adminuserpage) \| `null`\> |
+| <a id="getuser"></a> `getUser?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, \{ `userId`: `string`; \}, [`AdminUserDetail`](#adminuserdetail) \| `null`\> |
+| <a id="listworkspaces"></a> `listWorkspaces?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, [`AdminPageArgs`](#adminpageargs), \| [`AdminWorkspacePage`](/docs/reference/api/auth#adminworkspacepage) \| `null`\> |
+| <a id="getworkspace"></a> `getWorkspace?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, \{ `workspaceId`: `string`; \}, [`AdminWorkspaceDetail`](#adminworkspacedetail) \| `null`\> |
 
 ***
 
@@ -49,7 +155,7 @@ How long a ban lasts, and why.
 | <a id="list"></a> `list?` | `MaybeRefOrGetter`\<[`AdminList`](#adminlist) \| `undefined`\> | Which list (reactive): `users`, the default, or `workspaces`. Changing it goes back to the first page. |
 | <a id="search-1"></a> `search?` | `MaybeRefOrGetter`\<`string` \| `undefined`\> | Keep the rows that match (reactive): accounts whose address contains it, in lower case; workspaces whose name contains it, as typed. Changing it goes back to the first page. |
 | <a id="limit"></a> `limit?` | `MaybeRefOrGetter`\<`number` \| `undefined`\> | Rows per page (reactive), at most 100. Default 20. Changing it goes back to the first page. |
-| <a id="userid"></a> `userId?` | `MaybeRefOrGetter`\<`string` \| `null` \| `undefined`\> | The account `user` reads in full (reactive); nothing while `null`. |
+| <a id="userid-1"></a> `userId?` | `MaybeRefOrGetter`\<`string` \| `null` \| `undefined`\> | The account `user` reads in full (reactive); nothing while `null`. |
 | <a id="workspaceid"></a> `workspaceId?` | `MaybeRefOrGetter`\<`string` \| `null` \| `undefined`\> | The workspace `workspace` reads in full (reactive); nothing while `null`. |
 | <a id="api"></a> `api?` | [`AdminApiRefs`](#adminapirefs) | Override the injected `api.admin` namespace. |
 
@@ -61,17 +167,17 @@ How long a ban lasts, and why.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="users"></a> `users` | `ComputedRef`\<[`AdminUser`](/docs/reference/api/admin#adminuser)[] \| `undefined`\> | The page of accounts in view, newest first, live; `[]` for a caller who is no administrator, `undefined` while it is read or while the list is `workspaces`. |
-| <a id="workspaces"></a> `workspaces` | `ComputedRef`\< \| [`AdminWorkspace`](/docs/reference/api/admin#adminworkspace)[] \| `undefined`\> | The page of workspaces in view, newest first, live; `[]` for a caller who is no administrator, `undefined` while it is read or while the list is `users`. |
+| <a id="users"></a> `users` | `ComputedRef`\<[`AdminUser`](#adminuser)[] \| `undefined`\> | The page of accounts in view, newest first, live; `[]` for a caller who is no administrator, `undefined` while it is read or while the list is `workspaces`. |
+| <a id="workspaces-1"></a> `workspaces` | `ComputedRef`\<[`AdminWorkspace`](#adminworkspace)[] \| `undefined`\> | The page of workspaces in view, newest first, live; `[]` for a caller who is no administrator, `undefined` while it is read or while the list is `users`. |
 | <a id="page"></a> `page` | `ComputedRef`\<`number`\> | The page in view, from 1. |
 | <a id="hasmore"></a> `hasMore` | `ComputedRef`\<`boolean`\> | Whether a later page exists. |
 | <a id="hasprevious"></a> `hasPrevious` | `ComputedRef`\<`boolean`\> | Whether an earlier page exists. |
-| <a id="user"></a> `user` | `ComputedRef`\< \| [`AdminUserDetail`](/docs/reference/api/admin#adminuserdetail) \| `null` \| `undefined`\> | The account `userId` names, with its workspaces and sessions, live; `null` when there is none (or the caller may not read it), `undefined` while it is read. |
-| <a id="workspace"></a> `workspace` | `ComputedRef`\< \| [`AdminWorkspaceDetail`](/docs/reference/api/admin#adminworkspacedetail) \| `null` \| `undefined`\> | The workspace `workspaceId` names, with its members and open invitations, live; `null` when there is none, `undefined` while it is read. |
+| <a id="user-1"></a> `user` | `ComputedRef`\<[`AdminUserDetail`](#adminuserdetail) \| `null` \| `undefined`\> | The account `userId` names, with its workspaces and sessions, live; `null` when there is none (or the caller may not read it), `undefined` while it is read. |
+| <a id="workspace-1"></a> `workspace` | `ComputedRef`\<[`AdminWorkspaceDetail`](#adminworkspacedetail) \| `null` \| `undefined`\> | The workspace `workspaceId` names, with its members and open invitations, live; `null` when there is none, `undefined` while it is read. |
 | <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` while the page in view, or a detail asked for, is being read. |
 | <a id="isready"></a> `isReady` | `ComputedRef`\<`boolean`\> | `true` once the page in view, and each detail asked for, has landed without an error, telling "nothing yet" from "nothing". |
 | <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while an action runs. |
-| <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last action failed, else why a read failed (`forbidden` for a caller who is no administrator), else `null`. Reads never reject. |
+| <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/server#backenderror) \| `null`\> | Why the last action failed, else why a read failed (`forbidden` for a caller who is no administrator), else `null`. Reads never reject. |
 | <a id="next"></a> `next` | () => `Promise`\<`void`\> | Show the next page once it is read (no-op on the last). |
 | <a id="previous"></a> `previous` | () => `Promise`\<`void`\> | Show the previous page once it is read (no-op on the first). |
 | <a id="reset"></a> `reset` | () => `void` | Back to the first page. |
@@ -166,39 +272,3 @@ const ban = (id: string) => withReauthentication(() => admin.ban(id, { reason: '
   </p>
 </template>
 ```
-
-## References
-
-### AdminSession
-
-Re-exports [AdminSession](/docs/reference/api/admin#adminsession)
-
-***
-
-### AdminUser
-
-Re-exports [AdminUser](/docs/reference/api/admin#adminuser)
-
-***
-
-### AdminUserDetail
-
-Re-exports [AdminUserDetail](/docs/reference/api/admin#adminuserdetail)
-
-***
-
-### AdminWorkspace
-
-Re-exports [AdminWorkspace](/docs/reference/api/admin#adminworkspace)
-
-***
-
-### AdminWorkspaceDetail
-
-Re-exports [AdminWorkspaceDetail](/docs/reference/api/admin#adminworkspacedetail)
-
-***
-
-### AdminWorkspaceMember
-
-Re-exports [AdminWorkspaceMember](/docs/reference/api/admin#adminworkspacemember)

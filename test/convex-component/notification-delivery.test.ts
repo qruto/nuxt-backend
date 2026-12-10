@@ -4,9 +4,10 @@ import { componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric
 import { v } from 'convex/values'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
-import { setupAudit } from 'nuxt-backend/audit'
-import { type NotificationEmailData, setupEmail } from 'nuxt-backend/email'
-import { type NotificationKindChoice, setupNotifications } from 'nuxt-backend/notifications'
+import { setupAudit } from '#hub/audit'
+import type { NotificationEmailData, NotificationKindChoice } from 'nuxt-backend/email'
+import { setupEmail } from '#hub/email'
+import { setupNotifications } from '#hub/notifications'
 import { base64urlEncode, generatePushKeys } from '../../src/convex/email/notifications/web-push'
 
 // Email and push notifications end to end: the event is recorded, the

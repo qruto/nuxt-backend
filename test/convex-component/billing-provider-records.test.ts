@@ -14,7 +14,7 @@ import { toWire } from '../fixtures/polar-fake/wire'
 import type { BillingCatalog } from '#hub/catalog'
 import { setupBilling } from 'nuxt-backend/billing'
 import type { BillingCatalogIds } from '#hub/billing-records'
-import { setupEmail } from 'nuxt-backend/email'
+import { setupEmail } from '#hub/email'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
 

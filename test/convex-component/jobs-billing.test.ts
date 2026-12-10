@@ -5,9 +5,10 @@ import { v } from 'convex/values'
 import { generateText } from 'ai'
 import { asUser, defineBackendTestApp, drain, seedBilling, stubBillingProvider, TEST_UNSAFE_CODE, type TestBillingProvider } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
-import { defineJobQueue, setupAi, type StepJob, vJobEnd, vOwedCharge } from 'nuxt-backend/ai'
+import { defineJobQueue, type StepJob, vJobEnd, vOwedCharge } from 'nuxt-backend/ai'
+import { setupAi } from '#hub/ai'
 import { setupBilling } from 'nuxt-backend/billing'
-import { setupRateLimiter } from 'nuxt-backend/rate-limit'
+import { setupRateLimiter } from '#hub/rate-limit'
 
 // A print shop on the package's own billing, end to end: a comic is printed
 // page by page and charged for the pages it made (`charge: 'output'`), with

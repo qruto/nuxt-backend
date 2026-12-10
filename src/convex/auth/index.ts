@@ -37,9 +37,7 @@ export { storesLastSignInCookie } from './plugins.js'
 // one responsibility per module.
 export type {
   AuthMutationCtx,
-  AuthEmail,
   AuthRateLimitName,
-  AuthRateLimiter,
   AuthCreatedUser,
   OnUserCreated,
   AuthDeletedUser,
@@ -48,9 +46,6 @@ export type {
   CanSignInInput,
   CanSignInVerdict,
   CanSignIn,
-  AuthAccount,
-  AuthAudit,
-  AuthIntegrations,
   AdminPluginOptions,
   WorkspaceOptions,
   WorkspaceHook,
@@ -58,7 +53,6 @@ export type {
   WorkspaceCreatedEvent,
   WorkspaceMemberEvent,
   WorkspaceInviteInput,
-  AuthAccess,
   SetupAuthOptions,
   AuthSetupComponents,
   DeviceSession,

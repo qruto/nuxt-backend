@@ -1,4 +1,4 @@
-import { setupPresence } from 'nuxt-backend/presence'
+import { setupPresence } from 'nuxt-backend/data'
 import { v } from 'convex/values'
 import { components } from './_generated/api'
 import { internalMutation } from './_generated/server'

@@ -4,9 +4,10 @@ import { componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric
 import { v } from 'convex/values'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
-import { setupAudit } from 'nuxt-backend/audit'
-import { setupEmail } from 'nuxt-backend/email'
-import { type NotificationsPage, setupNotifications } from 'nuxt-backend/notifications'
+import { setupAudit } from '#hub/audit'
+import { setupEmail } from '#hub/email'
+import type { NotificationsPage } from 'nuxt-backend/email'
+import { setupNotifications } from '#hub/notifications'
 import { base64urlEncode, generatePushKeys } from '../../src/convex/email/notifications/web-push'
 
 // What the email and push channels decide past the happy path, as

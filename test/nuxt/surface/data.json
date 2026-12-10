@@ -1,13 +1,16 @@
 {
-  "entry": "./storage",
-  "source": "src/convex/data/storage.ts",
+  "entry": "./data",
   "kind": "convex",
+  "source": "src/convex/entries/data.ts",
   "exports": [
     "DEFAULT_ACCEPTED_TYPES",
     "DEFAULT_MAX_FILE_SIZE",
     "SIGNED_URL_TTL_MAX_MS",
     "SIGNED_URL_TTL_MS",
-    "setupStorage",
+    "defineEmailSequence",
+    "defineSearch",
+    "search",
+    "setupPresence",
     "sniffContentType",
     "stripImageMetadata"
   ]

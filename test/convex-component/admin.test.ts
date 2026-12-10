@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, makeFunctionReference } from 'convex/server'
 import { asUser, defineBackendTestApp, seedWorkspace } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
-import { type AdminUserDetail, type AdminUserPage, type AdminWorkspaceDetail, type AdminWorkspacePage, setupAdmin } from 'nuxt-backend/admin'
+import type { AdminUserDetail, AdminUserPage, AdminWorkspaceDetail, AdminWorkspacePage } from 'nuxt-backend/auth'
+import { setupAdmin } from '#hub/admin'
 
 // The admin console's reads over the mounted component: every account and
 // every workspace for an administrator whose role is read fresh, and `null`

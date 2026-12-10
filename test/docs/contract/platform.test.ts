@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { BACKEND_PAGE_DEFS } from '../../../src/pages'
-import { DEFAULT_LIMITS } from 'nuxt-backend/rate-limit'
+import { DEFAULT_LIMITS } from 'nuxt-backend/server'
 import { DEFAULT_HEALTH_PATH, HEALTH_ROUTE } from '#hub/constants'
 import { MAINTENANCE_INTERVAL_MS, MAINTENANCE_JOB } from '../../../src/convex/components/backend/maintenance'
 import { ALERT_TAG, MONITORING_TAGS, monitorSlug, REPORT_TIMEOUT_MS } from '../../../src/convex/core/monitoring/envelope'

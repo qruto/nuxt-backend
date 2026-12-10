@@ -3,8 +3,8 @@ import { describe, expect, test } from 'vitest'
 import { componentsGeneric, defineSchema, makeFunctionReference, queryGeneric } from 'convex/server'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
-import { setupAuth } from 'nuxt-backend/auth'
-import { setupEmail } from 'nuxt-backend/email'
+import { setupAuth } from '#hub/auth'
+import { setupEmail } from '#hub/email'
 
 // The signed-in account, as the scaffold's `getAuthUser` and an app's own
 // `authComponent.safeGetAuthUser` read it: through the caller's session.

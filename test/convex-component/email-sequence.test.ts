@@ -6,7 +6,8 @@ import { v } from 'convex/values'
 import workflowComponent from '@convex-dev/workflow/test'
 import component from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
-import { defineEmailSequence, setupWorkflows } from 'nuxt-backend/workflows'
+import { defineEmailSequence } from 'nuxt-backend/data'
+import { setupWorkflows } from '#hub/workflows'
 
 // `defineEmailSequence` with a `userId`, run end to end on a sequence shaped
 // like the scaffold's onboarding drip: it reads the account through the real

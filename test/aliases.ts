@@ -40,6 +40,27 @@ export const HUBS = {
   '#hub/billing-sync': 'src/cli/billing/sync.ts',
   '#hub/convex-cli': 'src/convex-cli.ts',
   '#hub/auth-session': 'src/runtime/auth/utils/auth-session.ts',
+  // The modules behind the 0.6 import paths, which a test still reads whole:
+  // the setup* entry points, the builders and the helpers 0.7 keeps internal.
+  '#hub/functions': 'src/convex/core/functions.ts',
+  '#hub/rate-limit': 'src/convex/core/rate-limit.ts',
+  '#hub/monitoring': 'src/convex/core/monitoring/index.ts',
+  '#hub/routes': 'src/convex/core/routes.ts',
+  '#hub/audit': 'src/convex/events/index.ts',
+  '#hub/account': 'src/convex/auth/account/index.ts',
+  '#hub/admin': 'src/convex/auth/admin/index.ts',
+  '#hub/auth': 'src/convex/auth/index.ts',
+  '#hub/email': 'src/convex/email/index.ts',
+  '#hub/notifications': 'src/convex/email/notifications/index.ts',
+  '#hub/ai': 'src/convex/ai/index.ts',
+  '#hub/access': 'src/convex/access/index.ts',
+  '#hub/flags': 'src/convex/flags/index.ts',
+  '#hub/presence': 'src/convex/data/presence.ts',
+  '#hub/search': 'src/convex/data/search.ts',
+  '#hub/storage': 'src/convex/data/storage.ts',
+  '#hub/workflows': 'src/convex/data/workflows.ts',
+  // The builders as the built package holds them, for a suite that shares the build the scaffold's backends run.
+  '#hub/built-functions': 'dist/convex/core/functions.js',
 } as const satisfies Record<`#hub/${string}`, string>
 
 type ExportTarget = string | { types?: string, import?: string, default?: string }

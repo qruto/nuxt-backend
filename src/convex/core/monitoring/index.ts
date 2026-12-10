@@ -72,7 +72,7 @@ function malformed(): void {
  *
  * @example
  * ```ts [backend/digest.ts]
- * import { reportError } from 'nuxt-backend/monitoring'
+ * import { reportError } from 'nuxt-backend/server'
  *
  * export const send = internalAction({
  *   args: {},
@@ -139,7 +139,7 @@ export interface CheckInOptions {
  *
  * @example
  * ```ts [backend/digest.ts]
- * import { checkIn } from 'nuxt-backend/monitoring'
+ * import { checkIn } from 'nuxt-backend/server'
  *
  * export const send = internalAction({
  *   args: {},
@@ -194,7 +194,7 @@ export async function checkIn(job: string, options: CheckInOptions = {}): Promis
  *
  * @example
  * ```ts [backend/imports.ts]
- * import { reportingErrors } from 'nuxt-backend/monitoring'
+ * import { reportingErrors } from 'nuxt-backend/server'
  *
  * export const run = internalAction({
  *   args: { url: v.string() },
@@ -226,7 +226,7 @@ export function reportingErrors<Ctx, Args extends unknown[], Result>(
  *
  * @example
  * ```ts [backend/digest.ts]
- * import { checkingIn } from 'nuxt-backend/monitoring'
+ * import { checkingIn } from 'nuxt-backend/server'
  *
  * export const send = internalAction({
  *   args: {},
