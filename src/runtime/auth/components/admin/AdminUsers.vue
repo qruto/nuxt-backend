@@ -1,16 +1,10 @@
 <script setup lang="ts">
-import { computed, ref, useId, watch } from 'vue'
-import { reloadNuxtApp } from '#imports'
-import { formatDate } from '../../../core/utils/format'
-import { type AdminUser, useAdminDirectory } from '../../composables/use-admin-directory'
-import { useLabels, valueLabel, type BackendLabels, type LabelOverrides } from '../../../core/composables/use-labels'
-import { useReauthentication } from '../../composables/use-reauthentication'
-import { useAuthSession } from '../../utils/auth-session'
-import { useConfirmation } from '../../../core/utils/confirmation'
-import { usePageTurns } from '../../../core/utils/page-turns'
+import { computed, useId } from 'vue'
+import { useAdminUsers } from '../../composables/use-admin-lists'
+import type { BackendLabels, LabelOverrides } from '../../../core/composables/use-labels'
 import ConfirmDialog from '../../../core/components/ConfirmDialog.vue'
 import ListTail from '../../../core/components/ListTail.vue'
-import { type AdminUsersSlotContext, type AdminUsersSlots, BAN_DURATIONS, provideAdminUsersContext, useAdminList } from './admin'
+import { type AdminUsersSlots, provideAdminUsersContext, useAdminDrawer, useAdminSlotContext } from './admin'
 import type { BackendError } from '../../../core/utils/backend-error'
 
 /**
@@ -21,11 +15,12 @@ import type { BackendError } from '../../../core/utils/backend-error'
  * impersonating take a recent sign-in, which the component's own
  * `<ReauthenticateDialog>` asks for; signing an account's sessions out does
  * not. An administrator's own account offers none of these, and another
- * administrator's offers no impersonation.
+ * administrator's offers no impersonation. The logic is `useAdminUsers`, so
+ * markup of your own can do the same.
  *
  * `data-admin` attributes for styling, a slot for every region, and its copy
  * from the `admin` labels. Renders nothing for a caller who is no
- * administrator. Built on `useAdminDirectory`.
+ * administrator.
  *
  * @example
  * ```vue
@@ -59,110 +54,57 @@ const emit = defineEmits({
 })
 const slots = defineSlots<AdminUsersSlots>()
 
-const labels = useLabels('admin', () => props.labels)
-const { t, errorMessage, locale } = labels
-const auth = useAuthSession()
-const { withReauthentication } = useReauthentication()
+const users = useAdminUsers({
+  limit: () => props.limit,
+  roles: () => props.roles,
+  landing: () => props.landing,
+  confirm: () => props.confirm,
+  labels: () => props.labels,
+  userId: () => props.userId,
+})
+const { admin, selected, drawn, confirmation, role } = users
+const { t, errorMessage } = users.labels
 const id = useId()
-const list = useAdminList({ labels, onError: failure => emit('error', failure) })
-const { selected, act } = list
-const admin = useAdminDirectory({ search: list.search, limit: () => props.limit, userId: selected })
-const items = computed(() => admin.users.value ?? [])
-const date = (value: number) => formatDate(value, { dateStyle: 'medium' }, locale.value)
-const roleWord = (role: string) => role.split(',').map(part => valueLabel(labels, 'admin', 'roles', part.trim())).join(', ')
-const nameOf = (user: Pick<AdminUser, 'name' | 'email'>) => user.name || user.email
-
-// The drawer's fields: the role chosen, the ban's reason and length.
-const role = ref('user')
-const banReason = ref('')
-const banFor = ref<keyof typeof BAN_DURATIONS>('forever')
-/** Open an account in the drawer, its ban fields fresh. */
-function openUser(userId: string): void {
-  banReason.value = ''
-  banFor.value = 'forever'
-  list.open(userId)
+const drawer = useAdminDrawer(users, failure => emit('error', failure))
+const { act } = drawer
+/** A drawer action whose part reads no outcome. */
+const run = async (...args: Parameters<typeof act>): Promise<void> => {
+  await act(...args)
 }
-// The account the page names opens in the drawer, and again when the page names another.
-watch(() => props.userId, (userId) => {
-  if (userId) openUser(userId)
-}, { immediate: true })
-// The role select follows the account it shows.
-watch(() => admin.user.value?.user.role, (current) => {
-  if (current) role.value = current
-}, { immediate: true })
 
-// Asked before a ban: the app's `confirm`, else the component's own dialog.
-const confirmation = useConfirmation(() => props.confirm)
-const confirmed = confirmation.ask
-
-const context = computed<AdminUsersSlotContext>(() => ({
-  admin,
-  items: items.value,
-  isLoading: admin.isLoading.value,
-  error: admin.error.value ? errorMessage(admin.error.value) : null,
-  view: openUser,
-}))
-const pages = usePageTurns(admin, 'admin')
+const { context, pages } = useAdminSlotContext(users, drawer.open)
 
 provideAdminUsersContext({
-  ...list,
-  labels,
+  labels: users.labels,
   context,
   slots,
   id,
   pages,
-  date,
-  roles: () => props.roles,
+  query: users.query,
+  typed: users.type,
+  submit: users.submit,
+  dialog: drawer.dialog,
+  running: users.running,
+  message: users.message,
+  close: drawer.close,
+  date: users.date,
+  roles: () => users.roles.value,
   role,
-  banReason,
-  banFor,
-  saveRole: user => act('role', async () => {
-    await withReauthentication(() => admin.setRole(user.id, role.value))
-    emit('role-changed', user.id, role.value)
-  }, () => t('user.roleSaved')),
-  ban: async (user) => {
-    if (list.running.value || !(await confirmed(t('user.banConfirm', { name: nameOf(user) })))) return
-    await act('ban', async () => {
-      const expiresIn = BAN_DURATIONS[banFor.value]
-      await withReauthentication(() => admin.ban(user.id, { reason: banReason.value, ...(expiresIn ? { expiresIn } : {}) }))
-      emit('banned', user.id)
-    }, () => t('user.bannedDone'))
-  },
-  unban: user => act('unban', async () => {
-    await withReauthentication(() => admin.unban(user.id))
-    emit('unbanned', user.id)
-  }, () => t('user.unbanned')),
+  banReason: users.banReason,
+  banFor: users.banFor,
+  saveRole: user => act(() => users.saveRole(user), () => emit('role-changed', user.id, role.value)),
+  ban: user => run(() => users.ban(user), () => emit('banned', user.id)),
+  unban: user => act(() => users.unban(user), () => emit('unbanned', user.id)),
   // A passkey-only account whose person lost every passkey and the recovery code.
-  allowSignInCodes: async (user) => {
-    if (list.running.value || !(await confirmed(t('user.passkeyOnlyConfirm', { name: nameOf(user) })))) return
-    await act('passkey-only', async () => {
-      await withReauthentication(() => admin.allowSignInCodes(user.id))
-    }, () => t('user.passkeyOnlyOffDone'))
-  },
-  revokeSessions: user => act('sessions', async () => {
-    await admin.revokeSessions(user.id)
-    emit('sessions-revoked', user.id)
-  }, () => t('user.signedOut')),
-  impersonate: async (user) => {
-    const done = await act('impersonate', async () => {
-      await withReauthentication(() => admin.impersonate(user.id))
-      emit('impersonated', user.id)
-    })
-    // The browser's session is theirs now: reload, so nothing read as the administrator stays.
-    if (done) reloadNuxtApp({ path: props.landing, force: true })
-  },
-  roleWord,
-  status: user => !user.banned ? t('users.active') : user.banExpires ? t('users.bannedUntil', { date: date(user.banExpires) }) : t('users.banned'),
-  own: user => user.id === (auth.user.value as { id?: string } | null)?.id,
+  allowSignInCodes: user => run(() => users.allowSignInCodes(user)),
+  revokeSessions: user => act(() => users.revokeSessions(user), () => emit('sessions-revoked', user.id)),
+  // The app reloads there as them, so nothing read as the administrator stays.
+  impersonate: user => run(() => users.impersonate(user), () => emit('impersonated', user.id)),
+  roleWord: users.roleWord,
+  status: users.status,
+  own: users.own,
 })
 
-/** The account the drawer shows: its row in the list until its details load. */
-const drawn = computed(() => items.value.find(user => user.id === selected.value) ?? admin.user.value?.user ?? null)
-// A linked account on no page that is not there to read has no row to draw
-// the drawer from: it is let go, and the list says what it has to.
-watch(() => admin.user.value, (detail) => {
-  if (detail === null && selected.value && !drawn.value) void list.close()
-})
 const busyList = computed(() => admin.isLoading.value || pages.turning.value !== null)
 </script>
 

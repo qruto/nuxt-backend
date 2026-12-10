@@ -195,6 +195,14 @@ describe('the client field renames', () => {
       finds: ['<AccessDenied>\n  <template #title>Owners only</template>\n</AccessDenied>', '<AccessDenied reason="workspace">\n  <template v-slot:actions>…</template>\n</AccessDenied>'],
       skips: ['<AccessDenied>\n  <template #header>Owners only</template>\n</AccessDenied>', '<AccessDenied />\n<UCard><template #title>Hi</template></UCard>'],
     },
+    '<SecuritySettings> #twoFactor': {
+      finds: ['<SecuritySettings>\n  <template #twoFactor="{ twoFactor }">…</template>\n</SecuritySettings>', '<security-settings :sections="sections">\n  <template v-slot:twoFactor>…</template>\n</security-settings>'],
+      skips: ['<SecuritySettings>\n  <template #two-factor>…</template>\n</SecuritySettings>', '<SecuritySettings />\n<TwoFactorCard><template #twoFactor>…</template></TwoFactorCard>'],
+    },
+    '<SecuritySettings :sections> \'twoFactor\'': {
+      finds: ['<SecuritySettings :sections="[\'passkeys\', \'twoFactor\']" />', 'const sections: SecuritySection[] = [\'twoFactor\', \'sessions\']'],
+      skips: ['<SecuritySettings :sections="[\'passkeys\', \'two-factor\']" />', 'const tables = [\'user\', \'twoFactor\']', 'useTwoFactor()'],
+    },
     'useAuthFormView(part)': {
       finds: ['import { useAuthFormView } from \'#backend/runtime/auth/components/auth-form\'', 'const view = useAuthFormView(\'AuthFormCode\')'],
       skips: ['const view = injectAuthFormContext(\'AuthFormCode\')', 'const view = useAuthFormViewer()'],

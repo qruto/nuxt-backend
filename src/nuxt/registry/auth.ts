@@ -84,6 +84,10 @@ export const views: readonly Composable[] = [
   { name: 'useOnboardingFlow', from: './runtime/auth/composables/use-onboarding-flow' },
   { name: 'useAccountData', from: './runtime/auth/composables/use-account-data' },
   { name: 'useAcceptInvitation', from: './runtime/auth/composables/use-accept-invitation' },
+  { name: 'useProfileSettings', from: './runtime/auth/composables/use-profile-settings' },
+  { name: 'useSecuritySettings', from: './runtime/auth/composables/use-security-settings' },
+  { name: 'useAdminUsers', from: './runtime/auth/composables/use-admin-lists' },
+  { name: 'useAdminWorkspaces', from: './runtime/auth/composables/use-admin-lists' },
 ]
 
 /** Where sign-in returns to. */

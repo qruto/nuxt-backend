@@ -367,6 +367,22 @@
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
+          "name": "useProfileSettings",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useSecuritySettings",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useAdminUsers",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useAdminWorkspaces",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
           "name": "useHumanCheck",
           "to": "/docs/reference/api/use-human-check"
         }
@@ -1703,9 +1719,9 @@
       "kind": "Composables",
       "items": [
         {
-          "name": "97 in all",
+          "name": "101 in all",
           "to": "/docs/reference/nuxt/composables",
-          "label": "97 composables in all"
+          "label": "101 composables in all"
         }
       ]
     },
@@ -2262,6 +2278,22 @@
         },
         {
           "name": "useAcceptInvitation",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useProfileSettings",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useSecuritySettings",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useAdminUsers",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useAdminWorkspaces",
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {

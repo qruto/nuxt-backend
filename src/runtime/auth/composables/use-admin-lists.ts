@@ -1,0 +1,221 @@
+import { computed, type ComputedRef, type MaybeRefOrGetter, ref, type Ref, toValue, watch } from 'vue'
+import { reloadNuxtApp } from '#imports'
+import { type BackendLabels, type LabelOverrides, useLabels, type UseLabelsReturn, valueLabel } from '../../core/composables/use-labels'
+import type { BackendError } from '../../core/utils/backend-error'
+import { type ConfirmFn, type Confirmation, useConfirmation } from '../../core/utils/confirmation'
+import { formatDate } from '../../core/utils/format'
+import { type AdminListState, BAN_DURATIONS, useAdminListState } from '../utils/admin-list'
+import { useAuthSession } from '../utils/auth-session'
+import { type AdminUser, type AdminWorkspace, useAdminDirectory, type UseAdminDirectoryReturn } from './use-admin-directory'
+import { useReauthentication } from './use-reauthentication'
+
+/** How long a ban lasts, as the drawer offers it. */
+export type BanLength = keyof typeof BAN_DURATIONS
+
+interface AdminListOptions {
+  /** Rows per page, at most 100. Default 20. */
+  limit?: MaybeRefOrGetter<number | undefined>
+  /** Where an impersonation lands: the app reloads there as the member. Default `/`. */
+  landing?: MaybeRefOrGetter<string | undefined>
+  /** Copy, over `appConfig.backend.labels.admin` and the translations. */
+  labels?: MaybeRefOrGetter<LabelOverrides<BackendLabels['admin']> | undefined>
+}
+
+/** What both admin lists return. */
+interface AdminListReturn<Row> extends Omit<AdminListState, 'failure'> {
+  /** The directory: every account or workspace a page at a time, one in full, and the administrator's writes. */
+  admin: UseAdminDirectoryReturn
+  /** The rows of the page read. */
+  items: ComputedRef<Row[]>
+  /** The row the drawer shows: its row in the list until its details load, or `null`. */
+  drawn: ComputedRef<Row | null>
+  /** `true` while the list is read. */
+  isLoading: ComputedRef<boolean>
+  /** `true` once the list has been read. */
+  isReady: ComputedRef<boolean>
+  /** Whether an action runs. */
+  isPending: ComputedRef<boolean>
+  /** Why the last action failed, else why the list could not be read, or `null`. */
+  error: ComputedRef<BackendError | null>
+  /** `error` as a sentence in the reader's language, or `null`. */
+  errorText: ComputedRef<string | null>
+  /** A date in the reader's language. */
+  date: (value: number) => string
+  /** The component's words. */
+  labels: UseLabelsReturn<'admin'>
+}
+
+export interface UseAdminUsersOptions extends AdminListOptions {
+  /** The roles an administrator may give. Default `['user', 'admin']`. */
+  roles?: MaybeRefOrGetter<string[] | undefined>
+  /** Open this account in the drawer, and again when it names another. */
+  userId?: MaybeRefOrGetter<string | undefined>
+  /** Confirm a ban; return `false` to abort. Default: the question waits in `confirmation`, for a dialog to answer. */
+  confirm?: MaybeRefOrGetter<ConfirmFn | undefined>
+}
+
+export interface UseAdminUsersReturn extends AdminListReturn<AdminUser> {
+  /** The roles an administrator may give. */
+  roles: ComputedRef<string[]>
+  /** The role chosen in the drawer: the open account's until changed. */
+  role: Ref<string>
+  /** Why the account is banned, as typed. */
+  banReason: Ref<string>
+  /** How long the ban lasts. */
+  banFor: Ref<BanLength>
+  /** The question a ban waits on, for a dialog to answer. */
+  confirmation: Confirmation
+  /** Give the account `role`, behind a recent sign-in. */
+  saveRole: (user: AdminUser) => Promise<boolean>
+  /** Ban the account once confirmed, behind a recent sign-in. */
+  ban: (user: AdminUser) => Promise<boolean>
+  /** Lift the ban, behind a recent sign-in. */
+  unban: (user: AdminUser) => Promise<boolean>
+  /** Let a passkey-only account that lost every passkey sign in with a code again, once confirmed. */
+  allowSignInCodes: (user: AdminUser) => Promise<boolean>
+  /** Sign the account out everywhere. */
+  revokeSessions: (user: AdminUser) => Promise<boolean>
+  /** Act as the account: the app reloads at `landing` as them. */
+  impersonate: (user: AdminUser) => Promise<boolean>
+  /** A role, or a comma-separated list of them, in words. */
+  roleWord: (role: string) => string
+  /** The account's state in words: active, banned, or banned until a date. */
+  status: (user: AdminUser) => string
+  /** Whether the row is the administrator's own account. */
+  own: (user: Pick<AdminUser, 'id'>) => boolean
+}
+
+export type UseAdminWorkspacesOptions = AdminListOptions
+
+export interface UseAdminWorkspacesReturn extends AdminListReturn<AdminWorkspace> {
+  /** Act inside a workspace as one of its members: the app reloads at `landing` as them, there. */
+  impersonate: (userId: string, workspaceId: string) => Promise<boolean>
+}
+
+/** The list both admin components share: the directory, the search, the drawer's row, and its actions. */
+function useAdminList<Row extends { id: string }>(options: AdminListOptions, read: (list: AdminListState, labels: UseLabelsReturn<'admin'>) => { admin: UseAdminDirectoryReturn, items: ComputedRef<Row[]>, detail: () => Row | null | undefined }): AdminListReturn<Row> & { failure: AdminListState['failure'] } {
+  const labels = useLabels('admin', () => toValue(options.labels))
+  const list = useAdminListState(labels)
+  const { admin, items, detail } = read(list, labels)
+  const error = computed(() => list.failure.value ?? admin.error.value)
+  return {
+    ...list,
+    admin,
+    items,
+    drawn: computed(() => items.value.find(row => row.id === list.selected.value) ?? detail() ?? null),
+    isLoading: admin.isLoading,
+    isReady: computed(() => !admin.isLoading.value),
+    isPending: computed(() => list.running.value !== null),
+    error,
+    errorText: computed(() => (error.value ? labels.errorMessage(error.value) : null)),
+    date: value => formatDate(value, { dateStyle: 'medium' }, labels.locale.value),
+    labels,
+  }
+}
+
+/**
+ * `<AdminUsers>` without its markup: every account a page at a time, the
+ * search, the account open in the drawer, and what an administrator does
+ * to it (its role, a ban, its sessions, acting as it), one at a time,
+ * behind a recent sign-in where it needs one.
+ *
+ * @example
+ * ```ts
+ * const { items, query, type, open, drawn, ban } = useAdminUsers()
+ * ```
+ */
+export function useAdminUsers(options: UseAdminUsersOptions = {}): UseAdminUsersReturn {
+  const auth = useAuthSession()
+  const { withReauthentication } = useReauthentication()
+  const view = useAdminList<AdminUser>(options, (list) => {
+    const admin = useAdminDirectory({ search: list.search, limit: () => toValue(options.limit), userId: list.selected })
+    return { admin, items: computed(() => admin.users.value ?? []), detail: () => admin.user.value?.user }
+  })
+  const { admin, act, labels } = view
+  const { t } = labels
+  const nameOf = (user: Pick<AdminUser, 'name' | 'email'>) => user.name || user.email
+
+  const role = ref('user')
+  const banReason = ref('')
+  const banFor = ref<BanLength>('forever')
+  /** Open an account, its ban fields fresh. */
+  function open(userId: string): void {
+    banReason.value = ''
+    banFor.value = 'forever'
+    view.open(userId)
+  }
+  // The account the option names opens, and again when it names another.
+  watch(() => toValue(options.userId), (userId) => {
+    if (userId) open(userId)
+  }, { immediate: true })
+  // The role chosen follows the account open.
+  watch(() => admin.user.value?.user.role, (current) => {
+    if (current) role.value = current
+  }, { immediate: true })
+  // A linked account that is not there to read has no row to draw: it is let go.
+  watch(() => admin.user.value, (detail) => {
+    if (detail === null && view.selected.value && !view.drawn.value) view.close()
+  })
+
+  const confirmation = useConfirmation(() => toValue(options.confirm))
+  const { failure: _failure, ...rest } = view
+  return {
+    ...rest,
+    open,
+    roles: computed(() => toValue(options.roles) ?? ['user', 'admin']),
+    role,
+    banReason,
+    banFor,
+    confirmation,
+    saveRole: user => act('role', () => withReauthentication(() => admin.setRole(user.id, role.value)), () => t('user.roleSaved')),
+    ban: async (user) => {
+      if (view.running.value || !(await confirmation.ask(t('user.banConfirm', { name: nameOf(user) })))) return false
+      const expiresIn = BAN_DURATIONS[banFor.value]
+      return act('ban', () => withReauthentication(() => admin.ban(user.id, { reason: banReason.value, ...(expiresIn ? { expiresIn } : {}) })), () => t('user.bannedDone'))
+    },
+    unban: user => act('unban', () => withReauthentication(() => admin.unban(user.id)), () => t('user.unbanned')),
+    allowSignInCodes: async (user) => {
+      if (view.running.value || !(await confirmation.ask(t('user.passkeyOnlyConfirm', { name: nameOf(user) })))) return false
+      return act('passkey-only', () => withReauthentication(() => admin.allowSignInCodes(user.id)), () => t('user.passkeyOnlyOffDone'))
+    },
+    revokeSessions: user => act('sessions', () => admin.revokeSessions(user.id), () => t('user.signedOut')),
+    impersonate: async (user) => {
+      const done = await act('impersonate', () => withReauthentication(() => admin.impersonate(user.id)))
+      // The browser's session is theirs now: reload, so nothing read as the administrator stays.
+      if (done) reloadNuxtApp({ path: toValue(options.landing) ?? '/', force: true })
+      return done
+    },
+    roleWord: value => value.split(',').map(part => valueLabel(labels, 'admin', 'roles', part.trim())).join(', '),
+    status: user => !user.banned ? t('users.active') : user.banExpires ? t('users.bannedUntil', { date: view.date(user.banExpires) }) : t('users.banned'),
+    own: user => user.id === (auth.user.value as { id?: string } | null)?.id,
+  }
+}
+
+/**
+ * `<AdminWorkspaces>` without its markup: every workspace a page at a
+ * time, the search, the workspace open in the drawer with its members,
+ * and acting inside it as one of them.
+ *
+ * @example
+ * ```ts
+ * const { items, open, drawn, impersonate } = useAdminWorkspaces()
+ * ```
+ */
+export function useAdminWorkspaces(options: UseAdminWorkspacesOptions = {}): UseAdminWorkspacesReturn {
+  const { withReauthentication } = useReauthentication()
+  const view = useAdminList<AdminWorkspace>(options, (list) => {
+    const admin = useAdminDirectory({ list: 'workspaces', search: list.search, limit: () => toValue(options.limit), workspaceId: list.selected })
+    return { admin, items: computed(() => admin.workspaces.value ?? []), detail: () => admin.workspace.value?.workspace }
+  })
+  const { failure: _failure, ...rest } = view
+  return {
+    ...rest,
+    impersonate: async (userId, workspaceId) => {
+      // The visit has begun once this resolves, even when the workspace could
+      // not be made active (useAdminDirectory keeps that in `error`).
+      const done = await view.act(userId, () => withReauthentication(() => view.admin.impersonate(userId, { workspaceId })))
+      if (done) reloadNuxtApp({ path: toValue(options.landing) ?? '/', force: true })
+      return done
+    },
+  }
+}

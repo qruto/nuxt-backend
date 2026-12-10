@@ -9,10 +9,11 @@ import { describe, expect, it } from 'vitest'
 const DIR = join(import.meta.dirname, '../../src/runtime/auth/components/admin')
 const read = (file: string) => readFileSync(join(DIR, file), 'utf8')
 
-/** Each view, with the source of its script and the tab helpers it imports. */
+/** Each view, with the source of its script and the tab helpers and headless composables it imports. */
 const views = readdirSync(DIR).filter(file => file.endsWith('.vue')).map((file) => {
   const vue = read(file)
   const helpers = [...vue.matchAll(/from '\.\/(admin-[\w-]+)'/g)].map(([, name]) => read(`${name}.ts`))
+    .concat([...vue.matchAll(/from '(\.\.\/\.\.\/composables\/use-admin-lists)'/g)].map(([, path]) => read(`${path}.ts`)))
   return { file, vue, script: [vue, ...helpers].join('\n') }
 })
 

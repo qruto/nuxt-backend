@@ -1261,6 +1261,30 @@
   },
   {
     "addImports": {
+      "name": "useProfileSettings",
+      "from": "<src>/runtime/auth/composables/use-profile-settings"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useSecuritySettings",
+      "from": "<src>/runtime/auth/composables/use-security-settings"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useAdminUsers",
+      "from": "<src>/runtime/auth/composables/use-admin-lists"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useAdminWorkspaces",
+      "from": "<src>/runtime/auth/composables/use-admin-lists"
+    }
+  },
+  {
+    "addImports": {
       "name": "useEmailStatus",
       "from": "<src>/runtime/email/composables/use-email-status"
     }

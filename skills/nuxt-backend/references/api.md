@@ -101,6 +101,10 @@ skill's own `references/api.md` has the part it covers. The docs: https://nuxt-b
 | `useOnboardingFlow()` | `<OnboardingFlow>` without its markup: `useOnboarding` with the package's steps, where the `plan` step stays only while the catalog sells a plan. |
 | `useAccountData()` | `<AccountData>` without its markup: the account's export and its deletion, with the typed confirmation, one action at a time, and what each did in words. |
 | `useAcceptInvitation()` | `<AcceptInvitation>` without its markup: the invitation the link names, read in the browser, and the answers to it, one at a time. |
+| `useProfileSettings()` | `<ProfileSettings>` without its markup: the name, the address change a step at a time, the email topics and the language, with one message for what the last action did. |
+| `useSecuritySettings()` | `<SecuritySettings>` without its markup: passkeys, the authenticator app, sessions and sign-in alerts, each action behind a recent sign-in where it needs one and a confirmation where it destroys something, one message for what the last action did. |
+| `useAdminUsers()` | `<AdminUsers>` without its markup: every account a page at a time, the search, the account open in the drawer, and what an administrator does to it (its role, a ban, its sessions, acting as it), one at a time, behind a recent sign-in where it needs one. |
+| `useAdminWorkspaces()` | `<AdminWorkspaces>` without its markup: every workspace a page at a time, the search, the workspace open in the drawer with its members, and acting inside it as one of them. |
 | `useEmailStatus()` | Reactive delivery status for a sent email, by the id `send` returned (a value, ref or getter; tracking pauses while it is `null`, `undefined` or blank). |
 | `useSandboxInbox()` | The mail a test address (a value, ref or getter; reading pauses while it is `null`, `undefined` or blank) received within the last hour, refreshed while the page is open — so a demo, a preview deployment or an e2e run can finish an email-code sign-in without a real mailbox. |
 | `useWorkflowStatus()` | Reactively track a durable Workflow's status. |

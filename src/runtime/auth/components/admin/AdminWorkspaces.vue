@@ -1,13 +1,9 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue'
-import { reloadNuxtApp } from '#imports'
-import { formatDate } from '../../../core/utils/format'
-import { useAdminDirectory } from '../../composables/use-admin-directory'
-import { useLabels, type BackendLabels, type LabelOverrides } from '../../../core/composables/use-labels'
-import { useReauthentication } from '../../composables/use-reauthentication'
-import { usePageTurns } from '../../../core/utils/page-turns'
+import { useAdminWorkspaces } from '../../composables/use-admin-lists'
+import type { BackendLabels, LabelOverrides } from '../../../core/composables/use-labels'
 import ListTail from '../../../core/components/ListTail.vue'
-import { type AdminWorkspacesSlotContext, type AdminWorkspacesSlots, provideAdminWorkspacesContext, useAdminList } from './admin'
+import { type AdminWorkspacesSlots, provideAdminWorkspacesContext, useAdminDrawer, useAdminSlotContext } from './admin'
 import type { BackendError } from '../../../core/utils/backend-error'
 
 /**
@@ -17,10 +13,10 @@ import type { BackendError } from '../../../core/utils/backend-error'
  * administrator acts inside a workspace only by impersonating a member
  * ("Impersonate" on their row), which opens the visit in that workspace and
  * takes a recent sign-in; a member who is an administrator offers none.
+ * The logic is `useAdminWorkspaces`, so markup of your own can do the same.
  *
  * `data-admin` attributes, a slot for every region, and its copy from the
  * `admin` labels. Renders nothing for a caller who is no administrator.
- * Built on `useAdminDirectory({ list: 'workspaces' })`.
  *
  * @example
  * ```vue
@@ -44,48 +40,36 @@ const emit = defineEmits({
 })
 const slots = defineSlots<AdminWorkspacesSlots>()
 
-const labels = useLabels('admin', () => props.labels)
-const { t, errorMessage, locale } = labels
-const { withReauthentication } = useReauthentication()
+const workspaces = useAdminWorkspaces({ limit: () => props.limit, landing: () => props.landing, labels: () => props.labels })
+const { admin, selected, drawn } = workspaces
+const { t, errorMessage } = workspaces.labels
 const id = useId()
-const list = useAdminList({ labels, onError: failure => emit('error', failure) })
-const { selected } = list
-const admin = useAdminDirectory({ list: 'workspaces', search: list.search, limit: () => props.limit, workspaceId: selected })
-const items = computed(() => admin.workspaces.value ?? [])
+const drawer = useAdminDrawer(workspaces, failure => emit('error', failure))
 
 /** Act inside a workspace by impersonating a member: the visit opens there, then the app reloads as them. */
 async function impersonate(userId: string, workspaceId: string): Promise<void> {
-  // The visit has begun once this resolves, even when the workspace could
-  // not be made active (useAdminDirectory keeps that in `error`).
-  const done = await list.act(userId, async () => {
-    await withReauthentication(() => admin.impersonate(userId, { workspaceId }))
-  })
-  if (!done) return
-  emit('impersonated', userId, workspaceId)
-  reloadNuxtApp({ path: props.landing, force: true })
+  await drawer.act(() => workspaces.impersonate(userId, workspaceId), () => emit('impersonated', userId, workspaceId))
 }
 
-const context = computed<AdminWorkspacesSlotContext>(() => ({
-  admin,
-  items: items.value,
-  isLoading: admin.isLoading.value,
-  error: admin.error.value ? errorMessage(admin.error.value) : null,
-  view: list.open,
-}))
-const pages = usePageTurns(admin, 'admin')
+const { context, pages } = useAdminSlotContext(workspaces, drawer.open)
 
 provideAdminWorkspacesContext({
-  ...list,
-  labels,
+  labels: workspaces.labels,
   context,
   slots,
   id,
   pages,
-  date: value => formatDate(value, { dateStyle: 'medium' }, locale.value),
+  query: workspaces.query,
+  typed: workspaces.type,
+  submit: workspaces.submit,
+  dialog: drawer.dialog,
+  running: workspaces.running,
+  message: workspaces.message,
+  close: drawer.close,
+  date: workspaces.date,
   impersonate,
 })
 
-const drawn = computed(() => items.value.find(workspace => workspace.id === selected.value) ?? admin.workspace.value?.workspace ?? null)
 const busyList = computed(() => admin.isLoading.value || pages.turning.value !== null)
 </script>
 

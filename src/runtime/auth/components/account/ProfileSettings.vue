@@ -1,17 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, useId, watch } from 'vue'
-import { matchLocale, normalizeLocale } from '../../../../convex/core/locale.js'
 import { useAccount } from '../../composables/use-account'
-import { useEmailChange } from '../../composables/use-email-change'
-import { useEmailPreferences } from '../../../email/composables/use-email-preferences'
-import { useLabels, type BackendLabels, type LabelOverrides } from '../../../core/composables/use-labels'
-import { useWorkspace } from '../../composables/use-workspace'
-import { useAppLanguages } from '../../../core/utils/active-locale'
-import { useAuthSession } from '../../utils/auth-session'
-import { defaultValidateEmail } from '../../utils/auth-steps'
-import { useSettingsMessage } from '../../utils/settings-message'
+import { useProfileSettings } from '../../composables/use-profile-settings'
+import type { BackendLabels, LabelOverrides } from '../../../core/composables/use-labels'
 import { provideProfileSettingsContext, type ProfileSettingsSlots, type ProfileSlotContext } from './profile-settings'
-import { type BackendError, failureOf } from '../../../core/utils/backend-error'
+import type { BackendError } from '../../../core/utils/backend-error'
 
 /**
  * Account profile: identity chrome (avatar initials, verification / role /
@@ -19,6 +12,7 @@ import { type BackendError, failureOf } from '../../../core/utils/backend-error'
  * each address, and, with `@nuxtjs/i18n` and two locales or more, the
  * person's language, which their emails are written in. Identity renders
  * client-only — session state differs between SSR and hydration.
+ * The logic is `useProfileSettings`, so markup of your own can do the same.
  *
  * Markup on `data-profile` hooks, built from parts (`ProfileIdentity`,
  * `ProfileNameSection`, `ProfileEmailSection`, `ProfileLanguageSection`,
@@ -42,12 +36,17 @@ const emit = defineEmits({
 })
 defineSlots<ProfileSettingsSlots>()
 
-const auth = useAuthSession()
 const account = useAccount()
-const workspace = useWorkspace()
-const preferences = useEmailPreferences()
-const labels = useLabels('profile', () => props.labels)
-const { t, errorMessage } = labels
+const profile = useProfileSettings({
+  // A getter: read on every check, so a prop that changes takes effect,
+  // and without one the composable's own shape check runs.
+  get validateEmail() {
+    return props.validateEmail
+  },
+  labels: () => props.labels,
+  onEmailChanged: email => emit('email-changed', email),
+})
+const { emailChange, preferences, message, invalid } = profile
 const id = useId()
 const root = ref<HTMLElement | null>(null)
 
@@ -58,81 +57,29 @@ onMounted(() => {
   mounted.value = true
 })
 
-const name = ref('')
-watch(auth.user, (user) => {
-  if (user && !name.value) name.value = (user.name as string | undefined) ?? ''
-}, { immediate: true })
+// Every failure, the address change's steps included, reaches the app.
+watch(profile.error, (failure) => {
+  if (failure) emit('error', failure)
+})
 
-const { note, message } = useSettingsMessage()
-const savingName = ref(false)
-
-// The person's language is the account's, which the emails read: the
-// picker shows it, and a pick stores it whether or not the app switches
-// (a pick of the language the app already shows switches nothing, so the
-// locale-sync plugin, which stores switches, never sees it).
-const languages = useAppLanguages()
-const language = computed(() =>
-  matchLocale(auth.user.value?.locale as string | undefined, languages.available.value.map(entry => entry.code)) ?? languages.current.value)
-async function selectLanguage(code: string) {
-  note.value = null
-  try {
-    const locale = normalizeLocale(code)
-    if (locale && auth.user.value && normalizeLocale(auth.user.value.locale) !== locale) {
-      await auth.updateUser({ locale })
-      // The session carries the stored language before the app switches,
-      // so the switch finds nothing left to store.
-      await auth.session.value.refetch()
-      note.value = { ok: true, text: () => t('languageSaved') }
-    }
-    await languages.select(code)
-  }
-  catch (e) {
-    fail(e)
-  }
-}
-
-const initials = computed(() =>
-  ((auth.user.value?.name as string | undefined) ?? (auth.user.value?.email as string | undefined) ?? '?')
-    .split(/[\s@]+/).filter(Boolean).slice(0, 2).map(part => part[0]!.toUpperCase()).join(''))
-
-function fail(e: unknown) {
-  note.value = { ok: false, text: () => errorMessage(e) }
-  emit('error', failureOf(e))
-}
-
-async function saveName() {
+// The actions reject: the slots and parts get ones that settle.
+async function saveName(): Promise<void> {
   // A second press while the name saves does nothing; the button keeps focus (`aria-disabled`).
-  if (savingName.value) return
-  note.value = null
-  savingName.value = true
   try {
-    await auth.updateUser({ name: name.value.trim() })
-    note.value = { ok: true, text: () => t('saved') }
-    emit('name-saved', name.value.trim())
+    if (await profile.saveName()) emit('name-saved', profile.name.value.trim())
   }
-  catch (e) {
-    fail(e)
-  }
-  finally {
-    savingName.value = false
+  catch {
+    // The message says why, and the watch above emitted `error`.
   }
 }
-
-const emailChange = useEmailChange({
-  // The prop when the app passes one, else the composable's own shape
-  // check: read on every call, so a prop that changes takes effect.
-  validateEmail: email => (props.validateEmail ? props.validateEmail(email) : defaultValidateEmail(email)),
-  onChanged: (email) => {
-    note.value = { ok: true, text: () => t('changed', { email }) }
-    emit('email-changed', email)
-    emailChange.reset()
-  },
-})
-// A step that failed says why where every other message goes.
-watch(emailChange.error, (failure) => {
-  if (!failure) return
-  fail(failure)
-})
+async function selectLanguage(code: string): Promise<void> {
+  try {
+    await profile.selectLanguage(code)
+  }
+  catch {
+    // The message says why, and the watch above emitted `error`.
+  }
+}
 
 // The email change replaces its form at every step. A step the person
 // started (a submit, a cancel) moves focus to the new step's field, so a
@@ -161,29 +108,25 @@ watch(emailChange.step, () => {
 // A refusal of the field in view marks it invalid and describes it with
 // the message, which is where every refusal shows.
 const messageId = `${id}-message`
-const invalid = (field: string) => {
-  const error = emailChange.error.value
-  return error?.code === 'invalid_input' && (error.data as { field?: unknown }).field === field
-}
 
 const context = computed<ProfileSlotContext>(() => ({
-  user: auth.user.value,
-  role: auth.role.value,
-  workspaceName: workspace.current.value?.name ?? null,
-  initials: initials.value,
-  name,
+  user: profile.user.value,
+  role: profile.role.value,
+  workspaceName: profile.workspaceName.value,
+  initials: profile.initials.value,
+  name: profile.name,
   message: message.value,
-  savingName: savingName.value,
+  savingName: profile.isSavingName.value,
   saveName,
   emailChange,
   preferences,
-  languages: languages.available.value,
-  language: language.value,
+  languages: profile.languages.value,
+  language: profile.language.value,
   selectLanguage,
 }))
 
 provideProfileSettingsContext({
-  labels,
+  labels: profile.labels,
   context,
   mounted,
   id,
@@ -205,7 +148,7 @@ provideProfileSettingsContext({
     ref="root"
     data-backend
     data-profile="root"
-    :aria-busy="savingName || emailChange.isPending.value ? 'true' : undefined"
+    :aria-busy="profile.isPending.value ? 'true' : undefined"
   >
     <slot
       v-if="showIdentity"

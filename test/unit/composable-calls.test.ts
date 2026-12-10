@@ -26,7 +26,7 @@ const PENDING = new Set(['usePlanChange'])
 
 /**
  * Every function that composes a domain composable, directly or through a
- * helper one level down: the 23 headless composables of `composables/`,
+ * helper one level down: the 27 headless composables of `composables/`,
  * and the 17 component states and helpers of `components/` and `utils/`. A
  * new one joins the list on purpose.
  */
@@ -35,6 +35,8 @@ const COMPOSERS = [
   'useAccessTab',
   'useAccountData',
   'useAdminChanges',
+  'useAdminUsers',
+  'useAdminWorkspaces',
   'useAnnouncementsTab',
   'useAppShell',
   'useAuthForm',
@@ -56,12 +58,14 @@ const COMPOSERS = [
   'useOnboardingFlow',
   'useOpenedConnection',
   'usePlanChange',
+  'useProfileSettings',
   'useReauthenticateDialog',
   'useReferralInvite',
   'useReportForm',
   'useReportNotice',
   'useReportsTab',
   'useRevenueTab',
+  'useSecuritySettings',
   'useSignInAlerts',
   'useSuppressionsTab',
   'useUpgradeOffer',
