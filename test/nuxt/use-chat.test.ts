@@ -104,11 +104,18 @@ describe('useChat', () => {
     open.value = 't2'
     await flushPromises()
     expect(result.threadId.value).toBe('t2')
-    expect(result.canLoadMore.value).toBe(true)
+    expect(result.hasMore.value).toBe(true)
+    expect(result.isLoadingMore.value).toBe(false)
     const watched = vi.spyOn(client, 'watchQuery')
     result.loadMore()
     await flushPromises()
     expect(watched).toHaveBeenCalledWith(api.messages, firstPage('t2', 40), expect.anything())
+    // The list grows: the page shown stays while the larger one loads.
+    expect([result.isLoadingMore.value, result.hasMore.value, result.messages.value.map(message => message.id)]).toEqual([true, true, ['m3']])
+
+    seed(store => store.setQuery(refs.messages, firstPage('t2', 40), { page: [{ id: 'm3', role: 'user', text: 'Newest', status: 'done' }, { id: 'm2', role: 'assistant', text: 'Older', status: 'done' }], isDone: true, continueCursor: 'd' }))
+    await flushPromises()
+    expect([result.isLoadingMore.value, result.hasMore.value, result.messages.value.map(message => message.id)]).toEqual([false, false, ['m2', 'm3']])
   })
 
   it('removes a thread, closing it when it was open', async () => {

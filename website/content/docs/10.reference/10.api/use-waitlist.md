@@ -210,7 +210,7 @@ The attributes and handlers custom markup spreads on its elements.
 | <a id="isready"></a> `isReady` | `ComputedRef`\<`boolean`\> | `true` once the first read has landed without an error, telling "nothing yet" from "nothing". |
 | <a id="linkchecked"></a> `linkChecked` | `Readonly`\<`Ref`\<`boolean`\>\> | `true` once the page has looked for a status link: on mount with `statusLink`, as only the browser reads the fragment, so the server renders a wait; from the start without it. |
 | <a id="left"></a> `left` | `Readonly`\<`Ref`\<`boolean`\>\> | `true` once `leave` took the person off the list, until a code checks or a status link is read again. |
-| <a id="signedin"></a> `signedIn` | `Ref`\<`boolean`\> | `true` once the code signed the person in instead: they hold a ticket, or the app is no longer in early access. |
+| <a id="issignedin"></a> `isSignedIn` | `Ref`\<`boolean`\> | `true` once the code signed the person in instead: they hold a ticket, or the app is no longer in early access. |
 | <a id="join"></a> `join` | () => `Promise`\<`void`\> | Ask for a code: the answers are checked and kept, the bot check passes, and a code goes to the address → `verify`. Never rejects: a failure is in `error`. |
 | <a id="verify"></a> `verify` | () => `Promise`\<[`WaitlistPlace`](#waitlistplace) \| `null`\> | Check the code → `status` with the person's place (the address is on the list now). Resolves with the place, or `null` when the code failed (see `error`, `invalid_input` on `otp` for a wrong or expired code) or signed the person in. Never rejects. |
 | <a id="status-3"></a> `status` | (`token`) => `void` | Read the place behind a status link's token (the `/waitlist` page's fragment) → `status`. Live: it follows the list. |

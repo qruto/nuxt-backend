@@ -8,7 +8,7 @@ import type { BackendError } from '../../core/utils/backend-error'
 import { useLiveQuery } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { usePageOrigin } from '../../core/utils/page-origin'
-import { useBackendPagePath } from '../../core/composables/use-backend-page-path'
+import { usePagePath } from '../../core/composables/use-page-path'
 import { useLabels } from '../../core/composables/use-labels'
 
 export type { ClaimRefusal, ReferralCodeView, ReferralConsole, ReferralPreview, ReferralProgram, ReferralsView } from '../../../convex/billing/referrals/index'
@@ -90,7 +90,7 @@ export function useReferrals(options: UseReferralsOptions = {}): UseReferralsRet
   const { isAuthenticated, isLoading: sessionLoading } = useAuthSession()
   const signedOut = computed(() => !isAuthenticated.value)
   const { t } = useLabels('referral')
-  const landing = useBackendPagePath('referral')
+  const landing = usePagePath('referral')
 
   const runCode = api.getReferralCode ? useMutation(api.getReferralCode) : null
   const runSharing = api.setReferralSharing ? useMutation(api.setReferralSharing) : null

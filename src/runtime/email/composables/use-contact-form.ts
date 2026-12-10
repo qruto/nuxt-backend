@@ -42,7 +42,7 @@ export interface UseContactFormReturn {
   /** `true` while a message is on its way. */
   isPending: ComputedRef<boolean>
   /** Whether a signed-in account sends: then only the message is asked for. */
-  signedIn: ComputedRef<boolean>
+  isSignedIn: ComputedRef<boolean>
   /** The sender's name (a visitor's). */
   name: Ref<string>
   /** The address to answer (a visitor's). */
@@ -126,7 +126,7 @@ export function useContactForm(options: UseContactFormOptions = {}): UseContactF
   const phase = ref<ContactFormState>('ready')
   const error = ref<BackendError | null>(null)
 
-  const signedIn = computed(() => auth?.isAuthenticated.value === true)
+  const isSignedIn = computed(() => auth?.isAuthenticated.value === true)
   const count = computed(() => message.value.trim().length)
   const errorField = computed<ContactField | null>(() => {
     const field = error.value?.code === 'invalid_input' ? error.value.data.field : null
@@ -147,15 +147,15 @@ export function useContactForm(options: UseContactFormOptions = {}): UseContactF
   async function send(): Promise<boolean> {
     if (phase.value === 'pending') return false
     error.value = null
-    const problem = contactProblem({ name: name.value, email: email.value, message: message.value }, { signedIn: signedIn.value })
+    const problem = contactProblem({ name: name.value, email: email.value, message: message.value }, { signedIn: isSignedIn.value })
     if (problem) return fail(failureOf(backendError('invalid_input', { field: problem.field, reason: problem.reason }, `[nuxt-backend] <ContactForm>: ${problem.field} is ${problem.reason.replace('_', ' ')}.`)))
     if (!run) return fail(failureOf(new Error('[nuxt-backend] <ContactForm> needs `submitContactMessage` re-exported from setupEmail() in backend/email.ts (`export const { submitContactMessage } = email.api`).')))
     phase.value = 'pending'
     try {
-      const token = await human.token('contact', signedIn.value ? undefined : email.value.trim().toLowerCase())
+      const token = await human.token('contact', isSignedIn.value ? undefined : email.value.trim().toLowerCase())
       await run({
         message: message.value,
-        ...(signedIn.value ? {} : { name: name.value, email: email.value }),
+        ...(isSignedIn.value ? {} : { name: name.value, email: email.value }),
         ...(website.value ? { website: website.value } : {}),
         ...(activeLocale() ? { locale: activeLocale()! } : {}),
         human: token,
@@ -229,7 +229,7 @@ export function useContactForm(options: UseContactFormOptions = {}): UseContactF
   return {
     state: computed(() => phase.value),
     isPending: computed(() => phase.value === 'pending'),
-    signedIn,
+    isSignedIn,
     name,
     email,
     message,

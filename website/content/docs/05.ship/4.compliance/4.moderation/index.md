@@ -104,7 +104,7 @@ The form is the packaged `report` page, at `/report` by default (module option `
 ```vue [app/components/StripFooter.vue]
 <script setup lang="ts">
 const props = defineProps<{ stripId: string }>()
-const report = useBackendPagePath('report')
+const report = usePagePath('report')
 </script>
 
 <template>

@@ -451,6 +451,8 @@ export const DOCS_REDIRECTS: DocsRedirect[] = [
 
   // The generated reference.
   { from: OLD_REFERENCE, to: REFERENCE_ROUTE },
+  // 0.7.0 renamed `useBackendPagePath` to `usePagePath`, and its page with it.
+  { from: `${REFERENCE_ROUTE}/use-backend-page-path`, to: `${REFERENCE_ROUTE}/use-page-path` },
   ...Object.entries(REFERENCE_SLUGS).flatMap(([source, slug]) => [
     { from: `${OLD_REFERENCE}/${source}`, to: `${REFERENCE_ROUTE}/${slug}` },
     ...(source === slug ? [] : [{ from: `${OLD_REFERENCE}/${slug}`, to: `${REFERENCE_ROUTE}/${slug}` }]),

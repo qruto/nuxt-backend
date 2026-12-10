@@ -1,5 +1,5 @@
 import type { BackendPageDef } from './define'
-import type { BackendPageKey } from '../runtime/core/composables/use-backend-page-path'
+import type { BackendPageKey } from '../runtime/core/composables/use-page-path'
 import { BACKEND_PAGE_DEFS, type ModulePagesOptions } from './registry'
 
 export { BACKEND_PAGE_DEFS, type ModulePagesOptions } from './registry'
@@ -10,7 +10,7 @@ export type { BackendPageDef } from './define'
 // `resolvePagePath` reads `pages[key]`, which does not compile for a key the
 // `pages` option lacks, and `publishedBackendPages` hands it every page
 // definition's key, which does not compile for a key the runtime lacks.
-export type { BackendPageKey } from '../runtime/core/composables/use-backend-page-path'
+export type { BackendPageKey } from '../runtime/core/composables/use-page-path'
 
 /**
  * `/settings/` → `/settings`; guarantees a leading slash; `''` stays `''`.

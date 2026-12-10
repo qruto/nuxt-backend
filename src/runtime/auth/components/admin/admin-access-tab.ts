@@ -3,7 +3,7 @@ import type { AccessPhase, InviteKind, InviteStatus } from '../../../../convex/a
 import type { AdmitResult } from '../../../../convex/access/index'
 import { formatDate } from '../../../core/utils/format'
 import { useAccessAdmin } from '../../../access/composables/use-access'
-import { useBackendPagePath } from '../../../core/composables/use-backend-page-path'
+import { usePagePath } from '../../../core/composables/use-page-path'
 import type { BackendLabels, LabelKey } from '../../../core/composables/use-labels'
 import { useAdminChanges } from '../../utils/admin-changes'
 import type { ConfirmFn } from '../../../core/utils/confirmation'
@@ -41,7 +41,7 @@ const pasted = (text: string): string[] => text.split(/[\n,;]/).map(entry => ent
 export function useAccessTab(confirm?: () => ConfirmFn | undefined) {
   const access = useAccessAdmin()
   const { t, errorMessage, locale, message, running, confirmation, confirmed, change, busy } = useAdminChanges(confirm)
-  const invitePath = useBackendPagePath('invite')
+  const invitePath = usePagePath('invite')
   const origin = usePageOrigin()
   const id = useId()
 

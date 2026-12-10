@@ -17,7 +17,7 @@ import { type CampaignCheckoutOptions, pricingCheckout } from '../utils/pricing-
 import { pricingStructuredData } from '../utils/pricing-seo'
 import { useBilling, type CheckoutOptions } from './use-billing'
 import { useCampaign } from './use-campaign'
-import { useBackendPagePath } from '../../core/composables/use-backend-page-path'
+import { usePagePath } from '../../core/composables/use-page-path'
 
 export type { PricingBindings } from '../utils/pricing-bindings'
 
@@ -430,7 +430,7 @@ function planActions(
   const billing = useBilling()
   const campaign = useCampaign()
   const auth = useAuthSession()
-  const login = useBackendPagePath('login')
+  const login = usePagePath('login')
   const route = useRoute()
   // The price the plan's card shows, as `<PricingTable>` picks it: an archived one is sold to nobody new.
   const priceOf = (key: string) => {

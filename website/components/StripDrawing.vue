@@ -11,7 +11,7 @@ const props = defineProps<{ strip: Omit<Doc<'strips'>, 'panels'> & { panels: Pan
 const generate = useMutation(api.strips.generate)
 const retry = useMutation(api.strips.retry)
 const job = useJob(() => props.strip.jobId)
-const pricing = useBackendPagePath('pricing')
+const pricing = usePagePath('pricing')
 const { errorMessage } = useLabels('errors')
 const refusal = ref<string | null>(null)
 const stopped = computed(() => job.status.value === 'failed' || job.status.value === 'canceled')

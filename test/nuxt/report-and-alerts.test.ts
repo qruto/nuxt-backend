@@ -32,7 +32,7 @@ vi.mock('nuxt-convex-module/client', async importOriginal => ({
 mockNuxtImport('useRoute', () => () => route)
 mockNuxtImport('useRequestURL', () => () => new URL(`https://panels.example${route.fullPath}#appeal=secret`))
 vi.mock('../../src/runtime/protection/composables/use-human-check', () => ({ useHumanCheck: () => ({ token: async () => 'human-token' }) }))
-vi.mock('../../src/runtime/core/composables/use-backend-page-path', () => ({ useBackendPagePath: () => computed(() => '/report') }))
+vi.mock('../../src/runtime/core/composables/use-page-path', () => ({ usePagePath: () => computed(() => '/report') }))
 vi.mock('../../src/runtime/auth/components/account/security-alerts', async importOriginal => ({
   ...await importOriginal<Record<string, unknown>>(),
   useSignInAlertsState: () => ({

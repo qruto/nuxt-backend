@@ -32,7 +32,7 @@ export const errors: readonly Composable[] = [
 export const config: readonly Composable[] = [
   { name: 'useBackendConfig', from: './runtime/core/composables/use-backend-config' },
   { name: 'useLabels', from: './runtime/core/composables/use-labels' },
-  { name: 'useBackendPagePath', from: './runtime/core/composables/use-backend-page-path' },
+  { name: 'usePagePath', from: './runtime/core/composables/use-page-path' },
 ]
 
 /** What `addComponent` takes for one of the package's components. */

@@ -109,8 +109,8 @@ export const DEFAULT_INDEX_PAGE_TEMPLATE = dedent`
   // page, or to the account once signed in.
   const { brand } = useBackendConfig()
   const { isSignedIn } = useAuth()
-  const login = useBackendPagePath('login')
-  const profile = useBackendPagePath('profile')
+  const login = usePagePath('login')
+  const profile = usePagePath('profile')
   </script>
 
   <template>

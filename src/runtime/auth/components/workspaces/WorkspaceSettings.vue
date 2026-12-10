@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, ref, useId, watch, type Ref } from 'vue'
 import { useBackendConfig } from '../../../core/composables/use-backend-config'
 import { asWritten } from '../../../core/utils/as-written'
-import { useBackendPagePath } from '../../../core/composables/use-backend-page-path'
+import { usePagePath } from '../../../core/composables/use-page-path'
 import { formatDate, formatMoney } from '../../../core/utils/format'
 import { useBilling } from '../../../billing/composables/use-billing'
 import { useBillingSection } from '../../../billing/composables/use-billing-section'
@@ -69,7 +69,7 @@ const plan = useBillingSection({ enabled: () => props.sections.includes('billing
 const config = useBackendConfig()
 const labels = useLabels('settings', () => props.labels)
 const { t, locale } = labels
-const pricingPage = useBackendPagePath('pricing')
+const pricingPage = usePagePath('pricing')
 const pricingPath = computed(() => props.pricingPath || pricingPage.value || '')
 const { note, message } = useSettingsMessage()
 const pending: Ref<string | null> = ref(null)

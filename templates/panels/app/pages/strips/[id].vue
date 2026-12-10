@@ -6,9 +6,9 @@ definePageMeta({ auth: true })
 
 const route = useRoute()
 const id = computed(() => route.params.id as Id<'strips'>)
-// Asked once the backend holds the session's token (useAuth().isReady).
-const { isReady } = useAuth()
-const strip = useQuery(api.strips.get, () => (isReady.value ? { id: id.value } : 'skip'))
+// Asked once the backend holds the session's token (useAuth().isAuthenticated).
+const { isAuthenticated } = useAuth()
+const strip = useQuery(api.strips.get, () => (isAuthenticated.value ? { id: id.value } : 'skip'))
 // On the demo a canned idea is a copy of panels drawn once (backend/demo.ts).
 const demo = useQuery(api.demo.status, {})
 </script>

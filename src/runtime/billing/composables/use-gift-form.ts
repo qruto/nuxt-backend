@@ -8,7 +8,7 @@ import { failureOf, type BackendError } from '../../core/utils/backend-error'
 import { giftDeliveryTime, useGiftDays } from '../utils/gift-days'
 import { onSite } from '../utils/pricing-bindings'
 import { formatMoney } from '../../core/utils/format'
-import { useBackendPagePath } from '../../core/composables/use-backend-page-path'
+import { usePagePath } from '../../core/composables/use-page-path'
 import { useGifts } from './use-gifts'
 import { usePricing } from './use-pricing'
 
@@ -145,7 +145,7 @@ export function useGiftForm(options: UseGiftFormOptions = {}): UseGiftFormReturn
   const gifts = useGifts()
   const pricing = usePricing({ actions: false })
   const auth = useAuthSession()
-  const login = useBackendPagePath('login')
+  const login = usePagePath('login')
   const locale = useActiveLocale()
   const query = (name: string) => (typeof route.query[name] === 'string' ? route.query[name] as string : undefined)
 

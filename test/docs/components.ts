@@ -106,14 +106,14 @@ export function namedComponents(source: string): string[] {
 
 /**
  * A call that needs the backend client: the module's composables (all but
- * `useBackendConfig`, `useLabels` and `useBackendPagePath`, which read app
+ * `useBackendConfig`, `useLabels` and `usePagePath`, which read app
  * and runtime config), the base module's and their aliases, and
  * `$loadBackendClient` itself.
  */
 export const BACKEND_CALL = (() => {
   const own = walk('src/runtime', ['.ts']).filter(file => file.includes('/composables/'))
     .flatMap(file => [...read(file).matchAll(/export (?:async )?(?:function|const) (use[A-Z]\w*)/g)].map(match => match[1]!))
-    .filter(name => !['useBackendConfig', 'useLabels', 'useBackendPagePath'].includes(name))
+    .filter(name => !['useBackendConfig', 'useLabels', 'usePagePath'].includes(name))
   const base = ['useQuery', 'useQueries', 'usePaginatedQuery', 'useMutation', 'useAction', 'useConvex\\w*', 'useConnectionState', 'useAuthState', 'useBetterAuth']
   return new RegExp(`\\b(?:${[...own, ...base].join('|')})\\(|\\$loadBackendClient\\b`)
 })()

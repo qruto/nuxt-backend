@@ -15,15 +15,15 @@
  */
 import { computed } from 'vue'
 import { type AccessApiRefs, useAccessPhase } from '../../access/composables/use-access'
-import { useBackendPagePath } from '../../core/composables/use-backend-page-path'
+import { usePagePath } from '../../core/composables/use-page-path'
 import { useLabels } from '../../core/composables/use-labels'
 import { useReferralInvite } from '../composables/use-referral-invite'
 import { useApiNamespace } from '../../core/utils/namespace'
 
 const invite = useReferralInvite()
 const { t, errorMessage } = useLabels('referral')
-const home = useBackendPagePath('settings')
-const waitlistPath = useBackendPagePath('waitlist')
+const home = usePagePath('settings')
+const waitlistPath = usePagePath('waitlist')
 // An app without backend/access.ts is open, and lacks no file: no warning for it.
 const { phase } = useAccessPhase({ api: useApiNamespace<AccessApiRefs>('access') ?? {} })
 

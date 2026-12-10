@@ -50,3 +50,89 @@ describe('the rename map', () => {
       .toBe(`${UPGRADE_PAGE}#billing-sync-prices-every-product-in-the-organizations-currency`)
   })
 })
+
+// What each field rename of the client finds in an app, and what it leaves:
+// every shape the old name is read in (off the call, destructured, off a
+// variable in the script or the template, and as a slot prop where a
+// component spreads the composable into a slot), and nothing of another
+// object's member of the same name.
+describe('the client field renames', () => {
+  const sfc = (script: string, template: string) => `<script setup lang="ts">\n${script}\n</script>\n\n<template>\n  ${template}\n</template>\n`
+  const SHAPES: Record<string, { finds: string[], skips: string[] }> = {
+    'useAuth().isReady': {
+      finds: [
+        'const ready = useAuth().isReady',
+        sfc('const { isReady, user } = useAuth()', '<p v-if="isReady">{{ user }}</p>'),
+        sfc('const auth = useAuth()\nconst strips = useQuery(api.strips.list, () => (auth.isReady.value ? {} : \'skip\'))', '<p />'),
+        sfc('const auth = useAuth()', '<p v-if="auth.isReady.value">Hi</p>'),
+      ],
+      skips: [
+        sfc('const { isReady } = useBilling()', '<p v-if="isReady" />'),
+        sfc('const auth = useAuth()\nconst billing = useBilling()', '<p v-if="billing.isReady.value && auth.isSignedIn.value" />'),
+      ],
+    },
+    'useContactForm().signedIn': {
+      finds: [
+        sfc('const { signedIn } = useContactForm()', '<p v-if="!signedIn" />'),
+        sfc('const form = useContactForm()', '<label v-if="!form.signedIn.value">Email</label>'),
+        sfc('', '<ContactForm><template #fields="{ signedIn, name }"><input v-if="!signedIn.value" v-model="name.value"></template></ContactForm>'),
+        sfc('', '<ContactForm v-slot:fields="form"><input v-if="!form.signedIn.value"></ContactForm>'),
+      ],
+      skips: [
+        sfc('const form = useReportForm()', '<p v-if="form.signedIn.value" />'),
+        sfc('', '<Gate signed-in><p /></Gate>'),
+      ],
+    },
+    'useReportForm().signedIn': {
+      finds: [sfc('const report = useReportForm(() => ({ kind: \'strip\', id }))', '<p v-if="!report.signedIn.value" />')],
+      skips: [sfc('const form = useContactForm()', '<p v-if="form.signedIn.value" />')],
+    },
+    'useWaitlist().signedIn': {
+      finds: [
+        sfc('const { signedIn, join } = useWaitlist()', '<p v-if="signedIn.value" />'),
+        sfc('', '<WaitlistForm><template #status="{ signedIn }"><p v-if="signedIn.value" /></template></WaitlistForm>'),
+        sfc('', '<WaitlistForm v-slot:join="steps"><p v-if="steps.signedIn.value" /></WaitlistForm>'),
+      ],
+      skips: [sfc('const form = useContactForm()', '<p v-if="form.signedIn.value" />')],
+    },
+    'useRoomPresence().ready': {
+      finds: [
+        sfc('const { others, ready } = useRoomPresence(() => `doc:${route.params.id}`)', '<p v-if="ready" />'),
+        sfc('const presence = useRoomPresence(\'doc:1\')', '<p v-if="presence.ready.value" />'),
+        'const ready = useRoomPresence(() => \'doc:1\').ready',
+      ],
+      skips: [
+        'await document.fonts.ready',
+        'const registration = await navigator.serviceWorker.ready',
+        sfc('const presence = useRoomPresence(\'doc:1\')\nawait document.fonts.ready', '<p />'),
+      ],
+    },
+    'useChat().canLoadMore': {
+      finds: [
+        sfc('const { messages, canLoadMore, loadMore } = useChat(api.chat)', '<button v-if="canLoadMore" @click="loadMore" />'),
+        sfc('const chat = useChat(api.chat)', '<button v-if="chat.canLoadMore.value" />'),
+      ],
+      skips: [
+        'useInfiniteScroll(el, () => load(), { canLoadMore: () => !done.value })',
+        sfc('const { data, canLoadMore } = usePaginatedQuery_experimental({ query: api.strips.list, args: {}, initialNumItems: 20 })', '<button v-if="data.canLoadMore" />'),
+      ],
+    },
+    'useNotifications().canLoadMore': {
+      finds: [sfc('const inbox = useNotifications({ limit: 10 })', '<button v-if="inbox.canLoadMore.value" />')],
+      skips: ['useInfiniteScroll(list, more, { canLoadMore: () => inbox.hasMore.value })'],
+    },
+  }
+
+  it.each(Object.entries(SHAPES))('`%s` finds each shape it is read in, and nothing else', (from, { finds, skips }) => {
+    const entry = RENAMES.find(item => item.from === from)!
+    const pattern = new RegExp(entry.match!)
+    for (const text of finds) expect(pattern.test(text), text).toBe(true)
+    for (const text of skips) expect(pattern.test(text), text).toBe(false)
+  })
+
+  it('finds a use once, under the composable it came from', () => {
+    const text = sfc('const form = useContactForm()', '<label v-if="!form.signedIn.value" />')
+    const hits = RENAMES.filter(entry => entry.match && /\bsignedIn\b/.test(entry.from) && new RegExp(entry.match).test(text))
+    expect(hits.map(entry => entry.from)).toEqual(['useContactForm().signedIn'])
+  })
+})

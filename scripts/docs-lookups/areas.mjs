@@ -71,7 +71,7 @@ export const COMPOSABLE_AREAS = {
   getBackendError: 'data',
   useBackendConfig: 'ui',
   useLabels: 'ui',
-  useBackendPagePath: 'ui',
+  usePagePath: 'ui',
   useEmailStatus: 'email',
   useContactForm: 'email',
   useReportForm: 'ship',

@@ -123,7 +123,7 @@ export const TASK_SKILLS = [
     name: 'nuxt-backend-ui',
     covers: 'the packaged pages and components, their parts, theming, labels, translation, slots, the headless composables and eject',
     docs: ['/docs/build/ui'],
-    composables: ['useLabels', 'useBackendPagePath', 'useBackendConfig', 'useAppShell'],
+    composables: ['useLabels', 'usePagePath', 'useBackendConfig', 'useAppShell'],
     components: ['Gate', 'BackendNotices', 'AppShell'],
     commands: ['eject'],
   },

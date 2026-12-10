@@ -64,7 +64,7 @@ beforeAll(() => {
 })
 
 const { useLabels } = await import('../../src/runtime/core/composables/use-labels')
-const { useBackendPagePath } = await import('../../src/runtime/core/composables/use-backend-page-path')
+const { usePagePath } = await import('../../src/runtime/core/composables/use-page-path')
 const { registerComponents } = await import('../helpers/register-components')
 await registerComponents('AcceptInvitation', 'page:profile')
 const { default: AcceptInvitation } = await import('../../src/runtime/auth/components/workspaces/AcceptInvitation.vue')
@@ -299,7 +299,7 @@ describe('localized module pages', () => {
   it('links between them in the active locale', async () => {
     const Link = defineComponent({
       setup() {
-        const pricing = useBackendPagePath('pricing')
+        const pricing = usePagePath('pricing')
         return () => h('a', { href: pricing.value })
       },
     })

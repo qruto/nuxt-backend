@@ -10,7 +10,7 @@ import { useLiveQuery } from '../../core/utils/live-query'
 import { useMeterUnit } from '../../billing/utils/meter-unit'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { formatMoney } from '../../core/utils/format'
-import { useBackendPagePath } from '../../core/composables/use-backend-page-path'
+import { usePagePath } from '../../core/composables/use-page-path'
 import { type LabelGroupOverrides, useLabels } from '../../core/composables/use-labels'
 
 export type { NotificationEntry, NotificationParty } from '../../../convex/email/notifications/index'
@@ -82,7 +82,7 @@ export interface UseNotificationsReturn {
   /** `true` while an older page is read. */
   isLoadingMore: ComputedRef<boolean>
   /** Whether older notifications are left to load. */
-  canLoadMore: ComputedRef<boolean>
+  hasMore: ComputedRef<boolean>
   /** Why the last marking failed, else why a read failed, else `null`. Reads never reject. */
   error: ComputedRef<BackendError | null>
   /** Mark the ones named read. Rejects on failure. */
@@ -139,7 +139,7 @@ export function useNotifications(options: UseNotificationsOptions = {}): UseNoti
   const failure = actions.error
   const labels = useLabels('notifications', options.labels)
   const unit = useMeterUnit()
-  const pages = { profile: useBackendPagePath('profile'), security: useBackendPagePath('security'), settings: useBackendPagePath('settings') }
+  const pages = { profile: usePagePath('profile'), security: usePagePath('security'), settings: usePagePath('settings') }
 
   const entries = computed<NotificationEntry[]>(() => (noInbox.value ? [] : page?.value.data ?? []))
   const items = computed(() => entries.value.map(entry => worded(entry)))
@@ -197,6 +197,8 @@ export function useNotifications(options: UseNotificationsOptions = {}): UseNoti
     }
   }
 
+  const isLoadingMore = computed(() => !noInbox.value && Boolean(page) && page!.value.status === 'pending' && entries.value.length > 0)
+
   const needs = (name: string): never => {
     throw new Error(`[nuxt-backend] useNotifications() needs \`${name}\` re-exported from setupNotifications() in backend/notifications.ts (\`export const { ${name} } = notifications.api\`), or pass { api }.`)
   }
@@ -214,8 +216,9 @@ export function useNotifications(options: UseNotificationsOptions = {}): UseNoti
     isLoading: computed(() => authLoading.value || (!noInbox.value && Boolean(page) && page!.value.status === 'pending' && entries.value.length === 0)),
     isReady: computed(() => !authLoading.value && (noInbox.value || !page || page.value.status === 'success')),
     isPending,
-    isLoadingMore: computed(() => !noInbox.value && Boolean(page) && page!.value.status === 'pending' && entries.value.length > 0),
-    canLoadMore: computed(() => !noInbox.value && Boolean(page) && page!.value.canLoadMore),
+    isLoadingMore,
+    // The base read says no more while the next page loads: there were more, or it would not load.
+    hasMore: computed(() => !noInbox.value && Boolean(page) && (page!.value.canLoadMore || isLoadingMore.value)),
     error: computed(() => failure.value ?? (noInbox.value ? null : page?.value.status === 'error' ? failureOf(page.value.error) : count.error.value)),
     markRead: ids => run(async () => {
       if (ids.length === 0) return

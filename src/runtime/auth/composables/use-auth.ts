@@ -31,9 +31,9 @@ export interface UseAuthReturn {
    * its way, and a query of a signed-in tier (`authed`, `workspace`,
    * `admin`) started in that moment is refused `unauthenticated`. Skip
    * such a query until this is `true`:
-   * `useQuery(api.strips.list, () => (isReady.value ? {} : 'skip'))`.
+   * `useQuery(api.strips.list, () => (isAuthenticated.value ? {} : 'skip'))`.
    */
-  isReady: ComputedRef<boolean>
+  isAuthenticated: ComputedRef<boolean>
   /** `true` while the session is still resolving. */
   isLoading: ComputedRef<boolean>
   /**
@@ -60,9 +60,9 @@ export interface UseAuthReturn {
  * @example
  * ```vue
  * <script setup lang="ts">
- * const { user, isSignedIn, isReady, hasRole, signOut } = useAuth()
+ * const { user, isSignedIn, isAuthenticated, hasRole, signOut } = useAuth()
  * // A read of your own signed-in functions waits for the backend to hold the token.
- * const strips = useQuery(api.strips.list, () => (isReady.value ? {} : 'skip'))
+ * const strips = useQuery(api.strips.list, () => (isAuthenticated.value ? {} : 'skip'))
  * </script>
  *
  * <template>
@@ -84,7 +84,7 @@ export function useAuth(): UseAuthReturn {
     role: auth.role,
     hasRole: auth.hasRole,
     isSignedIn: auth.isAuthenticated,
-    isReady: computed(() => auth.isAuthenticated.value && (connection ? connection.isAuthenticated.value : !auth.isLoading.value)),
+    isAuthenticated: computed(() => auth.isAuthenticated.value && (connection ? connection.isAuthenticated.value : !auth.isLoading.value)),
     isLoading: auth.isLoading,
     impersonating: auth.isImpersonating,
     signOut: auth.signOut,

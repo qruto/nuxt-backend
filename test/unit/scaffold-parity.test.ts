@@ -27,9 +27,9 @@ describe('the home page init writes', () => {
   it('calls only composables the module registers, and links to ready-made pages that exist', () => {
     const registry = readdirSync(join(rootDir, 'src/nuxt/registry')).map(file => readFileSync(join(rootDir, 'src/nuxt/registry', file), 'utf-8')).join('\n')
     const composables = [...new Set(DEFAULT_INDEX_PAGE_TEMPLATE.match(/\buse[A-Z]\w+/g))]
-    expect(composables).toEqual(['useBackendConfig', 'useAuth', 'useBackendPagePath'])
+    expect(composables).toEqual(['useBackendConfig', 'useAuth', 'usePagePath'])
     for (const name of composables) expect(registry, name).toContain(`name: '${name}'`)
-    const pages = [...DEFAULT_INDEX_PAGE_TEMPLATE.matchAll(/useBackendPagePath\('(\w+)'\)/g)].map(match => match[1])
+    const pages = [...DEFAULT_INDEX_PAGE_TEMPLATE.matchAll(/usePagePath\('(\w+)'\)/g)].map(match => match[1])
     expect(pages).toEqual(['login', 'profile'])
     for (const key of pages) expect(existsSync(join(rootDir, `src/pages/${key}.ts`)), key).toBe(true)
   })

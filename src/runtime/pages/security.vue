@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { navigateTo } from '#imports'
 import PageFrame from '../shell/components/PageFrame.vue'
-import { useBackendPagePath } from '../core/composables/use-backend-page-path'
+import { usePagePath } from '../core/composables/use-page-path'
 import { useLabels } from '../core/composables/use-labels'
 
 /**
@@ -15,7 +15,7 @@ import { useLabels } from '../core/composables/use-labels'
  */
 defineOptions({ name: 'BackendSecurityPage' })
 const { t } = useLabels('security')
-const login = useBackendPagePath('login')
+const login = usePagePath('login')
 const signedOut = () => navigateTo(login.value ?? '/')
 </script>
 

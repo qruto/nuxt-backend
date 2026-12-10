@@ -1,6 +1,6 @@
 import { computed, type ComputedRef } from 'vue'
 import type { BillingApi } from '../composables/use-billing'
-import { useBackendPagePath } from '../../core/composables/use-backend-page-path'
+import { usePagePath } from '../../core/composables/use-page-path'
 import { usePricing, type PricedPlan } from '../composables/use-pricing'
 import { useCanManage } from './billing-access'
 import { formatList } from '../../core/utils/format'
@@ -30,7 +30,7 @@ export interface UpgradeOffer {
 export function useUpgradeOffer(offers: (plan: PricedPlan) => boolean, component: string): UpgradeOffer {
   const pricing = usePricing({ server: false, actions: false })
   const canManage = useCanManage(useBackendNamespace<BillingApi>('billing', component).getBillingAccess)
-  const pricingPath = useBackendPagePath('pricing')
+  const pricingPath = usePagePath('pricing')
   const plans = computed(() => (pricing.plans.value ?? []).filter(plan => !plan.retired && offers(plan)))
   const plan = computed(() => plans.value[0])
   // No pricing page (`pages.pricing: false`): no link, `''`.

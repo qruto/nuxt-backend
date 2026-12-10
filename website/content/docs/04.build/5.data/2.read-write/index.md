@@ -35,14 +35,14 @@ const profile = useQuery(
 
 ### Signed-in reads
 
-A query of a signed-in tier (`authed`, `workspace`, `admin`) needs the session's token on the backend connection. On every page load the session is back a moment sooner than the token, so `useAuth().isSignedIn` is already `true` while the connection is still anonymous, and a query asked then is refused `unauthenticated`. Skip it until `useAuth().isReady` is `true`:
+A query of a signed-in tier (`authed`, `workspace`, `admin`) needs the session's token on the backend connection. On every page load the session is back a moment sooner than the token, so `useAuth().isSignedIn` is already `true` while the connection is still anonymous, and a query asked then is refused `unauthenticated`. Skip it until `useAuth().isAuthenticated` is `true`:
 
 ```vue
 <script setup lang="ts">
 import { api } from '#backend/api'
 
-const { isReady } = useAuth()
-const strips = useQuery(api.strips.list, () => (isReady.value ? {} : 'skip'))
+const { isAuthenticated } = useAuth()
+const strips = useQuery(api.strips.list, () => (isAuthenticated.value ? {} : 'skip'))
 </script>
 ```
 

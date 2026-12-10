@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useBackendPagePath } from '../../core/composables/use-backend-page-path'
+import { usePagePath } from '../../core/composables/use-page-path'
 import { useLabels } from '../../core/composables/use-labels'
 import { formatDate, formatNumber } from '../../core/utils/format'
 import type { WaitlistPlaceProps } from '../../parts'
@@ -20,7 +20,7 @@ const props = defineProps<WaitlistPlaceProps>()
 const view = useWaitlistFormView()
 
 const { t, errorMessage, locale } = useLabels('waitlist', view.labels)
-const loginPath = useBackendPagePath('login')
+const loginPath = usePagePath('login')
 const place = computed(() => props.waitlist.place.value)
 const number = (value: number) => formatNumber(value, undefined, locale.value)
 const day = (at: number) => formatDate(at, { dateStyle: 'long' }, locale.value)

@@ -1470,11 +1470,11 @@
       "api": "/docs/reference/api/use-labels",
       "url": "/docs/reference/nuxt/composables"
     },
-    "useBackendPagePath": {
+    "usePagePath": {
       "tab": "UI",
       "tier": "stable",
       "summary": "Where a ready-made page lives, for a link to it: the path the module mounted it at (the `pages` module option, else its default), in the active locale when the app uses `@nuxtjs/i18n` (through its `localePath`, so `/pricing` reads `/fr/pricing` under a prefix strategy).",
-      "api": "/docs/reference/api/use-backend-page-path",
+      "api": "/docs/reference/api/use-page-path",
       "url": "/docs/reference/nuxt/composables"
     },
     "useReturnPath": {

@@ -33,6 +33,9 @@ const entry = (id: string, fields: Partial<NotificationEntry> = {}): Notificatio
 /** What the deployment keeps, newest first: the mock reads this ref, so a change moves every query. */
 const rows = ref<NotificationEntry[]>([])
 
+/** While set, a page past the first has not answered yet. */
+const holding = ref(false)
+
 const unread = () => rows.value.filter(row => row.readAt === null).length
 
 /** Mark rows read the way the deployment's mutation does. */
@@ -43,6 +46,7 @@ function mark(ids: string[] | undefined, all: boolean | undefined) {
 }
 
 beforeEach(() => {
+  holding.value = false
   rows.value = [
     entry('n4', { type: 'app.other', data: {}, actor: { kind: 'app', name: null }, workspace: null }),
     entry('n3', { type: 'billing.credits_low', actor: { kind: 'app', name: null }, entity: 'workspace', data: { balance: 10, threshold: 20 } }),
@@ -52,6 +56,7 @@ beforeEach(() => {
   const backend = createBackendMock({ user: { name: 'Ada' } })
   backend.stub('notifications:listNotifications', ({ paginationOpts }: { paginationOpts: { numItems: number, cursor: string | null } }) => {
     const start = paginationOpts.cursor ? Number(paginationOpts.cursor) : 0
+    if (start > 0 && holding.value) return undefined
     const page = rows.value.slice(start, start + paginationOpts.numItems)
     const end = start + page.length
     return { page, isDone: end >= rows.value.length, continueCursor: String(end) }
@@ -158,6 +163,21 @@ describe('<NotificationInbox>, on the backend mock', () => {
     await flushPromises()
     expect(inbox.findAll('[data-notifications="item"]')).toHaveLength(20)
     await inbox.get('button[data-notifications="more"]').trigger('click')
+    await flushPromises()
+    expect(inbox.findAll('[data-notifications="item"]')).toHaveLength(30)
+    expect(inbox.find('button[data-notifications="more"]').exists()).toBe(false)
+  })
+
+  it('keeps the list and its button while an older page loads, the button pending', async () => {
+    rows.value = Array.from({ length: 30 }, (_, n) => entry(`n${n}`, { data: {}, type: 'auth.passkey_added', workspace: null }))
+    holding.value = true
+    const inbox = await mountSuspended(NotificationInbox, { props: { limit: 20 } })
+    await flushPromises()
+    await inbox.get('button[data-notifications="more"]').trigger('click')
+    await flushPromises()
+    expect(inbox.findAll('[data-notifications="item"]')).toHaveLength(20)
+    expect(inbox.get('button[data-notifications="more"]').attributes('data-state')).toBe('pending')
+    holding.value = false
     await flushPromises()
     expect(inbox.findAll('[data-notifications="item"]')).toHaveLength(30)
     expect(inbox.find('button[data-notifications="more"]').exists()).toBe(false)

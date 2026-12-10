@@ -95,7 +95,7 @@ const { t, errorMessage } = inbox.labels
         </p>
       </slot>
       <button
-        v-if="notifications.canLoadMore.value"
+        v-if="notifications.hasMore.value"
         v-bind="bind.more"
       >
         {{ t('loadMore') }}
