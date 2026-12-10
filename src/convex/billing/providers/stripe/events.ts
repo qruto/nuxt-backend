@@ -1,4 +1,4 @@
-import { idOf, loggableId, str } from '../http.js'
+import { idOf, loggableId, num, str } from '../http.js'
 import type { ProviderEvent } from '../records.js'
 import { stripeDisputeOf, stripeInvoiceOfSubscription, stripeObject as raw, stripeOrderOfInvoice, stripeOrderOfSession, stripeRefundOf, stripeSessionPaid, stripeSubscriptionOf } from './read.js'
 
@@ -97,7 +97,7 @@ const READERS: ReadonlyMap<string, Reader> = new Map<string, Reader>([
   ['checkout.session.expired', {
     read: (object) => {
       const checkoutId = str(raw(object)?.id)
-      return checkoutId ? { type: 'checkout.expired', checkoutId } : null
+      return checkoutId ? { type: 'checkout.expired', checkoutId, amount: num(raw(object)?.amount_total) } : null
     },
   }],
   ['refund.created', refund],

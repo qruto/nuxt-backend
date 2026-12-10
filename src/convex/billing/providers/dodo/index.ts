@@ -170,6 +170,8 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, time
           // After the caller's keys, so neither can be overridden. Dodo copies them onto the subscription and its payments.
           metadata: { ...input.metadata, [ENTITY_METADATA_KEY]: input.entity.id, entity_kind: input.entity.kind },
           discount_codes: codes.length ? codes : undefined,
+          // The codes passed above apply either way: this is the buyer's own field.
+          feature_flags: input.allowDiscountCodes === false ? { allow_discount_code: false } : undefined,
           // Always set on a subscription: it overrides any trial the product's price carries, so one runs only where the server granted it (0 for none).
           subscription_data: input.kind === 'subscription' ? { trial_period_days: input.trialDays ?? 0 } : undefined,
           // The page's language: Dodo takes a language (`en`, `es`), so a locale's region is left off.

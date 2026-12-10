@@ -132,7 +132,7 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
           ...(input.customerId ? { customer_id: input.customerId } : { external_customer_id: input.entity.id, customer_email: input.entity.email }),
           success_url: input.successUrl,
           discount_id: input.discountId,
-          allow_discount_codes: true,
+          allow_discount_codes: input.allowDiscountCodes ?? true,
           ...(input.trialDays ? { allow_trial: true, trial_interval: 'day', trial_interval_count: input.trialDays } : { allow_trial: false }),
           currency: input.currency,
           locale: input.locale,

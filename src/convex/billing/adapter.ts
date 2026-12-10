@@ -424,7 +424,7 @@ export async function applyAdapterUpdate(adapter: BillingAdapter, subscriptionId
 
 async function callLifecycle(adapter: BillingAdapter, subscriptionId: string, update: LifecycleUpdate, operation: string): Promise<Subscription> {
   const client = adapter.client()
-  if ('discountId' in update) throw polarOnly(adapter.name, 'a discount on a subscription')
+  if ('discountId' in update) requireCapability(adapter.name, 'discounts', 'apply a discount of the catalog to a subscription', ['catalog'])
   if (update.pauseAtPeriodEnd) requireCapability(adapter.name, 'pause', update.resumesAt ? 'pause a subscription until a date' : 'pause a subscription', update.resumesAt ? ['until-date'] : undefined)
   if ('pendingUpdate' in update) return client.cancelPlanChange(subscriptionId)
   if (update.productId) return client.changePlan({ subscriptionId, productId: update.productId, proration: update.prorationBehavior === 'next_period' ? 'next_period' : 'immediately' })

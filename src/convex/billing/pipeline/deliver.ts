@@ -101,7 +101,7 @@ class Planner {
 
   /** What a delivered event comes to: a read of it applied in this call stands in for it. */
   async delivered(event: DeliveredEvent): Promise<DeliveredOutcome> {
-    if (event.type === 'customer.deleted' || event.type === 'checkout.expired') return 'unchanged'
+    if (event.type === 'customer.deleted' || event.type === 'checkout.expired' || event.type === 'checkout.completed') return 'unchanged'
     const stood = this.stood.get(objectKey(event))
     if (stood) return stood
     return event.type === 'refetch' ? this.named(event) : this.one(event)
@@ -254,7 +254,7 @@ function productOf(event: Extract<ProviderEvent, { type: 'subscription.updated' 
 }
 
 /** A verified event with no state the mutation can apply as it is: the object it names, to read. */
-function namedOf(provider: BillingProviderName, event: Exclude<ProviderEvent, { type: 'ignored' | 'unreadable' | 'customer.deleted' | 'checkout.expired' }>): DeliveredEvent {
+function namedOf(provider: BillingProviderName, event: Exclude<ProviderEvent, { type: 'ignored' | 'unreadable' | 'customer.deleted' | 'checkout.expired' | 'checkout.completed' }>): DeliveredEvent {
   if (!event.refetch) throw new TypeError(`The ${event.providerType} carries no version and names nothing to read.`)
   const product = event.type === 'subscription.updated' || event.type === 'order.paid' ? productOf(event) : null
   return { type: 'refetch', provider, ...event.refetch, ...(product ? { productId: product } : {}) }
@@ -263,7 +263,8 @@ function namedOf(provider: BillingProviderName, event: Exclude<ProviderEvent, { 
 /** One verified event as the mutation takes it: the adapter's version and the entity its object claims, or what to read where it has no version. */
 function deliveredOf(provider: BillingProviderName, event: Exclude<ProviderEvent, { type: 'ignored' | 'unreadable' }>): DeliveredEvent {
   if (event.type === 'customer.deleted') return { type: event.type, provider, customerId: event.customerId }
-  if (event.type === 'checkout.expired') return { type: event.type, provider, checkoutId: event.checkoutId }
+  if (event.type === 'checkout.expired') return { type: event.type, provider, checkoutId: event.checkoutId, ...(event.amount === undefined ? {} : { amount: event.amount }) }
+  if (event.type === 'checkout.completed') return { type: event.type, provider, checkoutId: event.checkoutId, orderId: event.orderId }
   if (event.version === null) return namedOf(provider, event)
   const stated = { provider, version: event.version, source: 'delivery' as const }
   if (event.type === 'subscription.updated') return { type: event.type, subscription: event.subscription, entityId: event.subscription.entityId, ...stated }

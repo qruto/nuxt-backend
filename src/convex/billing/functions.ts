@@ -13,6 +13,7 @@ import { REVENUE_INTERVALS } from './types/revenue.js'
 import { logBackend } from '../core/log.js'
 import type { BillingSubscriptions } from './subscriptions.js'
 import type { CurrentSubscriptions } from './types/options.js'
+import type { RunWriteCtx } from './types/base.js'
 
 /** A running plan pass, as a subscription row carries it: the plan, the months it was gifted for, and when it ends. */
 interface GiftedPass { plan: string, months?: number, startedAt: number, endsAt: number, trial?: true }
@@ -50,6 +51,8 @@ export function createBillingFunctions(
   lifecycle: BillingLifecycleOps,
   { getRevenue }: BillingRevenue,
   { settleCheckout }: Pick<BillingGifts, 'settleCheckout'>,
+  /** Where the backend keeps the records: read a returned checkout from the provider (ledger-events.ts). */
+  finishCheckout?: (ctx: RunWriteCtx, entityId: string, key: string) => Promise<void>,
 ) {
   /**
    * Subscription rows marked `free: true` when on a free plan's product
@@ -264,6 +267,8 @@ export function createBillingFunctions(
           logBackend('warn', 'billing.gift_settle_failed', 'A return from a gift checkout could not settle the gift; its order.paid webhook still does.', error)
         })
       }
+      // Where the backend keeps the records, the return reads the checkout, and applies its order once it is paid.
+      if (checkoutId && finishCheckout) await finishCheckout(ctx, userId, checkoutId.slice(0, 200))
       await refreshEntitlements(ctx, userId)
       return null
     },

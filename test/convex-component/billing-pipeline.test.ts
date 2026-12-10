@@ -342,6 +342,21 @@ describe('applyDelivery: the ledger, in the same transaction', () => {
     expect(meter).toMatchObject({ balance: 1200, cycleStart: change, cycleEnd: change + 365 * DAY })
   })
 
+  // A3b2a review: a Creem pack's transaction names no product, so a return that read it first stored the order announced and granted nothing, and the webhook's order after it was a repeat.
+  test('an order announced before a read named its product grants once one does, though older; a later read that names neither clears neither the product nor the checkout', async () => {
+    await known('wh_1', subscription(), T0, [paid(order(), T0)])
+    expect(await balance()).toBe(100)
+    const pack = { id: 'ord_pack', subscriptionId: null, reason: 'purchase' as const, periodStart: null, periodEnd: null }
+    await apply('wh_2', [paid(order({ ...pack, productId: null }), T0 + 2 * DAY)])
+    expect(await balance()).toBe(100)
+    await apply('wh_3', [paid(order({ ...pack, productId: 'prod_pack', checkoutId: 'chk_pack' }), T0 + DAY)])
+    expect(await balance()).toBe(150)
+    await apply('wh_4', [paid(order({ ...pack, productId: null }), T0 + 3 * DAY)])
+    expect(await balance()).toBe(150)
+    expect(await t.run(async ctx => (await ctx.db.query('billingOrders').collect()).find(row => row.orderId === 'ord_pack'))).toMatchObject({ productId: 'prod_pack', checkoutId: 'chk_pack', announced: true })
+    expect((await effects()).filter(id => id === 'order:polar:ord_pack:paid')).toHaveLength(1)
+  })
+
   test('the end of a paid plan lapses what is left of its credits', async () => {
     await known('wh_1', subscription(), T0, [paid(order(), T0)])
     await apply('wh_2', [updated(subscription({ status: 'ended', endedAt: T0 + 2 * DAY, updatedAt: T0 + 2 * DAY }), T0 + 2 * DAY)])
@@ -354,6 +369,79 @@ describe('applyDelivery: what the delivery says of customers and checkouts', () 
     await t.run(async ctx => ctx.db.insert('billingCustomers', { provider: 'polar', customerId: 'cus_1', entityId: entity, kind: 'user', createdAt: T0 }))
     expect((await apply('wh_1', [{ type: 'customer.deleted', provider: 'polar', customerId: 'cus_1' }])).claimed).toBe(true)
     expect((await t.run(async ctx => ctx.db.query('billingCustomers').first()))?.deletedAt).toBeGreaterThan(T0)
+  })
+
+  // A3b2a review: a Creem subscription's charge names no checkout, so its checkout stayed open and was called abandoned a day later.
+  test('a checkout paid where its order does not name it is completed by its own event; one that expired charging nothing is no abandonment', async () => {
+    await t.run(async (ctx) => {
+      for (const checkoutId of ['chk_paid', 'chk_free']) await ctx.db.insert('billingCheckouts', { provider: 'creem', entityId: entity, productId: 'prod_pro', key: `key_${checkoutId}`, fingerprint: 'f', status: 'open', checkoutId, url: 'https://checkout.example', createdAt: T0, expiresAt: T0 + DAY })
+    })
+    await apply('wh_1', [{ type: 'checkout.completed', provider: 'creem', checkoutId: 'chk_paid', orderId: 'tx_1' }, { type: 'checkout.expired', provider: 'creem', checkoutId: 'chk_free', amount: 0 }], { provider: 'creem' })
+    const rows = await t.run(async ctx => ctx.db.query('billingCheckouts').collect())
+    expect(rows.map(row => [row.checkoutId, row.status, row.orderId])).toEqual([['chk_paid', 'completed', 'tx_1'], ['chk_free', 'expired', undefined]])
+    expect(await effects()).toEqual([])
+  })
+
+  // A3b2a review: the consent kept the catalog's price, whatever a code took off.
+  test('a confirmed renewal consent keeps what the subscription charges, as the provider holds it', async () => {
+    await known('wh_1', subscription({ amount: 960 }), T0)
+    await t.run(async ctx => ctx.db.insert('billingRenewalConsents', { checkoutId: 'chk_1', entityId: entity, productId: 'prod_pro', amount: 1200, currency: 'usd', interval: 'month', intervalCount: 1, createdAt: T0 }))
+    expect(await t.mutation(api.subscriptions.confirmConsent, { checkoutId: 'chk_1', subscriptionId: 'sub_1', at: T0 + 1 })).toBe(true)
+    expect(await t.query(api.subscriptions.consents, { entityId: entity })).toEqual([expect.objectContaining({ subscriptionId: 'sub_1', amount: 960, currency: 'usd' })])
+  })
+})
+
+describe('the outbox runner\'s sweep and wakes', () => {
+  type Provider = Args['provider']
+  const subscriptionRow = (provider: Provider, subscriptionId: string, wakeAt: number) => ({
+    provider, subscriptionId, entityId: entity, customerId: 'cus_1', productId: 'prod_pro', status: 'trialing' as const, cancelAtPeriodEnd: false,
+    currentPeriodStart: T0, currentPeriodEnd: wakeAt, trialEnd: wakeAt, endedAt: null, amount: 1000, currency: 'usd', pendingChange: null, resumesAt: null,
+    free: false, activated: false, providerUpdatedAt: T0, createdAt: T0, wakeAt,
+  })
+  const checkoutRow = (provider: Provider, key: string, status: 'opening' | 'open', createdAt: number, expiresAt: number) => ({ provider, entityId: entity, productId: 'prod_pro', key, fingerprint: 'f', status, ...(status === 'open' ? { checkoutId: `chk_${key}`, url: 'https://checkout.example' } : {}), createdAt, expiresAt })
+  const checkouts = () => t.run(async ctx => Object.fromEntries((await ctx.db.query('billingCheckouts').collect()).map(row => [row.key, row.status])))
+
+  // A3b2a review: `dueWakes` took 100 rows of any provider and filtered after, and `nextEffectAt` counted every provider's: rows a switch left behind kept the runner running, and starved the provider's own.
+  test('reads only its provider\'s subscriptions due to wake: rows a provider switch left behind neither keep the runner busy nor stand before them', async () => {
+    await t.run(async (ctx) => {
+      for (let i = 0; i < 101; i++) await ctx.db.insert('billingSubscriptions', subscriptionRow('polar', `sub_polar_${i}`, T0))
+      await ctx.db.insert('billingSubscriptions', subscriptionRow('creem', 'sub_creem', T0 + DAY / 2))
+    })
+    expect(await t.query(api.pipeline.dueWakes, { provider: 'creem' })).toEqual([{ subscriptionId: 'sub_creem', wakeAt: T0 + DAY / 2 }])
+    expect(await t.query(api.pipeline.nextEffectAt, { provider: 'dodo' })).toBeNull()
+    expect(await t.query(api.pipeline.nextEffectAt, { provider: 'creem' })).toBe(T0 + DAY / 2)
+  })
+
+  // A3b2a review: an action that crashed between `openCheckout` and `recordCheckout` left its `opening` row for good.
+  test('deletes the opening rows of attempts that never finished, by age; expires another provider\'s open checkouts quietly, calls one never read for days abandoned, and hands the rest back to be asked about', async () => {
+    const now = Date.now()
+    await t.run(async (ctx) => {
+      await ctx.db.insert('billingCheckouts', checkoutRow('creem', 'crashed', 'opening', now - 31_000, now - 1000))
+      await ctx.db.insert('billingCheckouts', checkoutRow('creem', 'opening', 'opening', now - 1000, now + 29_000))
+      await ctx.db.insert('billingCheckouts', checkoutRow('polar', 'switched', 'open', now - 2 * DAY, now - DAY))
+      await ctx.db.insert('billingCheckouts', checkoutRow('creem', 'lapsed', 'open', now - 2 * DAY, now - DAY))
+      await ctx.db.insert('billingCheckouts', checkoutRow('creem', 'unread', 'open', now - 5 * DAY, now - 4 * DAY))
+      await ctx.db.insert('billingCheckouts', checkoutRow('creem', 'fresh', 'open', now, now + DAY))
+    })
+    expect(await t.mutation(api.pipeline.sweepCheckouts, { provider: 'creem' })).toEqual({ expired: 1, due: [{ key: 'lapsed', checkoutId: 'chk_lapsed', entityId: entity, productId: 'prod_pro' }] })
+    expect(await checkouts()).toEqual({ opening: 'opening', switched: 'expired', lapsed: 'open', unread: 'expired', fresh: 'open' })
+    expect(await effects()).toEqual(['checkout.abandoned:unread'])
+  })
+
+  test('settles a checkout as the provider says: completed, abandoned unless it charged nothing, or asked about again in an hour', async () => {
+    const now = Date.now()
+    await t.run(async (ctx) => {
+      for (const key of ['paid', 'free', 'gone', 'down']) await ctx.db.insert('billingCheckouts', checkoutRow('dodo', key, 'open', now - 2 * DAY, now - DAY))
+    })
+    const settle = (key: string, status: 'completed' | 'expired' | 'unread', extra: { orderId?: string, amount?: number | null } = {}) => t.mutation(api.pipeline.settleCheckout, { provider: 'dodo', key, status, ...extra })
+    expect(await settle('paid', 'completed', { orderId: 'pay_1' })).toBe(false)
+    expect(await settle('free', 'expired', { amount: 0 })).toBe(false)
+    expect(await settle('gone', 'expired', { amount: 1200 })).toBe(true)
+    expect(await settle('down', 'unread')).toBe(false)
+    expect(await checkouts()).toEqual({ paid: 'completed', free: 'expired', gone: 'expired', down: 'open' })
+    expect(await effects()).toEqual(['checkout.abandoned:gone'])
+    // Out of the sweep's reach for the hour, its grace counted.
+    expect((await t.run(async ctx => (await ctx.db.query('billingCheckouts').collect()).find(row => row.key === 'down')))?.expiresAt).toBeGreaterThanOrEqual(now + 45 * 60_000)
   })
 })
 
@@ -369,7 +457,7 @@ describe('the outbox runner', () => {
     progress: async (effectId, leaseUntil, step) => {
       await t.mutation(api.pipeline.markEffectStep, { effectId, leaseUntil, step })
     },
-    nextAt: () => t.query(api.pipeline.nextEffectAt, {}),
+    nextAt: () => t.query(api.pipeline.nextEffectAt, { provider: 'polar' }),
     schedule: async (at) => {
       scheduled.push(at)
     },
@@ -409,7 +497,7 @@ describe('the outbox runner', () => {
     const first = await t.mutation(api.pipeline.leaseEffects, {})
     expect(first.effects.length).toBeGreaterThan(0)
     expect((await t.mutation(api.pipeline.leaseEffects, {})).effects).toEqual([])
-    expect(await t.query(api.pipeline.nextEffectAt, {})).toBe(first.leaseUntil)
+    expect(await t.query(api.pipeline.nextEffectAt, { provider: 'polar' })).toBe(first.leaseUntil)
     // The first runner died: past its lease, another takes the effects.
     vi.setSystemTime(first.leaseUntil)
     const second = await t.mutation(api.pipeline.leaseEffects, {})
@@ -446,7 +534,7 @@ describe('the outbox runner', () => {
     expect(last).toMatchObject({ failed: 1, nextAt: null })
     expect((await status())['order:polar:ord_1:paid']).toEqual(['failed', 5])
     expect(calls).toBe(5)
-    expect(await t.query(api.pipeline.nextEffectAt, {})).toBeNull()
+    expect(await t.query(api.pipeline.nextEffectAt, { provider: 'polar' })).toBeNull()
   })
 
   test('a retry resumes at the step that threw: the steps before it ran once, and are noted on the effect', async () => {
@@ -499,7 +587,7 @@ describe('the outbox runner', () => {
     }
     // The one run waiting is due no later than the earliest retry.
     const [job] = await t.run(async ctx => (await ctx.db.system.query('_scheduled_functions').collect()).filter(job => job.state.kind === 'pending'))
-    expect(job!.scheduledTime).toBeLessThanOrEqual((await t.query(api.pipeline.nextEffectAt, {}))!)
+    expect(job!.scheduledTime).toBeLessThanOrEqual((await t.query(api.pipeline.nextEffectAt, { provider: 'polar' }))!)
   })
 
   test('the activity trail\'s event of an effect', () => {

@@ -628,7 +628,7 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
         for (const event of fixtures.events) {
           for (const read of (await deliver(event.body))?.events ?? []) {
             expect(read.type, event.name).not.toBe('unreadable')
-            if (read.type === 'ignored' || read.type === 'unreadable' || read.type === 'customer.deleted' || read.type === 'checkout.expired') continue
+            if (read.type === 'ignored' || read.type === 'unreadable' || read.type === 'customer.deleted' || read.type === 'checkout.expired' || read.type === 'checkout.completed') continue
             if (fixtures.ordering === 'timestamp') expect(read.version, event.name).toEqual(expect.any(Number))
             else expect(read.refetch, event.name).toBeDefined()
           }

@@ -86,6 +86,7 @@ export function createLedgerGifts(context: BillingContext, adapter: BillingAdapt
       entity: { id: input.entityId, kind: context.billTo === 'user' ? 'user' : 'workspace', email: input.email ?? '' },
       ...(customerId ? { customerId } : {}),
       successUrl: withCheckoutReturn(input.successUrl, input.giftId),
+      allowDiscountCodes: false,
       metadata: { ...input.metadata, giftId: input.giftId },
       idempotencyKey: key,
     }))

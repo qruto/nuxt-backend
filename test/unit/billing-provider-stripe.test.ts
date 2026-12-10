@@ -578,6 +578,18 @@ describe('stripe, beyond the suite', () => {
       expect(missing.routes()).toEqual(['GET promotion_codes'])
     })
 
+    it('shows the buyer a code field unless the checkout carries a discount or keeps codes off, as on a gift', async () => {
+      const { adapter, form } = harness()
+      const open = { productId: 'price_issue1', kind: 'one_time' as const, entity: { id: 'ws_1', kind: 'workspace' as const, email: 'reader@resend.dev' }, successUrl: 'https://app.example/thanks', idempotencyKey: 'checkout-1' }
+      await adapter.createCheckout(open)
+      expect(form(0).get('allow_promotion_codes')).toBe('true')
+      await adapter.createCheckout({ ...open, allowDiscountCodes: false })
+      expect(form(1).has('allow_promotion_codes')).toBe(false)
+      // Stripe takes discounts or the field, never both.
+      await adapter.createCheckout({ ...open, discountCode: 'LAUNCH' })
+      expect([form(3).has('allow_promotion_codes'), form(3).get('discounts[0][promotion_code]')]).toEqual([false, 'promo_1'])
+    })
+
     it('sends an idempotency key with a create only: never with an update, a cancellation or a portal session', async () => {
       const { adapter, sent } = harness()
       await adapter.createPortal('cus_1', { returnUrl: 'https://app.example/settings' })

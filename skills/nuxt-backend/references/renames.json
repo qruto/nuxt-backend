@@ -393,6 +393,21 @@
     {
       "release": "0.7.0",
       "kind": "export",
+      "from": "PROVIDER_CAPABILITIES",
+      "to": "BILLING_CAPABILITIES",
+      "change": "renamed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "a capability says how, not only whether: `pause: 'none' | 'until-resumed' | 'until-date'`, `refunds: 'none' | 'full' | 'partial'`, `invoices: 'none' | 'link' | 'pdf'`, `redirect: 'plain' | 'signed'`, a boolean `trials`, `discounts: 'none' | 'codes' | 'catalog'`, plus `meters`, `catalog`, `currencies`, `erasure` and `checkedAt`",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts"
+      ],
+      "match": "\\bPROVIDER_CAPABILITIES\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
       "from": "setupAuth",
       "to": "defineBackend({ auth })",
       "change": "removed",

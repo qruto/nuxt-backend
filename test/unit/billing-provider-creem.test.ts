@@ -371,9 +371,10 @@ describe('creem, reading what Creem sends', () => {
     })
   })
 
-  it('Creem: checkout.completed for a subscription is ignored; the order is subscription.paid\'s', async () => {
+  it('Creem: checkout.completed for a subscription completes its checkout alone; the order is subscription.paid\'s', async () => {
     const subscribing = { ...checkoutData(orderState()), subscription: { ...store.plain, product: STUDIO, customer: READ.plain.customerId } }
-    expect(await read('checkout.completed', subscribing)).toEqual([{ type: 'ignored', providerType: 'checkout.completed' }])
+    // The charge names no checkout: this is the word the checkout was paid (A3b2a review: else it was called abandoned a day on).
+    expect(await read('checkout.completed', subscribing)).toEqual([{ type: 'checkout.completed', providerType: 'checkout.completed', checkoutId: 'ch_1', orderId: orderState().id }])
     // A one-time checkout is the order itself, under its transaction's id.
     const pack = orderState({ id: 'tran_9', subscriptionId: null, checkoutId: 'ch_9', reason: 'purchase', periodStart: null, periodEnd: null, metadata: { gift: 'yes' } })
     expect(await read('checkout.completed', checkoutData(pack))).toEqual([{ type: 'order.paid', providerType: 'checkout.completed', version: pack.updatedAt, order: { ...pack, paidAt: pack.updatedAt, metadata: { gift: 'yes', entity_id: 'entity_1' } } }])
@@ -505,7 +506,7 @@ describe('creem, through the pipeline', () => {
     const rows = run()
     // What the test store sent at a checkout on 2026-12-08: `subscription.paid` and `checkout.completed`, and no `subscription.active`.
     expect(await rows.arrive('subscription.paid', store.plain)).toBe('applied')
-    expect(await rows.arrive('checkout.completed', { ...checkoutData(orderState()), subscription: { id: READ.plain.id } })).toBe('ignored')
+    expect(await rows.arrive('checkout.completed', { ...checkoutData(orderState()), subscription: { id: READ.plain.id } })).toBe('unchanged')
     // An id the records did not hold: read once, and stored as the provider holds it.
     expect(rows.calls()).toEqual(['GET /v1/subscriptions'])
     expect(rows.subscriptions.get(READ.plain.id)).toMatchObject({ status: 'active', productId: STUDIO, entityId: READ.plain.entityId, currentPeriodStart: READ.plain.currentPeriodStart, providerUpdatedAt: READ.plain.updatedAt })

@@ -28,8 +28,13 @@ export interface BillingCapabilities {
   redirect: 'plain' | 'signed'
   /** Whether a plan can start with a trial: its days sent with the checkout (`trialDays`), only for an owner whose one trial is unused. */
   trials: boolean
-  /** Whether a discount code can be passed to, or typed at, the checkout. */
-  discounts: boolean
+  /**
+   * `'codes'` where a buyer's code can be passed to, or typed at, the
+   * checkout; `'catalog'` where, beside that, `billing sync` makes the
+   * catalog's discounts at the provider, so a checkout and a subscription
+   * can apply one by its key; `'none'` for neither.
+   */
+  discounts: 'none' | 'codes' | 'catalog'
   /** Whether the provider keeps usage meters the credit ledger can mirror its spends to (`usage.ingest`). */
   meters: boolean
   /** Whether `catalog.upsert` and `catalog.archive` are implemented, so `billing sync` writes the catalog instead of checking it. */
@@ -69,6 +74,13 @@ export interface CheckoutInput {
    * hosted checkout reads the buyer's location itself.
    */
   customerIpAddress?: string
+  /**
+   * Whether the page takes a code the buyer types, `true` when left out:
+   * Polar `allow_discount_codes`, Stripe `allow_promotion_codes`, Dodo
+   * `feature_flags.allow_discount_code`. Creem's page always takes one. A
+   * code or a discount passed here applies either way.
+   */
+  allowDiscountCodes?: boolean
   /** Strings only. `entity_id` is added by the adapter and cannot be overridden. */
   metadata?: Record<string, string>
   /**
@@ -182,8 +194,14 @@ export interface BillingProvider {
    * drops the open `billingCheckouts` row instead of retrying.
    */
   createCheckout: (input: CheckoutInput) => Promise<Checkout>
-  /** Read a checkout back by id: what `finishCheckout` verifies a plain return against, and how an open row learns it was paid when the webhook is late. */
-  getCheckout: (checkoutId: string) => Promise<{ status: 'open' | 'completed' | 'expired', orderId: string | null, subscriptionId: string | null }>
+  /**
+   * Read a checkout back by id: what `finishCheckout` verifies a plain
+   * return against, what a reuse and the outbox runner's sweep ask before
+   * they hand one out again or call it abandoned. `amount` is what it
+   * charges, a code taken off, where the read says (Stripe); `null` where
+   * it does not.
+   */
+  getCheckout: (checkoutId: string) => Promise<{ status: 'open' | 'completed' | 'expired', orderId: string | null, subscriptionId: string | null, amount?: number | null }>
   /** A link into the provider's customer portal for one customer. Polar a customer session, Stripe a billing-portal session, Dodo and Creem a portal link. */
   createPortal: (customerId: string, options?: { returnUrl?: string }) => Promise<{ url: string }>
   /**

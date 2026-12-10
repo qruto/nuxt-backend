@@ -258,9 +258,13 @@ const paid: Read = (object) => {
 }
 
 // A subscription's first charge arrives as `subscription.paid` too, so only
-// a one-time checkout is an order here.
+// a one-time checkout is an order here. A subscription's is the word that
+// its checkout was paid: the charge names no checkout.
 const checkout: Read = (object) => {
-  if (object.subscription) return [{ type: 'ignored' }]
+  if (object.subscription) {
+    const checkoutId = str(object.id)
+    return [checkoutId ? { type: 'checkout.completed', checkoutId, orderId: idOf(raw(object.order)?.transaction) } : { type: 'ignored' }]
+  }
   const order = checkoutOrder(object)
   return [order ? { type: 'order.paid', order, version: order.updatedAt } : unread(object.id)]
 }

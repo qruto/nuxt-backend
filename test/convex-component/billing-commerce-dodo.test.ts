@@ -55,7 +55,7 @@ vi.mock('#dist/billing', async () => {
       fixture.heard.push(event)
       trip('hook')
     } }
-    fixture.billing = source.setupBilling(components, { ...config, lifecycle: { ...config.lifecycle, withdrawal: true }, catalog: CATALOG, products: { sandbox: { dodo: { products: fixture.ids, meters: {} } } }, hooks })
+    fixture.billing = source.setupBilling(components, { ...config, lifecycle: { ...config.lifecycle, withdrawal: true, abandonedCheckout: true }, catalog: CATALOG, products: { sandbox: { dodo: { products: fixture.ids, meters: {} } } }, hooks })
     return fixture.billing
   }
   return { ...source, setupBilling }
@@ -86,6 +86,8 @@ const payment = (paymentId: string, productId: string, amount: number, fields: R
   tax: 0,
   currency: 'USD',
   created_at: paidAt(paymentId),
+  // A payment made at a checkout names its session, as Dodo's payloads do; others none.
+  checkout_session_id: null,
   subscription_id: null,
   charge_type: null,
   service_periods: [],
@@ -104,6 +106,8 @@ commerceSuite({
     LINES.clear()
     return stubApi('test.dodopayments.com', '/', (call, state) => {
       if (call.path === 'checkouts') return json({ session_id: 'cks_1', checkout_url: 'https://test.checkout.dodopayments.com/session/cks_1' })
+      // The session as a return reads it: paid once a test holds `objects.checkout`.
+      if (call.path === 'checkouts/cks_1') return json(state.objects.checkout ?? { session_id: 'cks_1', payment_status: null, payment_id: null })
       if (/^customers\/[^/]+\/customer-portal\/session$/.test(call.path)) return json({ link: 'https://test.customer.dodopayments.com/portal/1' })
       // A test holds `objects.refundAnswer`: `{ code }` for a refusal Dodo answers with, `{ status: 'failed' }` for a refund that fails at once.
       if (call.path === 'refunds') {
@@ -188,6 +192,14 @@ commerceSuite({
     pack: (entityId, orderId, metadata = {}) => ({ type: 'payment.succeeded', object: payment(orderId, fixture.ids.credits100, 500, { metadata: { ...metadata, entity_id: entityId } }) }),
     refund: (orderId, refundId) => ({ type: 'refund.succeeded', object: { refund_id: refundId, payment_id: orderId, amount: 500, currency: 'USD', status: 'succeeded', is_partial: false, created_at: iso(Date.now()) } }),
     dispute: orderId => ({ type: 'dispute.opened', object: { dispute_id: `dsp_${orderId}`, payment_id: orderId, amount: '500', currency: 'USD', dispute_status: 'dispute_opened', created_at: iso(Date.now()) } }),
+  },
+  // The charge names its checkout session: that completes the checkout.
+  checkoutPaid(subscription, orderId) {
+    const charge = this.events.charge(subscription, orderId)
+    return [{ ...charge, object: { ...charge.object, checkout_session_id: 'cks_1' } }]
+  },
+  paidCheckout: (api, orderId) => {
+    api.objects.checkout = { session_id: 'cks_1', payment_status: 'succeeded', payment_id: orderId }
   },
   checkoutOf: call => ({ productId: (call.body.product_cart as Array<{ product_id: string }>)[0]?.product_id, entityId: (call.body.metadata as Record<string, string>).entity_id }),
   portalUrl: 'https://test.customer.dodopayments.com/portal/1',
