@@ -44,10 +44,11 @@ import { reportError } from './monitoring/index.js'
  * `invalid_signature`, `oversized` and `missing_secret` refused before
  * any signature verified. A billing delivery is also `unreadable` (an
  * event the adapter could not read, logged with its object) or `refused`
- * (its entity is not its customer's, S15): logged, never a claim.
+ * (its entity is not its customer's, S15): logged, never a claim; or
+ * `stale`, signed but outside the provider's time window, tallied.
  */
 export type WebhookOutcome
-  = 'ok' | 'invalid_signature' | 'unknown_type' | 'handler_error' | 'duplicate' | 'oversized' | 'missing_secret' | 'unreadable' | 'refused'
+  = 'ok' | 'invalid_signature' | 'unknown_type' | 'handler_error' | 'duplicate' | 'oversized' | 'missing_secret' | 'unreadable' | 'refused' | 'stale'
 
 /** A row of the delivery log, as served to feeds. */
 export interface WebhookDeliveryRow {

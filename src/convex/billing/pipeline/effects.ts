@@ -12,45 +12,53 @@ import type { Effect } from './apply.js'
 /** An effect as the outbox holds it: the change, and how often it ran. */
 export type PendingEffect = Omit<Effect, 'id' | 'kind'> & { effectId: string, kind: string, attempts: number, createdAt: number }
 
-/** What runs an effect. A throw counts an attempt; the effect runs again with the next batch. */
+/** What runs an effect. A throw counts an attempt; the effect runs again after its backoff. */
 export type EffectHandler = (effect: PendingEffect) => Promise<void>
 
-/** What the runner reads and writes, bound to the app's component by the caller. */
+/** What the runner reads and writes, bound to the app's component and scheduler by the caller. */
 export interface EffectOutbox {
-  /** The pending effects, oldest first (`pipeline.pendingEffects`). */
-  pending: (limit: number) => Promise<PendingEffect[]>
-  /** Settle one run (`pipeline.settleEffect`): no error for done. Answers whether it is still pending. */
-  settle: (effectId: string, error?: string) => Promise<boolean>
+  /** Lease the effects due now (`pipeline.leaseEffects`): a second runner skips them until the lease runs out. */
+  lease: (limit: number) => Promise<{ leaseUntil: number, effects: PendingEffect[] }>
+  /** Settle one run under the lease (`pipeline.settleEffect`): no error for done. Answers whether it is still pending. */
+  settle: (effectId: string, leaseUntil: number, error?: string) => Promise<boolean>
+  /** When the next pending effect is due (`pipeline.nextEffectAt`), or `null`. */
+  nextAt: () => Promise<number | null>
+  /** Run the runner again at `at` (`ctx.scheduler.runAt`; a time already past runs it now). */
+  schedule: (at: number) => Promise<void>
 }
 
-/** One batch's account. `more`: the batch was full, or an effect is to run again, so the runner is to be scheduled again. */
+/** One batch's account: run to the end, to be run again, out of attempts (or no longer under this lease). `nextAt`: when the runner was scheduled to run again, or `null` with nothing left pending. */
 export interface EffectRun {
   done: number
   retried: number
-  more: boolean
+  failed: number
+  nextAt: number | null
 }
 
 /** The effects a batch takes. */
 const BATCH = 50
 
 /**
- * Run one batch of the outbox: each effect through every handler of its
- * kind, then the ones for any kind (`'*'`: the activity trail, the app's
- * hook), in the order they were written. One handler's throw settles the
- * effect as an attempt with the error; the others of the batch still run.
+ * Run one batch of the outbox: lease what is due, run each effect through
+ * every handler of its kind, then the ones for any kind (`'*'`: the
+ * activity trail, the app's hook), in the order they came due, and settle
+ * it under the lease. One handler's throw settles the effect as an attempt
+ * with the error, due again after its backoff; the others of the batch
+ * still run. Then the runner schedules itself for the earliest effect
+ * still pending: at once for a full batch's rest, later for a retry.
  */
 export async function runEffects(outbox: EffectOutbox, handlers: Record<string, EffectHandler[]>, limit = BATCH): Promise<EffectRun> {
-  const batch = await outbox.pending(limit)
-  const run: EffectRun = { done: 0, retried: 0, more: batch.length === limit }
-  for (const effect of batch) {
+  const { leaseUntil, effects } = await outbox.lease(limit)
+  const run: EffectRun = { done: 0, retried: 0, failed: 0, nextAt: null }
+  for (const effect of effects) {
     const error = await attempt(effect, [...handlers[effect.kind] ?? [], ...handlers['*'] ?? []])
-    const pending = await outbox.settle(effect.effectId, error)
+    const pending = await outbox.settle(effect.effectId, leaseUntil, error)
     if (error === undefined) run.done += 1
-    else if (pending) {
-      run.retried += 1
-      run.more = true
-    }
+    else if (pending) run.retried += 1
+    else run.failed += 1
   }
+  run.nextAt = await outbox.nextAt()
+  if (run.nextAt !== null) await outbox.schedule(run.nextAt)
   return run
 }
 

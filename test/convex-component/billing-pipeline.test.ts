@@ -112,6 +112,8 @@ const row = () => t.run(async ctx => ctx.db.query('billingSubscriptions').first(
 const effects = () => t.run(async ctx => (await ctx.db.query('billingEffects').collect()).map(effect => effect.effectId))
 const log = () => t.run(async ctx => (await ctx.db.query('webhookDeliveries').collect()).map(entry => [entry.deliveryId, entry.outcome]))
 const balance = () => t.run(async ctx => (await ctx.db.query('billingEntitlements').first())?.meters.find((meter: { meterId: string }) => meter.meterId === 'credits')?.balance ?? 0)
+/** The grants still open, as `[externalId, amount]`. */
+const openGrants = () => t.run(async ctx => (await ctx.db.query('billingCreditGrants').collect()).filter(grant => !grant.closed && !grant.revoked).map(grant => [grant.externalId, grant.amount]))
 
 describe('applyDelivery: the claim', () => {
   test('a delivery writes its rows, its effects and its claim at once; its redelivery is a duplicate that writes nothing', async () => {
@@ -144,9 +146,26 @@ describe('applyDelivery: #292 interleavings through the real mutation', () => {
 
     // The older `subscription.paid`-shaped state, delivered late.
     const late = await apply('wh_late', [updated(subscription(), T0), paid(order(), T0)])
-    expect(late.outcomes[0]).toBe('stale')
+    expect(late.outcomes).toEqual(['stale', 'applied'])
     expect(await row()).toMatchObject({ currentPeriodStart: T0 + 30 * DAY, currentPeriodEnd: T0 + 60 * DAY })
     expect((await effects()).filter(id => id.startsWith('sub:'))).toEqual(before.filter(id => id.startsWith('sub:')))
+    // The late order of the earlier period is stored and announced, and grants nothing: no plan credits keyed to a period the subscription left.
+    expect(await effects()).toContain('order:polar:ord_1:paid')
+    expect([await balance(), await openGrants()]).toEqual([0, []])
+  })
+
+  test('a late first-seen order of the previous period grants and closes nothing; its refund keeps the balance', async () => {
+    const renewed = subscription({ currentPeriodStart: T0 + 30 * DAY, currentPeriodEnd: T0 + 60 * DAY, updatedAt: T0 + 30 * DAY })
+    const current = order({ id: 'ord_2', reason: 'subscription_cycle', periodStart: T0 + 30 * DAY, periodEnd: T0 + 60 * DAY, paidAt: T0 + 30 * DAY })
+    await known('wh_1', renewed, T0 + 30 * DAY, [paid(current, T0 + 30 * DAY)])
+    expect([await balance(), await openGrants()]).toEqual([100, [['order:polar:ord_2:credits', 100]]])
+
+    expect((await apply('wh_late', [paid(order(), T0)])).outcomes).toEqual(['applied'])
+    expect(await effects()).toContain('order:polar:ord_1:paid')
+    expect([await balance(), await openGrants()]).toEqual([100, [['order:polar:ord_2:credits', 100]]])
+
+    expect((await apply('wh_r', [refunded(refund(), T0 + 31 * DAY)])).outcomes).toEqual(['applied'])
+    expect([await balance(), await openGrants()]).toEqual([100, [['order:polar:ord_2:credits', 100]]])
   })
 
   test('a repeated past_due under a new delivery id is unchanged: one `subscription.past_due` effect, not two', async () => {
@@ -155,8 +174,11 @@ describe('applyDelivery: #292 interleavings through the real mutation', () => {
     expect((await apply('wh_2', [updated(due, T0 + DAY)])).outcomes).toEqual(['applied'])
     // The provider says it again: a retry of the charge, a second event, the same state.
     expect((await apply('wh_3', [updated(due, T0 + DAY)])).outcomes).toEqual(['unchanged'])
+    // And again under a newer version, the state the same: the row takes the version, nothing is announced.
+    expect((await apply('wh_4', [updated({ ...due, updatedAt: T0 + 2 * DAY }, T0 + 2 * DAY)])).outcomes).toEqual(['unchanged'])
+    expect(await row()).toMatchObject({ status: 'past_due', providerUpdatedAt: T0 + 2 * DAY })
     expect((await effects()).filter(id => id.includes('past_due'))).toHaveLength(1)
-    expect(await log()).toEqual([['wh_1', 'ok'], ['wh_2', 'ok'], ['wh_3', 'ok']])
+    expect(await log()).toEqual([['wh_1', 'ok'], ['wh_2', 'ok'], ['wh_3', 'ok'], ['wh_4', 'ok']])
   })
 
   test('on a refetch provider, the late delivery reads the current state: never back to the older one', async () => {
@@ -174,7 +196,7 @@ describe('applyDelivery: #292 interleavings through the real mutation', () => {
 
 describe('applyDelivery: the outbox', () => {
   test('an effect is inserted once by its id: one the outbox already holds, even run and done, is not written again', async () => {
-    await t.run(async ctx => ctx.db.insert('billingEffects', { effectId: 'order:polar:ord_1:paid', kind: 'order.paid', provider: 'polar', entityId: entity, data: {}, status: 'done', attempts: 1, createdAt: T0, doneAt: T0 }))
+    await t.run(async ctx => ctx.db.insert('billingEffects', { effectId: 'order:polar:ord_1:paid', kind: 'order.paid', provider: 'polar', entityId: entity, data: {}, status: 'done', attempts: 1, nextAttemptAt: T0, createdAt: T0, doneAt: T0 }))
     await known('wh_1', subscription(), T0, [paid(order(), T0)])
     expect((await effects()).filter(id => id === 'order:polar:ord_1:paid')).toHaveLength(1)
   })
@@ -234,6 +256,19 @@ describe('applyDelivery: what could not be read (rule 18)', () => {
       expect.objectContaining({ deliveryId: 'wh_1', objects: 'subscription.updated sub_9' }),
     ])
   })
+
+  test('the doctor\'s list reads only unreadable billing rows: a log full of other services and outcomes stays out of its reads', async () => {
+    const limited = convexTest({ schema, modules: component.modules, transactionLimits: { documentsRead: 50 } })
+    await limited.run(async (ctx) => {
+      for (const index of [1, 2, 3]) await ctx.db.insert('webhookDeliveries', { service: 'billing', deliveryId: `wh_${index}`, outcome: 'unreadable', note: `order.paid ord_${index}`, receivedAt: T0 + index })
+      // Newer than all three: what a scan by time alone would read first.
+      for (let index = 0; index < 400; index++) {
+        await ctx.db.insert('webhookDeliveries', { service: index % 2 ? 'email' : 'billing', deliveryId: `other_${index}`, outcome: index % 2 ? 'unreadable' : 'ok', receivedAt: T0 + 1000 + index })
+      }
+    })
+    expect((await limited.query(api.pipeline.unreadableDeliveries, { since: 0, limit: 10 })).map(row => row.deliveryId)).toEqual(['wh_3', 'wh_2', 'wh_1'])
+    expect((await limited.query(api.pipeline.unreadableDeliveries, { since: T0 + 2 })).map(row => row.deliveryId)).toEqual(['wh_3', 'wh_2'])
+  })
 })
 
 describe('applyDelivery: the ledger, in the same transaction', () => {
@@ -274,40 +309,92 @@ describe('applyDelivery: what the delivery says of customers and checkouts', () 
 })
 
 describe('the outbox runner', () => {
+  /** When the runner asked to run again, in order. */
+  let scheduled: number[]
+  beforeEach(() => {
+    scheduled = []
+  })
   const outbox: EffectOutbox = {
-    pending: limit => t.query(api.pipeline.pendingEffects, { limit }),
-    settle: (effectId, error) => t.mutation(api.pipeline.settleEffect, { effectId, ...(error === undefined ? {} : { error }) }),
+    lease: limit => t.mutation(api.pipeline.leaseEffects, { limit }),
+    settle: (effectId, leaseUntil, error) => t.mutation(api.pipeline.settleEffect, { effectId, leaseUntil, ...(error === undefined ? {} : { error }) }),
+    nextAt: () => t.query(api.pipeline.nextEffectAt, {}),
+    schedule: async (at) => {
+      scheduled.push(at)
+    },
   }
   const status = (): Promise<Record<string, [string, number]>> => t.run(async ctx => Object.fromEntries((await ctx.db.query('billingEffects').collect()).map(row => [row.effectId, [row.status, row.attempts]])))
 
-  test('runs each pending effect through its kind\'s handlers and the ones for any kind, once, oldest first', async () => {
+  test('runs each due effect through its kind\'s handlers and the ones for any kind, once, oldest first', async () => {
     await known('wh_1', subscription(), T0, [paid(order(), T0)])
     const seen: string[] = []
     const run = await runEffects(outbox, { 'order.paid': [async effect => void seen.push(`paid ${effect.orderId}`)], '*': [async effect => void seen.push(effect.kind)] })
-    expect(run).toMatchObject({ retried: 0, more: false })
+    expect(run).toMatchObject({ retried: 0, failed: 0, nextAt: null })
     expect(seen).toContain('paid ord_1')
     expect(seen.indexOf('paid ord_1')).toBeLessThan(seen.lastIndexOf('order.paid'))
     expect(Object.values(await status()).every(([state]) => state === 'done')).toBe(true)
-    // A second run finds nothing to do.
-    expect(await runEffects(outbox, { '*': [async () => void seen.push('again')] })).toEqual({ done: 0, retried: 0, more: false })
-    expect(seen).not.toContain('again')
+    // A second run finds nothing to do, and schedules nothing.
+    expect(await runEffects(outbox, { '*': [async () => void seen.push('again')] })).toEqual({ done: 0, retried: 0, failed: 0, nextAt: null })
+    expect([seen, scheduled]).toEqual([expect.not.arrayContaining(['again']), []])
   })
 
-  test('a throw counts an attempt and the effect runs again; five attempts leave it `failed`', async () => {
+  test('two runners at once: each effect is leased by one, and every handler runs once', async () => {
+    await known('wh_1', subscription(), T0, [paid(order(), T0)])
+    const count = Object.keys(await status()).length
+    const seen: string[] = []
+    const handlers = { '*': [async (effect: { effectId: string }) => {
+      seen.push(effect.effectId)
+      // Let the other runner lease and run in between.
+      await new Promise(resolve => queueMicrotask(() => resolve(undefined)))
+    }] }
+    const runs = await Promise.all([runEffects(outbox, handlers, 1), runEffects(outbox, handlers, 1), runEffects(outbox, handlers)])
+    expect(runs.reduce((sum, run) => sum + run.done, 0)).toBe(count)
+    expect(seen.toSorted()).toEqual(Object.keys(await status()).toSorted())
+    expect(Object.values(await status()).every(([state, attempts]) => state === 'done' && attempts === 1)).toBe(true)
+  })
+
+  test('a leased effect is skipped by another runner until the lease runs out; a settle under a lapsed lease changes nothing', async () => {
+    await known('wh_1', subscription(), T0, [paid(order(), T0)])
+    const first = await t.mutation(api.pipeline.leaseEffects, {})
+    expect(first.effects.length).toBeGreaterThan(0)
+    expect((await t.mutation(api.pipeline.leaseEffects, {})).effects).toEqual([])
+    expect(await t.query(api.pipeline.nextEffectAt, {})).toBe(first.leaseUntil)
+    // The first runner died: past its lease, another takes the effects.
+    vi.setSystemTime(first.leaseUntil)
+    const second = await t.mutation(api.pipeline.leaseEffects, {})
+    expect(second.effects.map(effect => effect.effectId)).toEqual(first.effects.map(effect => effect.effectId))
+    const [effect] = first.effects
+    expect(await t.mutation(api.pipeline.settleEffect, { effectId: effect!.effectId, leaseUntil: first.leaseUntil })).toBe(false)
+    expect((await status())[effect!.effectId]).toEqual(['pending', 0])
+    expect(await t.mutation(api.pipeline.settleEffect, { effectId: effect!.effectId, leaseUntil: second.leaseUntil })).toBe(false)
+    expect((await status())[effect!.effectId]).toEqual(['done', 1])
+  })
+
+  test('a throw counts an attempt and the effect runs again after 30 s, 2 min, 10 min and 1 h; the fifth leaves it `failed`', async () => {
     await known('wh_1', subscription(), T0, [paid(order(), T0)])
     let calls = 0
     const failing = { 'order.paid': [async () => {
       calls += 1
       throw new Error('mail down')
     }] }
-    for (let run = 0; run < 4; run++) expect((await runEffects(outbox, failing)).more).toBe(true)
-    expect((await status())['order:polar:ord_1:paid']).toEqual(['pending', 4])
-    expect((await runEffects(outbox, failing)).retried).toBe(0)
+    let failedAt = Date.now()
+    expect((await runEffects(outbox, failing)).retried).toBe(1)
+    let last: Awaited<ReturnType<typeof runEffects>> | undefined
+    for (const wait of [30_000, 120_000, 600_000, 3_600_000]) {
+      const due = scheduled.at(-1)!
+      // Due its backoff after the run failed (a millisecond or two of the run itself aside).
+      expect(due - failedAt - wait).toBeGreaterThanOrEqual(0)
+      expect(due - failedAt - wait).toBeLessThan(50)
+      // Not before it is due: the runner leases nothing, and schedules the same time again.
+      vi.setSystemTime(due - 1)
+      expect(await runEffects(outbox, failing)).toMatchObject({ done: 0, retried: 0, nextAt: due })
+      vi.setSystemTime(due)
+      failedAt = due
+      last = await runEffects(outbox, failing)
+    }
+    expect(last).toMatchObject({ failed: 1, nextAt: null })
     expect((await status())['order:polar:ord_1:paid']).toEqual(['failed', 5])
     expect(calls).toBe(5)
-    // A settle of what is no longer pending changes nothing.
-    expect(await t.mutation(api.pipeline.settleEffect, { effectId: 'order:polar:ord_1:paid' })).toBe(false)
-    expect((await status())['order:polar:ord_1:paid']).toEqual(['failed', 5])
+    expect(await t.query(api.pipeline.nextEffectAt, {})).toBeNull()
   })
 
   test('the activity trail\'s event of an effect', () => {

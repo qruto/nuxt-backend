@@ -236,7 +236,7 @@ async function moveOrderGrants(ctx: MutationCtx, provider: BillingProviderName, 
 async function writeEffects(ctx: MutationCtx, effects: Effect[], now: number): Promise<void> {
   for (const effect of effects) {
     const { id, ...rest } = effect
-    await ctx.db.insert('billingEffects', { effectId: id, ...rest, status: 'pending', attempts: 0, createdAt: now })
+    await ctx.db.insert('billingEffects', { effectId: id, ...rest, status: 'pending', attempts: 0, nextAttemptAt: now, createdAt: now })
   }
 }
 
@@ -269,7 +269,7 @@ export const applyDelivery = mutation({
     type: v.optional(v.string()),
     events: v.array(vDeliveredEvent),
     reads: v.optional(v.array(vApplicableEvent)),
-    unreadable: v.optional(v.array(v.object({ providerType: v.string(), objectId: vNullableString }))),
+    unreadable: v.optional(v.array(v.object({ providerType: v.string(), objectId: vNullableString, kind: v.optional(v.union(v.literal('subscription'), v.literal('order'), v.literal('refund'))) }))),
     catalog: v.object({ free: v.array(v.string()), credits: v.array(vProductCredits) }),
     runEffects: v.optional(v.string()),
   },
@@ -307,19 +307,27 @@ export const unreadableDeliveries = query({
   args: { since: v.number(), limit: v.optional(v.number()) },
   returns: v.array(v.object({ deliveryId: v.string(), type: v.optional(v.string()), objects: v.string(), receivedAt: v.number() })),
   handler: async (ctx, { since, limit = 50 }) => {
-    const found: Array<{ deliveryId: string, type?: string, objects: string, receivedAt: number }> = []
-    const rows = ctx.db.query('webhookDeliveries').withIndex('receivedAt', q => q.gte('receivedAt', since)).order('desc')
-    for await (const row of rows) {
-      if (row.service !== 'billing' || row.outcome !== 'unreadable') continue
-      found.push({ deliveryId: row.deliveryId, ...(row.type === undefined ? {} : { type: row.type }), objects: row.note ?? '', receivedAt: row.receivedAt })
-      if (found.length >= Math.min(Math.max(Math.trunc(limit), 1), 200)) break
-    }
-    return found
+    const rows = await ctx.db
+      .query('webhookDeliveries')
+      .withIndex('service_outcome_receivedAt', q => q.eq('service', 'billing').eq('outcome', 'unreadable').gte('receivedAt', since))
+      .order('desc')
+      .take(Math.min(Math.max(Math.trunc(limit), 1), 200))
+    return rows.map(row => ({ deliveryId: row.deliveryId, ...(row.type === undefined ? {} : { type: row.type }), objects: row.note ?? '', receivedAt: row.receivedAt }))
   },
 })
 
-/** How often the outbox runs an effect before it is marked `failed` for the doctor. */
-const EFFECT_ATTEMPTS = 5
+/**
+ * When a failed effect runs again, by the attempts it took so far: 30 s,
+ * 2 min, 10 min, 1 h. The fifth failed attempt leaves it `failed` for the
+ * doctor, about 1 h 13 min after its first.
+ */
+const BACKOFF_MS = [30_000, 2 * 60_000, 10 * 60_000, 60 * 60_000]
+
+/** How often the outbox runs an effect before it is marked `failed`. */
+const EFFECT_ATTEMPTS = BACKOFF_MS.length + 1
+
+/** How long a runner holds what it leased: an action's own limit. Past it, a runner that died has let go and another takes the effects. */
+const LEASE_MS = 10 * 60_000
 
 const vEffectRow = v.object({
   effectId: v.string(),
@@ -334,39 +342,66 @@ const vEffectRow = v.object({
   createdAt: v.number(),
 })
 
-/** The outbox's pending effects, oldest first: what the app's runner runs next. */
-export const pendingEffects = query({
+/**
+ * Lease a batch of the outbox: the pending effects due now, oldest due
+ * first, each held by this runner until `leaseUntil`. A leased effect is
+ * not due again until the lease runs out, so a second runner skips it; the
+ * runner settles each one under the lease it took.
+ */
+export const leaseEffects = mutation({
   args: { limit: v.optional(v.number()) },
-  returns: v.array(vEffectRow),
+  returns: v.object({ leaseUntil: v.number(), effects: v.array(vEffectRow) }),
   handler: async (ctx, { limit = 50 }) => {
-    const rows = await ctx.db.query('billingEffects').withIndex('status_createdAt', q => q.eq('status', 'pending')).take(Math.min(Math.max(Math.trunc(limit), 1), 100))
-    return rows.map(({ effectId, kind, provider, entityId, subscriptionId, orderId, refundId, data, attempts, createdAt }) => ({
+    const now = Date.now()
+    const leaseUntil = now + LEASE_MS
+    const rows = await ctx.db
+      .query('billingEffects')
+      .withIndex('status_nextAttemptAt', q => q.eq('status', 'pending').lte('nextAttemptAt', now))
+      .take(Math.min(Math.max(Math.trunc(limit), 1), 100))
+    for (const row of rows) await ctx.db.patch('billingEffects', row._id, { leaseUntil, nextAttemptAt: leaseUntil })
+    const effects = rows.map(({ effectId, kind, provider, entityId, subscriptionId, orderId, refundId, data, attempts, createdAt }) => ({
       effectId, kind, provider, entityId, data, attempts, createdAt,
       ...(subscriptionId === undefined ? {} : { subscriptionId }),
       ...(orderId === undefined ? {} : { orderId }),
       ...(refundId === undefined ? {} : { refundId }),
     }))
+    return { leaseUntil, effects }
   },
 })
 
 /**
- * Settle one run of an effect: `done`, or one more attempt counted, and
- * `failed` once {@link EFFECT_ATTEMPTS} ran. Answers whether it is still
- * pending. An effect already settled is left as it is: two runners that
- * ran it at once settle it once.
+ * Settle one run of a leased effect: `done`, or one more attempt counted
+ * and the next one due after {@link BACKOFF_MS}, and `failed` once
+ * {@link EFFECT_ATTEMPTS} ran. Answers whether it is still pending. An
+ * effect no longer held under `leaseUntil` (settled, or taken by another
+ * runner once the lease ran out) is left as it is.
  */
 export const settleEffect = mutation({
-  args: { effectId: v.string(), error: v.optional(v.string()) },
+  args: { effectId: v.string(), leaseUntil: v.number(), error: v.optional(v.string()) },
   returns: v.boolean(),
-  handler: async (ctx, { effectId, error }) => {
+  handler: async (ctx, { effectId, leaseUntil, error }) => {
     const row = await ctx.db.query('billingEffects').withIndex('effectId', q => q.eq('effectId', effectId)).first()
-    if (!row || row.status !== 'pending') return false
+    if (!row || row.status !== 'pending' || row.leaseUntil !== leaseUntil) return false
+    const now = Date.now()
+    const attempts = row.attempts + 1
     if (error === undefined) {
-      await ctx.db.patch('billingEffects', row._id, { status: 'done', attempts: row.attempts + 1, doneAt: Date.now() })
+      await ctx.db.patch('billingEffects', row._id, { status: 'done', attempts, leaseUntil: undefined, doneAt: now })
       return false
     }
-    const attempts = row.attempts + 1
-    await ctx.db.patch('billingEffects', row._id, { attempts, ...(attempts >= EFFECT_ATTEMPTS ? { status: 'failed' as const } : {}) })
-    return attempts < EFFECT_ATTEMPTS
+    const failed = attempts >= EFFECT_ATTEMPTS
+    await ctx.db.patch('billingEffects', row._id, failed
+      ? { status: 'failed', attempts, leaseUntil: undefined }
+      : { attempts, leaseUntil: undefined, nextAttemptAt: now + BACKOFF_MS[attempts - 1]! })
+    return !failed
+  },
+})
+
+/** When the next pending effect is due (a lease that runs out included), or `null` with none: when the runner is to run again. */
+export const nextEffectAt = query({
+  args: {},
+  returns: v.union(v.number(), v.null()),
+  handler: async (ctx) => {
+    const next = await ctx.db.query('billingEffects').withIndex('status_nextAttemptAt', q => q.eq('status', 'pending')).first()
+    return next?.nextAttemptAt ?? null
   },
 })

@@ -13,6 +13,8 @@ export const vDeliveryOutcome = v.union(
   // A verified billing delivery the adapter could not read (the note holds the object id), or one whose entity was refused (S15): logged, never a claim.
   v.literal('unreadable'),
   v.literal('refused'),
+  // A delivery whose signature verified and whose own signed time is outside the provider's window (Creem's `created_at`): tallied, never run.
+  v.literal('stale'),
 )
 
 /**
@@ -42,7 +44,9 @@ export const webhookTables = {
     .index('receivedAt', ['receivedAt'])
     .index('service_deliveryId', ['service', 'deliveryId'])
     // Dedupe's lookup: the delivery's `ok` row, whatever else it holds.
-    .index('service_deliveryId_outcome', ['service', 'deliveryId', 'outcome']),
+    .index('service_deliveryId_outcome', ['service', 'deliveryId', 'outcome'])
+    // A service's rows of one outcome, newest last: the doctor's unreadable billing deliveries.
+    .index('service_outcome_receivedAt', ['service', 'outcome', 'receivedAt']),
   webhookTallies: defineTable({
     service: v.string(),
     outcome: v.union(
@@ -50,6 +54,7 @@ export const webhookTables = {
       v.literal('duplicate'),
       v.literal('oversized'),
       v.literal('missing_secret'),
+      v.literal('stale'),
     ),
     /** The latest such request's delivery id header, truncated. */
     deliveryId: v.string(),

@@ -49,7 +49,7 @@ const DEFAULT_FEED_SIZE = 50
 type DeliveryOutcome = Doc<'webhookDeliveries'>['outcome']
 type TalliedOutcome = Doc<'webhookTallies'>['outcome']
 
-const TALLIED_OUTCOMES: ReadonlySet<DeliveryOutcome> = new Set<TalliedOutcome>(['missing_secret', 'oversized', 'invalid_signature', 'duplicate'])
+const TALLIED_OUTCOMES: ReadonlySet<DeliveryOutcome> = new Set<TalliedOutcome>(['missing_secret', 'oversized', 'invalid_signature', 'duplicate', 'stale'])
 
 /** Answered before any signature verified: counted, never logged one by one. */
 function isTallied(outcome: DeliveryOutcome): outcome is TalliedOutcome {

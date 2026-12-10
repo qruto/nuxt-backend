@@ -513,10 +513,25 @@ function subscriptionToRead(order: OrderRow, subscription: SubscriptionRow | nul
   return subscription === null || behind(subscription, order) ? order.subscriptionId : null
 }
 
-/** What a paid order grants: a pack's credits, or a plan's under its subscription's period. Nothing for a subscription's charge with no plan left to grant to: not held (the free product's), ended, or free by now. */
+/** How far an order's period may start before its subscription's and still be of that period. */
+const PERIOD_SKEW_MS = 60 * 60_000
+
+/**
+ * What a paid order grants: a pack's credits, or a plan's under its
+ * subscription's period. Nothing for a subscription's charge with no plan
+ * left to grant to (not held, the free product's, ended, or free by now),
+ * and nothing for one of an earlier period than the subscription is in: a
+ * late order of a period already granted would replace the current
+ * period's credits with the old one's. It is stored and announced all the
+ * same, and its refund then takes nothing back. Earlier by more than
+ * {@link PERIOD_SKEW_MS}: an order's line period and its subscription's
+ * own may differ by moments (Dodo's trial charge starts 0.3 s before the
+ * subscription it opened), and no plan renews more often than daily.
+ */
 function grantOf(order: OrderRow, subscription: SubscriptionRow | null): LedgerMove[] {
   const planless = order.subscriptionId !== null && (subscription === null || subscription.status === 'ended' || subscription.free)
-  if (planless) return []
+  const earlier = subscription !== null && order.periodStart !== null && order.periodStart < subscription.currentPeriodStart - PERIOD_SKEW_MS
+  if (planless || earlier) return []
   return [{
     kind: 'order.grant',
     orderId: order.orderId,
@@ -744,10 +759,17 @@ export type DeliveredEvent
     | { type: 'checkout.expired', provider: BillingProviderName, checkoutId: string }
     | ({ type: 'refetch', provider: BillingProviderName, productId?: string } & Refetch)
 
-/** An event the adapter could not read: the provider's name for it and the object it was about, where the body says. */
+/**
+ * An event the adapter could not read: the provider's name for it and the
+ * object it was about, where the body says. `kind` marks a read of that
+ * object that failed for good (an answer the adapter cannot read, a 4xx, a
+ * read the provider offers no API for): the mutation asks for it no more,
+ * and the state that wanted it is left unapplied.
+ */
 export interface UnreadableEvent {
   providerType: string
   objectId: string | null
+  kind?: Refetch['kind']
 }
 
 /** What an event of a delivery came to. `refused`: it names an entity its customer is not linked to, or one the app does not hold (S15). */

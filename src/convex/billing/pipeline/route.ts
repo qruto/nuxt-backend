@@ -1,7 +1,8 @@
 import { WEBHOOK_BODY_LIMIT } from '../../core/webhook-guard.js'
 import type { BillingProvider } from '../providers/provider.js'
+import { StaleDelivery } from '../providers/http.js'
 import type { BillingDelivery } from '../providers/records.js'
-import { ProviderUnsupportedError } from '../providers/types.js'
+import { ProviderHttpError } from '../providers/types.js'
 import type { ApplicableEvent, ApplyDeliveryArgs, ApplyDeliveryResult, DeliveredEvent, Refetch, UnreadableEvent } from './apply.js'
 import { deliveredEvents, readOf } from './deliver.js'
 
@@ -12,7 +13,11 @@ import { deliveredEvents, readOf } from './deliver.js'
 // leaves (past it, 503 and nothing written, so the provider retries); the
 // mutation again with them. An event the adapter could not read is
 // answered 2xx and logged with its object, and that object is read by id
-// in its place where the event names one (rule 18).
+// in its place where the event names one (rule 18). Only the deadline and
+// a read failure a retry may pass (`retryable`: a timeout, 408, 429, 5xx)
+// answer 503; a read that failed for good (an answer the adapter cannot
+// read, a 4xx, an API the provider lacks) is logged the same way as an
+// unreadable event, with its object, and answered 2xx.
 
 /** What a product's paid order grants, and which products are free: the catalog, as the mutation takes it. */
 export interface DeliveryCatalog {
@@ -20,8 +25,8 @@ export interface DeliveryCatalog {
   credits: Array<{ productId: string, meterId: string, units: number, source: 'plan' | 'pack', rollover: boolean }>
 }
 
-/** The outcomes the route logs itself: before any signature verified. */
-type Refusal = 'missing_secret' | 'oversized' | 'invalid_signature'
+/** The outcomes the route logs itself: before any signature verified, or a signed delivery outside the provider's time window (`stale`). */
+type Refusal = 'missing_secret' | 'oversized' | 'invalid_signature' | 'stale'
 
 /** What the route runs with, bound to the app's deployment by its caller. */
 export interface BillingRoute {
@@ -77,10 +82,19 @@ export async function handleBillingDelivery(request: Request, route: BillingRout
   const now = route.now ?? Date.now
   const receivedAt = now()
   const delivery = await verified(request, route, receivedAt)
-  return delivery instanceof Response ? delivery : applied(route, delivery, receivedAt, now)
+  if (delivery instanceof Response) return delivery
+  const type = [...new Set(delivery.events.map(event => event.type))].join(',')
+  const loop: ReadLoop = {
+    provider: route.provider,
+    apply: args => route.apply({ ...args, type, catalog: route.catalog }),
+    now,
+    until: receivedAt + (route.deadlineMs ?? DEADLINE_MS),
+  }
+  const result = await readAndApply(loop, delivery, receivedAt)
+  return result === 'retry' ? RETRY() : answerOf(result)
 }
 
-/** The delivery, verified; or the answer to a request refused before any signature verified, tallied. */
+/** The delivery, verified; or the answer to a request refused before it could run, tallied. */
 async function verified(request: Request, route: BillingRoute, receivedAt: number): Promise<BillingDelivery | Response> {
   if (route.secrets.length === 0) {
     await route.refuse('missing_secret', claimedId(request.headers))
@@ -91,37 +105,17 @@ async function verified(request: Request, route: BillingRoute, receivedAt: numbe
     await route.refuse('oversized', claimedId(request.headers))
     return new Response('Payload too large', { status: 413 })
   }
-  const delivery = await route.provider.verifyWebhook(body, request.headers, route.secrets, receivedAt)
-  if (delivery) return delivery
+  try {
+    const delivery = await route.provider.verifyWebhook(body, request.headers, route.secrets, receivedAt)
+    if (delivery) return delivery
+  }
+  catch (error) {
+    if (!(error instanceof StaleDelivery)) throw error
+    await route.refuse('stale', error.deliveryId, error.message)
+    return new Response('Delivery outside the time window', { status: 403 })
+  }
   await route.refuse('invalid_signature', claimedId(request.headers))
   return new Response('Invalid signature', { status: 403 })
-}
-
-/** Run a verified delivery through the mutation, reading what it asks for between the calls. */
-async function applied(route: BillingRoute, delivery: BillingDelivery, receivedAt: number, now: () => number): Promise<Response> {
-  const sorted = deliveredEvents(delivery)
-  const reads = new Reads(route.provider, sorted.historic, receivedAt)
-  const unreadable: UnreadableEvent[] = [...sorted.unreadable]
-  // What an unreadable event names is read by id, as a refetch of its own.
-  let events: DeliveredEvent[] = [...sorted.events, ...sorted.unreadableReads.map(asked => ({ type: 'refetch' as const, provider: delivery.provider, ...asked }))]
-  const until = receivedAt + (route.deadlineMs ?? DEADLINE_MS)
-  const type = [...new Set(delivery.events.map(event => event.type))].join(',')
-  for (let round = 0; round <= ROUNDS; round++) {
-    const result = await route.apply({ provider: delivery.provider, deliveryId: delivery.deliveryId, receivedAt, type, events, reads: reads.done, unreadable, catalog: route.catalog })
-    if (result.refetch.length === 0) return answerOf(result)
-    if (round === ROUNDS) break
-    try {
-      // A read the adapter cannot make: the event stays unread and is logged with its object.
-      for (const asked of await within(reads.fetch(result.refetch), until, now)) {
-        unreadable.push({ providerType: `${asked.kind} read`, objectId: asked.id })
-        events = events.filter(event => !(event.type === 'refetch' && event.kind === asked.kind && event.id === asked.id))
-      }
-    }
-    catch {
-      break
-    }
-  }
-  return RETRY()
 }
 
 /** What a delivery the mutation finished with is answered. A refused or unreadable one is logged unclaimed: 2xx all the same, as the provider can do nothing about it. */
@@ -130,31 +124,69 @@ function answerOf(result: ApplyDeliveryResult): Response {
   return result.claimed ? new Response('OK', { status: 200 }) : new Response('Accepted, logged unclaimed', { status: 202 })
 }
 
-/** The reads one delivery asked for, collected across its rounds. */
-class Reads {
-  readonly done: ApplicableEvent[] = []
-  private readonly provider: BillingRoute['provider']
-  private readonly historic: readonly string[]
-  private readonly startedAt: number
+/** What the read loop runs with: the mutation, the provider's reads, the clock and the deadline. */
+export interface ReadLoop {
+  provider: BillingRoute['provider']
+  apply: (args: Omit<ApplyDeliveryArgs, 'service'>) => Promise<ApplyDeliveryResult>
+  now: () => number
+  /** When the reads must have finished; none, no deadline. */
+  until?: number
+  /** Each read as it starts: the object, and the time its state is versioned by when it carries none of its own (rule 4). */
+  onRead?: (asked: Refetch, startedAt: number) => void
+}
 
-  constructor(provider: BillingRoute['provider'], historic: readonly string[], startedAt: number) {
-    this.provider = provider
-    this.historic = historic
-    this.startedAt = startedAt
+/** Whether a read failure may pass on a retry: a timeout, 408, 429 or 5xx. Anything else failed for good. */
+const retryable = (error: unknown): boolean => error instanceof ProviderHttpError && error.retryable
+
+/**
+ * The HTTP action's part of a delivery: call the mutation, read from the
+ * provider what it asks for, and call it again with the reads, until it
+ * wrote. `retry` when the deadline passed, a read failed in a way a retry
+ * may pass, or the reads asked for more rounds than {@link ROUNDS}: nothing
+ * was written or claimed. A read that failed for good joins the delivery's
+ * unreadable events with its object (`kind`), which the mutation asks for
+ * no more.
+ */
+export async function readAndApply(loop: ReadLoop, delivery: BillingDelivery, receivedAt: number): Promise<ApplyDeliveryResult | 'retry'> {
+  const sorted = deliveredEvents(delivery)
+  const unreadable: UnreadableEvent[] = [...sorted.unreadable]
+  // What an unreadable event names is read by id, as a refetch of its own.
+  const events: DeliveredEvent[] = [...sorted.events, ...sorted.unreadableReads.map(asked => ({ type: 'refetch' as const, provider: delivery.provider, ...asked }))]
+  const reads: ApplicableEvent[] = []
+  for (let round = 0; round <= ROUNDS; round++) {
+    const result = await loop.apply({ provider: delivery.provider, deliveryId: delivery.deliveryId, receivedAt, events, reads, unreadable })
+    if (result.refetch.length === 0) return result
+    if (round === ROUNDS) break
+    const work = Promise.all(result.refetch.map(asked => readOne(loop, asked, sorted.historic)))
+    try {
+      for (const answer of await (loop.until === undefined ? work : within(work, loop.until, loop.now))) {
+        if ('lost' in answer) lose(unreadable, answer.lost)
+        else reads.push(answer)
+      }
+    }
+    catch {
+      break
+    }
   }
+  return 'retry'
+}
 
-  /** Read each object asked for; answers the ones the adapter cannot read at all (`ProviderUnsupportedError`). Any other failure throws: a retry may pass. */
-  async fetch(asked: Refetch[]): Promise<Refetch[]> {
-    const lost: Refetch[] = []
-    await Promise.all(asked.map(async (wanted) => {
-      try {
-        this.done.push(await readOf(this.provider, wanted, { startedAt: this.startedAt, history: this.historic.includes(wanted.id) }))
-      }
-      catch (error) {
-        if (!(error instanceof ProviderUnsupportedError)) throw error
-        lost.push(wanted)
-      }
-    }))
-    return lost
+/** Note a read that failed for good: on the unreadable event that named its object, or as one of its own. */
+function lose(unreadable: UnreadableEvent[], lost: Refetch): void {
+  const named = unreadable.find(event => event.objectId === lost.id && event.kind === undefined)
+  if (named) named.kind = lost.kind
+  else unreadable.push({ providerType: `${lost.kind} read`, objectId: lost.id, kind: lost.kind })
+}
+
+/** One read, versioned by when it started where the object carries no time; `lost` when it failed for good. A failure a retry may pass throws. */
+async function readOne(loop: ReadLoop, asked: Refetch, historic: readonly string[]): Promise<ApplicableEvent | { lost: Refetch }> {
+  const startedAt = loop.now()
+  loop.onRead?.(asked, startedAt)
+  try {
+    return await readOf(loop.provider, asked, { startedAt, history: asked.kind === 'order' && historic.includes(asked.id) })
+  }
+  catch (error) {
+    if (retryable(error)) throw error
+    return { lost: asked }
   }
 }

@@ -155,8 +155,12 @@ describe('a subscription\'s state', () => {
     expect(effects).toEqual(['subscription.created', 'subscription.past_due', 'subscription.recovered'])
     expect(ledger).toEqual([])
     // The failed charge made no order, so nothing was granted for the new period until this one.
-    const recovery = applyOrder(null, charge(3, { id: 'ord_2' }), row)
+    const recovery = applyOrder(null, charge(3, { id: 'ord_2', periodStart: T0 + 30 * DAY, periodEnd: T0 + 60 * DAY }), row)
     expect(recovery.ledger).toEqual([{ kind: 'order.grant', orderId: 'ord_2', productId: 'prod_pro', subscriptionId: 'sub_1', periodStart: T0 + 30 * DAY, periodEnd: T0 + 60 * DAY }])
+    // The previous period's order, first seen now: stored and announced, and it grants nothing; one a moment early still grants.
+    const late = applyOrder(null, charge(4, { id: 'ord_1' }), row)
+    expect([late.outcome, late.ledger, late.effects.map(effect => effect.kind)]).toEqual(['applied', [], ['order.paid']])
+    expect(applyOrder(null, charge(4, { id: 'ord_3', periodStart: T0 + 30 * DAY - 1000 }), row).ledger).toHaveLength(1)
   })
 
   it('a renewal that fails and then ends: nothing is granted, and the plan and its credits go with the subscription', () => {

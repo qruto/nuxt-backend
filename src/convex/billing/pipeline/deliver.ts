@@ -66,7 +66,7 @@ type SubscriptionEvent = Extract<ApplicableEvent, { type: 'subscription.updated'
  */
 export async function planDelivery(store: DeliveryStore, args: ApplyDeliveryArgs, free: (productId: string) => boolean): Promise<DeliveryPlan> {
   if (await store.claimed(args.deliveryId)) return { result: { duplicate: true, outcomes: [], effects: 0, refetch: [], claimed: true }, writes: null }
-  const plan = new Planner(store, args.reads ?? [], free)
+  const plan = new Planner(store, args, free)
   // Subscriptions first: an order read in an earlier round grants under the subscription read in this one.
   for (const event of [...args.reads ?? []].sort((a, b) => READ_ORDER[a.type] - READ_ORDER[b.type])) plan.stood.set(objectKey(event), await plan.one(event))
   const outcomes: DeliveredOutcome[] = []
@@ -86,14 +86,17 @@ class Planner {
   readonly stood = new Map<string, DeliveredOutcome>()
   /** The subscriptions the provider was asked for in this call. */
   private readonly asked: Set<string>
+  /** The objects whose read failed for good: never asked for again (`UnreadableEvent.kind`). */
+  private readonly lost: Set<string>
   private readonly store: DeliveryStore
   private readonly free: (productId: string) => boolean
 
-  constructor(store: DeliveryStore, reads: ApplicableEvent[], free: (productId: string) => boolean) {
+  constructor(store: DeliveryStore, { reads = [], unreadable = [] }: Pick<ApplyDeliveryArgs, 'reads' | 'unreadable'>, free: (productId: string) => boolean) {
     this.store = store
     this.free = free
     this.draft = new Draft(store)
     this.asked = new Set(reads.flatMap(event => event.type === 'subscription.updated' ? [event.subscription.id] : []))
+    this.lost = new Set(unreadable.flatMap(event => event.kind && event.objectId ? [`${event.kind}:${event.objectId}`] : []))
   }
 
   /** What a delivered event comes to: a read of it applied in this call stands in for it. */
@@ -109,13 +112,15 @@ class Planner {
     return event.type === 'order.paid' ? this.paid(event) : this.refunded(event)
   }
 
+  /** Ask for a read: `refetch`, or `unchanged` for an object whose read failed for good, which leaves its state unapplied. */
   private ask(wanted: Refetch): DeliveredOutcome {
+    if (this.lost.has(`${wanted.kind}:${wanted.id}`)) return 'unchanged'
     if (!this.refetch.some(held => held.kind === wanted.kind && held.id === wanted.id)) this.refetch.push(wanted)
     return 'refetch'
   }
 
   private settle<Row extends { providerUpdatedAt: number, entityId: string | null }>(rows: Map<string, Row | null>, id: string, row: Row | null, applied: Applied<Row>): DeliveredOutcome {
-    if (applied.refetch) this.ask(applied.refetch)
+    if (applied.refetch && this.ask(applied.refetch) === 'unchanged') return 'unchanged'
     const written = applied.write?.kind === 'row' ? applied.write.row : null
     if (written) rows.set(id, written)
     else if (applied.write?.kind === 'version' && row) rows.set(id, { ...row, providerUpdatedAt: applied.write.providerUpdatedAt })

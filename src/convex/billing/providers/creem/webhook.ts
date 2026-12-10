@@ -1,4 +1,4 @@
-import { constantTimeEqual, hmacSha256Hex, str } from '../http.js'
+import { constantTimeEqual, hmacSha256Hex, StaleDelivery, str } from '../http.js'
 import { creemTime } from './read.js'
 
 // Creem signs a delivery with a scheme of its own
@@ -11,16 +11,23 @@ import { creemTime } from './read.js'
 //
 // An automatic retry (30 seconds, 5 minutes, 30 minutes and 6 hours after
 // the first attempt) sends the same event again, `created_at` included; a
-// manual resend is a new event, with a new `id` and `created_at`. With
-// freshness read from `created_at`, only the first attempt and the retry
-// at 30 seconds can verify: a later retry is refused, and a delivery the
-// endpoint missed for longer comes back by a manual resend or a resync.
+// manual resend is a new event, with a new `id` and `created_at`. So the
+// window is wide on the past side: `created_at` may be up to 24 hours old
+// (every retry passes) and up to 5 minutes ahead (clock skew). A replay of
+// a captured body within those 24 hours is the same signed event id, which
+// the pipeline's claim (kept 30 days) answers as a duplicate; past them it
+// is refused as `stale`, never tallied as a bad signature. The timestamp
+// tolerance of S6 is per provider: 300 s either way on Standard Webhooks
+// and Stripe, this window on Creem.
 
 /** The fewest key bytes a secret may hold, 128 bits: a truncated paste or a placeholder is no key. */
 const MIN_KEY_BYTES = 16
 
-/** How far a delivery's `created_at` may be from now, either way. */
-const TOLERANCE_MS = 300_000
+/** How old a delivery's `created_at` may be: the last automatic retry comes 6 hours after the first attempt. */
+const MAX_AGE_MS = 24 * 60 * 60 * 1000
+
+/** How far ahead of now a delivery's `created_at` may be: clock skew. */
+const MAX_AHEAD_MS = 5 * 60 * 1000
 
 /**
  * How many bytes of key a secret's text holds, at most: six bits a
@@ -43,9 +50,10 @@ async function signedBy(body: string, headers: Headers, secrets: readonly string
  * The delivery `body` is, when its signature verifies under one of
  * `secrets`: its id and time, both from the signed body, and the body
  * itself. `null` for anything else: no signature, no key that made it,
- * a body that is not JSON or names no event id, or a `created_at` more
- * than 300 seconds from `now` either way. Nothing of the body is read
- * before the signature verified.
+ * a body that is not JSON or names no event id or time. Throws
+ * {@link StaleDelivery} for a signed one whose `created_at` is more than
+ * 24 hours before `now` or 5 minutes after it. Nothing of the body is
+ * read before the signature verified.
  */
 export async function verifyCreemDelivery(body: string, headers: Headers, secrets: readonly string[], now: number): Promise<{ deliveryId: string, sentAt: number, payload: unknown } | null> {
   if (!await signedBy(body, headers, secrets)) return null
@@ -59,6 +67,7 @@ export async function verifyCreemDelivery(body: string, headers: Headers, secret
   }
   const deliveryId = str(payload?.id)
   const sentAt = creemTime(payload?.created_at)
-  if (!deliveryId || sentAt === null || Math.abs(now - sentAt) > TOLERANCE_MS) return null
+  if (!deliveryId || sentAt === null) return null
+  if (sentAt < now - MAX_AGE_MS || sentAt > now + MAX_AHEAD_MS) throw new StaleDelivery(deliveryId, sentAt, now)
   return { deliveryId, sentAt, payload }
 }

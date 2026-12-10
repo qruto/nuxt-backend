@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { createCreemProvider, CREEM_WEBHOOK_EVENTS } from '../../src/convex/billing/providers/creem/index'
+import { StaleDelivery } from '../../src/convex/billing/providers/http'
 import { ProviderAnswerError, ProviderUnsupportedError } from '../../src/convex/billing/providers/types'
 import type { BillingEvent, Order, Refund, Subscription } from '../../src/convex/billing/providers/records'
 import { fakeCredential } from '../helpers/secrets'
@@ -245,6 +246,7 @@ const vectors: ProviderFixtures['vectors'] = [{
 const WHSEC = ['wh', 'sec_'].join('')
 
 const fixtures: ProviderFixtures = {
+  window: { past: 24 * 60 * 60_000, ahead: 5 * 60_000 },
   secret: () => fakeCredential(WHSEC),
   // Fifteen characters in all: under sixteen bytes whichever part of it is the key.
   shortSecret: () => fakeCredential(WHSEC).slice(0, 15),
@@ -400,9 +402,10 @@ describe('creem, reading what Creem sends', () => {
 })
 
 describe('creem, verifying a delivery', () => {
-  it('freshness is the body\'s own created_at, read after the signature: a retry Creem sends 30 minutes on is refused', async () => {
-    expect(await read('subscription.update', store.plain, { now: NOW + 30_000 })).not.toBeNull()
-    expect(await read('subscription.update', store.plain, { now: NOW + 30 * 60_000 })).toBeNull()
+  it('freshness is the body\'s own created_at, read after the signature: every automatic retry passes, a day-old body is stale', async () => {
+    for (const retry of [30_000, 5 * 60_000, 30 * 60_000, 6 * 60 * 60_000]) expect(await read('subscription.update', store.plain, { now: NOW + retry }), String(retry)).not.toBeNull()
+    await expect(read('subscription.update', store.plain, { now: NOW + 24 * 60 * 60_000 + 1 })).rejects.toBeInstanceOf(StaleDelivery)
+    await expect(read('subscription.update', store.plain, { now: NOW - 5 * 60_000 - 1 })).rejects.toBeInstanceOf(StaleDelivery)
     // An ISO time reads as one; none at all, or no event id, is no delivery.
     const secret = fakeCredential(WHSEC)
     const verified = async (payload: Json) => {

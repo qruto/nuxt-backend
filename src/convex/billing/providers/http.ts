@@ -250,3 +250,18 @@ export function millis(value: unknown, unit: 'seconds' | 'iso' = 'iso'): number 
   const parsed = Date.parse(value)
   return Number.isNaN(parsed) ? null : parsed
 }
+
+/**
+ * A delivery whose signature verified and whose own time is outside the
+ * provider's window (Creem's `created_at`, as nothing else of its delivery
+ * is signed with a time). The route logs it as `stale`, under its signed
+ * id, instead of tallying it as a bad signature.
+ */
+export class StaleDelivery extends Error {
+  override readonly name = 'StaleDelivery'
+  readonly deliveryId: string
+  constructor(deliveryId: string, sentAt: number, now: number) {
+    super(`signed ${Math.round((now - sentAt) / 1000)} s before it was received, outside the window`)
+    this.deliveryId = deliveryId
+  }
+}

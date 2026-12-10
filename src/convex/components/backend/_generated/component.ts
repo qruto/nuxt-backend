@@ -6479,7 +6479,11 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           receivedAt: number;
           runEffects?: string;
           type?: string;
-          unreadable?: Array<{ objectId: null | string; providerType: string }>;
+          unreadable?: Array<{
+            kind?: "subscription" | "order" | "refund";
+            objectId: null | string;
+            providerType: string;
+          }>;
         },
         {
           claimed: boolean;
@@ -6501,28 +6505,38 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         },
         Name
       >;
-      pendingEffects: FunctionReference<
-        "query",
+      leaseEffects: FunctionReference<
+        "mutation",
         "internal",
         { limit?: number },
-        Array<{
-          attempts: number;
-          createdAt: number;
-          data: Record<string, string | number | boolean | null>;
-          effectId: string;
-          entityId: string;
-          kind: string;
-          orderId?: string;
-          provider: "polar" | "stripe" | "dodo" | "creem";
-          refundId?: string;
-          subscriptionId?: string;
-        }>,
+        {
+          effects: Array<{
+            attempts: number;
+            createdAt: number;
+            data: Record<string, string | number | boolean | null>;
+            effectId: string;
+            entityId: string;
+            kind: string;
+            orderId?: string;
+            provider: "polar" | "stripe" | "dodo" | "creem";
+            refundId?: string;
+            subscriptionId?: string;
+          }>;
+          leaseUntil: number;
+        },
+        Name
+      >;
+      nextEffectAt: FunctionReference<
+        "query",
+        "internal",
+        {},
+        number | null,
         Name
       >;
       settleEffect: FunctionReference<
         "mutation",
         "internal",
-        { effectId: string; error?: string },
+        { effectId: string; error?: string; leaseUntil: number },
         boolean,
         Name
       >;
@@ -7757,7 +7771,8 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             | "oversized"
             | "missing_secret"
             | "unreadable"
-            | "refused";
+            | "refused"
+            | "stale";
           receivedAt: number;
           replayedAt?: number;
           type?: string;
@@ -7778,7 +7793,8 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             | "oversized"
             | "missing_secret"
             | "unreadable"
-            | "refused";
+            | "refused"
+            | "stale";
           receivedAt: number;
         } | null,
         Name
@@ -7800,7 +7816,8 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             | "oversized"
             | "missing_secret"
             | "unreadable"
-            | "refused";
+            | "refused"
+            | "stale";
           receivedAt: number;
           replayedAt?: number;
           service: string;
@@ -7830,7 +7847,8 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             | "oversized"
             | "missing_secret"
             | "unreadable"
-            | "refused";
+            | "refused"
+            | "stale";
           service: string;
           type?: string;
         },

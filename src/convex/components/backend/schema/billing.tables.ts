@@ -702,11 +702,15 @@ export const billingTables = {
     data: v.record(v.string(), v.union(v.string(), v.number(), v.boolean(), v.null())),
     status: vBillingEffectStatus,
     attempts: v.number(),
+    /** When a runner may take it next: when it was written, past a failed run's backoff, or when a runner's lease runs out. */
+    nextAttemptAt: v.number(),
+    /** Until when the runner that took it holds it; a settle under another lease is refused. */
+    leaseUntil: v.optional(v.number()),
     createdAt: v.number(),
     doneAt: v.optional(v.number()),
   })
     .index('effectId', ['effectId'])
-    .index('status_createdAt', ['status', 'createdAt'])
+    .index('status_nextAttemptAt', ['status', 'nextAttemptAt'])
     .index('entityId_createdAt', ['entityId', 'createdAt']),
 }
 

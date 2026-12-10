@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { StaleDelivery } from '../../src/convex/billing/providers/http'
 import { keepsPlan } from '../../src/convex/billing/pipeline/apply'
-import type { ApplicableEvent, ApplyDeliveryArgs, ApplyDeliveryResult, Effect, LedgerMove, OrderRow, Refetch, RefundRow, SubscriptionRow } from '../../src/convex/billing/pipeline/apply'
-import { deliveredEvents, planDelivery, readOf, resyncReads } from '../../src/convex/billing/pipeline/deliver'
+import type { ApplyDeliveryArgs, ApplyDeliveryResult, Effect, LedgerMove, OrderRow, Refetch, RefundRow, SubscriptionRow } from '../../src/convex/billing/pipeline/apply'
+import { planDelivery, resyncReads } from '../../src/convex/billing/pipeline/deliver'
+import { readAndApply, type ReadLoop } from '../../src/convex/billing/pipeline/route'
 import type { DeliveryPlan, DeliveryStore } from '../../src/convex/billing/pipeline/deliver'
 import { BILLING_CAPABILITIES } from '../../src/convex/billing/providers/capabilities'
 import type { BillingProvider, BillingProviderOptions, ProviderProduct } from '../../src/convex/billing/providers/provider'
@@ -90,6 +92,12 @@ export interface World {
 
 /** What a provider brings to the suite. */
 export interface ProviderFixtures {
+  /**
+   * How old, and how far ahead, a delivery's signed time may be (S6's
+   * tolerance, per provider). 300 seconds either way by default; Creem,
+   * whose retries keep the body's `created_at`, takes a day back.
+   */
+  window?: { past: number, ahead: number }
   /** A signing secret in the provider's format, made up per run (test/helpers/secrets.ts): never a literal. */
   secret: () => string
   /** A secret whose key is under 16 bytes however the adapter reads it. */
@@ -263,29 +271,41 @@ export interface PipelineOptions {
 
 /**
  * The billing pipeline on records kept in memory: `planDelivery`, as the
- * mutation runs it, and around it what the HTTP action does, which is to
- * read from the provider whatever the mutation asks for and call it again
- * with the reads.
+ * mutation runs it, and around it the route's own read loop
+ * (`readAndApply`), which reads from the provider whatever the mutation
+ * asks for and calls it again with the reads. A read that fails for good
+ * leaves its object unreadable, as on the route; one a retry may pass
+ * fails the delivery.
  */
 export function memoryPipeline({ provider, free = new Set(), read, now, holds = () => true }: PipelineOptions) {
   const records: Records = { subscriptions: new Map(), orders: new Map(), refunds: new Map(), customers: new Map(), claimed: new Set(), unreadable: [], outbox: new Map(), ledger: [] }
   const store = memoryStore(records, holds)
   const refetched: Refetch[] = []
+  /** When the last read of each kind of object started: the version of a state with no time of its own. */
+  const readAt = new Map<Refetch['kind'], number>()
   let calls = 0
 
-  /** Call the mutation, read what it asks for, and call again, until it wrote. `historic` names the orders whose event is no news of a payment. */
-  async function run(args: ApplyDeliveryArgs, historic: readonly string[] = []): Promise<ApplyDeliveryResult> {
-    const reads: ApplicableEvent[] = [...args.reads ?? []]
-    for (let pass = 0; pass < 3; pass++) {
-      const plan = await planDelivery(store, { ...args, reads }, productId => free.has(productId))
-      if (plan.result.refetch.length === 0) {
-        write(records, args.deliveryId, plan)
-        return plan.result
-      }
-      refetched.push(...plan.result.refetch)
-      for (const asked of plan.result.refetch) reads.push(await readOf(read, asked, { startedAt: now(), history: asked.kind === 'order' && historic.includes(asked.id) }))
-    }
-    throw new Error(`The delivery ${args.deliveryId} still asks for a read after two rounds of them.`)
+  /** The mutation: plan, and write when no read is asked for. */
+  async function mutate(args: Omit<ApplyDeliveryArgs, 'service'>): Promise<ApplyDeliveryResult> {
+    const plan = await planDelivery(store, { service: 'billing', ...args }, productId => free.has(productId))
+    if (plan.result.refetch.length === 0) write(records, args.deliveryId, plan)
+    return plan.result
+  }
+  const loop: ReadLoop = {
+    provider: read,
+    apply: mutate,
+    now,
+    onRead: (asked, startedAt) => {
+      refetched.push(asked)
+      readAt.set(asked.kind, startedAt)
+    },
+  }
+
+  /** The route's read loop over the delivery; a read failure a retry may pass throws, as the route answers 503. */
+  async function run(delivery: BillingDelivery): Promise<ApplyDeliveryResult> {
+    const result = await readAndApply(loop, delivery, delivery.sentAt)
+    if (result === 'retry') throw new Error(`The delivery ${delivery.deliveryId} would be answered 503: a read failed in a way a retry may pass, or asked for too many rounds.`)
+    return result
   }
 
   return {
@@ -303,22 +323,17 @@ export function memoryPipeline({ provider, free = new Set(), read, now, holds = 
       }
       return grants
     },
-    /** Apply a verified delivery: what each of its events came to. A read of an unreadable event's object that fails leaves it unreadable. */
+    /** When the last read of an object of `kind` started: the version its state was applied at, when it carries no time of its own. */
+    readAt: (kind: Refetch['kind']): number | undefined => readAt.get(kind),
+    /** Apply a verified delivery: what each of its events came to. A read that fails for good leaves its object unreadable. */
     async deliver(delivery: BillingDelivery | null): Promise<ApplyDeliveryResult> {
       if (!delivery) throw new Error('The delivery did not verify.')
-      const { events, unreadable, unreadableReads, historic } = deliveredEvents(delivery)
-      const reads: ApplicableEvent[] = []
-      for (const asked of unreadableReads) {
-        refetched.push(asked)
-        const answered = await readOf(read, asked, { startedAt: now() }).catch(() => null)
-        if (answered) reads.push(answered)
-      }
-      return run({ service: 'billing', provider, deliveryId: delivery.deliveryId, receivedAt: delivery.sentAt, events, unreadable, reads }, historic)
+      return run(delivery)
     },
     /** Apply what a resync read from the provider: subscriptions as they are, orders as history. */
     resync(listed: { subscriptions?: Subscription[], orders?: Order[] }): Promise<ApplyDeliveryResult> {
       const startedAt = now()
-      return run({ service: 'billing', provider, deliveryId: `resync:${++calls}`, receivedAt: startedAt, events: [], reads: resyncReads(provider, listed, startedAt) })
+      return mutate({ provider, deliveryId: `resync:${++calls}`, receivedAt: startedAt, events: [], reads: resyncReads(provider, listed, startedAt) })
     },
   }
 }
@@ -351,7 +366,7 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
     /** An object as the adapter reads it back: one of a record the API gives no time of its own carries none. */
     const asRead = <T extends { updatedAt: number | null }>(kind: 'subscription' | 'order' | 'refund', state: T): T => fixtures.timeless.includes(kind) ? { ...state, updatedAt: null } : state
     /** The version a row holds once the object's state at `at` was applied: when its read started, for a record with no time of its own. */
-    const versionOf = (kind: 'subscription' | 'order' | 'refund', at: number): unknown => fixtures.timeless.includes(kind) ? expect.any(Number) : at
+    const versionOf = (rows: { readAt: (kind: Refetch['kind']) => number | undefined }, kind: Refetch['kind'], at: number): unknown => fixtures.timeless.includes(kind) ? rows.readAt(kind) : at
     /** A state older than the row's, delivered late: `stale`, or for a refetch provider a read of the state the row already holds. */
     const lateOutcome = refetching ? 'unchanged' : 'stale'
 
@@ -488,10 +503,21 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
         }
       })
 
-      it('answers null for a time more than 300 seconds old, or as far ahead', async () => {
-        expect(await deliver(body, { now: NOW + 299_000 })).not.toBeNull()
-        expect(await deliver(body, { now: NOW + 301_000 })).toBeNull()
-        expect(await deliver(body, { now: NOW - 301_000 })).toBeNull()
+      it('refuses a signed time outside the provider\'s window: null, or `StaleDelivery` with the signed id', async () => {
+        const { past, ahead } = fixtures.window ?? { past: 300_000, ahead: 300_000 }
+        /** Refused: null for a scheme that signs its time (the signature fails), `StaleDelivery` for one whose time is the body's. */
+        const refused = async (now: number): Promise<boolean> => {
+          try {
+            return await deliver(body, { now }) === null
+          }
+          catch (error) {
+            return error instanceof StaleDelivery && error.deliveryId.length > 0
+          }
+        }
+        expect(await deliver(body, { now: NOW + past - 1000 })).not.toBeNull()
+        expect(await deliver(body, { now: NOW - ahead + 1000 })).not.toBeNull()
+        expect(await refused(NOW + past + 1000)).toBe(true)
+        expect(await refused(NOW - ahead - 1000)).toBe(true)
       })
 
       it('answers null under a secret shorter than 16 bytes, even one that verifies', async () => {
@@ -555,14 +581,14 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
         const rows = pipeline()
         // The provider's API answers the object in the same status: the read fails too, and nothing is applied.
         world.providerStatus = 'a_status_of_next_year'
-        expect(await rows.delivered(delivery => fixtures.statusEvent('a_status_of_next_year', delivery), 'msg_unread')).toEqual([])
+        expect(await rows.delivered(delivery => fixtures.statusEvent('a_status_of_next_year', delivery), 'msg_unread')).toEqual(['unchanged'])
         expect([rows.subscriptions.size, rows.claimed.size]).toEqual([0, 0])
         expect(rows.unreadable).toEqual(['msg_unread:sub_1'])
         expect(rows.refetched).toEqual([{ kind: 'subscription', id: 'sub_1' }])
         // The same delivery sent again runs again, and now the API answers a state the adapter reads.
         delete world.providerStatus
-        expect(await rows.delivered(delivery => fixtures.statusEvent('a_status_of_next_year', delivery), 'msg_unread')).toEqual([])
-        expect(rows.subscriptions.get('sub_1')).toMatchObject({ status: 'active', providerUpdatedAt: versionOf('subscription', world.subscription.updatedAt!) })
+        expect(await rows.delivered(delivery => fixtures.statusEvent('a_status_of_next_year', delivery), 'msg_unread')).toEqual(['applied'])
+        expect(rows.subscriptions.get('sub_1')).toMatchObject({ status: 'active', providerUpdatedAt: versionOf(rows, 'subscription', world.subscription.updatedAt!) })
         expect(rows.claimed.size).toBe(0)
         expect(rows.unreadable).toEqual(['msg_unread:sub_1', 'msg_unread:sub_1'])
         expect(sent.every(request => request.method === 'GET')).toBe(true)
@@ -647,7 +673,7 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
         world.subscription = ended(P1 + DAY)
         expect(await rows.lateSubscription(subscriptionState())).toEqual(['applied'])
         expect(reads(rows)).toEqual(['subscription:sub_1'])
-        expect(rows.subscriptions.get('sub_1')).toMatchObject({ status: 'ended', providerUpdatedAt: versionOf('subscription', P1 + DAY) })
+        expect(rows.subscriptions.get('sub_1')).toMatchObject({ status: 'ended', providerUpdatedAt: versionOf(rows, 'subscription', P1 + DAY) })
         expect(rows.effects()).toEqual([])
         expect(sent.length).toBeGreaterThan(0)
         expect(sent.every(request => request.method === 'GET')).toBe(true)
@@ -660,7 +686,7 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
         expect(await rows.subscription(failed)).toEqual(['unchanged'])
         expect(await rows.subscription({ ...failed, updatedAt: P2 + 100 })).toEqual(['unchanged'])
         expect(rows.effects().filter(kind => kind === 'subscription.past_due')).toHaveLength(1)
-        expect(rows.subscriptions.get('sub_1')?.providerUpdatedAt).toEqual(versionOf('subscription', P2 + 100))
+        expect(rows.subscriptions.get('sub_1')?.providerUpdatedAt).toEqual(versionOf(rows, 'subscription', P2 + 100))
       })
 
       it('an older paid event after a newer update changes nothing of the subscription (open)', async () => {
@@ -669,7 +695,7 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
         await rows.subscription(subscriptionState({ cancelAtPeriodEnd: true, updatedAt: P1 + 3000 }))
         expect(await rows.order(orderState())).toEqual(['applied'])
         expect(await rows.lateSubscription(subscriptionState({ updatedAt: P1 + 2000 }))).toEqual([lateOutcome])
-        expect(rows.subscriptions.get('sub_1')).toMatchObject({ cancelAtPeriodEnd: true, providerUpdatedAt: versionOf('subscription', P1 + 3000) })
+        expect(rows.subscriptions.get('sub_1')).toMatchObject({ cancelAtPeriodEnd: true, providerUpdatedAt: versionOf(rows, 'subscription', P1 + 3000) })
       })
 
       it('a stale snapshot never brings a failed renewal back to active (open)', async () => {
@@ -688,7 +714,7 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
         world.subscription = subscriptionState({ cancelAtPeriodEnd: true, updatedAt: P1 + 1000 })
         expect(await rows.lateSubscription(subscriptionState({ status: 'past_due' }))).toEqual(['applied'])
         expect(reads(rows)).toEqual(['subscription:sub_1', 'subscription:sub_1'])
-        expect(rows.subscriptions.get('sub_1')).toMatchObject({ status: 'active', cancelAtPeriodEnd: true, providerUpdatedAt: versionOf('subscription', P1 + 1000) })
+        expect(rows.subscriptions.get('sub_1')).toMatchObject({ status: 'active', cancelAtPeriodEnd: true, providerUpdatedAt: versionOf(rows, 'subscription', P1 + 1000) })
         expect(rows.effects()).toEqual(['subscription.created', 'subscription.canceled'])
       })
 
@@ -747,7 +773,7 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
         world.refund = refundState({ updatedAt: P1 + DAY + 1000 })
         expect(await rows.lateRefund(refundState({ status: 'failed' }))).toEqual(['applied'])
         expect(reads(rows).at(-1)).toBe('refund:ref_1')
-        expect(rows.refunds.get('ref_1')).toMatchObject({ status: 'succeeded', counted: 1200, providerUpdatedAt: versionOf('refund', P1 + DAY + 1000) })
+        expect(rows.refunds.get('ref_1')).toMatchObject({ status: 'succeeded', counted: 1200, providerUpdatedAt: versionOf(rows, 'refund', P1 + DAY + 1000) })
         expect(rows.effects()).toEqual(['subscription.created', 'order.paid', 'order.refunded'])
       })
 
@@ -856,7 +882,7 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
         await rows.order(orderState())
         await rows.subscription(failed)
         await rows.subscription(ended(P2 + 7 * DAY, { currentPeriodStart: P2 }))
-        expect(rows.ledger).toEqual([expect.objectContaining({ kind: 'order.grant', orderId: 'ord_1' }), { kind: 'plan.lapse', subscriptionId: 'sub_1', version: versionOf('subscription', P2 + 7 * DAY) }])
+        expect(rows.ledger).toEqual([expect.objectContaining({ kind: 'order.grant', orderId: 'ord_1' }), { kind: 'plan.lapse', subscriptionId: 'sub_1', version: versionOf(rows, 'subscription', P2 + 7 * DAY) }])
         expect(rows.planGrants().size).toBe(0)
         expect(keepsPlan(rows.subscriptions.get('sub_1')!, P2 + 8 * DAY)).toBe(false)
         expect(rows.effects()).toEqual(['subscription.created', 'order.paid', 'subscription.past_due', 'subscription.ended'])
@@ -909,7 +935,7 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
         await rows.order(orderState())
         // Back on the free product: the row stays, on no paid plan, and is not final.
         expect(await rows.subscription(freeState(P1 + DAY))).toEqual(['applied'])
-        expect(rows.subscriptions.get('sub_1')).toMatchObject({ status: 'active', free: true, providerUpdatedAt: versionOf('subscription', P1 + DAY) })
+        expect(rows.subscriptions.get('sub_1')).toMatchObject({ status: 'active', free: true, providerUpdatedAt: versionOf(rows, 'subscription', P1 + DAY) })
         expect(keepsPlan(rows.subscriptions.get('sub_1')!, P1 + DAY)).toBe(false)
         expect(rows.planGrants().size).toBe(0)
         // Paid again, and charged: the plan and its credits are back.
@@ -975,7 +1001,7 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
         await rows.subscription(subscriptionState())
         expect(await rows.subscription(subscriptionState({ updatedAt: P1 + 5000 }))).toEqual(['unchanged'])
         expect(await rows.lateSubscription(subscriptionState({ cancelAtPeriodEnd: true, updatedAt: P1 + 3000 }))).toEqual([lateOutcome])
-        expect(rows.subscriptions.get('sub_1')).toMatchObject({ cancelAtPeriodEnd: false, providerUpdatedAt: versionOf('subscription', P1 + 5000) })
+        expect(rows.subscriptions.get('sub_1')).toMatchObject({ cancelAtPeriodEnd: false, providerUpdatedAt: versionOf(rows, 'subscription', P1 + 5000) })
       })
 
       it('a resend under a new delivery id makes no second effect (Creem)', async () => {
