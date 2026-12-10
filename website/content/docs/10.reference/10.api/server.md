@@ -147,16 +147,42 @@ The workspace context the `workspace` tier injects as `ctx.workspace`.
 
 ### FunctionDeclaration
 
-What a tier's function may declare beside `args` and `handler`: how
-recent a sign-in it takes, and whether an administrator's visit to the
-account may call it.
+What a function of the `user`, `member` or `admin` builder declares
+beside `args` and `handler`: the rest of its [Policy](#policy), the
+builder being its `access`, and the limit its writes spend.
+
+#### Extended by
+
+- [`MemberFunctionDeclaration`](#memberfunctiondeclaration)
 
 #### Properties
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="recentsignin"></a> `recentSignIn?` | `number` \| `boolean` | A sensitive action: `true` takes a sign-in from the last ten minutes (`RECENT_SIGN_IN_SECONDS`), a number from the last that many seconds. An older one is refused as `reauthentication_required`, which `useReauthentication` answers by asking the person to sign in again; an administrator's visit never passes. The `admin` tier's mutations and actions take a recent sign-in unless they say `false`. A query cannot take one: it is not rerun as time passes, so its window would not hold, and defining one that says so throws. |
-| <a id="impersonation"></a> `impersonation?` | `"refused"` \| `"allowed"` | `'refused'` refuses a session an administrator opened by impersonating the account (`forbidden`, reason `impersonating`): for a function where a person's money or access is at stake. `'allowed'`, the default, lets the visit in. The `admin` tier's mutations and actions refuse it always. |
+| <a id="recentsignin"></a> `recentSignIn?` | `number` \| `boolean` | A sensitive action: `true` takes a sign-in from the last ten minutes (`RECENT_SIGN_IN_TTL`), a number from the last that many milliseconds. An older one is refused as `reauthentication_required`, which `useReauthentication` answers by asking the person to sign in again; an administrator's visit never passes. The `admin` builder's mutations and actions take a recent sign-in unless they say `false`. A query cannot take one: it is not rerun as time passes, so its window would not hold, and defining one that says so throws. |
+| <a id="sensitive"></a> `sensitive?` | `true` | A sensitive action: refused while an administrator impersonates the person (`forbidden`, reason `impersonating`), for a function where a person's money or access is at stake. Impersonation is no choice beyond this: every `admin` function and every `recentSignIn` one refuses a visit too, and everything else runs as the person. |
+| <a id="feature"></a> `feature?` | `string` | A feature the caller's plan must include, matched as `billing.requireFeature` matches it: anyone else is refused `feature_required`, its `plans` the plans on sale that include it. On the `user` and `member` builders; needs the `billing` key of `defineBackend`. |
+| <a id="limit"></a> `limit?` | `string` \| `false` | The rate limit the function's mutations and actions spend, keyed by the account: a name of `limits` (`DEFAULT_LIMITS` and yours), or `false` for none. A `user` or `member` write spends `write` unless it says otherwise; an `admin` write spends none. |
+
+***
+
+### MemberFunctionDeclaration
+
+What a function of the `member` builder declares: [FunctionDeclaration](#functiondeclaration), and the workspace roles that may call it.
+
+#### Extends
+
+- [`FunctionDeclaration`](#functiondeclaration)
+
+#### Properties
+
+| Property | Type | Description | Inherited from |
+| ------ | ------ | ------ | ------ |
+| <a id="recentsignin-1"></a> `recentSignIn?` | `number` \| `boolean` | A sensitive action: `true` takes a sign-in from the last ten minutes (`RECENT_SIGN_IN_TTL`), a number from the last that many milliseconds. An older one is refused as `reauthentication_required`, which `useReauthentication` answers by asking the person to sign in again; an administrator's visit never passes. The `admin` builder's mutations and actions take a recent sign-in unless they say `false`. A query cannot take one: it is not rerun as time passes, so its window would not hold, and defining one that says so throws. | [`FunctionDeclaration`](#functiondeclaration).[`recentSignIn`](#recentsignin) |
+| <a id="sensitive-1"></a> `sensitive?` | `true` | A sensitive action: refused while an administrator impersonates the person (`forbidden`, reason `impersonating`), for a function where a person's money or access is at stake. Impersonation is no choice beyond this: every `admin` function and every `recentSignIn` one refuses a visit too, and everything else runs as the person. | [`FunctionDeclaration`](#functiondeclaration).[`sensitive`](#sensitive) |
+| <a id="feature-1"></a> `feature?` | `string` | A feature the caller's plan must include, matched as `billing.requireFeature` matches it: anyone else is refused `feature_required`, its `plans` the plans on sale that include it. On the `user` and `member` builders; needs the `billing` key of `defineBackend`. | [`FunctionDeclaration`](#functiondeclaration).[`feature`](#feature) |
+| <a id="limit-1"></a> `limit?` | `string` \| `false` | The rate limit the function's mutations and actions spend, keyed by the account: a name of `limits` (`DEFAULT_LIMITS` and yours), or `false` for none. A `user` or `member` write spends `write` unless it says otherwise; an `admin` write spends none. | [`FunctionDeclaration`](#functiondeclaration).[`limit`](#limit) |
+| <a id="roles"></a> `roles?` | readonly `string`[] | The workspace roles that may call it, such as `['owner', 'admin']`; any member without it. Anyone else is refused `forbidden`, reason `workspace_role`. | - |
 
 ***
 
@@ -190,7 +216,8 @@ A check-in's status, and what keeps its monitor in step with the code.
 ### CallerRule
 
 How a session was opened, for the functions that refuse some kinds. An
-impersonated session may read but not spend or change billing.
+impersonated session may read but not spend or change billing. The rule
+a [Policy](#policy) is checked by.
 
 #### Extended by
 
@@ -200,8 +227,8 @@ impersonated session may read but not spend or change billing.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="impersonation-1"></a> `impersonation?` | `"refused"` \| `"allowed"` | A session an administrator opened by impersonating the caller: `'allowed'` unless refused. |
-| <a id="recentsignin-1"></a> `recentSignIn?` | `number` | How recent a sign-in it takes, in seconds since the person signed in to the session (`RECENT_SIGN_IN_SECONDS`, the package's ten minutes, for its own). An older one is refused as `reauthentication_required`, and so is a token that names no session or carries no `authTime`; an administrator's visit is refused as `forbidden` (reason `impersonating`): no sign-in of the person's own stands behind it. A mutation's or an action's rule only: a query is not rerun as time passes. |
+| <a id="impersonation"></a> `impersonation?` | `"refused"` \| `"allowed"` | A session an administrator opened by impersonating the caller: `'allowed'` unless refused. |
+| <a id="recentsignin-2"></a> `recentSignIn?` | `number` | How recent a sign-in it takes, in seconds since the person signed in to the session (`RECENT_SIGN_IN_SECONDS`, the package's ten minutes, for its own). An older one is refused as `reauthentication_required`, and so is a token that names no session or carries no `authTime`; an administrator's visit is refused as `forbidden` (reason `impersonating`): no sign-in of the person's own stands behind it. A mutation's or an action's rule only: a query is not rerun as time passes. |
 
 ***
 
@@ -419,10 +446,10 @@ The app's own function builders, each named for who may call what it builds.
 | `user.query` | `CustomBuilder`\<`"query"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericQueryCtx`\<`GenericDataModel`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\> | - |
 | `user.mutation` | `CustomBuilder`\<`"mutation"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericMutationCtx`\<`GenericDataModel`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\> | - |
 | `user.action` | `CustomBuilder`\<`"action"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericActionCtx`\<`GenericDataModel`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\> | - |
-| <a id="member"></a> `member` | \{ `query`: `CustomBuilder`\<`"query"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); `workspace`: [`AuthorizationWorkspace`](#authorizationworkspace); \}, `Record`\<`string`, `never`\>, `GenericQueryCtx`\<`GenericDataModel`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; `mutation`: `CustomBuilder`\<`"mutation"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); `workspace`: [`AuthorizationWorkspace`](#authorizationworkspace); \}, `Record`\<`string`, `never`\>, `GenericMutationCtx`\<`GenericDataModel`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; `action`: `CustomBuilder`\<`"action"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); `workspace`: [`AuthorizationWorkspace`](#authorizationworkspace); \}, `Record`\<`string`, `never`\>, `GenericActionCtx`\<`GenericDataModel`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; \} | A member of the active workspace: `ctx.user` and `ctx.workspace`. |
-| `member.query` | `CustomBuilder`\<`"query"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); `workspace`: [`AuthorizationWorkspace`](#authorizationworkspace); \}, `Record`\<`string`, `never`\>, `GenericQueryCtx`\<`GenericDataModel`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\> | - |
-| `member.mutation` | `CustomBuilder`\<`"mutation"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); `workspace`: [`AuthorizationWorkspace`](#authorizationworkspace); \}, `Record`\<`string`, `never`\>, `GenericMutationCtx`\<`GenericDataModel`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\> | - |
-| `member.action` | `CustomBuilder`\<`"action"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); `workspace`: [`AuthorizationWorkspace`](#authorizationworkspace); \}, `Record`\<`string`, `never`\>, `GenericActionCtx`\<`GenericDataModel`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\> | - |
+| <a id="member"></a> `member` | \{ `query`: `CustomBuilder`\<`"query"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); `workspace`: [`FunctionWorkspace`](#functionworkspace); \}, `Record`\<`string`, `never`\>, `GenericQueryCtx`\<`GenericDataModel`\>, `"public"`, [`MemberFunctionDeclaration`](#memberfunctiondeclaration)\>; `mutation`: `CustomBuilder`\<`"mutation"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); `workspace`: [`FunctionWorkspace`](#functionworkspace); \}, `Record`\<`string`, `never`\>, `GenericMutationCtx`\<`GenericDataModel`\>, `"public"`, [`MemberFunctionDeclaration`](#memberfunctiondeclaration)\>; `action`: `CustomBuilder`\<`"action"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); `workspace`: [`FunctionWorkspace`](#functionworkspace); \}, `Record`\<`string`, `never`\>, `GenericActionCtx`\<`GenericDataModel`\>, `"public"`, [`MemberFunctionDeclaration`](#memberfunctiondeclaration)\>; \} | A member of the active workspace: `ctx.user` and `ctx.workspace`. |
+| `member.query` | `CustomBuilder`\<`"query"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); `workspace`: [`FunctionWorkspace`](#functionworkspace); \}, `Record`\<`string`, `never`\>, `GenericQueryCtx`\<`GenericDataModel`\>, `"public"`, [`MemberFunctionDeclaration`](#memberfunctiondeclaration)\> | - |
+| `member.mutation` | `CustomBuilder`\<`"mutation"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); `workspace`: [`FunctionWorkspace`](#functionworkspace); \}, `Record`\<`string`, `never`\>, `GenericMutationCtx`\<`GenericDataModel`\>, `"public"`, [`MemberFunctionDeclaration`](#memberfunctiondeclaration)\> | - |
+| `member.action` | `CustomBuilder`\<`"action"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); `workspace`: [`FunctionWorkspace`](#functionworkspace); \}, `Record`\<`string`, `never`\>, `GenericActionCtx`\<`GenericDataModel`\>, `"public"`, [`MemberFunctionDeclaration`](#memberfunctiondeclaration)\> | - |
 | <a id="admin-2"></a> `admin` | \{ `query`: `CustomBuilder`\<`"query"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericQueryCtx`\<`GenericDataModel`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; `mutation`: `CustomBuilder`\<`"mutation"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericMutationCtx`\<`GenericDataModel`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; `action`: `CustomBuilder`\<`"action"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericActionCtx`\<`GenericDataModel`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; \} | A person with the `admin` role. |
 | `admin.query` | `CustomBuilder`\<`"query"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericQueryCtx`\<`GenericDataModel`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\> | - |
 | `admin.mutation` | `CustomBuilder`\<`"mutation"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericMutationCtx`\<`GenericDataModel`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\> | - |
@@ -666,6 +693,50 @@ type CheckInStatus = "ok" | "error" | "in_progress";
 ```
 
 What a check-in says: `in_progress` when a job starts, `ok` or `error` when it ends.
+
+***
+
+### Policy
+
+```ts
+type Policy<Kind> = 
+  | {
+  access: "public" | "internal";
+}
+  | {
+  access: "user";
+  entity?: "read" | "manage";
+  feature?: string;
+} & PolicyGuards<Kind>
+  | {
+  access: "member";
+  roles?: readonly string[];
+  feature?: string;
+} & PolicyGuards<Kind>
+  | {
+  access: "admin";
+} & PolicyGuards<Kind>;
+```
+
+Who may call a function, and what else it takes: one type for the
+package's functions and an app's own, discriminated on `access`.
+
+- `'public'`: anyone, signed in or not.
+- `'user'`: a signed-in person; `entity` acts for the billing entity
+  (`'read'`: anyone in it, `'manage'`: someone who manages its billing).
+- `'member'`: a member of the active workspace, read fresh; `roles` narrows
+  it to those workspace roles.
+- `'admin'`: an administrator, role read fresh, in person: an
+  administrator acting as someone is refused.
+- `'internal'`: the package, your backend code and `npx convex run`.
+
+`feature` is a feature the caller's plan must include (`feature_required`).
+
+#### Type Parameters
+
+| Type Parameter | Default type |
+| ------ | ------ |
+| <a id="type-parameter-kind"></a> `Kind` *extends* `"query"` \| `"mutation"` \| `"action"` | `"mutation"` |
 
 ***
 
@@ -1435,7 +1506,7 @@ count per identity and are enforced before the route runs.
 | `reportGlobal.kind` | `"fixed window"` | `'fixed window'` | - |
 | `reportGlobal.rate` | `500` | `500` | - |
 | `reportGlobal.period` | `number` | `HOUR` | - |
-| <a id="property-write"></a> `write` | \{ `kind`: `"token bucket"`; `rate`: `120`; `period`: `number`; `capacity`: `60`; \} | - | Writes of your own signed-in functions — 120 per minute per account, burst 60. The scaffold's `createFunctions(…, { limits: { authed: 'write', workspace: 'write' } })` spends one on every `authed`, `withRole`, `workspace` and `withFeature` mutation and action, keyed by the account, so one session cannot write in a loop. Override it here, or name another limit per tier. |
+| <a id="property-write"></a> `write` | \{ `kind`: `"token bucket"`; `rate`: `120`; `period`: `number`; `capacity`: `60`; \} | - | Signed-in writes — 120 per minute per account, burst 60. Every mutation and action of the `user` and `member` builders spends one, and so does each of the package's own `user` and `member` writes (`updateProfile`, `grantConsent`…), keyed by the account, so one session cannot write in a loop. Override it here, or give one function `limit: '<name>'` or `limit: false`. |
 | `write.kind` | `"token bucket"` | `'token bucket'` | - |
 | `write.rate` | `120` | `120` | - |
 | `write.period` | `number` | `MINUTE` | - |

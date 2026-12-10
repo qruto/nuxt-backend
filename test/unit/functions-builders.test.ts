@@ -26,7 +26,7 @@ async function invoke(
   kind: 'query' | 'mutation' | 'action',
   ctx: unknown,
   handler: (ctx: never, args: never) => unknown,
-  extra: { recentSignIn?: boolean | number, impersonation?: string } = {},
+  extra: { recentSignIn?: boolean | number, sensitive?: unknown, roles?: unknown, feature?: unknown, limit?: unknown, impersonation?: string } = {},
 ): Promise<unknown> {
   const define = (tierBuilder as Record<string, (definition: unknown) => { handler: (ctx: unknown, args: unknown) => unknown }>)[kind]!
   const defined = define({ args: {}, handler, ...extra })
@@ -57,15 +57,15 @@ describe('createFunctions tiers', () => {
     await expect(invoke(workspace, 'query', ctxWith(claims, { member: { role: 'owner' } }), () => 'unreachable')).rejects.toThrow(/not a member/)
   })
 
-  it('admin honors adminRoles; withRole builds custom tiers', async () => {
-    const { admin, withRole } = createFunctions(fakeBuilders(), { components, adminRoles: ['owner'] })
+  it('admin honors adminRoles; a member function narrows to workspace roles', async () => {
+    const { admin, workspace } = createFunctions(fakeBuilders(), { components, adminRoles: ['owner'] })
 
     await expect(invoke(admin, 'query', ctxWith(claims, { user: { role: 'admin' } }), () => 'x')).rejects.toThrow(/role/)
     await invoke(admin, 'query', ctxWith({ ...claims, role: 'owner' }, { user: { role: 'owner' } }), () => 'ok')
 
-    const editors = withRole('editor')
-    await invoke(editors, 'query', ctxWith({ ...claims, role: 'editor' }), () => 'ok')
-    await expect(invoke(editors, 'query', ctxWith(claims), () => 'x')).rejects.toThrow(/role/)
+    const workspaceRows = (role: string) => ({ member: { role }, organization: { slug: 'acme', name: 'Acme' } })
+    expect(await invoke(workspace, 'query', ctxWith(claims, workspaceRows('owner')), () => 'ok', { roles: ['owner', 'admin'] })).toBe('ok')
+    await expect(invoke(workspace, 'query', ctxWith(claims, workspaceRows('member')), () => 'x', { roles: ['owner', 'admin'] })).rejects.toThrow(/role/)
   })
 
   it('admin reads the role fresh: a demoted admin is refused, a promoted one admitted', async () => {
@@ -77,7 +77,7 @@ describe('createFunctions tiers', () => {
     expect(await invoke(admin, 'query', ctxWith({ ...claims, role: 'user' }, { user: { role: 'admin' } }), () => 'ok')).toBe('ok')
   })
 
-  it('admin writes refuse an impersonated session; admin reads let it through', async () => {
+  it('admin refuses an impersonated session, in every kind', async () => {
     const { admin } = createFunctions(fakeBuilders(), { components })
     const fresh = { user: { role: 'admin' } }
     const impersonated = { ...claims, impersonatedBy: 'admin-2' }
@@ -85,7 +85,8 @@ describe('createFunctions tiers', () => {
       const refusal = await invoke(admin, kind, ctxWith(impersonated, fresh), () => 'x').catch((error: unknown) => error)
       expect(getBackendError(refusal)).toMatchObject({ code: 'forbidden', data: { reason: 'impersonating' } })
     }
-    expect(await invoke(admin, 'query', ctxWith(impersonated, fresh), () => 'read')).toBe('read')
+    const read = await invoke(admin, 'query', ctxWith(impersonated, fresh), () => 'read').catch((error: unknown) => error)
+    expect(getBackendError(read)).toMatchObject({ code: 'forbidden', data: { reason: 'impersonating' } })
   })
 
   describe('a recent sign-in', () => {
@@ -108,13 +109,13 @@ describe('createFunctions tiers', () => {
     })
 
     it('is what any tier\'s function takes when it says so, in its own window', async () => {
-      const { authed, workspace, withRole } = createFunctions(fakeBuilders(), { components })
-      for (const tier of [authed, workspace, withRole('admin')]) {
+      const { authed, workspace } = createFunctions(fakeBuilders(), { components })
+      for (const tier of [authed, workspace]) {
         expect(await invoke(tier, 'mutation', ctxWith(old, rows), () => 'ran'), 'nothing said').toBe('ran')
         expect(await refusal(invoke(tier, 'mutation', ctxWith(old, rows), () => 'x', { recentSignIn: true }))).toMatchObject({ code: 'reauthentication_required' })
         expect(await invoke(tier, 'mutation', ctxWith(recent, rows), () => 'ran', { recentSignIn: true })).toBe('ran')
-        // Thirty seconds: a sign-in a minute old is too old.
-        expect(await refusal(invoke(tier, 'mutation', ctxWith(recent, rows), () => 'x', { recentSignIn: 30 }))).toMatchObject({ code: 'reauthentication_required' })
+        // Thirty seconds, in milliseconds: a sign-in a minute old is too old.
+        expect(await refusal(invoke(tier, 'mutation', ctxWith(recent, rows), () => 'x', { recentSignIn: 30_000 }))).toMatchObject({ code: 'reauthentication_required' })
       }
     })
 
@@ -152,9 +153,9 @@ describe('createFunctions tiers', () => {
   })
 
   it('reads the account fresh on every tier\'s writes, so a ban lands at once; reads use the token\'s claims', async () => {
-    const { authed, workspace, withRole } = createFunctions(fakeBuilders(), { components })
+    const { authed, workspace } = createFunctions(fakeBuilders(), { components })
     const banned = { user: { role: 'admin,editor', banned: true }, member: { role: 'owner' }, organization: { slug: 'acme', name: 'Acme' } }
-    for (const tier of [authed, workspace, withRole('editor')]) {
+    for (const tier of [authed, workspace]) {
       for (const kind of ['mutation', 'action'] as const) {
         await expect(invoke(tier, kind, ctxWith({ ...claims, role: 'admin,editor' }, banned), () => 'x'), kind).rejects.toThrow(/banned/)
       }
@@ -178,6 +179,26 @@ describe('createFunctions tiers', () => {
     await invoke(authed, 'query', ctxWith(claims), () => 'read')
     expect(limit).not.toHaveBeenCalled()
   })
+
+  it('spends the limit a function names instead, or none for false', async () => {
+    const limit = vi.fn(async () => ({ ok: true }))
+    const { authed } = createFunctions(fakeBuilders(), { components, rateLimiter: { limit } as never, limits: { authed: 'write' } })
+    const fresh = ctxWith(claims, { user: { role: 'user' } })
+    await invoke(authed, 'mutation', fresh, () => 'done', { limit: 'exportReport' })
+    expect(limit).toHaveBeenCalledWith(expect.anything(), 'exportReport', { key: 'user-1', throws: true })
+    limit.mockClear()
+    await invoke(authed, 'action', fresh, () => 'done', { limit: false })
+    expect(limit).not.toHaveBeenCalled()
+    await expect(invoke(authed, 'mutation', fresh, () => 'x', { limit: '' })).rejects.toThrow(/limit is the name of a limit/)
+  })
+
+  it('refuses a limit the rate limiter does not define when the function is defined, not at its first call', () => {
+    const limit = vi.fn(async () => ({ ok: true }))
+    const { authed } = createFunctions(fakeBuilders(), { components, rateLimiter: { limit } as never, limits: { authed: 'write' }, limitNames: ['write', 'exportReport'] })
+    expect(() => authed.mutation({ args: {}, limit: 'exportRepot', handler: () => null } as never)).toThrow(/limit "exportRepot" is no limit of this backend/)
+    expect(() => authed.mutation({ args: {}, limit: 'exportReport', handler: () => null } as never)).not.toThrow()
+    expect(() => createFunctions(fakeBuilders(), { components, limits: { authed: 'writes' }, limitNames: ['write'] })).toThrow(/limits.authed names "writes"/)
+  })
 })
 
 describe('one createFunctions call', () => {
@@ -191,31 +212,30 @@ describe('one createFunctions call', () => {
     expect(setUserRole.isMutation).toBe(true)
   })
 
-  it('refuses an administrator\'s visit on a function that declares impersonation: refused, in every kind', async () => {
+  it('refuses an administrator\'s visit on a sensitive function, in every kind, and lets it in elsewhere', async () => {
     const { authed, workspace } = createFunctions(fakeBuilders(), { components })
     const visit = { ...claims, impersonatedBy: 'admin-1' }
     const rows = { user: { role: 'user' }, member: { role: 'member' }, organization: { slug: 'acme', name: 'Acme' } }
     const refusal = (promise: Promise<unknown>) => promise.then(() => null, (error: unknown) => getBackendError(error))
     for (const kind of ['query', 'mutation', 'action'] as const) {
       for (const tier of [authed, workspace]) {
-        expect(await refusal(invoke(tier, kind, ctxWith(visit, rows), () => 'x', { impersonation: 'refused' })), kind)
+        expect(await refusal(invoke(tier, kind, ctxWith(visit, rows), () => 'x', { sensitive: true })), kind)
           .toMatchObject({ code: 'forbidden', data: { reason: 'impersonating' } })
         expect(await invoke(tier, kind, ctxWith(visit, rows), () => 'ran'), kind).toBe('ran')
       }
     }
   })
 
-  it('refuses a misspelt impersonation rule when the function is defined', async () => {
-    const { authed } = createFunctions(fakeBuilders(), { components })
-    await expect(invoke(authed, 'mutation', ctxWith(claims), () => 'x', { impersonation: 'refuse' })).rejects.toThrow(/impersonation is 'allowed' or 'refused'/)
-  })
-
-  it('names the import cycle when billing is handed over before billing.ts has loaded', () => {
-    expect(() => createFunctions(fakeBuilders(), { components, billing: undefined })).toThrow(/import cycle/)
+  it('refuses a declaration that cannot work when the function is defined, 0.6\'s impersonation included', async () => {
+    const { authed, admin } = createFunctions(fakeBuilders(), { components })
+    await expect(invoke(authed, 'mutation', ctxWith(claims), () => 'x', { impersonation: 'refused' })).rejects.toThrow(/impersonation is gone: .*sensitive: true/)
+    await expect(invoke(authed, 'mutation', ctxWith(claims), () => 'x', { sensitive: 'yes' })).rejects.toThrow(/sensitive is true/)
+    await expect(invoke(authed, 'mutation', ctxWith(claims), () => 'x', { roles: ['owner'] })).rejects.toThrow(/for the member builder/)
+    await expect(invoke(admin, 'mutation', ctxWith(claims), () => 'x', { feature: 'reports' })).rejects.toThrow(/user and member builders/)
   })
 })
 
-describe('the withFeature tier', () => {
+describe('a function\'s feature', () => {
   const rows = { user: { role: 'admin' }, member: { role: 'member' }, organization: { slug: 'acme', name: 'Acme' } }
   const refusal = (promise: Promise<unknown>) => promise.then(() => null, (error: unknown) => getBackendError(error))
 
@@ -228,39 +248,39 @@ describe('the withFeature tier', () => {
     }
   }
 
-  it('needs billing in the options, and a feature key, when the function is defined', () => {
-    const { withFeature } = createFunctions(fakeBuilders(), { components })
-    expect(() => withFeature('reports')).toThrow(/withFeature needs billing/)
-    const { withFeature: gated } = createFunctions(fakeBuilders(), { components, billing: billingGranting() })
-    expect(() => gated('')).toThrow(/non-empty string/)
+  it('needs billing in the options, and a feature key, when the function is defined', async () => {
+    const { workspace } = createFunctions(fakeBuilders(), { components })
+    await expect(invoke(workspace, 'query', ctxWith(claims, rows), () => 'x', { feature: 'reports' })).rejects.toThrow(/feature needs billing/)
+    const { workspace: billed } = createFunctions(fakeBuilders(), { components, billing: billingGranting() })
+    await expect(invoke(billed, 'query', ctxWith(claims, rows), () => 'x', { feature: '' })).rejects.toThrow(/non-empty string/)
   })
 
-  it('is the workspace tier plus the feature: ctx.workspace for a plan that grants it, feature_required otherwise', async () => {
+  it('is the member builder plus the feature: ctx.workspace for a plan that grants it, feature_required otherwise', async () => {
     const billing = billingGranting('reports')
-    const { withFeature } = createFunctions(fakeBuilders(), { components, billing })
+    const { workspace } = createFunctions(fakeBuilders(), { components, billing })
     for (const kind of ['query', 'mutation', 'action'] as const) {
-      expect(await invoke(withFeature('reports'), kind, ctxWith(claims, rows), ctx => (ctx as { workspace: unknown }).workspace), kind)
+      expect(await invoke(workspace, kind, ctxWith(claims, rows), ctx => (ctx as { workspace: unknown }).workspace, { feature: 'reports' }), kind)
         .toStrictEqual({ id: 'org-1', slug: 'acme', name: 'Acme', role: 'member' })
-      expect(await refusal(invoke(withFeature('audit'), kind, ctxWith(claims, rows), () => 'x')), kind)
+      expect(await refusal(invoke(workspace, kind, ctxWith(claims, rows), () => 'x', { feature: 'audit' })), kind)
         .toMatchObject({ code: 'feature_required', data: { feature: 'audit', plans: ['pro'] } })
     }
   })
 
   it('refuses who may not call it at all before the feature is read: a stranger, a non-member', async () => {
     const billing = billingGranting()
-    const { withFeature } = createFunctions(fakeBuilders(), { components, billing })
-    expect(await refusal(invoke(withFeature('reports'), 'query', ctxWith(null), () => 'x'))).toMatchObject({ code: 'unauthenticated' })
-    expect(await refusal(invoke(withFeature('reports'), 'query', ctxWith(claims, {}), () => 'x'))).toMatchObject({ code: 'forbidden', data: { reason: 'not_member' } })
+    const { workspace } = createFunctions(fakeBuilders(), { components, billing })
+    expect(await refusal(invoke(workspace, 'query', ctxWith(null), () => 'x', { feature: 'reports' }))).toMatchObject({ code: 'unauthenticated' })
+    expect(await refusal(invoke(workspace, 'query', ctxWith(claims, {}), () => 'x', { feature: 'reports' }))).toMatchObject({ code: 'forbidden', data: { reason: 'not_member' } })
     expect(billing.requireFeature).not.toHaveBeenCalled()
   })
 
   it('asks for a recent sign-in last, of a caller the feature lets in', async () => {
-    const { withFeature } = createFunctions(fakeBuilders(), { components, billing: billingGranting('reports') })
+    const { workspace } = createFunctions(fakeBuilders(), { components, billing: billingGranting('reports') })
     const old = { ...claims, sessionId: 'session-1', authTime: Date.now() - 11 * 60_000 }
-    expect(await refusal(invoke(withFeature('audit'), 'mutation', ctxWith(old, rows), () => 'x', { recentSignIn: true }))).toMatchObject({ code: 'feature_required' })
-    expect(await refusal(invoke(withFeature('reports'), 'mutation', ctxWith(old, rows), () => 'x', { recentSignIn: true }))).toMatchObject({ code: 'reauthentication_required' })
+    expect(await refusal(invoke(workspace, 'mutation', ctxWith(old, rows), () => 'x', { feature: 'audit', recentSignIn: true }))).toMatchObject({ code: 'feature_required' })
+    expect(await refusal(invoke(workspace, 'mutation', ctxWith(old, rows), () => 'x', { feature: 'reports', recentSignIn: true }))).toMatchObject({ code: 'reauthentication_required' })
     const recent = { ...old, authTime: Date.now() - 60_000 }
-    expect(await invoke(withFeature('reports'), 'mutation', ctxWith(recent, rows), () => 'ran', { recentSignIn: true })).toBe('ran')
+    expect(await invoke(workspace, 'mutation', ctxWith(recent, rows), () => 'ran', { feature: 'reports', recentSignIn: true })).toBe('ran')
   })
 
   it('is built from the builders and options it is created with: its writes go through that mutation and spend limits.workspace', async () => {
@@ -268,18 +288,18 @@ describe('the withFeature tier', () => {
     // An app's trigger-wrapped mutation, passed to the one createFunctions call.
     const builders = fakeBuilders()
     const triggered = vi.fn((definition: unknown) => (builders.mutation as unknown as (definition: unknown) => unknown)(definition))
-    const { withFeature } = createFunctions({ ...builders, mutation: triggered as never }, {
+    const { workspace } = createFunctions({ ...builders, mutation: triggered as never }, {
       components,
       rateLimiter: { limit } as never,
       limits: { workspace: 'apiWrites' },
       billing: billingGranting('reports'),
     })
-    expect(await invoke(withFeature('reports'), 'mutation', ctxWith(claims, rows), () => 'done')).toBe('done')
+    expect(await invoke(workspace, 'mutation', ctxWith(claims, rows), () => 'done', { feature: 'reports' })).toBe('done')
     expect(triggered).toHaveBeenCalledOnce()
     expect(limit).toHaveBeenCalledWith(expect.anything(), 'apiWrites', { key: 'user-1', throws: true })
     // A refusal spends nothing: the limit is taken of a caller the feature lets in.
     limit.mockClear()
-    expect(await refusal(invoke(withFeature('audit'), 'action', ctxWith(claims, rows), () => 'x'))).toMatchObject({ code: 'feature_required' })
+    expect(await refusal(invoke(workspace, 'action', ctxWith(claims, rows), () => 'x', { feature: 'audit' }))).toMatchObject({ code: 'feature_required' })
     expect(limit).not.toHaveBeenCalled()
   })
 })

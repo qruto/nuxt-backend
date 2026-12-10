@@ -32,7 +32,7 @@ import { dormant, DORMANT_ROUTES } from './core/dormant.js'
 import { nameFunctionsUnderBackend } from './core/function-names.js'
 import { createFunctions, type FunctionsComponents } from './core/functions.js'
 import type { BackendPaths } from './core/paths.js'
-import { type RateLimitConfig, type RateLimiterComponents, setupRateLimiter } from './core/rate-limit.js'
+import { DEFAULT_LIMITS, type RateLimitConfig, type RateLimiterComponents, setupRateLimiter } from './core/rate-limit.js'
 import { claimBackend, type ForwardedFunction, isRegisteredFunction, type OptionalDomain, setBackend } from './core/registry.js'
 import { setupStorage, type Storage, type StorageComponents } from './data/storage.js'
 import { defineEmailSequence, type EmailSequenceStep, setupWorkflows, type WorkflowComponents } from './data/workflows.js'
@@ -387,7 +387,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   const limits = setupRateLimiter(components, checkedLimits(options.limits))
   const limiter = limits as AnyLimiter
   const workflows = setupWorkflows(components)
-  const email = setupEmail(components, { ...options.email, paths, brand, labels })
+  const email = setupEmail(components, { ...options.email, paths, brand, labels, rateLimiter: limiter })
   const notifications = setupNotifications(components, { ...options.notifications, email, paths })
   const events = setupAudit(components, { ...options.events, notifications })
   // An optional domain is built only once its key is here. Building billing
@@ -396,7 +396,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   const billing = configured.has('billing') ? setupBilling(components, { ...options.billing, email, audit: events, paths, hooks: billingHooks(options.hooks) } as SetupBillingConfig) : undefined
   // Left out as a key, not passed as undefined: a factory reads an undefined dependency as an import cycle.
   const ownBilling = billing ? { billing } : {}
-  const account = setupAccount(components, { ...options.account, audit: events, ...ownBilling, email, paths })
+  const account = setupAccount(components, { ...options.account, audit: events, ...ownBilling, email, paths, rateLimiter: limiter })
   const { questions, rule } = accessParts(options.access)
   const access = setupAccess(components, { ...rule, audit: events, email, paths, rateLimiter: limiter })
   const waitlist = setupWaitlist(components, { questions, access, email, paths, rateLimiter: limiter })
@@ -411,9 +411,9 @@ export function defineBackend(options: BackendOptions = {}): Backend {
     ...authHooks(options.hooks ?? {}),
   })
   // One shared limiter: a `user` or a `member` write spends `write`.
-  const { authed, workspace, admin: adminTier, setUserRole } = createFunctions<RegisteredDataModel>(builders, { components, ...ownBilling, rateLimiter: limits, limits: { authed: 'write', workspace: 'write' } })
+  const { authed, workspace, admin: adminTier, setUserRole } = createFunctions<RegisteredDataModel>(builders, { components, ...ownBilling, rateLimiter: limits, limits: { authed: 'write', workspace: 'write' }, limitNames: Object.keys({ ...DEFAULT_LIMITS, ...options.limits }) })
   // The report emails and the appeal link of `admin.reports` go through this call's email and paths.
-  const admin = setupAdmin<RegisteredDataModel>(components, { ...options.admin, email, paths })
+  const admin = setupAdmin<RegisteredDataModel>(components, { ...options.admin, email, paths, rateLimiter: limiter })
   const webhooks = setupWebhooks(components)
   const flags = setupFlags(components, { flags: checkedFlags(options.flags), audit: events, ...ownBilling })
   const storage = setupStorage<RegisteredDataModel>(components, { ...options.storage, ...ownBilling, rateLimiter: limiter })
@@ -488,7 +488,8 @@ export { DAY, HOUR, MINUTE, SECOND } from '@convex-dev/rate-limiter'
 export type { Account } from './auth/account/index.js'
 export type { Admin, AdminWithReports } from './auth/admin/index.js'
 export { defineRetention, scheduleRetention } from './core/functions.js'
-export type { AuthorizationCtx, AuthorizationWorkspace, BackendError, BackendErrorArgs, BackendErrorCode, BackendErrorData, BackendErrorPayload, CallerRule, FunctionDeclaration, FunctionUser, FunctionWorkspace, RetentionOptions, RetentionSchedule } from './core/functions.js'
+export type { Policy } from './core/policy.js'
+export type { AuthorizationCtx, AuthorizationWorkspace, BackendError, BackendErrorArgs, BackendErrorCode, BackendErrorData, BackendErrorPayload, CallerRule, FunctionDeclaration, MemberFunctionDeclaration, FunctionUser, FunctionWorkspace, RetentionOptions, RetentionSchedule } from './core/functions.js'
 export { checkingIn, reportingErrors } from './core/monitoring/index.js'
 export type { BackendCronSchedule, CheckInOptions, CheckInStatus, CronInterval, ReportErrorOptions } from './core/monitoring/index.js'
 export type { RateLimitConfig } from './core/rate-limit.js'

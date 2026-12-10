@@ -1,16 +1,13 @@
 import { RateLimiter } from '@convex-dev/rate-limiter'
-import {
-  actionGeneric,
-  type FunctionReference,
-  type GenericDataModel,
-  type GenericMutationCtx,
-  type GenericQueryCtx,
-  mutationGeneric,
-  queryGeneric,
-  type RegisteredAction,
-  type RegisteredMutation,
-  type RegisteredQuery,
-  type TableNamesInDataModel,
+import type {
+  FunctionReference,
+  GenericDataModel,
+  GenericMutationCtx,
+  GenericQueryCtx,
+  RegisteredAction,
+  RegisteredMutation,
+  RegisteredQuery,
+  TableNamesInDataModel,
 } from 'convex/server'
 import { type GenericId, v } from 'convex/values'
 import { APPEAL_WINDOW_MS } from '../../core/constants.js'
@@ -19,9 +16,11 @@ import { backendError } from '../../core/errors.js'
 import { EVENT_VALUE_MAX } from '../../events/catalog.js'
 import { logBackend } from '../../core/log.js'
 import { randomToken, sha256Hex } from '../../core/tokens.js'
-import { APPEAL_FRAGMENT, REMOVAL_DEADLINE_MS, REPORT_DETAILS_MAX, REPORT_REASONS, type ReportReason } from './rules.js'
+import { APPEAL_FRAGMENT, REMOVAL_DEADLINE_MS, REPORT_DETAILS_MAX, type ReportReason } from './rules.js'
 import { addressDigest, mailboxOf } from '../../access/waitlist/rules.js'
-import { type AdapterFindOne, type Administrators, createAccessReads, isAdministratorNow, refuseCaller, requireAdministratorInPerson } from '../../core/policy.js'
+import { type AdapterFindOne, type Administrators, createAccessReads } from '../../core/policy.js'
+import { callerId, packagedBuilders } from '../../core/packaged.js'
+import { vAppealView, vReason, vReportsConsole, vSubject } from './validators.js'
 import { setupAudit } from '../../events/index.js'
 import type { EmailTemplateData } from '../../email/templates.js'
 import type { Email } from '../../email/index.js'
@@ -92,6 +91,8 @@ export interface ReportsOptions<DM extends GenericDataModel = GenericDataModel> 
 /** One notice as the Reports tab shows it: the notifier's details, never a one-click reporter's. */
 export interface ReportNotice {
   id: string
+  /** `report` for a signed-in person's one-click report, `notice` for the notice form's. */
+  kind: 'report' | 'notice'
   reason: ReportReason
   details: string | null
   url: string | null
@@ -201,8 +202,8 @@ export interface ReportsApi {
   getAppeal: RegisteredQuery<'public', { token: string }, Promise<AppealView | null>>
   /** Appeal a decision by its token: once, within six months. */
   appealDecision: RegisteredMutation<'public', { token: string, text: string }, Promise<null>>
-  /** The Reports tab. `null` for anyone who is not an administrator now. */
-  getReports: RegisteredQuery<'public', Record<string, never>, Promise<ReportsConsole | null>>
+  /** The Reports tab. Refused (`forbidden`) to anyone who is not an administrator now. */
+  getReports: RegisteredQuery<'public', Record<string, never>, Promise<ReportsConsole>>
   /** Hide a thing or dismiss its reports, with the reason: an administrator's, in person, with a recent sign-in. */
   decideReport: RegisteredMutation<'public', { subject?: { table: string, id: string }, notice?: string, action: 'hide' | 'dismiss', reason: string, ground?: 'illegal' | 'terms' }, Promise<null>>
   /** Flag a suspected crime that threatens life or safety (DSA Art. 18): an administrator's, in person, with a recent sign-in. */
@@ -213,9 +214,6 @@ export interface ReportsApi {
 
 /** The longest text each field keeps. */
 const MAX = { url: 2048, details: REPORT_DETAILS_MAX, name: 200, email: 320, signature: 200, reason: 2000, note: 500, appeal: 4000, table: 64, id: 128 } as const
-
-const vReason = v.union(...REPORT_REASONS.map(reason => v.literal(reason)))
-const vSubject = v.object({ table: v.string(), id: v.string() })
 
 /** An address's shape, as the form checks it. */
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/
@@ -379,13 +377,18 @@ const trailText = (value: string): string => {
   return `${/[\uD800-\uDBFF]$/.test(start) ? start.slice(0, -1) : start}…`
 }
 
+/** The rate limiter the report forms spend `report` and `reportGlobal` of. */
+export interface ReportsRateLimiter {
+  limit(ctx: never, name: never, options?: never): Promise<unknown>
+}
+
 /**
  * Build the report functions over the backend component. `setupAdmin`
  * calls it when the app passes `reports`.
  *
  * @internal
  */
-export function createReports(components: { backend: unknown, rateLimiter?: unknown }, options: ReportsOptions, deps: { email: Pick<Email, 'sendTemplate'>, administrators: Administrators, reportPath: string }) {
+export function createReports(components: { backend: unknown, rateLimiter?: unknown }, options: ReportsOptions, deps: { email: Pick<Email, 'sendTemplate'>, administrators: Administrators, reportPath: string, rateLimiter?: ReportsRateLimiter }) {
   if (typeof options?.describe !== 'function' || typeof options.hide !== 'function') {
     throw new TypeError('[nuxt-backend] setupAdmin({ reports }): `describe` and `hide` are functions: what a reported thing is, and how it is hidden.')
   }
@@ -396,10 +399,11 @@ export function createReports(components: { backend: unknown, rateLimiter?: unkn
   const refs = backend.reports
   const reads = createAccessReads(backend.adapter.findOne)
   const { email, administrators } = deps
+  const fn = packagedBuilders({ components: components as never, administrators })
   const audit = setupAudit(components as never)
-  const limiter = components.rateLimiter
+  const limiter = (deps.rateLimiter as RateLimiter<{ report: typeof DEFAULT_LIMITS.report, reportGlobal: typeof DEFAULT_LIMITS.reportGlobal }> | undefined) ?? (components.rateLimiter
     ? new RateLimiter(components.rateLimiter as never, { report: DEFAULT_LIMITS.report, reportGlobal: DEFAULT_LIMITS.reportGlobal })
-    : undefined
+    : undefined)
 
   /** A subject's id as an id of its table, or `null` when it is none (or the table is not the app's). */
   const normalized = (ctx: GenericQueryCtx<GenericDataModel>, subject: { table: string, id: string }): ReportSubject | null => {
@@ -417,7 +421,9 @@ export function createReports(components: { backend: unknown, rateLimiter?: unkn
     const id = normalized(ctx, subject)
     if (!id) return null
     try {
-      return (await options.describe(ctx, id)) ?? null
+      const described = await options.describe(ctx, id)
+      // What the functions hand on, whatever else the app's answer holds.
+      return described ? { title: described.title, ...(described.url !== undefined ? { url: described.url } : {}), ...(described.authorId !== undefined ? { authorId: described.authorId } : {}), ...(described.files !== undefined ? { files: described.files } : {}) } : null
     }
     catch (error) {
       logBackend('warn', 'reports.describe_failed', 'reports.describe threw for a reported row: the Reports tab shows it as gone.', error)
@@ -462,19 +468,18 @@ export function createReports(components: { backend: unknown, rateLimiter?: unkn
     }
   }
 
-  const reportContent = mutationGeneric({
+  const reportContent = fn.mutation('reportContent', {
+    // A report is the person's own: an administrator visiting the account makes none.
+    policy: { access: 'user', sensitive: true },
     args: { subject: vSubject, reason: vReason, details: v.optional(v.string()), website: v.optional(v.string()) },
     returns: v.null(),
     handler: async (ctx, args) => {
-      const identity = await ctx.auth.getUserIdentity()
-      if (!identity) throw backendError('unauthenticated', {}, '[nuxt-backend] Sign in to report content, or use the report form.')
+      const identity = (await ctx.auth.getUserIdentity())!
       // The honeypot, a field people never see: a form that filled it is a bot's, and files nothing.
       if (args.website?.trim()) {
         logBackend('info', 'reports.honeypot', 'A report filled the honeypot; nothing was filed.')
         return null
       }
-      // A report is the person's own: an administrator visiting the account makes none.
-      refuseCaller(identity as unknown as Record<string, unknown>, { impersonation: 'refused' }, 'reportContent')
       const account = await reads.account(ctx, identity.subject)
       if (!account || account.banned) throw backendError('forbidden', { reason: 'banned' }, '[nuxt-backend] This account cannot report content.')
       const subject = checkedSubject(args.subject)
@@ -486,7 +491,8 @@ export function createReports(components: { backend: unknown, rateLimiter?: unkn
     },
   })
 
-  const sendNotice = actionGeneric({
+  const sendNotice = fn.action('sendNotice', {
+    policy: { access: 'public' },
     args: {
       url: v.string(),
       reason: vReason,
@@ -526,8 +532,10 @@ export function createReports(components: { backend: unknown, rateLimiter?: unkn
     },
   })
 
-  const getAppeal = queryGeneric({
+  const getAppeal = fn.query('getAppeal', {
+    policy: { access: 'public' },
     args: { token: v.string() },
+    returns: v.union(vAppealView, v.null()),
     handler: async (ctx, { token }): Promise<AppealView | null> => {
       if (typeof token !== 'string' || token.length < 16 || token.length > 128) return null
       const found = await ctx.runQuery(refs.appealOf, { tokenHash: await sha256Hex(token) })
@@ -537,7 +545,8 @@ export function createReports(components: { backend: unknown, rateLimiter?: unkn
     },
   })
 
-  const appealDecision = mutationGeneric({
+  const appealDecision = fn.mutation('appealDecision', {
+    policy: { access: 'public' },
     args: { token: v.string(), text: v.string() },
     returns: v.null(),
     handler: async (ctx, args) => {
@@ -553,10 +562,12 @@ export function createReports(components: { backend: unknown, rateLimiter?: unkn
     },
   })
 
-  const getReports = queryGeneric({
+  const getReports = fn.query('getReports', {
+    policy: { access: 'admin' },
     args: {},
-    handler: async (ctx): Promise<ReportsConsole | null> => {
-      if (!await isAdministratorNow(ctx, reads, administrators, 'getReports')) return null
+    // Refused (`forbidden`) to anyone but an administrator now, in person.
+    returns: vReportsConsole,
+    handler: async (ctx): Promise<ReportsConsole> => {
       const rows = await ctx.runQuery(refs.reportsConsole, {})
       const subjects: ReportedSubject[] = rows.subjects.map(subjectView)
       const described = describedOnce(ctx)
@@ -614,11 +625,12 @@ export function createReports(components: { backend: unknown, rateLimiter?: unkn
     return ids
   }
 
-  const decideReport = mutationGeneric({
+  const decideReport = fn.mutation('decideReport', {
+    policy: { access: 'admin', recentSignIn: true },
     args: { subject: v.optional(vSubject), notice: v.optional(v.string()), action: v.union(v.literal('hide'), v.literal('dismiss')), reason: v.string(), ground: v.optional(v.union(v.literal('illegal'), v.literal('terms'))) },
     returns: v.null(),
     handler: async (ctx, args) => {
-      const adminId = await requireAdministratorInPerson(ctx, reads, administrators, 'decideReport')
+      const adminId = await callerId(ctx)
       const reason = text(args.reason, 'reason', true)!
       const ground = args.ground ?? 'terms'
       if (!args.subject === !args.notice) throw backendError('invalid_input', { field: 'subject' }, '[nuxt-backend] decideReport: name the `subject`, or a `notice` sent without one.')
@@ -687,11 +699,12 @@ export function createReports(components: { backend: unknown, rateLimiter?: unkn
     }, { idempotencyKey: `nuxt-backend:content-restricted:${decided.decisionId}` })
   }
 
-  const flagCrime = mutationGeneric({
+  const flagCrime = fn.mutation('flagCrime', {
+    policy: { access: 'admin', recentSignIn: true },
     args: { subject: v.optional(vSubject), notice: v.optional(v.string()), note: v.optional(v.string()) },
     returns: v.null(),
     handler: async (ctx, args) => {
-      const adminId = await requireAdministratorInPerson(ctx, reads, administrators, 'flagCrime')
+      const adminId = await callerId(ctx)
       if (!args.subject === !args.notice) throw backendError('invalid_input', { field: 'subject' }, '[nuxt-backend] flagCrime: name the `subject`, or a `notice` sent without one.')
       const note = text(args.note, 'note', false)
       const subject = args.subject ? checkedSubject(args.subject) : undefined
@@ -702,11 +715,12 @@ export function createReports(components: { backend: unknown, rateLimiter?: unkn
     },
   })
 
-  const decideAppeal = mutationGeneric({
+  const decideAppeal = fn.mutation('decideAppeal', {
+    policy: { access: 'admin', recentSignIn: true },
     args: { appealId: v.string(), outcome: v.union(v.literal('uphold'), v.literal('reverse')), reason: v.string() },
     returns: v.null(),
     handler: async (ctx, args) => {
-      const adminId = await requireAdministratorInPerson(ctx, reads, administrators, 'decideAppeal')
+      const adminId = await callerId(ctx)
       const reason = text(args.reason, 'reason', true)!
       const outcome = args.outcome === 'reverse' ? 'reversed' as const : 'upheld' as const
       const decided = await ctx.runMutation(refs.decideAppeal, { appeal: args.appealId, outcome, reason, by: adminId })

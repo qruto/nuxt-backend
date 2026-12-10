@@ -19,8 +19,40 @@ import { backendError } from './errors.js'
 // caller.
 
 /**
+ * What guards a signed-in caller's function beyond its access: `sensitive`
+ * refuses a session an administrator opened by impersonating the person;
+ * `recentSignIn`, on a mutation or an action, takes a sign-in from the last
+ * ten minutes (`true`) or the last that many milliseconds, and refuses a
+ * visit too. A query is not rerun as time passes, so it takes no window.
+ */
+type PolicyGuards<Kind extends 'query' | 'mutation' | 'action'> = { sensitive?: true }
+  & (Kind extends 'query' ? unknown : { recentSignIn?: true | number })
+
+/**
+ * Who may call a function, and what else it takes: one type for the
+ * package's functions and an app's own, discriminated on `access`.
+ *
+ * - `'public'`: anyone, signed in or not.
+ * - `'user'`: a signed-in person; `entity` acts for the billing entity
+ *   (`'read'`: anyone in it, `'manage'`: someone who manages its billing).
+ * - `'member'`: a member of the active workspace, read fresh; `roles` narrows
+ *   it to those workspace roles.
+ * - `'admin'`: an administrator, role read fresh, in person: an
+ *   administrator acting as someone is refused.
+ * - `'internal'`: the package, your backend code and `npx convex run`.
+ *
+ * `feature` is a feature the caller's plan must include (`feature_required`).
+ */
+export type Policy<Kind extends 'query' | 'mutation' | 'action' = 'mutation'>
+  = | { access: 'public' | 'internal' }
+    | ({ access: 'user', entity?: 'read' | 'manage', feature?: string } & PolicyGuards<Kind>)
+    | ({ access: 'member', roles?: readonly string[], feature?: string } & PolicyGuards<Kind>)
+    | ({ access: 'admin' } & PolicyGuards<Kind>)
+
+/**
  * How a session was opened, for the functions that refuse some kinds. An
- * impersonated session may read but not spend or change billing.
+ * impersonated session may read but not spend or change billing. The rule
+ * a {@link Policy} is checked by.
  */
 export interface CallerRule {
   /** A session an administrator opened by impersonating the caller: `'allowed'` unless refused. */

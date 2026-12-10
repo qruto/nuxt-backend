@@ -43,17 +43,15 @@ describe('Convex component client bridge', () => {
     expect(Object.keys(clientBridge).sort()).toEqual(['APIError', 'setupAuth', 'storesLastSignInCookie'])
   })
 
-  it('remounts the auth queries through setupAuth', async () => {
+  it('builds the auth functions on the package\'s own builder, not the one it is passed', async () => {
     const queryBuilder = vi.fn(definition => definition)
 
     const authApi = clientBridge.setupAuth({ backend: fakeAppComponent }, queryBuilder as never, { email })
 
-    // One query per api member: getAuthUser, the authConfig diagnostics,
-    // the session list and the new-device alerts (updateProfile and
-    // revokeSession are mutationGeneric, not built here). Workspaces are
-    // read through useWorkspace, never here.
-    expect(queryBuilder).toHaveBeenCalledTimes(4)
-    expect(queryBuilder).toHaveBeenCalledWith(expect.objectContaining({ args: {} }))
+    // Every function names its policy, args and returns on the package's
+    // builder; the app's query builder is left alone. Workspaces are read
+    // through useWorkspace, never here.
+    expect(queryBuilder).not.toHaveBeenCalled()
     expect(authApi).toHaveProperty('getAuthUser')
     expect(authApi).toHaveProperty('authConfig')
     expect(authApi).not.toHaveProperty('listWorkspaces')
@@ -62,7 +60,7 @@ describe('Convex component client bridge', () => {
     expect(authApi).toHaveProperty('listSessions')
     expect(authApi).toHaveProperty('revokeSession')
     // The diagnostics query reports the resolved paths for doctor to compare.
-    const config = await (authApi.authConfig as unknown as { handler: () => Promise<Record<string, string>> }).handler()
+    const config = await (authApi.authConfig as unknown as { _handler: (ctx: unknown, args: unknown) => Promise<Record<string, string>> })._handler({}, {})
     expect(config).toEqual({ paths: DEFAULT_BACKEND_PATHS })
   })
 
@@ -108,7 +106,7 @@ describe('Convex component client bridge', () => {
   it('takes its paths from the generated file, and refuses the removed basePath and a path that is not one', async () => {
     const queryBuilder = vi.fn(definition => definition)
     const auth = clientBridge.setupAuth({ backend: fakeAppComponent }, queryBuilder as never, { email, paths: { authRoute: '/auth', acceptInvitation: '/join' } })
-    const config = await (auth.authConfig as unknown as { handler: () => Promise<{ paths: Record<string, string> }> }).handler()
+    const config = await (auth.authConfig as unknown as { _handler: (ctx: unknown, args: unknown) => Promise<{ paths: Record<string, string> }> })._handler({}, {})
     expect(config.paths).toMatchObject({ authRoute: '/auth', acceptInvitation: '/join', security: '/security' })
     expect(() => clientBridge.setupAuth({ backend: fakeAppComponent }, vi.fn() as never, { email, basePath: '/auth' } as never)).toThrow('no longer takes `basePath`')
     // Once a fallback, now overridden by the paths file: refused, not dropped.
@@ -120,7 +118,7 @@ describe('Convex component client bridge', () => {
     const queryBuilder = vi.fn(definition => definition)
     const account = { forget: vi.fn(), soleOwnerships: vi.fn(), keepPath: '/account/stay' }
     const auth = clientBridge.setupAuth({ backend: fakeAppComponent }, queryBuilder as never, { email, account: account as never, paths: { keepAccount: '/keep' } })
-    const config = await (auth.authConfig as unknown as { handler: () => Promise<{ paths: Record<string, string> }> }).handler()
+    const config = await (auth.authConfig as unknown as { _handler: (ctx: unknown, args: unknown) => Promise<{ paths: Record<string, string> }> })._handler({}, {})
     expect(config.paths.keepAccount).toBe('/account/stay')
   })
 })
@@ -200,7 +198,7 @@ describe('profile api', () => {
       }),
     }))
 
-    await expect(api.updateProfile._handler(identityCtx({}), { name: 'Ada' })).rejects.toThrow('Sign in')
+    await expect(api.updateProfile._handler(identityCtx({}), { name: 'Ada' })).rejects.toThrow('Unauthenticated')
     await expect(api.updateProfile._handler(ctx, { name: '   ' })).rejects.toThrow('1-256')
   })
 })

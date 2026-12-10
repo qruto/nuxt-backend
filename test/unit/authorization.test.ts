@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { type AuthorizationCtx, createAuthorization, defineSetUserRole } from '../../src/convex/core/authorization'
 import { getBackendError } from '#hub/errors'
+import { packagedBuilders } from '../../src/convex/core/packaged'
 
 const component = { backend: { adapter: { findOne: {} as never, updateOne: {} as never }, audit: { record: {} as never } } }
 
@@ -154,7 +155,7 @@ describe('setUserRole', () => {
   const handlerOf = (registered: unknown) => (registered as { _handler: (ctx: unknown, args: { email: string, role: string }) => Promise<null> })._handler
 
   it('registers an internal mutation that updates the role by email', async () => {
-    const setUserRole = defineSetUserRole(component)
+    const setUserRole = defineSetUserRole(component, packagedBuilders({ components: component as never }))
     expect(setUserRole.isInternal).toBe(true)
     const definition = { handler: handlerOf(setUserRole) }
     const runQuery = vi.fn(async () => ({ _id: 'user-1' }))
@@ -166,7 +167,7 @@ describe('setUserRole', () => {
   })
 
   it('throws when no user matches the email', async () => {
-    const definition = { handler: handlerOf(defineSetUserRole(component)) }
+    const definition = { handler: handlerOf(defineSetUserRole(component, packagedBuilders({ components: component as never }))) }
     const runQuery = vi.fn(async () => null)
     await expect(definition.handler({ runQuery, runMutation: vi.fn() }, { email: 'x@x.co', role: 'admin' }))
       .rejects.toThrow(/No user/)
@@ -218,5 +219,36 @@ describe('requireRecentSignIn', () => {
     expect(await authorization.requireUser(inQuery)).toMatchObject({ id: 'user-1' })
     const inMutation = { ...fakeCtx(recent), db: { get: vi.fn(), insert: vi.fn() } }
     expect(await authorization.requireRecentSignIn(inMutation)).toMatchObject({ id: 'user-1' })
+  })
+})
+
+describe('the package\'s builder', () => {
+  const handlerOf = (registered: unknown) => (registered as { _handler: (ctx: unknown, args: Record<string, never>) => Promise<unknown> })._handler
+  const define = (fn: ReturnType<typeof packagedBuilders>, kind: 'query' | 'mutation' | 'action', policy: Record<string, unknown>) =>
+    (fn[kind] as (name: string, definition: unknown) => unknown)('aFunction', { policy, args: {}, returns: {} as never, handler: async () => 'done' })
+
+  it('refuses a policy that asks for an entity, until the entity check is enforced', () => {
+    const fn = packagedBuilders({ components: component as never })
+    expect(() => define(fn, 'query', { access: 'user', entity: 'read' })).toThrow(/entity is not checked yet/)
+    expect(() => define(fn, 'mutation', { access: 'user' })).not.toThrow()
+  })
+
+  it('spends the write limit on a user\'s or a member\'s write, keyed by the caller, and none on a read', async () => {
+    const limit = vi.fn(async () => ({ ok: true }))
+    const fn = packagedBuilders({ components: component as never, rateLimiter: { limit } as never })
+    const ctx = fakeCtx(signedIn, { user: { role: 'user' } })
+    expect(await handlerOf(define(fn, 'mutation', { access: 'user' }))(ctx, {})).toBe('done')
+    expect(limit).toHaveBeenCalledWith(ctx, 'write', { key: 'user-1', throws: true })
+    limit.mockClear()
+    await handlerOf(define(fn, 'query', { access: 'user' }))(ctx, {})
+    await handlerOf(define(fn, 'mutation', { access: 'public' }))(ctx, {})
+    expect(limit).not.toHaveBeenCalled()
+  })
+
+  it('checks the caller before it spends, so a refused caller spends nothing', async () => {
+    const limit = vi.fn(async () => ({ ok: true }))
+    const fn = packagedBuilders({ components: component as never, rateLimiter: { limit } as never })
+    await expect(handlerOf(define(fn, 'mutation', { access: 'user' }))(fakeCtx(null), {})).rejects.toMatchObject({ data: { code: 'unauthenticated' } })
+    expect(limit).not.toHaveBeenCalled()
   })
 })

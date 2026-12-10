@@ -91,9 +91,8 @@ credits and gifts.
   change scheduled for the next period (`cancelPendingChange()` undoes it), `isPastDue` a failed
   payment to update in the portal.
 - Enforce a feature in the function, never only in the UI: `billing.requireFeature(ctx, 'key')`
-  (or `billing.hasFeature` for a yes or no), or a function built with `withFeature('key')` from `backend/functions.ts`,
-  the `workspace` tier plus the feature (the one `createFunctions` call takes `billing`, so
-  `billing.ts` never imports `functions.ts`). Both read the entitlement cache, never the
+  (or `billing.hasFeature` for a yes or no), or a `user` or `member` function that declares
+  `feature: 'key'` beside `args`. Both read the entitlement cache, never the
   provider, and refuse with `feature_required`, whose `plans` are the plans on sale that include
   the feature. With `billTo: 'user'`, or behind another tier, call `billing.requireFeature` in
   the handler.

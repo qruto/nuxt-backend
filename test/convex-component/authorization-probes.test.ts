@@ -584,15 +584,12 @@ const PAST_THE_GATE: Record<string, string[]> = {
   'backend:noteWaitlist': ['id'],
 }
 
-/** Actions that answer a refused caller `null`, as a query does. */
-const NULL_REFUSES = new Set(['backend:getWaitlistCaps'])
-
 /** Call `path` (its registry key) as `calledAs`, where an app mounts it under another module. */
 async function attempt(caller: Caller, kind: Kind, path: string, args: Record<string, unknown>, probe: Probe | 'principal', rule: string | null, calledAs = path): Promise<Outcome> {
   try {
     const run = caller[kind] as (ref: FunctionReference<Kind>, args: Record<string, unknown>) => Promise<unknown>
     const result = await run(makeFunctionReference<typeof kind>(calledAs), args)
-    if ((kind === 'query' || NULL_REFUSES.has(path)) && result === null) return { through: false, rateLimited: false, detail: 'null' }
+    if (kind === 'query' && result === null) return { through: false, rateLimited: false, detail: 'null' }
     return { through: true, rateLimited: false, detail: `returned ${JSON.stringify(result)?.slice(0, 120)}` }
   }
   catch (error) {
@@ -786,7 +783,7 @@ describe.each(SANDBOX_ADMIN)('%s on a sandbox', (path, policy, surface) => {
     const { caller, owned } = await probeWorld(policy, 'principal', surface, { passkeyOnly: true, signInMethod })
     const run = caller[kind] as (ref: FunctionReference<Kind>, args: Record<string, unknown>) => Promise<unknown>
     // A read answers a refused caller `null`, as the main probes count it.
-    const nullRefuses = kind === 'query' || NULL_REFUSES.has(path)
+    const nullRefuses = kind === 'query'
     return run(makeFunctionReference<typeof kind>(path), ARGS[path]?.(owned) ?? {}).then(result => ({ result, error: null, nullRefuses }), (error: unknown) => ({ result: undefined, error, nullRefuses }))
   }
 

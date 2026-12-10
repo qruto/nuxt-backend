@@ -233,6 +233,17 @@ describe('useAdminDirectory', () => {
     expect(admin.isReady.value).toBe(false)
   })
 
+  it('reads a refused account or workspace as nothing, with forbidden in error, not as loading', () => {
+    const refused = new ConvexError({ code: 'forbidden', reason: 'admin_only', message: 'getUser is for administrators.' })
+    answers.set(key('admin:listUsers', firstPage()), refused)
+    answers.set(key('admin:getUser', { userId: 'ada' }), refused)
+    answers.set(key('admin:getWorkspace', { workspaceId: 'w1' }), refused)
+    const admin = inSetup(() => useAdminDirectory({ api, userId: 'ada', workspaceId: 'w1' }))
+    expect([admin.user.value, admin.workspace.value]).toEqual([null, null])
+    expect(admin.isLoading.value).toBe(false)
+    expect(admin.error.value).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
+  })
+
   it('runs the admin routes with their own arguments, and opens a visit in a workspace', async () => {
     const admin = inSetup(() => useAdminDirectory({ api }))
     await admin.setRole('ada', 'admin')

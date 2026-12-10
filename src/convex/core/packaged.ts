@@ -1,0 +1,240 @@
+import {
+  actionGeneric,
+  type GenericActionCtx,
+  type GenericDataModel,
+  type GenericMutationCtx,
+  type GenericQueryCtx,
+  internalActionGeneric,
+  internalMutationGeneric,
+  internalQueryGeneric,
+  mutationGeneric,
+  queryGeneric,
+  type RegisteredAction,
+  type RegisteredMutation,
+  type RegisteredQuery,
+} from 'convex/server'
+import type { GenericValidator, Infer, ObjectType, PropertyValidators, VObject } from 'convex/values'
+import { type AuthorizationComponents, type AuthorizationCtx, createAuthorization } from './authorization.js'
+import { RECENT_SIGN_IN_SECONDS } from './constants.js'
+import { backendError, getBackendError } from './errors.js'
+import { type AdapterFindOne, type Administrators, createAccessReads, type Policy, refuseStaleSignIn, requireAdministratorNow } from './policy.js'
+
+// The one builder the package makes its own functions with. Each function
+// names its policy beside its `args` and `returns`, all three required by
+// type, and the policy is checked before the handler runs: who may call it
+// (`access`), whether an administrator acting as someone may, how recent a
+// sign-in it takes, and the plan feature it needs. The policy rides on the
+// registered function (`Symbol.for('nuxt-backend.policy')`), so the manifest lists it and the probe
+// suite holds every packaged function to it.
+//
+// Impersonation is one rule, not a choice: while an administrator
+// impersonates a person, every `admin`, `sensitive` and `recentSignIn`
+// policy refuses as `forbidden`, reason `impersonating`.
+//
+// A query whose `returns` admits `null` answers a caller its policy refuses
+// with `null`, as the package's reads always have: a reactive client settles
+// on it instead of retrying, and the next sign-in reruns the query. An
+// administrator's read, any other query, and every mutation and action throw
+// the refusal: the console reads `forbidden` from the query's error.
+
+type Kind = 'query' | 'mutation' | 'action'
+
+/** A function's arguments: a record of validators, or one `v.object`. */
+type ArgsValidator = PropertyValidators | VObject<Record<string, unknown>, PropertyValidators, 'required', string>
+/** What a function's handler receives for its `args`. */
+type ArgsOf<A extends ArgsValidator> = A extends PropertyValidators ? ObjectType<A> : A extends GenericValidator ? Infer<A> : never
+
+/** What a packaged function's policy is checked against. */
+export interface PackagedDeps {
+  /** The `backend` component, whose auth adapter every fresh check reads through. */
+  components: AuthorizationComponents
+  /** Who counts as an administrator: the admin roles and the accounts named by id. Default `admin`, nobody by id. */
+  administrators?: Administrators
+  /** The plan-feature check a `feature` policy asks; without it, defining one throws. */
+  requireFeature?: (ctx: AuthorizationCtx, feature: string) => Promise<void>
+  /**
+   * The backend's one rate limiter: every `user` and `member` mutation and
+   * action spends its `write` limit, keyed by the caller, as an app's own
+   * writes do. Without it, the package's writes spend only what their
+   * handlers ask.
+   */
+  rateLimiter?: PackagedRateLimiter | undefined
+}
+
+/** A rate limiter that defines the `write` limit. */
+export interface PackagedRateLimiter {
+  limit: (ctx: never, name: never, options?: never) => Promise<unknown>
+}
+
+/** A packaged function's definition: its policy, its validators and its handler. */
+export interface PackagedDefinition<K extends Kind, Ctx, A extends ArgsValidator, R extends GenericValidator> {
+  policy: Policy<K>
+  args: A
+  returns: R
+  handler: (ctx: Ctx, args: ArgsOf<A>) => Infer<R> | Promise<Infer<R>>
+}
+
+type Visibility<P> = P extends { access: 'internal' } ? 'internal' : 'public'
+
+const POLICY = Symbol.for('nuxt-backend.policy')
+
+/**
+ * The id of the account a packaged function runs for, once its policy let
+ * the caller through: the token's subject.
+ *
+ * @internal
+ */
+export async function callerId(ctx: { auth: { getUserIdentity: () => Promise<{ subject: string } | null> } }): Promise<string> {
+  const identity = await ctx.auth.getUserIdentity()
+  if (!identity) throw backendError('unauthenticated', {}, '[nuxt-backend] sign in first.')
+  return identity.subject
+}
+
+/** A policy's optional fields, whatever its access and kind. */
+function guardsOf(policy: Policy<Kind>): { recentSignIn?: true | number, sensitive?: true, feature?: string, roles?: readonly string[] } {
+  return policy as never
+}
+
+/** A recent sign-in a policy asks, in seconds: `true` is the package's ten minutes, a number is milliseconds. */
+function signInSeconds(policy: Policy<Kind>): number | undefined {
+  const window = guardsOf(policy).recentSignIn
+  if (window === undefined) return undefined
+  if (window === true) return RECENT_SIGN_IN_SECONDS
+  return Math.ceil(window / 1000)
+}
+
+/** Refuse a policy that cannot work when the function is defined, so the push fails rather than its first call. */
+function checkPolicy(policy: Policy<Kind>, kind: Kind, deps: PackagedDeps, name: string): void {
+  const access = (policy as { access?: unknown })?.access
+  if (!['public', 'internal', 'user', 'member', 'admin'].includes(access as string)) {
+    throw new TypeError(`[nuxt-backend] ${name}: a policy's access is 'public', 'internal', 'user', 'member' or 'admin', not ${JSON.stringify(access)}.`)
+  }
+  const window = guardsOf(policy).recentSignIn
+  if (window !== undefined) {
+    if (kind === 'query') throw new TypeError(`[nuxt-backend] ${name}: recentSignIn is for mutations and actions: a query is not rerun as time passes.`)
+    if (window !== true && (!Number.isFinite(window) || window <= 0)) throw new TypeError(`[nuxt-backend] ${name}: recentSignIn is true or a number of milliseconds above 0, not ${String(window)}.`)
+  }
+  // `entity` is the spec's billing-entity check; until it is enforced, a policy that asks for it is refused rather than passed.
+  if ((policy as { entity?: unknown }).entity !== undefined) {
+    throw new TypeError(`[nuxt-backend] ${name}: a policy's entity is not checked yet: check the billing entity in the handler.`)
+  }
+  if (guardsOf(policy).feature !== undefined && !deps.requireFeature) {
+    throw new TypeError(`[nuxt-backend] ${name}: a feature policy needs billing.`)
+  }
+}
+
+/**
+ * Check a policy against the caller, or throw the refusal: `unauthenticated`
+ * for nobody signed in, `forbidden` with its reason for anyone the access
+ * leaves out, `reauthentication_required` for an old sign-in. Writes read the
+ * account fresh; reads trust the token's claims, except an administrator's,
+ * whose role is read fresh every time.
+ */
+async function enforce(ctx: AuthorizationCtx, policy: Policy<Kind>, kind: Kind, deps: Required<Pick<PackagedDeps, 'administrators'>> & PackagedDeps, name: string): Promise<void> {
+  if (policy.access === 'public' || policy.access === 'internal') return
+  const write = kind !== 'query'
+  const within = signInSeconds(policy)
+  const { sensitive, feature, roles } = guardsOf(policy)
+  const inPerson = within !== undefined || sensitive === true
+  const authorization = authorizationOf(deps.components)
+  if (policy.access === 'admin') {
+    // In person always: an administrator acting as someone is refused here, whatever the function.
+    const reads = readsOf(deps.components)
+    await requireAdministratorNow(ctx, reads, deps.administrators, name)
+    if (within !== undefined) refuseStaleSignIn(((await ctx.auth.getUserIdentity()) ?? {}) as Record<string, unknown>, within, name)
+    return
+  }
+  const rule = { fresh: write, ...(inPerson ? { impersonation: 'refused' as const } : {}) }
+  if (policy.access === 'member') {
+    const { user } = await authorization.requireWorkspace(ctx, { ...rule, ...(roles ? { role: [...roles] } : {}) })
+    if (feature !== undefined) await deps.requireFeature!(ctx, feature)
+    refuseStaleSignIn(user.claims, within, name)
+    return
+  }
+  const user = await authorization.requireUser(ctx, rule)
+  if (feature !== undefined) await deps.requireFeature!(ctx, feature)
+  refuseStaleSignIn(user.claims, within, name)
+}
+
+// One authorization and one set of reads per component handle: the reads
+// memoize per call, so every check of one invocation shares them.
+const authorizations = new WeakMap<object, ReturnType<typeof createAuthorization>>()
+const readSets = new WeakMap<object, ReturnType<typeof createAccessReads>>()
+function authorizationOf(components: AuthorizationComponents) {
+  let found = authorizations.get(components)
+  if (!found) authorizations.set(components, found = createAuthorization(components))
+  return found
+}
+function readsOf(components: AuthorizationComponents) {
+  let found = readSets.get(components)
+  if (!found) readSets.set(components, found = createAccessReads(components.backend.adapter.findOne as AdapterFindOne))
+  return found
+}
+
+/** The codes that refuse a caller for who they are: a read answers them `null` where its validator lets it. */
+const READ_REFUSALS = new Set(['unauthenticated', 'forbidden', 'no_workspace'])
+
+/** Whether a return validator takes `null`: `v.null()`, or a union with it. `v.any()` does not count: a read says so. */
+function admitsNull(validator: GenericValidator): boolean {
+  const { kind, members } = validator as { kind: string, members?: GenericValidator[] }
+  return kind === 'null' || (kind === 'union' && (members ?? []).some(admitsNull))
+}
+
+/** Mark a registered function with the policy it checks. */
+function marked<F extends object>(fn: F, policy: Policy<Kind>): F {
+  Object.defineProperty(fn, POLICY, { value: policy, enumerable: false })
+  return fn
+}
+
+/**
+ * The package's builders over one domain's dependencies: `query`,
+ * `mutation` and `action`, each taking `{ policy, args, returns, handler }`.
+ * A policy of `access: 'internal'` registers an internal function; every
+ * other one a public function that checks its caller first. `name` names
+ * the function in a refusal's log line.
+ *
+ * @internal
+ */
+export function packagedBuilders(deps: PackagedDeps) {
+  const resolved = { ...deps, administrators: deps.administrators ?? { roles: ['admin'], userIds: [] } }
+  const wrap = <Ctx extends AuthorizationCtx, A, Out>(kind: Kind, name: string, definition: { policy: Policy<Kind>, returns: GenericValidator, handler: (ctx: Ctx, args: A) => Out }) => {
+    const { policy, handler } = definition
+    // An administrator's read refuses in words: the console reads `forbidden` from `error`.
+    const nullable = kind === 'query' && policy.access !== 'admin' && admitsNull(definition.returns)
+    const spendsWrite = kind !== 'query' && (policy.access === 'user' || policy.access === 'member') && resolved.rateLimiter !== undefined
+    return async (ctx: Ctx, args: A) => {
+      try {
+        await enforce(ctx, policy, kind, resolved, name)
+      }
+      catch (error) {
+        if (nullable && READ_REFUSALS.has(getBackendError(error)?.code ?? '')) return null
+        throw error
+      }
+      if (spendsWrite) await resolved.rateLimiter!.limit(ctx as never, 'write' as never, { key: await callerId(ctx), throws: true } as never)
+      return handler(ctx, args)
+    }
+  }
+
+  function query<P extends Policy<'query'>, A extends ArgsValidator, R extends GenericValidator>(name: string, definition: PackagedDefinition<'query', GenericQueryCtx<GenericDataModel>, A, R> & { policy: P }): RegisteredQuery<Visibility<P>, ArgsOf<A>, Promise<Infer<R>>> {
+    checkPolicy(definition.policy, 'query', resolved, name)
+    const build = definition.policy.access === 'internal' ? internalQueryGeneric : queryGeneric
+    return marked(build({ args: definition.args, returns: definition.returns, handler: wrap('query', name, definition) } as never), definition.policy) as never
+  }
+
+  function mutation<P extends Policy<'mutation'>, A extends ArgsValidator, R extends GenericValidator>(name: string, definition: PackagedDefinition<'mutation', GenericMutationCtx<GenericDataModel>, A, R> & { policy: P }): RegisteredMutation<Visibility<P>, ArgsOf<A>, Promise<Infer<R>>> {
+    checkPolicy(definition.policy, 'mutation', resolved, name)
+    const build = definition.policy.access === 'internal' ? internalMutationGeneric : mutationGeneric
+    return marked(build({ args: definition.args, returns: definition.returns, handler: wrap('mutation', name, definition) } as never), definition.policy) as never
+  }
+
+  function action<P extends Policy<'action'>, A extends ArgsValidator, R extends GenericValidator>(name: string, definition: PackagedDefinition<'action', GenericActionCtx<GenericDataModel>, A, R> & { policy: P }): RegisteredAction<Visibility<P>, ArgsOf<A>, Promise<Infer<R>>> {
+    checkPolicy(definition.policy, 'action', resolved, name)
+    const build = definition.policy.access === 'internal' ? internalActionGeneric : actionGeneric
+    return marked(build({ args: definition.args, returns: definition.returns, handler: wrap('action', name, definition) } as never), definition.policy) as never
+  }
+
+  return { query, mutation, action }
+}
+
+/** The builders {@link packagedBuilders} makes. @internal */
+export type PackagedBuilders = ReturnType<typeof packagedBuilders>

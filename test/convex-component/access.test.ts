@@ -228,7 +228,7 @@ describe('invite codes and access links', () => {
   test('only administrators make and revoke them', async () => {
     const ada = await asUser(t)
     expect(await refusalOf(ada.mutation(createInvite, { kind: 'code', label: 'mine', maxUses: 1 }))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
-    expect(await ada.query(getAccessConsole, {})).toBeNull()
+    expect(await refusalOf(ada.query(getAccessConsole, {}))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
   })
 })
 

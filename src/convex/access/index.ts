@@ -1,5 +1,5 @@
 import { RateLimiter } from '@convex-dev/rate-limiter'
-import { type Auth, type FunctionReference, type GenericActionCtx, type GenericDataModel, internalActionGeneric, makeFunctionReference, mutationGeneric, queryGeneric, type RegisteredAction, type RegisteredMutation, type RegisteredQuery } from 'convex/server'
+import { type Auth, type FunctionReference, type GenericActionCtx, type GenericDataModel, makeFunctionReference, type RegisteredAction, type RegisteredMutation, type RegisteredQuery } from 'convex/server'
 import { v } from 'convex/values'
 import {
   ACCESS_PHASES,
@@ -21,7 +21,7 @@ import {
   newInviteCode,
   newLinkToken,
 } from './tickets.js'
-import { DEFAULT_ADMIN_ROLES, IMPERSONATED_BY_CLAIM } from '../core/constants.js'
+import { DEFAULT_ADMIN_ROLES } from '../core/constants.js'
 import { ACCESS_INVITATION_FUNCTION } from '../core/function-names.js'
 import { checkedWaitlistRule, statusToken, type WaitlistBoostRule, type WaitlistOptions, type WaitlistRule } from './waitlist/rules.js'
 import { readEnv } from '../core/delivery.js'
@@ -33,7 +33,9 @@ import type { EmailMessage, EmailRenderContext } from '../email/templates.js'
 import { logBackend } from '../core/log.js'
 import { type BackendPaths, resolveBackendPaths } from '../core/paths.js'
 import type { EmailPreferences } from '../email/preferences/index.js'
-import { type AdapterFindOne, type Administrators, createAccessReads, isAdministratorNow, ownCaller, requireAdministratorInPerson } from '../core/policy.js'
+import { type AdapterFindOne, type Administrators, createAccessReads } from '../core/policy.js'
+import { callerId, type PackagedBuilders, packagedBuilders, type PackagedRateLimiter } from '../core/packaged.js'
+import { vAccessConsole, vAccessPhase, vAccessPhaseState, vAdmitResult, vInviteStatus, vMemberTicket } from './validators.js'
 import { DEFAULT_LIMITS } from '../core/rate-limit.js'
 
 // Launch phases, invite codes, access links and invitations by address:
@@ -131,8 +133,8 @@ export interface AccessApi {
    * signed-in caller, `inviteCheckGlobal` across the deployment).
    */
   checkInvite: RegisteredMutation<'public', { code: string }, Promise<{ status: InviteStatus }>>
-  /** The Access tab: the phase, the codes and links, the member tickets, the invitations by address. `null` for anyone who is not an administrator now. */
-  getAccessConsole: RegisteredQuery<'public', Record<string, never>, Promise<AccessConsole | null>>
+  /** The Access tab: the phase, the codes and links, the member tickets, the invitations by address. Refused (`forbidden`) to anyone who is not an administrator now. */
+  getAccessConsole: RegisteredQuery<'public', Record<string, never>, Promise<AccessConsole>>
   /** Move the app to a phase it lists. An administrator's, in person, with a recent sign-in; recorded as `access.phase_changed`. */
   setAccessPhase: RegisteredMutation<'public', { phase: AccessPhase }, Promise<null>>
   /**
@@ -291,12 +293,8 @@ export interface Access {
     /** Every live auth secret, current first: what a signed status link is checked against. */
     secrets: () => string[]
     audit: Pick<Audit, 'recordBackendEvent'>
-    administrators: {
-      /** The caller's account id when an administrator now, in person and with a recent sign-in; else throws the refusal. */
-      require: (ctx: AccessCtx, what: string) => Promise<string>
-      /** Whether the caller is an administrator now (a read: no recent sign-in asked). */
-      is: (ctx: AccessCtx, what: string) => Promise<boolean>
-    }
+    /** The package's function builders over this access's components and administrators. */
+    builders: PackagedBuilders
     /** The waitlist's rule, checked (`setupAccess({ waitlist })`): the sign-in gate and setupWaitlist read it. */
     waitlistRule: WaitlistRule
   }
@@ -526,7 +524,7 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
     : undefined)
 
   const phase: Access['phase'] = async ctx => effectivePhase(await ctx.runQuery(refs.access.getPhase, {}), phases)
-  const requireAdministrator = (ctx: AccessCtx, what: string) => requireAdministratorInPerson(ctx, reads, administrators, what)
+  const fn = packagedBuilders({ components: components as never, administrators, rateLimiter: options.rateLimiter as PackagedRateLimiter | undefined })
 
   /** The member-ticket program, once `memberTickets` declared it: what a sign-up through a member's link is checked against. */
   let program: { enabled: MemberTicketsOptions['enabled'], chain: boolean, referrals?: MemberTicketsOptions['referrals'] } | null = null
@@ -635,8 +633,10 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
     }
   })
 
-  const emailInvitations = internalActionGeneric({
+  const emailInvitations = fn.action('emailInvitations', {
+    policy: { access: 'internal' },
     args: { ids: v.array(v.string()) },
+    returns: v.null(),
     handler: async (ctx, { ids }): Promise<null> => {
       if (!options.email) return null
       const people = await ctx.runQuery(refs.access.admissionEmails, { ids })
@@ -718,13 +718,17 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
     },
   }
 
-  const getAccessPhase = queryGeneric({
+  const getAccessPhase = fn.query('getAccessPhase', {
+    policy: { access: 'public' },
     args: {},
+    returns: vAccessPhaseState,
     handler: async (ctx): Promise<AccessPhaseState> => ({ phase: await phase(ctx), phases }),
   })
 
-  const checkInvite = mutationGeneric({
+  const checkInvite = fn.mutation('checkInvite', {
+    policy: { access: 'public' },
     args: { code: v.string() },
+    returns: v.object({ status: vInviteStatus }),
     handler: async (ctx, { code }): Promise<{ status: InviteStatus }> => {
       if (limiter) {
         const identity = await ctx.auth.getUserIdentity()
@@ -738,20 +742,22 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
     },
   })
 
-  const getAccessConsole = queryGeneric({
+  const getAccessConsole = fn.query('getAccessConsole', {
+    policy: { access: 'admin' },
     args: {},
-    handler: async (ctx): Promise<AccessConsole | null> => {
-      if (!await isAdministratorNow(ctx, reads, administrators, 'getAccessConsole')) return null
+    // Refused (`forbidden`) to anyone but an administrator now, in person.
+    returns: vAccessConsole,
+    handler: async (ctx): Promise<AccessConsole> => {
       const rows = await ctx.runQuery(refs.access.consoleRows, {})
       return { phase: await phase(ctx), phases, ...rows }
     },
   })
 
-  const setAccessPhase = mutationGeneric({
-    args: { phase: v.union(...ACCESS_PHASES.map(name => v.literal(name))) },
+  const setAccessPhase = fn.mutation('setAccessPhase', {
+    policy: { access: 'admin', recentSignIn: true },
+    args: { phase: vAccessPhase },
     returns: v.null(),
     handler: async (ctx, { phase: next }) => {
-      await requireAdministrator(ctx, 'setAccessPhase')
       if (!phases.includes(next)) throw backendError('invalid_input', { field: 'phase' }, `[nuxt-backend] setAccessPhase: this app goes through ${phases.join(', ')}.`)
       const from = await phase(ctx)
       if (from === next) return null
@@ -761,19 +767,21 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
     },
   })
 
-  const createInvite = mutationGeneric({
+  const createInvite = fn.mutation('createInvite', {
+    policy: { access: 'admin', recentSignIn: true },
     args: { kind: v.union(v.literal('code'), v.literal('link')), label: v.string(), maxUses: v.number(), expiresAt: v.optional(v.number()) },
+    returns: v.object({ id: v.string(), code: v.string() }),
     handler: async (ctx, input): Promise<{ id: string, code: string }> => {
-      const adminId = await requireAdministrator(ctx, 'createInvite')
+      const adminId = await callerId(ctx)
       return createInviteRow(ctx, input, adminId, 'createInvite')
     },
   })
 
-  const revokeInvite = mutationGeneric({
+  const revokeInvite = fn.mutation('revokeInvite', {
+    policy: { access: 'admin', recentSignIn: true },
     args: { id: v.string() },
     returns: v.null(),
     handler: async (ctx, { id }) => {
-      await requireAdministrator(ctx, 'revokeInvite')
       const revoked = await ctx.runMutation(refs.access.revoke, { id })
       // Nothing has the id (revoked and deleted already, say): nothing to do.
       if (!revoked) return null
@@ -783,10 +791,12 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
     },
   })
 
-  const admitEmails = mutationGeneric({
+  const admitEmails = fn.mutation('admitEmails', {
+    policy: { access: 'admin', recentSignIn: true },
     args: { emails: v.array(v.string()), label: v.optional(v.string()), email: v.optional(v.boolean()) },
+    returns: vAdmitResult,
     handler: async (ctx, input): Promise<AdmitResult> => {
-      const adminId = await requireAdministrator(ctx, 'admitEmails')
+      const adminId = await callerId(ctx)
       return admitRows(ctx, input, adminId)
     },
   })
@@ -844,12 +854,13 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
       return { ticket: { state: 'none', uses: left }, stale: row }
     }
 
-    const getMemberTicket = queryGeneric({
+    const getMemberTicket = fn.query('getMemberTicket', {
+      // A visitor holds none, and an administrator acting as the member reads none of theirs: `null`.
+      policy: { access: 'user', sensitive: true },
       args: {},
+      returns: v.union(vMemberTicket, v.null()),
       handler: async (ctx): Promise<MemberTicket | null> => {
-        const identity = await ctx.auth.getUserIdentity()
-        // A visitor holds none, and an administrator acting as the member reads none of theirs.
-        if (!identity || typeof (identity as unknown as Record<string, unknown>)[IMPERSONATED_BY_CLAIM] === 'string') return null
+        const identity = (await ctx.auth.getUserIdentity())!
         // A banned account holds none: its link admits nobody, and asking is refused.
         const account = await reads.account(ctx, identity.subject)
         if (!account || account.banned) return null
@@ -857,10 +868,12 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
       },
     })
 
-    const issueMemberTicket = mutationGeneric({
+    const issueMemberTicket = fn.mutation('issueMemberTicket', {
+      policy: { access: 'user', sensitive: true },
       args: {},
+      returns: vMemberTicket,
       handler: async (ctx): Promise<MemberTicket> => {
-        const holder = await ownCaller(ctx, 'issueMemberTicket')
+        const holder = await callerId(ctx)
         const account = await reads.account(ctx, holder)
         if (!account) throw backendError('unauthenticated', {}, '[nuxt-backend] issueMemberTicket: this account no longer exists.')
         if (account.banned) throw backendError('forbidden', { reason: 'banned' }, '[nuxt-backend] issueMemberTicket: this account is banned.')
@@ -900,10 +913,7 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
       secret,
       secrets,
       audit,
-      administrators: {
-        require: requireAdministrator,
-        is: (ctx, what) => isAdministratorNow(ctx, reads, administrators, what),
-      },
+      builders: fn,
       waitlistRule,
     },
   }

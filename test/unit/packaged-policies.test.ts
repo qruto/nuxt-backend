@@ -1,0 +1,161 @@
+import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { readFunctionRows } from '../../scripts/packaged-api.mjs'
+import { lockDifference, lockOf, type PackagedFunction, policyText } from '../../src/api-lock'
+import manifest from '../../src/convex/api.manifest.json'
+import { OPT_IN_POLICIES, POLICIES, type Policy as ProbePolicy } from '../convex-component/authorization-policies'
+
+// Every packaged function is built by one builder that takes a policy, the
+// arguments and the return validator (src/convex/core/packaged.ts), and the
+// manifest lists the policy beside the hashes. A domain on the builder has
+// every function with both; the domains still on Convex's untyped builders
+// are listed, and the list only shrinks.
+
+interface Row { name: string, domain: string, kind: 'query' | 'mutation' | 'action', visibility: 'public' | 'internal', returns: string | null, policy: { access: string, sensitive?: true, recentSignIn?: true | number, roles?: string[], feature?: string, entity?: string } | null }
+const rows = manifest.functions as Row[]
+
+/** The domains whose functions are all on the package's builder. */
+const ON_THE_BUILDER = ['access', 'account', 'admin', 'auth', 'waitlist']
+/** The domains still to move: B2b (the rest of the package) and B2c (billing). */
+const TO_MOVE = ['ai', 'billing', 'email', 'events', 'flags', 'notifications', 'referrals', 'storage', 'webhooks']
+
+describe('the package\'s functions on its builder', () => {
+  it('sorts every domain into one of the two lists', () => {
+    const domains = [...new Set(rows.map(row => row.domain))].sort()
+    expect(domains).toEqual([...ON_THE_BUILDER, ...TO_MOVE].sort())
+  })
+
+  it.each(ON_THE_BUILDER)('gives every function of %s a policy and a return validator', (domain) => {
+    const missing = rows.filter(row => row.domain === domain && (row.policy === null || row.returns === null)).map(row => row.name)
+    expect(missing).toEqual([])
+  })
+
+  it('keeps the domains still to move off the builder, so the list above is the truth', () => {
+    expect(rows.filter(row => TO_MOVE.includes(row.domain) && row.policy !== null).map(row => row.name)).toEqual([])
+  })
+
+  it('registers an internal function exactly where its policy says internal', () => {
+    for (const row of rows.filter(row => row.policy)) expect(row.visibility === 'internal', row.name).toBe(row.policy!.access === 'internal')
+  })
+
+  it('takes a recent sign-in only on a mutation or an action', () => {
+    expect(rows.filter(row => row.kind === 'query' && row.policy?.recentSignIn !== undefined).map(row => row.name)).toEqual([])
+  })
+})
+
+/** The probe suite's words for the policy's: `authed` is `user`; an impersonation it refuses is `sensitive`, except for an administrator's, which always refuses one. */
+function probeAccess(probe: ProbePolicy): string {
+  return probe.access === 'authed' ? 'user' : probe.access === 'manage' ? 'user' : probe.access
+}
+
+describe('the probe suite and the manifest', () => {
+  const probes: Record<string, ProbePolicy> = { ...POLICIES, ...OPT_IN_POLICIES }
+  const converted = rows.filter(row => row.policy && row.policy.access !== 'internal')
+
+  it.each(converted.map(row => [row.name, row] as const))('agree on who may call %s', (name, row) => {
+    const probe = probes[`backend:${name}`]
+    expect(probe, `the probe suite has no policy for backend:${name}`).toBeDefined()
+    const policy = row.policy!
+    expect(policy.access).toBe(probeAccess(probe!))
+    // What the probes call an impersonation refused: an administrator's always, else a sensitive one's or one taking a recent sign-in.
+    const refusesVisits = policy.access === 'admin' || policy.sensitive === true || policy.recentSignIn !== undefined
+    expect(refusesVisits, 'impersonation').toBe(probe!.impersonation === 'refused')
+    expect(policy.recentSignIn !== undefined, 'recentSignIn').toBe(probe!.recentSignIn === true)
+  })
+})
+
+/**
+ * Who may call each packaged function, as its lock line reads the policy:
+ * the access, then each guard. Written out by hand, so a policy weakened in
+ * the source (`admin` to `user`, a `sensitive` dropped) fails here, read
+ * from the code as it stands, before any build or generated file.
+ */
+const EXPECTED: Record<string, string> = {
+  admitEmails: 'admin+recentSignIn',
+  admitWaitlist: 'admin+recentSignIn',
+  appealDecision: 'public',
+  authConfig: 'public',
+  cancelAccountDeletion: 'public',
+  checkInvite: 'public',
+  chooseStorage: 'user+sensitive',
+  completeOnboarding: 'user+sensitive',
+  createInvite: 'admin+recentSignIn',
+  decideAppeal: 'admin+recentSignIn',
+  decideReport: 'admin+recentSignIn',
+  declineWaitlist: 'admin+recentSignIn',
+  emailInvitations: 'internal',
+  eraseAccountData: 'internal',
+  exportAccountData: 'user+sensitive',
+  flagCrime: 'admin+recentSignIn',
+  getAccessConsole: 'admin',
+  getAccessPhase: 'public',
+  getAccountDeletion: 'user+sensitive',
+  getAccountExport: 'user+sensitive',
+  getAppeal: 'public',
+  getAuthUser: 'user',
+  getConsentTerms: 'public',
+  getConsents: 'user+sensitive',
+  getFunnel: 'admin',
+  getOnboarding: 'user',
+  getReports: 'admin',
+  getUser: 'admin',
+  getWaitlistCaps: 'admin',
+  getWaitlistConsole: 'admin',
+  getWaitlistQuestions: 'public',
+  getWorkspace: 'admin',
+  grantConsent: 'user+sensitive',
+  joinWaitlist: 'public',
+  leaveWaitlist: 'public',
+  listSessions: 'user',
+  listSignInAlerts: 'user',
+  listUsers: 'admin',
+  listWorkspaces: 'admin',
+  noteWaitlist: 'admin+recentSignIn',
+  planWaitlistWave: 'admin+recentSignIn',
+  reportContent: 'user+sensitive',
+  revokeInvite: 'admin+recentSignIn',
+  revokeSession: 'user+sensitive',
+  sendNotice: 'public',
+  setAccessPhase: 'admin+recentSignIn',
+  setUserRole: 'internal',
+  updateProfile: 'user',
+  waitlistStatus: 'public',
+  withdrawConsent: 'user+sensitive',
+}
+
+describe('each packaged function\'s policy, read from the source', () => {
+  let policies: Map<string, string>
+  beforeAll(async () => {
+    vi.resetModules()
+    const source = await readFunctionRows() as Row[]
+    policies = new Map(source.filter(row => row.policy).map(row => [row.name, policyText(row.policy)]))
+  }, 120_000)
+
+  it('is the one this table holds, for every function on the builder', () => {
+    expect(Object.fromEntries([...policies].sort(([a], [b]) => a < b ? -1 : 1))).toEqual(EXPECTED)
+  })
+
+  // Better Auth refuses an impersonated session's revoke on its own, so the
+  // probes would pass with the policy's `sensitive` gone: the policy is held here.
+  it('keeps revokeSession sensitive, whatever Better Auth checks after it', () => {
+    expect(policies.get('revokeSession')).toBe('user+sensitive')
+  })
+})
+
+describe('the lock', () => {
+  const fn = (policy: PackagedFunction['policy']): PackagedFunction => ({ name: 'listUsers', domain: 'admin', kind: 'query', visibility: 'public', args: '0123456789abcdef', returns: 'fedcba9876543210', policy })
+
+  it('writes the policy at the end of each line, `-` for none yet', () => {
+    expect(lockOf([fn({ access: 'admin' })]).functions.listUsers).toBe('query 0123456789abcdef fedcba9876543210 admin')
+    expect(lockOf([fn(null)]).functions.listUsers).toBe('query 0123456789abcdef fedcba9876543210 -')
+  })
+
+  it('reads each guard in one order, with a value where it is more than true', () => {
+    expect(policyText({ access: 'member', recentSignIn: 30_000, roles: ['owner', 'admin'], sensitive: true, feature: 'sso' })).toBe('member+roles=owner,admin+feature=sso+sensitive+recentSignIn=30000')
+  })
+
+  it('shows a weakened access as a changed function, as a new argument is', () => {
+    const held = lockOf([fn({ access: 'admin' })])
+    expect(lockDifference(held, lockOf([fn({ access: 'user' })])).changed).toEqual(['listUsers'])
+    expect(lockDifference(lockOf([fn({ access: 'user', sensitive: true })]), lockOf([fn({ access: 'user' })])).changed).toEqual(['listUsers'])
+  })
+})

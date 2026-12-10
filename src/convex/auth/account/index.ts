@@ -1,4 +1,4 @@
-import { actionGeneric, type FunctionReference, type GenericActionCtx, type GenericDataModel, type GenericMutationCtx, type GenericQueryCtx, internalActionGeneric, makeFunctionReference, mutationGeneric, queryGeneric, type RegisteredAction, type RegisteredMutation, type RegisteredQuery, type Scheduler } from 'convex/server'
+import { type FunctionReference, type GenericActionCtx, type GenericDataModel, type GenericMutationCtx, type GenericQueryCtx, makeFunctionReference, type RegisteredAction, type RegisteredMutation, type RegisteredQuery, type Scheduler } from 'convex/server'
 import { v } from 'convex/values'
 import { AGE_KIND, ageVersion, assertDeclarations, type ConsentDeclaration, type ConsentDeclarations, encodeStorage, isCurrent, parseStorage, readAge, requiredKinds, STORAGE_KIND, STORAGE_PURPOSES, type StoragePurpose } from './consent.js'
 import { ERASE_ACCOUNT_FUNCTION } from '../../core/constants.js'
@@ -9,7 +9,8 @@ import { backendError } from '../../core/errors.js'
 import { logBackend } from '../../core/log.js'
 import { normalizeEmail, randomToken, sha256Hex } from '../../core/tokens.js'
 import { expandAiExport } from '../../ai/account-export.js'
-import { callerRefusal, ownCaller } from '../../core/policy.js'
+import { callerId, packagedBuilders, type PackagedRateLimiter } from '../../core/packaged.js'
+import { ownCaller } from '../../core/policy.js'
 import { type Audit, type AuditCtx, setupAudit } from '../../events/index.js'
 import type { AccountBillingErasure, AccountBillingExport } from '../../billing/types/surface.js'
 import type { Email } from '../../email/index.js'
@@ -92,6 +93,8 @@ export interface AccountDataSource {
 
 /** What `setupAccount` takes: the instances whose records it erases and exports, and your own sources. */
 export interface SetupAccountOptions {
+  /** The backend's rate limiter: each of the account's writes spends its `write` limit, keyed by the account. */
+  rateLimiter?: PackagedRateLimiter
   /** Your `setupBilling` instance: the provider customers of the account's billing entities are deleted with it, and their orders exported. */
   billing?: { forgetAccount: AccountBillingErasure, exportAccount: AccountBillingExport }
   /**
@@ -566,6 +569,7 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
     throw new Error('[nuxt-backend] setupAccount({ minimumAge }): pass a whole number of years from 1 to 99.')
   }
   const declared = options.consents ?? {}
+  const fn = packagedBuilders({ components: components as never, rateLimiter: options.rateLimiter })
   const refs = components.backend as AccountRefs
   const sources = Object.entries(options.sources ?? {})
   const backend = components.backend as { audit?: unknown, adapter?: unknown }
@@ -610,7 +614,8 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
     return null
   }
 
-  const eraseAccountData = internalActionGeneric({
+  const eraseAccountData = fn.action('eraseAccountData', {
+    policy: { access: 'internal' },
     args: vErasureArgs,
     returns: v.null(),
     handler: async (ctx, args): Promise<null> => {
@@ -771,11 +776,12 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
     await forget(ctx, { email: address })
   }
 
-  const exportAccountData = actionGeneric({
+  const exportAccountData = fn.action('exportAccountData', {
+    policy: { access: 'user', sensitive: true },
     args: {},
     returns: vExport,
     handler: async (ctx): Promise<AccountExport> => {
-      const userId = await ownCaller(ctx, 'exportAccountData')
+      const userId = await callerId(ctx)
       const { exportId, createdAt, expiresAt } = await ctx.runMutation(refs.account.startExport, { userId })
       const data = await ctx.runQuery(refs.account.exportData, { userId })
       if (!data) throw backendError('unauthenticated', {}, '[nuxt-backend] exportAccountData: this account no longer exists.')
@@ -812,12 +818,12 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
     },
   })
 
-  const getAccountExport = queryGeneric({
+  const getAccountExport = fn.query('getAccountExport', {
+    policy: { access: 'user', sensitive: true },
     args: {},
     returns: v.union(vExportStatus, v.null()),
     handler: async (ctx): Promise<AccountExportStatus | null> => {
-      const identity = await ctx.auth.getUserIdentity()
-      if (!identity || callerRefusal(identity as unknown as Record<string, unknown>, { impersonation: 'refused' }, 'getAccountExport')) return null
+      const identity = (await ctx.auth.getUserIdentity())!
       return ctx.runQuery(refs.account.exportStatus, { userId: identity.subject })
     },
   })
@@ -840,9 +846,6 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
     const written = await ctx.runMutation(refs.consents.record, { userId, entries })
     for (const entry of written) await recordConsentEvent(ctx, entry.granted ? 'consent.granted' : 'consent.withdrawn', userId, entry)
   }
-
-  /** The account of a consent function's caller, or the refusal: nobody signed in, or an administrator acting as the account. */
-  const consentCaller = (ctx: { auth: GenericActionCtx<GenericDataModel>['auth'] }, what: string) => ownCaller(ctx, what)
 
   const declaredKind = (kind: string, what: string): ConsentDeclaration => {
     const declaration = Object.hasOwn(declared, kind) ? declared[kind] : undefined
@@ -888,17 +891,18 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
     minimumAge: v.union(v.number(), v.null()),
   })
 
-  const getConsents = queryGeneric({
+  const getConsents = fn.query('getConsents', {
+    policy: { access: 'user', sensitive: true },
     args: {},
     returns: v.union(vConsentView, v.null()),
     handler: async (ctx): Promise<ConsentsView | null> => {
-      const identity = await ctx.auth.getUserIdentity()
-      if (!identity || callerRefusal(identity as unknown as Record<string, unknown>, { impersonation: 'refused' }, 'getConsents')) return null
+      const identity = (await ctx.auth.getUserIdentity())!
       return viewOf(ctx, identity.subject)
     },
   })
 
-  const getConsentTerms = queryGeneric({
+  const getConsentTerms = fn.query('getConsentTerms', {
+    policy: { access: 'public' },
     args: {},
     returns: v.object({
       terms: v.array(v.object({ kind: v.string(), version: v.string(), url: v.optional(v.string()), title: v.optional(v.string()) })),
@@ -912,11 +916,12 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
     }),
   })
 
-  const grantConsent = mutationGeneric({
+  const grantConsent = fn.mutation('grantConsent', {
+    policy: { access: 'user', sensitive: true },
     args: { kind: v.string(), age: v.optional(v.number()), source: v.optional(v.union(v.literal('prompt'), v.literal('settings'))) },
     returns: v.null(),
     handler: async (ctx, { kind, age, source }): Promise<null> => {
-      const userId = await consentCaller(ctx, 'grantConsent')
+      const userId = await callerId(ctx)
       if (kind === AGE_KIND) {
         if (minimumAge === undefined) throw backendError('invalid_input', { field: 'kind' }, '[nuxt-backend] grantConsent: the app sets no minimum age.')
         const typed = readAge(age)
@@ -932,11 +937,12 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
     },
   })
 
-  const withdrawConsent = mutationGeneric({
+  const withdrawConsent = fn.mutation('withdrawConsent', {
+    policy: { access: 'user', sensitive: true },
     args: { kind: v.string() },
     returns: v.null(),
     handler: async (ctx, { kind }): Promise<null> => {
-      const userId = await consentCaller(ctx, 'withdrawConsent')
+      const userId = await callerId(ctx)
       const declaration = declaredKind(kind, 'withdrawConsent')
       if (declaration.required) throw backendError('invalid_input', { field: 'kind', reason: 'required' }, `[nuxt-backend] withdrawConsent: \`${kind}\` is required; a person who no longer agrees deletes their account.`)
       const held = await ctx.runQuery(refs.consents.latest, { userId, kind })
@@ -947,11 +953,12 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
     },
   })
 
-  const chooseStorage = mutationGeneric({
+  const chooseStorage = fn.mutation('chooseStorage', {
+    policy: { access: 'user', sensitive: true },
     args: { purposes: v.array(v.string()), source: v.optional(v.union(v.literal('prompt'), v.literal('settings'))) },
     returns: v.null(),
     handler: async (ctx, { purposes, source }): Promise<null> => {
-      const userId = await consentCaller(ctx, 'chooseStorage')
+      const userId = await callerId(ctx)
       const unknown = purposes.find(purpose => !(STORAGE_PURPOSES as readonly string[]).includes(purpose))
       if (unknown !== undefined) throw backendError('invalid_input', { field: 'purposes' }, `[nuxt-backend] chooseStorage: \`${unknown}\` is no purpose (${STORAGE_PURPOSES.join(', ')}).`)
       const allowed = purposes as StoragePurpose[]
@@ -986,17 +993,18 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
     },
   }
 
-  const getAccountDeletion = queryGeneric({
+  const getAccountDeletion = fn.query('getAccountDeletion', {
+    policy: { access: 'user', sensitive: true },
     args: {},
     returns: v.union(vDeletion, v.null()),
     handler: async (ctx): Promise<AccountDeletion | null> => {
-      const identity = await ctx.auth.getUserIdentity()
-      if (!identity || callerRefusal(identity as unknown as Record<string, unknown>, { impersonation: 'refused' }, 'getAccountDeletion')) return null
+      const identity = (await ctx.auth.getUserIdentity())!
       return ctx.runQuery(refs.account.deletion, { userId: identity.subject })
     },
   })
 
-  const cancelAccountDeletion = mutationGeneric({
+  const cancelAccountDeletion = fn.mutation('cancelAccountDeletion', {
+    policy: { access: 'public' },
     args: { token: v.optional(v.string()) },
     returns: v.boolean(),
     handler: async (ctx, { token }): Promise<boolean> => {
@@ -1014,22 +1022,23 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
 
   const vOnboarding = v.object({ onboardedAt: v.union(v.number(), v.null()) })
 
-  const getOnboarding = queryGeneric({
+  const getOnboarding = fn.query('getOnboarding', {
+    policy: { access: 'user' },
     args: {},
     returns: v.union(vOnboarding, v.null()),
     handler: async (ctx): Promise<OnboardingState | null> => {
-      const identity = await ctx.auth.getUserIdentity()
-      if (!identity) return null
+      const identity = (await ctx.auth.getUserIdentity())!
       const { onboardedAt } = await ctx.runQuery(refs.onboarding.marks, { userId: identity.subject })
       return { onboardedAt }
     },
   })
 
-  const completeOnboarding = mutationGeneric({
+  const completeOnboarding = fn.mutation('completeOnboarding', {
+    policy: { access: 'user', sensitive: true },
     args: {},
     returns: vOnboarding,
     handler: async (ctx): Promise<OnboardingState> => {
-      const userId = await ownCaller(ctx, 'completeOnboarding')
+      const userId = await callerId(ctx)
       return { onboardedAt: await ctx.runMutation(refs.onboarding.complete, { userId }) }
     },
   })

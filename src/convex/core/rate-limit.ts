@@ -279,13 +279,12 @@ export const DEFAULT_LIMITS = {
   reportGlobal: { kind: 'fixed window', rate: 500, period: HOUR },
 
   /**
-   * Writes of your own signed-in functions — 120 per minute per account,
-   * burst 60. The scaffold's
-   * `createFunctions(…, { limits: { authed: 'write', workspace: 'write' } })`
-   * spends one on every `authed`, `withRole`, `workspace` and
-   * `withFeature` mutation and action, keyed by the account, so one
-   * session cannot write in a loop.
-   * Override it here, or name another limit per tier.
+   * Signed-in writes — 120 per minute per account, burst 60. Every
+   * mutation and action of the `user` and `member` builders spends one,
+   * and so does each of the package's own `user` and `member` writes
+   * (`updateProfile`, `grantConsent`…), keyed by the account, so one
+   * session cannot write in a loop. Override it here, or give one function `limit: '<name>'`
+   * or `limit: false`.
    */
   write: { kind: 'token bucket', rate: 120, period: MINUTE, capacity: 60 },
   /**

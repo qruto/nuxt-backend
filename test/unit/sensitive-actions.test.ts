@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { RECENT_SIGN_IN_SECONDS, REAUTHENTICATE_HEADER } from '#hub/constants'
+import { RECENT_SIGN_IN_SECONDS, RECENT_SIGN_IN_TTL, REAUTHENTICATE_HEADER } from '#hub/constants'
 import { sessionClaims } from '../../src/convex/auth/better-auth-options'
 import { assertReauthentication, disabledRoutes, reauthenticatedWorkspace, revokeSuperseded } from '../../src/convex/auth/guards'
 import { getBackendError } from '#hub/errors'
@@ -66,7 +66,7 @@ describe('the sensitive-action table', () => {
     for (const [key, row] of Object.entries(SENSITIVE_ACTIONS) as Array<[string, SensitiveAction]>) {
       expect(Object.keys(row).sort(), key).toEqual(['impersonation', 'limit', 'recentSignIn'])
       for (const name of Object.values(row.limit ?? {})) expect(Object.hasOwn(DEFAULT_LIMITS, name), `${key} spends ${name}`).toBe(true)
-      expect(row.recentSignIn === null || row.recentSignIn === RECENT_SIGN_IN_SECONDS, `${key} asks in the package's one window`).toBe(true)
+      expect(row.recentSignIn === null || row.recentSignIn === RECENT_SIGN_IN_TTL, `${key} asks in the package's one window`).toBe(true)
       // A recent sign-in is the account's own: an administrator's visit never gives one.
       if (row.recentSignIn !== null) expect(row.impersonation, key).toBe('refused')
     }

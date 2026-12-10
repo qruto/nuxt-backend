@@ -529,15 +529,15 @@ function assertVisitMay(request: AuthHookCtx): void {
 }
 
 /**
- * Refuse a session whose sign-in is older than `seconds`: the person signs
+ * Refuse a session whose sign-in is older than `ms`: the person signs
  * in again (`useReauthentication`), which opens a new session, and retries.
  * Better Auth's own `freshAge` check on the passkey routes counts the same
  * way, from the session's `createdAt`. An impersonated session never gets
  * here: every row that asks for a recent sign-in refuses a visit first.
  */
-export function assertRecentSignIn(session: RequestSession, seconds: number): void {
+export function assertRecentSignIn(session: RequestSession, ms: number): void {
   const signedInAt = new Date((session as SignedInSession).session.createdAt).getTime()
-  if (Number.isFinite(signedInAt) && Date.now() - signedInAt <= seconds * 1000) return
+  if (Number.isFinite(signedInAt) && Date.now() - signedInAt <= ms) return
   throw authRefusal('reauthentication_required')
 }
 

@@ -1,5 +1,5 @@
 import type { AuthRateLimitName } from '../auth/types.js'
-import { RECENT_SIGN_IN_SECONDS } from './constants.js'
+import { RECENT_SIGN_IN_TTL } from './constants.js'
 
 // The sensitive-action table: every write an account can make through the
 // package — each Better Auth route the auth instance mounts, and each public
@@ -33,8 +33,8 @@ export interface SensitiveLimit {
 /** One row: what a write takes. */
 export interface SensitiveAction {
   /**
-   * How recent a sign-in it takes, in seconds since the person signed in to
-   * the session (`RECENT_SIGN_IN_SECONDS`, ten minutes, on every row of the
+   * How recent a sign-in it takes, in milliseconds since the person signed in
+   * to the session (`RECENT_SIGN_IN_TTL`, ten minutes, on every row of the
    * package's); `null` for none. An older sign-in is refused as
    * `reauthentication_required`. An impersonated session never passes, since
    * no sign-in of the person's own stands behind it: `forbidden`, reason
@@ -48,7 +48,7 @@ export interface SensitiveAction {
 }
 
 /** A write that needs a recent sign-in and no administrator acting as the account. */
-const STEP_UP = { recentSignIn: RECENT_SIGN_IN_SECONDS, impersonation: 'refused', limit: null } as const satisfies SensitiveAction
+const STEP_UP = { recentSignIn: RECENT_SIGN_IN_TTL, impersonation: 'refused', limit: null } as const satisfies SensitiveAction
 /** An administrator's write: a recent sign-in, in person, under the per-caller `admin` limit. */
 const ADMIN_STEP_UP = { ...STEP_UP, limit: { caller: 'admin' } } as const satisfies SensitiveAction
 /** A write of the account's own, refused to an administrator acting as it, with no limit. */

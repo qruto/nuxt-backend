@@ -111,7 +111,7 @@ The **active workspace** is the one a person works in right now. Every account h
 **Access**
 
 - [Protect pages and routes](/docs/build/auth/access/pages): page rules, the 403 and the 404, when a session ends, and server routes.
-- [Protect backend functions](/docs/build/auth/access/functions): the `authed`, `workspace`, `admin`, `withRole` and `withFeature` tiers.
+- [Protect backend functions](/docs/build/auth/access/functions): the `user`, `member` and `admin` builders, with `roles`, `feature` and `sensitive` beside `args`.
 - [Give people roles](/docs/build/auth/access/roles): app-wide roles and workspace roles, and where each is checked.
 - [Require a recent sign-in](/docs/build/auth/access/step-up): "Confirm it's you" before sensitive actions.
 

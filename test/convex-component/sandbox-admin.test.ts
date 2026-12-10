@@ -66,7 +66,7 @@ describe('on a sandbox deployment', () => {
     const root = await asUser(t, { role: 'admin', workspace: false, passkeyOnly: true, signInMethod: 'email-otp' })
     expect(await refusal(root.query(whoAmIRef, {}))).toMatchObject({ code: 'forbidden', data: { reason: 'passkey_only_admin' } })
     expect(await refusal(root.mutation(touchRef, { note: 'x' }))).toMatchObject({ code: 'forbidden', data: { reason: 'passkey_only_admin' } })
-    expect(await root.query(listUsers, { paginationOpts: page })).toBeNull()
+    expect(await refusal(root.query(listUsers, { paginationOpts: page }))).toMatchObject({ code: 'forbidden', data: { reason: 'passkey_only_admin' } })
     expect(await refusal(root.query(getFunnel, { weeks: 4, until: Date.now() }))).toMatchObject({ code: 'forbidden', data: { reason: 'passkey_only_admin' } })
   })
 
@@ -76,9 +76,9 @@ describe('on a sandbox deployment', () => {
     expect(await root.mutation(touchRef, { note: 'x' })).toBe(root.userId)
   })
 
-  test('the console\'s reads answer nothing to an administrator who is not passkey-only, and refuse where they throw', async () => {
+  test('the console\'s reads refuse an administrator who is not passkey-only', async () => {
     const root = await asUser(t, { role: 'admin', workspace: false })
-    expect(await root.query(listUsers, { paginationOpts: page })).toBeNull()
+    expect(await refusal(root.query(listUsers, { paginationOpts: page }))).toMatchObject({ code: 'forbidden', data: { reason: 'passkey_only_admin' } })
     expect(await refusal(root.query(getFunnel, { weeks: 4, until: Date.now() }))).toMatchObject({ code: 'forbidden', data: { reason: 'passkey_only_admin' } })
 
     const keyed = await asUser(t, { role: 'admin', workspace: false, passkeyOnly: true, signInMethod: 'passkey' })

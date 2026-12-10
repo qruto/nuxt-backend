@@ -14,7 +14,7 @@
  * that calls {@link checkIn} as it succeeds, so a failed run shows as a
  * missed check-in.
  *
- * The `authed`, `workspace`, `admin` and `withRole` actions of `createFunctions`
+ * The actions of the `user`, `member` and `admin` builders
  * report what their handlers throw already, with its code and stack; an
  * action cannot read its own name, so those reports carry no
  * `backend.function` tag (the caller's report of the same failure does).

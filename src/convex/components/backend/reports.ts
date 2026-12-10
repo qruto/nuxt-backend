@@ -2,6 +2,7 @@ import { v } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel.js'
 import { mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
 import { APPEAL_WINDOW_MS } from '../../core/constants.js'
+import { vReportView } from '../../ai/reports/validators.js'
 import { ERASED_PREFIX } from './parties.js'
 import { vDecisionAction, vDecisionGround, vReportReason } from './schema.js'
 
@@ -143,18 +144,6 @@ function reportView(row: Doc<'reports'>) {
     createdAt: row.createdAt,
   }
 }
-
-const vReportView = v.object({
-  id: v.string(),
-  kind: v.union(v.literal('report'), v.literal('notice')),
-  reason: vReportReason,
-  details: v.union(v.string(), v.null()),
-  url: v.union(v.string(), v.null()),
-  notifier: v.union(v.object({ name: v.union(v.string(), v.null()), email: v.union(v.string(), v.null()) }), v.null()),
-  signature: v.union(v.string(), v.null()),
-  crime: v.union(vCrime, v.null()),
-  createdAt: v.number(),
-})
 
 /** A notice on its own as the Reports tab shows it, with the subject it names for the app to check. */
 const vUnplacedView = vReportView.extend({ hint: v.union(vSubject, v.null()) })

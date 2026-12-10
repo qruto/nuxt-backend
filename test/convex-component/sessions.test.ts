@@ -116,7 +116,7 @@ describe('revokeSession', () => {
     const refusal = (caller: typeof ada) => caller.mutation(revokeRef, { sessionId: ids.phone }).catch((error: unknown) => getBackendError(error))
     expect(await refusal(t.withIdentity({ subject: ids.ada, sessionId: ids.impersonated, impersonatedBy: ids.bob })))
       .toMatchObject({ code: 'forbidden', data: { reason: 'impersonating' } })
-    await expect(t.mutation(revokeRef, { sessionId: ids.phone })).rejects.toThrow('Sign in to manage your sessions.')
+    await expect(t.mutation(revokeRef, { sessionId: ids.phone })).rejects.toThrow('Unauthenticated')
     // Each refusal crosses the function boundary with its code, which production keeps.
     expect(getBackendError(await ada.mutation(revokeRef, { sessionId: ids.bobs }).catch((error: unknown) => error)))
       .toEqual({ code: 'invalid_input', data: { field: 'sessionId' }, message: 'That session has already ended.' })

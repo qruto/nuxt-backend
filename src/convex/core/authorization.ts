@@ -1,10 +1,10 @@
 import type { Auth, FunctionReference, GenericActionCtx, GenericDataModel, RegisteredMutation } from 'convex/server'
-import { internalMutationGeneric } from 'convex/server'
 import { v } from 'convex/values'
 import { AUTH_TIME_CLAIM, IMPERSONATED_BY_CLAIM, RECENT_SIGN_IN_SECONDS, SIGN_IN_METHOD_CLAIM, SIGN_IN_METHODS, type SignInMethod } from './constants.js'
 import { backendError } from './errors.js'
 import { eventRole } from '../events/catalog.js'
 import { logBackend } from './log.js'
+import type { PackagedBuilders } from './packaged.js'
 import { type AdapterFindOne, type CallerRule, createAccessReads, hasAnyRole, passkeyOnlyAdminRefusal, refuseCaller, refuseStaleSignIn, signInRefusal } from './policy.js'
 
 export type { CallerRule } from './policy.js'
@@ -333,11 +333,12 @@ export function createAuthorization(components: AuthorizationComponents): Author
  *
  * @internal
  */
-export function defineSetUserRole(components: AuthorizationComponents): RegisteredMutation<'internal', { email: string, role: string }, Promise<null>> {
+export function defineSetUserRole(components: AuthorizationComponents, fn: PackagedBuilders): RegisteredMutation<'internal', { email: string, role: string }, Promise<null>> {
   const findOne = components.backend.adapter.findOne as AdapterFindOne
   const updateOne = components.backend.adapter.updateOne as AdapterUpdateOne
   const recordEvent = components.backend.audit.record as AuditRecord
-  return internalMutationGeneric({
+  return fn.mutation('setUserRole', {
+    policy: { access: 'internal' },
     args: { email: v.string(), role: v.string() },
     returns: v.null(),
     handler: async (ctx, { email, role }: { email: string, role: string }) => {

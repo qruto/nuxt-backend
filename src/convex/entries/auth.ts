@@ -20,6 +20,6 @@ export type { AdminInvitation, AdminMembership, AdminSession, AdminUser, AdminUs
 export { APIError } from 'better-auth/api'
 export { storesLastSignInCookie } from '../auth/index.js'
 export type { AdminPluginOptions, AuthCreatedUser, AuthDeletedUser, AuthMutationCtx, AuthRateLimitName, BackendPaths, CanSignIn, CanSignInInput, CanSignInPurpose, CanSignInVerdict, DeviceSession, OnUserCreated, OnUserDeleted, SignInAlert, WorkspaceCreatedEvent, WorkspaceHook, WorkspaceHookWorkspace, WorkspaceInviteInput, WorkspaceMemberEvent, WorkspaceOptions } from '../auth/index.js'
-export { RECENT_SIGN_IN_SECONDS, SENSITIVE_ACTIONS } from '../core/functions.js'
+export { RECENT_SIGN_IN_TTL, SENSITIVE_ACTIONS } from '../core/functions.js'
 export type { SensitiveAction, SensitiveLimit } from '../core/functions.js'
 export type { AccountOptions, AdminOptions, AuthOptions } from '../core/options.js'

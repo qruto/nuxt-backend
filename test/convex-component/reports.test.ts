@@ -258,7 +258,7 @@ describe('the Reports tab', () => {
   test('is for administrators only', async () => {
     const t = testApp()
     const ada = await asUser(t)
-    expect(await ada.query(ref.getReports, {})).toBeNull()
+    expect(await refusal(ada.query(ref.getReports, {}))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
     expect(await refusal(ada.mutation(ref.decideReport, { notice: 'x', action: 'dismiss', reason: 'Fine.' }))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
     const stale = await asUser(t, { role: 'admin', signedInAt: Date.now() - 60 * 60 * 1000 })
     expect(await refusal(stale.mutation(ref.decideReport, { notice: 'x', action: 'dismiss', reason: 'Fine.' }))).toMatchObject({ code: 'reauthentication_required' })
