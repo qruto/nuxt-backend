@@ -1436,10 +1436,10 @@
       "release": "0.7.0",
       "kind": "component",
       "from": "an ejected admin component",
-      "to": "<style src=\"#backend/runtime/auth/components/admin/admin.css\">",
+      "to": "<style src=\"./admin.css\">",
       "change": "reshaped",
       "section": "Components say what happened, and `error` carries the failure",
-      "note": "the admin family's rules load with the packaged admin files: a copy that renders `data-admin` hooks outside one adds this line, which `eject` now writes",
+      "note": "the admin family's rules load with the packaged admin files: a copy that renders `data-admin` hooks adds this line, with the package's `dist/runtime/auth/components/admin/admin.css` copied beside it as `admin.css`, as `eject` now does",
       "scope": [
         "app/components/**/*.vue",
         "components/**/*.vue"

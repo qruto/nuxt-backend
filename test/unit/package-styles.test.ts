@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
 import { dropsStylesheet, styledCapabilities } from '../../src/nuxt/styles'
-import { UI_ENTRIES, UI_INTERNALS, UI_SHARED_STYLES, uiPath } from '../../src/ui/registry'
+import { REGISTERED_UI, UI_ENTRIES, UI_INTERNALS, UI_SHARED_STYLES, uiPath } from '../../src/ui/registry'
 
 // The package's stylesheets: the tokens and the shared rules load on every
 // page; every other one travels with the `.vue` file that loads it
@@ -23,6 +23,18 @@ describe('the UI registry', () => {
     const files = globSync('*/components/**/*.vue', { cwd: runtimeDir }).map(file => file.replaceAll('\\', '/').replace(/\.vue$/, ''))
     expect(files.length).toBeGreaterThan(100)
     expect(files.filter(file => !rows.has(file))).toEqual([])
+  })
+
+  // A registered component renders by its name, so an app component of the
+  // same name replaces it everywhere: an import by path would keep the
+  // packaged one on that page, and load its stylesheet there.
+  it('has no packaged file import a registered component by path', () => {
+    const registered = new Set(REGISTERED_UI.map(entry => entry.name))
+    const byPath = globSync('**/*.{vue,ts}', { cwd: runtimeDir }).flatMap(file => [...readFileSync(join(runtimeDir, file), 'utf8').matchAll(/from '(\.{1,2}\/[^']+\.vue)'/g)]
+      .map(match => match[1]!.split('/').at(-1)!.replace(/\.vue$/, ''))
+      .filter(name => registered.has(name))
+      .map(name => `${file.replaceAll('\\', '/')} imports ${name}`))
+    expect(byPath).toEqual([])
   })
 })
 
@@ -81,8 +93,15 @@ describe('the package stylesheets', () => {
       expect(none('/app/app/components/AuthForm.css')).toBe(false)
     })
 
-    it('read a Windows path as the same file', () => {
-      expect(dropsStylesheet(['C:\\app\\runtime'], false)('C:\\app\\runtime\\auth\\components\\AuthForm.css')).toBe(true)
+    it('read a Windows path as the same file, whatever its separators and letter case', () => {
+      expect(dropsStylesheet(['C:\\app\\runtime'], false, true)('C:\\app\\runtime\\auth\\components\\AuthForm.css')).toBe(true)
+      // Vite may name the drive and the folders in another case than the module resolved them.
+      expect(dropsStylesheet(['C:\\App\\Runtime'], false, true)('c:/app/runtime/auth/components/AuthForm.css')).toBe(true)
+      const windows = dropsStylesheet(['C:\\App\\Runtime'], new Set(['auth']), true)
+      expect(windows('c:/app/runtime/billing/components/pricingplancard.css?vue&type=style&index=0&src=true&lang.css')).toBe(true)
+      expect(windows('c:/app/runtime/auth/components/authform.css')).toBe(false)
+      // Elsewhere, letter case names another file.
+      expect(dropsStylesheet(['/App/Runtime'], false, false)('/app/runtime/auth/components/AuthForm.css')).toBe(false)
     })
   })
 

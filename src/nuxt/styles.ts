@@ -42,19 +42,23 @@ const slashed = (path: string) => path.replaceAll('\\', '/')
  * (a `.css` file, or a `.vue` file's style block) of a capability not in
  * `styled`, or any of them when `styled` is `false` (`css: false`). A
  * stylesheet with no row of its own (the admin family's) goes only with
- * `css: false`.
+ * `css: false`. Separators are read alike, and on Windows, where one file
+ * may arrive as `C:/App` and `c:/app`, letter case too (`ignoreCase`).
  *
  * @internal
  */
-export function dropsStylesheet(runtimeDirs: readonly string[], styled: ReadonlySet<UiCapability> | false): (id: string) => boolean {
-  const roots = runtimeDirs.map(dir => `${slashed(dir).replace(/\/$/, '')}/`)
+export function dropsStylesheet(runtimeDirs: readonly string[], styled: ReadonlySet<UiCapability> | false, ignoreCase = process.platform === 'win32'): (id: string) => boolean {
+  const folded = (path: string) => ignoreCase ? path.toLowerCase() : path
+  const roots = runtimeDirs.map(dir => folded(`${slashed(dir).replace(/\/$/, '')}/`))
+  const capabilities = ignoreCase ? new Map([...CAPABILITIES].map(([file, capability]) => [file.toLowerCase(), capability])) : CAPABILITIES
   return (id) => {
-    const [path = '', query = ''] = slashed(id).split('?')
+    const [raw = '', query = ''] = slashed(id).split('?')
+    const path = folded(raw)
     const root = roots.find(candidate => path.startsWith(candidate))
     if (!root) return false
     if (!path.endsWith('.css') && !(path.endsWith('.vue') && /(?:^|&)type=style(?:&|$)/.test(query))) return false
     if (styled === false) return true
-    const capability = CAPABILITIES.get(path.slice(root.length).replace(/\.(?:css|vue)$/, ''))
+    const capability = capabilities.get(path.slice(root.length).replace(/\.(?:css|vue)$/, ''))
     return capability !== undefined && !styled.has(capability)
   }
 }

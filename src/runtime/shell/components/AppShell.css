@@ -174,6 +174,13 @@
     cursor: pointer;
   }
 
+  /* On a narrow screen the menu hides the account name (AccountMenu.css): the button's end matches its start. It sits here, after the padding it trims, so it holds whichever sheet loads first. */
+  @media (max-width: 40rem) {
+    [data-shell='account-button'] {
+      padding-inline-end: 0.3rem;
+    }
+  }
+
   [data-shell='switcher-button'] {
     padding-inline-start: 0.7rem;
   }

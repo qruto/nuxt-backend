@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { addEmailTemplate, closeMatches, eject, EjectError, ejectables, ejectedFiles, rewriteImports } from '../../src/cli/eject'
+import { addEmailTemplate, closeMatches, eject, EjectError, ejectables, ejectedFiles, rewriteImports, sourceOf } from '../../src/cli/eject'
 import { ejectedChanges, formatEjected } from '../../src/cli/upgrade/ejected'
 import { packageVersion } from '../../src/dirs'
 import { UI_PARTS } from '../../src/ui/registry'
@@ -52,9 +52,19 @@ describe('eject', () => {
     expect(read('app/components/AuthFormCode.vue')).not.toContain('<style')
   })
 
-  it('keeps an admin part on the admin family\'s stylesheet, read from the package', () => {
-    expect(eject(root, 'AdminUserDrawer').written).toEqual(['app/components/AdminUserDrawer.vue'])
-    expect(read('app/components/AdminUserDrawer.vue').match(/<style src=[^>]*>/g)).toEqual(['<style src="#backend/runtime/auth/components/admin/admin.css">'])
+  it('copies the admin family\'s stylesheet beside an admin part once, and keeps the app\'s copy after that', () => {
+    expect(eject(root, 'AdminUserDrawer').written).toEqual(['app/components/AdminUserDrawer.vue', 'app/components/admin.css'])
+    // A stylesheet beside the copy, so Nuxt extracts it with the component: no render-blocking link.
+    expect(read('app/components/AdminUserDrawer.vue').match(/<style src=[^>]*>/g)).toEqual(['<style src="./admin.css">'])
+    expect(read('app/components/admin.css').split('\n')[0]).toBe(`/* nuxt-backend eject: AdminUserDrawer@${version} */`)
+    expect(read('app/components/admin.css')).toContain('[data-admin=')
+    writeFileSync(join(root, 'app/components/admin.css'), '/* the app\'s own */\n')
+    expect(eject(root, 'AdminWorkspaceDrawer').written).toEqual(['app/components/AdminWorkspaceDrawer.vue'])
+    expect(eject(root, 'AdminUserDrawer', { force: true }).written).toEqual(['app/components/AdminUserDrawer.vue'])
+    expect(read('app/components/admin.css')).toBe('/* the app\'s own */\n')
+    // upgrade diffs the family's stylesheet against the package's, not the part's own.
+    expect(sourceOf(root, { target: 'AdminUserDrawer', version, file: 'app/components/admin.css' })).toBe('src/runtime/auth/components/admin/admin.css')
+    expect(sourceOf(root, { target: 'PricingPlanCard', version, file: 'app/components/PricingPlanCard.css' })).toBe('src/runtime/billing/components/PricingPlanCard.css')
   })
 
   it('copies a page to its path with the guard the module puts on it', () => {

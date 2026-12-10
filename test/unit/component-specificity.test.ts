@@ -99,6 +99,58 @@ describe('the component stylesheets', () => {
 
 interface Declared { file: string, subject: SelectorComponent[], context: string, weight: string, property: string, value: string }
 
+const SIDES = ['top', 'right', 'bottom', 'left'] as const
+const INLINE = ['left', 'right'] as const
+const BLOCK = ['top', 'bottom'] as const
+const CORNERS = ['top-left', 'top-right', 'bottom-right', 'bottom-left'] as const
+
+/** A box property's longhands, the logical ones read as the physical sides they may land on: `padding-inline-end` is the left or the right. */
+function boxLonghands(name: string, suffix = ''): Record<string, readonly string[]> {
+  const sides = (list: readonly string[]) => list.map(side => `${name}-${side}${suffix}`)
+  return {
+    [`${name}${suffix}`]: sides(SIDES),
+    [`${name}-inline${suffix}`]: sides(INLINE),
+    [`${name}-block${suffix}`]: sides(BLOCK),
+    [`${name}-inline-start${suffix}`]: sides(INLINE),
+    [`${name}-inline-end${suffix}`]: sides(INLINE),
+    [`${name}-block-start${suffix}`]: sides(BLOCK),
+    [`${name}-block-end${suffix}`]: sides(BLOCK),
+    ...Object.fromEntries(SIDES.map(side => [`${name}-${side}${suffix}`, [`${name}-${side}${suffix}`]])),
+  }
+}
+
+const BORDER_PARTS = ['width', 'style', 'color'] as const
+const border = boxLonghands('border')
+/**
+ * Each shorthand's longhands, so a shorthand and one of its longhands set
+ * in two files pair up: `padding` in one and `padding-inline-end` in
+ * another style the same edge.
+ */
+const LONGHANDS: Record<string, readonly string[]> = {
+  ...boxLonghands('padding'),
+  ...boxLonghands('margin'),
+  ...Object.fromEntries(Object.entries(boxLonghands('inset')).map(([key, value]) => [key, value.map(longhand => longhand.replace('inset-', ''))])),
+  ...Object.fromEntries(Object.entries(border).map(([key, sides]) => [key, sides.flatMap(side => BORDER_PARTS.map(part => `${side}-${part}`))])),
+  ...Object.fromEntries(BORDER_PARTS.flatMap(part => Object.entries(boxLonghands('border', `-${part}`)))),
+  'border-radius': CORNERS.map(corner => `border-${corner}-radius`),
+  ...Object.fromEntries(['start-start', 'start-end', 'end-start', 'end-end'].map(corner => [`border-${corner}-radius`, CORNERS.map(physical => `border-${physical}-radius`)])),
+  'gap': ['row-gap', 'column-gap'],
+  'outline': ['outline-width', 'outline-style', 'outline-color'],
+  'overflow': ['overflow-x', 'overflow-y'],
+  'flex': ['flex-grow', 'flex-shrink', 'flex-basis'],
+  'flex-flow': ['flex-direction', 'flex-wrap'],
+  'place-items': ['align-items', 'justify-items'],
+  'place-content': ['align-content', 'justify-content'],
+  'place-self': ['align-self', 'justify-self'],
+  'font': ['font-family', 'font-size', 'font-weight', 'font-style', 'font-stretch', 'font-variant', 'line-height'],
+  'background': ['background-color', 'background-image', 'background-position', 'background-size', 'background-repeat', 'background-clip', 'background-origin', 'background-attachment'],
+  'text-decoration': ['text-decoration-line', 'text-decoration-style', 'text-decoration-color', 'text-decoration-thickness'],
+  'list-style': ['list-style-type', 'list-style-position', 'list-style-image'],
+}
+
+/** The longhands a declaration sets: its own name when it is one. */
+const longhandsOf = (property: string): readonly string[] => LONGHANDS[property] ?? [property]
+
 /** Every declaration of a stylesheet, keyed by the element it styles: the selector's last compound, and the compounds before it. */
 function declarations(css: string, file: string): Declared[] {
   const found: Declared[] = []
@@ -111,7 +163,7 @@ function declarations(css: string, file: string): Declared[] {
       for (const declaration of rule.value.declarations?.declarations ?? []) {
         const value = declaration.value as { propertyId?: { property: string }, name?: string }
         const property = declaration.property === 'unparsed' || declaration.property === 'custom' ? value.propertyId?.property ?? value.name ?? declaration.property : declaration.property
-        found.push({ file, subject, context, weight, property, value: JSON.stringify(declaration.value) })
+        found.push({ file, subject, context, weight, property, value: `${property}:${JSON.stringify(declaration.value)}` })
       }
     }
   } } } })
@@ -145,8 +197,10 @@ function orderDependent(sheets: Array<{ file: string, css: string }>): string[] 
   const byKey = new Map<string, Array<Declared & { viaPrefix: boolean }>>()
   for (const declared of all) {
     for (const { key, viaPrefix } of subjectKeys(declared.subject, prefixes)) {
-      const full = `${key}|${declared.weight}|${declared.property}`
-      byKey.set(full, [...byKey.get(full) ?? [], { ...declared, viaPrefix }])
+      for (const longhand of longhandsOf(declared.property)) {
+        const full = `${key}|${declared.weight}|${longhand}`
+        byKey.set(full, [...byKey.get(full) ?? [], { ...declared, viaPrefix }])
+      }
     }
   }
   const found = new Set<string>()
@@ -169,11 +223,16 @@ describe('the component stylesheets, in any load order', () => {
       { file: 'a.css', css: '[data-gift=\'hint\'] { font-size: 1rem }' },
       { file: 'b.css', css: '[data-gift=\'hint\'] { font-size: 2rem }' },
     ])).toHaveLength(1)
+    // A shorthand pairs with one of its longhands, a logical one included.
+    expect(orderDependent([
+      { file: 'a.css', css: '[data-shell=\'button\'] { padding: 0.3rem 0.7rem }' },
+      { file: 'b.css', css: '@media (max-width: 40rem) { [data-shell=\'button\'] { padding-inline-end: 0.3rem } }' },
+    ]).sort()).toEqual(['a.css & b.css: padding-left on [data-shell=button]', 'a.css & b.css: padding-right on [data-shell=button]'])
     // A prefix rule reaches the hook it starts.
     expect(orderDependent([
       { file: 'a.css', css: '[data-auth^=\'input-\'] { padding: 1px }' },
       { file: 'b.css', css: '[data-auth=\'input-code\'] { padding: 2px } [data-auth=\'other\'] { padding: 3px }' },
-    ])).toEqual(['a.css & b.css: padding on [data-auth^=input-]'])
+    ]).map(pair => pair.replace(/-(?:top|right|bottom|left) on/, ' on'))).toEqual(Array.from({ length: 4 }, () => 'a.css & b.css: padding on [data-auth^=input-]'))
     // The same value, a higher specificity, or a root of each file's own: no matter the order.
     expect(orderDependent([
       { file: 'a.css', css: '[data-gift=\'hint\'] { font-size: 1rem; color: red } :where([data-gift=\'form\']) [data-gift=\'x\'] { gap: 0 }' },

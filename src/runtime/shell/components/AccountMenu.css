@@ -39,10 +39,6 @@
       overflow: hidden;
       clip-path: inset(50%);
     }
-
-    [data-shell='account-button'] {
-      padding-inline-end: 0.3rem;
-    }
   }
 
   [data-shell='signed-in-as'] {
