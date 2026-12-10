@@ -1079,7 +1079,8 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
       it('createCheckout sends the product, the entity and the success URL, and the idempotency key where the provider takes one (Stripe, Dodo)', async () => {
         const opened = await adapter.createCheckout(checkout)
         expect(opened.id).toBeTruthy()
-        const request = sent[0]!
+        // The checkout's own request: Creem reads the product first, for a trial of its own.
+        const request = sent.find(each => each.method === 'POST')!
         const wire = decodeURIComponent(`${request.url.href} ${request.body ?? ''}`)
         for (const part of ['prod_a', 'entity_1', 'https://app.example/billing/return']) expect(wire).toContain(part)
         if (fixtures.idempotencyHeader) expect(request.headers[fixtures.idempotencyHeader]).toBe('checkout-key-1')
@@ -1172,17 +1173,24 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
         expect(sent.every(request => request.method === 'GET')).toBe(true)
       })
 
+      it('the visitor\'s IP is a location hint for Polar\'s session body alone: no other provider hears it', async () => {
+        await adapter.createCheckout({ ...checkout, customerIpAddress: '203.0.113.7' })
+        const heard = sent.map(request => ({ url: decodeURIComponent(request.url.href), headers: JSON.stringify(request.headers), body: decodeURIComponent(request.body ?? '') }))
+        expect(heard.some(request => request.url.includes('203.0.113.7') || request.headers.includes('203.0.113.7'))).toBe(false)
+        expect(heard.filter(request => request.body.includes('203.0.113.7')).length).toBe(name === 'polar' ? 1 : 0)
+      })
+
       it('a discount of the catalog, or a code, goes with the checkout where capabilities.discounts', async () => {
         if (!capabilities.discounts) return expect(adapter.discounts).toBeUndefined()
         await adapter.createCheckout({ ...checkout, discountId: 'disc_1' })
-        expect(decodeURIComponent(`${sent[0]!.url.href} ${sent[0]!.body ?? ''}`)).toContain('disc_1')
+        expect(decodeURIComponent(sent.map(request => `${request.url.href} ${request.body ?? ''}`).join(' '))).toContain('disc_1')
         sent.length = 0
         await adapter.createCheckout({ ...checkout, discountCode: 'LAUNCH' })
         expect(sent.map(request => decodeURIComponent(`${request.url.href} ${request.body ?? ''}`)).join(' ')).toContain('LAUNCH')
       })
 
       it('discounts.list reads what discounts.upsert wrote, an update keeps its id, and archive takes it away', async () => {
-        if (!adapter.discounts) return expect(capabilities.catalog).toBe(false)
+        if (!adapter.discounts) return expect(capabilities.catalog).toBe(name !== 'polar')
         const made = await adapter.discounts.upsert({ key: 'launch', code: 'LAUNCH', percent: 20, months: 3, productIds: ['prod_a'] })
         expect(await adapter.discounts.list()).toEqual([{ id: made.id, code: 'LAUNCH', key: 'launch' }])
         expect(await adapter.discounts.upsert({ id: made.id, key: 'launch', code: 'LAUNCH2', percent: 20, productIds: ['prod_a'] })).toEqual({ id: made.id })
@@ -1325,14 +1333,16 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
       })
 
       it('catalog.list reads what catalog.upsert wrote, where capabilities.catalog', async () => {
-        const product = { key: 'studio', name: 'Studio', interval: 'month' as const, prices: [{ currency: 'eur', amount: 1200 }], trialDays: 7 }
+        // Stripe runs a trial on the checkout alone: its product carries none.
+        const product = { key: 'studio', name: 'Studio', interval: 'month' as const, prices: [{ currency: 'eur', amount: 1200 }], trialDays: name === 'stripe' ? null : 7 }
         if (!capabilities.catalog) return unsupported(() => adapter.catalog.upsert(product))
         const written = await adapter.catalog.upsert(product)
         expect(written).toMatchObject({ ...product, archived: false })
         expect(await adapter.catalog.list()).toEqual([written])
         expect(await adapter.catalog.upsert({ ...product, id: written.id, name: 'Studio Plus' })).toMatchObject({ id: written.id, name: 'Studio Plus' })
         await adapter.catalog.archive(written.id)
-        expect((await adapter.catalog.list())[0]?.archived).toBe(true)
+        // Archived, or gone from the list where the provider lists only what it sells (Dodo).
+        expect((await adapter.catalog.list()).find(held => held.id === written.id)?.archived ?? true).toBe(true)
       })
 
       it('webhooks.ensure makes the endpoint, subscribed to the adapter\'s own event list', async () => {

@@ -3,7 +3,8 @@ import { v } from 'convex/values'
 import fr from '../i18n/locales/fr.json'
 import { components, internal } from './_generated/api'
 import { env, internalAction, internalMutation } from './_generated/server'
-import { catalog } from './billing.generated'
+import catalog from './billing.catalog'
+import { products } from './billing.generated'
 import { config } from './config.generated'
 
 // Every function the package ships, deployed under this file's name: a page
@@ -51,9 +52,11 @@ export const backend = defineBackend({
   },
   // CUSTOMIZATION: explicit billing config instead of the env-var defaults,
   // and a webhook hook composed after the built-ins. The catalog is
-  // billing.catalog.ts, pushed with `npx nuxt-backend billing sync`.
+  // billing.catalog.ts, pushed with `npx nuxt-backend billing sync`, which
+  // writes its ids to billing.generated.ts as `products`.
   billing: {
     catalog,
+    products,
     // Explicit values win over the BILLING_* env defaults (same names here,
     // but any source works: a secrets manager, per-tenant config, …).
     accessToken: env.BILLING_ACCESS_TOKEN,

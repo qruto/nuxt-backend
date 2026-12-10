@@ -28,8 +28,8 @@ const SITE = 'http://localhost:3000'
 const components = componentsGeneric() as unknown as { backend: ComponentApi<'backend'> }
 const audit = setupAudit(components as never)
 // A catalog with one plan in two intervals and a pack, as `billing sync` writes it.
-const catalog = { sandbox: { products: { 'pro': 'prod_pro', 'pro:year': 'prod_pro_year', 'credits100': 'prod_pack' }, packs: ['credits100'] } }
-const billing = setupBilling(components as never, { email: { sendTemplate: async () => 'email_1' } as never, catalog: catalog as never })
+const catalog = { sandbox: { polar: { products: { 'pro': 'prod_pro', 'pro:year': 'prod_pro_year', 'credits100': 'prod_pack' }, packs: ['credits100'] } } }
+const billing = setupBilling(components as never, { email: { sendTemplate: async () => 'email_1' } as never, products: catalog as never })
 const ai = setupAi(components as never, { billing })
 // Administrators named by id, as setupAdmin and setupAuth({ admin }) take them: filled as a test goes.
 const namedAdministrators: string[] = []

@@ -259,12 +259,12 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       expect(await refusal(ada.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [fixture.ids.pro, fixture.ids.credits100], origin: SITE, successUrl: `${SITE}/billing` }))).toMatchObject({ code: 'invalid_input', data: { field: 'productIds' } })
     })
 
-    test.runIf(fixture.name === 'creem')('refuses a plan\'s trial it cannot run before the owner\'s one trial is held for it', async () => {
+    test.runIf(fixture.name === 'creem')('puts the owner\'s one trial on the checkout, held for it, and none on the next', async () => {
       const ada = await freeAda()
-      expect(await refusal(ada.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [fixture.ids['basic:year']], origin: SITE, successUrl: `${SITE}/billing` }))).toMatchObject({ code: 'unavailable', data: { reason: 'provider_unsupported' } })
-      expect(api.calls.filter(call => call.path === 'checkouts')).toEqual([])
-      // The trial was never held for Ada's workspace: another of hers may still claim it.
-      expect(await t.mutation(components.backend.billing.claimTrial, { ownerUserId: ada.userId, entityId: 'workspace_other', holdMs: 60_000 })).toBe(true)
+      await ada.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [fixture.ids['basic:year']], origin: SITE, successUrl: `${SITE}/billing` })
+      expect(api.calls.filter(call => call.path === 'checkouts').map(call => call.body.trial_period_days)).toEqual([7])
+      // Held for Ada's workspace: another of hers can't claim it meanwhile.
+      expect(await t.mutation(components.backend.billing.claimTrial, { ownerUserId: ada.userId, entityId: 'workspace_other', holdMs: 60_000 })).toBe(false)
     })
 
     test('fills the plan from the subscription and its charge, once however often the charge arrives', async () => {

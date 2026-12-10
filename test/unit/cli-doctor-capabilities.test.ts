@@ -155,10 +155,10 @@ describe('the capabilities nuxt-backend doctor opens with', () => {
     // The starter catalog synced to production, so doctor --prod finds an id
     // for every price, pack and meter wherever the catalog loads.
     writeFileSync(join(rootDir, 'backend/billing.generated.ts'), renderGenerated({
-      production: {
-        products: { 'starter': 'p_starter', 'starter:year': 'p_starter_year', 'pro': 'p_pro', 'pro:year': 'p_pro_year', 'credits100': 'p_100', 'credits500': 'p_500' },
+      production: { polar: {
+        products: { 'starter': '00000000-0000-4000-8000-000000000007', 'starter:year': '00000000-0000-4000-8000-000000000008', 'pro': '00000000-0000-4000-8000-000000000009', 'pro:year': '00000000-0000-4000-8000-00000000000a', 'credits100': '00000000-0000-4000-8000-00000000000b', 'credits500': '00000000-0000-4000-8000-00000000000c' },
         meters: { credits: { meterId: 'm_credits' } },
-      },
+      } },
     }))
     const report = await capabilities(['--prod'])
     const envCalls = vi.mocked(runConvex).mock.calls.map(([, args]) => args).filter(args => args[0] === 'env')

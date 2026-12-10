@@ -45,13 +45,13 @@ vi.mock('#dist/billing', async () => {
   const { nameFunctionsUnderBackend } = await import('../../src/convex/core/function-names')
   nameFunctionsUnderBackend()
   const setupBilling: typeof source.setupBilling = (components, config) => {
-    const { free: _free, ...noFree } = config.catalog!.sandbox!
+    const { free: _free, ...noFree } = config.products!.sandbox!.polar!
     // The generic components resolve any name, the workpool's included: an app without it passes only these.
     const { backend, polar } = components as unknown as Record<string, unknown>
     const unpooled = { backend, polar }
     built.instances = {
       billing: source.setupBilling(components, config),
-      noFree: source.setupBilling(components, { ...config, catalog: { sandbox: noFree } }),
+      noFree: source.setupBilling(components, { ...config, products: { sandbox: { polar: noFree } } }),
       unconfigured: source.setupBilling(components, { ...config, accessToken: '' }),
       bare: source.setupBilling(unpooled as never, config),
     }
@@ -64,13 +64,13 @@ vi.mock('../fixtures/registration/backend/billing.generated', async () => {
   const { stableId } = await import('../fixtures/polar-fake/state')
   const product = (key: string) => stableId('product', key)
   return {
-    catalog: {
-      sandbox: {
+    products: {
+      sandbox: { polar: {
         products: { free: product('free'), pro: product('pro') },
         meters: {},
         plans: { free: { month: product('free') }, pro: { month: product('pro') } },
         free: 'free',
-      },
+      } },
     },
   }
 })
@@ -137,8 +137,8 @@ beforeEach(async () => {
   vi.stubGlobal('fetch', routeToFake(fake, FAKE))
   fake.ensureEndpoint(ENDPOINT, SECRET)
   ids = (await syncBillingCatalog(CATALOG, { rootDir: '.', environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun: false, adopt: {} })).ids
-  const { catalog } = await import('../fixtures/registration/backend/billing.generated') as { catalog: { sandbox: unknown } }
-  expect(ids).toEqual(catalog.sandbox)
+  const { products: catalog } = await import('../fixtures/registration/backend/billing.generated') as { products: { sandbox: { polar: unknown } } }
+  expect(ids).toEqual(catalog.sandbox.polar)
   await fake.idle()
 })
 

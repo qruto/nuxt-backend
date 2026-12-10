@@ -51,14 +51,14 @@ vi.stubEnv('AUTH_SECRET', 'billing-erasure-secret-0123456789abcdefghijklm')
 
 const components = componentsGeneric() as unknown as { backend: ComponentApi<'backend'>, polar: { lib: Record<string, FunctionReference<'mutation' | 'query', 'internal'>> } }
 const email = setupEmail(components as never)
-const catalog = { sandbox: GENERATED }
+const catalog = { sandbox: { polar: GENERATED } }
 // A deployment that has no BILLING_ACCESS_TOKEN yet: nothing at the provider to erase.
 vi.stubEnv('BILLING_ACCESS_TOKEN', '')
-const tokenless = setupBilling(components as never, { email, catalog })
+const tokenless = setupBilling(components as never, { email, products: catalog })
 vi.stubEnv('BILLING_ACCESS_TOKEN', 'polar_oat_fake')
-const billing = setupBilling(components as never, { email, catalog })
+const billing = setupBilling(components as never, { email, products: catalog })
 /** An app that bills each account on its own. */
-const perUser = setupBilling(components as never, { email, catalog, billTo: 'user' })
+const perUser = setupBilling(components as never, { email, products: catalog, billTo: 'user' })
 const account = setupAccount(components as never, { billing })
 
 const vErasure = { userId: v.string(), deleted: v.array(v.string()), left: v.array(v.string()) }

@@ -109,6 +109,18 @@ export function trialPassDays(trial: CatalogTrial | undefined): number | undefin
   return trial.interval === 'day' ? count : trial.interval === 'week' ? count * 7 : count * 30
 }
 
+/** Days in each unit a provider's trial counts in. */
+const TRIAL_UNIT_DAYS = { day: 1, week: 7, month: 30, year: 365 } as const
+
+/**
+ * A trial in days, as Stripe, Dodo and Creem take it.
+ *
+ * @internal
+ */
+export function trialDaysOf(trial: { interval: keyof typeof TRIAL_UNIT_DAYS, count?: number } | undefined): number | undefined {
+  return trial ? TRIAL_UNIT_DAYS[trial.interval] * (trial.count ?? 1) : undefined
+}
+
 /** The trial the provider runs for a plan, or `undefined`: a reverse trial is the package's, so the product carries none. */
 export function providerTrialOf(trial: CatalogTrial | undefined): { interval: 'day' | 'week' | 'month' | 'year', count?: number } | undefined {
   return trial && !trial.pass ? trial : undefined
@@ -651,7 +663,7 @@ export interface BillingCatalog {
  *
  * @example
  * ```ts
- * export default defineBillingCatalog({
+ * export default defineCatalog({
  *   meters: { credits: {} },
  *   plans: {
  *     pro: { name: 'Pro', prices: { month: 2900, year: 29000 },
@@ -666,7 +678,7 @@ export interface BillingCatalog {
  * })
  * ```
  */
-export function defineBillingCatalog<Catalog extends BillingCatalog>(catalog: Catalog): Catalog {
+export function defineCatalog<Catalog extends BillingCatalog>(catalog: Catalog): Catalog {
   return catalog
 }
 

@@ -23,6 +23,7 @@ Every part of your app an outsider can reach is guarded where it runs, by defaul
 | A sign-in code read over a shoulder or typed into a phishing page | Codes that work only in the browser that asked for them | [Passwordless sign-in](#passwordless-sign-in-and-its-rate-limits) |
 | A stolen or forgotten session used for something lasting | A recent sign-in for sensitive actions | [Step-up](#a-recent-sign-in-for-sensitive-actions) |
 | An administrator's visit changing an account for good | Short visits that cannot change credentials, and never of an administrator | [Administrator visits](#an-administrator-acting-as-someone-else) |
+| A browser setting its own price, plan or account | Values the browser sends are hints only: the checkout's IP address is a location hint for Polar, which the buyer could change on Polar's page anyway | [Checkout](/docs/build/billing/subscriptions/checkout#local-prices-and-consent-proof), [guarantee S11](/docs/ship/security/invariants) |
 | A browser calling what only the server may | Privileged functions kept internal, and reads gated by identity | [Privileged operations](#privileged-operations-stay-internal) |
 | A leaked secret | A rotation with no downtime | [Secret rotation](#secret-rotation) |
 | A compromised dependency or agent hook | Lockfiles, an install cooldown, scripts allowed by name, reviewed agent config | [Secure your supply chain](/docs/ship/security/supply-chain) |

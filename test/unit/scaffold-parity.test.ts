@@ -69,7 +69,7 @@ describe('templates/starter', () => {
 // package's, byte for byte; the ones they make their own say so; their
 // generated config and their lock are what the module and upgrade write.
 describe.each([
-  { app: 'templates/panels', own: ['convex.config.ts'], extras: ['billing.catalog.ts', 'billing.generated.ts', 'billing.products.ts', 'crons.ts', 'demo.ts', 'jobs.ts', 'presence.ts', 'routes.ts', 'schema.ts', 'strips.test.ts', 'strips.ts'] },
+  { app: 'templates/panels', own: ['convex.config.ts'], extras: ['billing.catalog.ts', 'billing.generated.ts', 'crons.ts', 'demo.ts', 'jobs.ts', 'presence.ts', 'routes.ts', 'schema.ts', 'strips.test.ts', 'strips.ts'] },
   { app: 'examples/advanced', own: ['convex.config.ts'], extras: ['billing.catalog.ts', 'billing.generated.ts', 'schema.ts'] },
 ])('', ({ app, own, extras }) => {
   const appDir = join(rootDir, app)

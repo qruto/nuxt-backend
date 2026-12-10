@@ -163,7 +163,7 @@ export function createPurchaseRules({ config, catalogIds: generated, products, r
     throw backendError(
       'invalid_input',
       { field },
-      `[nuxt-backend] Billing: \`${field}\` names a product outside the app's catalog — sell the plans and packs in billing.catalog.ts (or setupBilling's \`products\`).`,
+      `[nuxt-backend] Billing: \`${field}\` names a product outside the app's catalog — a plan or pack of billing.catalog.ts sells once \`npx nuxt-backend billing sync\` has written its id for the provider BILLING_PROVIDER names (Polar when it names none) and the environment billed.`,
     )
   }
 

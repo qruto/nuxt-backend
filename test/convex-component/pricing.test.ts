@@ -48,15 +48,15 @@ vi.mock('../fixtures/registration/backend/billing.generated', async () => {
   const { stableId } = await import('../fixtures/polar-fake/state')
   const product = (key: string) => stableId('product', key)
   return {
-    catalog: {
-      sandbox: {
+    products: {
+      sandbox: { polar: {
         products: { 'pro': product('pro'), 'pro:year': product('pro:year'), 'legacy': product('legacy'), 'credits100': product('credits100'), 'credits500': product('credits500') },
         plans: { pro: { month: product('pro'), year: product('pro:year') }, legacy: { month: product('legacy') } },
         retired: ['legacy'],
         packs: ['credits100', 'credits500'],
         gifts: { credits100: product('credits100-gift'), credits500: product('credits500-gift') },
         meters: { credits: { meterId: stableId('meter', 'credits'), eventName: 'credits', property: 'amount' } },
-      },
+      } },
     },
   }
 })
@@ -101,8 +101,8 @@ beforeEach(async () => {
   // Sold first, then retired: the second sync archives what the first created.
   await sync(CATALOG)
   const { ids, log } = await sync(RETIRED)
-  const { catalog } = await import('../fixtures/registration/backend/billing.generated') as { catalog: { sandbox: unknown } }
-  expect(ids).toEqual(catalog.sandbox)
+  const { products: catalog } = await import('../fixtures/registration/backend/billing.generated') as { products: { sandbox: { polar: unknown } } }
+  expect(ids).toEqual(catalog.sandbox.polar)
   expect(log).toContainEqual(expect.objectContaining({ action: 'archived', key: 'legacy' }))
   await fake.idle()
 })

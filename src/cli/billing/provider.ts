@@ -26,6 +26,8 @@ export interface CatalogIds {
   plans?: Record<string, Partial<Record<CatalogInterval, string>>>
   /** The keys of retired plans: archived at the provider, never sold again. */
   retired?: string[]
+  /** A provider id the catalog no longer sells → the product key it sold: a Stripe price a price change replaced, whose subscribers stay on it. */
+  superseded?: Record<string, string>
   /** The keys of `products` that are credit packs: what a gift may buy. */
   packs?: string[]
   /** Pack key → its private gift product, outside `products`. */

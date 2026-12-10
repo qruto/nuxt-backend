@@ -41,11 +41,15 @@ import { deployKeyType, deploymentBackendEnvironment, deploymentFlags, executeEn
 import { resolveFunctionsDir } from '../scaffold'
 import { deploymentLabel, planWebhook, productsRefreshBlocker, readSyncDeployment, type SyncDeployment, type WebhookPlan } from './billing/deployment'
 import { loadCatalog } from './billing/doctor'
-import { loadGenerated, renderGenerated } from './billing/generated'
+import { type GeneratedIds, loadGenerated, renderGenerated } from './billing/generated'
+import { type LeftoverProducts, loadLeftoverProducts, settleLeftover } from './billing/leftover'
 import type { CatalogIds, Environment, SyncLogEntry } from './billing/provider'
+import type { BillingProviderName } from '../convex/billing/providers/types'
 import { runBillingReset } from './billing/reset'
 import { type BillingResyncReport, resyncEntityRefusal, resyncLines, resyncRefused, runBillingResync } from './billing/resync'
 import { syncBillingCatalog, type BillingSyncOptions, type BillingSyncResult, type ProvisionedWebhook } from './billing/sync'
+import { adapterProviderOf } from './billing/adapter-doctor'
+import { syncAdapterCatalog } from './billing/adapter-sync'
 import { finish, progress, withContract } from './contract'
 import { targetKeyRefusal } from './target'
 
@@ -112,6 +116,8 @@ export interface BillingSyncReport {
 
 export interface BillingSyncDeps {
   sync?: typeof syncBillingCatalog
+  /** The sync on Stripe, Dodo and Creem (`BILLING_PROVIDER`), through the provider's `catalog`. */
+  syncAdapter?: typeof syncAdapterCatalog
   /** Reads the `BACKEND_ENVIRONMENT` of the deployment the Convex CLI will write: `null` when unset or unreadable. */
   readEnvironment?: (rootDir: string) => Promise<BackendEnvironment | null>
   /** Reads the deployment the sync writes, before anything is written. */
@@ -131,8 +137,12 @@ interface SyncInputs {
   accessToken: string
   catalog: NonNullable<Awaited<ReturnType<typeof loadCatalog>>>['catalog']
   adopt: Record<string, string>
+  /** 0.6's `backend/billing.products.ts` on Stripe, Dodo or Creem: what to adopt, deleted once its ids are synced. */
+  leftover: LeftoverProducts | null
   /** `.env` + `.env.local`, under the process env wherever both are read. */
   localEnv: Record<string, string>
+  /** Stripe, Dodo or Creem when `BILLING_PROVIDER` names one; `null` on Polar. */
+  provider: ReturnType<typeof adapterProviderOf>
 }
 
 /** `key=<id>[,key=<id>…]` → catalog key → provider id. */
@@ -209,13 +219,61 @@ async function resolveSyncInputs(rootDir: string, options: BillingSyncCommandOpt
   // the end must load, or it would lose the other environment's ids.
   const unreadable = await loadGenerated(rootDir).then(() => null, (error: Error) => error.message)
   if (unreadable) return { refusal: unreadable }
-  return { environment, prod, accessToken, catalog: loaded.catalog, adopt: parseAdopt(options.adopt), localEnv }
+  const provider = adapterProviderOf({ ...localEnv, ...process.env })
+  // On Stripe, Dodo or Creem, 0.6's hand-kept ids are what to adopt: the products it sold, and every subscriber on them, carry over. --adopt wins.
+  const leftover = provider ? await loadLeftoverProducts(rootDir).catch((error: Error) => error) : null
+  if (leftover instanceof Error) return { refusal: leftover.message }
+  const synced = leftover && provider ? (await loadGenerated(rootDir))[environment]?.[provider]?.products : undefined
+  const adopt = { ...leftoverToAdopt(leftover?.products[environment], synced), ...parseAdopt(options.adopt) }
+  return { environment, prod, accessToken, catalog: loaded.catalog, adopt, leftover, localEnv, provider }
 }
 
-/** Merge this environment's ids into billing.generated.ts; resolves with its path once written, or null when it held them already. */
-async function writeGenerated(rootDir: string, environment: Environment, ids: CatalogIds, print: Print): Promise<string | null> {
+/**
+ * The catalog pushed to the provider: through its adapter on Stripe, Dodo
+ * or Creem, with the ids the last sync wrote for it (an id a subscriber
+ * still holds stays in the map), else through Polar's sync.
+ */
+async function pushCatalog({ rootDir, environment, ...options }: BillingSyncOptions, inputs: SyncInputs, deps: BillingSyncDeps) {
+  const { catalog, provider } = inputs
+  const syncOptions = { rootDir, environment, ...options }
+  if (!provider) return syncOrStopped(() => (deps.sync ?? syncBillingCatalog)(catalog, syncOptions))
+  const previous = (await loadGenerated(rootDir))[environment]?.[provider]
+  return syncOrStopped(() => (deps.syncAdapter ?? syncAdapterCatalog)(catalog, { ...syncOptions, provider, previous }))
+}
+
+/** Write the run's ids into billing.generated.ts, then settle 0.6's billing.products.ts against it; resolves as writeGenerated does. */
+async function writeIds(rootDir: string, { environment, provider, leftover }: SyncInputs, ids: CatalogIds, print: Print): Promise<string | null> {
+  const path = await writeGenerated(rootDir, environment, provider ?? 'polar', ids, print)
+  if (leftover && provider) settleLeftoverFile(leftover, await loadGenerated(rootDir), provider, print)
+  return path
+}
+
+/**
+ * The ids of 0.6's file to adopt: for the keys the last sync wrote no id
+ * for alone. Once a key has one, the product found by the key wins: on
+ * Stripe a price change archived the file's id, and adopting it again would
+ * make a new price on every run.
+ */
+function leftoverToAdopt(ids: Record<string, string> | undefined, synced: Record<string, string> | undefined): Record<string, string> {
+  return Object.fromEntries(Object.entries(ids ?? {}).filter(([key]) => !synced?.[key]))
+}
+
+/** Delete 0.6's billing.products.ts once billing.generated.ts holds each of its ids, and say so; else say what it still holds. */
+function settleLeftoverFile(leftover: LeftoverProducts, generated: GeneratedIds, provider: BillingProviderName, print: Print): void {
+  const settled = settleLeftover(leftover, generated, provider)
+  if (!settled.deleted && settled.stuck.length > 0) {
+    print(`[nuxt-backend] Kept ${leftover.path}: ${settled.stuck.join(', ')} ${settled.stuck.length === 1 ? 'names' : 'name'} nothing billing.catalog.ts sells, so no sync takes ${settled.stuck.length === 1 ? 'it' : 'them'} over. Once no subscriber is on ${settled.stuck.length === 1 ? 'it' : 'them'}, remove ${settled.stuck.length === 1 ? 'that key' : 'those keys'} from the file, or delete the file.`)
+  }
+  if (!settled.deleted && settled.pending.length === 0) return
+  print(settled.deleted
+    ? `[nuxt-backend] Deleted ${leftover.path}: each of its ids is in billing.generated.ts now. Import \`products\` from './billing.generated' in backend.ts.`
+    : `[nuxt-backend] Kept ${leftover.path}: billing.generated.ts has no ${provider} ids for ${settled.pending.join(' or ')} yet. Run \`npx nuxt-backend billing sync${settled.pending.includes('production') ? ' --env production' : ''}\`, and the file is deleted once every environment it names is synced.`)
+}
+
+/** Merge this environment's ids for this provider into billing.generated.ts; resolves with its path once written, or null when it held them already. */
+async function writeGenerated(rootDir: string, environment: Environment, provider: BillingProviderName, ids: CatalogIds, print: Print): Promise<string | null> {
   const generated = await loadGenerated(rootDir)
-  generated[environment] = ids
+  generated[environment] = { ...generated[environment], [provider]: ids }
   const path = join(rootDir, resolveFunctionsDir(rootDir), 'billing.generated.ts')
   const text = renderGenerated(generated)
   if (readTextIfPresent(path) === text) {
@@ -377,6 +435,15 @@ async function syncOrStopped(run: () => Promise<BillingSyncResult>): Promise<Bil
   }
 }
 
+/** The deployment's products table, loaded after a sync: none on a dry run, and none on Stripe, Dodo or Creem. */
+async function loadProducts(rootDir: string, target: Parameters<typeof refreshProducts>[1] & { dryRun: boolean, provider: string | null }, deps: BillingSyncDeps, print: Print): Promise<BillingSyncReport['products']> {
+  const { dryRun, provider, ...where } = target
+  if (dryRun) return { status: 'skipped', note: 'dry run' }
+  // Stripe, Dodo and Creem keep no products table: the deployment reads the catalog and billing.generated.ts.
+  if (provider) return { status: 'skipped', note: `${provider} sells from the catalog and billing.generated.ts: no products table to load` }
+  return refreshProducts(rootDir, where, deps, print)
+}
+
 /**
  * `billing sync`, as data: read the deployment it writes, push the catalog,
  * store the webhook endpoint's secret on that deployment (never printed),
@@ -391,12 +458,13 @@ export async function runBillingSync(rootDir: string, options: BillingSyncComman
     console.error(`[nuxt-backend] ${target.refusal}`)
     return { exitCode: 1, report: null, refusal: target.refusal }
   }
-  const { inputs: { environment, prod, accessToken, catalog, adopt }, deployment, plan } = target
+  const { inputs, deployment, plan } = target
+  const { environment, prod, accessToken, adopt, provider } = inputs
   const dryRun = options.dryRun === true
   const context: SecretContext = { force: options.force === true, prod, where: deploymentLabel(deployment.url, prod) }
-  print(`[nuxt-backend] billing sync → ${environment} (${deployment.url ? context.where : 'deployment not readable'})${dryRun ? ' — dry run' : ''}`)
+  print(`[nuxt-backend] billing sync → ${provider ?? 'polar'} ${environment} (${deployment.url ? context.where : 'deployment not readable'})${dryRun ? ' — dry run' : ''}`)
 
-  const result = await syncOrStopped(() => (deps.sync ?? syncBillingCatalog)(catalog, { rootDir, environment, accessToken, dryRun, adopt, ...webhookSyncOptions(plan, context) }))
+  const result = await pushCatalog({ rootDir, environment, accessToken, dryRun, adopt, ...webhookSyncOptions(plan, context) }, inputs, deps)
   if ('refusal' in result) {
     console.error(`[nuxt-backend] ${result.refusal}`)
     return { exitCode: 1, report: null, refusal: result.refusal }
@@ -406,10 +474,8 @@ export async function runBillingSync(rootDir: string, options: BillingSyncComman
   }
   // The secret before the id map: a run that fails after this has stored it.
   const webhook = await settleWebhook(rootDir, plan, { ...context, result, dryRun }, deps, print)
-  const generated = dryRun ? null : await writeGenerated(rootDir, environment, result.ids, print)
-  const products: BillingSyncReport['products'] = dryRun
-    ? { status: 'skipped', note: 'dry run' }
-    : await refreshProducts(rootDir, { deployment, environment, prod, where: context.where }, deps, print)
+  const generated = dryRun ? null : await writeIds(rootDir, inputs, result.ids, print)
+  const products = await loadProducts(rootDir, { deployment, environment, prod, where: context.where, dryRun, provider }, deps, print)
   return {
     exitCode: webhook.secret === 'not-stored' ? 1 : 0,
     report: { environment, dryRun, deployment: deployment.url, log: result.log, generated, webhook, products },
@@ -424,7 +490,7 @@ export const billingSync = withContract('billing sync', {
     1: 'Refused or failed: unknown environment, no access token or catalog, a catalog plan priced at no interval, an id map (`billing.generated.ts`) that does not load, a deploy key for the other kind of deployment, a production webhook URL that cannot be derived, a webhook URL on a deployment other than the one written, a provider error, or a webhook secret that belongs on the deployment and could not be stored',
   },
 }, defineCommand({
-  meta: { name: 'sync', description: 'Push backend/billing.catalog.ts — meters, custom fields, feature/credit benefits, plans (a product per monthly and yearly price, trials, usage prices, tax behaviour; retired plans archived) and packs — to the billing provider, store the webhook endpoint\'s secret on the deployment, write billing.generated.ts (find-or-create, never deletes; drift reported) and load the deployment\'s products. Sandbox writes the deployment .env.local names; production writes the production deployment' },
+  meta: { name: 'sync', description: 'Push backend/billing.catalog.ts to the provider BILLING_PROVIDER names — on Polar meters, custom fields, feature/credit benefits, plans (a product per monthly and yearly price, trials, usage prices, tax behaviour; retired plans archived) and packs; on Stripe, Dodo or Creem a product per paid plan price and pack in the catalog\'s currency, retired plans archived, the products 0.6\'s billing.products.ts names adopted (the file deleted once billing.generated.ts holds its ids) — then store the webhook endpoint\'s secret on the deployment, write billing.generated.ts (find-or-create, never deletes; drift reported) and load the deployment\'s products. Sandbox writes the deployment .env.local names; production writes the production deployment' },
   args: {
     'cwd': { type: 'string', description: 'Project directory', default: '.' },
     'env': { type: 'string', description: 'Target environment: sandbox | production (default: the environment the deployment bills in, read from its BACKEND_ENVIRONMENT, else sandbox)' },

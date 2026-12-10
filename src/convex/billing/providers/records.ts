@@ -85,7 +85,7 @@ export interface Subscription {
   currentPeriodStart: number
   /** When the period ends and the next charge falls; `null` once ended. */
   currentPeriodEnd: number | null
-  /** When the trial ends, while one runs or after it did; `null` for none. Creem takes a trial from the product (`trial_period_days`), not the checkout. */
+  /** When the trial ends, while one runs or after it did; `null` for none. */
   trialEnd: number | null
   /** When it ended; `null` while it runs. */
   endedAt: number | null

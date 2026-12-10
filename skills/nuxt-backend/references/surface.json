@@ -331,7 +331,7 @@
         "billingProviderName",
         "consentFromMetadata",
         "consentMetadata",
-        "defineBillingCatalog",
+        "defineCatalog",
         "recordDigitalContentConsent",
         "setupBilling",
         "setupReferrals"
@@ -393,7 +393,6 @@
         "CheckoutTrial",
         "ClaimRefusal",
         "ClientProrationBehavior",
-        "CommerceConfig",
         "CostReport",
         "CreditMeterConfig",
         "CurrentSubscriptions",

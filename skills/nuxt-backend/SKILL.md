@@ -117,7 +117,7 @@ name, [references/surface.json](references/surface.json) the same as data.
 - `nuxt-backend/api`
 - `nuxt-backend/http`
 - `nuxt-backend/auth`: `storesLastSignInCookie`
-- `nuxt-backend/billing`: `defineBillingCatalog`, `billingProviderName`
+- `nuxt-backend/billing`: `defineCatalog`, `billingProviderName`
 - `nuxt-backend/email`: `describeOrigin`, `escapeHtml`
 - `nuxt-backend/ai`: `arachnidShield`, `azureContentSafety`
 - `nuxt-backend/data`: `setupPresence`, `defineSearch`

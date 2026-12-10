@@ -236,10 +236,39 @@ function endpoints(route: string, request: SentRequest, world: World): unknown {
   return endpointAnswer(endpoint)
 }
 
+/** A product of the fake's catalog as Dodo answers it: its price under `price` (a read), `price_detail` (the list). */
+function productAnswer(product: World['products'][number], under: 'price' | 'price_detail'): Json {
+  const [price] = product.prices
+  const recurring = product.interval ? { type: 'recurring_price', payment_frequency_count: 1, payment_frequency_interval: product.interval === 'year' ? 'Year' : 'Month', trial_period_days: product.trialDays ?? 0 } : { type: 'one_time_price' }
+  return { product_id: product.id, name: product.name, metadata: product.key ? { key: product.key } : {}, [under]: { ...recurring, price: price?.amount, currency: price?.currency.toUpperCase() } }
+}
+
+/** The fake's catalog: a product made, changed, read or archived (gone from the list). */
+function products(route: string, request: SentRequest, world: World): unknown {
+  const id = segments(request)[1]
+  const fromBody = (productId: string) => {
+    const body = sentBody(request)
+    const price = body.price as Json
+    return { id: productId, key: text((body.metadata as Json).key), name: text(body.name), archived: false, interval: price.payment_frequency_interval === 'Year' ? 'year' as const : price.payment_frequency_interval === 'Month' ? 'month' as const : null, prices: [{ currency: text(price.currency).toLowerCase(), amount: Number(price.price) }], trialDays: Number(price.trial_period_days) || null }
+  }
+  if (route === 'GET products') return { items: world.products.map(product => productAnswer(product, 'price_detail')) }
+  if (route === 'POST products') {
+    const made = fromBody(`pdt_made_${world.products.length + 1}`)
+    world.products.push(made)
+    return productAnswer(made, 'price')
+  }
+  const held = world.products.find(product => product.id === id)
+  if (!route.startsWith('GET products/') && !route.startsWith('PATCH products/') && !route.startsWith('DELETE products/')) return undefined
+  if (!held) return refused(404)
+  if (route.startsWith('PATCH')) Object.assign(held, fromBody(held.id))
+  if (route.startsWith('DELETE')) world.products = world.products.filter(product => product !== held)
+  return route.startsWith('DELETE') ? new Response(null, { status: 200 }) : productAnswer(held, 'price')
+}
+
 /** The test host's API, as far as the adapter calls it. */
 function api(request: SentRequest, world: World): unknown {
   const route = routeOf(request)
-  const held = endpoints(route, request, world)
+  const held = endpoints(route, request, world) ?? products(route, request, world)
   if (held !== undefined) return held
   const customer = { ...catalog.customers[0], customer_id: 'cus_1', metadata: { entity_id: 'entity_1', entity_kind: 'user' } }
   switch (route) {
@@ -260,7 +289,6 @@ function api(request: SentRequest, world: World): unknown {
     case 'POST refunds': return refundData(world.refund)
     case 'GET refunds/:id': return world.refund.kind === 'refund' ? refundData(world.refund) : refused(404)
     case 'GET disputes/:id': return world.refund.kind === 'dispute' ? disputeData(world.refund) : refused(404)
-    case 'GET products': return { items: [] }
     default: throw new Error(`The Dodo fake has no ${route}.`)
   }
 }
@@ -490,6 +518,19 @@ describe('dodo, as the test host recorded it', () => {
     expect(calls()).toEqual(['GET /products?page_size=100&page_number=0'])
   })
 
+  it('writes a plan\'s price to renew for Dodo\'s longest subscription, 20 years, never a shorter one that would end it (review of A3b1)', async () => {
+    const bodies: Json[] = []
+    const { adapter } = host((route, request) => {
+      if (route !== 'POST products') return undefined
+      const body = JSON.parse(request.body!) as Json
+      bodies.push(body)
+      return { product_id: 'pdt_new', name: body.name, metadata: body.metadata, is_recurring: true, price: { ...(body.price as Json), price: (body.price as Json).price } }
+    })
+    await adapter.catalog.upsert({ key: 'studio', name: 'Studio', interval: 'month', prices: [{ currency: 'usd', amount: 1200 }], trialDays: null })
+    // Dodo's docs: the subscription expires once this period ends, and 20 years is both its recommended and its largest value.
+    expect(bodies[0]!.price).toMatchObject({ type: 'recurring_price', payment_frequency_count: 1, payment_frequency_interval: 'Month', subscription_period_count: 20, subscription_period_interval: 'Year' })
+  })
+
   // The suite lists this case as `later`: here it is.
   it('Dodo: a trial is told from an uncharged first period and the trial\'s own end, never from next_billing_date alone (Dec 8, #292)', async () => {
     const created = '2026-12-08T15:01:45.195395Z'
@@ -655,6 +696,8 @@ describe('dodo, on the wire', () => {
       customer: { email: entity.email },
       return_url: checkout.successUrl,
       metadata: { giftId: 'gift_1', entity_id: 'entity_1', entity_kind: 'user' },
+      // No trial granted: 0 days, over any the product's price carries.
+      subscription_data: { trial_period_days: 0 },
     })
   })
 
@@ -665,6 +708,9 @@ describe('dodo, on the wire', () => {
     expect(sentBody(sent[1]!)).toMatchObject({ customer: { customer_id: 'cus_9' }, discount_codes: ['SPRING', 'LAUNCH'], subscription_data: { trial_period_days: 7 }, customization: { force_language: 'pt' } })
     await adapter.createCheckout({ ...checkout, kind: 'one_time', trialDays: 7 })
     expect(sentBody(sent[2]!)).not.toHaveProperty('subscription_data')
+    // No trial granted: 0 days, over any trial the product's price carries.
+    await adapter.createCheckout(checkout)
+    expect(sentBody(sent[3]!)).toMatchObject({ subscription_data: { trial_period_days: 0 } })
     expect(sentBody(sent[2]!)).not.toHaveProperty('discount_codes')
     // A discount that answers no code cannot be sent: no checkout is opened without it.
     const codeless = dodo(route => route === 'GET discounts/:id' ? { discount_id: 'dsc_1', code: null } : session)

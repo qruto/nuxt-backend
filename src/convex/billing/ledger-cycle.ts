@@ -1,7 +1,7 @@
 import { makeFunctionReference } from 'convex/server'
 import { addMonths, planCreditUnits } from './catalog.js'
 import { START_FREE_PLAN_FUNCTION } from '../core/constants.js'
-import { type BillingAdapter, type CatalogProduct, catalogProductOf } from './adapter.js'
+import { type BillingAdapter, type CatalogProduct, catalogProductOf, catalogProductsById } from './adapter.js'
 import type { BillingContext } from './context.js'
 import type { DeliveryCatalog } from './pipeline/route.js'
 import type { FreePlanStart, QueueCtx } from './free-plan.js'
@@ -81,40 +81,29 @@ function monthOfPlan(product: CatalogProduct) {
 
 /**
  * What the billing pipeline is told of the catalog: the free plan's
- * product, and what each provider product's paid order grants. A yearly
- * plan on a monthly meter cycle grants nothing with its order: the cycle
- * grants its months. A pack's credits keep unless the catalog says not.
+ * product, and what each provider product's paid order grants, an id the
+ * catalog no longer sells (an old Stripe price) included. A yearly plan on
+ * a monthly meter cycle grants nothing with its order: the cycle grants
+ * its months. A plan whose credits come once grants none by its order
+ * either. A pack's credits keep unless the catalog says not.
  */
 export function deliveryCatalogOf(adapter: BillingAdapter, freeProductId: string | undefined): DeliveryCatalog {
-  return { free: freeProductId ? [freeProductId] : [], credits: [...planCredits(adapter), ...packCredits(adapter)] }
-}
-
-/** What each plan price's paid order grants: none for a plan whose credits come once, or by the monthly cycle. */
-function planCredits(adapter: BillingAdapter): DeliveryCatalog['credits'] {
-  return Object.entries(adapter.ids.plans ?? {}).flatMap(([key, prices]) => {
-    const plan = adapter.config.definition.plans?.[key]
-    const grant = plan?.credits
-    if (!plan || !grant || grant.once) return []
-    return (Object.entries(prices ?? {}) as Array<['month' | 'year', string | undefined]>).flatMap(([interval, productId]) => {
-      const units = productId && !monthlyCycleOf({ kind: 'plan', key, plan, interval }) ? planCreditUnits(grant, interval) : 0
-      return units ? [{ productId: productId!, meterId: grant.meter, units, source: 'plan' as const, rollover: grant.rollover ?? false }] : []
-    })
+  const credits = catalogProductsById(adapter.catalog, adapter.ids).flatMap(([productId, product]): DeliveryCatalog['credits'] => {
+    if (product.kind === 'pack') {
+      const pack = adapter.catalog.packs?.[product.key]
+      return pack ? [{ productId, meterId: pack.credits.meter, units: pack.credits.units, source: 'pack', rollover: pack.credits.rollover ?? true }] : []
+    }
+    const grant = product.plan.credits
+    const units = grant && !grant.once && !monthlyCycleOf(product) ? planCreditUnits(grant, product.interval) : 0
+    return units ? [{ productId, meterId: grant!.meter, units, source: 'plan', rollover: grant!.rollover ?? false }] : []
   })
-}
-
-/** What each pack's paid order grants: its credits, which keep unless the catalog says not. */
-function packCredits(adapter: BillingAdapter): DeliveryCatalog['credits'] {
-  return (adapter.ids.packs ?? []).flatMap((key) => {
-    const productId = adapter.ids.products?.[key]
-    const pack = adapter.config.definition.packs?.[key]
-    return productId && pack ? [{ productId, meterId: pack.credits.meter, units: pack.credits.units, source: 'pack' as const, rollover: pack.credits.rollover ?? true }] : []
-  })
+  return { free: freeProductId ? [freeProductId] : [], credits }
 }
 
 export function createLedgerCycle(context: BillingContext, adapter: BillingAdapter, refreshEntitlements: (ctx: RunWriteCtx, entityId: string) => Promise<void>) {
   const { reads, components, cache, freePlan } = context
   const ledger = components.backend.ledger
-  const { definition } = adapter.config
+  const definition = adapter.catalog
   const cycleReference = makeFunctionReference<'action', { entityId?: string }>(START_FREE_PLAN_FUNCTION)
   const productOf = (productId: string | null | undefined): CatalogProduct => catalogProductOf(definition, adapter.ids, productId)
 

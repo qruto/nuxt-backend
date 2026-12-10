@@ -18,7 +18,7 @@ Panels is one app with three uses. The tutorial builds it, the public demo runs 
 |---|---|---|
 | `/login` | Sign in with a sign-in code or a passkey | `<AuthForm>`, `useLoginFlow` |
 | `/strips` | The workspace's strips, and a field for a new idea | `backend.functions` → `member`, `definePageMeta({ auth: true })`, `<AppShell>` |
-| `/pricing` | Credit packs and a plan with a head start | `defineBillingCatalog`, `<PricingTable>`, `useCredits` |
+| `/pricing` | Credit packs and a plan with a head start | `defineCatalog`, `<PricingTable>`, `useCredits` |
 | `/strips/[id]` | The photo, the strip as it draws, its place in line, and the share link | `defineBackend({ storage })`, `<UploadField>`, `defineJobQueue`, `useJob`, `<Gate>`, `<AiLabel>`, `useShareLink` |
 | `/s/[token]` | A finished strip, for anyone with the link | `storage.shareable`, `storage.resolveShareLink` |
 | The bell, `/notifications` and email | "Your strip is ready", in the app, as a push and by email | `defineBackend({ email, notifications })`, `<AppShell>`, `useEmailPreferences` |

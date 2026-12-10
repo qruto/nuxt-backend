@@ -34,7 +34,7 @@ const SECRET = signingSecret()
 
 // What `billing sync` writes, filled from the fake provider's sync before the
 // first function call loads billing.ts: the ids are stable on every machine.
-const generated = vi.hoisted(() => ({ catalog: {} as Record<string, unknown> }))
+const generated = vi.hoisted(() => ({ products: {} as Record<string, unknown> }))
 vi.mock('../../templates/panels/backend/billing.generated', () => generated)
 
 // The AI SDK as the template calls it, with a way for one test to answer a
@@ -118,7 +118,7 @@ beforeEach(async () => {
   vi.stubGlobal('fetch', routeToFake(fake, FAKE, emailProvider))
   fake.ensureEndpoint(ENDPOINT, SECRET)
   ids = (await syncBillingCatalog(catalogDefinition, { rootDir: '.', environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun: false, adopt: {} })).ids
-  generated.catalog.sandbox = ids
+  generated.products.sandbox = { polar: ids }
   await fake.idle()
 })
 

@@ -7,7 +7,6 @@ import type { Subscription } from './providers/records.js'
 import type { BillingProviderName, ProviderEnvironment } from './providers/types.js'
 import { ProviderHttpError, ProviderUnsupportedError } from './providers/types.js'
 import type { BillingCatalogIds, CreditMeterConfig } from './types/records.js'
-import type { CommerceConfig } from './types/setup.js'
 
 // Billing on a provider whose records the backend keeps (Stripe Managed
 // Payments, Dodo, Creem), named by `BILLING_PROVIDER`: the provider sells
@@ -35,7 +34,8 @@ export type AdapterProviderName = Exclude<BillingProviderName, 'polar'>
 /** Adapter mode as one `setupBilling` call resolved it. */
 export interface BillingAdapter {
   name: AdapterProviderName
-  config: CommerceConfig
+  /** The catalog, `billing.catalog.ts`'s default export. */
+  catalog: BillingCatalog
   /** The provider's column of `BILLING_CAPABILITIES`. */
   capabilities: BillingCapabilities
   /** The adapter, built on first use: a deployment without a key still reads. */
@@ -72,6 +72,26 @@ export function pricesManyCurrencies(definition: BillingCatalog): boolean {
   return codes.size > 1
 }
 
+/**
+ * The catalog in its own currency alone (`currency`, US dollars without
+ * one): what a provider without `capabilities.currencies` sells, one price
+ * per product. A plan or pack with no price in it is left unpriced, so it
+ * is not for sale there.
+ */
+export function inCatalogCurrency(catalog: BillingCatalog): BillingCatalog {
+  const currency = (catalog.currency ?? 'usd').toLowerCase()
+  if (!pricesManyCurrencies(catalog)) return catalog
+  const plans = Object.fromEntries(Object.entries(catalog.plans ?? {}).map(([key, plan]) => {
+    const prices = planPricesByCurrency(plan, currency).find(([code]) => code === currency)?.[1]
+    return [key, { ...plan, prices: prices ?? {} }]
+  }))
+  const packs = Object.fromEntries(Object.entries(catalog.packs ?? {}).map(([key, pack]) => {
+    const price = packPricesByCurrency(pack, currency).find(([code]) => code === currency)?.[1]
+    return [key, { ...pack, price: price ?? {} }]
+  }))
+  return { ...catalog, plans, packs } as BillingCatalog
+}
+
 /** The fallback currency, written as billing sync writes it: for a catalog that prices more than one. */
 function currencyOf(definition: BillingCatalog): string | undefined {
   return pricesManyCurrencies(definition) ? definition.currency?.toLowerCase() : undefined
@@ -85,16 +105,19 @@ function currencyOf(definition: BillingCatalog): string | undefined {
  *
  * @internal
  */
-export function adapterCatalogIds(definition: BillingCatalog, providerIds: Readonly<Record<string, string>>): BillingCatalogIds {
+export function adapterCatalogIds(definition: BillingCatalog, providerIds: Readonly<Record<string, string>>, superseded: Readonly<Record<string, string>> = {}): BillingCatalogIds {
   const [free, freePlan] = freePlanOf(definition) ?? []
   const { products, plans } = planIds(definition, providerIds, free)
   const packs = Object.keys(definition.packs ?? {}).filter(key => providerIds[key])
   for (const key of packs) products[key] = providerIds[key]!
   const retired = Object.entries(definition.plans ?? {}).filter(([, plan]) => plan.retired).map(([key]) => key)
+  // An id superseded of a key the catalog still names: one of a key it dropped sells nothing it can read.
+  const kept = Object.entries(superseded).filter(([id, key]) => productOfKey(definition, key) && !Object.values(products).includes(id))
   return {
     products,
     plans,
     ...(retired.length > 0 ? { retired } : {}),
+    ...(kept.length > 0 ? { superseded: Object.fromEntries(kept) } : {}),
     ...(packs.length > 0 ? { packs } : {}),
     meters: localMeters(definition),
     ...optionalIds(definition, free, freePlan),
@@ -204,7 +227,30 @@ export function catalogProductRows(definition: BillingCatalog, ids: BillingCatal
     const id = ids.products?.[key]
     return pack && id ? [packRow(definition, key, pack, id)] : []
   })
-  return [...plans, ...packs]
+  return [...plans, ...packs, ...supersededRows(definition, ids)]
+}
+
+/**
+ * The rows of the ids the catalog no longer sells (`superseded`): each
+ * archived, with the benefits of the product its key names today, so a
+ * subscriber of an old Stripe price keeps the plan it pays for.
+ */
+function supersededRows(definition: BillingCatalog, ids: BillingCatalogIds) {
+  return Object.entries(ids.superseded ?? {}).flatMap(([id, productKey]) => {
+    const product = productOfKey(definition, productKey)
+    if (product?.kind === 'pack') return [{ ...packRow(definition, product.key, definition.packs![product.key]!, id), isArchived: true }]
+    if (product?.kind !== 'plan') return []
+    return planRows(definition, { plans: { [product.key]: { [product.interval]: id } } }, product.key, product.plan).map(row => ({ ...row, isArchived: true }))
+  })
+}
+
+/** What a product key (`pro`, `pro:year`, a pack's) sells in the catalog, or `null`. */
+function productOfKey(definition: BillingCatalog, productKey: string): NonNullable<CatalogProduct> | null {
+  const [key = '', interval, ...rest] = productKey.split(':')
+  if (rest.length > 0) return null
+  const plan = definition.plans?.[key]
+  if (plan && (interval === undefined || interval === 'year')) return { kind: 'plan', key, plan, interval: (interval ?? 'month') as CatalogInterval }
+  return interval === undefined && definition.packs?.[key] ? { kind: 'pack', key } : null
 }
 
 /** A plan's product rows, one per interval it has an id for. */
@@ -236,7 +282,18 @@ export function catalogProductOf(definition: BillingCatalog, ids: BillingCatalog
     }
   }
   const pack = (ids.packs ?? []).find(key => ids.products?.[key] === productId)
-  return pack ? { kind: 'pack', key: pack } : null
+  if (pack) return { kind: 'pack', key: pack }
+  const superseded = ids.superseded?.[productId]
+  return superseded ? productOfKey(definition, superseded) : null
+}
+
+/** Every provider id the catalog reads, the ones it no longer sells included, with what each sells. */
+export function catalogProductsById(definition: BillingCatalog, ids: BillingCatalogIds): Array<[string, NonNullable<CatalogProduct>]> {
+  const all = [...Object.values(ids.plans ?? {}).flatMap(prices => Object.values(prices ?? {})), ...(ids.packs ?? []).map(key => ids.products?.[key]), ...Object.keys(ids.superseded ?? {})]
+  return [...new Set(all)].flatMap((id) => {
+    const product = id ? catalogProductOf(definition, ids, id) : null
+    return product ? [[id!, product] as [string, NonNullable<CatalogProduct>]] : []
+  })
 }
 
 /**
@@ -297,26 +354,29 @@ export function polarOnly(name: AdapterProviderName, what: string): Error {
 
 /**
  * The adapter for one billing setup, or `null` on Polar. A provider other
- * than Polar without `commerce` config is a setup error, said at once.
+ * than Polar without the catalog is a setup error, said at once.
  */
-export function adapterOf(config: { commerce?: CommerceConfig, products?: Record<string, string> }, provider: string | undefined, environment: ProviderEnvironment, accessToken: string | undefined): BillingAdapter | null {
+export function adapterOf(config: { catalog?: BillingCatalog, products?: Partial<Record<ProviderEnvironment, Partial<Record<BillingProviderName, BillingCatalogIds | undefined>> | undefined>> }, provider: string | undefined, environment: ProviderEnvironment, accessToken: string | undefined): BillingAdapter | null {
   const name = billingProviderName(provider)
   if (!isAdapterProvider(name)) return null
-  if (!config.commerce?.definition) {
-    throw new TypeError(`[nuxt-backend] setupBilling: BILLING_PROVIDER is ${name}, which needs \`commerce: { definition, products }\` — the catalog (billing.catalog.ts) and ${name}'s id for each product.`)
+  const catalog = config.catalog
+  if (!catalog) {
+    throw new TypeError(`[nuxt-backend] defineBackend: BILLING_PROVIDER is ${name}, which sells from the catalog: pass \`billing: { catalog, products }\`, billing.catalog.ts and the ids \`billing sync\` wrote to billing.generated.ts.`)
   }
-  // One id map: the catalog's products and a subscription's productKey both read commerce.products.
-  if (config.products) throw new TypeError(`[nuxt-backend] setupBilling: on ${name}, \`commerce.products\` names each product's id; drop the top-level \`products\`, which would disagree with it.`)
-  const commerce = config.commerce
-  const ids = adapterCatalogIds(commerce.definition, commerce.products[environment] ?? {})
+  const capabilities = BILLING_CAPABILITIES[name]
+  // What the provider sells: one price per product where it takes one currency.
+  const sold = capabilities.currencies ? catalog : inCatalogCurrency(catalog)
+  const generated = config.products?.[environment]?.[name]
+  const ids = adapterCatalogIds(sold, generated?.products ?? {}, generated?.superseded)
   let client: BillingProvider | undefined
   return {
     name,
-    config: commerce,
-    capabilities: BILLING_CAPABILITIES[name],
+    // What this provider sells: on one of a currency a product, the catalog's own prices only.
+    catalog: sold,
+    capabilities,
     client: () => client ??= createBillingProvider(name, { apiKey: accessToken ?? '', environment, fetch: (input, init) => globalThis.fetch(input, init) }),
     ids,
-    products: catalogProductRows(commerce.definition, ids),
+    products: catalogProductRows(sold, ids),
   }
 }
 

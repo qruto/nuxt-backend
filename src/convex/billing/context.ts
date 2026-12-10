@@ -227,9 +227,9 @@ export function createBillingContext(components: BillingComponents, config: Setu
   const adapter = adapterOf(config, readEnv('BILLING_PROVIDER'), environment, accessToken)
 
   // The generated catalog (billing.generated.ts) supplies the environment's
-  // product ids and named credit meters; explicit config wins over it.
-  const catalogIds = adapter ? adapter.ids : config.catalog?.[environment]
-  const products = config.products ?? catalogIds?.products
+  // product ids, Polar's here, and named credit meters; explicit config wins over it.
+  const catalogIds = adapter ? adapter.ids : config.products?.[environment]?.polar
+  const products = catalogIds?.products
   const retiredProductIds = new Set((catalogIds?.retired ?? []).flatMap(key => Object.values(catalogIds?.plans?.[key] ?? {})))
   const freePlan = freePlanIds(catalogIds)
   const creditMeters: Record<string, CreditMeterConfig> = { ...catalogIds?.meters, ...config.credits }

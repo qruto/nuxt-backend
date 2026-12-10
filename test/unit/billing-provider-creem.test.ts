@@ -204,9 +204,43 @@ function page(item: unknown, world: World, request: SentRequest): Json {
 /** The subscription the fake holds, its latest charge the fake's order, in a status of Creem's own when the case sets one. */
 const subscriptionAnswer = (world: World): Json => ({ ...subscriptionData(world.subscription), last_transaction_id: world.order.id, ...(world.providerStatus ? { status: world.providerStatus } : {}) })
 
+/** Each product's own `metadata`, by id, where the fake holds more than its key: Creem replaces the object whole on a write. */
+const productMetadata = new Map<string, Json>()
+
+/** A product of the fake's catalog as Creem answers it. */
+const productAnswer = (product: World['products'][number]): Json => ({ id: product.id, object: 'product', name: product.name, price: product.prices[0]?.amount, currency: product.prices[0]?.currency.toUpperCase(), billing_type: product.interval ? 'recurring' : 'onetime', billing_period: product.interval ? `every-${product.interval}` : 'once', status: product.archived ? 'archived' : 'active', trial_period_days: product.trialDays, metadata: productMetadata.get(product.id) ?? (product.key ? { key: product.key } : {}) })
+
+/**
+ * Creem's two product writes, as its docs describe them: `POST /products`
+ * upserts by `external_id`, `PATCH /products/{id}` updates by id (and may
+ * set `external_id`). Both change only the fields sent: a field left out
+ * keeps its value, and `trial_period_days: null` takes a trial off.
+ */
+function writeProduct(request: SentRequest, world: World, byId?: string): Json {
+  const body = JSON.parse(request.body ?? '{}') as Json
+  const held = byId ? world.products.find(product => product.id === byId) : world.products.find(product => product.key === body.external_id)
+  if (byId && !held) return refused(404) as never
+  const sent = (field: string) => Object.hasOwn(body, field)
+  // One `external_id` a product: another's is refused.
+  if (sent('external_id') && world.products.some(product => product.key === body.external_id && product.id !== held?.id)) return refused(409) as never
+  const interval = sent('billing_period') ? (body.billing_period === 'every-year' ? 'year' as const : body.billing_period === 'every-month' ? 'month' as const : null) : held?.interval ?? null
+  const product = {
+    id: held?.id ?? `prod_made_${world.products.length + 1}`,
+    key: sent('external_id') ? String(body.external_id) : held?.key ?? null,
+    name: sent('name') ? String(body.name) : held?.name ?? '',
+    archived: sent('status') ? body.status === 'archived' : held?.archived ?? false,
+    interval,
+    prices: sent('price') ? [{ currency: String(body.currency ?? held?.prices[0]?.currency).toLowerCase(), amount: Number(body.price) }] : held?.prices ?? [],
+    trialDays: sent('trial_period_days') ? (typeof body.trial_period_days === 'number' ? body.trial_period_days : null) : held?.trialDays ?? null,
+  }
+  if (sent('metadata')) productMetadata.set(product.id, body.metadata as Json)
+  world.products = [...world.products.filter(each => each.id !== product.id), product]
+  return productAnswer(product)
+}
+
 /** The test store's API, as far as the adapter calls it. */
 function api(request: SentRequest, world: World): unknown {
-  const route = `${request.method} ${request.url.pathname.replace('/v1/', '').replace(/^subscriptions\/[^/]+\/(?=upgrade|cancel|resume|pause)/, 'subscriptions/:id/')}`
+  const route = `${request.method} ${request.url.pathname.replace('/v1/', '').replace(/^subscriptions\/[^/]+\/(?=upgrade|cancel|resume|pause)/, 'subscriptions/:id/').replace(/^products\/(?!search$)[^/]+$/, 'products/:id')}`
   switch (route) {
     case 'POST checkouts': return { id: 'ch_1', object: 'checkout', status: 'pending', checkout_url: world.url ?? 'https://checkout.example/ch_1', mode: 'test' }
     case 'GET checkouts': return { id: 'ch_1', object: 'checkout', status: 'completed', order: { ...store.packOrder, transaction: world.order.id }, subscription: subscriptionAnswer(world) }
@@ -222,6 +256,14 @@ function api(request: SentRequest, world: World): unknown {
     case 'GET transactions/search': return page(transactionData(world.order), world, request)
     case 'POST refunds': return { status: 'pending' }
     case 'GET discounts': return { id: request.url.searchParams.get('discount_id'), object: 'discount', status: 'active', code: 'TAKE20' }
+    case 'POST products': return writeProduct(request, world)
+    case 'PATCH products/:id': return writeProduct(request, world, request.url.pathname.split('/').pop())
+    case 'GET products': {
+      const id = request.url.searchParams.get('product_id') ?? ''
+      // A product the suite's catalog did not write: a plan of the store's, with no trial of its own.
+      return productAnswer(world.products.find(held => held.id === id) ?? { id, key: null, name: 'Studio', archived: false, interval: 'month', prices: [{ currency: 'usd', amount: 1200 }], trialDays: null })
+    }
+    case 'GET products/search': return { items: world.products.map(productAnswer), pagination: { next_page: null } }
     default: throw new Error(`The Creem fake has no ${route}.`)
   }
 }
@@ -294,6 +336,12 @@ function wire(answer: (request: SentRequest) => unknown = () => ({}), environmen
 }
 
 const entity = { id: 'entity_1', kind: 'workspace' as const, email: 'delivered+creem@resend.dev' }
+
+/** An adapter over the fake store's API, holding `products`. */
+function storeOf(products: World['products']) {
+  const world: World = { subscription: subscriptionState(), order: orderState(), refund: refundState(), customerExists: false, pages: 1, invoiceReady: true, products, discounts: [], endpoints: [], rotatedSecret: '' }
+  return { ...wire(request => api(request, world)), world }
+}
 const checkout = { productId: 'prod_a', kind: 'one_time' as const, entity, successUrl: 'https://app.example/thanks', idempotencyKey: 'checkout-key-9' }
 const opened = () => ({ id: 'ch_1', checkout_url: 'https://checkout.example/ch_1' })
 const NOW = Date.UTC(2026, 11, 8, 17)
@@ -554,11 +602,25 @@ describe('creem, on the wire', () => {
     for (const refusedUrl of ['https://nuxt-backend.localhost:8443/billing', 'https://example.com:8443/billing', 'http://127.0.0.1:3000/billing', 'http://[::1]:3000/billing', 'not a url']) expect(await successUrlOf(refusedUrl), refusedUrl).toBeUndefined()
   })
 
-  it('a trial is the product\'s: trial days on a checkout are refused before any request', async () => {
-    const { adapter, sent } = wire(opened)
-    await expect(adapter.createCheckout({ ...checkout, trialDays: 7 })).rejects.toBeInstanceOf(ProviderUnsupportedError)
-    expect(sent).toEqual([])
-    expect(adapter.capabilities.trials).toBe(false)
+  it('a trial is the checkout\'s: granted, it goes as `trial_period_days`; a product carrying its own is refused before opening', async () => {
+    const product = (trial: number | null) => ({ ...products[3], id: 'prod_a', trial_period_days: trial })
+    const plain = wire(request => request.url.pathname.endsWith('/products') ? product(null) : opened())
+    expect(await plain.adapter.createCheckout({ ...checkout, kind: 'subscription', trialDays: 7 })).toMatchObject({ id: 'ch_1' })
+    expect(plain.bodies().at(-1)).toMatchObject({ trial_period_days: 7 })
+    // No trial granted (the owner used theirs): none is sent, and the product runs none.
+    await plain.adapter.createCheckout({ ...checkout, kind: 'subscription' })
+    expect(plain.bodies().at(-1)).not.toHaveProperty('trial_period_days')
+    expect(plain.calls()).toEqual(['GET /v1/products', 'POST /v1/checkouts', 'GET /v1/products', 'POST /v1/checkouts'])
+    // Creem cannot take a product's own trial off one checkout: it would run for a used trial too.
+    const own = wire(request => request.url.pathname.endsWith('/products') ? product(7) : opened())
+    await expect(own.adapter.createCheckout({ ...checkout, kind: 'subscription' })).rejects.toBeInstanceOf(ProviderUnsupportedError)
+    expect(own.calls()).toEqual(['GET /v1/products'])
+    // A one-time purchase has no trial, and reads no product.
+    const pack = wire(opened)
+    await pack.adapter.createCheckout({ ...checkout, trialDays: 7 })
+    expect(pack.calls()).toEqual(['POST /v1/checkouts'])
+    expect(pack.bodies()[0]).not.toHaveProperty('trial_period_days')
+    expect(plain.adapter.capabilities.trials).toBe(true)
   })
 
   it('a discount of the catalog is sent as its code, read from Creem; a code is sent as it is', async () => {
@@ -730,7 +792,55 @@ describe('creem, on the wire', () => {
       await expect(looping.adapter.listSubscriptions('cust_1')).rejects.toBeInstanceOf(ProviderAnswerError)
       expect(looping.sent).toHaveLength(2)
     }
-    await expect(adapter.catalog.archive(STUDIO)).rejects.toBeInstanceOf(ProviderUnsupportedError)
     expect(sent).toHaveLength(2)
+  })
+
+  it('creates a catalog product by its key as `external_id`, updates a held one by id, and archives by id', async () => {
+    const { adapter, bodies, calls } = wire(request => ({ ...products[3], ...JSON.parse(request.body ?? '{}') as Json, id: request.method === 'POST' ? 'prod_new' : STUDIO }))
+    expect(await adapter.catalog.upsert({ key: 'studio', name: 'Studio', interval: 'month', prices: [{ currency: 'usd', amount: 1200 }], trialDays: 7 })).toMatchObject({ id: 'prod_new', key: 'studio', trialDays: 7, archived: false })
+    expect(bodies()[0]).toEqual({ name: 'Studio', description: 'Studio', price: 1200, currency: 'USD', billing_type: 'recurring', billing_period: 'every-month', tax_category: 'saas', trial_period_days: 7, external_id: 'studio', metadata: { key: 'studio' }, status: 'active' })
+    await adapter.catalog.upsert({ key: 'credits100', name: '100 credits', interval: null, prices: [{ currency: 'usd', amount: 500 }], trialDays: null })
+    expect(bodies()[1]).toMatchObject({ billing_type: 'onetime', billing_period: 'once', external_id: 'credits100' })
+    expect(bodies()[1]).not.toHaveProperty('trial_period_days')
+    // A held product: read for its metadata, then updated by its id, its tax category left as it was made.
+    await adapter.catalog.upsert({ id: STUDIO, key: 'studio', name: 'Studio', interval: 'month', prices: [{ currency: 'usd', amount: 1200 }], trialDays: null })
+    expect(calls().slice(2, 4)).toEqual([`GET /v1/products`, `PATCH /v1/products/${STUDIO}`])
+    expect(bodies()[2]).not.toHaveProperty('tax_category')
+    await adapter.catalog.archive(STUDIO)
+    expect(calls()[4]).toBe(`PATCH /v1/products/${STUDIO}`)
+    expect(bodies()[3]).toEqual({ status: 'archived' })
+  })
+
+  it('takes a held product\'s own trial off with `trial_period_days: null`, as Creem changes only the fields sent (review of A3b1)', async () => {
+    const { adapter } = storeOf([{ id: 'prod_trial', key: 'studio', name: 'Studio', archived: false, interval: 'month', prices: [{ currency: 'usd', amount: 1200 }], trialDays: 14 }])
+    const [held] = await adapter.catalog.list()
+    expect(held?.trialDays).toBe(14)
+    await adapter.catalog.upsert({ id: held!.id, key: 'studio', name: 'Studio', interval: 'month', prices: [{ currency: 'usd', amount: 1200 }], trialDays: null })
+    expect((await adapter.catalog.list())[0]).toMatchObject({ id: 'prod_trial', trialDays: null })
+  })
+
+  it('keeps an adopted product\'s own metadata beside the catalog key, as Creem replaces the object whole (re-review of A3b1)', async () => {
+    productMetadata.set('prod_dashboard', { tier: 'gold' })
+    const { adapter, world } = storeOf([{ id: 'prod_dashboard', key: null, name: 'Studio', archived: false, interval: 'month', prices: [{ currency: 'usd', amount: 1200 }], trialDays: null }])
+    await adapter.catalog.upsert({ id: 'prod_dashboard', key: 'studio', name: 'Studio', interval: 'month', prices: [{ currency: 'usd', amount: 1200 }], trialDays: null })
+    expect(productMetadata.get('prod_dashboard')).toEqual({ tier: 'gold', key: 'studio' })
+    expect(world.products[0]?.key).toBe('studio')
+    productMetadata.delete('prod_dashboard')
+  })
+
+  it('names both products when the catalog key is another\'s `external_id` (409), and how to settle it (re-review of A3b1)', async () => {
+    const { adapter } = storeOf([
+      { id: 'prod_dashboard', key: null, name: 'Studio', archived: false, interval: 'month', prices: [{ currency: 'usd', amount: 1200 }], trialDays: null },
+      { id: 'prod_keyed', key: 'studio', name: 'Studio (old)', archived: false, interval: 'month', prices: [{ currency: 'usd', amount: 1200 }], trialDays: null },
+    ])
+    const error = await adapter.catalog.upsert({ id: 'prod_dashboard', key: 'studio', name: 'Studio', interval: 'month', prices: [{ currency: 'usd', amount: 1200 }], trialDays: null }).catch((thrown: Error) => thrown)
+    expect((error as Error).message).toContain('Creem refused the catalog key \'studio\' as the `external_id` of product prod_dashboard: product prod_keyed holds it')
+    expect((error as Error).message).toContain('--adopt studio=prod_keyed')
+  })
+
+  it('adopts a product made in the dashboard by giving it the catalog key as `external_id`, never a second product (review of A3b1)', async () => {
+    const { adapter } = storeOf([{ id: 'prod_dashboard', key: null, name: 'Studio', archived: false, interval: 'month', prices: [{ currency: 'usd', amount: 1200 }], trialDays: null }])
+    expect(await adapter.catalog.upsert({ id: 'prod_dashboard', key: 'studio', name: 'Studio', interval: 'month', prices: [{ currency: 'usd', amount: 1200 }], trialDays: null })).toMatchObject({ id: 'prod_dashboard', key: 'studio' })
+    expect(await adapter.catalog.list()).toEqual([expect.objectContaining({ id: 'prod_dashboard', key: 'studio' })])
   })
 })

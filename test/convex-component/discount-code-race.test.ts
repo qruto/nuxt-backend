@@ -51,7 +51,7 @@ function makeBilling() {
     email: { sendTemplate: async () => null },
     accessToken: 'oat_test',
     billTo: 'user',
-    products: { a: 'prod_a' },
+    products: { sandbox: { polar: { products: { a: 'prod_a' }, meters: {} } } },
     trustedOrigins: ['https://app'],
   } as unknown as SetupBillingConfig)
 }

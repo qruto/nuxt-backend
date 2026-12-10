@@ -38,13 +38,13 @@ const config = {
   accessToken: 'oat_test',
   billTo: 'user',
   credits: { credits: { meterId: 'm_sum', property: 'amount' } },
-  catalog: {
-    sandbox: {
+  products: {
+    sandbox: { polar: {
       products: { 'pro': 'prod_pro', 'pro:year': 'prod_pro_year', 'pack': 'prod_pack' },
       plans: { pro: { month: 'prod_pro', year: 'prod_pro_year' } },
       packs: ['pack'],
       quotas: { projects: 'Projects' },
-    },
+    } },
   },
 } as unknown as SetupBillingConfig
 
@@ -227,7 +227,7 @@ describe('reportCost', () => {
 
 describe('getPricing', () => {
   it('answers nothing on sale on a deployment whose catalog was never synced, and reads no benefit for it', async () => {
-    const unsynced = setupBilling(components, { ...config, catalog: undefined } as unknown as SetupBillingConfig)
+    const unsynced = setupBilling(components, { ...config, products: undefined } as unknown as SetupBillingConfig)
     const ctx = makeCtx(null)
     const getPricing = unsynced.api.getPricing as unknown as { _handler: (ctx: unknown, args: object) => Promise<unknown> }
     expect(await getPricing._handler(ctx, {})).toEqual({ plans: [], packs: [], currencies: [], launched: true })

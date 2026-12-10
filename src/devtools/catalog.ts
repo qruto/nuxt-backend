@@ -31,7 +31,8 @@ export async function readCatalogSummary(rootDir: string): Promise<DevtoolsCatal
     const catalog = (await importFresh<{ default?: BillingCatalog }>(catalogPath)).default ?? {}
     const generatedPath = join(dir, 'billing.generated.ts')
     const generated = existsSync(generatedPath)
-      ? (await importFresh<{ catalog?: Record<string, unknown> }>(generatedPath)).catalog ?? {}
+      // `products` by environment, then provider; 0.6 exported `catalog`, by environment alone.
+      ? await importFresh<{ products?: Record<string, unknown>, catalog?: Record<string, unknown> }>(generatedPath).then(module => module.products ?? module.catalog ?? {})
       : {}
     return {
       status: 'ok',

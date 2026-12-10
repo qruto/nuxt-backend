@@ -811,7 +811,7 @@ export async function productionCatalogFindings(rootDir: string, environment: 's
   try {
     catalog = (await loadCatalog(rootDir))?.catalog
     if (!catalog) return []
-    ids = (await loadGenerated(rootDir)).production
+    ids = (await loadGenerated(rootDir)).production?.polar
   }
   catch {
     return []

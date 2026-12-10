@@ -107,8 +107,8 @@ export async function convexRun(fn, args = {}) {
 
 /** The sandbox catalog ids `billing sync` wrote into the website's `billing.generated.ts`, read fresh. */
 export async function sandboxCatalog() {
-  const { catalog } = await import(`${pathToFileURL(join(websiteDir, 'backend/billing.generated.ts')).href}?t=${Date.now()}`)
-  return catalog.sandbox
+  const { products } = await import(`${pathToFileURL(join(websiteDir, 'backend/billing.generated.ts')).href}?t=${Date.now()}`)
+  return products.sandbox?.polar
 }
 
 /** `portless <args>`, synchronously; `{ status, stdout, stderr }`. */

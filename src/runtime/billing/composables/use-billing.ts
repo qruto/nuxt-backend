@@ -280,7 +280,7 @@ export type CheckoutArgs = {
   discountCode?: string
   /** A public promotion of the catalog, by its key. */
   discount?: string
-  /** The visitor's IP address, for the provider's local pricing: read from `/api/backend/visitor-ip`. */
+  /** The visitor's IP address, a location hint for Polar alone (country and currency, which the buyer can change): read from `/api/backend/visitor-ip`. */
   customerIpAddress?: string
   /** Campaign attribution, stored as `utm_*` metadata. */
   utm?: CampaignAttribution

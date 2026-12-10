@@ -55,15 +55,15 @@ function make(lifecycle: SetupBillingConfig['lifecycle'], extra: Partial<SetupBi
     billTo: 'user',
     trustedOrigins: ['https://app'],
     lifecycle,
-    catalog: {
-      sandbox: {
+    products: {
+      sandbox: { polar: {
         products: { pro: 'prod_pro', starter: 'prod_starter', pack: 'prod_pack' },
         plans: { pro: { month: 'prod_pro' }, starter: { month: 'prod_starter' } },
         discounts: {
           stay30: { id: 'disc_stay', name: 'Stay with us', percentOff: 30, duration: 'repeating', months: 3, productIds: ['prod_pro'] },
           public10: { id: 'disc_public', name: 'Ten off', code: 'TEN', percentOff: 10, duration: 'once', productIds: ['prod_pro'] },
         },
-      },
+      } },
     },
     ...extra,
   } as SetupBillingConfig)
@@ -281,6 +281,9 @@ describe('the checkout', () => {
     await invoke(billing.api.generateCheckoutLink)(ctx, { productIds: ['prod_pro'], customerIpAddress: '203.0.113.7', ...landing })
 
     expect(mockCheckoutsCreate.mock.calls[0]![1]).toMatchObject({ customerIpAddress: '203.0.113.7', metadata: { openedBy: 'u1' } })
+    // A location hint for Polar's session, and nothing else: no metadata, no record, no activity, no rate limit reads it.
+    expect(JSON.stringify((mockCheckoutsCreate.mock.calls[0]![1] as { metadata?: unknown }).metadata)).not.toContain('203.0.113.7')
+    expect(JSON.stringify(ctx.calls)).not.toContain('203.0.113.7')
     expect(ctx.calls).toContainEqual(['ref:lifecycle.recordConsent', { checkoutId: 'co_1', entityId: 'u1', userId: 'u1', productId: 'prod_pro', amount: 2900, currency: 'eur', interval: 'month', intervalCount: 1, termsVersion: '2026-10-01' }])
   })
 
@@ -291,6 +294,9 @@ describe('the checkout', () => {
     expect(mockCheckoutsCreate).not.toHaveBeenCalled()
     expect(['203.0.113.7', '2001:db8::1', '::ffff:192.0.2.1'].every(isIpAddress)).toBe(true)
     expect(['256.1.1.1', 'example.com', '1::2::3'].some(isIpAddress)).toBe(false)
+    // Hex and colons alone are no address (review of A3b1).
+    expect(['::', '2001:0db8:0000:0000:0000:ff00:0042:8329', 'fe80::1:2:3:4:5:6', '::1.2.3.4', '1:2:3:4:5:6:1.2.3.4'].every(isIpAddress)).toBe(true)
+    expect([':', '1:', 'abc:def', ':1', '1:2:3:4:5:6:7:8:9', '1:2:3:4:5:6:7::8', '12345::', '::1.2.3', '1.2.3.4::', '::ffff:1.2.3.4:5'].some(isIpAddress)).toBe(false)
   })
 })
 

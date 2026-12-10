@@ -281,8 +281,8 @@ describe('the catalog against its production ids', () => {
 }
 `)
     writeFileSync(join(rootDir, 'backend/billing.generated.ts'), `export const catalog = {
-  sandbox: { products: { pro: 's1', 'pro:year': 's2', credits100: 's3' }, meters: { credits: { meterId: 'm', eventName: 'credits', property: 'amount' } } },
-  production: { products: { pro: 'p1', credits100: 'p3' }, meters: {} },
+  sandbox: { products: { pro: '00000000-0000-4000-8000-000000000004', 'pro:year': '00000000-0000-4000-8000-000000000005', credits100: '00000000-0000-4000-8000-000000000006' }, meters: { credits: { meterId: 'm', eventName: 'credits', property: 'amount' } } },
+  production: { products: { pro: '00000000-0000-4000-8000-000000000001', credits100: '00000000-0000-4000-8000-000000000003' }, meters: {} },
 }
 `)
   })
@@ -298,15 +298,15 @@ describe('the catalog against its production ids', () => {
 
   it('passes a catalog production can sell whole', async () => {
     writeFileSync(join(rootDir, 'backend/billing.generated.ts'), `export const catalog = {
-  production: { products: { credits100: 'p3' }, plans: { pro: { month: 'p1', year: 'p2' } }, meters: { credits: { meterId: 'm', eventName: 'credits', property: 'amount' } } },
+  production: { products: { credits100: '00000000-0000-4000-8000-000000000003' }, plans: { pro: { month: '00000000-0000-4000-8000-000000000001', year: '00000000-0000-4000-8000-000000000002' } }, meters: { credits: { meterId: 'm', eventName: 'credits', property: 'amount' } } },
 }
 `)
     expect((await doctor(['--only', 'billing']))['billing-catalog-production']!.status).toBe('pass')
   })
-  it('checks billing.products.ts instead when production sells through an adapter, read off production\'s own BILLING_PROVIDER', async () => {
-    writeFileSync(join(rootDir, 'backend/billing.products.ts'), `export const products = {
-  sandbox: {},
-  production: { pro: 'price_p1', credits100: 'price_p3' },
+  it('checks the adapter ids of billing.generated.ts instead when production sells through an adapter, read off production\'s own BILLING_PROVIDER', async () => {
+    writeFileSync(join(rootDir, 'backend/billing.generated.ts'), `export const products = {
+  sandbox: { stripe: { products: {}, meters: {} } },
+  production: { stripe: { products: { pro: 'price_p1', credits100: 'price_p3' }, meters: {} } },
 }
 `)
     deployed.names = [...LIVE, 'BILLING_PROVIDER']
@@ -327,7 +327,7 @@ describe('the catalog against its production ids', () => {
 
 describe('billing\'s launch on production', () => {
   /** A catalog whose every product production has an id for, unless `products` says otherwise. */
-  function catalog(products = '{ credits100: \'p3\' }, plans: { pro: { month: \'p1\' } }') {
+  function catalog(products = '{ credits100: \'00000000-0000-4000-8000-000000000003\' }, plans: { pro: { month: \'00000000-0000-4000-8000-000000000001\' } }') {
     writeFileSync(join(rootDir, 'backend/billing.catalog.ts'), `export default {
   plans: { pro: { name: 'Pro', prices: { month: 1000 } } },
   packs: { credits100: { name: '100 credits', price: 500, credits: { meter: 'credits', units: 100 } } },
@@ -371,7 +371,7 @@ describe('billing\'s launch on production', () => {
   })
 
   it('fails a launched production\'s catalog gap as before', async () => {
-    catalog('{ credits100: \'p3\' }')
+    catalog('{ credits100: \'00000000-0000-4000-8000-000000000003\' }')
     const gap = await doctor(['--only', 'billing'])
     expect(gap['billing-launch']).toMatchObject({ status: 'pass' })
     expect(gap['billing-catalog-production']).toMatchObject({ status: 'fail', message: expect.stringContaining('production refuses their checkout') })

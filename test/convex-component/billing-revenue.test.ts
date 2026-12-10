@@ -32,12 +32,12 @@ const CATALOG: BillingCatalog = {
 vi.mock('../fixtures/registration/backend/billing.generated', async () => {
   const { stableId } = await import('../fixtures/polar-fake/state')
   return {
-    catalog: {
-      sandbox: {
+    products: {
+      sandbox: { polar: {
         products: { pro: stableId('product', 'pro') },
         plans: { pro: { month: stableId('product', 'pro') } },
         meters: { credits: { meterId: stableId('meter', 'credits'), eventName: 'credits', property: 'amount' } },
-      },
+      } },
     },
   }
 })

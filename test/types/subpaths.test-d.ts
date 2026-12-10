@@ -15,7 +15,7 @@ import { createFunctions, normalizeEmail, randomToken, type RetentionResult, sha
 import { defineRetention, scheduleRetention, DEFAULT_LIMITS, MINUTE, checkIn, MONITORING_TAGS, reportError, reportingErrors } from 'nuxt-backend/server'
 import { RECENT_SIGN_IN_SECONDS, SENSITIVE_ACTIONS } from 'nuxt-backend/auth'
 import { type BackendEnvironment, backendEnv, backendEnvironment, env, forwardEnv, type ForwardedEnv, stage } from 'nuxt-backend/app'
-import { ALL_BILLING_EVENTS, type BillingAccessRule, type BillingEntity, type BillingEntityCtx, defineBillingCatalog, type SetupBillingConfig, setupBilling } from 'nuxt-backend/billing'
+import { ALL_BILLING_EVENTS, type BillingAccessRule, type BillingEntity, type BillingEntityCtx, defineCatalog, type SetupBillingConfig, setupBilling } from 'nuxt-backend/billing'
 import type { ALL_EMAIL_EVENTS, EmailWebhookEventType, NotificationsPage, NotifyOptions, UnreadCount } from 'nuxt-backend/email'
 import { setupEmail } from '#hub/email'
 import { setupPresence } from '#hub/presence'
@@ -177,7 +177,7 @@ describe('integrations', () => {
     // A checking call hands the resolver its rule; resolving alone passes none.
     expectTypeOf<SetupBillingConfig['resolveEntity']>().toEqualTypeOf<((ctx: BillingEntityCtx, rule?: BillingAccessRule) => Promise<BillingEntity | null>) | undefined>()
     expectTypeOf<Extract<keyof SetupBillingConfig, 'getUserInfo' | 'currentUserId' | 'organizationToken' | 'server'>>().toBeNever()
-    expectTypeOf(defineBillingCatalog).toBeFunction()
+    expectTypeOf(defineCatalog).toBeFunction()
     expectTypeOf(ALL_BILLING_EVENTS).toExtend<readonly string[]>()
   })
 

@@ -131,7 +131,7 @@ function make(overrides: Partial<SetupBillingConfig> = {}) {
     email,
     accessToken: 'oat_test',
     billTo: 'user',
-    products: { a: 'prod_a', b: 'prod_b' },
+    products: { sandbox: { polar: { products: { a: 'prod_a', b: 'prod_b' }, meters: {} } } },
     trustedOrigins: ['https://app'],
     ...overrides,
   } as SetupBillingConfig)
@@ -989,7 +989,7 @@ describe('checkout customization', () => {
   }
 
   it('refuses a second plan while the entity holds one, before the provider hears of it', async () => {
-    const billing = make({ products: { a: 'prod_a', b: 'prod_b', pack: 'prod_pack' } })
+    const billing = make({ products: { sandbox: { polar: { products: { a: 'prod_a', b: 'prod_b', pack: 'prod_pack' }, meters: {} } } } })
     primeCheckout(billing)
     withSubscriptions([liveSubscription])
     const landing = { origin: 'https://app', successUrl: 'https://app/done' }
@@ -1411,6 +1411,9 @@ describe('server-authoritative checkout', () => {
   it('sells only the catalog\'s products', async () => {
     expect(await refusal({ productIds: ['prod_a', 'prod_elsewhere'] })).toEqual({ code: 'invalid_input', field: 'productIds' })
     expect(await refusal({ productIds: [] })).toEqual({ code: 'invalid_input', field: 'productIds' })
+    // A key with no id for the provider billed is no product of the catalog yet: the refusal says how to sell it (review of A3b1).
+    const outside = await invoke(primed().api.generateCheckoutLink)(makeCtx(), { ...args, productIds: ['prod_elsewhere'] }).catch((caught: Error) => caught)
+    expect((outside as Error).message).toContain('`npx nuxt-backend billing sync` has written its id for the provider BILLING_PROVIDER names')
     // No catalog at all sells nothing yet: the app's to fix, not the buyer's.
     expect(await refusal({}, primed({ products: undefined }))).toMatchObject({ code: 'not_ready', reason: 'no_catalog' })
   })
@@ -1634,7 +1637,7 @@ describe('server-authoritative checkout', () => {
   })
 
   it('switches plans only to a recurring plan, never a credit pack', async () => {
-    const billing = make({ products: { a: 'prod_a', b: 'prod_b', pack: 'prod_pack' } })
+    const billing = make({ products: { sandbox: { polar: { products: { a: 'prod_a', b: 'prod_b', pack: 'prod_pack' }, meters: {} } } } })
     withSubscriptions()
 
     await expect(invoke(billing.api.updateSubscription)(makeCtx(), { productId: 'prod_pack' }))
@@ -1654,12 +1657,12 @@ describe('beside the free plan', () => {
   const landing = { origin: 'https://app', successUrl: 'https://app/done' }
   /** The catalog as `billing sync` writes it: a free plan, two paid plans and a recurring add-on. */
   const catalog = {
-    sandbox: {
+    sandbox: { polar: {
       products: { free: 'prod_free', a: 'prod_a', b: 'prod_b', addon: 'prod_addon' },
       plans: { free: { month: 'prod_free' }, a: { month: 'prod_a' }, b: { month: 'prod_b' } },
       free: 'free',
       meters: {},
-    },
+    } },
   }
   const freeSubscription = { id: 'sub_free', status: 'active', endedAt: null, productId: 'prod_free' }
   const products: Record<string, object> = {
@@ -1678,14 +1681,14 @@ describe('beside the free plan', () => {
   const sentSubscription = () => (mockCheckoutsCreate.mock.calls.at(-1)![1] as { subscriptionId?: string }).subscriptionId
 
   it('upgrades the free subscription in place with a plan\'s checkout', async () => {
-    const billing = make({ products: undefined, catalog } as never)
+    const billing = make({ products: catalog } as never)
     onPlans([freeSubscription])
     await checkout(billing, 'prod_b')
     expect(sentSubscription()).toBe('sub_free')
   })
 
   it('refuses a plan while a paid one is held beside the free plan, which it never upgrades into a second', async () => {
-    const billing = make({ products: undefined, catalog } as never)
+    const billing = make({ products: catalog } as never)
     // The free plan started late: a checkout opened before it was paid after it.
     onPlans([freeSubscription, liveSubscription])
     const refused = await checkout(billing, 'prod_b').catch((error: unknown) => error)
@@ -1694,7 +1697,7 @@ describe('beside the free plan', () => {
   })
 
   it('with multipleSubscriptions, lets an add-on sit beside the free plan and a plan replace it', async () => {
-    const billing = make({ products: undefined, catalog, multipleSubscriptions: true } as never)
+    const billing = make({ products: catalog, multipleSubscriptions: true } as never)
     onPlans([freeSubscription])
     await checkout(billing, 'prod_addon')
     expect(sentSubscription()).toBeUndefined()
@@ -1721,7 +1724,7 @@ describe('beside the free plan', () => {
     })
 
     it('adopts the earlier customer of the account\'s proven email, as its own checkout would', async () => {
-      const billing = make({ products: undefined, catalog } as never)
+      const billing = make({ products: catalog } as never)
       mockCustomersList.mockResolvedValue({ ok: true, value: { result: { items: [{ id: 'cus_earlier', externalId: null, metadata: {} }] } } } as never)
       expect(await start(billing, startCtx({ email: 'Ada@Example.com', emailVerified: true }))).toBe('started')
       expect(mockCustomersUpdate).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ id: 'cus_earlier', customerUpdate: expect.objectContaining({ externalId: 'u1' }) }))
@@ -1730,7 +1733,7 @@ describe('beside the free plan', () => {
     })
 
     it('leaves the account off the plan, logged and not retried, when another account\'s customer holds its email', async () => {
-      const billing = make({ products: undefined, catalog } as never)
+      const billing = make({ products: catalog } as never)
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       mockCustomersList.mockResolvedValue({ ok: true, value: { result: { items: [{ id: 'cus_other', externalId: 'u2', metadata: {} }] } } } as never)
       expect(await start(billing, startCtx({ email: 'ada@example.com', emailVerified: true }))).toBe('customer_taken')
@@ -1739,7 +1742,7 @@ describe('beside the free plan', () => {
     })
 
     it('leaves off the plan, not retried, an account mapped onto a customer of another organization', async () => {
-      const billing = make({ products: undefined, catalog } as never)
+      const billing = make({ products: catalog } as never)
       vi.spyOn(Polar.prototype, 'getCustomerByUserId').mockResolvedValue({ id: 'cus_other_org', userId: 'u1' } as never)
       mockCustomersGet.mockResolvedValue({ ok: false, error: Object.assign(new Error('Not found'), { statusCode: 404 }) } as never)
       vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -1748,7 +1751,7 @@ describe('beside the free plan', () => {
     })
 
     it('fails a start the provider refuses for any other reason, so the queue tries it again', async () => {
-      const billing = make({ products: undefined, catalog } as never)
+      const billing = make({ products: catalog } as never)
       vi.spyOn(Polar.prototype, 'getCustomerByUserId').mockResolvedValue({ id: 'cus_1', userId: 'u1' } as never)
       mockCustomersGet.mockResolvedValue({ ok: false, error: Object.assign(new Error('Bad gateway'), { statusCode: 502 }) } as never)
       vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -1757,7 +1760,7 @@ describe('beside the free plan', () => {
     })
 
     it('starts nothing for a kind billing does not bill', async () => {
-      const billing = make({ products: undefined, catalog } as never)
+      const billing = make({ products: catalog } as never)
       expect(await invoke(billing.api.startFreePlan)(startCtx(null), { entityId: 'org_1', kind: 'workspace' })).toBe('not_billed')
       expect(mockCustomersList).not.toHaveBeenCalled()
     })
@@ -1836,7 +1839,7 @@ describe('multipleSubscriptions', () => {
   })
 
   it('joins the configured product key onto every live row', async () => {
-    const billing = make({ multipleSubscriptions: true, products: { pro: 'prod_a' } })
+    const billing = make({ multipleSubscriptions: true, products: { sandbox: { polar: { products: { pro: 'prod_a' }, meters: {} } } } })
     vi.spyOn(Polar.prototype, 'getProduct').mockResolvedValue({ id: 'prod_a', name: 'Pro' } as never)
 
     const result = await readCurrent(billing, [first]) as Record<string, unknown>

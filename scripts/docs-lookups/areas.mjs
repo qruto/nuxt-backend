@@ -165,7 +165,7 @@ export const HELPER_AREAS = {
   defineActivation: 'auth',
   defineFlags: 'ship',
   setupBilling: 'billing',
-  defineBillingCatalog: 'billing',
+  defineCatalog: 'billing',
   setupReferrals: 'billing',
   defineJobQueue: 'ai',
   setupPresence: 'data',

@@ -6,6 +6,8 @@ import { billingSync, runBillingSync, type BillingSyncDeps } from '../../src/cli
 import type { SyncDeployment } from '../../src/cli/billing/deployment'
 import type { BackendEnvironment } from '../../src/convex/core/environment'
 import type { BillingSyncOptions, BillingSyncResult } from '#hub/billing-sync'
+import { syncAdapterCatalog } from '../../src/cli/billing/adapter-sync'
+import type { BillingProvider, ProviderProduct } from '../../src/convex/billing/providers/provider'
 import { COMMAND_CONTRACTS } from '../../src/cli/contract'
 import { signingSecret } from '../helpers/secrets'
 
@@ -149,6 +151,22 @@ describe('billing sync — the webhook secret', () => {
     }) })
     await runBillingSync(rootDir, {}, steps)
     expect(order).toEqual(['before the id map'])
+  })
+})
+
+describe('billing sync on Stripe, Dodo or Creem', () => {
+  it('pushes the catalog through the adapter BILLING_PROVIDER names, writes its ids, and loads no products table', async () => {
+    vi.stubEnv('BILLING_PROVIDER', 'dodo')
+    const syncAdapter = vi.fn(async () => ({ log: [{ action: 'created' as const, kind: 'product' as const, key: 'pro', id: 'pdt_1' }], ids: { products: { pro: 'pdt_1' }, meters: {} } }))
+    const steps = deps({ syncAdapter })
+    const result = await runBillingSync(rootDir, {}, steps)
+    expect(result.exitCode).toBe(0)
+    expect(syncAdapter).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ provider: 'dodo', environment: 'sandbox' }))
+    expect(steps.sync).not.toHaveBeenCalled()
+    expect(steps.syncProducts).not.toHaveBeenCalled()
+    expect(result.report?.products).toMatchObject({ status: 'skipped' })
+    expect(output()).toContain('billing sync → dodo sandbox')
+    expect(readFileSync(join(rootDir, 'backend/billing.generated.ts'), 'utf8')).toContain('pdt_1')
   })
 })
 
@@ -438,6 +456,16 @@ describe('billing sync — the products', () => {
     expect(written).toContain('prod_live')
   })
 
+  it('reads a 0.6 id map as Polar\'s, and keeps every other provider\'s ids when one provider\'s sync rewrites it (review of A3b1)', async () => {
+    writeFileSync(join(rootDir, 'backend/billing.generated.ts'), 'export const catalog = { sandbox: { products: { pro: \'polar_sandbox\' }, meters: {} } }\n')
+    vi.stubEnv('BILLING_PROVIDER', 'dodo')
+    const syncAdapter = vi.fn(async () => ({ log: [], ids: { products: { pro: 'pdt_1' }, meters: {} } }))
+    const result = await runBillingSync(rootDir, { webhook: 'off' }, deps({ syncAdapter }))
+    expect(result.refusal).toBeUndefined()
+    const { loadGenerated } = await import('../../src/cli/billing/generated')
+    expect(await loadGenerated(rootDir)).toEqual({ sandbox: { polar: { products: { pro: 'polar_sandbox' }, meters: {} }, dodo: { products: { pro: 'pdt_1' }, meters: {} } } })
+  })
+
   // Two branches that each ran `billing sync` leave conflict markers behind.
   it('refuses an id map that does not load, before the provider hears of anything, and leaves it as it was', async () => {
     const broken = 'export const catalog = {\n<<<<<<< HEAD\n  sandbox: { products: {}, meters: {} },\n=======\n  production: { products: { pro: \'prod_live\' }, meters: {} },\n>>>>>>> other\n}\n'
@@ -471,5 +499,151 @@ describe('its contract', () => {
     expect(section).toContain('**Side effects:**')
     for (const code of Object.keys(COMMAND_CONTRACTS.get('billing sync')!.exitCodes)) expect(section).toContain(`\`${code}\``)
     for (const flag of Object.keys(billingSync.args as Record<string, unknown>).filter(flag => flag !== 'cwd')) expect(section).toContain(`| \`--${flag}`)
+  })
+})
+
+describe('billing sync on an app upgraded from 0.6 (review of A3b1)', () => {
+  // What 0.6 sold on Stripe, Dodo and Creem: products made in the provider's dashboard, their ids kept by hand.
+  const SIXTH = {
+    stripe: { studio: 'price_studio06', credits100: 'price_pack06' },
+    dodo: { studio: 'pdt_studio06', credits100: 'pdt_pack06' },
+    creem: { studio: 'prod_studio06', credits100: 'prod_pack06' },
+  } as const
+  const CATALOG = `export default {
+  currency: 'usd',
+  meters: { credits: {} },
+  plans: { studio: { name: 'Studio', prices: { month: 1200 } } },
+  packs: { credits100: { name: '100 credits', price: 500, credits: { meter: 'credits', units: 100 } } },
+}
+`
+
+  /** The provider's catalog as 0.6 left it: the dashboard's products, none with a catalog key; each write recorded and applied. */
+  function dashboard(provider: keyof typeof SIXTH) {
+    const ids = SIXTH[provider]
+    const held: ProviderProduct[] = [
+      { id: ids.studio, key: null, name: 'Studio', archived: false, interval: 'month', prices: [{ currency: 'usd', amount: 1200 }], trialDays: null },
+      { id: ids.credits100, key: null, name: '100 credits', archived: false, interval: null, prices: [{ currency: 'usd', amount: 500 }], trialDays: null },
+    ]
+    const writes: string[] = []
+    const client = {
+      catalog: {
+        list: async () => held.map(product => ({ ...product })),
+        upsert: async (product: ProviderProduct) => {
+          writes.push(`upsert ${product.key} ${product.id ?? 'new'}`)
+          const id = product.id ?? `made_${product.key}`
+          const written = { ...product, id, archived: false }
+          held.splice(held.findIndex(each => each.id === id) >>> 0, 1, written)
+          return written
+        },
+        archive: async () => {},
+      },
+    } as unknown as BillingProvider
+    return { client, writes }
+  }
+
+  function sixthApp(products: string) {
+    writeFileSync(join(rootDir, 'backend/billing.catalog.ts'), CATALOG)
+    writeFileSync(join(rootDir, 'backend/billing.products.ts'), `import type { CommerceConfig } from 'nuxt-backend/billing'\n\nexport const products: CommerceConfig['products'] = ${products}\n`)
+  }
+
+  for (const provider of ['stripe', 'dodo', 'creem'] as const) {
+    it(`${provider}: adopts the products billing.products.ts names, gives them the catalog key, and deletes the file once its ids are in billing.generated.ts`, async () => {
+      sixthApp(JSON.stringify({ sandbox: SIXTH[provider], production: {} }))
+      vi.stubEnv('BILLING_PROVIDER', provider)
+      const { client, writes } = dashboard(provider)
+      const syncAdapter = vi.fn((catalog: Parameters<typeof syncAdapterCatalog>[0], options: Parameters<typeof syncAdapterCatalog>[1]) => syncAdapterCatalog(catalog, options, client))
+      const result = await runBillingSync(rootDir, { webhook: 'off' }, deps({ syncAdapter }))
+      expect(result.exitCode).toBe(0)
+      // The same products, never a second of each: every subscriber on them carries over.
+      expect(writes).toEqual([`upsert studio ${SIXTH[provider].studio}`, `upsert credits100 ${SIXTH[provider].credits100}`])
+      const { loadGenerated } = await import('../../src/cli/billing/generated')
+      expect((await loadGenerated(rootDir)).sandbox?.[provider]?.products).toEqual(SIXTH[provider])
+      expect(existsSync(join(rootDir, 'backend/billing.products.ts'))).toBe(false)
+      expect(output()).toContain('Deleted')
+      // The next run finds them by the key they now carry, with no file to adopt from.
+      writes.length = 0
+      await runBillingSync(rootDir, { webhook: 'off' }, deps({ syncAdapter }))
+      expect(writes).toEqual([])
+      expect((await loadGenerated(rootDir)).sandbox?.[provider]?.products).toEqual(SIXTH[provider])
+    })
+  }
+
+  it('keeps billing.products.ts while an environment it holds ids for is not synced, and says which', async () => {
+    sixthApp(JSON.stringify({ sandbox: SIXTH.dodo, production: { studio: 'pdt_live06' } }))
+    vi.stubEnv('BILLING_PROVIDER', 'dodo')
+    const { client } = dashboard('dodo')
+    await runBillingSync(rootDir, { webhook: 'off' }, deps({ syncAdapter: (catalog, options) => syncAdapterCatalog(catalog, options, client) }))
+    expect(existsSync(join(rootDir, 'backend/billing.products.ts'))).toBe(true)
+    expect(output()).toContain('no dodo ids for production yet. Run `npx nuxt-backend billing sync --env production`')
+  })
+
+  it('on Stripe, adopts a repriced 0.6 price once: the next run, the file still there for production, finds the new price by its key and writes nothing (re-review of A3b1)', async () => {
+    // Stripe as it is: a price cannot change, so a new one takes the lookup key over (transfer_lookup_key) and the old one is archived.
+    const held: ProviderProduct[] = [{ id: 'price_studio06', key: null, name: 'Studio', archived: false, interval: 'month', prices: [{ currency: 'usd', amount: 1000 }], trialDays: null }]
+    const writes: string[] = []
+    let made = 0
+    const client = {
+      catalog: {
+        list: async () => held.map(product => ({ ...product })),
+        upsert: async ({ id, ...product }: ProviderProduct) => {
+          writes.push(`upsert ${product.key} ${id ?? 'new'}`)
+          const was = held.find(each => each.id === id)
+          const same = was && !was.archived && was.prices[0]?.amount === product.prices[0]?.amount && was.interval === product.interval
+          for (const each of held) if (each.key === product.key && each.id !== id) each.key = null
+          if (same) return Object.assign(was, { key: product.key, name: product.name })
+          if (was) was.archived = true
+          const written = { ...product, id: `price_new${++made}`, archived: false }
+          held.push(written)
+          return written
+        },
+        archive: async (id: string) => {
+          writes.push(`archive ${id}`)
+          held.find(each => each.id === id)!.archived = true
+        },
+      },
+    } as unknown as BillingProvider
+    sixthApp(JSON.stringify({ sandbox: { studio: 'price_studio06' }, production: { studio: 'price_live06' } }))
+    vi.stubEnv('BILLING_PROVIDER', 'stripe')
+    const run = () => runBillingSync(rootDir, { webhook: 'off' }, deps({ syncAdapter: (catalog, options) => syncAdapterCatalog(catalog, options, client) }))
+    await run()
+    expect(writes.filter(write => write.startsWith('upsert studio'))).toEqual(['upsert studio price_studio06'])
+    const { loadGenerated } = await import('../../src/cli/billing/generated')
+    expect((await loadGenerated(rootDir)).sandbox?.stripe).toMatchObject({ products: { studio: 'price_new1' }, superseded: { price_studio06: 'studio' } })
+    expect(existsSync(join(rootDir, 'backend/billing.products.ts'))).toBe(true)
+    writes.length = 0
+    await run()
+    expect(writes).toEqual([])
+    expect(held.filter(each => each.key === 'studio').map(each => each.id)).toEqual(['price_new1'])
+    expect((await loadGenerated(rootDir)).sandbox?.stripe?.products.studio).toBe('price_new1')
+  })
+
+  it('names a key of the file the catalog no longer sells, which keeps it, and how to finish (re-review of A3b1)', async () => {
+    sixthApp(JSON.stringify({ sandbox: { ...SIXTH.dodo, legacy: 'pdt_legacy06' } }))
+    vi.stubEnv('BILLING_PROVIDER', 'dodo')
+    const { client } = dashboard('dodo')
+    await runBillingSync(rootDir, { webhook: 'off' }, deps({ syncAdapter: (catalog, options) => syncAdapterCatalog(catalog, options, client) }))
+    expect(existsSync(join(rootDir, 'backend/billing.products.ts'))).toBe(true)
+    expect(output()).toContain('sandbox legacy (pdt_legacy06) names nothing billing.catalog.ts sells')
+    expect(output()).toContain('remove that key from the file, or delete the file')
+    expect(output()).not.toContain('Run `npx nuxt-backend billing sync')
+  })
+
+  it('refuses a billing.products.ts that does not load, before the provider hears of anything', async () => {
+    sixthApp('{ sandbox: <<<<<<< HEAD }')
+    vi.stubEnv('BILLING_PROVIDER', 'creem')
+    const syncAdapter = vi.fn()
+    const result = await runBillingSync(rootDir, {}, deps({ syncAdapter }))
+    expect(result.exitCode).toBe(1)
+    expect(result.refusal).toMatch(/billing\.products\.ts does not load/)
+    expect(syncAdapter).not.toHaveBeenCalled()
+  })
+
+  it('takes --adopt over the file, and on a dry run deletes nothing', async () => {
+    sixthApp(JSON.stringify({ sandbox: SIXTH.dodo }))
+    vi.stubEnv('BILLING_PROVIDER', 'dodo')
+    const options = vi.fn(async (_catalog: unknown, given: Parameters<typeof syncAdapterCatalog>[1]) => ({ log: [], ids: { products: {}, meters: {} }, given }))
+    await runBillingSync(rootDir, { dryRun: true, adopt: 'studio=pdt_other' }, deps({ syncAdapter: options }))
+    expect(options.mock.calls[0]![1].adopt).toEqual({ studio: 'pdt_other', credits100: 'pdt_pack06' })
+    expect(existsSync(join(rootDir, 'backend/billing.products.ts'))).toBe(true)
   })
 })

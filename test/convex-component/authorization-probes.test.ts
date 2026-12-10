@@ -10,7 +10,7 @@ import { setupBilling } from 'nuxt-backend/billing'
 import { setupEmail } from '#hub/email'
 import type { Backend } from 'nuxt-backend/server'
 import { confirmationToken, unsubscribeToken } from '../../src/convex/email/preferences/rules'
-import { catalog } from '../fixtures/registration/backend/billing.generated'
+import { products as catalog } from '../fixtures/registration/backend/billing.generated'
 import { SENSITIVE_ACTIONS, type SensitiveAction } from '../../src/convex/core/sensitive-actions'
 import { sha256Hex } from '../../src/convex/core/tokens'
 import { billingPolicies } from './authorization-policies/billing'
@@ -83,13 +83,13 @@ const SITE = 'http://localhost:3000'
 // plan to switch to, and a credit pack to gift. Hoisted above the imports,
 // so it names its ids itself.
 vi.mock('../fixtures/registration/backend/billing.generated', () => ({
-  catalog: { sandbox: {
+  products: { sandbox: { polar: {
     products: { pro: 'prod_probe', team: 'prod_probe_team', credits500: 'prod_probe_pack' },
     packs: ['credits500'],
     gifts: { credits500: 'prod_probe_pack_gift' },
     // A discount only the server applies, for the pack the probes buy: a client may not name it.
     discounts: { founder: { id: 'disc_probe_founder', name: 'Founder', percentOff: 30, duration: 'forever', productIds: ['prod_probe_pack'] } },
-  } },
+  } } },
 }))
 
 // The options an app turns on beside the generated config, each of which
@@ -814,7 +814,7 @@ describe.each(SANDBOX_ADMIN)('%s on a sandbox', (path, policy, surface) => {
 // account banned since its token was minted — refused by every billing
 // function, the gifts included.
 const userComponents = componentsGeneric()
-const userBilling = setupBilling(userComponents as never, { email: setupEmail(userComponents as never), billTo: 'user', catalog })
+const userBilling = setupBilling(userComponents as never, { email: setupEmail(userComponents as never), billTo: 'user', products: catalog })
 const userBillingApp = defineBackendTestApp(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './billing.js': () => Promise.resolve({ ...userBilling.api }),
@@ -866,7 +866,7 @@ describe.each(USER_BILLING)('%s with billTo: \'user\'', (path, policy) => {
 // a plain member or a former one its payer.
 const olderResolver = setupBilling(userComponents as never, {
   email: setupEmail(userComponents as never),
-  catalog,
+  products: catalog,
   resolveEntity: async (ctx) => {
     const identity = await ctx.auth.getUserIdentity() as { activeOrganizationId?: string } | null
     return identity?.activeOrganizationId ? { userId: identity.activeOrganizationId, email: '' } : null
