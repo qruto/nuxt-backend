@@ -126,7 +126,7 @@ function answerOf(result: ApplyDeliveryResult): Response {
 
 /** What the read loop runs with: the mutation, the provider's reads, the clock and the deadline. */
 export interface ReadLoop {
-  provider: BillingRoute['provider']
+  provider: Pick<BillingProvider, 'name' | 'getSubscription' | 'getOrder' | 'getRefund'>
   apply: (args: Omit<ApplyDeliveryArgs, 'service'>) => Promise<ApplyDeliveryResult>
   now: () => number
   /** When the reads must have finished; none, no deadline. */

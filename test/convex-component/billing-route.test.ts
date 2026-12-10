@@ -6,7 +6,7 @@ import component from 'nuxt-backend/test'
 import schema from '#hub/component-schema'
 import { api } from '#hub/component-api'
 import { type BillingRoute, handleBillingDelivery } from '../../src/convex/billing/pipeline/route'
-import type { BillingDelivery, BillingEvent, Subscription } from '../../src/convex/billing/providers/records'
+import type { BillingDelivery, BillingEvent, Refund, Subscription } from '../../src/convex/billing/providers/records'
 import { StaleDelivery } from '../../src/convex/billing/providers/http'
 import { createCreemProvider } from '../../src/convex/billing/providers/creem/index'
 import { ProviderAnswerError, ProviderHttpError, ProviderUnsupportedError } from '../../src/convex/billing/providers/types'
@@ -179,7 +179,7 @@ describe('the billing route', () => {
     const creem = createCreemProvider({ apiKey: 'key-of-the-test', environment: 'sandbox', fetch: (async () => {
       throw new Error('no request is made')
     }) as typeof fetch })
-    const refund = { id: 're_1', kind: 'refund' as const, orderId: null, status: 'pending' as const, amount: 1000, currency: 'usd', reason: null, createdAt: T0, updatedAt: T0 }
+    const refund = { id: 're_1', kind: 'refund' as const, orderId: null, status: 'pending' as Refund['status'], amount: 1000, currency: 'usd', reason: null, createdAt: T0, updatedAt: T0 }
     const delivered = (events: BillingEvent[]): BillingRoute => ({
       ...route({}, events),
       provider: { ...creem, verifyWebhook: async (_body, headers) => ({ provider: 'creem', deliveryId: headers.get('webhook-id') ?? 'evt_1', sentAt: T0, ordering: 'timestamp', events }) },
