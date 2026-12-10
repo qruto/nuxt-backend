@@ -300,11 +300,14 @@ export async function lapseSubscriptionIn(ctx: MutationCtx, provider: string, en
   const row = await ctx.db.query('billingEntitlements').withIndex('userId', q => q.eq('userId', entityId)).unique()
   if (!row) return
   const meters: Doc<'billingEntitlements'>['meters'] = []
+  let total = 0
   for (const meter of row.meters) {
     const lapsed = await lapsePlanGrants(ctx, entityId, meter, [], grant => grant.subscriptionId === subscriptionId || (grant.orderId !== undefined && orders.has(grant.orderId)))
+    total += lapsed
     meters.push(lapsed > 0 ? { ...meter, balance: meter.balance - lapsed, creditedUnits: meter.creditedUnits - lapsed } : meter)
   }
-  await ctx.db.patch('billingEntitlements', row._id, { meters, updatedAt: Date.now() })
+  // Nothing lapsed (a second wake): the row stays as it is, and no reader of it runs again.
+  if (total > 0) await ctx.db.patch('billingEntitlements', row._id, { meters, updatedAt: Date.now() })
 }
 
 /**
