@@ -4,7 +4,7 @@ import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
 import type { JobProgress, JobView } from '../../../convex/ai/jobs'
 import type { JobProvenance } from '../../../convex/ai/provenance/index'
 import { type BackendError, getBackendError } from '../../core/utils/backend-error'
-import { absentQuery, useLiveQuery } from '../../core/utils/live-query'
+import { useLiveQuery } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
 
 export type { JobProgress, JobView } from '../../../convex/ai/jobs'
@@ -72,9 +72,7 @@ export function useJob(jobId: MaybeRefOrGetter<string | null | undefined>, optio
   const api = useBackendNamespace<JobApiRefs>('jobs', 'useJob', options.api)
   const auth = inject(ConvexAuthStateKey, null)
   const id = computed(() => toValue(jobId)?.trim() || null)
-  const read = api.getJob
-    ? useLiveQuery(api.getJob, () => (!id.value || (auth != null && !auth.isAuthenticated.value) ? 'skip' : { jobId: id.value }))
-    : absentQuery<JobView | null>()
+  const read = useLiveQuery(api.getJob, () => (!id.value || (auth != null && !auth.isAuthenticated.value) ? 'skip' : { jobId: id.value }))
   const runCancel = api.cancelJob ? useMutation(api.cancelJob) : null
   const job = computed(() => read.data.value ?? undefined)
   const waiting = computed(() => job.value?.status === 'queued')

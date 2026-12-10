@@ -39,6 +39,8 @@ export interface UseSandboxInboxReturn {
   code: ComputedRef<string | undefined>
   /** `true` until the first read for the current address lands; `false` without one. */
   isLoading: ComputedRef<boolean>
+  /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
   /** Why the inbox could not be read, or `null`. */
   error: ComputedRef<BackendError | null>
 }
@@ -126,6 +128,7 @@ export function useSandboxInbox(options: UseSandboxInboxOptions): UseSandboxInbo
     latest,
     code: computed(() => findCode(latest.value)),
     isLoading: computed(() => Boolean(current.value) && Boolean(read) && !loaded.value),
+    isReady: computed(() => !current.value || !read || (loaded.value && error.value === null)),
     error: computed(() => error.value),
   }
 }

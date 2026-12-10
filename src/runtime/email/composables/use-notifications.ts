@@ -4,9 +4,9 @@ import { useBetterAuth } from 'nuxt-convex-module/better-auth/client'
 import { ConvexAuthStateKey, useMutation, usePaginatedQuery_experimental } from 'nuxt-convex-module/client'
 import type { MarkedRead, NotificationEntry, NotificationParty, NotificationsPage, UnreadCount } from '../../../convex/email/notifications/index'
 import { NOTIFICATION_KINDS, NOTIFICATION_PAGE_MAX, notificationLabelKey, notificationWordKeys } from '../../../convex/email/notifications/rules'
-import { useActionState } from '../../core/utils/action-state'
+import { useActions } from '../../core/utils/actions'
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
-import { absentQuery, useLiveQuery } from '../../core/utils/live-query'
+import { useLiveQuery } from '../../core/utils/live-query'
 import { useMeterUnit } from '../../billing/utils/meter-unit'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { formatMoney } from '../../core/utils/format'
@@ -75,6 +75,8 @@ export interface UseNotificationsReturn {
   hasInbox: ComputedRef<boolean>
   /** `true` while the first page is read. */
   isLoading: ComputedRef<boolean>
+  /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
   /** `true` while marking read runs. */
   isPending: ComputedRef<boolean>
   /** `true` while an older page is read. */
@@ -130,11 +132,11 @@ export function useNotifications(options: UseNotificationsOptions = {}): UseNoti
   const page = list
     ? usePaginatedQuery_experimental(computed(() => ({ query: list, args: noInbox.value ? 'skip' as const : {}, initialNumItems: limit.value })))
     : null
-  const count = api.getUnreadCount
-    ? useLiveQuery(api.getUnreadCount, () => (noInbox.value ? 'skip' : {}))
-    : absentQuery<UnreadCount>()
+  const count = useLiveQuery(api.getUnreadCount, () => (noInbox.value ? 'skip' : {}))
   const runMark = api.markNotificationsRead ? useMutation(api.markNotificationsRead) : null
-  const { isPending, failure, run } = useActionState(() => noInbox.value)
+  const actions = useActions({ signedOut: () => noInbox.value })
+  const { isPending, run } = actions
+  const failure = actions.error
   const labels = useLabels('notifications', options.labels)
   const unit = useMeterUnit()
   const pages = { profile: useBackendPagePath('profile'), security: useBackendPagePath('security'), settings: useBackendPagePath('settings') }
@@ -210,6 +212,7 @@ export function useNotifications(options: UseNotificationsOptions = {}): UseNoti
     isSignedIn: computed(() => !signedOut.value),
     hasInbox: computed(() => !noInbox.value),
     isLoading: computed(() => authLoading.value || (!noInbox.value && Boolean(page) && page!.value.status === 'pending' && entries.value.length === 0)),
+    isReady: computed(() => !authLoading.value && (noInbox.value || !page || page.value.status === 'success')),
     isPending,
     isLoadingMore: computed(() => !noInbox.value && Boolean(page) && page!.value.status === 'pending' && entries.value.length > 0),
     canLoadMore: computed(() => !noInbox.value && Boolean(page) && page!.value.canLoadMore),

@@ -2,16 +2,16 @@ import type { DefaultFunctionArgs, FunctionReference } from 'convex/server'
 import { computed, inject, ref, watch, type ComputedRef, type Ref } from 'vue'
 import { useRoute } from '#imports'
 import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
-import { useAsyncQuery } from 'nuxt-convex-module/app'
 import type { AccessConsole, AccessPhaseState, AdmitResult, MemberTicket } from '../../../convex/access/index'
 import type { AccessPhase, InviteKind, InviteStatus } from '../../../convex/access/tickets'
 import { normalizeShareCode } from '../../../convex/billing/referrals/rules'
-import { useActionState } from '../../core/utils/action-state'
-import { type BackendError, failureOf } from '../../core/utils/backend-error'
+import { useActions } from '../../core/utils/actions'
+import type { BackendError } from '../../core/utils/backend-error'
 import { forgetInvite, keepInvite, keptInvite, takeInviteFromAddress } from '../utils/kept-invite'
 import { onPageOpen } from '../../core/utils/page-open'
 import { diagnostics } from '../../core/utils/diagnostics'
-import { absentQuery, useLiveQuery } from '../../core/utils/live-query'
+import { awaitable, useLiveQuery } from '../../core/utils/live-query'
+import { combineState } from '../../core/utils/state'
 import { useApiNamespace, useBackendNamespace } from '../../core/utils/namespace'
 import { usePageOrigin } from '../../core/utils/page-origin'
 import { useBackendPagePath } from '../../core/composables/use-backend-page-path'
@@ -44,6 +44,8 @@ export interface UseAccessPhaseReturn {
   isPublic: ComputedRef<boolean>
   /** `true` until the phase is first read. */
   isLoading: ComputedRef<boolean>
+  /** `true` once the phase is known: read, or `'public'` in an app without `backend/access.ts`. */
+  isReady: ComputedRef<boolean>
   /** Why the phase could not be read, else `null`. The read never throws. */
   error: ComputedRef<BackendError | null>
 }
@@ -64,20 +66,22 @@ export interface UseAccessPhaseReturn {
  * </template>
  * ```
  */
-export function useAccessPhase(options: UseAccessPhaseOptions = {}): UseAccessPhaseReturn {
+export function useAccessPhase(options: UseAccessPhaseOptions = {}): UseAccessPhaseReturn & PromiseLike<UseAccessPhaseReturn> {
   // Optional: an app without `backend/access.ts` is public, with no warning.
   const api = options.api ?? useApiNamespace<AccessApiRefs>('access') ?? {}
   if (!api.getAccessPhase) {
-    return { phase: computed(() => 'public'), isPublic: computed(() => true), isLoading: computed(() => false), error: computed(() => null) }
+    // Known without a read: ready at once.
+    return awaitable({ phase: computed(() => 'public' as const), isPublic: computed(() => true), isLoading: computed(() => false), isReady: computed(() => true), error: computed(() => null) }, Promise.resolve())
   }
-  const read = useAsyncQuery(api.getAccessPhase, {})
+  const read = useLiveQuery(api.getAccessPhase, {}, { server: true })
   const phase = computed(() => read.data.value?.phase)
-  return {
+  return awaitable({
     phase,
     isPublic: computed(() => phase.value === 'public'),
-    isLoading: computed(() => read.data.value === undefined && read.error.value === null),
-    error: computed(() => (read.error.value ? failureOf(read.error.value) : null)),
-  }
+    isLoading: read.isLoading,
+    isReady: read.isReady,
+    error: read.error,
+  }, read)
 }
 
 export interface UseInviteOptions {
@@ -167,7 +171,9 @@ export function useInvite(options: UseInviteOptions = {}): UseInviteReturn {
   // A referral is only carried back to a page that can claim it: the referral page, over the app's claim.
   const claims = Boolean(landing.value && useApiNamespace<{ claimReferral?: unknown }>('referrals')?.claimReferral)
   const runCheck = api.checkInvite ? useMutation(api.checkInvite) : null
-  const { isPending, failure, run } = useActionState()
+  const actions = useActions()
+  const { isPending, run } = actions
+  const failure = actions.error
   const status = ref<InviteStatus | null>(null)
   const kept = ref(keptInvite() !== null)
   const linkChecked = ref(!options.fromAddress)
@@ -264,6 +270,8 @@ export interface UseAccessAdminReturn {
   console: ComputedRef<AccessConsole | null | undefined>
   /** `true` while it is first read. */
   isLoading: ComputedRef<boolean>
+  /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
   /** `true` once the read answered that this caller is no administrator. */
   isRefused: ComputedRef<boolean>
   /** `true` while a change is saved. */
@@ -292,8 +300,9 @@ export function useAccessAdmin(options: UseAccessAdminOptions = {}): UseAccessAd
   const auth = inject(ConvexAuthStateKey, null)
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
   const authLoading = computed(() => auth != null && auth.isLoading.value)
-  const read = api.getAccessConsole ? useLiveQuery(api.getAccessConsole, () => (signedOut.value ? 'skip' : {})) : absentQuery<AccessConsole | null>()
-  const { isPending, failure, run } = useActionState(() => signedOut.value)
+  const read = useLiveQuery(api.getAccessConsole, () => (signedOut.value ? 'skip' : {}))
+  const actions = useActions({ signedOut: () => signedOut.value })
+  const { isPending, run } = actions
   const call = <A extends DefaultFunctionArgs, R>(ref: FunctionReference<'mutation', 'public', A, R> | undefined, name: string) => {
     if (!ref && diagnostics.enabled) console.warn(`[nuxt-backend] useAccessAdmin(): the backend exports no \`${name}\`: re-export it from backend/access.ts with the rest of \`access.api\`.`)
     const mutate = ref ? useMutation(ref) : null
@@ -307,16 +316,18 @@ export function useAccessAdmin(options: UseAccessAdminOptions = {}): UseAccessAd
   const revoke = call(api.revokeInvite, 'revokeInvite')
   const admit = call(api.admitEmails, 'admitEmails')
 
+  const combined = combineState({ reads: [read], session: { isLoading: authLoading }, actions: actions })
   return {
     console: computed(() => {
       if (authLoading.value) return undefined
       if (signedOut.value) return null
       return read.data.value
     }),
-    isLoading: computed(() => authLoading.value || (!signedOut.value && read.isLoading.value)),
+    isLoading: combined.isLoading,
+    isReady: combined.isReady,
     isRefused: computed(() => !signedOut.value && read.data.value === null),
     isPending,
-    error: computed(() => failure.value ?? (signedOut.value ? null : read.error.value)),
+    error: combined.error,
     setPhase: async (phase) => {
       await setPhase({ phase })
     },
@@ -351,6 +362,8 @@ export interface UseMemberTicketReturn {
   issue: () => Promise<MemberTicket>
   /** `true` while the ticket is first read. */
   isLoading: ComputedRef<boolean>
+  /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
   /** `true` while `issue` runs. */
   isPending: ComputedRef<boolean>
   /** Why the last `issue` failed, else why the read failed, else `null`. */
@@ -383,9 +396,10 @@ export function useMemberTicket(options: UseMemberTicketOptions = {}): UseMember
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
   const authLoading = computed(() => auth != null && auth.isLoading.value)
   if (!api.getMemberTicket && diagnostics.enabled) console.warn('[nuxt-backend] useMemberTicket(): the backend exports no `getMemberTicket`: re-export `access.memberTickets(…).api` from backend/access.ts.')
-  const read = api.getMemberTicket ? useLiveQuery(api.getMemberTicket, () => (signedOut.value ? 'skip' : {})) : absentQuery<MemberTicket | null>()
+  const read = useLiveQuery(api.getMemberTicket, () => (signedOut.value ? 'skip' : {}))
   const runIssue = api.issueMemberTicket ? useMutation(api.issueMemberTicket) : null
-  const { isPending, failure, run } = useActionState(() => signedOut.value)
+  const actions = useActions({ signedOut: () => signedOut.value })
+  const { isPending, run } = actions
   // What `issue` answered, until the live read catches up with it.
   const issued = ref<MemberTicket | null>(null)
   const invitePath = useBackendPagePath('invite')
@@ -395,6 +409,7 @@ export function useMemberTicket(options: UseMemberTicketOptions = {}): UseMember
     if (signedOut.value) return null
     return read.data.value?.state === 'issued' || !issued.value ? read.data.value : issued.value
   })
+  const combined = combineState({ reads: [read], session: { isLoading: authLoading }, actions: actions })
   return {
     ticket,
     link: computed(() => {
@@ -408,8 +423,9 @@ export function useMemberTicket(options: UseMemberTicketOptions = {}): UseMember
       issued.value = answer
       return answer
     }),
-    isLoading: computed(() => authLoading.value || (!signedOut.value && read.isLoading.value)),
+    isLoading: combined.isLoading,
+    isReady: combined.isReady,
     isPending,
-    error: computed(() => failure.value ?? (signedOut.value ? null : read.error.value)),
+    error: combined.error,
   }
 }

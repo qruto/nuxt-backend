@@ -22,12 +22,12 @@ function done() {
   return navigateTo(resolveAuthRedirect(useRoute().query.redirect, '/playground'))
 }
 
-// What the slots hand over is the whole login flow; this helper uses two refs of it.
-type Flow = { email: { value: string }, error: { value: unknown } }
+// What the slots hand over is the whole login flow; this helper uses two parts of it.
+type Flow = { email: { value: string }, clearError: () => void }
 
 function fillIdentity(flow: Flow, address: string) {
   flow.email.value = address
-  flow.error.value = null
+  flow.clearError()
 }
 </script>
 

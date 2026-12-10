@@ -3,9 +3,10 @@ import { computed, inject, type ComputedRef } from 'vue'
 import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
 import { useAuthSession } from '../utils/auth-session'
 import { unwrapAuth } from '../utils/auth-result'
-import { useActionState } from '../../core/utils/action-state'
+import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
-import { absentQuery, useLiveQuery } from '../../core/utils/live-query'
+import { useLiveQuery } from '../../core/utils/live-query'
+import { combineState } from '../../core/utils/state'
 import { useBackendNamespace } from '../../core/utils/namespace'
 
 /** One of the signed-in user's device sessions (mirrors the `listSessions` query). */
@@ -49,6 +50,8 @@ export interface UseSessionsReturn {
   current: ComputedRef<SessionInfo | undefined>
   /** `true` while the session is still being read and until the first read lands (always `false` when signed out). */
   isLoading: ComputedRef<boolean>
+  /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
   /** `true` while `revoke` or `revokeOthers` runs. */
   isPending: ComputedRef<boolean>
   /** Why the last action failed, else why the list could not be read, else `null`. An action clears its own failure when the next one starts, and signing out clears it. */
@@ -98,9 +101,7 @@ export function useSessions(options: UseSessionsOptions = {}): UseSessionsReturn
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
   const authLoading = computed(() => auth != null && auth.isLoading.value)
 
-  const read = authApi.listSessions
-    ? useLiveQuery(authApi.listSessions, () => (signedOut.value ? 'skip' : {}))
-    : absentQuery<SessionRow[] | null>()
+  const read = useLiveQuery(authApi.listSessions, () => (signedOut.value ? 'skip' : {}))
   // A query can't read the clock, so the server returns expired rows too.
   const sessions = computed<SessionInfo[] | undefined>(() => {
     if (authLoading.value) return undefined
@@ -114,14 +115,17 @@ export function useSessions(options: UseSessionsOptions = {}): UseSessionsReturn
   })
 
   const runRevoke = authApi.revokeSession ? useMutation(authApi.revokeSession) : null
-  const { isPending, failure: actionError, run } = useActionState(() => signedOut.value)
+  const actions = useActions({ signedOut: () => signedOut.value })
+  const { isPending, run } = actions
 
+  const combined = combineState({ reads: [read], session: { isLoading: authLoading }, actions: actions })
   return {
     sessions,
     current: computed(() => sessions.value?.find(session => session.current)),
-    isLoading: computed(() => authLoading.value || (!signedOut.value && read.isLoading.value)),
+    isLoading: combined.isLoading,
+    isReady: combined.isReady,
     isPending,
-    error: computed(() => (signedOut.value ? null : actionError.value ?? read.error.value)),
+    error: combined.error,
     listError: computed(() => (signedOut.value ? null : read.error.value)),
     revoke: id => run(async () => {
       if (!runRevoke) {

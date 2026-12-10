@@ -18,7 +18,8 @@ composables and components, and the base module's, read in a component or
 page test; [resetBackendMock](#resetbackendmock), which forgets it;
 [backendMockProvides](#backendmockprovides), what a plain `mount()` provides it with;
 [backendTestAliases](#backendtestaliases), the Vitest aliases that point them at it, so a
-test needs no `vi.mock`; and [renderEmail](#renderemail), which renders an email
+test needs no `vi.mock`; [unawaited](#unawaited), a composable's return without
+the wait for its server read; and [renderEmail](#renderemail), which renders an email
 the package sends as your `setupEmail` options would. Your Convex functions
 are tested with `nuxt-backend/test` instead.
 
@@ -437,4 +438,49 @@ import { backendMockProvides, createBackendMock } from 'nuxt-backend/test-utils'
 
 createBackendMock({ user: { name: 'Ada' } })
 const page = mount(Dashboard, { global: { provide: backendMockProvides() } })
+```
+
+***
+
+### unawaited()
+
+```ts
+function unawaited<T>(result): T;
+```
+
+**`Experimental`**
+
+A composable's return without its `then`, for an `async` test helper that
+hands one back. `usePricing()`, `useAccessPhase()` and
+`useReferralInvite()` can be awaited until their server read settles, so
+an `async` function that returns one as it is waits for that read too,
+and a read the mock has no answer for never settles. The same refs,
+minus the wait.
+
+#### Type Parameters
+
+| Type Parameter |
+| ------ |
+| <a id="type-parameter-t"></a> `T` *extends* `object` |
+
+#### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `result` | `T` |
+
+#### Returns
+
+`T`
+
+#### Example
+
+```ts
+import { unawaited } from 'nuxt-backend/test-utils'
+
+async function readPricing(): Promise<UsePricingReturn> {
+  let pricing!: UsePricingReturn
+  await mountSuspended(defineComponent({ setup: () => { pricing = usePricing(); return () => null } }))
+  return unawaited(pricing)
+}
 ```

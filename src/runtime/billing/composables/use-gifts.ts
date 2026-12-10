@@ -1,8 +1,9 @@
 import { computed, type ComputedRef, inject } from 'vue'
 import { useAction, ConvexAuthStateKey } from 'nuxt-convex-module/client'
-import { useActionState } from '../../core/utils/action-state'
+import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
-import { absentQuery, useLiveQuery } from '../../core/utils/live-query'
+import { useLiveQuery } from '../../core/utils/live-query'
+import { combineState } from '../../core/utils/state'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { openUrl } from '../../core/utils/open-url'
 import { createGiftCheckout, notConfigured } from './billing-provider'
@@ -46,6 +47,8 @@ export interface UseGiftsReturn {
   sent: ComputedRef<SentGift[] | undefined>
   /** `true` until the gift lists have loaded (always `false` when signed out, and once a read failed). */
   isLoading: ComputedRef<boolean>
+  /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
   /** `true` while a send, a claim or a change to a sent gift runs. */
   isPending: ComputedRef<boolean>
   /** Why the last action failed, else why a gift list could not be read, else `null`. */
@@ -106,18 +109,14 @@ export function useGifts(options: UseGiftsOptions = {}): UseGiftsReturn {
   const auth = inject(ConvexAuthStateKey, null)
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
 
-  const read = billing.getReceivedGifts
-    ? useLiveQuery(billing.getReceivedGifts, () => (signedOut.value ? 'skip' : {}))
-    : absentQuery<ReceivedGift[] | null>()
+  const read = useLiveQuery(billing.getReceivedGifts, () => (signedOut.value ? 'skip' : {}))
   const received = computed<ReceivedGift[] | undefined>(() => {
     // Signed out, or without the query deployed, there is nothing to list.
     if (signedOut.value || !billing.getReceivedGifts) return []
     // Server-side null = claimless caller (auth handshake) — treat as empty.
     return read.data.value === null ? [] : read.data.value
   })
-  const sentRead = billing.getSentGifts
-    ? useLiveQuery(billing.getSentGifts, () => (signedOut.value ? 'skip' : {}))
-    : absentQuery<SentGift[] | null>()
+  const sentRead = useLiveQuery(billing.getSentGifts, () => (signedOut.value ? 'skip' : {}))
   const sent = computed<SentGift[] | undefined>(() => {
     if (signedOut.value || !billing.getSentGifts) return []
     return sentRead.data.value === null ? [] : sentRead.data.value
@@ -131,7 +130,8 @@ export function useGifts(options: UseGiftsOptions = {}): UseGiftsReturn {
   const runReschedule = billing.rescheduleGift ? useAction(billing.rescheduleGift) : null
   const runCancel = billing.cancelGift ? useAction(billing.cancelGift) : null
   const checkout = createGiftCheckout(billing)
-  const { isPending, failure, run } = useActionState(() => signedOut.value)
+  const actions = useActions({ signedOut: () => signedOut.value })
+  const { isPending, run } = actions
 
   const claim = (giftId: string, claimOptions: ClaimGiftOptions = {}): Promise<boolean> => run(async () => {
     if (!runClaim) {
@@ -147,13 +147,15 @@ export function useGifts(options: UseGiftsOptions = {}): UseGiftsReturn {
     return false
   })
 
+  const combined = combineState({ reads: [read, sentRead], actions: actions })
   return {
     received,
     unclaimed,
     sent,
-    isLoading: computed(() => !signedOut.value && (read.isLoading.value || sentRead.isLoading.value)),
+    isLoading: combined.isLoading,
+    isReady: combined.isReady,
     isPending,
-    error: computed(() => failure.value ?? read.error.value ?? sentRead.error.value),
+    error: combined.error,
     send: (item, sendOptions) => run(() => checkout(item, sendOptions)),
     claim,
     resend: giftId => run(async () => {

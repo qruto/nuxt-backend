@@ -58,12 +58,12 @@ const { t, errorMessage } = field.labels
 <template>
   <div
     data-backend
-    v-bind="bind.root.value"
+    v-bind="bind.root"
   >
-    <span v-bind="bind.label.value">{{ t('label') }}</span>
-    <input v-bind="bind.input.value">
+    <span v-bind="bind.label">{{ t('label') }}</span>
+    <input v-bind="bind.input">
     <div data-upload="picker">
-      <button v-bind="bind.button.value">
+      <button v-bind="bind.button">
         <slot>{{ props.modelValue || state === 'done' || state === 'refused' ? t('replace') : t('choose') }}</slot>
       </button>
       <span data-upload="drop">{{ t('drop') }}</span>
@@ -79,22 +79,22 @@ const { t, errorMessage } = field.labels
         <span data-upload="name">{{ file.name }}</span>
         <progress
           v-if="state === 'uploading'"
-          v-bind="bind.progress.value"
+          v-bind="bind.progress"
         />
         <button
           v-if="state === 'uploading'"
-          v-bind="bind.cancel.value"
+          v-bind="bind.cancel"
         >
           {{ t('cancel') }}
         </button>
       </div>
     </slot>
-    <p v-bind="bind.status.value">
+    <p v-bind="bind.status">
       {{ announcement }}
     </p>
     <p
       v-if="error"
-      v-bind="bind.error.value"
+      v-bind="bind.error"
     >
       <slot
         name="error"
@@ -107,7 +107,7 @@ const { t, errorMessage } = field.labels
     </p>
     <button
       v-if="state === 'error'"
-      v-bind="bind.retry.value"
+      v-bind="bind.retry"
     >
       {{ t('retry') }}
     </button>

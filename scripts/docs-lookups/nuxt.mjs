@@ -162,7 +162,7 @@ export function returnShape(name, file) {
 }
 
 /** The fields Composable conventions names, which a composable returns when it reads or acts. */
-const CONVENTION_FIELDS = ['isLoading', 'isPending', 'error']
+const CONVENTION_FIELDS = ['isLoading', 'isReady', 'isPending', 'error']
 
 /** One row per composable whose `Use<Name>Return` has any of the convention's fields: which ones it returns. */
 export function conventionsTable() {
@@ -175,18 +175,20 @@ export function conventionsTable() {
 
 /**
  * One row per composable that returns `bind`: its bindings, by how a
- * template spreads them. A computed ref is spread with its `.value` (a
- * template unwraps only a top-level ref), a plain object as it is, and a
- * function of an item with the item.
+ * template spreads them. An element is spread as it is, and a function of
+ * an item with the item. A binding is never a ref (`defineBindings`): a
+ * template unwraps only a top-level one, so a ref in `bind` would need
+ * `.value`, and the table refuses it.
  */
 export function bindingsTable() {
   const rows = registeredComposables().flatMap(({ name, file }) => {
     const kinds = bindingsOf(file, `${name[0].toUpperCase()}${name.slice(1)}Return`)
     if (!kinds) return []
+    if (kinds.ref.length) throw new Error(`${name}().bind holds refs (${kinds.ref.join(', ')}): build it with defineBindings, so each is spread as it is`)
     const names = (members, shape) => members.length ? codes(members.map(member => shape(member))) : ''
-    return [[code(name), names(kinds.ref, member => `bind.${member}.value`), names(kinds.object, member => `bind.${member}`), names(kinds.function, member => `bind.${member}(…)`)]]
+    return [[code(name), names(kinds.object, member => `bind.${member}`), names(kinds.function, member => `bind.${member}(…)`)]]
   })
-  return table(['Composable', 'Computed refs: spread `.value`', 'Plain objects: spread as they are', 'Functions of an item: spread what they return'], rows)
+  return table(['Composable', 'Elements: spread as they are', 'Functions of an item: spread what they return'], rows)
 }
 
 // --- README inventory --------------------------------------------------------

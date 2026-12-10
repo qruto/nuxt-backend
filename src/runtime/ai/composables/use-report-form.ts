@@ -7,6 +7,7 @@ import type { NoticeInput } from '../../../convex/ai/reports/index.js'
 import { REPORT_DETAILS_MAX, REPORT_REASONS, type ReportReason } from '../../../convex/ai/reports/rules.js'
 import { useActiveLocale } from '../../core/utils/active-locale'
 import { type BackendError, failureOf, isTransient } from '../../core/utils/backend-error'
+import { defineBindings } from '../../core/utils/bindings'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { useBackendPagePath } from '../../core/composables/use-backend-page-path'
 import { useHumanCheck } from '../../protection/composables/use-human-check'
@@ -115,40 +116,39 @@ export interface UseReportFormReturn {
   labels: UseLabelsReturn<'report'>
   /**
    * Attribute bindings, with the accessibility attributes and the handlers,
-   * for markup of your own. Each is a computed ref: spread its `.value`
-   * (`v-bind="report.bind.root.value"`). `reason` is the exception, a
-   * function of one reason that returns its radio button's attributes as a
-   * plain object (`v-bind="report.bind.reason('spam')"`).
+   * for markup of your own, each spread as it is (`v-bind="report.bind.root"`).
+   * `reason` is a function of one reason that returns its radio button's
+   * attributes (`v-bind="report.bind.reason('spam')"`).
    */
   bind: {
     /** The `<form>`: `data-report="form"`, `data-mode`, `data-state`, busy while sending, and the submit handler. */
-    root: ComputedRef<Record<string, unknown>>
+    readonly root: Record<string, unknown>
     /** The `<fieldset>` around the reasons, described by the refusal when it names the reason. */
-    reasons: ComputedRef<Record<string, unknown>>
+    readonly reasons: Record<string, unknown>
     /** One reason's radio button: its value, whether it is picked, and the change handler. */
     reason: (reason: ReportReason) => Record<string, unknown>
     /** The details `<textarea>`: required in a notice, its length limit, and the refusal when it names the details. */
-    details: ComputedRef<Record<string, unknown>>
+    readonly details: Record<string, unknown>
     /** The address `<input type="url">`, filled in from the page. */
-    urlInput: ComputedRef<Record<string, unknown>>
+    readonly urlInput: Record<string, unknown>
     /** The name `<input>`, required while `contactRequired`. */
-    nameInput: ComputedRef<Record<string, unknown>>
+    readonly nameInput: Record<string, unknown>
     /** The address `<input type="email">`, required while `contactRequired`. */
-    emailInput: ComputedRef<Record<string, unknown>>
+    readonly emailInput: Record<string, unknown>
     /** The good-faith checkbox. */
-    goodFaithInput: ComputedRef<Record<string, unknown>>
+    readonly goodFaithInput: Record<string, unknown>
     /** The signature `<input>`, required while `signatureRequired`: render it only then. */
-    signatureInput: ComputedRef<Record<string, unknown>>
+    readonly signatureInput: Record<string, unknown>
     /** The honeypot's wrapper: `hidden` and `aria-hidden`, so people and assistive technology never meet the field. */
-    honeypot: ComputedRef<Record<string, unknown>>
+    readonly honeypot: Record<string, unknown>
     /** The honeypot field, inside `honeypot`: a name no browser fills on its own, no autocomplete, out of the tab order. */
-    honeypotInput: ComputedRef<Record<string, unknown>>
+    readonly honeypotInput: Record<string, unknown>
     /** The submit button, `aria-disabled` while the report is on its way. */
-    submit: ComputedRef<Record<string, unknown>>
+    readonly submit: Record<string, unknown>
     /** The live region, always in the page: put `announcement` in it. */
-    status: ComputedRef<Record<string, unknown>>
+    readonly status: Record<string, unknown>
     /** The refusal: an alert, which the field it names is described by. */
-    errorText: ComputedRef<Record<string, unknown>>
+    readonly errorText: Record<string, unknown>
   }
 }
 
@@ -195,17 +195,17 @@ function pageAddress(): string {
  * const { t } = report.labels
  * </script>
  * <template>
- *   <form v-bind="report.bind.root.value">
- *     <fieldset v-bind="report.bind.reasons.value">
+ *   <form v-bind="report.bind.root">
+ *     <fieldset v-bind="report.bind.reasons">
  *       <legend>{{ t('reason') }}</legend>
  *       <label v-for="reason in report.reasons.value" :key="reason">
  *         <input v-bind="report.bind.reason(reason)"> {{ t(`reasons.${reason}`) }}
  *       </label>
  *     </fieldset>
- *     <label>{{ t('details') }} <textarea v-bind="report.bind.details.value" /></label>
- *     <label><input v-bind="report.bind.goodFaithInput.value"> {{ t('goodFaith') }}</label>
- *     <button v-bind="report.bind.submit.value">{{ t('send') }}</button>
- *     <p v-bind="report.bind.status.value">{{ report.announcement.value }}</p>
+ *     <label>{{ t('details') }} <textarea v-bind="report.bind.details" /></label>
+ *     <label><input v-bind="report.bind.goodFaithInput"> {{ t('goodFaith') }}</label>
+ *     <button v-bind="report.bind.submit">{{ t('send') }}</button>
+ *     <p v-bind="report.bind.status">{{ report.announcement.value }}</p>
  *   </form>
  * </template>
  * ```
@@ -396,8 +396,8 @@ export function useReportForm(subject?: MaybeRefOrGetter<ReportFormSubject | nul
     target.value = (event.target as HTMLInputElement | HTMLTextAreaElement).value
   }
 
-  const bind: UseReportFormReturn['bind'] = {
-    root: computed(() => ({
+  const bind: UseReportFormReturn['bind'] = defineBindings({
+    root: () => ({
       'data-report': 'form',
       'data-mode': mode,
       'data-state': phase.value,
@@ -407,13 +407,13 @@ export function useReportForm(subject?: MaybeRefOrGetter<ReportFormSubject | nul
         event.preventDefault()
         void send()
       },
-    })),
-    reasons: computed(() => ({
+    }),
+    reasons: () => ({
       'id': idOf('reasons'),
       'data-report': 'reasons',
       'aria-invalid': invalid('reason'),
       'aria-describedby': described('reason'),
-    })),
+    }),
     reason: (value: ReportReason) => ({
       'type': 'radio',
       'name': idOf('reason'),
@@ -426,11 +426,11 @@ export function useReportForm(subject?: MaybeRefOrGetter<ReportFormSubject | nul
         reason.value = value
       },
     }),
-    details: computed(() => ({ 'id': idOf('details'), 'name': 'details', 'required': mode === 'notice', 'maxlength': REPORT_DETAILS_MAX, 'data-report': 'input-details', 'aria-invalid': invalid('details'), 'aria-describedby': described('details'), 'value': details.value, 'onInput': typed(details) })),
-    urlInput: computed(() => ({ 'id': idOf('url'), 'name': 'url', 'type': 'url', 'inputmode': 'url', 'required': true, 'data-report': 'input-url', 'aria-invalid': invalid('url'), 'aria-describedby': described('url'), 'value': url.value, 'onInput': typed(url) })),
-    nameInput: computed(() => ({ 'id': idOf('name'), 'name': 'name', 'type': 'text', 'autocomplete': 'name', 'required': contactRequired.value, 'data-report': 'input-name', 'aria-invalid': invalid('name'), 'aria-describedby': described('name'), 'value': name.value, 'onInput': typed(name) })),
-    emailInput: computed(() => ({ 'id': idOf('email'), 'name': 'email', 'type': 'email', 'autocomplete': 'email', 'required': contactRequired.value, 'data-report': 'input-email', 'aria-invalid': invalid('email'), 'aria-describedby': described('email'), 'value': email.value, 'onInput': typed(email) })),
-    goodFaithInput: computed(() => ({
+    details: () => ({ 'id': idOf('details'), 'name': 'details', 'required': mode === 'notice', 'maxlength': REPORT_DETAILS_MAX, 'data-report': 'input-details', 'aria-invalid': invalid('details'), 'aria-describedby': described('details'), 'value': details.value, 'onInput': typed(details) }),
+    urlInput: () => ({ 'id': idOf('url'), 'name': 'url', 'type': 'url', 'inputmode': 'url', 'required': true, 'data-report': 'input-url', 'aria-invalid': invalid('url'), 'aria-describedby': described('url'), 'value': url.value, 'onInput': typed(url) }),
+    nameInput: () => ({ 'id': idOf('name'), 'name': 'name', 'type': 'text', 'autocomplete': 'name', 'required': contactRequired.value, 'data-report': 'input-name', 'aria-invalid': invalid('name'), 'aria-describedby': described('name'), 'value': name.value, 'onInput': typed(name) }),
+    emailInput: () => ({ 'id': idOf('email'), 'name': 'email', 'type': 'email', 'autocomplete': 'email', 'required': contactRequired.value, 'data-report': 'input-email', 'aria-invalid': invalid('email'), 'aria-describedby': described('email'), 'value': email.value, 'onInput': typed(email) }),
+    goodFaithInput: () => ({
       'id': idOf('good-faith'),
       'name': 'goodFaith',
       'type': 'checkbox',
@@ -442,10 +442,10 @@ export function useReportForm(subject?: MaybeRefOrGetter<ReportFormSubject | nul
       'onChange': (event: Event) => {
         goodFaith.value = (event.target as HTMLInputElement).checked
       },
-    })),
-    signatureInput: computed(() => ({ 'id': idOf('signature'), 'name': 'signature', 'type': 'text', 'autocomplete': 'name', 'required': signatureRequired.value, 'data-report': 'input-signature', 'aria-invalid': invalid('signature'), 'aria-describedby': described('signature'), 'value': signature.value, 'onInput': typed(signature) })),
-    honeypot: computed(() => ({ 'hidden': true, 'aria-hidden': 'true', 'data-report': 'trap' })),
-    honeypotInput: computed(() => ({
+    }),
+    signatureInput: () => ({ 'id': idOf('signature'), 'name': 'signature', 'type': 'text', 'autocomplete': 'name', 'required': signatureRequired.value, 'data-report': 'input-signature', 'aria-invalid': invalid('signature'), 'aria-describedby': described('signature'), 'value': signature.value, 'onInput': typed(signature) }),
+    honeypot: () => ({ 'hidden': true, 'aria-hidden': 'true', 'data-report': 'trap' }),
+    honeypotInput: () => ({
       // A name no browser or password manager fills on its own, so a person's notice never trips it.
       'name': 'nuxt-backend-trap',
       'type': 'text',
@@ -456,11 +456,11 @@ export function useReportForm(subject?: MaybeRefOrGetter<ReportFormSubject | nul
       'data-report': 'input-trap',
       'value': website.value,
       'onInput': typed(website),
-    })),
-    submit: computed(() => ({ 'type': 'submit', 'data-report': 'send', 'aria-disabled': phase.value === 'pending' || undefined })),
-    status: computed(() => ({ 'id': idOf('status'), 'role': 'status', 'aria-live': 'polite', 'data-report': 'status' })),
-    errorText: computed(() => ({ 'id': idOf('error'), 'role': 'alert', 'data-report': 'error' })),
-  }
+    }),
+    submit: () => ({ 'type': 'submit', 'data-report': 'send', 'aria-disabled': phase.value === 'pending' || undefined }),
+    status: () => ({ 'id': idOf('status'), 'role': 'status', 'aria-live': 'polite', 'data-report': 'status' }),
+    errorText: () => ({ 'id': idOf('error'), 'role': 'alert', 'data-report': 'error' }),
+  })
 
   return {
     mode,

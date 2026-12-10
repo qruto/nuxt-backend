@@ -4,7 +4,7 @@ import { useMutation } from 'nuxt-convex-module/client'
 import type { AppealView } from '../../../convex/ai/reports/index.js'
 import { appealTokenOf } from '../../../convex/ai/reports/rules.js'
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
-import { absentQuery, useLiveQuery } from '../../core/utils/live-query'
+import { useLiveQuery } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { formatDate } from '../../core/utils/format'
 import { type LabelGroupOverrides, useLabels, type UseLabelsReturn } from '../../core/composables/use-labels'
@@ -100,7 +100,7 @@ export function useReportAppeal(token?: MaybeRefOrGetter<string | null | undefin
     })
   }
   const current = computed(() => (token === undefined ? fromPage.value : toValue(token) || null))
-  const read = api.getAppeal ? useLiveQuery(api.getAppeal, () => (current.value ? { token: current.value } : 'skip')) : absentQuery<AppealView | null>()
+  const read = useLiveQuery(api.getAppeal, () => (current.value ? { token: current.value } : 'skip'))
   const appeal = api.appealDecision ? useMutation(api.appealDecision) : null
   const text = ref('')
   const pending = ref(false)

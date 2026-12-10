@@ -141,23 +141,23 @@ const { t } = report.labels
 </script>
 
 <template>
-  <form v-bind="report.bind.root.value">
-    <fieldset v-bind="report.bind.reasons.value">
+  <form v-bind="report.bind.root">
+    <fieldset v-bind="report.bind.reasons">
       <legend>{{ t('reason') }}</legend>
       <label v-for="reason in report.reasons.value" :key="reason">
         <input v-bind="report.bind.reason(reason)"> {{ t(`reasons.${reason}`) }}
       </label>
     </fieldset>
-    <label>{{ t('url') }} <input v-bind="report.bind.urlInput.value"></label>
-    <label>{{ t('details') }} <textarea v-bind="report.bind.details.value" /></label>
-    <label>{{ t('name') }} <input v-bind="report.bind.nameInput.value"></label>
-    <label>{{ t('email') }} <input v-bind="report.bind.emailInput.value"></label>
-    <label v-if="report.signatureRequired.value">{{ t('signature') }} <input v-bind="report.bind.signatureInput.value"></label>
-    <label><input v-bind="report.bind.goodFaithInput.value"> {{ t('goodFaith') }}</label>
-    <div v-bind="report.bind.honeypot.value"><input v-bind="report.bind.honeypotInput.value"></div>
-    <p v-if="report.error.value" v-bind="report.bind.errorText.value">{{ report.labels.errorMessage(report.error.value) }}</p>
-    <button v-bind="report.bind.submit.value">{{ report.isPending.value ? t('sending') : t('send') }}</button>
-    <p v-bind="report.bind.status.value">{{ report.announcement.value }}</p>
+    <label>{{ t('url') }} <input v-bind="report.bind.urlInput"></label>
+    <label>{{ t('details') }} <textarea v-bind="report.bind.details" /></label>
+    <label>{{ t('name') }} <input v-bind="report.bind.nameInput"></label>
+    <label>{{ t('email') }} <input v-bind="report.bind.emailInput"></label>
+    <label v-if="report.signatureRequired.value">{{ t('signature') }} <input v-bind="report.bind.signatureInput"></label>
+    <label><input v-bind="report.bind.goodFaithInput"> {{ t('goodFaith') }}</label>
+    <div v-bind="report.bind.honeypot"><input v-bind="report.bind.honeypotInput"></div>
+    <p v-if="report.error.value" v-bind="report.bind.errorText">{{ report.labels.errorMessage(report.error.value) }}</p>
+    <button v-bind="report.bind.submit">{{ report.isPending.value ? t('sending') : t('send') }}</button>
+    <p v-bind="report.bind.status">{{ report.announcement.value }}</p>
   </form>
 </template>
 ```

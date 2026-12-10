@@ -1,6 +1,6 @@
 import { computed, toValue, type ComputedRef, type MaybeRefOrGetter } from 'vue'
 import { addMonths } from '../../../convex/billing/catalog.js'
-import { useActionState } from '../../core/utils/action-state'
+import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
 import { toDate } from '../../core/utils/format'
 import { useBilling, type CheckoutOptions } from './use-billing'
@@ -52,6 +52,8 @@ export interface UseBillingSectionReturn {
   state: ComputedRef<BillingSectionState>
   /** `true` until the plan is known, unless its read failed, and while a return from checkout is being finished (`useBilling().isFinishingCheckout`): mark the section busy. */
   isLoading: ComputedRef<boolean>
+  /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
   /** `true` while a pause or a gifted plan's checkout is on its way. */
   isPending: ComputedRef<boolean>
   /** Why the last action failed, else why the plan could not be read, else `null`. */
@@ -171,11 +173,14 @@ export function useBillingSection(options: UseBillingSectionOptions = {}): UseBi
     const end = toDate(billing.subscription.value?.currentPeriodEnd)
     return end ? new Date(addMonths(end.getTime(), months)) : null
   }
-  const { isPending, failure, run } = useActionState()
+  const engine = useActions()
+  const { isPending, run } = engine
+  const failure = engine.error
 
   return {
     state,
     isLoading: computed(() => (unknown.value && !billing.error.value) || billing.isFinishingCheckout.value),
+    isReady: computed(() => billing.isReady.value && !billing.isFinishingCheckout.value),
     isPending,
     error: computed(() => failure.value ?? (unknown.value ? billing.error.value : null)),
     actions,

@@ -1,7 +1,7 @@
 import { computed, type ComputedRef } from 'vue'
 import { useConvex } from 'nuxt-convex-module/client'
 import { unwrapAuth } from '../utils/auth-result'
-import { useActionState } from '../../core/utils/action-state'
+import { useActions } from '../../core/utils/actions'
 import { type BackendError, failureOf, getBackendError } from '../../core/utils/backend-error'
 import { useAuthRead } from '../utils/auth-read'
 import { useAuthSession } from '../utils/auth-session'
@@ -69,6 +69,8 @@ export interface UseWorkspaceReturn {
   invitations: ComputedRef<WorkspaceInvitation[]>
   /** `true` while workspace state is loading. */
   isLoading: ComputedRef<boolean>
+  /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
   /** `true` while an action runs. */
   isPending: ComputedRef<boolean>
   /**
@@ -188,7 +190,9 @@ export function useWorkspace(): UseWorkspaceReturn {
   const activeMember = useAuthRead(client, 'useActiveMember')
 
   const signedOut = computed(() => !auth.isLoading.value && !auth.isAuthenticated.value)
-  const { isPending, failure, run: runAction } = useActionState(() => signedOut.value)
+  const actions = useActions({ signedOut: () => signedOut.value })
+  const { isPending, run: runAction } = actions
+  const failure = actions.error
   // A rejected action says why in the package's words, in the reader's
   // language (the `errors` labels), never the auth library's English: the
   // auth error stays its `cause`, so `getBackendError` still reads its code.
@@ -235,6 +239,7 @@ export function useWorkspace(): UseWorkspaceReturn {
     members: computed(() => [...(current.value?.members ?? [])]),
     invitations: computed(() => (current.value?.invitations ?? []).filter(invitation => invitation.status === 'pending')),
     isLoading: computed(() => list.value.isPending || active.value.isPending),
+    isReady: computed(() => signedOut.value || (!auth.isLoading.value && !list.value.isPending && !active.value.isPending && readFailure.value === null)),
     isPending,
     error: computed(() => (signedOut.value ? null : failure.value ?? readFailure.value)),
     setActive: workspaceId => run(() => switchTo(workspaceId)),
@@ -273,9 +278,7 @@ export function useWorkspace(): UseWorkspaceReturn {
       if (options?.activate && member.workspaceId) {
         // The invitation is accepted either way: a failed switch is the
         // person's to retry, not a reason to report the join as failed.
-        await switchTo(member.workspaceId).catch((cause: unknown) => {
-          failure.value = failureOf(cause)
-        })
+        await runAction(() => switchTo(member.workspaceId!), { background: true, silent: true }).catch(() => undefined)
       }
       return member
     }),

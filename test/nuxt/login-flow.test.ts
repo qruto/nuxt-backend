@@ -323,6 +323,55 @@ describe('useLoginFlow', () => {
     expect(flow.isPending.value).toBe(false)
   })
 
+  it('drops a step on its way when the flow resets: no longer pending, and its late answer moves nothing', async () => {
+    let release!: (answer: Answer) => void
+    client.emailOtp.sendVerificationOtp.mockImplementation(() => new Promise<Answer>((resolve) => {
+      release = resolve
+    }))
+    const flow = inSetup(() => useLoginFlow())
+    flow.goTo('request-code')
+    flow.email.value = 'ada@example.com'
+    const sending = flow.sendCode()
+    expect(flow.isPending.value).toBe(true)
+    flow.reset()
+    expect(flow.isPending.value).toBe(false)
+    release(ok())
+    await sending
+    expect([flow.step.value, flow.isPending.value, flow.error.value]).toEqual(['choose', false, null])
+
+    // A late refusal lands nowhere either.
+    flow.goTo('request-code')
+    flow.email.value = 'ada@example.com'
+    const refused = flow.sendCode()
+    flow.goTo('request-code')
+    release({ data: null, error: { code: 'rate_limited', retryAfter: 30_000, status: 429 } })
+    await refused
+    expect([flow.step.value, flow.isPending.value, flow.error.value]).toEqual(['request-code', false, null])
+    client.emailOtp.sendVerificationOtp.mockImplementation(async () => ok())
+  })
+
+  it('tells the error hook nothing of a refusal it reads as its next step', async () => {
+    const heard = vi.fn()
+    const unhook = useNuxtApp().hook('backend:error', heard)
+    const refusal = (reason: string) => ({ data: null, error: { code: 'forbidden', reason, ...(reason === 'ticket_required' ? { phase: 'invite-only' } : {}), status: 403, statusText: 'FORBIDDEN' } })
+    const flow = inSetup(() => useLoginFlow())
+    flow.email.value = 'new@resend.dev'
+    flow.otp.value = '123456'
+    client.signIn.emailOtp.mockResolvedValueOnce(refusal('ticket_required'))
+    await flow.verifyCode()
+    expect(flow.step.value).toBe('invite-code')
+    flow.inviteCode.value = '7KQ2M-XW9PA'
+    client.signIn.emailOtp.mockResolvedValueOnce(refusal('two_factor_required'))
+    await flow.redeemInviteCode()
+    expect(flow.step.value).toBe('two-factor')
+    flow.goTo('invite-code')
+    client.signIn.emailOtp.mockResolvedValueOnce(refusal('age_required'))
+    await flow.redeemInviteCode()
+    expect(flow.step.value).toBe('age')
+    expect(heard).not.toHaveBeenCalled()
+    unhook()
+  })
+
   it('reset returns to a clean choose step', async () => {
     const flow = inSetup(() => useLoginFlow())
     flow.goTo('request-code')
@@ -451,7 +500,7 @@ describe('AuthForm', () => {
     // A browser that can save a passkey, so the offer stays on screen.
     vi.stubGlobal('PublicKeyCredential', function PublicKeyCredential() {})
     const FLOW_KEYS = [
-      'addPasskey', 'age', 'bind', 'email', 'emailValid', 'error', 'goTo', 'inviteCode', 'isPending', 'lastMethod', 'otp',
+      'addPasskey', 'age', 'bind', 'clearError', 'email', 'emailValid', 'error', 'goTo', 'inviteCode', 'isPending', 'lastMethod', 'otp',
       'passkeyRequired', 'recover', 'recoveryCode', 'redeemInviteCode', 'reset', 'retryAfter', 'sendCode', 'signInWithPasskey', 'skipPasskey', 'step', 'submitAge', 'trustDevice', 'twoFactorCode', 'verifyCode', 'verifyTwoFactor', 'waitlist', 'webAuthnSupported', 'withBackupCode',
     ]
     const seen = new Map<string, string[]>()
@@ -468,7 +517,9 @@ describe('AuthForm', () => {
       await nextTick()
       expect(wrapper.find(`[data-slot="${step}"]`).exists()).toBe(true)
     }
-    flow.error.value = { code: 'unauthenticated', data: {}, message: 'Sign in to continue.' }
+    // A refused address: `error` is read-only, so a step fails to fill it.
+    flow.email.value = 'not-an-address'
+    await flow.sendCode()
     await nextTick()
 
     expect([...seen.keys()].sort()).toEqual([...names].sort())

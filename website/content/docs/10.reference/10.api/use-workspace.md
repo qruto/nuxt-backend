@@ -137,6 +137,7 @@ A single invitation with its workspace/inviter context (accept-page data).
 | <a id="members-1"></a> `members` | `ComputedRef`\<[`WorkspaceMember`](#workspacemember)[]\> | Members of the active workspace. |
 | <a id="invitations-1"></a> `invitations` | `ComputedRef`\<[`WorkspaceInvitation`](#workspaceinvitation)[]\> | The active workspace's pending invitations, live. |
 | <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` while workspace state is loading. |
+| <a id="isready"></a> `isReady` | `ComputedRef`\<`boolean`\> | `true` once the first read has landed without an error, telling "nothing yet" from "nothing". |
 | <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while an action runs. |
 | <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last action failed, else why the workspace state could not be read, else `null`. An action clears its own failure when the next one starts, and signing out clears it. |
 | <a id="setactive"></a> `setActive` | (`workspaceId`) => `Promise`\<`void`\> | Switch the active workspace. Refreshes the backend token (the active workspace rides on its claims) and re-authenticates the live connection, so all workspace-scoped queries re-run against the new workspace. |

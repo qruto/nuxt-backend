@@ -1,7 +1,7 @@
 import { computed, getCurrentInstance, getCurrentScope, onMounted, onScopeDispose, ref, useId, watch, type ComputedRef, type Ref } from 'vue'
 import { AUTOFILL_FIELD, AUTOFILL_RENEW_MS } from '../client/passkey-ceremony'
-import { quietly } from '../../core/utils/action-state'
-import { checkEmail, invalidInput, stepRunner } from '../utils/auth-steps'
+import { quietly } from '../../core/utils/actions'
+import { checkEmail, invalidInput, stepState } from '../utils/auth-steps'
 import { useActiveLocale } from '../../core/utils/active-locale'
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
 import { onLastSignInSettled } from '../utils/last-sign-in'
@@ -132,14 +132,15 @@ export interface UseLoginFlowReturn {
   /**
    * Why the last step failed, or `null`: `invalid_input` on `email` for an
    * address `validateEmail` refused, `rate_limited`, `forbidden` with reason
-   * `banned` for a banned account, … Set it to `null` to clear it.
+   * `banned` for a banned account, … Read-only: `clearError()`, `goTo()` or
+   * `reset()` clears it.
    */
-  error: Ref<BackendError | null>
+  error: ComputedRef<BackendError | null>
   /**
    * Seconds until a rate-limited step can be retried, for a countdown next
    * to `error`; `null` when the last failure was not a rate limit or gave no wait.
    */
-  retryAfter: Ref<number | null>
+  retryAfter: ComputedRef<number | null>
   /** Whether the current email passes `validateEmail`. */
   emailValid: ComputedRef<boolean>
   /** Sign in with a passkey already saved on this device, through the browser's passkey prompt. */
@@ -190,7 +191,9 @@ export interface UseLoginFlowReturn {
    * attributes the packaged form has.
    */
   bind: LoginBindings
-  /** Back to the opening step (`choose`, or the one `preferLastMethod` picks) with every field cleared. */
+  /** Forget the last failure, where a form clears it as the person types. */
+  clearError: () => void
+  /** Back to the opening step (`choose`, or the one `preferLastMethod` picks) with every field cleared; a step on its way is dropped. */
   reset: () => void
 }
 
@@ -262,24 +265,23 @@ export function useLoginFlow(options: UseLoginFlowOptions = {}): UseLoginFlowRet
   const access = useApiNamespace<AccessApiRefs>('access')
   const checkInvite = access?.checkInvite ? useMutation(access.checkInvite) : null
   const recovering = ref(false)
-  const pending = ref(false)
-  const error = ref<BackendError | null>(null)
-  const retryAfter = ref<number | null>(null)
 
   const validate = (value: string): true | string | undefined => checkEmail(options.validateEmail, value)
   const emailValid = computed(() => validate(email.value) === true)
 
   const trimmedEmail = () => email.value.trim()
 
-  const { run, clearError, refuse } = stepRunner({ pending, error, retryAfter })
+  const { isPending, error, retryAfter, run, clearError, refuse, restart } = stepState()
+  /** A step's call, awaited so an answer that comes back after the flow moved on is dropped (`stepState`'s `live`). */
+  type Live = <T>(call: PromiseLike<T>) => Promise<T>
   // A switch between the app's code and a backup code starts the field again.
   watch(withBackupCode, () => {
     twoFactorCode.value = ''
     clearError()
   }, { flush: 'sync' })
 
-  async function refreshSession() {
-    await auth.session.value.refetch()
+  async function refreshSession(live: Live) {
+    await live(auth.session.value.refetch())
   }
 
   // The hand-off runs once, however the last step is reached: a double click
@@ -356,9 +358,9 @@ export function useLoginFlow(options: UseLoginFlowOptions = {}): UseLoginFlowRet
       const user = await quietly(() => auth.signInWithPasskey({ autoFill: true }))
       // A passkey picked from any offer, a replaced one included, signs in.
       if (user && !disposed) {
-        await run(async () => {
-          await refreshSession()
-          await complete()
+        await run(async (live) => {
+          await refreshSession(live)
+          await live(complete())
         })
       }
     }
@@ -371,7 +373,7 @@ export function useLoginFlow(options: UseLoginFlowOptions = {}): UseLoginFlowRet
         void offerAutofill()
       }
       // The passkey the person picked was refused: say why, where they are.
-      else refuse(failureOf(cause))
+      else void refuse(cause)
     }
     finally {
       if (offer === mine) {
@@ -396,10 +398,10 @@ export function useLoginFlow(options: UseLoginFlowOptions = {}): UseLoginFlowRet
   }
 
   const signInWithPasskey = async () => {
-    await run(async () => {
-      await auth.signInWithPasskey()
-      await refreshSession()
-      await complete()
+    await run(async (live) => {
+      await live(auth.signInWithPasskey())
+      await refreshSession(live)
+      await live(complete())
     })
     // The prompt took the autofill's place; once it closed without a
     // sign-in, the field offers passkeys again.
@@ -410,9 +412,9 @@ export function useLoginFlow(options: UseLoginFlowOptions = {}): UseLoginFlowRet
     clearError()
     const verdict = validate(email.value)
     if (verdict !== true) return refuse(invalidInput('email', verdict))
-    await run(async () => {
+    await run(async (live) => {
       try {
-        await auth.sendOtp(trimmedEmail(), 'sign-in', { locale: activeLocale() })
+        await live(auth.sendOtp(trimmedEmail(), 'sign-in', { locale: activeLocale() }))
       }
       catch (cause) {
         // The provider stopped delivering to the address: a step, not an
@@ -431,9 +433,9 @@ export function useLoginFlow(options: UseLoginFlowOptions = {}): UseLoginFlowRet
    * phase's step, the code kept for the second try. A new address of an app
    * with a minimum age moves to `age` the same way.
    */
-  const signIn = async (invite: string | null, typedAge?: number) => {
+  const signIn = async (live: Live, invite: string | null, typedAge?: number) => {
     try {
-      await auth.signInWithOtp({ email: trimmedEmail(), otp: otp.value.trim(), ...(invite ? { inviteCode: invite } : {}), ...(typedAge !== undefined ? { age: typedAge } : {}), locale: activeLocale() })
+      await live(auth.signInWithOtp({ email: trimmedEmail(), otp: otp.value.trim(), ...(invite ? { inviteCode: invite } : {}), ...(typedAge !== undefined ? { age: typedAge } : {}), locale: activeLocale() }))
     }
     catch (cause) {
       const failure = failureOf(cause)
@@ -457,48 +459,48 @@ export function useLoginFlow(options: UseLoginFlowOptions = {}): UseLoginFlowRet
     return true
   }
 
-  const finishSignIn = async () => {
-    await refreshSession()
+  const finishSignIn = async (live: Live) => {
+    await refreshSession(live)
     // The offer only where it can work: a browser without a passkey
     // provider goes straight on (`getClientCapabilities()`).
-    if (await canSavePasskey()) step.value = 'passkey-offer'
-    else await complete()
+    if (await live(canSavePasskey())) step.value = 'passkey-offer'
+    else await live(complete())
   }
 
-  const verifyCode = () => run(async () => {
-    if (await signIn(keptInvite())) await finishSignIn()
+  const verifyCode = () => run(async (live) => {
+    if (await signIn(live, keptInvite())) await finishSignIn(live)
   })
 
-  const verifyTwoFactor = () => run(async () => {
+  const verifyTwoFactor = () => run(async (live) => {
     if (!twoFactorPassed) {
       const code = twoFactorCode.value.replace(/\s+/g, '')
       if (!code) throw backendError('invalid_input', { field: 'twoFactorCode', reason: 'required' })
-      await auth.verifyTwoFactor({ code, backup: withBackupCode.value, trustDevice: trustDevice.value })
+      await live(auth.verifyTwoFactor({ code, backup: withBackupCode.value, trustDevice: trustDevice.value }))
       twoFactorPassed = true
       twoFactorCode.value = ''
     }
-    await finishSignIn()
+    await finishSignIn(live)
   })
 
-  const redeemInviteCode = () => run(async () => {
+  const redeemInviteCode = () => run(async (live) => {
     const code = inviteCode.value.trim()
-    const status = checkInvite ? (await checkInvite({ code })).status : 'valid'
+    const status = checkInvite ? (await live(checkInvite({ code }))).status : 'valid'
     if (status !== 'valid') {
       throw backendError('invalid_input', { field: 'inviteCode', ...(status === 'unknown' ? {} : { reason: `invite_${status.replace('-', '_')}` }) })
     }
     keepInvite(code)
-    if (await signIn(code)) await finishSignIn()
+    if (await signIn(live, code)) await finishSignIn(live)
   })
 
-  const submitAge = () => run(async () => {
+  const submitAge = () => run(async (live) => {
     const typed = readAge(age.value)
     if (typed === null) throw backendError('invalid_input', { field: 'age' })
-    if (await signIn(keptInvite(), typed)) await finishSignIn()
+    if (await signIn(live, keptInvite(), typed)) await finishSignIn(live)
   })
 
-  const addPasskey = () => run(async () => {
+  const addPasskey = () => run(async (live) => {
     try {
-      await auth.registerPasskey()
+      await live(auth.registerPasskey())
     }
     catch (cause) {
       // This device already holds a passkey for the account: nothing to
@@ -508,25 +510,26 @@ export function useLoginFlow(options: UseLoginFlowOptions = {}): UseLoginFlowRet
     if (recovering.value) {
       // The recovery session is an ordinary one now: read it again.
       recovering.value = false
-      await refreshSession()
+      await refreshSession(live)
     }
-    await complete()
+    await live(complete())
   })
 
-  const skipPasskey = () => (recovering.value ? Promise.resolve() : run(complete))
+  const skipPasskey = () => (recovering.value ? Promise.resolve() : run(live => live(complete())))
 
-  const recover = () => run(async () => {
-    const answer = await auth.signInWithRecoveryCode({ email: trimmedEmail(), recoveryCode: recoveryCode.value.trim() })
+  const recover = () => run(async (live) => {
+    const answer = await live(auth.signInWithRecoveryCode({ email: trimmedEmail(), recoveryCode: recoveryCode.value.trim() }))
     recovering.value = true
     // The used code is gone: the new one, to show once.
     recoveryCode.value = answer.recoveryCode
-    await refreshSession()
+    await refreshSession(live)
     step.value = 'passkey-offer'
   })
 
   const goTo = (target: LoginStep) => {
     if (recovering.value) return
-    clearError()
+    // The step on its way, if any, is dropped: its answer moves nothing.
+    restart()
     // The ticket steps send the same code again: it stays.
     if (!(target === 'invite-code' && step.value === 'waitlisted')) otp.value = ''
     twoFactorCode.value = ''
@@ -546,14 +549,13 @@ export function useLoginFlow(options: UseLoginFlowOptions = {}): UseLoginFlowRet
     age.value = ''
     trustDevice.value = false
     waitlist.value = null
-    pending.value = false
   }
 
   const { t, errorMessage } = useLabels('auth')
   const id = getCurrentInstance() ? useId() : `bk-login-${++flows}`
   const bind = loginBindings({
     step,
-    isPending: pending,
+    isPending,
     error,
     lastMethod: auth.lastSignInMethod,
     email,
@@ -579,7 +581,7 @@ export function useLoginFlow(options: UseLoginFlowOptions = {}): UseLoginFlowRet
     trustDevice,
     waitlist,
     passkeyRequired: computed(() => recovering.value),
-    isPending: computed(() => pending.value),
+    isPending,
     error,
     retryAfter,
     emailValid,
@@ -594,6 +596,7 @@ export function useLoginFlow(options: UseLoginFlowOptions = {}): UseLoginFlowRet
     recover,
     goTo,
     bind,
+    clearError,
     reset,
   }
 }

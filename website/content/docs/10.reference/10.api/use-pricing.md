@@ -206,6 +206,7 @@ What [usePricing](#usepricing) returns.
 | <a id="welcome-1"></a> `welcome` | `ComputedRef`\<`Omit`\<[`PricedCredits`](#pricedcredits), `"rollover"`\> \| `undefined`\> | The free plan's welcome credits: what each person gets once (`credits: { once: true }` in the catalog), with the meter's unit. `undefined` while the pricing loads, or when the catalog grants none. |
 | <a id="setcurrency"></a> `setCurrency` | (`currency`) => `void` | Show the prices in another currency, for this visit; a checkout from the pricing table pays in it. |
 | <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` until the pricing has loaded (`false` once the read failed, and while it is not enabled). |
+| <a id="isready"></a> `isReady` | `ComputedRef`\<`boolean`\> | `true` once the first read has landed without an error, telling "nothing yet" from "nothing". |
 | <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the pricing could not be read, else `null`. The read never throws. |
 | <a id="packfor"></a> `packFor` | (`units`, `meter?`) => [`PricedPack`](#pricedpack) \| `undefined` | The pack to offer someone short of `units` credits: the smallest that covers them, else the largest there is — on `meter` when one is named. `undefined` while the pricing loads, or with no pack on that meter. What an `insufficient_credits` refusal's call to action preselects (`need - balance`), and the low-credits notice too. |
 | <a id="refresh"></a> `refresh` | () => `Promise`\<`void`\> | Read the pricing again. It is live already; this is for a retry after a failure. |
@@ -264,7 +265,7 @@ one (`plan => '/welcome?plan=' + plan.key`).
 ### usePricing()
 
 ```ts
-function usePricing(options?): UsePricingReturn;
+function usePricing(options?): UsePricingReturn & PromiseLike<UsePricingReturn>;
 ```
 
 The app's plans and credit packs as a pricing page shows them — every
@@ -287,7 +288,7 @@ or not.
 
 #### Returns
 
-[`UsePricingReturn`](#usepricingreturn)
+[`UsePricingReturn`](#usepricingreturn) & `PromiseLike`\<[`UsePricingReturn`](#usepricingreturn)\>
 
 #### Example
 

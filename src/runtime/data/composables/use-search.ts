@@ -17,6 +17,8 @@ export interface UseSearchReturn<Query extends FunctionReference<'query'> | Func
   results: ComputedRef<FunctionReturnType<Query>>
   /** True while a non-empty term is in flight and no result has arrived yet. */
   isLoading: ComputedRef<boolean>
+  /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
   /** Why the search failed, or `null`. Clears once a later term reads. */
   error: ComputedRef<BackendError | null>
   /** The debounced term currently driving the query. */
@@ -71,6 +73,7 @@ export function useSearch<Query extends FunctionReference<'query'> | FunctionRef
   return {
     results: computed(() => (read.data.value ?? []) as FunctionReturnType<Query>),
     isLoading: read.isLoading,
+    isReady: read.isReady,
     error: read.error,
     term: computed(() => debounced.value),
   }

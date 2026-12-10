@@ -1,12 +1,12 @@
 import type { FunctionReference } from 'convex/server'
 import { computed, inject, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
 import { useAction, ConvexAuthStateKey } from 'nuxt-convex-module/client'
-import { useActionState } from '../../core/utils/action-state'
+import { useActions } from '../../core/utils/actions'
 import { useBillingAccess } from '../utils/billing-access'
 import { finishingCheckout } from '../utils/checkout-return'
 import type { BackendError } from '../../core/utils/backend-error'
 import { diagnostics } from '../../core/utils/diagnostics'
-import { absentQuery, useLiveQuery } from '../../core/utils/live-query'
+import { useLiveQuery } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { addMonths, type MeterUnit } from '../../../convex/billing/catalog.js'
 import type { EntitlementBenefit, EntitlementMeter, QuotaUsage } from '../../../convex/billing/types/records.js'
@@ -571,6 +571,8 @@ export interface UseBillingReturn {
   pass: ComputedRef<GiftedPass | null>
   /** `true` until the subscription state has loaded (always `false` when signed out, and once a read failed). */
   isLoading: ComputedRef<boolean>
+  /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
   /** `true` while an action (checkout, portal, a lifecycle change, …) runs. */
   isPending: ComputedRef<boolean>
   /**
@@ -734,6 +736,8 @@ export interface ProviderPager<Item> {
   hasPrevious: ComputedRef<boolean>
   /** Whether a load is in flight. */
   isLoading: ComputedRef<boolean>
+  /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
   /** Why the last load failed (see `failureOf`), `null` otherwise. Loads never reject. */
   error: ComputedRef<BackendError | null>
   /** Reload the current page. */
@@ -811,9 +815,7 @@ export interface GiftOptions {
 export function useBilling(options: UseBillingOptions = {}): UseBillingReturn {
   const billing = useBackendNamespace<BillingApi>('billing', 'useBilling', options.api)
 
-  const products = billing.getConfiguredProducts
-    ? useLiveQuery(billing.getConfiguredProducts, {})
-    : absentQuery<Record<string, BillingProduct | undefined>>()
+  const products = useLiveQuery(billing.getConfiguredProducts, {})
   if (!billing.getConfiguredProducts && diagnostics.enabled) {
     console.warn('[nuxt-backend] useBilling(): the backend exports no `getConfiguredProducts`, so there are no products to show. Export it from backend/billing.ts (npx nuxt-backend doctor checks the billing exports).')
   }
@@ -827,9 +829,7 @@ export function useBilling(options: UseBillingOptions = {}): UseBillingReturn {
   const signedOut = computed(() => auth != null && !auth.isAuthenticated.value)
   const userScopedArgs = () => (signedOut.value ? 'skip' as const : {})
 
-  const listRead = billing.listAllSubscriptions
-    ? useLiveQuery(billing.listAllSubscriptions, userScopedArgs)
-    : absentQuery<BillingSubscription[] | null>()
+  const listRead = useLiveQuery(billing.listAllSubscriptions, userScopedArgs)
   const subscriptions = computed<BillingSubscription[] | undefined>(() => {
     if (signedOut.value) return []
     // Server-side null = no billing entity yet — same as having no subscriptions.
@@ -912,7 +912,9 @@ export function useBilling(options: UseBillingOptions = {}): UseBillingReturn {
     }
   }
 
-  const { isPending, failure, run } = useActionState(() => signedOut.value)
+  const actions = useActions({ signedOut: () => signedOut.value })
+  const { isPending, run } = actions
+  const failure = actions.error
   const checkout = createCheckout(billing)
   const runPortal = billing.generateCustomerPortalUrl ? useAction(billing.generateCustomerPortalUrl) : null
   const runUpdate = billing.updateSubscription ? useAction(billing.updateSubscription) : null
@@ -943,6 +945,7 @@ export function useBilling(options: UseBillingOptions = {}): UseBillingReturn {
       return pass ? { plan: pass.plan, ...(pass.months === undefined ? {} : { months: pass.months }), startedAt: new Date(pass.startedAt), endsAt: new Date(pass.endsAt), ...(pass.trial ? { trial: true as const } : {}) } : null
     }),
     isLoading: computed(() => !signedOut.value && stateRead.isLoading.value),
+    isReady: stateRead.isReady,
     isPending,
     canManage,
     saveOffers,

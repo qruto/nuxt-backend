@@ -59,6 +59,7 @@ beforeAll(async () => {
       alias: [
         { find: '#imports', replacement: fixture('imports.ts') },
         { find: 'nuxt-convex-module/better-auth/client', replacement: fixture('base-auth.ts') },
+        { find: 'nuxt-convex-module/app', replacement: fixture('base-app.ts') },
       ],
     },
     build: {

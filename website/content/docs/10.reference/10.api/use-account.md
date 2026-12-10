@@ -61,6 +61,7 @@ The profile fields `updateProfile` saves.
 | <a id="exportsleft"></a> `exportsLeft` | `ComputedRef`\<`number` \| `undefined`\> | How many more exports the account may make today (three a day); `0` when signed out, `undefined` while it is read. |
 | <a id="confirmation"></a> `confirmation` | `ComputedRef`\<`string`\> | What the person types to confirm a deletion: the account's own address, as `deleteAccount` checks it. `''` when signed out. |
 | <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` while the session or the export is still being read. |
+| <a id="isready"></a> `isReady` | `ComputedRef`\<`boolean`\> | `true` once the first read has landed without an error, telling "nothing yet" from "nothing". |
 | <a id="deletion"></a> `deletion` | `ComputedRef`\< \| [`AccountDeletion`](/docs/reference/api/account#accountdeletion) \| `null` \| `undefined`\> | The deletion waiting out its grace period, live: `{ requestedAt, deletesAt }` (epoch ms), or `null` when none is scheduled and when signed out; `undefined` while it is read. The account works as before until `deletesAt`; `cancelDeletion()` keeps it. |
 | <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while `updateProfile`, `exportData`, `deleteAccount` or `cancelDeletion` runs. |
 | <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last action failed, else why the export could not be read, else `null`. Reads never reject. |

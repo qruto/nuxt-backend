@@ -1,13 +1,13 @@
 import type { FunctionReference } from 'convex/server'
 import { computed, inject, toValue, type ComputedRef, type MaybeRefOrGetter } from 'vue'
 import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
-import { useAsyncQuery } from 'nuxt-convex-module/app'
 import type { AdminFlag, FlagValues } from '../../../convex/flags/index'
 import type { FlagOverride } from '../../../convex/flags/rules'
-import { useActionState } from '../../core/utils/action-state'
-import { type BackendError, failureOf } from '../../core/utils/backend-error'
+import { useActions } from '../../core/utils/actions'
+import type { BackendError } from '../../core/utils/backend-error'
 import { diagnostics } from '../../core/utils/diagnostics'
-import { absentQuery, useLiveQuery } from '../../core/utils/live-query'
+import { useLiveQuery } from '../../core/utils/live-query'
+import { combineState } from '../../core/utils/state'
 import { useApiNamespace, useBackendNamespace } from '../../core/utils/namespace'
 
 export type { AdminFlag, FlagValues } from '../../../convex/flags/index'
@@ -36,6 +36,8 @@ export interface UseFlagReturn {
   isEnabled: ComputedRef<boolean>
   /** `true` until the flags are first read. */
   isLoading: ComputedRef<boolean>
+  /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
   /** Why the flags could not be read, else `null`. The read never throws. */
   error: ComputedRef<BackendError | null>
 }
@@ -64,14 +66,13 @@ export interface UseFlagReturn {
  */
 export function useFlag(key: MaybeRefOrGetter<string>, options: UseFlagOptions = {}): UseFlagReturn {
   const api = useBackendNamespace<FlagsApiRefs>('flags', 'useFlag', options.api)
-  if (!api.getFlags) {
-    return { isEnabled: computed(() => false), isLoading: computed(() => false), error: computed(() => null) }
-  }
-  const read = useAsyncQuery(api.getFlags, {}, options.server === false ? { server: false, lazy: true, key: 'backend:flags:client' } : {})
+  // A browser-only read keeps a key of its own: one payload entry per way of reading.
+  const read = useLiveQuery(api.getFlags, {}, { server: options.server === false ? { server: false, lazy: true, key: 'backend:flags:client' } : true })
   return {
     isEnabled: computed(() => read.data.value?.flags[toValue(key)] === true),
-    isLoading: computed(() => read.data.value === undefined && read.error.value === null),
-    error: computed(() => (read.error.value ? failureOf(read.error.value) : null)),
+    isLoading: read.isLoading,
+    isReady: read.isReady,
+    error: read.error,
   }
 }
 
@@ -100,6 +101,8 @@ export interface UseFlagAdminReturn {
   flags: ComputedRef<AdminFlag[] | undefined>
   /** `true` while the list is first read. */
   isLoading: ComputedRef<boolean>
+  /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
   /** `true` once the list answered that this caller is no administrator. */
   isRefused: ComputedRef<boolean>
   /** `true` while a change is saved. */
@@ -137,21 +140,24 @@ export function useFlagAdmin(options: UseFlagAdminOptions = {}): UseFlagAdminRet
   const auth = inject(ConvexAuthStateKey, null)
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
   const authLoading = computed(() => auth != null && auth.isLoading.value)
-  const read = api.listFlags ? useLiveQuery(api.listFlags, () => (signedOut.value ? 'skip' : {})) : absentQuery<AdminFlag[] | null>()
+  const read = useLiveQuery(api.listFlags, () => (signedOut.value ? 'skip' : {}))
   const runSet = api.setFlag ? useMutation(api.setFlag) : null
-  const { isPending, failure, run } = useActionState(() => signedOut.value)
+  const actions = useActions({ signedOut: () => signedOut.value })
+  const { isPending, run } = actions
   if (!api.setFlag && diagnostics.enabled) console.warn('[nuxt-backend] useFlagAdmin(): the backend exports no `setFlag`: re-export it from backend/flags.ts with the rest of `flags.api`.')
 
+  const combined = combineState({ reads: [read], session: { isLoading: authLoading }, actions: actions })
   return {
     flags: computed(() => {
       if (authLoading.value) return undefined
       if (signedOut.value || read.data.value === null) return []
       return read.data.value
     }),
-    isLoading: computed(() => authLoading.value || (!signedOut.value && read.isLoading.value)),
+    isLoading: combined.isLoading,
+    isReady: combined.isReady,
     isRefused: computed(() => !signedOut.value && read.data.value === null),
     isPending,
-    error: computed(() => failure.value ?? (signedOut.value ? null : read.error.value)),
+    error: combined.error,
     setFlag: (key, override) => run(async () => {
       if (!runSet) throw new Error('[nuxt-backend] Changing a flag needs `setFlag` re-exported from setupFlags() in backend/flags.ts, or pass `{ api }` to useFlagAdmin().')
       await runSet({ key, override })

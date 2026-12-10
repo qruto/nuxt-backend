@@ -37,6 +37,8 @@ export interface UseUsageReturn {
   hasPrevious: ComputedRef<boolean>
   /** Whether a load is in flight. */
   isLoading: ComputedRef<boolean>
+  /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
   /** Why the last load failed, `null` otherwise. Loads never reject. */
   error: ComputedRef<BackendError | null>
   /** Reload the current page. */
@@ -113,6 +115,7 @@ export function useUsage(options: UseUsageOptions = {}): UseUsageReturn {
     hasMore: pager.hasMore,
     hasPrevious: pager.hasPrevious,
     isLoading: pager.isLoading,
+    isReady: pager.isReady,
     error: pager.error,
     refresh: pager.refresh,
     next: pager.next,

@@ -1,10 +1,10 @@
-import { computed, getCurrentInstance, inject, nextTick, onBeforeUnmount, ref, watch, type ComputedRef, type Ref } from 'vue'
+import { computed, effectScope, getCurrentInstance, inject, nextTick, onBeforeUnmount, ref, watch, type ComputedRef, type Ref } from 'vue'
 import { tryUseNuxtApp } from '#imports'
 import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
 import { REAUTHENTICATE_HEADER, type SignInMethod } from '../../../convex/core/constants.js'
 import { backendError } from '../../../convex/core/errors.js'
 import { unwrapAuth } from '../utils/auth-result'
-import { stepRunner } from '../utils/auth-steps'
+import { type StepState, stepState } from '../utils/auth-steps'
 import { type BackendError, getBackendError } from '../../core/utils/backend-error'
 import { useLastSignInState } from '../utils/last-sign-in'
 import { useAuthSession } from '../utils/auth-session'
@@ -43,19 +43,22 @@ export interface UseReauthenticationReturn {
   /**
    * Why the last step failed, or `null`: a closed passkey prompt
    * (`invalid_input` on `passkey`), a wrong code, another account's passkey
-   * (`forbidden`, reason `other_account`), a rate limit.
+   * (`forbidden`, reason `other_account`), a rate limit. Read-only:
+   * `clearError()` or `back()` clears it.
    */
-  error: Ref<BackendError | null>
+  error: ComputedRef<BackendError | null>
   /** Seconds until a rate-limited step can be retried; `null` otherwise. */
-  retryAfter: Ref<number | null>
+  retryAfter: ComputedRef<number | null>
   /** Sign in again with a passkey on this device. Never rejects: a failure stays in `error`. */
   withPasskey: () => Promise<void>
   /** Email a code to the account's own address → `verify-code`. Never rejects. */
   sendCode: () => Promise<void>
   /** Sign in again with the code. Never rejects. */
   verifyCode: () => Promise<void>
-  /** Back to `choose`, the code cleared. */
+  /** Back to `choose`, the code cleared; a step on its way is dropped. */
   back: () => void
+  /** Forget the last failure, where a form clears it as the person types. */
+  clearError: () => void
   /** Stop waiting: what waits rejects with the `reauthentication_required` refusal, and the session stays as it was. */
   cancel: () => void
   /**
@@ -82,9 +85,7 @@ interface Coordinator {
   required: Ref<boolean>
   step: Ref<ReauthenticationStep>
   otp: Ref<string>
-  pending: Ref<boolean>
-  error: Ref<BackendError | null>
-  retryAfter: Ref<number | null>
+  steps: StepState
   waiting: Array<{ resolve: () => void, reject: (reason: unknown) => void }>
   /** The prompts on the page (dialogs, and components with `prompt: true`), oldest first: only the oldest dialog opens. */
   prompts: Ref<number[]>
@@ -101,9 +102,8 @@ function createCoordinator(): Coordinator {
     required: ref(false),
     step: ref<ReauthenticationStep>('choose'),
     otp: ref(''),
-    pending: ref(false),
-    error: ref<BackendError | null>(null),
-    retryAfter: ref<number | null>(null),
+    // The app's, not the first caller's: it outlives the component that made it.
+    steps: effectScope(true).run(stepState)!,
     waiting: [],
     prompts: ref([]),
     outcome: null,
@@ -136,8 +136,8 @@ function settle(state: Coordinator, outcome: 'confirmed' | 'cancelled'): void {
   state.required.value = false
   state.step.value = 'choose'
   state.otp.value = ''
-  state.error.value = null
-  state.retryAfter.value = null
+  // A step still on its way, the sign-in a cancel interrupted, is dropped.
+  state.steps.restart()
   for (const waiter of waiting) {
     if (outcome === 'confirmed') waiter.resolve()
     else waiter.reject(cancelled())
@@ -228,7 +228,7 @@ export function useReauthentication(options: UseReauthenticationOptions = {}): U
   if (options.prompt) registerPrompt(state)
   const connection = inject(ConvexAuthStateKey, null)
   const lastMethod = useLastSignInState()
-  const { run, clearError } = stepRunner(state)
+  const { run, clearError, restart } = state.steps
 
   const email = computed(() => {
     const address = (auth.user.value as { email?: unknown } | null)?.email
@@ -240,12 +240,12 @@ export function useReauthentication(options: UseReauthenticationOptions = {}): U
    * token (the session's change sets it off), so the action that runs next
    * carries the new sign-in.
    */
-  async function confirmed(method: SignInMethod): Promise<void> {
-    await auth.session.value.refetch()
+  async function confirmed(live: <T>(call: PromiseLike<T>) => Promise<T>, method: SignInMethod): Promise<void> {
+    await live(auth.session.value.refetch())
     lastMethod.value = method
-    await nextTick()
+    await live(nextTick())
     if (connection?.isLoading.value) {
-      await new Promise<void>((resolve) => {
+      await live(new Promise<void>((resolve) => {
         const timer = setTimeout(done, TOKEN_WAIT_MS)
         const stop = watch(() => connection.isLoading.value, (loading) => {
           if (!loading) done()
@@ -255,27 +255,27 @@ export function useReauthentication(options: UseReauthenticationOptions = {}): U
           stop()
           resolve()
         }
-      })
+      }))
     }
     settle(state, 'confirmed')
   }
 
-  const withPasskey = () => run(async () => {
-    unwrapAuth(await auth.client.signIn.passkey({ fetchOptions: MARKED }))
-    await confirmed('passkey')
+  const withPasskey = () => run(async (live) => {
+    unwrapAuth(await live(auth.client.signIn.passkey({ fetchOptions: MARKED })))
+    await confirmed(live, 'passkey')
   })
 
-  const sendCode = () => run(async () => {
+  const sendCode = () => run(async (live) => {
     if (!email.value) throw backendError('unauthenticated')
-    unwrapAuth(await auth.client.emailOtp.sendVerificationOtp({ email: email.value, type: 'sign-in', fetchOptions: MARKED }))
+    unwrapAuth(await live(auth.client.emailOtp.sendVerificationOtp({ email: email.value, type: 'sign-in', fetchOptions: MARKED })))
     state.otp.value = ''
     state.step.value = 'verify-code'
   })
 
-  const verifyCode = () => run(async () => {
+  const verifyCode = () => run(async (live) => {
     if (!email.value) throw backendError('unauthenticated')
-    unwrapAuth(await auth.client.signIn.emailOtp({ email: email.value, otp: state.otp.value.trim(), fetchOptions: MARKED }))
-    await confirmed('email-otp')
+    unwrapAuth(await live(auth.client.signIn.emailOtp({ email: email.value, otp: state.otp.value.trim(), fetchOptions: MARKED })))
+    await confirmed(live, 'email-otp')
   })
 
   const reauthenticate = () => new Promise<void>((resolve, reject) => {
@@ -325,17 +325,18 @@ export function useReauthentication(options: UseReauthenticationOptions = {}): U
     step: state.step,
     email,
     otp: state.otp,
-    isPending: computed(() => state.pending.value),
-    error: state.error,
-    retryAfter: state.retryAfter,
+    isPending: state.steps.isPending,
+    error: state.steps.error,
+    retryAfter: state.steps.retryAfter,
     withPasskey,
     sendCode,
     verifyCode,
     back: () => {
-      clearError()
+      restart()
       state.otp.value = ''
       state.step.value = 'choose'
     },
+    clearError,
     cancel: () => settle(state, 'cancelled'),
     reauthenticate,
     withReauthentication,

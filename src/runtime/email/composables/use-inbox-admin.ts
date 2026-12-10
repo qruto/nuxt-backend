@@ -2,9 +2,10 @@ import type { FunctionReference } from 'convex/server'
 import { computed, type ComputedRef, inject } from 'vue'
 import { ConvexAuthStateKey, useAction } from 'nuxt-convex-module/client'
 import type { InboxConsole, InboxRow } from '../../../convex/email/inbound/index.js'
-import { useActionState } from '../../core/utils/action-state'
+import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
-import { absentQuery, useLiveQuery } from '../../core/utils/live-query'
+import { useLiveQuery } from '../../core/utils/live-query'
+import { combineState } from '../../core/utils/state'
 import { useBackendNamespace } from '../../core/utils/namespace'
 
 export type { InboxConsole, InboxRow } from '../../../convex/email/inbound/index.js'
@@ -25,6 +26,8 @@ export interface UseInboxAdminReturn {
   console: ComputedRef<InboxConsole | null | undefined>
   /** `true` while it is first read. */
   isLoading: ComputedRef<boolean>
+  /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
   /** `true` once the read answered that this caller is no administrator. */
   isRefused: ComputedRef<boolean>
   /** `true` while a reply is sent. */
@@ -50,20 +53,23 @@ export function useInboxAdmin(options: UseInboxAdminOptions = {}): UseInboxAdmin
   const auth = inject(ConvexAuthStateKey, null)
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
   const authLoading = computed(() => auth != null && auth.isLoading.value)
-  const read = api.getInboxConsole ? useLiveQuery(api.getInboxConsole, () => (signedOut.value ? 'skip' : {})) : absentQuery<InboxConsole | null>()
+  const read = useLiveQuery(api.getInboxConsole, () => (signedOut.value ? 'skip' : {}))
   const send = api.replyToInbox ? useAction(api.replyToInbox) : null
-  const { isPending, failure, run } = useActionState(() => signedOut.value)
+  const actions = useActions({ signedOut: () => signedOut.value })
+  const { isPending, run } = actions
 
+  const state = combineState({ reads: [read], session: { isLoading: authLoading }, actions: actions })
   return {
     console: computed(() => {
       if (authLoading.value) return undefined
       if (signedOut.value) return null
       return read.data.value
     }),
-    isLoading: computed(() => authLoading.value || (!signedOut.value && read.isLoading.value)),
+    isLoading: state.isLoading,
+    isReady: state.isReady,
     isRefused: computed(() => !signedOut.value && read.data.value === null),
     isPending,
-    error: computed(() => failure.value ?? (signedOut.value ? null : read.error.value)),
+    error: state.error,
     reply: async (row, text) => {
       await run(async () => {
         if (!send) throw new Error('[nuxt-backend] The Inbox tab needs `replyToInbox` re-exported from setupEmail() in backend/email.ts (`export const { getInboxConsole, replyToInbox } = email.api`), or pass `{ api }` to useInboxAdmin().')

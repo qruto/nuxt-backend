@@ -72,7 +72,7 @@ function keyState(name: Action) {
 
 function pick(address: string) {
   email.value = address
-  error.value = null
+  flow.clearError()
 }
 
 function anotherAddress() {

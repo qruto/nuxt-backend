@@ -1,6 +1,6 @@
 import { computed, type ComputedRef, type Ref } from 'vue'
 import { useRuntimeConfig } from '#imports'
-import { useActionState } from '../../core/utils/action-state'
+import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
 import { type HumanCheckMode, humanToken, modeOf } from '../state'
 
@@ -60,7 +60,9 @@ export interface UseHumanCheckReturn {
  * ```
  */
 export function useHumanCheck(): UseHumanCheckReturn {
-  const { isPending, failure, run } = useActionState()
+  const actions = useActions()
+  const { isPending, run } = actions
+  const failure = actions.error
   // From the runtime config, the same on the server render and in the browser.
   const config = useRuntimeConfig().public.backend as { botDetection?: boolean, challengeSiteKey?: string } | undefined
   return {

@@ -1,11 +1,11 @@
 import type { FunctionReference } from 'convex/server'
 import { computed, ref, toValue, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
 import { navigateTo, useRequestHeaders, useRoute, useState } from '#imports'
-import { useAsyncQuery } from 'nuxt-convex-module/app'
 import { CATALOG_INTERVALS, type CatalogInterval } from '../../../convex/billing/catalog.js'
 import { backendError } from '../../../convex/core/errors.js'
 import type { PricedPack, PricedPlan, PricedPromotion, Pricing } from '../../../convex/billing/types/records.js'
-import { failureOf, type BackendError } from '../../core/utils/backend-error'
+import type { BackendError } from '../../core/utils/backend-error'
+import { awaitable, useLiveQuery } from '../../core/utils/live-query'
 import { useActiveLocale } from '../../core/utils/active-locale'
 import { currencyCode, visitorCurrency } from '../utils/currency'
 import { diagnostics } from '../../core/utils/diagnostics'
@@ -159,6 +159,8 @@ export interface UsePricingReturn {
   setCurrency: (currency: string) => void
   /** `true` until the pricing has loaded (`false` once the read failed, and while it is not enabled). */
   isLoading: ComputedRef<boolean>
+  /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
   /** Why the pricing could not be read, else `null`. The read never throws. */
   error: ComputedRef<BackendError | null>
   /**
@@ -275,13 +277,13 @@ function useDetectedCurrency() {
  * </template>
  * ```
  */
-export function usePricing(options: UsePricingOptions = {}): UsePricingReturn {
+export function usePricing(options: UsePricingOptions = {}): UsePricingReturn & PromiseLike<UsePricingReturn> {
   const billing = useBackendNamespace<NonNullable<UsePricingOptions['api']>>('billing', 'usePricing', options.api)
   if (!billing?.getPricing) {
     if (diagnostics.enabled) {
       console.warn('[nuxt-backend] usePricing(): the backend exports no `getPricing`, so there is no pricing to show. Export it from backend/billing.ts with the rest of `billing.api` (npx nuxt-backend doctor checks the billing exports).')
     }
-    return {
+    return awaitable({
       plans: computed(() => []),
       packs: computed(() => []),
       intervals: computed(() => []),
@@ -295,6 +297,7 @@ export function usePricing(options: UsePricingOptions = {}): UsePricingReturn {
       welcome: computed(() => undefined),
       setCurrency: () => {},
       isLoading: computed(() => false),
+      isReady: computed(() => true),
       error: computed(() => null),
       packFor: () => undefined,
       refresh: async () => {},
@@ -302,7 +305,7 @@ export function usePricing(options: UsePricingOptions = {}): UsePricingReturn {
       structuredData: computed(() => undefined),
       ...intervalState(computed(() => []), () => undefined),
       bind: pricingBindings({ interval: ref('month'), setInterval: () => {}, pending: ref(null), manages: () => false, act: () => {} }),
-    }
+    }, Promise.resolve())
   }
   const enabled = () => toValue(options.enabled) !== false
   const route = useRoute()
@@ -318,7 +321,7 @@ export function usePricing(options: UsePricingOptions = {}): UsePricingReturn {
     return { ...(currency ? { currency } : {}), ...(discount ? { discount } : {}) }
   }
   // A browser-only read keeps a key of its own: one payload entry per way of reading.
-  const read = useAsyncQuery(billing.getPricing, args, options.server === false ? { server: false, lazy: true, key: 'backend:pricing:client' } : {})
+  const read = useLiveQuery(billing.getPricing, args, { server: options.server === false ? { server: false, lazy: true, key: 'backend:pricing:client' } : true })
   const plans = computed(() => read.data.value?.plans)
   const intervals = computed(() => CATALOG_INTERVALS.filter(interval => (plans.value ?? []).some(plan => !plan.retired && plan.prices[interval] && !plan.prices[interval].archived)))
   const state = intervalState(intervals, () => route.query.interval)
@@ -343,7 +346,7 @@ export function usePricing(options: UsePricingOptions = {}): UsePricingReturn {
         currencies: () => read.data.value?.currencies ?? [],
         successUrl: successUrlFor,
       })
-  return {
+  return awaitable({
     plans,
     packs,
     currency: computed(() => read.data.value?.currency),
@@ -362,8 +365,9 @@ export function usePricing(options: UsePricingOptions = {}): UsePricingReturn {
       if (code) picked.value = code
     },
     intervals,
-    isLoading: computed(() => enabled() && read.data.value === undefined && read.error.value === null),
-    error: computed(() => (read.error.value ? failureOf(read.error.value) : null)),
+    isLoading: read.isLoading,
+    isReady: read.isReady,
+    error: read.error,
     packFor: (units, meter) => smallestCovering(read.data.value?.packs ?? [], units, meter),
     refresh: () => read.refresh(),
     checkout: actions?.checkout ?? (async () => {
@@ -372,7 +376,7 @@ export function usePricing(options: UsePricingOptions = {}): UsePricingReturn {
     structuredData: computed(() => (read.data.value ? pricingStructuredData(read.data.value) : undefined)),
     ...state,
     bind: actions?.bind ?? pricingBindings({ ...state, manages: () => false, act: () => {} }),
-  }
+  }, read)
 }
 
 /** The refusal of a checkout of something not on sale. */

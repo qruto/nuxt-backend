@@ -6,10 +6,10 @@ import type { WaitlistCaps, WaitlistConsole, WaitlistPlace, WaitlistStatusView }
 import { SOURCE_FORM, WAITLIST_SOURCE_MAX, type WaitlistQuestions, type WaitlistStatus } from '../../../convex/access/waitlist/rules'
 import type { CampaignAttribution } from '../../../convex/billing/types/options'
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
-import { checkEmail, invalidInput, stepRunner } from '../../auth/utils/auth-steps'
+import { checkEmail, invalidInput, stepState } from '../../auth/utils/auth-steps'
 import { useActiveLocale } from '../../core/utils/active-locale'
 import { useAuthSession } from '../../auth/utils/auth-session'
-import { absentQuery, useLiveQuery } from '../../core/utils/live-query'
+import { useLiveQuery } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { useCampaign } from '../../billing/composables/use-campaign'
 import { useHumanCheck } from '../../protection/composables/use-human-check'
@@ -115,6 +115,8 @@ export interface UseWaitlistReturn {
   shareLink: ComputedRef<string | null>
   /** `true` while a status token's place is first read. */
   isLoading: ComputedRef<boolean>
+  /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
   /**
    * `true` once the page has looked for a status link: on mount with
    * `statusLink`, as only the browser reads the fragment, so the server
@@ -142,14 +144,16 @@ export interface UseWaitlistReturn {
   status: (token: string) => void
   /** Leave the list: the entry and the launch-news contact are removed → `join`. Never rejects. */
   leave: () => Promise<void>
-  /** Back from `verify` to `join`. */
+  /** Back from `verify` to `join`; a step on its way is dropped. */
   back: () => void
+  /** Forget the last failure, where a form clears it as the person types. */
+  clearError: () => void
   /** `true` while a step's call runs. */
   isPending: ComputedRef<boolean>
-  /** Why the last step failed, or `null`. */
-  error: Ref<BackendError | null>
+  /** Why the last step failed, or `null`. Read-only: `clearError()` or `back()` clears it. */
+  error: ComputedRef<BackendError | null>
   /** Seconds until a rate-limited step can be retried; `null` for any other failure. */
-  retryAfter: Ref<number | null>
+  retryAfter: ComputedRef<number | null>
   /** The attributes and handlers for markup of your own. */
   bind: WaitlistBindings
 }
@@ -236,16 +240,13 @@ export function useWaitlist(options: UseWaitlistOptions = {}): UseWaitlistReturn
   let joinKey: string | undefined
   const ref_ = ref<string | null>(options.ref === undefined ? referralFromAddress(route) : options.ref)
   const signedIn = ref(false)
-  const pending = ref(false)
-  const error = ref<BackendError | null>(null)
-  const retryAfter = ref<number | null>(null)
-  const { run, clearError, refuse } = stepRunner({ pending, error, retryAfter })
+  const { isPending: pending, error, retryAfter, run, clearError, refuse, restart } = stepState()
 
   // The person's own standing: what the code's check showed, then the live
   // read behind their status token.
   const joined = shallowRef<WaitlistPlace | null>(null)
   const token = ref<string | null>(null)
-  const live = api.waitlistStatus ? useLiveQuery(api.waitlistStatus, () => (token.value ? { token: token.value } : 'skip')) : absentQuery<WaitlistStatusView | null>()
+  const live = useLiveQuery(api.waitlistStatus, () => (token.value ? { token: token.value } : 'skip'))
   const place = computed(() => live.data.value ?? joined.value ?? undefined)
   const origin = usePageOrigin()
   const shareLink = computed(() => {
@@ -255,7 +256,7 @@ export function useWaitlist(options: UseWaitlistOptions = {}): UseWaitlistReturn
     const to = toValue(options.shareTo) || route.path || '/'
     return `${origin}${to}${to.includes('?') ? '&' : '?'}ref=${encodeURIComponent(code)}`
   })
-  const asked = api.getWaitlistQuestions ? useLiveQuery(api.getWaitlistQuestions, {}) : absentQuery<WaitlistQuestions>()
+  const asked = useLiveQuery(api.getWaitlistQuestions, {})
 
   // With `statusLink`, the status token this tab keeps, out of the address.
   const kept: TabKeep | null = options.statusLink ? keptStatusToken() : null
@@ -268,13 +269,13 @@ export function useWaitlist(options: UseWaitlistOptions = {}): UseWaitlistReturn
     clearError()
     const verdict = checkEmail(options.validateEmail, email.value)
     if (verdict !== true) return refuse(invalidInput('email', verdict))
-    await run(async () => {
+    await run(async (current) => {
       if (!runJoin) throw new Error('[nuxt-backend] Joining needs `joinWaitlist` re-exported from setupWaitlist() in backend/waitlist.ts, or pass `{ api }` to useWaitlist().')
       const address = trimmed()
       const locale = activeLocale()
       const source = sourceOf()
       const filled = Object.fromEntries(Object.entries(answers).filter(([, answer]) => answer))
-      const started = await runJoin({
+      const started = await current(runJoin({
         email: address,
         ...(Object.keys(filled).length ? { answers: filled } : {}),
         // The words the person saw beside the box are the words they agreed to.
@@ -282,11 +283,11 @@ export function useWaitlist(options: UseWaitlistOptions = {}): UseWaitlistReturn
         ...(source ? { source } : {}),
         ...(ref_.value ? { ref: ref_.value } : {}),
         ...(locale ? { locale } : {}),
-        human: await human.token('waitlist', address),
-      })
+        human: await current(human.token('waitlist', address)),
+      }))
       joinKey = started?.join
       // The code is the sign-in code: a new address in early access gets one like anyone.
-      await auth.sendOtp(address, 'sign-in', { locale })
+      await current(auth.sendOtp(address, 'sign-in', { locale }))
       code.value = ''
       step.value = 'verify'
     })
@@ -294,9 +295,9 @@ export function useWaitlist(options: UseWaitlistOptions = {}): UseWaitlistReturn
 
   const verify = async (): Promise<WaitlistPlace | null> => {
     let result: WaitlistPlace | null = null
-    await run(async () => {
+    await run(async (current) => {
       try {
-        await auth.signInWithOtp({ email: trimmed(), otp: code.value.trim(), ...(joinKey ? { waitlistJoin: joinKey } : {}), locale: activeLocale() })
+        await current(auth.signInWithOtp({ email: trimmed(), otp: code.value.trim(), ...(joinKey ? { waitlistJoin: joinKey } : {}), locale: activeLocale() }))
       }
       catch (cause) {
         const failure = failureOf(cause)
@@ -314,7 +315,7 @@ export function useWaitlist(options: UseWaitlistOptions = {}): UseWaitlistReturn
       }
       // A ticket, or an app that opened: the code signed the person in.
       signedIn.value = true
-      await auth.session.value.refetch()
+      await current(auth.session.value.refetch())
     })
     return result
   }
@@ -338,9 +339,9 @@ export function useWaitlist(options: UseWaitlistOptions = {}): UseWaitlistReturn
   }
 
   const leave = async () => {
-    await run(async () => {
+    await run(async (current) => {
       if (!runLeave || !token.value) throw new Error('[nuxt-backend] Leaving needs `leaveWaitlist` re-exported from setupWaitlist() in backend/waitlist.ts, and a place to leave.')
-      await runLeave({ token: token.value })
+      await current(runLeave({ token: token.value }))
       token.value = null
       kept?.drop()
       left.value = true
@@ -365,7 +366,8 @@ export function useWaitlist(options: UseWaitlistOptions = {}): UseWaitlistReturn
     },
     place,
     shareLink,
-    isLoading: computed(() => live.isLoading.value),
+    isLoading: live.isLoading,
+    isReady: live.isReady,
     linkChecked,
     left,
     signedIn,
@@ -374,10 +376,11 @@ export function useWaitlist(options: UseWaitlistOptions = {}): UseWaitlistReturn
     status,
     leave,
     back: () => {
-      clearError()
+      restart()
       code.value = ''
       step.value = 'join'
     },
+    clearError,
     isPending: computed(() => pending.value || human.isPending.value),
     error,
     retryAfter,

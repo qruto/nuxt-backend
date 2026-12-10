@@ -47,25 +47,25 @@ const scope = computed<DeletionNoticeSlotContext | null>(() => deletion.value
   <aside
     v-if="shown && visible && !(scope && turnedOff(props.slotContent, scope))"
     ref="root"
-    v-bind="bind.root.value"
+    v-bind="bind.root"
   >
     <VNodes
       v-if="scope && props.slotContent"
       :nodes="props.slotContent(scope) as never"
     />
     <template v-else-if="scope">
-      <p v-bind="bind.message.value">
+      <p v-bind="bind.message">
         {{ message }}
       </p>
       <button
-        v-bind="bind.keep.value"
+        v-bind="bind.keep"
         @click.capture="remember"
       >
         {{ isPending ? t('keeping') : t('keep') }}
       </button>
       <p
         v-if="error"
-        v-bind="bind.error.value"
+        v-bind="bind.error"
       >
         {{ error }}
       </p>
@@ -74,10 +74,10 @@ const scope = computed<DeletionNoticeSlotContext | null>(() => deletion.value
       v-else-if="kept"
       ref="note"
       tabindex="-1"
-      v-bind="bind.message.value"
+      v-bind="bind.message"
     >
       {{ t('kept') }}
     </p>
-    <span v-bind="bind.status.value">{{ announcement }}</span>
+    <span v-bind="bind.status">{{ announcement }}</span>
   </aside>
 </template>

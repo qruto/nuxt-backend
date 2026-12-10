@@ -5,7 +5,7 @@ import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
 import type { BillingConsole } from '../../../../convex/billing/index'
 import { formatMoney, formatDate } from '../../../core/utils/format'
 import { type BackendLabels, type LabelKey, useLabels, valueLabel } from '../../../core/composables/use-labels'
-import { absentQuery, useLiveQuery } from '../../../core/utils/live-query'
+import { useLiveQuery } from '../../../core/utils/live-query'
 import { useBackendNamespace } from '../../../core/utils/namespace'
 
 // The Billing tab's state, headless: `AdminBilling.vue` renders it. The
@@ -35,9 +35,7 @@ export function useBillingTab() {
   /** The billing entity to narrow to, as typed: a workspace's id, or an account's with `billTo: 'user'`. */
   const entity = ref('')
   const entityId = refDebounced(computed(() => entity.value.trim()), 300)
-  const read = api.getBillingConsole
-    ? useLiveQuery(api.getBillingConsole, () => (signedOut.value ? 'skip' : (entityId.value ? { entityId: entityId.value } : {})))
-    : absentQuery<BillingConsole | null>()
+  const read = useLiveQuery(api.getBillingConsole, () => (signedOut.value ? 'skip' : (entityId.value ? { entityId: entityId.value } : {})))
   const { t, errorMessage, locale } = useLabels('admin')
   // The cancellation reasons in the cancel flow's own words.
   const reasons = useLabels('cancelFlow')
@@ -66,9 +64,10 @@ export function useBillingTab() {
     errorMessage,
     entity,
     filtered: computed(() => entityId.value !== ''),
-    isLoading: computed(() => !signedOut.value && read.isLoading.value),
+    isLoading: read.isLoading,
+    isReady: read.isReady,
     isRefused: computed(() => !signedOut.value && read.data.value === null),
-    error: computed(() => (signedOut.value ? null : read.error.value)),
+    error: read.error,
     data: computed(() => read.data.value ?? null),
     date,
     offerText,

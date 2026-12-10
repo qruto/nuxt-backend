@@ -3,7 +3,8 @@ import { computed, type ComputedRef, inject } from 'vue'
 import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
 import type { SignInAlert } from '../../../../convex/auth/types.js'
 import type { BackendError } from '../../../core/utils/backend-error'
-import { absentQuery, useLiveQuery } from '../../../core/utils/live-query'
+import { useLiveQuery } from '../../../core/utils/live-query'
+import { combineState } from '../../../core/utils/state'
 import { useApiNamespace } from '../../../core/utils/namespace'
 
 export type { SignInAlert } from '../../../../convex/auth/types.js'
@@ -14,6 +15,8 @@ export interface SignInAlertsState {
   alerts: ComputedRef<SignInAlert[] | undefined>
   /** `true` until the first read lands. */
   isLoading: ComputedRef<boolean>
+  /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
   /** Why the list could not be read, else `null`. */
   error: ComputedRef<BackendError | null>
 }
@@ -40,16 +43,16 @@ export function useSignInAlertsState(own?: SignInAlertsApi): SignInAlertsState {
   const auth = inject(ConvexAuthStateKey, null)
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
   const authLoading = computed(() => auth != null && auth.isLoading.value)
-  const read = api?.listSignInAlerts
-    ? useLiveQuery(api.listSignInAlerts, () => (signedOut.value ? 'skip' : {}))
-    : absentQuery<SignInAlert[] | null>()
+  const read = useLiveQuery(api?.listSignInAlerts, () => (signedOut.value ? 'skip' : {}))
+  const combined = combineState({ reads: [read], session: { isLoading: authLoading } })
   return {
     alerts: computed(() => {
       if (authLoading.value) return undefined
       if (signedOut.value || !api?.listSignInAlerts) return []
       return read.data.value === null ? [] : read.data.value
     }),
-    isLoading: computed(() => authLoading.value || (!signedOut.value && Boolean(api?.listSignInAlerts) && read.isLoading.value)),
-    error: computed(() => (signedOut.value ? null : read.error.value)),
+    isLoading: combined.isLoading,
+    isReady: combined.isReady,
+    error: combined.error,
   }
 }

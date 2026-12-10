@@ -2,10 +2,11 @@ import type { FunctionReference } from 'convex/server'
 import { computed, type ComputedRef, type MaybeRefOrGetter, ref, toValue, watch } from 'vue'
 import { useMutation } from 'nuxt-convex-module/client'
 import type { OnboardingState } from '../../../convex/auth/account/index'
-import { useActionState } from '../../core/utils/action-state'
+import { useActions } from '../../core/utils/actions'
 import { useAuthSession } from '../utils/auth-session'
 import type { BackendError } from '../../core/utils/backend-error'
-import { absentQuery, useLiveQuery } from '../../core/utils/live-query'
+import { useLiveQuery } from '../../core/utils/live-query'
+import { combineState } from '../../core/utils/state'
 import { useApiNamespace } from '../../core/utils/namespace'
 import { type LabelGroupOverrides, useLabels, type UseLabelsReturn } from '../../core/composables/use-labels'
 
@@ -56,6 +57,8 @@ export interface UseOnboardingReturn {
   isDone: ComputedRef<boolean>
   /** `true` until the state of the account is read. */
   isLoading: ComputedRef<boolean>
+  /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
   /** `true` while the first run is being stamped. */
   isPending: ComputedRef<boolean>
   /** Why stamping the first run failed, or why the state could not be read; `null` otherwise. */
@@ -107,11 +110,10 @@ export function useOnboarding(options: UseOnboardingOptions = {}): UseOnboarding
   const auth = useAuthSession()
   const signedOut = computed(() => !auth.isAuthenticated.value)
 
-  const read = api.getOnboarding
-    ? useLiveQuery(api.getOnboarding, () => (signedOut.value ? 'skip' : {}))
-    : absentQuery<OnboardingState | null>()
+  const read = useLiveQuery(api.getOnboarding, () => (signedOut.value ? 'skip' : {}))
   const runComplete = api.completeOnboarding ? useMutation(api.completeOnboarding) : null
-  const { isPending, failure, run } = useActionState(() => signedOut.value)
+  const actions = useActions({ signedOut: () => signedOut.value })
+  const { isPending, run } = actions
 
   const steps = computed(() => [...new Set((toValue(options.steps) ?? ONBOARDING_STEPS).map(step => step.trim()).filter(Boolean))])
   const current = ref(0)
@@ -158,6 +160,7 @@ export function useOnboarding(options: UseOnboardingOptions = {}): UseOnboarding
     return true
   }
 
+  const combined = combineState({ reads: [read], session: auth, actions: actions })
   return {
     steps,
     step,
@@ -168,9 +171,10 @@ export function useOnboarding(options: UseOnboardingOptions = {}): UseOnboarding
     onboardedAt,
     isOnboarded: computed(() => (onboardedAt.value === undefined ? undefined : onboardedAt.value !== null)),
     isDone: computed(() => finished.value),
-    isLoading: computed(() => auth.isLoading.value || (!signedOut.value && Boolean(api.getOnboarding) && read.isLoading.value)),
+    isLoading: combined.isLoading,
+    isReady: combined.isReady,
     isPending,
-    error: computed(() => (signedOut.value ? null : failure.value ?? read.error.value)),
+    error: combined.error,
     stepName,
     next,
     skip: next,

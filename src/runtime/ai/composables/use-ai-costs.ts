@@ -33,6 +33,8 @@ export interface UseAiCostsReturn {
   costs: ComputedRef<AiCosts | null | undefined>
   /** `true` while a read is on its way. */
   isLoading: ComputedRef<boolean>
+  /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
   /** `true` once the read answered that this caller is no administrator. */
   isRefused: ComputedRef<boolean>
   /** Why the last read failed, else `null`. */
@@ -82,6 +84,7 @@ export function useAiCosts(options: UseAiCostsOptions = {}): UseAiCostsReturn {
     days,
     costs: computed(() => (signedOut.value ? null : read.state.value)),
     isLoading: computed(() => !signedOut.value && read.isLoading.value),
+    isReady: computed(() => (signedOut.value ? auth?.isLoading.value !== true : !api.getCosts || (read.isReady.value && !read.isLoading.value && read.error.value === undefined))),
     isRefused: computed(() => !signedOut.value && read.state.value === null),
     error: computed(() => (signedOut.value || read.error.value === undefined ? null : failureOf(read.error.value))),
     refresh,

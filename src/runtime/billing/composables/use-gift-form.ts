@@ -89,6 +89,8 @@ export interface UseGiftFormReturn {
   isSignedIn: ComputedRef<boolean>
   /** `true` until the pricing has loaded. */
   isLoading: ComputedRef<boolean>
+  /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
   /** `true` while the checkout opens. */
   isPending: ComputedRef<boolean>
   /** Why the last send failed, else `null`. */
@@ -280,6 +282,7 @@ export function useGiftForm(options: UseGiftFormOptions = {}): UseGiftFormReturn
     choice,
     isSignedIn: computed(() => auth.isAuthenticated.value),
     isLoading: pricing.isLoading,
+    isReady: pricing.isReady,
     isPending: computed(() => pending.value),
     error: computed(() => failure.value),
     invalidField: computed(() => {

@@ -5,6 +5,7 @@ import { backendError } from '../../../convex/core/errors.js'
 import { CONTACT_MESSAGE_MAX, CONTACT_MESSAGE_MIN, contactProblem } from '../../../convex/email/inbound/rules.js'
 import { useActiveLocale } from '../../core/utils/active-locale'
 import { type BackendError, failureOf, isTransient } from '../../core/utils/backend-error'
+import { defineBindings } from '../../core/utils/bindings'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { useHumanCheck } from '../../protection/composables/use-human-check'
 import { type LabelGroupOverrides, useLabels, type UseLabelsReturn } from '../../core/composables/use-labels'
@@ -69,20 +70,20 @@ export interface UseContactFormReturn {
   /** Attribute bindings, with the accessibility attributes and the handlers, for markup of your own. */
   bind: {
     /** The `<form>`: `data-contact="form"`, `data-state`, and the submit handler. */
-    root: ComputedRef<Record<string, unknown>>
-    nameInput: ComputedRef<Record<string, unknown>>
-    emailInput: ComputedRef<Record<string, unknown>>
-    messageInput: ComputedRef<Record<string, unknown>>
+    readonly root: Record<string, unknown>
+    readonly nameInput: Record<string, unknown>
+    readonly emailInput: Record<string, unknown>
+    readonly messageInput: Record<string, unknown>
     /** The line under the message that says how long it may be and how many characters it has. */
-    hint: ComputedRef<Record<string, unknown>>
+    readonly hint: Record<string, unknown>
     /** The hidden honeypot field; render it inside an element with the `hidden` attribute. */
-    honeypotInput: ComputedRef<Record<string, unknown>>
+    readonly honeypotInput: Record<string, unknown>
     /** The submit button, `aria-disabled` while a message is on its way. */
-    submit: ComputedRef<Record<string, unknown>>
+    readonly submit: Record<string, unknown>
     /** The live region. */
-    status: ComputedRef<Record<string, unknown>>
+    readonly status: Record<string, unknown>
     /** The refusal. */
-    errorText: ComputedRef<Record<string, unknown>>
+    readonly errorText: Record<string, unknown>
   }
 }
 
@@ -100,10 +101,10 @@ export interface UseContactFormReturn {
  * const form = useContactForm()
  * </script>
  * <template>
- *   <form v-bind="form.bind.root.value">
- *     <textarea v-model="form.message.value" v-bind="form.bind.messageInput.value" />
- *     <button v-bind="form.bind.submit.value">Send</button>
- *     <p v-bind="form.bind.status.value">{{ form.announcement.value }}</p>
+ *   <form v-bind="form.bind.root">
+ *     <textarea v-model="form.message.value" v-bind="form.bind.messageInput" />
+ *     <button v-bind="form.bind.submit">Send</button>
+ *     <p v-bind="form.bind.status">{{ form.announcement.value }}</p>
  *   </form>
  * </template>
  * ```
@@ -179,8 +180,8 @@ export function useContactForm(options: UseContactFormOptions = {}): UseContactF
   const invalid = (field: ContactField) => (errorField.value === field ? 'true' : undefined)
   const described = (...parts: Array<string | false>) => parts.filter(Boolean).join(' ') || undefined
 
-  const bind: UseContactFormReturn['bind'] = {
-    root: computed(() => ({
+  const bind: UseContactFormReturn['bind'] = defineBindings({
+    root: () => ({
       'data-contact': 'form',
       'data-state': phase.value,
       'aria-busy': phase.value === 'pending' || undefined,
@@ -189,10 +190,10 @@ export function useContactForm(options: UseContactFormOptions = {}): UseContactF
         event.preventDefault()
         void send()
       },
-    })),
-    nameInput: computed(() => ({ 'id': ids.name, 'name': 'name', 'type': 'text', 'autocomplete': 'name', 'maxlength': 100, 'required': true, 'data-contact': 'input-name', 'aria-invalid': invalid('name'), 'aria-describedby': described(errorField.value === 'name' && ids.error), 'value': name.value, 'onInput': (event: Event) => { name.value = (event.target as HTMLInputElement).value } })),
-    emailInput: computed(() => ({ 'id': ids.email, 'name': 'email', 'type': 'email', 'autocomplete': 'email', 'maxlength': 254, 'required': true, 'data-contact': 'input-email', 'aria-invalid': invalid('email'), 'aria-describedby': described(errorField.value === 'email' && ids.error), 'value': email.value, 'onInput': (event: Event) => { email.value = (event.target as HTMLInputElement).value } })),
-    messageInput: computed(() => ({
+    }),
+    nameInput: () => ({ 'id': ids.name, 'name': 'name', 'type': 'text', 'autocomplete': 'name', 'maxlength': 100, 'required': true, 'data-contact': 'input-name', 'aria-invalid': invalid('name'), 'aria-describedby': described(errorField.value === 'name' && ids.error), 'value': name.value, 'onInput': (event: Event) => { name.value = (event.target as HTMLInputElement).value } }),
+    emailInput: () => ({ 'id': ids.email, 'name': 'email', 'type': 'email', 'autocomplete': 'email', 'maxlength': 254, 'required': true, 'data-contact': 'input-email', 'aria-invalid': invalid('email'), 'aria-describedby': described(errorField.value === 'email' && ids.error), 'value': email.value, 'onInput': (event: Event) => { email.value = (event.target as HTMLInputElement).value } }),
+    messageInput: () => ({
       'id': ids.message,
       'name': 'message',
       'required': true,
@@ -205,8 +206,8 @@ export function useContactForm(options: UseContactFormOptions = {}): UseContactF
       'onInput': (event: Event) => {
         message.value = (event.target as HTMLTextAreaElement).value
       },
-    })),
-    honeypotInput: computed(() => ({
+    }),
+    honeypotInput: () => ({
       'name': 'website',
       'type': 'text',
       'tabindex': -1,
@@ -218,12 +219,12 @@ export function useContactForm(options: UseContactFormOptions = {}): UseContactF
       'onInput': (event: Event) => {
         website.value = (event.target as HTMLInputElement).value
       },
-    })),
-    hint: computed(() => ({ 'id': ids.hint, 'data-contact': 'hint' })),
-    submit: computed(() => ({ 'type': 'submit', 'data-contact': 'submit', 'aria-disabled': phase.value === 'pending' || undefined })),
-    status: computed(() => ({ 'id': ids.status, 'role': 'status', 'aria-live': 'polite', 'data-contact': 'status' })),
-    errorText: computed(() => ({ 'id': ids.error, 'role': 'alert', 'data-contact': 'error' })),
-  }
+    }),
+    hint: () => ({ 'id': ids.hint, 'data-contact': 'hint' }),
+    submit: () => ({ 'type': 'submit', 'data-contact': 'submit', 'aria-disabled': phase.value === 'pending' || undefined }),
+    status: () => ({ 'id': ids.status, 'role': 'status', 'aria-live': 'polite', 'data-contact': 'status' }),
+    errorText: () => ({ 'id': ids.error, 'role': 'alert', 'data-contact': 'error' }),
+  })
 
   return {
     state: computed(() => phase.value),

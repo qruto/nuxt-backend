@@ -3,7 +3,7 @@ import { computed, type ComputedRef, inject, ref, type Ref } from 'vue'
 import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
 import { type FunnelReport, weekOf } from '../../../convex/events/funnel'
 import type { BackendError } from '../../core/utils/backend-error'
-import { absentQuery, useLiveQuery } from '../../core/utils/live-query'
+import { useLiveQuery } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
 
 export type { FunnelReport } from '../../../convex/events/funnel'
@@ -33,6 +33,8 @@ export interface UseFunnelReturn {
   report: ComputedRef<FunnelReport | undefined>
   /** `true` while the first read is on its way. */
   isLoading: ComputedRef<boolean>
+  /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
   /** Why the read failed, else `null`: `forbidden` for a caller who is no administrator. */
   error: ComputedRef<BackendError | null>
 }
@@ -52,13 +54,12 @@ export function useFunnel(options: UseFunnelOptions = {}): UseFunnelReturn {
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
   const weeks = ref<FunnelWindow>(options.weeks ?? FUNNEL_WINDOWS[1])
   const until = weekOf(Date.now())
-  const read = api.getFunnel
-    ? useLiveQuery(api.getFunnel, () => (signedOut.value ? 'skip' : { weeks: weeks.value, until }))
-    : absentQuery<FunnelReport>()
+  const read = useLiveQuery(api.getFunnel, () => (signedOut.value ? 'skip' : { weeks: weeks.value, until }))
   return {
     weeks,
     report: computed(() => (signedOut.value ? undefined : read.data.value ?? undefined)),
-    isLoading: computed(() => !signedOut.value && read.isLoading.value),
-    error: computed(() => (signedOut.value ? null : read.error.value)),
+    isLoading: read.isLoading,
+    isReady: read.isReady,
+    error: read.error,
   }
 }

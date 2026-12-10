@@ -2,10 +2,10 @@ import type { FunctionReference } from 'convex/server'
 import { computed, type ComputedRef, onMounted, ref, type Ref, shallowRef, watch } from 'vue'
 import { useMutation } from 'nuxt-convex-module/client'
 import type { ClaimRefusal, ReferralCodeView, ReferralConsole, ReferralPreview, ReferralProgram, ReferralsView } from '../../../convex/billing/referrals/index'
-import { useActionState } from '../../core/utils/action-state'
+import { useActions } from '../../core/utils/actions'
 import { useAuthSession } from '../../auth/utils/auth-session'
 import type { BackendError } from '../../core/utils/backend-error'
-import { absentQuery, useLiveQuery } from '../../core/utils/live-query'
+import { useLiveQuery } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { usePageOrigin } from '../../core/utils/page-origin'
 import { useBackendPagePath } from '../../core/composables/use-backend-page-path'
@@ -44,6 +44,8 @@ export interface UseReferralsReturn {
   sharePages: Ref<boolean>
   /** `true` until the code and the referrals are read. */
   isLoading: ComputedRef<boolean>
+  /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
   /** `true` while the person's choice is saved. */
   isPending: ComputedRef<boolean>
   /** Why the last read or action failed, or `null`. */
@@ -85,14 +87,16 @@ function linkFor(origin: string, path: string, code: string): string {
  */
 export function useReferrals(options: UseReferralsOptions = {}): UseReferralsReturn {
   const api = useBackendNamespace<ReferralsApiRefs>('referrals', 'useReferrals', options.api)
-  const { isAuthenticated } = useAuthSession()
+  const { isAuthenticated, isLoading: sessionLoading } = useAuthSession()
   const signedOut = computed(() => !isAuthenticated.value)
   const { t } = useLabels('referral')
   const landing = useBackendPagePath('referral')
 
   const runCode = api.getReferralCode ? useMutation(api.getReferralCode) : null
   const runSharing = api.setReferralSharing ? useMutation(api.setReferralSharing) : null
-  const { isPending, failure, run } = useActionState(() => signedOut.value)
+  const actions = useActions({ signedOut: () => signedOut.value })
+  const { isPending, run } = actions
+  const failure = actions.error
 
   const code = ref<string | null>(null)
   const program = shallowRef<ReferralProgram | null>(null)
@@ -127,9 +131,7 @@ export function useReferrals(options: UseReferralsOptions = {}): UseReferralsRet
     else void read()
   })
 
-  const counts = api.getReferrals
-    ? useLiveQuery(api.getReferrals, () => (signedOut.value ? 'skip' : {}))
-    : absentQuery<ReferralsView | null>()
+  const counts = useLiveQuery(api.getReferrals, () => (signedOut.value ? 'skip' : {}))
   const referrals = computed(() => counts.data.value ?? undefined)
 
   const origin = usePageOrigin()
@@ -167,6 +169,7 @@ export function useReferrals(options: UseReferralsOptions = {}): UseReferralsRet
     referrals,
     sharePages,
     isLoading: computed(() => !signedOut.value && (loadingCode.value || (Boolean(api.getReferrals) && counts.isLoading.value))),
+    isReady: computed(() => (signedOut.value ? !sessionLoading.value : !loadingCode.value && codeError.value === null && counts.isReady.value)),
     isPending,
     error: computed(() => failure.value ?? codeError.value ?? counts.error.value),
     canShare,

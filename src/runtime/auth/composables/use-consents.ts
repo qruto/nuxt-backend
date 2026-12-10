@@ -5,9 +5,9 @@ import { useBetterAuth } from 'nuxt-convex-module/better-auth/client'
 import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
 import { AGE_KIND, encodeStorage, STORAGE_PURPOSES, type StorageChoice, type StoragePurpose } from '../../../convex/auth/account/consent.js'
 import type { ConsentsView, ConsentTerms } from '../../../convex/auth/account/index'
-import { useActionState } from '../../core/utils/action-state'
+import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
-import { absentQuery, useLiveQuery } from '../../core/utils/live-query'
+import { useLiveQuery } from '../../core/utils/live-query'
 import { useApiNamespace } from '../../core/utils/namespace'
 import { useLastSignInState } from '../utils/last-sign-in'
 import { allowedBy, useStorageChoice, writeStorageChoice } from '../utils/storage-choice'
@@ -165,14 +165,14 @@ export function useConsents(options: UseConsentsOptions = {}): UseConsentsReturn
   const { session } = useBetterAuth()
   const visiting = computed(() => Boolean((session?.value?.data?.session as { impersonatedBy?: unknown } | undefined)?.impersonatedBy))
 
-  const read = api.getConsents
-    ? useLiveQuery(api.getConsents, () => (signedOut.value ? 'skip' : {}))
-    : absentQuery<ConsentsView | null>()
-  const termsRead = api.getConsentTerms ? useLiveQuery(api.getConsentTerms, () => ({})) : absentQuery<ConsentTerms>()
+  const read = useLiveQuery(api.getConsents, () => (signedOut.value ? 'skip' : {}))
+  const termsRead = useLiveQuery(api.getConsentTerms, () => ({}))
   const grantCall = api.grantConsent ? useMutation(api.grantConsent) : null
   const withdrawCall = api.withdrawConsent ? useMutation(api.withdrawConsent) : null
   const chooseCall = api.chooseStorage ? useMutation(api.chooseStorage) : null
-  const { isPending, failure, run } = useActionState(() => signedOut.value)
+  const actions = useActions({ signedOut: () => signedOut.value })
+  const { isPending, run } = actions
+  const failure = actions.error
 
   const view = computed(() => (signedOut.value ? null : read.data.value ?? null))
 

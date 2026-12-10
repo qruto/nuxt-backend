@@ -65,7 +65,7 @@ const external = (to: string): boolean => /^https:/i.test(to)
   >
     <section
       v-if="activation.isVisible.value || celebrating"
-      v-bind="activation.bind.root.value"
+      v-bind="activation.bind.root"
     >
       <h2 data-activation="title">
         {{ t('title') }}
@@ -73,7 +73,7 @@ const external = (to: string): boolean => /^https:/i.test(to)
       <p data-activation="count">
         {{ t('progress', { done: activation.done.value, total: activation.total.value }) }}
       </p>
-      <progress v-bind="activation.bind.progress.value" />
+      <progress v-bind="activation.bind.progress" />
       <ol data-activation="tasks">
         <li
           v-for="task in activation.tasks.value"

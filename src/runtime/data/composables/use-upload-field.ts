@@ -1,6 +1,7 @@
 import { computed, ref, toValue, useId, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
 import { type GenerateUploadUrl, type UploadQueueItem, useUploadQueue } from 'nuxt-convex-module/client'
 import { type BackendError, failureOf, isTransient } from '../../core/utils/backend-error'
+import { defineBindings } from '../../core/utils/bindings'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { type LabelGroupOverrides, useLabels, type UseLabelsReturn } from '../../core/composables/use-labels'
 
@@ -69,23 +70,23 @@ export interface UseUploadFieldReturn {
   /** Attribute bindings, with the accessibility attributes and the handlers, for markup of your own. */
   bind: {
     /** The field: `data-upload="field"`, `data-state`, and drop as the second path. */
-    root: ComputedRef<Record<string, unknown>>
+    readonly root: Record<string, unknown>
     /** The visible label. */
-    label: ComputedRef<Record<string, unknown>>
+    readonly label: Record<string, unknown>
     /** The native file input, hidden: the button opens it. */
-    input: ComputedRef<Record<string, unknown>>
+    readonly input: Record<string, unknown>
     /** The button that opens the picker: the keyboard path. */
-    button: ComputedRef<Record<string, unknown>>
+    readonly button: Record<string, unknown>
     /** The progress bar. */
-    progress: ComputedRef<Record<string, unknown>>
+    readonly progress: Record<string, unknown>
     /** The cancel button. */
-    cancel: ComputedRef<Record<string, unknown>>
+    readonly cancel: Record<string, unknown>
     /** The button that tries a failed file again. */
-    retry: ComputedRef<Record<string, unknown>>
+    readonly retry: Record<string, unknown>
     /** The live region. */
-    status: ComputedRef<Record<string, unknown>>
+    readonly status: Record<string, unknown>
     /** The refusal. */
-    error: ComputedRef<Record<string, unknown>>
+    readonly error: Record<string, unknown>
   }
 }
 
@@ -106,10 +107,10 @@ export interface UseUploadFieldReturn {
  * const field = useUploadField({ claim: fileId => attach({ id: props.stripId, fileId }) })
  * </script>
  * <template>
- *   <div v-bind="field.bind.root.value">
- *     <input v-bind="field.bind.input.value">
- *     <button v-bind="field.bind.button.value">Add a photo</button>
- *     <p v-bind="field.bind.status.value">{{ field.announcement.value }}</p>
+ *   <div v-bind="field.bind.root">
+ *     <input v-bind="field.bind.input">
+ *     <button v-bind="field.bind.button">Add a photo</button>
+ *     <p v-bind="field.bind.status">{{ field.announcement.value }}</p>
  *   </div>
  * </template>
  * ```
@@ -243,8 +244,8 @@ export function useUploadField(options: UseUploadFieldOptions): UseUploadFieldRe
     if (picked) void pick(picked)
   }
 
-  const bind: UseUploadFieldReturn['bind'] = {
-    root: computed(() => ({
+  const bind: UseUploadFieldReturn['bind'] = defineBindings({
+    root: () => ({
       'data-upload': 'field',
       'data-state': state.value,
       'data-dragging': dragging.value || undefined,
@@ -262,9 +263,9 @@ export function useUploadField(options: UseUploadFieldOptions): UseUploadFieldRe
         const dropped = event.dataTransfer?.files?.[0]
         if (dropped) void pick(dropped)
       },
-    })),
-    label: computed(() => ({ 'id': ids.label, 'data-upload': 'label' })),
-    input: computed(() => ({
+    }),
+    label: () => ({ 'id': ids.label, 'data-upload': 'label' }),
+    input: () => ({
       'ref': (element: unknown) => {
         input = element as HTMLInputElement | null
       },
@@ -276,8 +277,8 @@ export function useUploadField(options: UseUploadFieldOptions): UseUploadFieldRe
       'aria-labelledby': ids.label,
       'data-upload': 'input',
       'onChange': onChange,
-    })),
-    button: computed(() => ({
+    }),
+    button: () => ({
       'type': 'button',
       'data-upload': 'choose',
       'aria-labelledby': [ids.label, ids.button].join(' '),
@@ -285,10 +286,10 @@ export function useUploadField(options: UseUploadFieldOptions): UseUploadFieldRe
       'aria-describedby': error.value ? `${ids.status} ${ids.error}` : ids.status,
       'aria-disabled': busy.value || undefined,
       'onClick': open,
-    })),
-    progress: computed(() => ({ 'data-upload': 'progress', 'max': 1, 'value': progress.value, 'aria-labelledby': ids.label, 'aria-valuetext': labels.t('progress', { percent: Math.round(progress.value * 100) }) })),
-    cancel: computed(() => ({ 'type': 'button', 'data-upload': 'cancel', 'onClick': cancel })),
-    retry: computed(() => ({
+    }),
+    progress: () => ({ 'data-upload': 'progress', 'max': 1, 'value': progress.value, 'aria-labelledby': ids.label, 'aria-valuetext': labels.t('progress', { percent: Math.round(progress.value * 100) }) }),
+    cancel: () => ({ 'type': 'button', 'data-upload': 'cancel', 'onClick': cancel }),
+    retry: () => ({
       'type': 'button',
       'data-upload': 'retry',
       // Nothing to send again: a refused file, or a field with no upload URL mutation.
@@ -297,10 +298,10 @@ export function useUploadField(options: UseUploadFieldOptions): UseUploadFieldRe
       'onClick': () => {
         void retry()
       },
-    })),
-    status: computed(() => ({ 'id': ids.status, 'role': 'status', 'aria-live': 'polite', 'data-upload': 'status' })),
-    error: computed(() => ({ 'id': ids.error, 'role': 'alert', 'data-upload': 'error' })),
-  }
+    }),
+    status: () => ({ 'id': ids.status, 'role': 'status', 'aria-live': 'polite', 'data-upload': 'status' }),
+    error: () => ({ 'id': ids.error, 'role': 'alert', 'data-upload': 'error' }),
+  })
 
   return { state, file, progress, storageId, error, announcement, pick, retry, cancel, open, labels, bind }
 }

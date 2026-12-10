@@ -35,6 +35,7 @@ What [useBillingSection](#usebillingsection) returns.
 | ------ | ------ | ------ |
 | <a id="state"></a> `state` | `ComputedRef`\<[`BillingSectionState`](#billingsectionstate)\> | The state the section shows (see [BillingSectionState](#billingsectionstate)). |
 | <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` until the plan is known, unless its read failed, and while a return from checkout is being finished (`useBilling().isFinishingCheckout`): mark the section busy. |
+| <a id="isready"></a> `isReady` | `ComputedRef`\<`boolean`\> | `true` once the first read has landed without an error, telling "nothing yet" from "nothing". |
 | <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while a pause or a gifted plan's checkout is on its way. |
 | <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last action failed, else why the plan could not be read, else `null`. |
 | <a id="actions"></a> `actions` | `ComputedRef`\<[`BillingSectionAction`](#billingsectionaction)[]\> | What the state calls for, in the order the section offers it: on a failed payment the portal first, then the plan's ways back (resume, keep, cancel the scheduled change), the portal, then a switch, a pause and a cancellation where each is open. A gifted plan's one offer is to keep it. Empty for anyone who does not manage the billing (`useBilling().canManage`), on the free plan, while loading and after a failed read. |

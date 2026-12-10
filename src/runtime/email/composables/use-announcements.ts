@@ -7,10 +7,11 @@ import type {
   LiveAnnouncement,
   PublishAnnouncementInput,
 } from '../../../convex/email/announcements/index'
-import { useActionState } from '../../core/utils/action-state'
+import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
 import { diagnostics } from '../../core/utils/diagnostics'
-import { absentQuery, useLiveQuery } from '../../core/utils/live-query'
+import { useLiveQuery } from '../../core/utils/live-query'
+import { combineState } from '../../core/utils/state'
 import { useApiNamespace, useBackendNamespace } from '../../core/utils/namespace'
 
 export type {
@@ -74,11 +75,11 @@ export function useAnnouncements(options: UseAnnouncementsOptions = {}): UseAnno
   const api = options.api ?? useApiNamespace<AnnouncementsApiRefs>('email') ?? {}
   const auth = inject(ConvexAuthStateKey, null)
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
-  const read = api.getAnnouncements
-    ? useLiveQuery(api.getAnnouncements, () => (signedOut.value ? 'skip' : {}))
-    : absentQuery<LiveAnnouncement[]>()
+  const read = useLiveQuery(api.getAnnouncements, () => (signedOut.value ? 'skip' : {}))
   const runDismiss = api.dismissAnnouncement ? useMutation(api.dismissAnnouncement) : null
-  const { isPending, failure, run } = useActionState(() => signedOut.value)
+  const actions = useActions({ signedOut: () => signedOut.value })
+  const { isPending, run } = actions
+  const failure = actions.error
   // Dismissed in this page: gone before the read catches up.
   const dismissed = ref<string[]>([])
 
@@ -120,6 +121,8 @@ export interface UseAnnouncementsAdminReturn {
   /** The announcements, newest first. */
   announcements: ComputedRef<AnnouncementRow[]>
   isLoading: ComputedRef<boolean>
+  /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
   /** `true` once the read answered that this caller is no administrator. */
   isRefused: ComputedRef<boolean>
   /** `true` while a change runs. */
@@ -150,8 +153,9 @@ export function useAnnouncementsAdmin(options: UseAnnouncementsAdminOptions = {}
   const auth = inject(ConvexAuthStateKey, null)
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
   const authLoading = computed(() => auth != null && auth.isLoading.value)
-  const read = api.getAnnouncementsConsole ? useLiveQuery(api.getAnnouncementsConsole, () => (signedOut.value ? 'skip' : {})) : absentQuery<AnnouncementsConsole | null>()
-  const { isPending, failure, run } = useActionState(() => signedOut.value)
+  const read = useLiveQuery(api.getAnnouncementsConsole, () => (signedOut.value ? 'skip' : {}))
+  const actions = useActions({ signedOut: () => signedOut.value })
+  const { isPending, run } = actions
   const missing = (name: string): never => {
     throw new Error(`[nuxt-backend] The Announcements tab needs \`${name}\` re-exported from setupEmail() in backend/email.ts, or pass \`{ api }\` to useAnnouncementsAdmin().`)
   }
@@ -170,13 +174,15 @@ export function useAnnouncementsAdmin(options: UseAnnouncementsAdminOptions = {}
     if (signedOut.value) return null
     return read.data.value
   })
+  const state = combineState({ reads: [read], session: { isLoading: authLoading }, actions: actions })
   return {
     console: data,
     announcements: computed(() => data.value?.announcements ?? []),
-    isLoading: computed(() => authLoading.value || (!signedOut.value && read.isLoading.value)),
+    isLoading: state.isLoading,
+    isReady: state.isReady,
     isRefused: computed(() => !signedOut.value && read.data.value === null),
     isPending,
-    error: computed(() => failure.value ?? (signedOut.value ? null : read.error.value)),
+    error: state.error,
     publish: input => run(async () => (publish ?? missing('publishAnnouncement'))(input).then(result => result.id)),
     end: id => run(async () => (end ?? missing('endAnnouncement'))({ id }).then(result => result.ended)),
     preview: id => run(async () => {

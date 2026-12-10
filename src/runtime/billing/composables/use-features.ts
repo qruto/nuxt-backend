@@ -2,9 +2,9 @@ import { computed, type ComputedRef } from 'vue'
 import { grantsFeature } from '../../../convex/billing/catalog.js'
 import type { EntitlementBenefit, QuotaUsage } from '../../../convex/billing/types/records.js'
 import type { BackendError } from '../../core/utils/backend-error'
-import { absentQuery, useLiveQuery } from '../../core/utils/live-query'
+import { useLiveQuery } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
-import type { BillingApi, Features } from './use-billing'
+import type { BillingApi } from './use-billing'
 
 export type { QuotaUsage } from '../../../convex/billing/types/records.js'
 
@@ -27,6 +27,8 @@ export interface UseFeaturesReturn {
   quotas: ComputedRef<Record<string, QuotaUsage> | undefined>
   /** `true` until features have loaded (`false` once the read failed). */
   isLoading: ComputedRef<boolean>
+  /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
   /** Why the features could not be read, else `null`. While it is set, `has` and `hasPlan` say no. */
   error: ComputedRef<BackendError | null>
   /**
@@ -81,7 +83,7 @@ export interface UseFeaturesReturn {
 export function useFeatures(options: UseFeaturesOptions = {}): UseFeaturesReturn {
   const billing = useBackendNamespace<BillingApi>('billing', 'useFeatures', options.api)
 
-  const read = billing.getFeatures ? useLiveQuery(billing.getFeatures, {}) : absentQuery<Features | null>()
+  const read = useLiveQuery(billing.getFeatures, {})
 
   const plans = computed(() => read.data.value?.plans)
   const benefits = computed(() => read.data.value?.benefits)
@@ -100,6 +102,7 @@ export function useFeatures(options: UseFeaturesOptions = {}): UseFeaturesReturn
     benefits,
     quotas,
     isLoading: read.isLoading,
+    isReady: read.isReady,
     error: read.error,
     has: feature => benefits.value?.some(benefit => grantsFeature(benefit, feature)) ?? false,
     hasPlan: productId => plans.value?.includes(productId) ?? false,

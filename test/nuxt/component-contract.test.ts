@@ -256,11 +256,11 @@ const deletionNotice = {
   announcement: computed(() => ''),
   keep: vi.fn(never),
   bind: {
-    root: computed(() => ({ 'data-deletion': 'notice', 'aria-label': 'Account deletion' })),
-    message: computed(() => ({ 'data-deletion': 'message' })),
-    keep: computed(() => ({ 'type': 'button', 'data-deletion': 'keep' })),
-    error: computed(() => ({ 'role': 'alert', 'data-deletion': 'error' })),
-    status: computed(() => ({ 'role': 'status', 'aria-live': 'polite', 'data-deletion': 'status' })),
+    root: { 'data-deletion': 'notice', 'aria-label': 'Account deletion' },
+    message: { 'data-deletion': 'message' },
+    keep: { 'type': 'button', 'data-deletion': 'keep' },
+    error: { 'role': 'alert', 'data-deletion': 'error' },
+    status: { 'role': 'status', 'aria-live': 'polite', 'data-deletion': 'status' },
   },
 }
 const credits = {

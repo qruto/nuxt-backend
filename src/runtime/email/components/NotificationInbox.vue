@@ -42,33 +42,33 @@ const { t, errorMessage } = inbox.labels
   <div
     v-if="state !== 'refused'"
     data-backend
-    v-bind="bind.root.value"
+    v-bind="bind.root"
   >
     <NotificationInboxBell :inbox="inbox" />
-    <div v-bind="bind.panel.value">
+    <div v-bind="bind.panel">
       <div data-notifications="header">
-        <h2 v-bind="bind.heading.value">
+        <h2 v-bind="bind.heading">
           {{ t('listName') }}
         </h2>
-        <button v-bind="bind.markAll.value">
+        <button v-bind="bind.markAll">
           {{ state === 'pending' ? t('markingRead') : t('markAllRead') }}
         </button>
       </div>
       <p
         v-if="state === 'loading'"
-        v-bind="bind.loading.value"
+        v-bind="bind.loading"
       >
         {{ t('loadingInbox') }}
       </p>
       <p
         v-if="notifications.error.value"
-        v-bind="bind.error.value"
+        v-bind="bind.error"
       >
         {{ errorMessage(notifications.error.value) }}
       </p>
       <ul
         v-if="notifications.items.value.length > 0"
-        v-bind="bind.list.value"
+        v-bind="bind.list"
       >
         <template
           v-for="notification in notifications.items.value"
@@ -90,13 +90,13 @@ const { t, errorMessage } = inbox.labels
         v-else-if="state === 'empty'"
         name="empty"
       >
-        <p v-bind="bind.empty.value">
+        <p v-bind="bind.empty">
           {{ t('emptyInbox') }}
         </p>
       </slot>
       <button
         v-if="notifications.canLoadMore.value"
-        v-bind="bind.more.value"
+        v-bind="bind.more"
       >
         {{ t('loadMore') }}
       </button>

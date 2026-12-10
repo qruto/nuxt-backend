@@ -313,14 +313,14 @@ describe('localized module pages', () => {
 
 describe('the backend:error hook', () => {
   it('hears every failed action, with the failure and what the call threw', async () => {
-    const { useActionState } = await import('../../src/runtime/core/utils/action-state')
+    const { useActions } = await import('../../src/runtime/core/utils/actions')
     const heard = vi.fn()
     const unhook = nuxtApp.hook('backend:error', heard)
     const cause = backendError('rate_limited', { retryAfter: 2000 })
-    let run!: ReturnType<typeof useActionState>['run']
+    let run!: ReturnType<typeof useActions>['run']
     mount(defineComponent({
       setup() {
-        run = useActionState().run
+        run = useActions().run
         return () => null
       },
     }))

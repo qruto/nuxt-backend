@@ -63,6 +63,7 @@ The `email` function group re-exported from your `backend/email.ts`.
 | <a id="data"></a> `data` | `ComputedRef`\<[`EmailStatus`](#emailstatus) \| `null` \| `undefined`\> | The full status record: `null` if no such email, `undefined` until the first read lands, while paused, and after a failed read. |
 | <a id="status-1"></a> `status` | `ComputedRef`\<`string` \| `undefined`\> | The status string (`queued` \| `sent` \| `delivered` \| `bounced` \| …), or `undefined`. |
 | <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` until the first status for the current id lands; `false` while paused. |
+| <a id="isready"></a> `isReady` | `ComputedRef`\<`boolean`\> | `true` once the first read has landed without an error, telling "nothing yet" from "nothing". |
 | <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the status could not be read, or `null`. A failed delivery is `isFailed`, not this. |
 | <a id="isdelivered"></a> `isDelivered` | `ComputedRef`\<`boolean`\> | `true` once the email is delivered. |
 | <a id="isfailed"></a> `isFailed` | `ComputedRef`\<`boolean`\> | `true` if the email bounced, was marked as spam, or failed to send. |

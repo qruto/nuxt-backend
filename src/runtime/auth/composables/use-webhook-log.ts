@@ -3,9 +3,10 @@ import { computed, type ComputedRef, inject } from 'vue'
 import { ConvexAuthStateKey, useAction } from 'nuxt-convex-module/client'
 import type { WebhookService } from '../../../convex/core/webhook-guard.js'
 import type { WebhookDeliveryRow, WebhookReplay } from '../../../convex/auth/admin/webhooks.js'
-import { useActionState } from '../../core/utils/action-state'
+import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
-import { absentQuery, useLiveQuery } from '../../core/utils/live-query'
+import { useLiveQuery } from '../../core/utils/live-query'
+import { combineState } from '../../core/utils/state'
 import { useBackendNamespace } from '../../core/utils/namespace'
 
 export type { WebhookService } from '../../../convex/core/webhook-guard.js'
@@ -29,6 +30,8 @@ export interface UseWebhookLogReturn {
   /** The delivery log, newest first, live. `null` for a caller who is no administrator, `undefined` until it is read. */
   deliveries: ComputedRef<WebhookDeliveryRow[] | null | undefined>
   isLoading: ComputedRef<boolean>
+  /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
   /** `true` once the read answered that this caller is no administrator. */
   isRefused: ComputedRef<boolean>
   /** `true` while a replay runs. */
@@ -53,20 +56,23 @@ export function useWebhookLog(options: UseWebhookLogOptions = {}): UseWebhookLog
   const auth = inject(ConvexAuthStateKey, null)
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
   const authLoading = computed(() => auth != null && auth.isLoading.value)
-  const read = api?.getWebhookDeliveries ? useLiveQuery(api.getWebhookDeliveries, () => (signedOut.value ? 'skip' : { limit: LOG_SIZE })) : absentQuery<WebhookDeliveryRow[] | null>()
+  const read = useLiveQuery(api?.getWebhookDeliveries, () => (signedOut.value ? 'skip' : { limit: LOG_SIZE }))
   const send = api?.replayWebhookDelivery ? useAction(api.replayWebhookDelivery) : null
-  const { isPending, failure, run } = useActionState(() => signedOut.value)
+  const actions = useActions({ signedOut: () => signedOut.value })
+  const { isPending, run } = actions
 
+  const state = combineState({ reads: [read], session: { isLoading: authLoading }, actions: actions })
   return {
     deliveries: computed(() => {
       if (authLoading.value) return undefined
       if (signedOut.value) return null
       return read.data.value
     }),
-    isLoading: computed(() => authLoading.value || (!signedOut.value && read.isLoading.value)),
+    isLoading: state.isLoading,
+    isReady: state.isReady,
     isRefused: computed(() => !signedOut.value && read.data.value === null),
     isPending,
-    error: computed(() => failure.value ?? (signedOut.value ? null : read.error.value)),
+    error: state.error,
     replay: row => run(async () => {
       if (!send) throw new Error('[nuxt-backend] Replaying a delivery needs `replayWebhookDelivery` re-exported from setupWebhooks() in backend/webhooks.ts (`export const { getWebhookDeliveries, replayWebhookDelivery } = webhooks.api`), or pass `{ api }` to useWebhookLog().')
       return await send({ service: row.service as WebhookService, deliveryId: row.deliveryId })

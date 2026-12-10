@@ -2,11 +2,11 @@ import type { FunctionReference } from 'convex/server'
 import { computed, inject, toValue, type ComputedRef, type MaybeRefOrGetter } from 'vue'
 import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
 import type { AdminUser, AdminUserDetail, AdminUserPage, AdminWorkspace, AdminWorkspaceDetail, AdminWorkspacePage } from '../../../convex/auth/admin/index'
-import { useActionState } from '../../core/utils/action-state'
+import { useActions } from '../../core/utils/actions'
 import { unwrapAuth } from '../utils/auth-result'
-import { type BackendError, failureOf } from '../../core/utils/backend-error'
+import type { BackendError } from '../../core/utils/backend-error'
 import { useCursorPages } from '../../core/utils/cursor-pages'
-import { absentQuery, type LiveQuery, useLiveQuery } from '../../core/utils/live-query'
+import { type LiveQuery, useLiveQuery } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { useAuthSession } from '../utils/auth-session'
 
@@ -159,7 +159,9 @@ export function useAdmin(options: UseAdminOptions = {}): UseAdminReturn {
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
   const authLoading = computed(() => auth != null && auth.isLoading.value)
   const { client, session } = useAuthSession()
-  const { isPending, failure, run } = useActionState(() => signedOut.value)
+  const actions = useActions({ signedOut: () => signedOut.value })
+  const { isPending, run } = actions
+  const failure = actions.error
 
   const list = computed<AdminList>(() => toValue(options.list) ?? 'users')
   const search = computed(() => toValue(options.search)?.trim() ?? '')
@@ -176,19 +178,15 @@ export function useAdmin(options: UseAdminOptions = {}): UseAdminReturn {
   const pageArgs = (which: AdminList) => () => signedOut.value || list.value !== which
     ? 'skip' as const
     : { ...(search.value ? { search: search.value } : {}), paginationOpts: { numItems: limit.value, cursor: pages.cursor.value } }
-  const users = api.listUsers ? useLiveQuery(api.listUsers, pageArgs('users')) : absentQuery<AdminUserPage | null>()
-  const workspaces = api.listWorkspaces ? useLiveQuery(api.listWorkspaces, pageArgs('workspaces')) : absentQuery<AdminWorkspacePage | null>()
+  const users = useLiveQuery(api.listUsers, pageArgs('users'))
+  const workspaces = useLiveQuery(api.listWorkspaces, pageArgs('workspaces'))
   const read: ComputedRef<LiveQuery<AdminUserPage | AdminWorkspacePage | null>> = computed(() => (list.value === 'users' ? users : workspaces))
   const data = computed(() => read.value.data.value)
 
   const userId = computed(() => toValue(options.userId) ?? null)
   const workspaceId = computed(() => toValue(options.workspaceId) ?? null)
-  const user = api.getUser
-    ? useLiveQuery(api.getUser, () => (signedOut.value || !userId.value ? 'skip' as const : { userId: userId.value }))
-    : absentQuery<AdminUserDetail | null>()
-  const workspace = api.getWorkspace
-    ? useLiveQuery(api.getWorkspace, () => (signedOut.value || !workspaceId.value ? 'skip' as const : { workspaceId: workspaceId.value }))
-    : absentQuery<AdminWorkspaceDetail | null>()
+  const user = useLiveQuery(api.getUser, () => (signedOut.value || !userId.value ? 'skip' as const : { userId: userId.value }))
+  const workspace = useLiveQuery(api.getWorkspace, () => (signedOut.value || !workspaceId.value ? 'skip' as const : { workspaceId: workspaceId.value }))
 
   const listLoading = computed(() => authLoading.value || (!signedOut.value && read.value.isLoading.value))
   const isLoading = computed(() => listLoading.value || user.isLoading.value || workspace.isLoading.value)
@@ -253,12 +251,9 @@ export function useAdmin(options: UseAdminOptions = {}): UseAdminReturn {
       // visit may take; when it fails, the visit still stands and the call
       // still resolves, so the caller reloads as the account. Why it failed
       // stays in `error`.
-      try {
+      await run(async () => {
         unwrapAuth(await client.organization.setActive({ organizationId: visit.workspaceId }))
-      }
-      catch (cause) {
-        failure.value = failureOf(cause)
-      }
+      }, { background: true, silent: true }).catch(() => undefined)
     }),
     stopImpersonating: () => run(async () => {
       unwrapAuth(await client.admin.stopImpersonating())

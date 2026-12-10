@@ -46,6 +46,8 @@ export interface UseWorkspaceSwitcherReturn {
   invitations: Ref<number | null>
   /** `true` while workspace state loads. */
   isLoading: ComputedRef<boolean>
+  /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
   /** What runs now: `switch:<id>`, `create`, or `null`. */
   pending: Ref<string | null>
   /** What the live region says: a switch made, a failure. */
@@ -223,6 +225,7 @@ export function useWorkspaceSwitcher(overrides?: MaybeRefOrGetter<LabelGroupOver
     currentName: computed(() => (workspace.current.value ? nameOf(workspace.current.value) : '')),
     invitations,
     isLoading: workspace.isLoading,
+    isReady: workspace.isReady,
     pending,
     message,
     newName,

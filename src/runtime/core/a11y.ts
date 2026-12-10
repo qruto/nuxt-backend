@@ -1,5 +1,6 @@
-import { getCurrentInstance, onBeforeUnmount, onMounted, ref, type Ref } from 'vue'
-import { failureOf, type BackendError } from './utils/backend-error'
+import { type ComputedRef, getCurrentInstance, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useActions } from './utils/actions'
+import type { BackendError } from './utils/backend-error'
 import { focusDropped, returnFocus } from './utils/focus-return'
 
 // `#backend/a11y`: the helpers the packaged components and the headless
@@ -51,9 +52,9 @@ export interface UseActionStateReturn<A extends unknown[], R> {
   /** Run the action; a second call while one runs does nothing and resolves `undefined`. Never rejects: a failure lands in `error`. */
   run: (...args: A) => Promise<R | undefined>
   /** `true` while the action runs. */
-  pending: Ref<boolean>
+  isPending: ComputedRef<boolean>
   /** Why the last run failed, as `getBackendError` reads it; cleared when the next one starts. */
-  error: Ref<BackendError | null>
+  error: ComputedRef<BackendError | null>
   /** For the button that runs it: `aria-disabled` and `data-state` while it runs, so it keeps focus. */
   readonly bind: { 'aria-disabled'?: string, 'data-disabled'?: string, 'data-state': string }
 }
@@ -62,7 +63,8 @@ export interface UseActionStateReturn<A extends unknown[], R> {
  * Run an action once at a time, the way the packaged buttons do: the button
  * stays focusable while it runs (`aria-disabled`, not `disabled`, which
  * drops focus to the page), a second press does nothing, and `busy` is
- * announced as it starts.
+ * announced as it starts. A failure lands in `error` and reaches the
+ * app's `backend:error` hook, once, as every composable action's does.
  *
  * @example
  * ```vue
@@ -70,31 +72,19 @@ export interface UseActionStateReturn<A extends unknown[], R> {
  * <button v-bind="action.bind" @click="action.run()">Save</button>
  * ```
  */
-export function useActionState<A extends unknown[], R>(fn: (...args: A) => R | Promise<R>, options: ActionStateOptions = {}): UseActionStateReturn<A, R> {
-  const pending = ref(false)
-  const error = ref<BackendError | null>(null) as Ref<BackendError | null>
+export function useActionState<A extends unknown[], R>(action: (...args: A) => R | Promise<R>, options: ActionStateOptions = {}): UseActionStateReturn<A, R> {
+  const actions = useActions()
   async function run(...args: A): Promise<R | undefined> {
-    if (pending.value) return undefined
-    pending.value = true
-    error.value = null
+    if (actions.isPending.value) return undefined
     if (options.busy) announcePolitely(options.busy)
-    try {
-      return await fn(...args)
-    }
-    catch (cause) {
-      error.value = failureOf(cause)
-      return undefined
-    }
-    finally {
-      pending.value = false
-    }
+    return actions.run(async () => await action(...args)).catch(() => undefined)
   }
   return {
     run,
-    pending,
-    error,
+    isPending: actions.isPending,
+    error: actions.error,
     get bind() {
-      return busyAttributes(pending.value) as UseActionStateReturn<A, R>['bind']
+      return busyAttributes(actions.isPending.value) as UseActionStateReturn<A, R>['bind']
     },
   }
 }

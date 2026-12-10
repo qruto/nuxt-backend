@@ -74,7 +74,7 @@ vi.mock('nuxt-convex-module/client', () => ({
 const { useAuthSession: useAuth } = await import('#hub/auth-session')
 const { useWorkspace } = await import('../../src/runtime/auth/composables/use-workspace')
 const { useLoginFlow } = await import('../../src/runtime/auth/composables/use-login-flow')
-const { useActionState } = await import('../../src/runtime/core/utils/action-state')
+const { useActions } = await import('../../src/runtime/core/utils/actions')
 const { getBackendError } = await import('../../src/runtime/core/utils/backend-error')
 const { takeLocalSignOut } = await import('../../src/runtime/auth/utils/local-sign-out')
 const { registerComponents } = await import('../helpers/register-components')
@@ -283,7 +283,7 @@ describe('the backend:error hook', () => {
   })
 
   it('never hears a run marked silent', async () => {
-    const { run } = inSetup(() => useActionState())
+    const { run } = inSetup(() => useActions())
     expect(await heard(() => run(() => Promise.reject(new Error('read failed')), { silent: true }))).toEqual([])
     expect(await heard(() => run(() => Promise.reject(new Error('action failed'))))).toHaveLength(1)
   })

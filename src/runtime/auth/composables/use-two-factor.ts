@@ -1,7 +1,7 @@
 import { computed, ref, watch, type ComputedRef, type Ref } from 'vue'
 import { useAuthSession } from '../utils/auth-session'
 import { unwrapAuth } from '../utils/auth-result'
-import { useActionState } from '../../core/utils/action-state'
+import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
 
 /** What turning the authenticator app on hands back, before its first code confirms it. */
@@ -75,7 +75,9 @@ export function useTwoFactor(): UseTwoFactorReturn {
   const auth = useAuthSession()
   const { client } = auth
   const signedOut = () => !auth.isLoading.value && !auth.isAuthenticated.value
-  const { isPending, failure, run } = useActionState(signedOut)
+  const actions = useActions({ signedOut })
+  const { isPending, run } = actions
+  const failure = actions.error
   const pendingSetup = ref<TwoFactorSetup | null>(null)
   // A setup belongs to the account that started it: another account, or none, drops it.
   const account = () => (auth.user.value as { id?: string } | null | undefined)?.id ?? null

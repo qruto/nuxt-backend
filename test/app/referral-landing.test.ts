@@ -5,7 +5,7 @@ import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { makeFunctionReference } from 'convex/server'
 import { backendError } from '#hub/errors'
 import type { ReferralPreview } from '../../src/convex/billing/referrals/index'
-import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
+import { createBackendMock, resetBackendMock, type BackendMock, unawaited } from 'nuxt-backend/test-utils'
 import type { UseReferralInviteOptions, UseReferralInviteReturn } from '../../src/runtime/billing/composables/use-referral-invite'
 import { BackendApiKey } from '../../src/runtime/core/utils/namespace'
 import { registerComponents } from '../helpers/register-components'
@@ -69,8 +69,25 @@ async function withInvite(options?: UseReferralInviteOptions): Promise<UseReferr
     },
   }))
   await flushPromises()
-  return invite!
+  return unawaited(invite!)
 }
+
+describe('useReferralInvite', () => {
+  it('is not ready for another link\'s code until its preview lands', async () => {
+    const backend = backendWith()
+    const invite = await withInvite()
+    expect([invite.isLoading.value, invite.isReady.value, invite.preview.value?.inviter]).toEqual([false, true, 'Ada'])
+
+    backend.state.queries['referrals:previewReferral'] = (args: { code: string }) => (args.code === 'ADA123' ? PREVIEW : undefined)
+    Object.assign(route, { path: '/r/GRACE1', fullPath: '/r/GRACE1', params: { code: 'GRACE1' } })
+    await flushPromises()
+    expect([invite.isLoading.value, invite.isReady.value]).toEqual([true, false])
+
+    backend.state.queries['referrals:previewReferral'] = (args: { code: string }) => (args.code === 'GRACE1' ? { ...PREVIEW, inviter: 'Grace' } : PREVIEW)
+    await flushPromises()
+    expect([invite.isLoading.value, invite.isReady.value, invite.preview.value?.inviter]).toEqual([false, true, 'Grace'])
+  })
+})
 
 const part = (wrapper: VueWrapper, name: string) => wrapper.find(`[data-referral="${name}"]`)
 const state = (wrapper: VueWrapper) => part(wrapper, 'landing').attributes('data-state')

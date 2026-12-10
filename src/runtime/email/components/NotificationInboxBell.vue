@@ -8,7 +8,7 @@ defineProps<NotificationInboxBellProps>()
 
 <template>
   <button
-    v-bind="inbox.bind.bell.value"
+    v-bind="inbox.bind.bell"
     data-notifications="bell"
   >
     <svg
@@ -32,7 +32,7 @@ defineProps<NotificationInboxBellProps>()
     <span data-notifications="name">{{ inbox.bellName.value }}</span>
     <span
       v-if="inbox.countText.value"
-      v-bind="inbox.bind.count.value"
+      v-bind="inbox.bind.count"
     >{{ inbox.countText.value }}</span>
   </button>
 </template>

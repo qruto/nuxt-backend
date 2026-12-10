@@ -62,6 +62,7 @@ The session functions re-exported from your `backend/auth.ts`.
 | <a id="sessions"></a> `sessions` | `ComputedRef`\<[`SessionInfo`](#sessioninfo)[] \| `undefined`\> | Active sessions, live: `[]` when signed out, `undefined` while the session is still being read (during SSR too), until the first read lands and after a failed read. |
 | <a id="current-1"></a> `current` | `ComputedRef`\<[`SessionInfo`](#sessioninfo) \| `undefined`\> | The session belonging to this browser, once the list is loaded. |
 | <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` while the session is still being read and until the first read lands (always `false` when signed out). |
+| <a id="isready"></a> `isReady` | `ComputedRef`\<`boolean`\> | `true` once the first read has landed without an error, telling "nothing yet" from "nothing". |
 | <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while `revoke` or `revokeOthers` runs. |
 | <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last action failed, else why the list could not be read, else `null`. An action clears its own failure when the next one starts, and signing out clears it. |
 | <a id="listerror"></a> `listError` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the list could not be read, else `null`: the read's own failure, never an action's, for a list that shows why it is empty. |

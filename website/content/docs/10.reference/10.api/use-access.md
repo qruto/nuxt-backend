@@ -51,6 +51,7 @@ The functions re-exported from your `backend/access.ts`.
 | <a id="phase"></a> `phase` | `ComputedRef`\<[`AccessPhase`](#accessphase) \| `undefined`\> | The app's launch phase, live: `'early-access'`, `'invite-only'` or `'public'`. `'public'` for an app without `backend/access.ts`. |
 | <a id="ispublic"></a> `isPublic` | `ComputedRef`\<`boolean`\> | `true` once the app is public: anyone signs up. |
 | <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` until the phase is first read. |
+| <a id="isready"></a> `isReady` | `ComputedRef`\<`boolean`\> | `true` once the phase is known: read, or `'public'` in an app without `backend/access.ts`. |
 | <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the phase could not be read, else `null`. The read never throws. |
 
 ***
@@ -103,6 +104,7 @@ The functions re-exported from your `backend/access.ts`.
 | ------ | ------ | ------ |
 | <a id="console"></a> `console` | `ComputedRef`\< \| [`AccessConsole`](/docs/reference/api/access#accessconsole) \| `null` \| `undefined`\> | The Access tab's data, live: the phase, the codes and links, the member tickets, the invitations by address. `null` for a caller who is no administrator, `undefined` while it is read. |
 | <a id="isloading-1"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` while it is first read. |
+| <a id="isready-1"></a> `isReady` | `ComputedRef`\<`boolean`\> | `true` once the first read has landed without an error, telling "nothing yet" from "nothing". |
 | <a id="isrefused"></a> `isRefused` | `ComputedRef`\<`boolean`\> | `true` once the read answered that this caller is no administrator. |
 | <a id="ispending-1"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while a change is saved. |
 | <a id="error-2"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last change failed, else why the read failed, else `null`. |
@@ -133,6 +135,7 @@ The functions re-exported from your `backend/access.ts`.
 | <a id="link"></a> `link` | `ComputedRef`\<`string` \| `null`\> | The link to share once issued, `<origin>/invite#<token>` on the page's own origin (on the server, the request's own host, never a forwarded one) and the `invite` page's path, else `null`. |
 | <a id="issue"></a> `issue` | () => `Promise`\<[`MemberTicket`](/docs/reference/api/access#memberticket)\> | Mint the member's ticket, or answer the one they hold. Rejects on failure, which `error` holds too. |
 | <a id="isloading-2"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` while the ticket is first read. |
+| <a id="isready-2"></a> `isReady` | `ComputedRef`\<`boolean`\> | `true` once the first read has landed without an error, telling "nothing yet" from "nothing". |
 | <a id="ispending-2"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while `issue` runs. |
 | <a id="error-3"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last `issue` failed, else why the read failed, else `null`. |
 
@@ -171,7 +174,7 @@ The two kinds of shareable ticket: a code a person types, a link a person opens.
 ### useAccessPhase()
 
 ```ts
-function useAccessPhase(options?): UseAccessPhaseReturn;
+function useAccessPhase(options?): UseAccessPhaseReturn & PromiseLike<UseAccessPhaseReturn>;
 ```
 
 The app's launch phase, so a page offers what a visitor can do now: join
@@ -187,7 +190,7 @@ the open version before the closed one, and live after.
 
 #### Returns
 
-[`UseAccessPhaseReturn`](#useaccessphasereturn)
+[`UseAccessPhaseReturn`](#useaccessphasereturn) & `PromiseLike`\<[`UseAccessPhaseReturn`](#useaccessphasereturn)\>
 
 #### Example
 

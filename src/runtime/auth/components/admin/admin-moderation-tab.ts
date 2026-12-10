@@ -4,7 +4,7 @@ import type { ModerationFlag } from '../../../../convex/ai/moderation'
 import { formatDate } from '../../../core/utils/format'
 import { useLabels } from '../../../core/composables/use-labels'
 import { useCursorPages } from '../../../core/utils/cursor-pages'
-import { absentQuery, useLiveQuery } from '../../../core/utils/live-query'
+import { useLiveQuery } from '../../../core/utils/live-query'
 import { useBackendNamespace } from '../../../core/utils/namespace'
 
 // The Moderation tab's state, headless: `AdminModeration.vue` renders it.
@@ -31,7 +31,7 @@ export function useModerationTab() {
   const id = useId()
   const escalated = ref(false)
   // The page is read after `pages` exists: it reads its cursor from it.
-  let list = absentQuery<{ page: ModerationFlag[], isDone: boolean, continueCursor: string } | null>()
+  let list = useLiveQuery<NonNullable<ModerationApiRefs['listModerationFlags']>>(undefined, 'skip')
   const pages = useCursorPages(() => `${escalated.value}:${PAGE_SIZE}`, () => list.data.value, () => list.isLoading.value)
   if (api.listModerationFlags) {
     list = useLiveQuery(api.listModerationFlags, () => ({ paginationOpts: { numItems: PAGE_SIZE, cursor: pages.cursor.value }, ...(escalated.value ? { escalated: true } : {}) }))
@@ -46,8 +46,9 @@ export function useModerationTab() {
     flags: computed(() => list.data.value?.page),
     /** The read answered that this caller is no administrator. */
     isRefused: computed(() => list.data.value === null),
-    isLoading: computed(() => list.isLoading.value),
-    error: computed(() => list.error.value),
+    isLoading: list.isLoading,
+    isReady: list.isReady,
+    error: list.error,
     when: (at: number) => formatDate(at, { dateStyle: 'medium', timeStyle: 'short' }, locale.value),
     /** What was checked, in the app's words: its stage and its id. */
     what: (flag: ModerationFlag) => [flag.stage, flag.subject].filter(Boolean).join(' · '),

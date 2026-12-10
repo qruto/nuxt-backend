@@ -649,6 +649,7 @@ Types: `ComponentTestKit`, `BackendTestAppOptions`, `TestFile`, `TestUploadOptio
 | `backendMockProvides()` | The mock's client and auth state under the base module's keys and its function tree under this package's, for a plain `mount()`: `mountSuspended` copies them from the Nuxt app, where each new mock is provided, but `mount()` starts an app of its own. |
 | `createBackendMock()` | A fake backend for an app's component and page tests: the package's composables and components, and the base module's own (`useQuery`, `<Authenticated>`, the page guard, …), read it instead of a deployment once `backendTestAliases` is in the Vitest project. |
 | `resetBackendMock()` | Forget every mock: the active one, the signed-out fallback and the session token the auth layer cached. |
+| `unawaited()` | A composable's return without its `then`, for an `async` test helper that hands one back. |
 
 Types: `RenderEmailOptions`, `BackendMock`, `BackendMockCall`, `BackendMockInit`, `BackendMockInvitation`, `BackendMockName`, `BackendMockState`, `BackendMockUser`, `BackendMockWorkspace`.
 

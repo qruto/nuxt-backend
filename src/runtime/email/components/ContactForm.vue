@@ -70,7 +70,7 @@ const { t, errorMessage } = form.labels
     </div>
     <form
       v-else
-      v-bind="form.bind.root.value"
+      v-bind="form.bind.root"
     >
       <slot
         name="fields"
@@ -81,23 +81,23 @@ const { t, errorMessage } = form.labels
           data-contact="label-name"
         >
           {{ t('name') }}
-          <input v-bind="form.bind.nameInput.value">
+          <input v-bind="form.bind.nameInput">
         </label>
         <label
           v-if="!form.signedIn.value"
           data-contact="label-email"
         >
           {{ t('email') }}
-          <input v-bind="form.bind.emailInput.value">
+          <input v-bind="form.bind.emailInput">
         </label>
         <label data-contact="label-message">
           {{ t('message') }}
           <textarea
-            v-bind="form.bind.messageInput.value"
+            v-bind="form.bind.messageInput"
             rows="6"
           />
         </label>
-        <p v-bind="form.bind.hint.value">
+        <p v-bind="form.bind.hint">
           {{ t('hint', { min: CONTACT_MESSAGE_MIN, max: CONTACT_MESSAGE_MAX }) }}
           <span data-contact="count">{{ t('count', { count: form.count.value, max: CONTACT_MESSAGE_MAX }) }}</span>
         </p>
@@ -106,9 +106,9 @@ const { t, errorMessage } = form.labels
           aria-hidden="true"
           data-contact="trap"
         >
-          <input v-bind="form.bind.honeypotInput.value">
+          <input v-bind="form.bind.honeypotInput">
         </div>
-        <button v-bind="form.bind.submit.value">
+        <button v-bind="form.bind.submit">
           {{ form.isPending.value ? t('sending') : t('send') }}
         </button>
         <p data-contact="disclosure">
@@ -116,12 +116,12 @@ const { t, errorMessage } = form.labels
         </p>
       </slot>
     </form>
-    <p v-bind="form.bind.status.value">
+    <p v-bind="form.bind.status">
       {{ form.announcement.value }}
     </p>
     <p
       v-if="form.error.value"
-      v-bind="form.bind.errorText.value"
+      v-bind="form.bind.errorText"
     >
       <slot
         name="error"

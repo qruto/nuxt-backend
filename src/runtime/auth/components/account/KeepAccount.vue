@@ -46,7 +46,7 @@ const { remember } = useOutcomeFocus(root, note, () => state.value === 'kept' ||
       </p>
       <button
         v-if="state !== 'kept' && state !== 'nothing'"
-        v-bind="bind.keep.value"
+        v-bind="bind.keep"
         @click.capture="remember"
       >
         {{ state === 'pending' ? t('keeping') : t('keep') }}
@@ -54,10 +54,10 @@ const { remember } = useOutcomeFocus(root, note, () => state.value === 'kept' ||
     </template>
     <p
       v-if="error"
-      v-bind="bind.error.value"
+      v-bind="bind.error"
     >
       {{ error }}
     </p>
-    <span v-bind="bind.status.value">{{ announcement }}</span>
+    <span v-bind="bind.status">{{ announcement }}</span>
   </div>
 </template>
