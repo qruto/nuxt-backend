@@ -246,7 +246,7 @@ export const seedStrips = internalMutation({
 /** How finely a variant split is cut, as `flagBucket` cuts it. */
 const VARIANT_BUCKETS = 10_000
 
-/** The variant an account's bucket lands in, by the weights (equal when none): the one `useExperiment` reads for it. */
+/** The variant an account's bucket lands in, by the weights (equal when none): the one `flags.variant` reads for it. */
 function variantOf(key: string, userId: string, variants: readonly string[], weights: readonly number[] | undefined): string {
   const shares = weights ?? variants.map(() => 1)
   const total = shares.reduce((sum, weight) => sum + weight, 0)
@@ -264,7 +264,7 @@ function variantOf(key: string, userId: string, variants: readonly string[], wei
  * variants, by account), as an administrator's account target and the
  * account's first read would: the account joins each flag's targets, so the
  * experiment runs for it, and its variant is recorded as exposed, with the
- * `experiment.exposed` event a first `useExperiment` read records. The
+ * `experiment.exposed` event a first `flags.variant` read records. The
  * variant is the one the flag's hash gives the account, so the page shows
  * the same. Returns the experiments it assigned, so a second run adds none.
  */

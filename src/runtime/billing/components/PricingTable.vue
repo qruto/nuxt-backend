@@ -88,8 +88,7 @@ const props = withDefaults(defineProps<{
    * $10/mo") and its real end date, from its start to its end, and its
    * checkout applies it. Not shown to a paying subscriber, whose plan
    * change takes no discount. Default: the campaign link's code
-   * (`?discount=`), when it is a promotion's, else the promotion a price
-   * test shows the person (an experiment's `discounts`).
+   * (`?discount=`), when it is a promotion's.
    */
   discount?: string
   /**
@@ -301,8 +300,8 @@ const planByKey = (key: string) => resolvedPlans.value.find(plan => plan.key ===
 /**
  * A checkout with the address's campaign, its discount code and UTM, in the
  * currency the card's price shows in (`usePricing().checkout`'s rules): the
- * table's own promotion (`discount`, else a price test's for a link with no
- * code) goes in the code's place on a product it is offered on, one discount
+ * table's own promotion (`discount`, else the campaign link's code) goes in
+ * the code's place on a product it is offered on, one discount
  * per checkout, and a discount the server refuses never blocks the purchase.
  */
 const { payIn, withCampaign } = pricingCheckout({

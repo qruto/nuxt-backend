@@ -139,9 +139,9 @@ export const backend = defineBackend({
       },
     },
   },
-  // An experiment: does a row of example ideas under the field lead to more
-  // finished strips? The strips page reads it with useExperiment, and the
-  // admin console's Analytics tab compares the variants by the goal.
+  // A flag with variants: an experiment the server still declares. 0.7 cuts
+  // experiments from the client, so no page reads it, and the strips page
+  // shows its example ideas to everyone.
   flags: {
     ideaExamples: {
       default: false,

@@ -1,6 +1,6 @@
 ---
 title: Grow your app
-description: "Launch in phases, make offers, keep people engaged and measure what works: waitlist and invites, promotions, gifts and referrals, lifecycle email and the cancel flow, the funnel and experiments, each inside the law."
+description: "Launch in phases, make offers, keep people engaged and measure what works: waitlist and invites, promotions, gifts and referrals, lifecycle email and the cancel flow, and the funnel, each inside the law."
 kind: landing
 capability: billing
 navigation:
@@ -111,13 +111,13 @@ Count what works inside your deployment, with no tracking script.
 | Engage | Ready-made lifecycle flows, the activation checklist, announcements and automations | Available | [Keep people engaged](/docs/build/growth/engage) |
 | Retain | Cancel with a reason, pause and resume | Available | [Manage subscriptions](/docs/build/billing/subscriptions) |
 | Retain | Save offers by reason and win-back emails | Available | [Handle cancellations and win people back](/docs/build/growth/engage/cancel-flow) |
-| Measure | The funnel, attribution, revenue and experiments | Available | [Measure growth](/docs/build/growth/measure) |
+| Measure | The funnel, attribution and revenue | Available | [Measure growth](/docs/build/growth/measure) |
 
 ## The rules they keep
 
 Every growth feature ships with the same defaults, listed once under [Guardrails on growth features](/docs/start/concepts/principles#guardrails-on-growth-features):
 
-- **Offers** show their real end date and the regular price. A price test is a disclosed discount, never a hidden price.
+- **Offers** show their real end date and the regular price, never a hidden price.
 - **Sharing** discloses its incentive, and the app never emails someone without an account on a user's behalf.
 - **Email** reaches marketing topics only with consent, carries one-click unsubscribe, and stops after six months of silence.
 - **Cancelling** takes one step. A save offer is one optional step, and never stands in the way of a legal right.

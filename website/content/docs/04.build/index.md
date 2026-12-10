@@ -57,7 +57,7 @@ Every group says what the provider does natively and what the package adds on to
   :::
 
   :::card{icon="i-lucide-trending-up" title="Grow your app" to="/docs/build/growth"}
-  Launch phases and the waitlist, promotions, referrals and gifts, lifecycle email, the cancel flow, and the funnel and experiments, within the law.
+  Launch phases and the waitlist, promotions, referrals and gifts, lifecycle email, the cancel flow, and the funnel, within the law.
   :::
 
   :::card{icon="i-lucide-layout-template" title="Pages and components" to="/docs/build/ui"}
