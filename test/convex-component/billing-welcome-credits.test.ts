@@ -47,15 +47,15 @@ vi.mock('../fixtures/registration/backend/billing.generated', async () => {
   const { stableId } = await import('../fixtures/polar-fake/state')
   const product = (key: string) => stableId('product', key)
   return {
-    catalog: {
-      sandbox: {
+    products: {
+      sandbox: { polar: {
         products: { 'free': product('free'), 'pro': product('pro'), 'pro:year': product('pro:year') },
         meters: { credits: { meterId: stableId('meter', 'credits'), eventName: 'credits', property: 'amount', unit: { one: 'credit', other: 'credits' } } },
         plans: { free: { month: product('free') }, pro: { month: product('pro'), year: product('pro:year') } },
         passes: { pro: { pass: product('pro-pass'), months: { 1: product('pro-gift-1'), 3: product('pro-gift-3'), 12: product('pro-gift-12') }, trialDays: 14 } },
         free: 'free',
         welcome: { meter: 'credits', units: 8 },
-      },
+      } },
     },
   }
 })
@@ -102,8 +102,8 @@ beforeEach(async () => {
   vi.stubGlobal('fetch', routeToFake(fake, FAKE))
   fake.ensureEndpoint(ENDPOINT, SECRET)
   ids = (await syncBillingCatalog(CATALOG, { rootDir: '.', environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun: false, adopt: {} })).ids
-  const { catalog } = await import('../fixtures/registration/backend/billing.generated') as { catalog: { sandbox: unknown } }
-  expect(ids).toEqual(catalog.sandbox)
+  const { products: catalog } = await import('../fixtures/registration/backend/billing.generated') as { products: { sandbox: { polar: unknown } } }
+  expect(ids).toEqual(catalog.sandbox.polar)
   await fake.idle()
 })
 

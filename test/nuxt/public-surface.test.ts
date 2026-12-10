@@ -556,7 +556,7 @@ const REGISTRY: Registry = SNAPSHOTS['.']!.registry!
 const NEXT_REGISTRY: Registry | undefined = NEXT['.']?.registry
 
 /** The experimental tier, by the names STABILITY.md lists. */
-const EXPERIMENTAL = ['./ai', 'useRoomPresence', 'useAiStream', 'useJob', 'useAdminInbox', 'useChat', 'useWorkflowStatus', 'useSandboxInbox', 'defineBackendTestApp', 'asUser', 'seedWorkspace', 'upload', 'drain', 'stubStorageFetch', 'seedBilling', 'seedCredits', 'TEST_PNG', 'TEST_STORAGE_URL', 'TEST_UNSAFE', 'TEST_UNSAFE_CODE', 'TEST_FAINT', 'TEST_KNOWN_ABUSE', 'fileExists', 'stubBillingProvider', 'StubBillingProviderOptions', 'TestBillingProvider', 'TestUsageEvent', 'DrainOptions', 'ComponentTestKit', 'BackendTestAppOptions', 'BackendTestApp', 'TestFile', 'TestUploadOptions', 'StubStorageFetchOptions', 'TestTimers', 'TestBilling', './test-utils', 'EmailPreview', 'forceColorScheme', 'CatalogQuota', 'QuotaUsage', 'PricedPlanGift', 'PricedGiftLength', 'useGiftForm', 'DIGITAL_CONTENT_CONSENT_TEXT', 'DIGITAL_CONTENT_CONSENT_VERSION', 'BILLING_CAPABILITIES', 'ProviderHttpError', 'ProviderUnsupportedError', 'billingProviderName', 'consentFromMetadata', 'consentMetadata', 'recordDigitalContentConsent', 'CommerceConfig']
+const EXPERIMENTAL = ['./ai', 'useRoomPresence', 'useAiStream', 'useJob', 'useAdminInbox', 'useChat', 'useWorkflowStatus', 'useSandboxInbox', 'defineBackendTestApp', 'asUser', 'seedWorkspace', 'upload', 'drain', 'stubStorageFetch', 'seedBilling', 'seedCredits', 'TEST_PNG', 'TEST_STORAGE_URL', 'TEST_UNSAFE', 'TEST_UNSAFE_CODE', 'TEST_FAINT', 'TEST_KNOWN_ABUSE', 'fileExists', 'stubBillingProvider', 'StubBillingProviderOptions', 'TestBillingProvider', 'TestUsageEvent', 'DrainOptions', 'ComponentTestKit', 'BackendTestAppOptions', 'BackendTestApp', 'TestFile', 'TestUploadOptions', 'StubStorageFetchOptions', 'TestTimers', 'TestBilling', './test-utils', 'EmailPreview', 'forceColorScheme', 'CatalogQuota', 'QuotaUsage', 'PricedPlanGift', 'PricedGiftLength', 'useGiftForm', 'DIGITAL_CONTENT_CONSENT_TEXT', 'DIGITAL_CONTENT_CONSENT_VERSION', 'BILLING_CAPABILITIES', 'ProviderHttpError', 'ProviderUnsupportedError', 'billingProviderName', 'consentFromMetadata', 'consentMetadata', 'recordDigitalContentConsent']
 
 /**
  * Experimental modules behind a stable import path, tagged on the module:
@@ -579,7 +579,6 @@ const EXPERIMENTAL_MEMBERS: Record<string, string> = {
   'CatalogPlan.gift': 'CatalogPlan.gift',
   'BillingCatalogIds.quotas': 'BillingCatalogIds.quotas',
   'BillingComponents.shardedCounter': 'BillingComponents.shardedCounter',
-  'SetupBillingConfig.commerce': 'setupBilling({ commerce })',
   'PricedPlan.quotas': 'PricedPlan.quotas',
   'PricedPlan.gift': 'PricedPlan.gift',
   'Billing.getQuota': 'billing.getQuota',

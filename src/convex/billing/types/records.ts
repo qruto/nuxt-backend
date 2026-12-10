@@ -147,6 +147,14 @@ export interface BillingCatalogIds {
   plans?: Record<string, Partial<Record<CatalogInterval, string>>>
   /** The keys of retired plans: archived at the provider, never sold again. */
   retired?: string[]
+  /**
+   * A provider id the catalog no longer sells → the product key it sold
+   * (`pro`, `pro:year`, a pack's). Stripe makes a new price when a
+   * price changes, and the subscribers of the old one stay on it: their
+   * plan, its features, quotas and credits read through this map. Never
+   * sold again.
+   */
+  superseded?: Record<string, string>
   /** The catalog keys of `products` that are credit packs: what a gift may buy. */
   packs?: string[]
   /**

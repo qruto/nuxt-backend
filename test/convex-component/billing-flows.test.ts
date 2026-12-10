@@ -54,15 +54,15 @@ vi.mock('../fixtures/registration/backend/billing.generated', async () => {
   const { stableId } = await import('../fixtures/polar-fake/state')
   const product = (key: string) => stableId('product', key)
   return {
-    catalog: {
-      sandbox: {
+    products: {
+      sandbox: { polar: {
         products: { pro: product('pro'), team: product('team'), starter: product('starter'), credits500: product('credits500') },
         plans: { pro: { month: product('pro') }, team: { month: product('team') }, starter: { month: product('starter') } },
         packs: ['credits500'],
         gifts: { credits500: product('credits500-gift') },
         meters: { credits: { meterId: stableId('meter', 'credits'), eventName: 'credits', property: 'amount' } },
         quotas: { projects: 'projects', exports: 'exports' },
-      },
+      } },
     },
   }
 })
@@ -215,8 +215,8 @@ async function subscribed(productId = ids.products.pro!) {
 
 describe('billing on the fake provider, end to end', () => {
   test('a catalog synced to the fake provider is the generated `sandbox` entry, and its products reach the deployment as webhooks', async () => {
-    const { catalog } = await import('../fixtures/registration/backend/billing.generated') as { catalog: { sandbox: unknown } }
-    expect(ids).toEqual(catalog.sandbox)
+    const { products: catalog } = await import('../fixtures/registration/backend/billing.generated') as { products: { sandbox: { polar: unknown } } }
+    expect(ids).toEqual(catalog.sandbox.polar)
     const products = await t.query(fn<'query'>('backend:getConfiguredProducts'), {}) as Record<string, { name: string } | undefined>
     expect(products.pro?.name).toBe('Pro')
     expect(products.credits500?.name).toBe('500 credits')

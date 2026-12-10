@@ -1,5 +1,5 @@
 import { BILLING_CAPABILITIES } from '../capabilities.js'
-import { constantTimeEqual, ENTITY_METADATA_KEY, idOf, loggableId, num, pathSegment, providerClient, providerUrl, sha256Hex, str } from '../http.js'
+import { constantTimeEqual, ENTITY_METADATA_KEY, idOf, loggableId, num, pathSegment, providerClient, providerUrl, sha256Hex, str, stringMetadata } from '../http.js'
 import type { ProviderCall } from '../http.js'
 import { everyPage } from '../listing.js'
 import type { BillingProvider, BillingProviderOptions, ProviderPage } from '../provider.js'
@@ -43,7 +43,42 @@ const PAGE_SIZE = 100
 type Raw = Record<string, unknown>
 type Search = { items?: unknown, pagination?: { next_page?: unknown } } | undefined
 
-/** The record a reader made of an answer, or the failure of an answer it could not read. */
+/**
+ * A product as Creem takes it, its catalog key as `external_id`. Both of
+ * Creem's writes change only the fields sent, so an update says what a
+ * product must not have as well: `trial_period_days: null` takes a trial
+ * off (the field's minimum is 1, and a create leaves it out). The tax
+ * category is set once, at creation.
+ */
+function creemProductBody(product: Parameters<BillingProvider['catalog']['upsert']>[0], write: 'create' | 'update'): Raw {
+  const [price] = product.prices
+  if (!price) throw new TypeError(`[nuxt-backend] billing sync: ${product.key} has no price to sell on Creem.`)
+  const trial = product.interval && product.trialDays ? { trial_period_days: product.trialDays } : product.interval && write === 'update' ? { trial_period_days: null } : {}
+  return {
+    name: product.name,
+    description: product.name,
+    price: price.amount,
+    currency: price.currency.toUpperCase(),
+    billing_type: product.interval ? 'recurring' : 'onetime',
+    billing_period: product.interval === 'year' ? 'every-year' : product.interval === 'month' ? 'every-month' : 'once',
+    ...(write === 'create' ? { tax_category: 'saas' } : {}),
+    ...trial,
+    external_id: product.key,
+    metadata: { key: product.key },
+    status: 'active',
+  }
+}
+
+/**
+ * The refusal of a catalog key another Creem product holds as its
+ * `external_id` (409): both products named, and how to settle it.
+ */
+function keyTakenError(key: string | null, productId: string | undefined, holder: string | undefined, cause: ProviderHttpError): Error {
+  const what = productId ? `product ${productId}` : 'a new product'
+  const by = holder ? `product ${holder}` : 'another product'
+  return new Error(`[nuxt-backend] billing sync: Creem refused the catalog key '${key}' as the \`external_id\` of ${what}: ${by} holds it. Archive ${by} in Creem or take its external id off${holder ? `, or adopt it instead with --adopt ${key}=${holder}` : ''}.`, { cause })
+}
+
 function readAs<T>(operation: string, read: T | null): T {
   if (read === null) throw new ProviderAnswerError('creem', operation)
   return read
@@ -129,12 +164,22 @@ export function createCreemProvider({ apiKey, environment, fetch: fetchImpl, tim
     return getSubscription(subscriptionId)
   }
 
+  const listProducts = () => everyPage('creem', 'product list', cursor => searched(call, 'product list', 'products/search', {}, cursor, creemProduct))
+  /** The 409 of a key another product holds, with that product looked up by the key; a listing that fails leaves it unnamed. */
+  const keyTaken = async (key: string | null, productId: string | undefined, cause: ProviderHttpError): Promise<Error> =>
+    keyTakenError(key, productId, await listProducts().then(products => products.find(each => each.key === key && each.id !== productId)?.id, () => undefined), cause)
+
   return {
     name: 'creem',
     environment,
     capabilities: BILLING_CAPABILITIES.creem,
     createCheckout: async (input) => {
-      if (input.trialDays) unsupported('open a checkout with trial days', 'a trial on Creem is the product\'s own (`trial_period_days`): set it on the product.')
+      // A trial is the checkout's (`trial_period_days`), for an owner whose one trial is unused. Creem cannot take a
+      // product's own trial off one checkout, so a subscription product that carries one is refused: it would run for everyone.
+      if (input.kind === 'subscription') {
+        const held = creemProduct(await get('product read', 'products', { product_id: queryId(input.productId) }))
+        if (held?.trialDays) unsupported('open a checkout on a product that carries its own trial', `a trial on Creem is set per checkout, and this product runs ${held.trialDays} days for every buyer: run \`npx nuxt-backend billing sync\` to take it off.`)
+      }
       // Creem's checkout takes a code, not a discount's id: the code is read from the discount.
       const discountCode = input.discountCode ?? (input.discountId ? readAs('discount read', str((await get('discount read', 'discounts', { discount_id: queryId(input.discountId) }))?.code)) : undefined)
       const created = await call<Raw | undefined>('checkout', {
@@ -143,6 +188,7 @@ export function createCreemProvider({ apiKey, environment, fetch: fetchImpl, tim
         body: {
           product_id: input.productId,
           discount_code: discountCode,
+          trial_period_days: input.kind === 'subscription' && input.trialDays ? input.trialDays : undefined,
           // The customer when the app knows one; else the address Creem makes one for, or finds one by.
           customer: input.customerId ? { id: input.customerId } : { email: input.entity.email },
           // Left out where Creem would refuse it: the buyer then lands on Creem's own page.
@@ -216,9 +262,26 @@ export function createCreemProvider({ apiKey, environment, fetch: fetchImpl, tim
     getRefund: async () => unsupported('read a refund or a dispute', 'Creem\'s API reads neither by id: `refund.created` and `dispute.created` carry all there is.'),
     getInvoice: async () => unsupported('read an invoice', 'Creem emails each receipt and lists invoices in its customer portal.'),
     catalog: {
-      list: () => everyPage('creem', 'product list', cursor => searched(call, 'product list', 'products/search', {}, cursor, creemProduct)),
-      upsert: async () => unsupported('write a product', 'the adapter reads Creem\'s catalog and does not write it: make the product in Creem\'s dashboard.'),
-      archive: async () => unsupported('archive a product', 'the adapter reads Creem\'s catalog and does not write it: archive the product in Creem\'s dashboard.'),
+      list: listProducts,
+      // A held product is updated by its id (`PATCH`), which also gives one made in the dashboard its catalog key as
+      // `external_id`; a new one is created, Creem's `POST` keying it by `external_id`.
+      upsert: async ({ id: productId, ...product }) => {
+        const body = creemProductBody(product, productId ? 'update' : 'create')
+        // Creem replaces `metadata` whole: a held product keeps its own keys beside the catalog's.
+        if (productId) body.metadata = { ...stringMetadata((await get('product read', 'products', { product_id: queryId(productId) }))?.metadata), key: product.key }
+        try {
+          return readAs('product write', creemProduct(productId
+            ? await call('product write', { method: 'PATCH', path: `products/${pathSegment(productId)}`, body })
+            : await call('product write', { method: 'POST', path: 'products', body })))
+        }
+        catch (error) {
+          if (error instanceof ProviderHttpError && error.statusCode === 409) throw await keyTaken(product.key, productId, error)
+          throw error
+        }
+      },
+      archive: async (productId) => {
+        await call('product archive', { method: 'PATCH', path: `products/${pathSegment(productId)}`, body: { status: 'archived' } })
+      },
     },
     verifyWebhook: async (body, headers, secrets, now = Date.now()) => {
       const verified = await verifyCreemDelivery(body, headers, secrets, now)

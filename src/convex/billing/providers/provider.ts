@@ -26,7 +26,7 @@ export interface BillingCapabilities {
   invoices: 'none' | 'link' | 'pdf'
   /** `signed`: the provider signs the query it appends to the success URL (Creem), and `finishCheckout` verifies it. `plain`: nothing to verify; the checkout is read back by id. */
   redirect: 'plain' | 'signed'
-  /** Whether a plan can start with a trial: its days sent with each checkout (`trialDays`: Polar, Stripe, Dodo), or the product's own where the checkout cannot set them (Creem `trial_period_days`). */
+  /** Whether a plan can start with a trial: its days sent with the checkout (`trialDays`), only for an owner whose one trial is unused. */
   trials: boolean
   /** Whether a discount code can be passed to, or typed at, the checkout. */
   discounts: boolean
@@ -61,7 +61,13 @@ export interface CheckoutInput {
   /** ISO 4217, where `capabilities.currencies`. */
   currency?: string
   locale?: string
-  /** The buyer's address as the server read it (never from the browser): Polar prices by it. */
+  /**
+   * The visitor's IP address, a location hint for Polar alone: it prefills
+   * the billing country and picks the currency on a session created
+   * server-side, both of which the buyer can change. It sets no price,
+   * entitlement or identity. Stripe, Dodo and Creem never send it: their
+   * hosted checkout reads the buyer's location itself.
+   */
   customerIpAddress?: string
   /** Strings only. `entity_id` is added by the adapter and cannot be overridden. */
   metadata?: Record<string, string>

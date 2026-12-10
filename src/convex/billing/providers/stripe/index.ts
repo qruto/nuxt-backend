@@ -83,6 +83,19 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl, ti
   const post = (operation: string, path: string, body: Raw, idempotencyKey?: string) =>
     call<Raw | undefined>(operation, { method: 'POST', path, body: stripeForm(body), ...(idempotencyKey ? { headers: { 'idempotency-key': idempotencyKey } } : {}) })
 
+  /**
+   * The Stripe product a catalog product's price goes on, by its key: the
+   * held price's (renamed, active again), else one a run made whose price
+   * then failed (it sells nothing and lists no price, so the search finds
+   * it), else a new one.
+   */
+  const catalogProduct = async (product: { key: string | null, name: string }, heldProduct: string | undefined): Promise<string> => {
+    const productId = heldProduct ?? (product.key === null ? undefined : str(stripeListed(await get('product search', 'products/search', { query: `metadata['key']:${searchValue(product.key)} AND active:'true'`, limit: 1 }))[0]?.id) ?? undefined)
+    if (!productId) return readAs('product creation', str((await post('product creation', 'products', { name: product.name, metadata: { key: product.key } }))?.id))
+    await post('product update', `products/${id(productId)}`, { name: product.name, active: true, metadata: { key: product.key } })
+    return productId
+  }
+
   const readSubscription = (subscriptionId: string) => get('subscription read', `subscriptions/${id(subscriptionId)}`, { expand: WHOLE })
   const subscriptionOf = (operation: string, answer: unknown): Subscription => readAs(operation, stripeSubscriptionOf(answer))
   const getSubscription = async (subscriptionId: string): Promise<Subscription> => subscriptionOf('subscription read', await readSubscription(subscriptionId))
@@ -310,11 +323,33 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl, ti
     catalog: {
       // What the package calls a product is a Stripe price: the id a checkout is opened with.
       list: () => everyStripePage(call, { operation: 'price list', path: 'prices', query: { expand: ['data.product', 'data.currency_options'] }, read: stripeProductOf }),
-      upsert: async () => {
-        throw new ProviderUnsupportedError('stripe', 'write the catalog', 'make the product and its price in the Stripe Dashboard, with the catalog key as the price\'s lookup key.')
+      // A product and its price, the catalog key as the price's lookup key. A price cannot change its amount: a new one takes the key over and the old one is archived.
+      upsert: async (product) => {
+        const [price] = product.prices
+        if (!price) throw new TypeError(`[nuxt-backend] billing sync: ${product.key} has no price to sell on Stripe.`)
+        const read = product.id ? await get('price read', `prices/${id(product.id)}`, { expand: ['product'] }) : undefined
+        const held = read ? stripeProductOf(read) : null
+        const productId = await catalogProduct(product, str((read?.product as Raw | undefined)?.id) ?? undefined)
+        const same = held && !held.archived && held.interval === product.interval && held.prices[0]?.currency === price.currency && held.prices[0]?.amount === price.amount
+        if (same) {
+          // An adopted price takes the catalog key as its lookup key: the next sync finds it by key.
+          if (held.key !== product.key) await post('price update', `prices/${id(held.id)}`, { lookup_key: product.key, transfer_lookup_key: true, metadata: { key: product.key } })
+          return { ...held, name: product.name, key: product.key }
+        }
+        const created = await post('price creation', 'prices', {
+          product: productId,
+          unit_amount: price.amount,
+          currency: price.currency,
+          ...(product.interval ? { recurring: { interval: product.interval } } : {}),
+          lookup_key: product.key,
+          transfer_lookup_key: true,
+          metadata: { key: product.key },
+        })
+        if (held) await post('price archive', `prices/${id(held.id)}`, { active: false })
+        return readAs('price creation', stripeProductOf({ ...created, product: { name: product.name, active: true } }))
       },
-      archive: async () => {
-        throw new ProviderUnsupportedError('stripe', 'archive a product', 'archive its price in the Stripe Dashboard.')
+      archive: async (priceId) => {
+        await post('price archive', `prices/${id(priceId)}`, { active: false })
       },
     },
     webhooks: {

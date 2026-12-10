@@ -19,7 +19,7 @@ A promotion gives a group of customers a better price for a while: a launch offe
 ## Declare it
 
 ```ts [backend/billing.catalog.ts]
-export default defineBillingCatalog({
+export default defineCatalog({
   plans: {
     pro: { name: 'Pro', prices: { month: 2900, year: 29000 } },
     studio: { name: 'Studio', prices: { month: 9900 } },

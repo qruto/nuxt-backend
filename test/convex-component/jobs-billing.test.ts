@@ -25,7 +25,7 @@ const backend = components.backend
 
 const billing = setupBilling(components as never, {
   email: { sendTemplate: async () => 'email_1' } as never,
-  catalog: { sandbox: { meters: { credits: { meterId: METER_ID, eventName: 'credits', property: 'amount' } } } } as never,
+  products: { sandbox: { polar: { meters: { credits: { meterId: METER_ID, eventName: 'credits', property: 'amount' } } } } } as never,
   accessToken: 'test-billing-token',
 })
 const rateLimiter = setupRateLimiter(components as never)

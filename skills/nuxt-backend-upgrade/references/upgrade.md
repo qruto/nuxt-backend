@@ -26,6 +26,7 @@ agent files and skills.
 
 | Was | Now |
 |---|---|
+| `defineBillingCatalog` | `defineCatalog` |
 | `formatBillingAmount()` | `formatMoney` |
 | `useBackendPagePath()` | `usePagePath` |
 | `useAdmin()` | `useAdminDirectory()` |
@@ -79,6 +80,21 @@ agent files and skills.
 | `nuxt-backend/notifications` | `nuxt-backend/email` | renamed |  |
 | `nuxt-backend/audit` | `nuxt-backend/events` | renamed |  |
 | `nuxt-backend/account` | `nuxt-backend/auth` | renamed |  |
+
+## [Exports take plainer names, and a `define` takes the thing itself](https://nuxt-backend.dev/docs/ship/releases/upgrade#exports-take-plainer-names-and-a-define-takes-the-thing-itself)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `defineBillingCatalog` | `defineCatalog` | renamed |  |
+
+## [Billing keeps its own records, and every provider runs one pipeline](https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `billing: { catalog }` | `billing: { catalog, products }` | reshaped | `catalog` is the catalog itself, `billing.catalog.ts`'s default export, and `products` the provider ids `billing sync` wrote, `billing.generated.ts`'s `products` (it was `catalog`): `import catalog from './billing.catalog'` and `import { products } from './billing.generated'` |
+| `commerce: { definition, products }` | `billing: { catalog, products }` | reshaped | one input on every provider: the catalog, and the ids `billing sync` writes for the provider `BILLING_PROVIDER` names; `products` is `{ sandbox: { polar: { products, meters }, stripe: … }, production: … }`, by billing environment and then provider, as `billing.generated.ts` exports it; on Polar, run `npx nuxt-backend billing sync` (and `--env production`) before the app imports `products`: the CLI reads a 0.6 file, one map per environment, as Polar's and writes the new shape, which is all the app reads |
+| `backend/billing.products.ts` | `backend/billing.generated.ts` | removed | on Stripe, Dodo and Creem, run `npx nuxt-backend billing sync` for each environment the file holds ids for: it adopts the products the file names (the same products, so every subscriber on them carries over), gives each the catalog key (Stripe's lookup key, Dodo's metadata, Creem's `external_id`), writes their ids to `billing.generated.ts`, and deletes the file once it has an id for each key the file names (a key the catalog no longer sells keeps it, said by name: remove that key, or the file); then import `products` from `./billing.generated` |
+| `npx nuxt-backend billing sync` | `npx nuxt-backend billing sync` | reshaped | it pushes the catalog to the provider `BILLING_PROVIDER` names: on Stripe, Dodo and Creem a product per paid plan price and pack, in the catalog's currency, with no trial of its own (the checkout carries it), and a retired plan's archived; on Stripe and Dodo it also sets the webhook endpoint |
 
 ## [Composables take their subject first, and billing reads one query](https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query)
 

@@ -68,14 +68,14 @@ const gifts = {
 }
 
 const BLOCKED = 'This address opted out of gifts.'
-const catalog = { sandbox: GENERATED }
+const catalog = { sandbox: { polar: GENERATED } }
 const billing = setupBilling(components as never, {
   email: gifts,
-  catalog,
+  products: catalog,
   canGift: (_ctx, { recipientEmail }) => recipientEmail === 'delivered+blocked@resend.dev' ? { allowed: false, message: BLOCKED } : true,
 })
 /** The same gifts, read by an app that bills each account on its own. */
-const perUser = setupBilling(components as never, { email: gifts, catalog, billTo: 'user' })
+const perUser = setupBilling(components as never, { email: gifts, products: catalog, billTo: 'user' })
 
 const http = httpRouter()
 http.route({ path: '/billing/events', method: 'POST', handler: httpActionGeneric((ctx, request) => billing.webhookHandler(ctx as never, request)) })

@@ -62,15 +62,14 @@ credits and gifts.
 
 ## Stripe, Dodo or Creem instead of Polar
 
-- `BILLING_PROVIDER=stripe|dodo|creem` sells through that merchant of record, and then
-  `setupBilling` needs `commerce: { definition, products: { sandbox, production } }`: the catalog's
-  default export and the provider's ids by catalog key (`pro`, `pro:year`, a pack's key; Stripe's
-  price ids, Dodo's and Creem's product ids). `billing sync` is Polar's only: create the products
-  in the provider's dashboard. Pricing reads the catalog and these ids as deployed, with no sync.
+- `BILLING_PROVIDER=stripe|dodo|creem` sells through that merchant of record from the same
+  `billing: { catalog, products }`: `npx nuxt-backend billing sync` creates or updates a product
+  per paid plan price and pack (`pro`, `pro:year`, a pack's key) in the catalog's currency, with
+  no trial of its own (the checkout carries it), and writes the ids to `billing.generated.ts`.
 - The same composables, credits, quotas, checkout and `/billing/events` route run on it; the
   component keeps the credit ledger and the orders. The free plan is the app's own there: no
   subscription row (`subscription` is null, `isFree` true). React to events with
-  `commerce.onEvent`, idempotent.
+  the `billing:event` hook, keyed on `event.id`.
 - A gift is a credit pack there, on Stripe and Dodo: the purchaser buys the pack itself (codes
   off), and the claim grants it from the ledger, with no checkout. Creem's page always takes a
   code, so gifts refuse there. A plan as a gift (a pass), catalog discounts, save

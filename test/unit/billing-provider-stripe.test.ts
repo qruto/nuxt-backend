@@ -228,6 +228,46 @@ const priceObject = (product: World['products'][number]): Json => ({ id: product
 const formList = (form: URLSearchParams, name: string): string[] => [...form].flatMap(([key, value]) => key.startsWith(`${name}[`) ? [value] : [])
 const missing = (): Response => new Response(JSON.stringify({ error: { type: 'invalid_request_error', code: 'resource_missing' } }), { status: 404 })
 
+/** The names of the products the fake made, by id, until a price sells one. */
+const productNames = new Map<string, string>()
+/** The catalog key of each product the fake made, as its `metadata[key]`. */
+const productKeys = new Map<string, string>()
+
+/** The fake's catalog writes: a product, its price (which takes the lookup key over), an update of either; `undefined` for any other write. */
+function writtenCatalog(route: string, form: URLSearchParams, world: World): unknown {
+  if (route === 'POST products') {
+    const id = `prod_made_${productNames.size + 1}`
+    productNames.set(id, form.get('name') ?? '')
+    productKeys.set(id, form.get('metadata[key]') ?? '')
+    return { id, object: 'product' }
+  }
+  if (route.startsWith('POST products/')) {
+    const id = route.slice('POST products/'.length)
+    for (const product of world.products) if (`prod_of_${product.id}` === id && form.get('name')) product.name = form.get('name')!
+    return { id, object: 'product' }
+  }
+  if (route === 'POST prices') {
+    const key = form.get('lookup_key')
+    for (const held of world.products) if (held.key === key) held.key = null
+    const interval = form.get('recurring[interval]') as 'month' | 'year' | null
+    const product = { id: `price_made_${world.products.length + 1}`, key, name: productNames.get(form.get('product') ?? '') ?? '', archived: false, interval, prices: [{ currency: form.get('currency') ?? '', amount: Number(form.get('unit_amount')) }], trialDays: null }
+    world.products.push(product)
+    return priceObject(product)
+  }
+  const price = world.products.find(held => route === `POST prices/${held.id}`)
+  if (price) {
+    if (form.has('active')) price.archived = form.get('active') === 'false'
+    // A lookup key given with transfer_lookup_key moves from the price that held it.
+    const key = form.get('lookup_key')
+    if (key) {
+      for (const held of world.products) if (held.key === key) held.key = null
+      price.key = key
+    }
+    return priceObject(price)
+  }
+  return undefined
+}
+
 /** The fake's answers to a write. */
 function written(route: string, form: URLSearchParams, world: World): unknown {
   if (route === 'POST checkout/sessions') return { ...base.session.data.object, id: 'cs_test_1', status: 'open', payment_status: 'unpaid', payment_intent: null, invoice: null, expires_at: seconds(Date.UTC(2026, 11, 2, 12)), url: world.url ?? 'https://checkout.stripe.com/c/pay/cs_test_1' }
@@ -241,6 +281,8 @@ function written(route: string, form: URLSearchParams, world: World): unknown {
     world.endpoints.push(endpoint)
     return { ...endpointObject(endpoint), secret: 'made-up' }
   }
+  const catalogWrite = writtenCatalog(route, form, world)
+  if (catalogWrite !== undefined) return catalogWrite
   const endpoint = world.endpoints.find(held => route === `POST webhook_endpoints/${held.id}`)
   if (!endpoint) return missing()
   endpoint.events = formList(form, 'enabled_events')
@@ -265,7 +307,13 @@ function api(request: SentRequest, world: World): unknown {
   if (path.startsWith('disputes/')) return disputeObject(world.refund)
   if (path === 'checkout/sessions') return list()
   if (path === 'promotion_codes') return list({ id: 'promo_1', object: 'promotion_code', active: true, code: query.get('code') })
+  if (path === 'products/search') {
+    const key = /metadata\['key'\]:'([^']*)'/.exec(query.get('query') ?? '')?.[1]
+    return { ...list(...[...productKeys].filter(([, held]) => held === key).map(([id]) => ({ id, object: 'product', active: true }))), object: 'search_result', next_page: null }
+  }
   if (path === 'customers/search') return { ...list(...(world.customerExists ? [{ id: 'cus_1', object: 'customer' }] : [])), object: 'search_result', next_page: null }
+  const held = world.products.find(product => path === `prices/${product.id}`)
+  if (held) return priceObject(held)
   if (path.startsWith('prices/')) return { id: path.split('/')[1], object: 'price', recurring: { interval: 'month', interval_count: 1 } }
   if (path === 'prices') return list(...world.products.map(priceObject))
   if (path === 'webhook_endpoints') return list(...world.endpoints.map(endpointObject))
@@ -665,11 +713,9 @@ describe('stripe, beyond the suite', () => {
       expect(await none.adapter.getInvoice('pi_1')).toEqual({ state: 'pending' })
     })
 
-    it('has no pause, no resume, no catalog writes and no signed redirect under Managed Payments', async () => {
+    it('has no pause, no resume and no signed redirect under Managed Payments', async () => {
       const { adapter, sent } = harness()
-      for (const call of [() => adapter.resumeSubscription('sub_1'), () => adapter.catalog.upsert({ key: 'studio', name: 'Studio', interval: 'month', prices: [], trialDays: null }), () => adapter.catalog.archive('price_1')]) {
-        await expect(call()).rejects.toBeInstanceOf(ProviderUnsupportedError)
-      }
+      await expect(adapter.resumeSubscription('sub_1')).rejects.toBeInstanceOf(ProviderUnsupportedError)
       expect(adapter.rotateSecret).toBeUndefined()
       expect(sent).toEqual([])
     })
@@ -709,5 +755,27 @@ describe('every page of a list', () => {
     })
     await expect(looping).rejects.toBeInstanceOf(ProviderAnswerError)
     expect(calls).toBe(2)
+  })
+})
+
+describe('stripe, adopting a price 0.6 sold (review of A3b1)', () => {
+  it('gives the price the catalog key as its lookup key, and makes no new price when nothing else differs', async () => {
+    const { adapter, world, routes } = harness()
+    world.products.push({ id: 'price_studio06', key: null, name: 'Studio', archived: false, interval: 'month', prices: [{ currency: 'usd', amount: 1200 }], trialDays: null })
+    const adopted = await adapter.catalog.upsert({ id: 'price_studio06', key: 'studio', name: 'Studio', interval: 'month', prices: [{ currency: 'usd', amount: 1200 }], trialDays: null })
+    expect(adopted).toMatchObject({ id: 'price_studio06', key: 'studio' })
+    expect(routes()).not.toContain('POST prices')
+    expect((await adapter.catalog.list()).find(product => product.id === 'price_studio06')?.key).toBe('studio')
+  })
+
+  it('finds a product a run made whose price then failed by its key, and prices it instead of making a second', async () => {
+    let failPrice = true
+    const { adapter, routes } = harness(request => request.method === 'POST' && request.url.pathname === '/v1/prices' && failPrice ? new Response(JSON.stringify({ error: { type: 'api_error' } }), { status: 500 }) : undefined)
+    const wanted = { key: 'credits500', name: '500 credits', interval: null, prices: [{ currency: 'usd', amount: 900 }], trialDays: null }
+    await expect(adapter.catalog.upsert(wanted)).rejects.toThrow()
+    failPrice = false
+    await adapter.catalog.upsert(wanted)
+    expect(routes().filter(route => route === 'POST products')).toHaveLength(1)
+    expect(routes()).toContain('GET products/search')
   })
 })

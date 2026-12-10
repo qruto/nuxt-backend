@@ -108,7 +108,7 @@ export function createRewards(
     requireProviderAccess('referral reward')
     // Where the backend keeps the records a pack is the ledger's to grant, once under the referral's key.
     if (adapter) {
-      const credits = adapter.config.definition.packs?.[pack]?.credits
+      const credits = adapter.catalog.packs?.[pack]?.credits
       if (!credits) throw backendError('not_ready', { reason: 'no_catalog' }, `[nuxt-backend] referral reward: the catalog has no credit pack ${pack}.`)
       await ctx.runMutation(components.backend.ledger.grantCredits, { userId: to.entityId, meterId: credits.meter, amount: credits.units, externalId: `referral:${referralId}`, source: 'pack', rollover: credits.rollover ?? true })
       return

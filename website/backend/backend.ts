@@ -4,9 +4,8 @@ import { defineBackend } from 'nuxt-backend/server'
 import { v } from 'convex/values'
 import { internal } from './_generated/api'
 import { internalAction } from './_generated/server'
-import definition from './billing.catalog'
-import { catalog } from './billing.generated'
-import { products } from './billing.products'
+import catalog from './billing.catalog'
+import { products } from './billing.generated'
 import { config } from './config.generated'
 import { presence } from './presence'
 import { routes } from './routes'
@@ -35,18 +34,6 @@ const SANDBOX_IDENTITY_HELP = 'The demo is a sandbox: accounts use a generated a
 /** Whether `email` may hold an account here: always, but on the public demo only a sandbox identity. */
 function admitsAddress(email: string): boolean {
   return !isDemo() || SANDBOX_IDENTITY.test(email.trim().toLowerCase())
-}
-
-// Stripe, Dodo and Creem sell from the catalog and each product's id there
-// (billing.products.ts); Polar ignores `commerce`, so `BILLING_PROVIDER`
-// alone switches the provider once those ids are in. Each of their products
-// sells in one currency, so they get the US dollar prices only, and the
-// pricing page offers no euro price they would refuse.
-const { plans: { studio }, packs: { credits100, credits500 } } = definition
-const inDollars = {
-  ...definition,
-  plans: { ...definition.plans, studio: { ...studio, prices: { usd: studio.prices.usd } } },
-  packs: { credits100: { ...credits100, price: credits100.price.usd }, credits500: { ...credits500, price: credits500.price.usd } },
 }
 
 // The whole backend, in one call. `config` carries the paths from
@@ -158,9 +145,12 @@ export const backend = defineBackend({
     quota: { files: 200, bytes: 500 * MB },
     stripMetadata: true,
   },
-  // The catalog is billing.catalog.ts, pushed with `npx nuxt-backend billing
-  // sync`, which writes its ids to billing.generated.ts.
-  billing: { catalog, commerce: { definition: inDollars, products } },
+  // The catalog is billing.catalog.ts, the same on every provider. `npx
+  // nuxt-backend billing sync` pushes it to the provider `BILLING_PROVIDER`
+  // names and writes its ids to billing.generated.ts as `products`. Where a
+  // product sells one currency (Stripe, Dodo, Creem), only the catalog's own
+  // prices are sold, and the pricing page offers no other.
+  billing: { catalog, products },
   // Moderation refuses a flagged photo (strips.ts); each image a job step
   // stores carries a signed C2PA manifest. A strip costs cents, so 5 dollars
   // a UTC day holds a busy demo day; the sandbox refuses AI without a limit.

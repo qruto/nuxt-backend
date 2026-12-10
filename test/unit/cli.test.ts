@@ -733,7 +733,7 @@ describe('doctor --fix', () => {
 
 describe('doctor — billing catalog', () => {
   // The catalog is imported for real (that is how `billing sync` reads it), so
-  // the fixture stays import-free: `defineBillingCatalog` is identity anyway.
+  // the fixture stays import-free: `defineCatalog` is identity anyway.
   function writeCatalog(source: string) {
     mkdirSync(join(rootDir, 'backend'), { recursive: true })
     writeFileSync(join(rootDir, 'backend/billing.catalog.ts'), source)

@@ -44,7 +44,21 @@ const ORDER_PAGE_SIZE = 25
 
 type Raw = Record<string, unknown>
 
-/** The record a reader made of an answer, or the failure of an answer it could not read. */
+/** A product as Dodo's `POST /products` and `PATCH /products/{id}` take it: its one price, recurring for a plan, once for a pack. A plan renews until it is canceled: its subscription period is Dodo's longest, 20 years (its docs: the subscription expires once the period ends, and 20 years is both the recommended value and the maximum). */
+function dodoProductBody(product: Parameters<BillingProvider['catalog']['upsert']>[0]): Raw {
+  const [price] = product.prices
+  if (!price) throw new TypeError(`[nuxt-backend] billing sync: ${product.key} has no price to sell on Dodo Payments.`)
+  const amount = { price: price.amount, currency: price.currency.toUpperCase(), discount: 0, purchasing_power_parity: false }
+  return {
+    name: product.name,
+    tax_category: 'saas',
+    metadata: { key: product.key },
+    price: product.interval
+      ? { type: 'recurring_price', ...amount, payment_frequency_count: 1, payment_frequency_interval: product.interval === 'year' ? 'Year' : 'Month', subscription_period_count: 20, subscription_period_interval: 'Year', trial_period_days: product.trialDays ?? 0 }
+      : { type: 'one_time_price', ...amount },
+  }
+}
+
 function readAs<T>(operation: string, read: T | null): T {
   if (read === null) throw new ProviderAnswerError('dodo', operation)
   return read
@@ -156,7 +170,8 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, time
           // After the caller's keys, so neither can be overridden. Dodo copies them onto the subscription and its payments.
           metadata: { ...input.metadata, [ENTITY_METADATA_KEY]: input.entity.id, entity_kind: input.entity.kind },
           discount_codes: codes.length ? codes : undefined,
-          subscription_data: input.kind === 'subscription' && input.trialDays ? { trial_period_days: input.trialDays } : undefined,
+          // Always set on a subscription: it overrides any trial the product's price carries, so one runs only where the server granted it (0 for none).
+          subscription_data: input.kind === 'subscription' ? { trial_period_days: input.trialDays ?? 0 } : undefined,
           // The page's language: Dodo takes a language (`en`, `es`), so a locale's region is left off.
           customization: input.locale ? { force_language: input.locale.split('-')[0]!.toLowerCase() } : undefined,
         },
@@ -299,11 +314,17 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, time
         } while (cursor)
         return all
       },
-      upsert: async () => {
-        throw new ProviderUnsupportedError('dodo', 'write the catalog', 'this adapter reads Dodo\'s products and does not write them: create the product in the Dodo dashboard and put its id in the catalog.')
+      // A product of one price; a trial is the price's own (`trial_period_days`), as a checkout's can be.
+      upsert: async (product) => {
+        const body = dodoProductBody(product)
+        if (product.id) {
+          await call('product update', { method: 'PATCH', path: `products/${id(product.id)}`, body })
+          return readAs('product read', readDodoProduct(await call('product read', { method: 'GET', path: `products/${id(product.id)}` })))
+        }
+        return readAs('product creation', readDodoProduct(await call('product creation', { method: 'POST', path: 'products', body })))
       },
-      archive: async () => {
-        throw new ProviderUnsupportedError('dodo', 'archive a product', 'this adapter does not write Dodo\'s products: archive it in the Dodo dashboard.')
+      archive: async (productId) => {
+        await call('product archive', { method: 'DELETE', path: `products/${id(productId)}` })
       },
     },
     webhooks: {

@@ -55,7 +55,7 @@ vi.mock('#dist/billing', async () => {
       fixture.heard.push(event)
       trip('hook')
     } }
-    fixture.billing = source.setupBilling(components, { ...config, catalog: undefined, lifecycle: { ...config.lifecycle, withdrawal: true }, commerce: { definition: CATALOG, products: { sandbox: fixture.ids } }, hooks })
+    fixture.billing = source.setupBilling(components, { ...config, lifecycle: { ...config.lifecycle, withdrawal: true }, catalog: CATALOG, products: { sandbox: { dodo: { products: fixture.ids, meters: {} } } }, hooks })
     return fixture.billing
   }
   return { ...source, setupBilling }

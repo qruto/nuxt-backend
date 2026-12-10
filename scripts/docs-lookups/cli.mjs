@@ -530,11 +530,11 @@ export const FINDING_DOCS = {
     fix: 'Move the account to a paid plan before launch: it has a monthly quota only.',
   },
   'billing-adapter-ids': {
-    checks: '`BILLING_PROVIDER` names Stripe, Dodo or Creem, so the checks that read Polar\'s organization, its webhook endpoint and its customers do not run. Every price of a paid plan still sold (`pro`, `pro:year`) and every pack has its id in `billing.products.ts` under the environment billed (`sandbox`, or `production` under `--prod`), with the provider\'s shape: a Stripe price (`price_…`), a Dodo product (`pdt_…`), a Creem product (`prod_…`). A gap warns in development.',
+    checks: 'Every price of a paid plan still sold (`pro`, `pro:year`) and every pack has its id in `billing.generated.ts` under the environment billed (`sandbox`, or `production` under `--prod`) and the provider `BILLING_PROVIDER` names, with that provider\'s shape: a Polar product (a UUID), a Stripe price (`price_…`), a Dodo product (`pdt_…`), a Creem product (`prod_…`). On Stripe, Dodo or Creem the checks that read Polar\'s organization, its webhook endpoint and its customers do not run, and a gap warns in development; on Polar only the shape is checked here, and the organization\'s checks say the rest.',
     fails: 'an id has another shape than the provider\'s',
     prelaunch: true,
     why: 'A catalog key with no id is not for sale, and a Stripe product id (`prod_…`) where its price id belongs fails every checkout of it.',
-    fix: 'Create the products in the provider\'s dashboard and put each id in `billing.products.ts` by catalog key ([Stripe, Dodo and Creem](/docs/services/merchants)).',
+    fix: 'Run `npx nuxt-backend billing sync` against the provider (with `--env production` for production): it creates or updates each product and writes its id to `billing.generated.ts` ([Stripe, Dodo and Creem](/docs/services/merchants)).',
   },
   'billing-adapter-token': {
     checks: 'On Stripe or Creem, `BILLING_ACCESS_TOKEN` visible here is a key of the environment billed: a test key for the sandbox, a live one for production; on Stripe, a secret or restricted key (`sk_…`, `rk_…`). No finding when it fits, without a token, or on Dodo, whose keys do not say. Not under `--prod`: the key that bills there is production\'s own, which doctor does not read.',

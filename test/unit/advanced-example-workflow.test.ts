@@ -14,7 +14,7 @@ type Definition = { handler: (step: unknown, args: { userId: string, email: stri
 function loadOnSignup(): Definition {
   const source = readFileSync(new URL('../../examples/advanced/backend/backend.ts', import.meta.url), 'utf8')
   const imports = [...source.matchAll(/^(?:import|export) .* from '(.+)'$/gm)].map(([, from]) => from)
-  expect(imports.sort()).toEqual(['../i18n/locales/fr.json', './_generated/api', './_generated/server', './billing.generated', './config.generated', 'convex/values', 'nuxt-backend/api', 'nuxt-backend/server'])
+  expect(imports.sort()).toEqual(['../i18n/locales/fr.json', './_generated/api', './_generated/server', './billing.catalog', './billing.generated', './config.generated', 'convex/values', 'nuxt-backend/api', 'nuxt-backend/server'])
   const body = ts.transpileModule(source.replace(/^(?:import .*|export \* from .*)$/gm, ''), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
   const exports: Record<string, unknown> = {}
   const stand = {
@@ -26,6 +26,7 @@ function loadOnSignup(): Definition {
     internalAction: () => ({}),
     internalMutation: () => ({}),
     catalog: {},
+    products: {},
     config: {},
     fr: {},
   }

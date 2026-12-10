@@ -68,9 +68,9 @@ vi.mock('#dist/billing', async () => {
     },
   } as unknown as Parameters<typeof source.setupBilling>[1]['email']
   const setupBilling: typeof source.setupBilling = (components, config) => {
-    const ids = config.catalog!.sandbox!
+    const ids = config.products!.sandbox!.polar!
     const { free: _free, ...noFree } = ids
-    const make = (catalog: typeof ids) => source.setupBilling(components, { ...config, email, catalog: { sandbox: catalog } })
+    const make = (catalog: typeof ids) => source.setupBilling(components, { ...config, email, products: { sandbox: { polar: catalog } } })
     built.instances = {
       billing: make(ids),
       trial: make({ ...ids, passes: { pro: { ...ids.passes!.pro!, trialDays: 14 } } }),
@@ -86,8 +86,8 @@ vi.mock('../fixtures/registration/backend/billing.generated', async () => {
   const { stableId } = await import('../fixtures/polar-fake/state')
   const product = (key: string) => stableId('product', key)
   return {
-    catalog: {
-      sandbox: {
+    products: {
+      sandbox: { polar: {
         products: { free: product('free'), pro: product('pro'), credits500: product('credits500') },
         plans: { free: { month: product('free') }, pro: { month: product('pro') } },
         free: 'free',
@@ -95,7 +95,7 @@ vi.mock('../fixtures/registration/backend/billing.generated', async () => {
         gifts: { credits500: product('credits500-gift') },
         passes: { pro: { pass: product('pro-pass'), months: { 1: product('pro-gift-1'), 3: product('pro-gift-3') } } },
         meters: { credits: { meterId: stableId('meter', 'credits'), eventName: 'credits', property: 'amount' } },
-      },
+      } },
     },
   }
 })
@@ -173,8 +173,8 @@ beforeEach(async () => {
   })
   fake.ensureEndpoint(ENDPOINT, SECRET)
   ids = (await syncBillingCatalog(CATALOG, { rootDir: '.', environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun: false, adopt: {} })).ids
-  const { catalog } = await import('../fixtures/registration/backend/billing.generated') as { catalog: { sandbox: unknown } }
-  expect(ids).toEqual(catalog.sandbox)
+  const { products: catalog } = await import('../fixtures/registration/backend/billing.generated') as { products: { sandbox: { polar: unknown } } }
+  expect(ids).toEqual(catalog.sandbox.polar)
   await fake.idle()
 })
 

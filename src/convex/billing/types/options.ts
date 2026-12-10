@@ -305,11 +305,13 @@ export type CheckoutOptions = {
    */
   currency?: string
   /**
-   * The visitor's IP address, for the provider's local pricing: it picks
+   * The visitor's IP address, a location hint for Polar alone: Polar picks
    * the currency and pre-fills the billing country from the address that
-   * creates the checkout, which is otherwise the deployment's. The
-   * `useBilling` checkout reads it from the app's server (`/api/backend/visitor-ip`)
-   * and sends it; nothing keeps it.
+   * creates the checkout, which is otherwise the deployment's. A hint only:
+   * the buyer can change both, and it sets no price, entitlement or
+   * identity. The `useBilling` checkout reads it from the app's server
+   * (`/api/backend/visitor-ip`) and sends it; nothing keeps it, and
+   * Stripe, Dodo and Creem never receive it.
    */
   customerIpAddress?: string
   /** Pre-filled customer details. */

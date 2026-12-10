@@ -2,7 +2,7 @@ import { checkoutsClientUpdate } from '@polar-sh/sdk/funcs/checkoutsClientUpdate
 import { checkoutsCreate } from '@polar-sh/sdk/funcs/checkoutsCreate.js'
 import { actionGeneric, type Auth, type GenericActionCtx, type GenericDataModel } from 'convex/server'
 import { v } from 'convex/values'
-import { providerTrialOf } from './catalog.js'
+import { providerTrialOf, trialDaysOf } from './catalog.js'
 import { adapterCall, catalogProductOf, polarOnly, pricesManyCurrencies } from './adapter.js'
 import { BILLING_ACCESS, type BillingContext } from './context.js'
 import type { BillingCustomers } from './customers.js'
@@ -91,16 +91,28 @@ function decodedName(name: string): string {
  * sent to the provider.
  */
 export function isIpAddress(value: string): boolean {
-  if (/^(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/.test(value)) return true
-  return value.length <= 45 && value.includes(':') && /^[\da-f:.]+$/i.test(value) && (value.match(/::/g)?.length ?? 0) <= 1
+  return IPV4.test(value) || isIpv6(value)
 }
 
-/** Days in each unit a checkout trial counts in. */
-const TRIAL_UNIT_DAYS = { day: 1, week: 7, month: 30, year: 365 } as const
+const IPV4 = /^(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/
+const HEX_GROUP = /^[\da-f]{1,4}$/i
 
-/** A trial in days, as an adapter provider takes it. */
-function trialDaysOf(trial: { interval: keyof typeof TRIAL_UNIT_DAYS, count?: number } | undefined): number | undefined {
-  return trial ? TRIAL_UNIT_DAYS[trial.interval] * (trial.count ?? 1) : undefined
+/**
+ * An IPv6 address: eight groups of one to four hex digits, or fewer around
+ * one `::`, the last two of them an IPv4 address where it ends in one.
+ */
+function isIpv6(value: string): boolean {
+  if (value.length > 45) return false
+  const halves = value.split('::')
+  if (halves.length > 2) return false
+  const groups = halves.map(half => (half === '' ? [] : half.split(':')))
+  const last = groups.at(-1)!
+  // An embedded IPv4 tail counts as two groups, and only at the very end.
+  const tail = last.at(-1)?.includes('.') ? last.pop()! : null
+  if (tail !== null && !IPV4.test(tail)) return false
+  if (!groups.flat().every(group => HEX_GROUP.test(group))) return false
+  const count = groups.flat().length + (tail === null ? 0 : 2)
+  return halves.length === 2 ? count <= 7 : count === 8
 }
 
 /** What a checkout carries beside the app's own metadata: the campaign, who opened it, the soft opt-in's box. */
@@ -402,10 +414,10 @@ export function createCheckout(
     const { userId } = entity
     if (options.discount !== undefined || options.discountId) throw polarOnly(mode.name, 'a discount of the catalog at checkout')
     // One provider product per catalog product, priced in one currency there: a second one can't be picked here.
-    if (options.currency && pricesManyCurrencies(mode.config.definition)) requireCapability('currencies', 'choose the currency at checkout')
+    if (options.currency && pricesManyCurrencies(mode.catalog)) requireCapability('currencies', 'choose the currency at checkout')
     if (options.subscriptionId) throw backendError('invalid_input', { field: 'subscriptionId' }, '[nuxt-backend] Billing: a checkout starts a subscription — switch a plan with updateSubscription (useBilling().changePlan).')
     const [productId, ...more] = options.productIds
-    const product = catalogProductOf(mode.config.definition, mode.ids, productId)
+    const product = catalogProductOf(mode.catalog, mode.ids, productId)
     if (!productId || more.length > 0 || !product) throw backendError('invalid_input', { field: 'productIds' }, `[nuxt-backend] Billing: a ${mode.name} checkout sells one product of the catalog.`)
     await requireNoHeldSubscription(ctx, userId, options)
     const profile = await profileOf(ctx, userId)

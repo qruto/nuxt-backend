@@ -45,7 +45,7 @@ const download = actionGeneric({
   },
 })
 // A refund through the package's billing, to the billing provider's fake: a sum meter as `billing sync` writes it.
-const metered = setupBilling(components as never, { email, accessToken: 'test-billing-token', catalog: { sandbox: { meters: { credits: { meterId: 'meter_credits', eventName: 'credits', property: 'amount' } } } } as never })
+const metered = setupBilling(components as never, { email, accessToken: 'test-billing-token', products: { sandbox: { polar: { meters: { credits: { meterId: 'meter_credits', eventName: 'credits', property: 'amount' } } } } } as never })
 const refund = actionGeneric({
   args: { userId: v.string(), value: v.number(), externalId: v.string() },
   handler: async (ctx, { userId, value, externalId }) => metered.refundCredits(ctx as never, { userId, meter: 'credits', value, externalId }),

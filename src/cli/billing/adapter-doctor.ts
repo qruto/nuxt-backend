@@ -1,14 +1,11 @@
-import { existsSync } from 'node:fs'
-import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { type BillingCatalog, isFreePlan, planProductKey, pricedIntervals } from '../../convex/billing/catalog'
 import { meterUsageFindings } from './doctor'
 import { billingProviderName, isAdapterProvider } from '../../convex/billing/providers/index'
 import type { BillingProviderName } from '../../convex/billing/providers/types'
 import { finding, type PreflightFinding } from '../../findings'
-import { resolveFunctionsDir } from '../../scaffold'
+import { loadGenerated } from './generated'
 
-// --- doctor on Stripe, Dodo and Creem: the catalog against billing.products.ts ---
+// --- doctor on Stripe, Dodo and Creem: the catalog against billing.generated.ts ---
 
 /** A provider the neutral adapters serve. */
 type AdapterName = Exclude<BillingProviderName, 'polar'>
@@ -27,21 +24,28 @@ export function adapterProviderOf(env: Record<string, string | undefined>): Adap
 const PROVIDER_LABEL: Record<AdapterName, string> = { stripe: 'Stripe Managed Payments', dodo: 'Dodo Payments', creem: 'Creem' }
 
 /** What an id at each provider looks like: a Stripe price, a Dodo or a Creem product. */
-const ID_SHAPE: Record<AdapterName, { prefix: string, what: string }> = {
-  stripe: { prefix: 'price_', what: 'a price id (price_…), not the product\'s (prod_…)' },
-  dodo: { prefix: 'pdt_', what: 'a product id (pdt_…)' },
-  creem: { prefix: 'prod_', what: 'a product id (prod_…)' },
+const ID_SHAPE: Record<BillingProviderName, { shaped: (id: string) => boolean, what: string }> = {
+  polar: { shaped: id => /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(id), what: 'a product id (a UUID)' },
+  stripe: { shaped: id => id.startsWith('price_'), what: 'a price id (price_…), not the product\'s (prod_…)' },
+  dodo: { shaped: id => id.startsWith('pdt_'), what: 'a product id (pdt_…)' },
+  creem: { shaped: id => id.startsWith('prod_'), what: 'a product id (prod_…)' },
 }
 
-/** The ids `billing.products.ts` names, by environment. */
-type AdapterProducts = { sandbox?: Record<string, string>, production?: Record<string, string> }
+/** The catalog keys whose id is not shaped as the provider's, each with its id. */
+const misshapenIds = (name: BillingProviderName, ids: Record<string, string>): string[] =>
+  Object.entries(ids).filter(([, id]) => typeof id === 'string' && id !== '' && !ID_SHAPE[name].shaped(id)).map(([key, id]) => `${key} (${id})`)
 
-/** The app's `billing.products.ts` (`products`, by environment), or `null` when there is none; a file that does not import throws. */
-export async function loadAdapterProducts(rootDir: string): Promise<AdapterProducts | null> {
-  const path = join(rootDir, resolveFunctionsDir(rootDir), 'billing.products.ts')
-  if (!existsSync(path)) return null
-  const module = await import(pathToFileURL(path).href) as { products?: AdapterProducts }
-  return module.products ?? null
+/**
+ * Polar's ids in the environment billed, shaped as Polar's: an id of
+ * another provider's under `polar` (an id map edited by hand, or copied
+ * from an app on another provider) fails every checkout of its product.
+ * No finding when every id is a UUID: the organization's checks say the rest.
+ */
+export async function polarIdFindings(rootDir: string, environment: 'sandbox' | 'production'): Promise<PreflightFinding[]> {
+  const ids = await loadGenerated(rootDir).then(map => map[environment]?.polar?.products ?? {}, () => ({}))
+  const misshapen = misshapenIds('polar', ids)
+  if (misshapen.length === 0) return []
+  return [finding('billing-adapter-ids', 'fail', `billing.generated.ts names ${misshapen.join(', ')} for Polar in ${environment}: Polar takes ${ID_SHAPE.polar.what}, so their checkout fails.`, `Run \`npx nuxt-backend billing sync${environment === 'production' ? ' --env production' : ''}\` with BILLING_PROVIDER unset (Polar): it writes Polar's own ids.`)]
 }
 
 /** The catalog keys an adapter provider needs an id for: every price of a paid plan still sold, and every pack. */
@@ -71,7 +75,7 @@ function tokenProblem(name: AdapterName, token: string, environment: 'sandbox' |
 /**
  * Doctor's billing checks when `BILLING_PROVIDER` names Stripe, Dodo or
  * Creem: Polar's organization checks do not apply, and what decides a sale
- * is the catalog with `billing.products.ts`. Each paid plan price and pack
+ * is the catalog with the ids `billing sync` wrote to `billing.generated.ts`. Each paid plan price and pack
  * has an id in the environment billed, shaped as the provider's; the token
  * is the environment's; the catalog's promotions and a plan's usage
  * prices, which are Polar's, are named as not sold there. Under --prod neither local check runs: the
@@ -110,23 +114,22 @@ export async function adapterBillingFindings(rootDir: string, catalog: BillingCa
 /** Every product the provider sells has its id in the environment billed, shaped as the provider's. */
 export async function adapterIdFindings(rootDir: string, catalog: BillingCatalog, name: AdapterName, environment: 'sandbox' | 'production', launched = true): Promise<PreflightFinding[]> {
   const label = PROVIDER_LABEL[name]
-  let products: AdapterProducts | null
+  let ids: Record<string, string>
   try {
-    products = await loadAdapterProducts(rootDir)
+    ids = (await loadGenerated(rootDir))[environment]?.[name]?.products ?? {}
   }
   catch (error) {
-    return [finding('billing-adapter-ids', 'fail', `billing.products.ts does not load (${error instanceof Error ? error.message : String(error)}): the backend that imports it does not deploy, and nothing is for sale on ${label}.`, 'Fix the file so it exports `products`: { sandbox, production }, each an id by catalog key.')]
+    return [finding('billing-adapter-ids', 'fail', `${error instanceof Error ? error.message : String(error)}`, 'Fix billing.generated.ts, or delete it and run `npx nuxt-backend billing sync` again.')]
   }
-  const ids = products?.[environment] ?? {}
   const shape = ID_SHAPE[name]
-  const hint = `Create the products in ${label}'s ${environment === 'production' ? 'live mode' : 'test mode'}, and put each id in billing.products.ts under \`${environment}\`, by catalog key: https://nuxt-backend.dev/docs/services/merchants`
-  const misshapen = Object.entries(ids).filter(([, id]) => typeof id === 'string' && id !== '' && !id.startsWith(shape.prefix)).map(([key, id]) => `${key} (${id})`)
+  const hint = `Run \`npx nuxt-backend billing sync${environment === 'production' ? ' --env production' : ''}\`: it creates the products in ${label}'s ${environment === 'production' ? 'live mode' : 'test mode'} and writes their ids to billing.generated.ts.`
+  const misshapen = misshapenIds(name, ids)
   if (misshapen.length > 0) {
-    return [finding('billing-adapter-ids', 'fail', `billing.products.ts names ${misshapen.join(', ')} in ${environment}: ${label} takes ${shape.what}, so their checkout fails.`, hint)]
+    return [finding('billing-adapter-ids', 'fail', `billing.generated.ts names ${misshapen.join(', ')} in ${environment}: ${label} takes ${shape.what}, so their checkout fails.`, hint)]
   }
   const missing = adapterProductKeys(catalog).filter(key => !ids[key])
-  if (missing.length === 0) return [finding('billing-adapter-ids', 'pass', `BILLING_PROVIDER is ${name}: every paid plan price and pack has its ${label} id in ${environment} (billing.products.ts). The checks that read Polar's organization do not apply.`)]
-  const gap = `billing.products.ts has no ${environment} id for ${missing.join(', ')}`
+  if (missing.length === 0) return [finding('billing-adapter-ids', 'pass', `BILLING_PROVIDER is ${name}: every paid plan price and pack has its ${label} id in ${environment} (billing.generated.ts). The checks that read Polar's organization do not apply.`)]
+  const gap = `billing.generated.ts has no ${environment} id for ${missing.join(', ')}`
   // Nothing sells before the launch, and a sandbox gap is a product left out on purpose as often as not.
   return [finding('billing-adapter-ids', environment === 'production' && launched ? 'fail' : 'warn', `${gap}: they are not for sale${environment === 'production' && launched ? ' in production' : ''}.`, hint)]
 }

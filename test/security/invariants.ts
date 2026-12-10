@@ -28,7 +28,7 @@ export const GROUPS: readonly { name: string, held: string }[] = [
   { name: 'Functions and access', held: 'The tests read the deployed function list of the starter and of the package\'s component and fail on a function with no argument check, no return check or no access level. They then call each function as a member of another workspace, a former member, an administrator on a visit and someone who is not an administrator, and expect a refusal.' },
   { name: 'Webhooks', held: 'The tests send every provider\'s verifier tampered bodies, old timestamps, short secrets and oversized payloads, then deliver each event twice and expect the second delivery to change nothing.' },
   { name: 'Errors and links', held: 'The tests fail on any function or log line that passes a raw error message on, and on any provider link that is not https or opens without `noopener`.' },
-  { name: 'Trust in input', held: 'The tests fail on a function that reads something the browser sent when the server can know it itself, and check provider metadata against your customer records.' },
+  { name: 'Trust in input', held: 'The tests fail on a value the browser sends that sets a price, an entitlement or an identity, and check provider metadata against your customer records.' },
   { name: 'Defaults', held: 'The tests call the starter\'s functions with no option set and expect rate limits to apply, and search its public build output for secret names and key prefixes.' },
   { name: 'Code scanning', held: '`pnpm test:security` reports what the static analysis flags. Silencing a finding needs a written reason, and the count of silenced findings may only go down.' },
 ]
@@ -44,7 +44,7 @@ export const INVARIANTS: readonly Invariant[] = [
   { id: 'S8', group: 'Webhooks', statement: 'The record of deliveries already seen is kept for a limited time per provider, not capped by a row count.', protects: 'A burst of deliveries pushing real ones out of the record, so a replay runs again', tests: [] },
   { id: 'S9', group: 'Errors and links', statement: 'An internal error message never reaches a browser or the delivery log.', protects: 'Leaking stack traces, ids or provider details', tests: [] },
   { id: 'S10', group: 'Errors and links', statement: 'A link to a billing provider is always `https` and opens with `noopener`.', protects: 'A downgraded page, or an opened page that reaches back into yours', tests: [] },
-  { id: 'S11', group: 'Trust in input', statement: 'Nothing the browser sends is trusted for what the server can know itself: the checkout IP address is read on the server.', protects: 'A customer faking where they are at checkout', tests: [] },
+  { id: 'S11', group: 'Trust in input', statement: 'Client-supplied values are hints only: none sets a price, an entitlement or an identity (the checkout IP is a Polar location hint).', protects: 'A customer choosing their own price, plan or account from the browser', tests: [] },
   { id: 'S15', group: 'Trust in input', statement: 'A provider\'s metadata is checked against your customer records before it is trusted.', protects: 'A forged or mismatched event crediting the wrong customer', tests: [] },
   { id: 'S12', group: 'Defaults', statement: 'Rate limits are on by default, for every function that takes a limit.', protects: 'Sign-in code spam and scripted abuse of your endpoints', tests: [] },
   { id: 'S13', group: 'Defaults', statement: 'The starter\'s public output names no secret and no key prefix.', protects: 'A secret or key leaking into pages anyone can download', tests: [] },

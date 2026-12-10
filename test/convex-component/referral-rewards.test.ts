@@ -67,8 +67,8 @@ vi.stubEnv('AUTH_SECRET', 'referral-rewards-secret-0123456789abcdefghijkl')
 
 const components = componentsGeneric() as unknown as { backend: ComponentApi<'backend'> }
 const email = setupEmail(components as never)
-const catalog = { sandbox: GENERATED }
-const billing = setupBilling(components as never, { email, catalog })
+const catalog = { sandbox: { polar: GENERATED } }
+const billing = setupBilling(components as never, { email, products: catalog })
 /** The app's program: a discount for the friend, a pack for the referrer, one reward a month across the program. */
 const referrals = setupReferrals(components as never, {
   billing,
@@ -85,7 +85,7 @@ const months = setupReferrals(components as never, { billing, rewards: { referre
 /** A program beside a billing setup with the app's own entity resolver: it can only attribute sign-ups. */
 const ownResolver = setupBilling(components as never, {
   email,
-  catalog,
+  products: catalog,
   resolveEntity: async (ctx) => {
     const identity = await ctx.auth.getUserIdentity()
     return identity ? { userId: identity.subject, email: String(identity.email ?? '') } : null

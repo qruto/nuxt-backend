@@ -384,7 +384,7 @@ runtime, the CLI's doctor and the docs read it from.
 | <a id="refunds"></a> `refunds` | `"none"` \| `"partial"` \| `"full"` | `partial`: any amount up to the order's (Polar, Stripe, Dodo). `full`: the whole transaction only (Creem, `POST /v1/refunds { transaction_id }`). |
 | <a id="invoices"></a> `invoices` | `"none"` \| `"link"` \| `"pdf"` | `link`: a hosted page (Polar, Stripe). `pdf`: the bytes, which the package proxies (Dodo). `none`: Creem emails each receipt and has no endpoint. |
 | <a id="redirect"></a> `redirect` | `"plain"` \| `"signed"` | `signed`: the provider signs the query it appends to the success URL (Creem), and `finishCheckout` verifies it. `plain`: nothing to verify; the checkout is read back by id. |
-| <a id="trials"></a> `trials` | `boolean` | Whether a plan can start with a trial: its days sent with each checkout (`trialDays`: Polar, Stripe, Dodo), or the product's own where the checkout cannot set them (Creem `trial_period_days`). |
+| <a id="trials"></a> `trials` | `boolean` | Whether a plan can start with a trial: its days sent with the checkout (`trialDays`), only for an owner whose one trial is unused. |
 | <a id="discounts-1"></a> `discounts` | `boolean` | Whether a discount code can be passed to, or typed at, the checkout. |
 | <a id="meters-1"></a> `meters` | `boolean` | Whether the provider keeps usage meters the credit ledger can mirror its spends to (`usage.ingest`). |
 | <a id="catalog"></a> `catalog` | `boolean` | Whether `catalog.upsert` and `catalog.archive` are implemented, so `billing sync` writes the catalog instead of checking it. |
@@ -423,7 +423,7 @@ A subscription as an adapter reads one, from a webhook or from the API.
 | <a id="cancelatperiodend"></a> `cancelAtPeriodEnd` | `boolean` | Whether it ends at the period's end instead of renewing. |
 | <a id="currentperiodstart"></a> `currentPeriodStart` | `number` | When the current period started. A grant of plan credits is keyed by it (`(subscriptionId, periodStart)`), so every adapter must report it: Polar `current_period_start`, Stripe the item's `current_period_start` (API 2025-03-31 moved it off the subscription), Dodo `previous_billing_date`, Creem `current_period_start_date`. |
 | <a id="currentperiodend"></a> `currentPeriodEnd` | `number` \| `null` | When the period ends and the next charge falls; `null` once ended. |
-| <a id="trialend"></a> `trialEnd` | `number` \| `null` | When the trial ends, while one runs or after it did; `null` for none. Creem takes a trial from the product (`trial_period_days`), not the checkout. |
+| <a id="trialend"></a> `trialEnd` | `number` \| `null` | When the trial ends, while one runs or after it did; `null` for none. |
 | <a id="endedat"></a> `endedAt` | `number` \| `null` | When it ended; `null` while it runs. |
 | <a id="amount"></a> `amount` | `number` \| `null` | What each renewal charges before tax, as the provider bills it; `null` where its payload does not say (Creem). |
 | <a id="currency-1"></a> `currency` | `string` \| `null` | - |
@@ -1270,6 +1270,7 @@ The environment-keyed id map `nuxt-backend billing sync` generates.
 | <a id="products-1"></a> `products?` | `Record`\<`string`, `string`\> | Product key → provider product id: packs by their catalog key, a plan's monthly price by the plan's key and its yearly one as `<plan>:year`. A retired plan's products stay listed, so a subscriber's plan still reads back by its key; the checkout never sells them. |
 | <a id="plans-2"></a> `plans?` | `Record`\<`string`, `Partial`\<`Record`\<[`CatalogInterval`](#cataloginterval), `string`\>\>\> | Plan key → its product per priced interval, retired plans included. |
 | <a id="retired-2"></a> `retired?` | `string`[] | The keys of retired plans: archived at the provider, never sold again. |
+| <a id="superseded"></a> `superseded?` | `Record`\<`string`, `string`\> | A provider id the catalog no longer sells → the product key it sold (`pro`, `pro:year`, a pack's). Stripe makes a new price when a price changes, and the subscribers of the old one stay on it: their plan, its features, quotas and credits read through this map. Never sold again. |
 | <a id="packs-2"></a> `packs?` | `string`[] | The catalog keys of `products` that are credit packs: what a gift may buy. |
 | <a id="gifts"></a> `gifts?` | `Record`\<`string`, `string`\> | Pack key → the provider id of its private gift product: the same prices, no benefits, bought by a purchaser for someone else. Never sold on its own, so it is outside `products` and the checkout allow-list. |
 | <a id="passes"></a> `passes?` | `Record`\<`string`, [`CatalogPassIds`](#catalogpassids)\> | Plan key → its gift as a plan pass: the private purchase product per length in months (`months`, keyed `'3'`) and the one free pass product that carries the plan's benefits (`pass`). Neither is sold on its own. `trialDays` marks the plan whose trial is a reverse trial: every new workspace starts on its pass for that many days. |
@@ -1804,22 +1805,6 @@ caller has a `null` identity.
 
 ***
 
-### CommerceConfig
-
-**`Experimental`**
-
-What billing sells through a provider on the neutral adapters: see
-[SetupBillingConfig.commerce](#commerce).
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="definition"></a> `definition` | [`BillingCatalog`](#billingcatalog) | **`Experimental`** The catalog, as `billing.catalog.ts` defines it. |
-| <a id="products-2"></a> `products` | `Partial`\<`Record`\<`"sandbox"` \| `"production"`, `Record`\<`string`, `string`\>\>\> | **`Experimental`** Catalog key → the provider's id for what its checkout sells (a product id, or a price id where the provider sells prices), per billing environment: packs by their key, a plan's monthly price by the plan's key and its yearly one as `<plan>:year`. The free plan needs none: it is the app's own. |
-
-***
-
 ### SetupBillingConfig
 
 #### Properties
@@ -1833,7 +1818,6 @@ What billing sells through a provider on the neutral adapters: see
 | <a id="paths"></a> `paths?` | `Partial`\<[`BackendPaths`](/docs/reference/api/auth#backendpaths)\> | The app's paths, from the `paths.generated.ts` the Nuxt module writes from nuxt.config: the plan-pass and renewal emails link billing managers to `{SITE_URL}{paths.settings}` (`pages.settings`, `/settings` by default). |
 | <a id="accesstoken"></a> `accessToken?` | `string` | Provider access token. Defaults to the required `BILLING_ACCESS_TOKEN` env var. |
 | <a id="webhooksecret"></a> `webhookSecret?` | `string` | Webhook signature secret. Defaults to the required `BILLING_WEBHOOK_SECRET` env var. |
-| <a id="products-3"></a> `products?` | `Record`\<`string`, `string`\> | Friendly product keys → provider product ids (`{ pro: '…' }`), so a current subscription reads with its `productKey`. Usually supplied via `catalog`; an explicit map wins. Not with `commerce`, whose `products` is the map. |
 | <a id="trustedorigins"></a> `trustedOrigins?` | `string`[] | Origins, besides `SITE_URL`'s, a checkout, a gift checkout or the customer portal may send the buyer back to (`['https://app.example.com']`) — a second domain the app is served from, say. Every other return or embed URL is refused as `invalid_input`. On a `development` `BACKEND_ENVIRONMENT` local origins are trusted too: loopback on any port, and `.localhost` names over https. |
 | <a id="billto"></a> `billTo?` | `"user"` \| `"workspace"` | Who owns subscriptions and credits: the active workspace (`'workspace'`, the default — members share the workspace's plan and credits) or the individual user (`'user'`, for B2C apps without shared billing). With `'workspace'` the entity is a workspace, and every call checks the caller's membership and role in it, read fresh from the member table: members read and spend, its owner and admins also buy and manage (see [BillingAccessRule](#billingaccessrule)). With `'user'` the caller manages their own billing, or whatever entity your `resolveEntity` returns for them. |
 | <a id="resolveentity"></a> `resolveEntity?` | (`ctx`, `rule?`) => `Promise`\<[`BillingEntity`](#billingentity) \| `null`\> | Resolve the billing entity yourself, in place of the identity claims `billTo` reads. One resolver for every context: the reactive reads (`getCurrentSubscription`, `getFeatures`, `getCredits`), checkout and the portal, spends and the subscription lifecycle. It is called with every context, signed in or not, so it must return `null` when `ctx.auth.getUserIdentity()` does: reads then answer `null`, and provider operations refuse. With `billTo: 'workspace'` what it returns must be a workspace the caller belongs to: every billing call, the gifts included, reads their membership and role in it fresh; an entity of your own (a team in your own tables) goes with `billTo: 'user'`, where your resolver is the check. When a call checks its caller it hands the resolver its [BillingAccessRule](#billingaccessrule) too: refuse a caller who may not have that access by throwing a refusal (`backendError('forbidden', { reason: 'not_billing_manager' })`), which the reads answer as `null`, or by returning `null`. Treat a missing rule as the strictest case: refuse anything but `access: 'member'` to a caller who may only read. `billing.resolveEntity`, which checks nobody, passes none. **Guarantee** - Runs: in every billing function's ctx: a query, a mutation or an action - Delivery: on every billing call, the reads included - Order: before the call reads or writes anything - When it throws: a refusal it throws answers the reads with `null` and refuses the rest - Idempotency: a read only; return `null` when there is no identity |
@@ -1846,9 +1830,9 @@ What billing sells through a provider on the neutral adapters: see
 | `giftLimit.max?` | `number` | - |
 | `giftLimit.days?` | `number` | - |
 | <a id="checkoutdiscount"></a> `checkoutDiscount?` | (`ctx`, `input`) => \| `string` \| `Promise`\<`string` \| `null` \| `undefined`\> \| `null` \| `undefined` | Pick a server-side discount for a plan's checkout: the key of a catalog discount, or `null` for none. It runs on every checkout of a catalog plan that names no discount of its own (no `discount`, `discountCode` or `discountId`), from `<PricingTable>`, `useBilling().checkout` and `billing.checkout` alike: the place to give a cohort its price, such as founder pricing for accounts made before a launch. It decides who qualifies; the provider still checks the discount's dates, caps and per-customer limit, and one it no longer redeems (ended, used up) is dropped: the checkout opens again without it, at the regular price. A discount that applies to none of the checkout's products is never sent. A key the catalog does not have throws, naming it. `userId` is the person checking out, `entityId` the billing entity that pays (the workspace, with `billTo: 'workspace'`). **Guarantee** - Runs: in the checkout's action ctx, after the caller and every input are checked - Delivery: once per checkout of a catalog plan that names no discount of its own - Order: before the provider checkout is created - When it throws: the checkout fails with the error - Idempotency: a read only |
-| <a id="credits-2"></a> `credits?` | `Record`\<`string`, [`CreditMeterConfig`](#creditmeterconfig)\> | Named credit meters: spend by friendly name (`spendCredits({ meter: 'credits' })`, `useCredits({ meter: 'credits' })`) instead of provider meter ids. Usually supplied via `catalog`; explicit entries here win. |
-| <a id="catalog-1"></a> `catalog?` | `Partial`\<`Record`\<`"sandbox"` \| `"production"`, [`BillingCatalogIds`](#billingcatalogids) \| `undefined`\>\> | The environment-keyed id map generated by `nuxt-backend billing sync` (`backend/billing.generated.ts`): fills `products` and `credits` for the deployment's billing environment, so provider UUIDs live in exactly one generated file. Explicit `products`/`credits` config wins. |
-| <a id="commerce"></a> `commerce?` | [`CommerceConfig`](#commerceconfig) | **`Experimental`** What billing sells through a provider on the neutral adapters, read when `BILLING_PROVIDER` is `stripe`, `dodo` or `creem` (and refused without it there): the catalog itself (`billing.catalog.ts`'s default export), whose plans, packs, features, quotas and credit grants the app keeps where no provider holds them, and the provider's id for each of its products, by catalog key and billing environment. `billing sync` writes Polar's ids only: create the products in the provider's dashboard and name them here. **Example** `import definition from './billing.catalog' setupBilling(components, { email, commerce: { definition, products: { sandbox: { 'studio': 'price_123', 'studio:year': 'price_456', 'credits100': 'price_789' }, }, }, })` |
+| <a id="credits-2"></a> `credits?` | `Record`\<`string`, [`CreditMeterConfig`](#creditmeterconfig)\> | Named credit meters: spend by friendly name (`spendCredits({ meter: 'credits' })`, `useCredits({ meter: 'credits' })`) instead of provider meter ids. Usually read from the catalog's meters by `products`; explicit entries here win. |
+| <a id="catalog-1"></a> `catalog?` | [`BillingCatalog`](#billingcatalog) | The catalog, `billing.catalog.ts`'s default export (`defineCatalog`): the one source of what billing sells on every provider, its plans, packs, meters, features, quotas and credit grants. |
+| <a id="products-2"></a> `products?` | `Partial`\<`Record`\<`"sandbox"` \| `"production"`, \| `Partial`\<`Record`\<[`BillingProviderName`](#billingprovidername-3), [`BillingCatalogIds`](#billingcatalogids) \| `undefined`\>\> \| `undefined`\>\> | The provider's id of each catalog product, by billing environment and then by provider, as `nuxt-backend billing sync` writes them (`backend/billing.generated.ts`'s `products`). The deployment reads its own billing environment's, for the provider `BILLING_PROVIDER` names (Polar when it names none): one deployment may switch providers, and each sells with its own ids. **Example** `import catalog from './billing.catalog' import { products } from './billing.generated' defineBackend({ ...config, billing: { catalog, products } })` |
 | <a id="lifecycle"></a> `lifecycle?` | [`BillingLifecycle`](#billinglifecycle) | The billing lifecycle beyond the provider's own: save offers by cancellation reason for the cancel flow, the abandoned-checkout hand-off, the annual renewal reminder for short cycles, and the EU withdrawal button. Each is off until named. **Example** `setupBilling(components, { catalog, email, lifecycle: { saveOffers: { too_expensive: { discount: 'stay30' }, unused: { pause: { months: 2 } } }, abandonedCheckout: true, renewalReminders: true, withdrawal: true, }, })` |
 | <a id="onunknownevent"></a> `onUnknownEvent?` | (`ctx`, `event`) => `Promise`\<`void`\> | Called for an **authentic** (signature-verified) webhook event whose type this package's provider SDK cannot parse — e.g. an event newer than the installed package. The delivery is acknowledged with 202 when it returns, so an unknown type never puts the endpoint into a retry loop; a throw answers 500, and the provider redelivers. **Guarantee** - Runs: in the webhook's HTTP action, for a verified event of a type this package does not know - Delivery: at least once: answered 202 when it returns, and redelivered when it throws - Order: as the provider delivers: no order across events - When it throws: logged as `handler_error`, answered 500, and the provider retries - Idempotency: key what it writes on the event's id |
 
@@ -2465,7 +2449,7 @@ a discount by id are the server's choice, through [Billing.checkout](#checkout).
 | <a id="metadata-2"></a> `metadata?` | `Record`\<`string`, `string`\> | The app's own keys: none the package reads back (see `RESERVED_METADATA_KEYS`). |
 | <a id="locale"></a> `locale?` | `string` | BCP-47 language tag for the checkout UI. |
 | <a id="currency-5"></a> `currency?` | `string` | The currency to pay in, lower-case ISO 4217: one the catalog prices every product of the checkout in (`getPricing` lists them), else the checkout is refused as `invalid_input` (`currency`). Omit for the catalog's own. |
-| <a id="customeripaddress"></a> `customerIpAddress?` | `string` | The visitor's IP address, for the provider's local pricing: it picks the currency and pre-fills the billing country from the address that creates the checkout, which is otherwise the deployment's. The `useBilling` checkout reads it from the app's server (`/api/backend/visitor-ip`) and sends it; nothing keeps it. |
+| <a id="customeripaddress"></a> `customerIpAddress?` | `string` | The visitor's IP address, a location hint for Polar alone: Polar picks the currency and pre-fills the billing country from the address that creates the checkout, which is otherwise the deployment's. A hint only: the buyer can change both, and it sets no price, entitlement or identity. The `useBilling` checkout reads it from the app's server (`/api/backend/visitor-ip`) and sends it; nothing keeps it, and Stripe, Dodo and Creem never receive it. |
 | <a id="prefill"></a> `prefill?` | [`CheckoutPrefill`](#checkoutprefill) | Pre-filled customer details. |
 | <a id="customfields-3"></a> `customFields?` | `Record`\<`string`, `string` \| `number` \| `boolean`\> | Values for the organization's custom checkout fields, keyed by field slug. |
 | <a id="requirebillingaddress"></a> `requireBillingAddress?` | `boolean` | Require the full billing address, not just the country. |
@@ -2733,13 +2717,15 @@ the doctor and the docs read. `getBillingAccess` returns the current
 provider's column, and the server checks it before it calls the provider
 (`requireCapability`, inside the package). A capability is `true` (or more than
 `none`) only once its adapter does it and the conformance suite covers
-it: `catalog` and `erasure` are `false` on Stripe, Dodo and Creem until
-their adapters write a catalog and (Stripe) delete a customer; Dodo and
-Creem have no endpoint that deletes one. `meters` is `false` on Dodo and
-Creem though both have usage meters, and on Stripe, where meters under
-Managed Payments are unverified: none was run on a sandbox. `trials` is
-`false` on Creem until its adapter sets the product's own
-`trial_period_days`, which no checkout can change.
+it: `erasure` is `false` on Dodo and Creem, which have no endpoint that
+deletes a customer. `catalog` is `true` everywhere: `billing sync` writes
+each provider's products. `meters` is `false` on Dodo and Creem though
+both have usage meters, and on Stripe, where meters under Managed
+Payments are unverified: none was run on a sandbox. A trial is the
+checkout's on every provider, sent only for an owner whose one trial is
+unused; `billing sync` keeps it off the products, as a product's own
+would run for every buyer (Creem cannot take one off a checkout, Dodo's
+checkout sets 0 days over it).
 
 - Stripe Managed Payments: docs.stripe.com/payments/managed-payments
 - Dodo Payments: docs.dodopayments.com/api-reference
@@ -2773,10 +2759,10 @@ The checkbox's text, in English. Translate it with the app's labels; the record 
 
 ## Functions
 
-### defineBillingCatalog()
+### defineCatalog()
 
 ```ts
-function defineBillingCatalog<Catalog>(catalog): Catalog;
+function defineCatalog<Catalog>(catalog): Catalog;
 ```
 
 Declare the billing catalog (typed identity: its keys stay literal, so
@@ -2802,7 +2788,7 @@ Declare the billing catalog (typed identity: its keys stay literal, so
 #### Example
 
 ```ts
-export default defineBillingCatalog({
+export default defineCatalog({
   meters: { credits: {} },
   plans: {
     pro: { name: 'Pro', prices: { month: 2900, year: 29000 },

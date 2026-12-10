@@ -42,8 +42,8 @@ vi.mock('../fixtures/registration/backend/billing.generated', async () => {
   const { stableId } = await import('../fixtures/polar-fake/state')
   const product = (key: string) => stableId('product', key)
   return {
-    catalog: {
-      sandbox: {
+    products: {
+      sandbox: { polar: {
         products: { free: product('free'), pro: product('pro'), credits500: product('credits500') },
         plans: { free: { month: product('free') }, pro: { month: product('pro') } },
         free: 'free',
@@ -51,7 +51,7 @@ vi.mock('../fixtures/registration/backend/billing.generated', async () => {
         gifts: { credits500: product('credits500-gift') },
         passes: { pro: { pass: product('pro-pass'), months: { 1: product('pro-gift-1'), 3: product('pro-gift-3'), 12: product('pro-gift-12') } } },
         meters: { credits: { meterId: stableId('meter', 'credits'), eventName: 'credits', property: 'amount' } },
-      },
+      } },
     },
   }
 })
@@ -159,8 +159,8 @@ async function send(ada: Caller, item: Record<string, unknown>) {
 
 describe('the catalog\'s gift as a pass', () => {
   test('billing sync makes a purchase product per length and one free pass product, outside the products', async () => {
-    const { catalog } = await import('../fixtures/registration/backend/billing.generated') as { catalog: { sandbox: unknown } }
-    expect(ids).toEqual(catalog.sandbox)
+    const { products: catalog } = await import('../fixtures/registration/backend/billing.generated') as { products: { sandbox: { polar: unknown } } }
+    expect(ids).toEqual(catalog.sandbox.polar)
     expect(Object.keys(ids.products)).not.toContain('pro-pass')
     const pass = Object.values(fake.state.products).find(product => product.id === ids.passes!.pro!.pass)!
     expect(pass).toMatchObject({ recurringInterval: 'month', visibility: 'private' })

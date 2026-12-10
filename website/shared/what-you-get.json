@@ -635,7 +635,7 @@
       "kind": "Setup helpers",
       "items": [
         {
-          "name": "defineBillingCatalog",
+          "name": "defineCatalog",
           "to": "/docs/reference/api/billing"
         },
         {

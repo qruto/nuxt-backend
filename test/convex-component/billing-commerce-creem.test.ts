@@ -24,7 +24,7 @@ vi.mock('#dist/billing', async () => {
   nameFunctionsUnderBackend()
   const { CATALOG } = await import('./commerce-suite')
   const setupBilling: typeof source.setupBilling = (components, config) => {
-    fixture.billing = source.setupBilling(components, { ...config, catalog: undefined, lifecycle: { ...config.lifecycle, withdrawal: true }, commerce: { definition: CATALOG, products: { sandbox: fixture.ids } } })
+    fixture.billing = source.setupBilling(components, { ...config, lifecycle: { ...config.lifecycle, withdrawal: true }, catalog: CATALOG, products: { sandbox: { creem: { products: fixture.ids, meters: {} } } } })
     return fixture.billing
   }
   return { ...source, setupBilling }
@@ -65,6 +65,8 @@ commerceSuite({
     PAID.clear()
     return stubApi('test-api.creem.io', '/v1/', (call, state) => {
       if (call.path === 'checkouts') return json({ id: 'ch_1', checkout_url: 'https://creem.io/test/checkout/ch_1' })
+      // A plan's product as `billing sync` leaves it: no trial of its own, which the checkout carries.
+      if (call.path === 'products') return json({ id: call.query.get('product_id'), object: 'product', name: 'Pro', price: 1200, currency: 'USD', billing_type: 'recurring', billing_period: 'every-month', status: 'active', trial_period_days: null })
       if (call.path === 'customers/billing') return json({ customer_portal_link: 'https://creem.io/test/portal/cust_1' })
       if (call.path === 'refunds') return json({ id: 'ref_1', object: 'refund', status: 'pending', refund_amount: 1440, refund_currency: 'USD', transaction: { id: call.body.transaction_id }, created_at: Date.now() })
       if (call.path === 'subscriptions') return state.subscriptions[call.query.get('subscription_id') ?? ''] ? json(state.subscriptions[call.query.get('subscription_id')!]) : undefined

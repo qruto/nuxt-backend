@@ -5,15 +5,15 @@ import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import schema from '../../templates/panels/backend/schema'
 
 // templates/panels/backend on another merchant of record: the template's own
-// backend.ts with `BILLING_PROVIDER=stripe` and the ids a developer puts in
-// billing.products.ts. Setting the env var is all it takes, so the template
+// backend.ts with `BILLING_PROVIDER=stripe` and the ids `billing sync` writes
+// to billing.generated.ts. Setting the env var is all it takes, so the template
 // sells its own catalog there with no other change. Pricing reads the
 // catalog and the free plan is the app's own; only a checkout calls Stripe.
 
 const PANELS = '../../templates/panels/backend/'
 const PRICES = { 'studio': 'price_studio_month', 'studio:year': 'price_studio_year', 'credits100': 'price_pack_100', 'credits500': 'price_pack_500' }
 
-vi.mock('../../templates/panels/backend/billing.products', () => ({ products: { sandbox: PRICES } }))
+vi.mock('../../templates/panels/backend/billing.generated', () => ({ products: { sandbox: { stripe: { products: PRICES, meters: {} } } } }))
 
 vi.stubEnv('BILLING_PROVIDER', 'stripe')
 vi.stubEnv('BILLING_ACCESS_TOKEN', 'sk_test_panels')
@@ -46,8 +46,9 @@ afterAll(() => {
   vi.restoreAllMocks()
 })
 
-describe('templates/panels/backend on BILLING_PROVIDER=stripe', () => {
-  test('prices Studio and the packs by the ids in billing.products.ts, and starts the free plan with its credits', async () => {
+// Each test builds the Panels backend whole: a full run's load has taken one past the default 5 s.
+describe('templates/panels/backend on BILLING_PROVIDER=stripe', { timeout: 30_000 }, () => {
+  test('prices Studio and the packs by the ids in billing.generated.ts, and starts the free plan with its credits', async () => {
     const t = testApp()
     const ada = await asUser(t, { email: 'ada@example.com' })
     expect(await t.action(internalFn('backend:startFreePlan'), { entityId: ada.workspaceId! })).toBe('started')

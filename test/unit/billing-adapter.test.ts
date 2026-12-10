@@ -93,12 +93,20 @@ describe('an adapter at the package boundary', () => {
   test('needs the catalog on an adapter provider, and is off on Polar', () => {
     expect(adapterOf({}, undefined, 'sandbox', 'k')).toBeNull()
     expect(adapterOf({}, 'polar', 'sandbox', 'k')).toBeNull()
-    expect(() => adapterOf({}, 'stripe', 'sandbox', 'k')).toThrow(/needs `commerce: \{ definition, products \}`/)
-    expect(() => adapterOf({ commerce: { definition: CATALOG, products: {} }, products: { pro: 'price_old' } }, 'stripe', 'sandbox', 'k')).toThrow(/drop the top-level `products`/)
-    const adapter = adapterOf({ commerce: { definition: CATALOG, products: { production: IDS } } }, 'creem', 'production', 'k')!
+    expect(() => adapterOf({}, 'stripe', 'sandbox', 'k')).toThrow(/pass `billing: \{ catalog, products \}`/)
+    // No ids for the environment billed: nothing is for sale, and the adapter still builds.
+    expect(adapterOf({ catalog: CATALOG, products: { sandbox: { stripe: { products: IDS, meters: {} } } } }, 'stripe', 'production', 'k')!.ids.products?.pro).toBeUndefined()
+    const adapter = adapterOf({ catalog: CATALOG, products: { production: { creem: { products: IDS, meters: {} } } } }, 'creem', 'production', 'k')!
     expect(adapter.ids.products?.pro).toBe('price_pro')
     expect(adapter.client().name).toBe('creem')
     expect(adapter.client()).toBe(adapter.client())
+  })
+
+  test('reads the ids of the provider it sells with, never another\'s: one deployment may switch BILLING_PROVIDER (review of A3b1)', () => {
+    const products = { sandbox: { polar: { products: { pro: '7e57bd5d-52dc-47c6-9521-1de92771493c' }, meters: {} }, dodo: { products: { pro: 'pdt_pro' }, meters: {} } } }
+    expect(adapterOf({ catalog: CATALOG, products }, 'dodo', 'sandbox', 'k')!.ids.products?.pro).toBe('pdt_pro')
+    // No Creem ids yet: nothing sells on Creem, rather than Dodo's or Polar's ids going to Creem's checkout.
+    expect(adapterOf({ catalog: CATALOG, products }, 'creem', 'sandbox', 'k')!.ids.products?.pro).toBeUndefined()
   })
 })
 

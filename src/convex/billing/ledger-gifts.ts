@@ -59,7 +59,7 @@ export function createLedgerGifts(context: BillingContext, adapter: BillingAdapt
   const requireSupported = (args: { plan?: string, currency?: string }): void => {
     if (name === 'creem') throw polarOnly(name, 'a gift')
     if (args.plan !== undefined) throw polarOnly(name, 'a plan as a gift')
-    if (args.currency !== undefined && pricesManyCurrencies(adapter.config.definition)) context.requireCapability('currencies', 'choose the currency at checkout')
+    if (args.currency !== undefined && pricesManyCurrencies(adapter.catalog)) context.requireCapability('currencies', 'choose the currency at checkout')
   }
 
   /**
@@ -95,7 +95,7 @@ export function createLedgerGifts(context: BillingContext, adapter: BillingAdapt
 
   /** A pack's credits as the catalog has them now: what a gift bought today holds. */
   const packCredits = (packKey: string | undefined): NonNullable<GiftRecord['packCredits']> | undefined => {
-    const pack = packKey ? adapter.config.definition.packs?.[packKey] : undefined
+    const pack = packKey ? adapter.catalog.packs?.[packKey] : undefined
     return pack ? { meter: pack.credits.meter, units: pack.credits.units, rollover: pack.credits.rollover ?? true } : undefined
   }
 

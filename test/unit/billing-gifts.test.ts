@@ -99,8 +99,7 @@ const config = {
   email,
   accessToken: 'oat_test',
   // A plan and a credit pack; `billing sync` made the pack's gift twin. The deployment delivers mail live, so it bills in production too.
-  products: { pro: 'p1', credits500: 'p_pack' },
-  catalog: { production: { gifts: { credits500: 'p_pack_gift' } } },
+  products: { production: { polar: { products: { pro: 'p1', credits500: 'p_pack' }, gifts: { credits500: 'p_pack_gift' }, meters: {} } } },
   trustedOrigins: ['https://app'],
 }
 
@@ -463,7 +462,7 @@ describe('buying a gift', () => {
   })
 
   it('is not_ready for a pack billing sync has not made a gift product for', async () => {
-    const unsynced = setupBilling(components, { ...config, catalog: undefined } as never)
+    const unsynced = setupBilling(components, { ...config, products: { production: { polar: { ...config.products.production.polar, gifts: undefined } } } } as never)
     await expect(giftCheckout(unsynced)(world().ctx, giftArgs)).rejects.toMatchObject({ data: { code: 'not_ready', reason: 'no_catalog' } })
   })
 

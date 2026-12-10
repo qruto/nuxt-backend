@@ -55,7 +55,7 @@ const recorded: Array<{ type: string, data?: unknown, actor?: unknown, subjectId
 const audit = { recordBackendEvent: vi.fn(async (_ctx: unknown, event: { type: string }) => void recorded.push(event)) }
 
 const catalog = {
-  sandbox: {
+  sandbox: { polar: {
     products: { 'free': 'prod_free', 'pro': 'prod_pro', 'pro:year': 'prod_pro_year', 'starter': 'prod_starter', 'legacy': 'prod_legacy' },
     plans: { free: { month: 'prod_free' }, pro: { month: 'prod_pro', year: 'prod_pro_year' }, starter: { month: 'prod_starter' }, legacy: { month: 'prod_legacy' } },
     free: 'free',
@@ -63,11 +63,11 @@ const catalog = {
     discounts: {
       flat5: { id: 'disc_flat', name: 'Five off', amountOff: { usd: 500 }, duration: 'once', productIds: ['prod_pro'] },
     },
-  },
+  } },
 }
 
 function make(lifecycle: SetupBillingConfig['lifecycle'], extra: Partial<SetupBillingConfig> = {}) {
-  return setupBilling(components, { email, audit, accessToken: 'oat_test', billTo: 'user', trustedOrigins: ['https://app'], lifecycle, catalog, ...extra } as SetupBillingConfig)
+  return setupBilling(components, { email, audit, accessToken: 'oat_test', billTo: 'user', trustedOrigins: ['https://app'], lifecycle, products: catalog, ...extra } as SetupBillingConfig)
 }
 
 /** A context whose component answers come from `answers` by reference name. */

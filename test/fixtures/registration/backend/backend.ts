@@ -8,9 +8,10 @@
 // config.generated.ts or billing.generated.ts beside it. Never built or
 // typechecked here (no codegen).
 import { defineBackend } from 'nuxt-backend/server'
-import { catalog } from './billing.generated'
+import catalog from './billing.catalog'
+import { products } from './billing.generated'
 import { config } from './config.generated'
 
 export * from 'nuxt-backend/api'
 
-export const backend = defineBackend({ ...config, billing: { catalog } })
+export const backend = defineBackend({ ...config, billing: { catalog, products } })

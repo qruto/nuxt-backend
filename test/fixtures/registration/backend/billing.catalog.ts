@@ -2,7 +2,7 @@
 // @ts-nocheck
 // Verbatim copy of templates/starter/backend, present so the scaffolder finds
 // every default file in place. Never built or typechecked (no codegen here).
-import { defineBillingCatalog } from 'nuxt-backend/billing'
+import { defineCatalog } from 'nuxt-backend/billing'
 
 // Your billing catalog as code: meters, plans, packs, feature benefits, and
 // the checkout fields they collect. Push it with
@@ -19,7 +19,7 @@ import { defineBillingCatalog } from 'nuxt-backend/billing'
 // the provider dashboard, or publish it under a new key. Retire a plan with
 // `retired: true` — its subscribers keep it, nobody new buys it — rather
 // than deleting it.
-export default defineBillingCatalog({
+export default defineCatalog({
   meters: { credits: {} },
   plans: {
     starter: {

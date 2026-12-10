@@ -42,9 +42,9 @@ vi.stubEnv('AUTH_SECRET', 'revenue-window-secret-0123456789abcdefghijklmn')
 const components = componentsGeneric()
 const email = setupEmail(components as never)
 vi.stubEnv('BILLING_ACCESS_TOKEN', '')
-const tokenless = setupBilling(components as never, { email, catalog: { sandbox: GENERATED } })
+const tokenless = setupBilling(components as never, { email, products: { sandbox: { polar: GENERATED } } })
 vi.stubEnv('BILLING_ACCESS_TOKEN', 'polar_oat_fake')
-const billing = setupBilling(components as never, { email, catalog: { sandbox: GENERATED } })
+const billing = setupBilling(components as never, { email, products: { sandbox: { polar: GENERATED } } })
 
 const testApp = defineBackendTestApp(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),

@@ -8,13 +8,15 @@ import type { BillingProviderName } from './types.js'
  * provider's column, and the server checks it before it calls the provider
  * (`requireCapability`, inside the package). A capability is `true` (or more than
  * `none`) only once its adapter does it and the conformance suite covers
- * it: `catalog` and `erasure` are `false` on Stripe, Dodo and Creem until
- * their adapters write a catalog and (Stripe) delete a customer; Dodo and
- * Creem have no endpoint that deletes one. `meters` is `false` on Dodo and
- * Creem though both have usage meters, and on Stripe, where meters under
- * Managed Payments are unverified: none was run on a sandbox. `trials` is
- * `false` on Creem until its adapter sets the product's own
- * `trial_period_days`, which no checkout can change.
+ * it: `erasure` is `false` on Dodo and Creem, which have no endpoint that
+ * deletes a customer. `catalog` is `true` everywhere: `billing sync` writes
+ * each provider's products. `meters` is `false` on Dodo and Creem though
+ * both have usage meters, and on Stripe, where meters under Managed
+ * Payments are unverified: none was run on a sandbox. A trial is the
+ * checkout's on every provider, sent only for an owner whose one trial is
+ * unused; `billing sync` keeps it off the products, as a product's own
+ * would run for every buyer (Creem cannot take one off a checkout, Dodo's
+ * checkout sets 0 days over it).
  *
  * - Stripe Managed Payments: docs.stripe.com/payments/managed-payments
  * - Dodo Payments: docs.dodopayments.com/api-reference
@@ -26,9 +28,9 @@ import type { BillingProviderName } from './types.js'
  */
 export const BILLING_CAPABILITIES: Readonly<Record<BillingProviderName, BillingCapabilities>> = {
   polar: { pause: 'until-date', refunds: 'partial', invoices: 'link', redirect: 'plain', trials: true, discounts: true, meters: true, catalog: true, currencies: true, erasure: true, checkedAt: '2026-12-10' },
-  stripe: { pause: 'none', refunds: 'partial', invoices: 'link', redirect: 'plain', trials: true, discounts: true, meters: false, catalog: false, currencies: false, erasure: true, checkedAt: '2026-12-10' },
-  dodo: { pause: 'until-resumed', refunds: 'partial', invoices: 'pdf', redirect: 'plain', trials: true, discounts: true, meters: false, catalog: false, currencies: false, erasure: false, checkedAt: '2026-12-10' },
-  creem: { pause: 'until-resumed', refunds: 'full', invoices: 'none', redirect: 'signed', trials: false, discounts: true, meters: false, catalog: false, currencies: false, erasure: false, checkedAt: '2026-12-08' },
+  stripe: { pause: 'none', refunds: 'partial', invoices: 'link', redirect: 'plain', trials: true, discounts: true, meters: false, catalog: true, currencies: false, erasure: true, checkedAt: '2026-12-10' },
+  dodo: { pause: 'until-resumed', refunds: 'partial', invoices: 'pdf', redirect: 'plain', trials: true, discounts: true, meters: false, catalog: true, currencies: false, erasure: false, checkedAt: '2026-12-10' },
+  creem: { pause: 'until-resumed', refunds: 'full', invoices: 'none', redirect: 'signed', trials: true, discounts: true, meters: false, catalog: true, currencies: false, erasure: false, checkedAt: '2026-12-10' },
 }
 
 /** The values of a capability that let a call through: any but `none` (or `false`) when none are named. */

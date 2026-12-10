@@ -40,7 +40,7 @@ import { installableFinding, type InstallableOptions } from './installable'
 import type { BillingCatalog } from './convex/billing/catalog'
 import { collectBillingFindings, loadCatalog, readBillingOrganizationState } from './cli/billing'
 import { productionCatalogFindings, providerSdkFindings } from './cli/billing/doctor'
-import { adapterBillingFindings, adapterIdFindings, adapterProviderOf } from './cli/billing/adapter-doctor'
+import { adapterBillingFindings, adapterIdFindings, adapterProviderOf, polarIdFindings } from './cli/billing/adapter-doctor'
 import { productionBillingLaunch, withBillingLaunch } from './cli/billing/launch'
 import type { BillingLaunch } from './convex/billing/launch'
 import { billingEndpointFindings, billingProviderTarget, providerClient, readProviderEndpoint } from './cli/billing/settings'
@@ -242,12 +242,12 @@ export async function billingCatalogFindings(rootDir: string, env: Record<string
   const accessToken = env.BILLING_ACCESS_TOKEN
   // The sandbox, unless the env this run reads says it is production's.
   const environment = billingEnvironment(parseBackendEnvironment(env.BACKEND_ENVIRONMENT))
-  // Stripe, Dodo or Creem: their catalog is billing.products.ts, and Polar's organization is not theirs.
+  // Stripe, Dodo or Creem: their ids are billing.generated.ts's, under their name, and Polar's organization is not theirs.
   const adapter = adapterProviderOf(env)
   if (adapter) return adapterBillingFindings(rootDir, catalog, env, adapter, environment, { prod })
   const state = accessToken ? await readBillingOrganizationState({ accessToken, environment }) : null
   const deployedToken = !accessToken && (await deployed)?.includes('BILLING_ACCESS_TOKEN') ? { prod } : null
-  return collectBillingFindings(catalog, state, { tokenPresent: Boolean(accessToken), deployedToken })
+  return [...prod ? [] : await polarIdFindings(rootDir, environment), ...collectBillingFindings(catalog, state, { tokenPresent: Boolean(accessToken), deployedToken })]
 }
 
 /**
@@ -1046,9 +1046,9 @@ function productionAdapter(posture: ProductionPosture | null, env: Record<string
   return adapterProviderOf({ BILLING_PROVIDER: read && read !== 'unread' ? read : env.BILLING_PROVIDER })
 }
 
-/** Production's catalog: billing.generated.ts on Polar, billing.products.ts on Stripe, Dodo and Creem. */
+/** Production's catalog against the ids billing.generated.ts holds for it. */
 async function productionCatalogCheck(rootDir: string, adapter: ReturnType<typeof adapterProviderOf>, environment: 'sandbox' | 'production' | 'unset' | 'unread', launched: boolean): Promise<PreflightFinding[]> {
-  if (!adapter) return productionCatalogFindings(rootDir, environment, launched)
+  if (!adapter) return [...await polarIdFindings(rootDir, 'production'), ...await productionCatalogFindings(rootDir, environment, launched)]
   const catalog = await loadCatalog(rootDir).then(loaded => loaded?.catalog, () => undefined)
   return catalog ? adapterIdFindings(rootDir, catalog, adapter, 'production', launched && environment === 'production') : []
 }
@@ -1235,7 +1235,7 @@ export async function runDoctorChecks(rootDir: string, { prod, only, deployedNam
         posture,
       ])
       // Whether production's billing sells yet, once it bills in the provider's production environment.
-      const launch = read && wants('billing') && productionBillsIn(read) === 'production' ? await productionBillingLaunch(rootDir, names ?? [], productionAdapter(read, env)) : null
+      const launch = read && wants('billing') && productionBillsIn(read) === 'production' ? await productionBillingLaunch(rootDir, names ?? [], productionAdapter(read, env) ?? 'polar') : null
       const cloud = deploymentRoute(computeDeployment(rootDir, env).kind, true).cloud
       return { deployed: names, surface: [...surface, ...defaults, ...await productionPostureFindings(rootDir, read, wants, { launch, deployed: names ?? [], cloud, env })], posture: read, launch }
     })(),

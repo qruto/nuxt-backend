@@ -48,8 +48,8 @@ vi.mock('../fixtures/registration/backend/billing.generated', async () => {
   const { stableId } = await import('../fixtures/polar-fake/state')
   const product = (key: string) => stableId('product', key)
   return {
-    catalog: {
-      sandbox: {
+    products: {
+      sandbox: { polar: {
         products: { 'pro': product('pro'), 'pro:year': product('pro:year'), 'team': product('team'), 'credits500': product('credits500') },
         plans: { pro: { month: product('pro'), year: product('pro:year') }, team: { month: product('team') } },
         packs: ['credits500'],
@@ -60,7 +60,7 @@ vi.mock('../fixtures/registration/backend/billing.generated', async () => {
           founder: { id: stableId('discount', 'founder'), name: 'Founder pricing', percentOff: 30, duration: 'forever', productIds: [product('pro'), product('pro:year'), product('team')] },
           packdeal: { id: stableId('discount', 'packdeal'), name: 'Pack deal', code: 'PACK5', amountOff: { usd: 500 }, duration: 'once', endsAt: '2099-12-31T23:59:59.000Z', productIds: [product('credits500')] },
         },
-      },
+      } },
     },
   }
 })
@@ -92,10 +92,10 @@ const testApp = defineBackendTestApp(defineSchema({}), {
   [`${SCAFFOLD}cohort.ts`]: async () => {
     const { setupBilling } = await import('nuxt-backend/billing')
     const { email } = await registrationBackend<{ email: Parameters<typeof setupBilling>[1]['email'] }>()
-    const { catalog } = await import('../fixtures/registration/backend/billing.generated') as { catalog: Parameters<typeof setupBilling>[1]['catalog'] }
+    const { products } = await import('../fixtures/registration/backend/billing.generated') as { products: Parameters<typeof setupBilling>[1]['products'] }
     const cohort = setupBilling(componentsGeneric() as never, {
       email,
-      catalog,
+      products,
       checkoutDiscount: (_ctx, { plan }) => (plan === 'pro' ? 'founder' : plan === 'team' ? 'unknown' : null),
     })
     return { generateCheckoutLink: cohort.api.generateCheckoutLink }
@@ -155,8 +155,8 @@ const refusal = (promise: Promise<unknown>) => promise.then(() => null, (error: 
 
 describe('promotions at checkout, on the fake provider', () => {
   test('the catalog\'s discounts synced to the fake provider are the generated entry the backend reads', async () => {
-    const { catalog } = await import('../fixtures/registration/backend/billing.generated') as { catalog: { sandbox: unknown } }
-    expect(ids).toEqual(catalog.sandbox)
+    const { products: catalog } = await import('../fixtures/registration/backend/billing.generated') as { products: { sandbox: { polar: unknown } } }
+    expect(ids).toEqual(catalog.sandbox.polar)
   })
 
   test('a client checks out with a public promotion by its key: applied up front, and taken off the order', async () => {

@@ -48,7 +48,7 @@ vi.stubEnv('SITE_URL', SITE)
 vi.stubEnv('AUTH_SECRET', 'provider-records-secret-0123456789abcdefghijkl')
 
 const components = componentsGeneric() as unknown as { polar: { lib: Record<'getProduct' | 'getSubscription', FunctionReference<'query', 'internal'>> } }
-const billing = setupBilling(components as never, { email: setupEmail(components as never), catalog: { sandbox: GENERATED } })
+const billing = setupBilling(components as never, { email: setupEmail(components as never), products: { sandbox: { polar: GENERATED } } })
 
 const http = httpRouter()
 http.route({ path: '/billing/events', method: 'POST', handler: httpActionGeneric((ctx, request) => billing.webhookHandler(ctx as never, request)) })

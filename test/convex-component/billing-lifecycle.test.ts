@@ -38,14 +38,14 @@ vi.mock('../fixtures/registration/backend/billing.generated', async () => {
   const { stableId } = await import('../fixtures/polar-fake/state')
   const product = (key: string) => stableId('product', key)
   return {
-    catalog: {
-      sandbox: {
+    products: {
+      sandbox: { polar: {
         products: { free: product('free'), pro: product('pro') },
         plans: { free: { month: product('free') }, pro: { month: product('pro') } },
         free: 'free',
         passes: { pro: { pass: product('pro-pass'), months: {}, trialDays: 14 } },
         meters: { credits: { meterId: stableId('meter', 'credits'), eventName: 'credits', property: 'amount' } },
-      },
+      } },
     },
   }
 })

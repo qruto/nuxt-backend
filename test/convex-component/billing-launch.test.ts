@@ -17,9 +17,9 @@ const SCAFFOLD = '../fixtures/registration/backend/'
 const SITE = 'https://app.example.com'
 
 vi.mock('../fixtures/registration/backend/billing.generated', () => ({
-  catalog: {
-    sandbox: { products: { pro: 'prod_sandbox_pro' }, plans: { pro: { month: 'prod_sandbox_pro' } }, packs: [], meters: {} },
-    production: { products: { pro: 'prod_live_pro', credits500: 'prod_live_credits500' }, plans: { pro: { month: 'prod_live_pro' } }, packs: ['credits500'], gifts: { credits500: 'prod_live_credits500_gift' }, meters: {} },
+  products: {
+    sandbox: { polar: { products: { pro: 'prod_sandbox_pro' }, plans: { pro: { month: 'prod_sandbox_pro' } }, packs: [], meters: {} } },
+    production: { polar: { products: { pro: 'prod_live_pro', credits500: 'prod_live_credits500' }, plans: { pro: { month: 'prod_live_pro' } }, packs: ['credits500'], gifts: { credits500: 'prod_live_credits500_gift' }, meters: {} } },
   },
 }))
 

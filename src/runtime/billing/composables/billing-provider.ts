@@ -34,9 +34,10 @@ function serverOnly(opts: CheckoutOptions): Record<string, unknown> {
 
 /**
  * The visitor's IP address as the app's server sees it
- * (`/api/backend/visitor-ip`), which a checkout forwards for the billing
- * provider's local pricing: the checkout is created on the deployment, whose
- * address the provider would price by. Nothing when the route does not
+ * (`/api/backend/visitor-ip`), which a checkout forwards to Polar as a
+ * location hint (country and currency, which the buyer can change): the
+ * checkout is created on the deployment, whose address Polar would read.
+ * It sets no price, entitlement or identity; other providers never get it. Nothing when the route does not
  * answer within two seconds, or answers none: the checkout goes on without.
  */
 async function visitorIp(): Promise<string | undefined> {

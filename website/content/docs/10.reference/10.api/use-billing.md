@@ -863,7 +863,7 @@ product's own, and a discount by id is the server's to apply.
 | <a id="allowdiscountcodes"></a> `allowDiscountCodes?` | `boolean` | Let the customer type a discount code (default `true`). |
 | <a id="discountcode"></a> `discountCode?` | `string` | A discount code to apply up front (a campaign link's), checked by the provider. |
 | <a id="discount"></a> `discount?` | `string` | A public promotion of the catalog, by its key. |
-| <a id="customeripaddress"></a> `customerIpAddress?` | `string` | The visitor's IP address, for the provider's local pricing: read from `/api/backend/visitor-ip`. |
+| <a id="customeripaddress"></a> `customerIpAddress?` | `string` | The visitor's IP address, a location hint for Polar alone (country and currency, which the buyer can change): read from `/api/backend/visitor-ip`. |
 | <a id="utm"></a> `utm?` | [`CampaignAttribution`](#campaignattribution) | Campaign attribution, stored as `utm_*` metadata. |
 
 ***

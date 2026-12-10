@@ -12,7 +12,7 @@
     "billingProviderName",
     "consentFromMetadata",
     "consentMetadata",
-    "defineBillingCatalog",
+    "defineCatalog",
     "recordDigitalContentConsent",
     "setupBilling",
     "setupReferrals"

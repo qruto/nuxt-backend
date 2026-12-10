@@ -85,7 +85,7 @@ const config = {
   // without one.
   accessToken: 'oat_test',
   // What the app sells (a plan and a credit pack), and where a buyer may land.
-  products: { pro: 'p1', credits500: 'p_pack' },
+  products: { sandbox: { polar: { products: { pro: 'p1', credits500: 'p_pack' }, meters: {} } }, production: { polar: { products: { pro: 'p1', credits500: 'p_pack' }, meters: {} } } },
   trustedOrigins: ['https://app'],
 } as never
 
@@ -961,7 +961,7 @@ describe('billing entity resolution (billTo)', () => {
 
   it('one resolveEntity serves the reactive reads, spends and checkout alike', async () => {
     const resolveEntity = vi.fn(async () => ({ userId: 'team-7', email: 'billing@team.test' }))
-    const { instance, spy } = setup({ resolveEntity, accessToken: 'oat_test', products: { pro: 'p1' }, trustedOrigins: ['https://app'] })
+    const { instance, spy } = setup({ resolveEntity, accessToken: 'oat_test', products: { sandbox: { polar: { products: { pro: 'p1' }, meters: {} } } }, trustedOrigins: ['https://app'] })
     // A workspace the resolver picks: the caller owns it.
     const ctx = identityCtx({ subject: 'u1', activeOrganizationId: 'org-1' }, { 'team-7': 'owner' })
 
@@ -999,7 +999,7 @@ describe('billing entity resolution (billTo)', () => {
       if (rule?.access === 'manage') throw backendError('forbidden', { reason: 'not_billing_manager' })
       return { userId: 'team-1', email: '' }
     })
-    const { instance } = setup({ billTo: 'user', resolveEntity, accessToken: 'oat_test', products: { pro: 'p1' }, trustedOrigins: ['https://app'] })
+    const { instance } = setup({ billTo: 'user', resolveEntity, accessToken: 'oat_test', products: { sandbox: { polar: { products: { pro: 'p1' }, meters: {} } } }, trustedOrigins: ['https://app'] })
     const ctx = identityCtx({ subject: 'u1' }, {})
     await handlerOf(instance.api.getCredits)(ctx, {})
     expect(ctx.runQuery).toHaveBeenCalledWith('ref:getByUser', { userId: 'team-1' })
