@@ -1,7 +1,6 @@
 import { computed, inject, toValue, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
 import { useAction, ConvexAuthStateKey } from 'nuxt-convex-module/client'
 import type { BackendError } from '../../core/utils/backend-error'
-import { useBillingAccess } from '../utils/billing-access'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { useReaderKey } from '../../core/utils/reader'
 import { type BillingApi, createProviderPager, type UsageEvent } from './use-billing'
@@ -84,8 +83,6 @@ export function useUsage(options: UseUsageOptions = {}): UseUsageReturn {
   const signedOut = computed(() => auth != null && !auth.isAuthenticated.value)
 
   const runUsage = billing.getUsageHistory ? useAction(billing.getUsageHistory) : null
-  // Polar's events API keeps the history; Stripe, Dodo and Creem keep none, and the server refuses it there.
-  const { usageHistory } = useBillingAccess(billing.getBillingAccess)
   const reader = useReaderKey()
 
   const pager = createProviderPager<UsageEvent>(
@@ -93,7 +90,7 @@ export function useUsage(options: UseUsageOptions = {}): UseUsageReturn {
     {
       limit: options.limit,
       immediate: options.immediate,
-      enabled: () => !signedOut.value && usageHistory.value,
+      enabled: () => !signedOut.value,
       watchSources: () => toValue(options.meter),
       // The server meters the active workspace: another one is another history.
       reader: () => reader.value,

@@ -558,7 +558,7 @@ describe('creem, on the wire', () => {
     const { adapter, sent } = wire(opened)
     await expect(adapter.createCheckout({ ...checkout, trialDays: 7 })).rejects.toBeInstanceOf(ProviderUnsupportedError)
     expect(sent).toEqual([])
-    expect(adapter.capabilities.trials).toBe('product')
+    expect(adapter.capabilities.trials).toBe(false)
   })
 
   it('a discount of the catalog is sent as its code, read from Creem; a code is sent as it is', async () => {

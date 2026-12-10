@@ -79,7 +79,7 @@ const PLAN_CHANGES: Readonly<Record<string, string>> = {
 }
 
 export function createSubscriptions(
-  { components, provider, adapter, reads, cache, requireEntity, requireProviderAccess, requireLaunched, unwrapProvider, throttle, recordEvent }: BillingContext,
+  { components, provider, adapter, reads, cache, requireEntity, requireProviderAccess, requireLaunched, unwrapProvider, throttle, recordEvent, requireCapability }: BillingContext,
   { requirePlan }: PurchaseRules,
   { isFreeProduct }: Pick<BillingFreePlan, 'isFreeProduct'>,
   catalogDiscounts: CatalogDiscounts,
@@ -390,11 +390,15 @@ export function createSubscriptions(
       }
     })
 
-  const pauseSubscription: Billing['pauseSubscription'] = (ctx, options = {}) =>
-    applySubscriptionUpdate(ctx, 'pause', options, {
+  const pauseSubscription: Billing['pauseSubscription'] = async (ctx, options = {}) => {
+    // Before anything is read: a pause the provider cannot make, or one until a date where it pauses only until resumed.
+    requireCapability('pause', 'pause a subscription')
+    if (options.resumesAt !== undefined) requireCapability('pause', 'pause a subscription until a date', ['until-date'])
+    return applySubscriptionUpdate(ctx, 'pause', options, {
       pauseAtPeriodEnd: true,
       resumesAt: options.resumesAt,
     })
+  }
 
   const resumeSubscription: Billing['resumeSubscription'] = (ctx, options = {}) =>
     applySubscriptionUpdate(ctx, 'resume', options, { resume: true })

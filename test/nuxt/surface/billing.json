@@ -4,9 +4,9 @@
   "kind": "convex",
   "exports": [
     "ALL_BILLING_EVENTS",
+    "BILLING_CAPABILITIES",
     "DIGITAL_CONTENT_CONSENT_TEXT",
     "DIGITAL_CONTENT_CONSENT_VERSION",
-    "PROVIDER_CAPABILITIES",
     "ProviderHttpError",
     "ProviderUnsupportedError",
     "billingProviderName",

@@ -1,6 +1,6 @@
 import { type BillingCatalog, type CatalogInterval, type CatalogPlan, freePlanOf, isFreePlan, packPricesByCurrency, planCreditUnits, planPricesByCurrency, planProductKey, planQuotasKey, pricedIntervals, providerTrialOf, QUOTA_METADATA_PREFIX } from './catalog.js'
 import { backendError } from '../core/errors.js'
-import { BILLING_CAPABILITIES } from './providers/capabilities.js'
+import { BILLING_CAPABILITIES, requireCapability } from './providers/capabilities.js'
 import { billingProviderName, createBillingProvider, isAdapterProvider } from './providers/index.js'
 import type { BillingCapabilities, BillingProvider } from './providers/provider.js'
 import type { Subscription } from './providers/records.js'
@@ -365,7 +365,7 @@ export async function applyAdapterUpdate(adapter: BillingAdapter, subscriptionId
 async function callLifecycle(adapter: BillingAdapter, subscriptionId: string, update: LifecycleUpdate, operation: string): Promise<Subscription> {
   const client = adapter.client()
   if ('discountId' in update) throw polarOnly(adapter.name, 'a discount on a subscription')
-  if (update.pauseAtPeriodEnd && update.resumesAt) throw polarOnly(adapter.name, 'a pause that resumes on a date')
+  if (update.pauseAtPeriodEnd) requireCapability(adapter.name, 'pause', update.resumesAt ? 'pause a subscription until a date' : 'pause a subscription', update.resumesAt ? ['until-date'] : undefined)
   if ('pendingUpdate' in update) return client.cancelPlanChange(subscriptionId)
   if (update.productId) return client.changePlan({ subscriptionId, productId: update.productId, proration: update.prorationBehavior === 'next_period' ? 'next_period' : 'immediately' })
   if (update.revoke) return client.cancelSubscription(subscriptionId, { immediately: true })

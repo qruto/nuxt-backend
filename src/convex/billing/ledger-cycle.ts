@@ -1,5 +1,5 @@
 import { makeFunctionReference } from 'convex/server'
-import { planCreditUnits } from './catalog.js'
+import { addMonths, planCreditUnits } from './catalog.js'
 import { START_FREE_PLAN_FUNCTION } from '../core/constants.js'
 import { type BillingAdapter, type CatalogProduct, catalogProductOf } from './adapter.js'
 import type { BillingContext } from './context.js'
@@ -28,19 +28,6 @@ function monthOf(at: number): string {
 function nextMonth(at: number): number {
   const date = new Date(at)
   return Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1)
-}
-
-/**
- * `months` whole months after `anchor`, in UTC, at the same time of day.
- * A day the month lacks becomes its last: a year started on 31 January
- * steps through 28 (or 29) February and 31 March, as the providers bill.
- */
-export function addMonths(anchor: number, months: number): number {
-  const date = new Date(anchor)
-  const year = date.getUTCFullYear()
-  const month = date.getUTCMonth() + months
-  const last = new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
-  return Date.UTC(year, month, Math.min(date.getUTCDate(), last), date.getUTCHours(), date.getUTCMinutes(), date.getUTCSeconds(), date.getUTCMilliseconds())
 }
 
 /**
@@ -185,5 +172,10 @@ export function createLedgerCycle(context: BillingContext, adapter: BillingAdapt
     if (monthlyCycleOf(productOf(productId))) await ctx.scheduler.runAfter(0, cycleReference, { entityId })
   }
 
-  return { cycle, startCycle }
+  /** Run the cycle at `at` for the entity: its plan written again when a paused plan's paid period ends. */
+  const wakeAt = async (ctx: QueueCtx, entityId: string, at: number): Promise<void> => {
+    if (at > Date.now()) await ctx.scheduler.runAt(at, cycleReference, { entityId })
+  }
+
+  return { cycle, startCycle, wakeAt }
 }

@@ -6588,6 +6588,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             currency: string;
             customerId: string;
             entityId: string;
+            invoiceFile?: string;
             metadata: Record<string, string>;
             orderId: string;
             paidAt: number;
@@ -6659,6 +6660,24 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         null | { email: string; kind: "user" | "workspace" },
         Name
       >;
+      invoiceFilesOf: FunctionReference<
+        "query",
+        "internal",
+        { entityId: string },
+        Array<string>,
+        Name
+      >;
+      keepInvoice: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          file: string;
+          orderId: string;
+          provider: "polar" | "stripe" | "dodo" | "creem";
+        },
+        null | string,
+        Name
+      >;
       markMirrored: FunctionReference<
         "mutation",
         "internal",
@@ -6683,6 +6702,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           currency: string;
           customerId: string;
           entityId: string;
+          invoiceFile?: string;
           metadata: Record<string, string>;
           orderId: string;
           paidAt: number;
@@ -6727,6 +6747,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             currency: string;
             customerId: string;
             entityId: string;
+            invoiceFile?: string;
             metadata: Record<string, string>;
             orderId: string;
             paidAt: number;

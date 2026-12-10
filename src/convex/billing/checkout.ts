@@ -117,7 +117,7 @@ function checkoutMetadata(options: ServerCheckoutOptions, openedBy: string | und
 
 /** The checkout link: the entity's own provider customer, then a checkout session by its external id. */
 export function createCheckout(
-  { components, config, provider, adapter, reads, billTo, cache, catalogIds, requireEntity, requireLaunched, unwrapProvider, throttle, recordEvent }: BillingContext,
+  { components, config, provider, adapter, reads, billTo, cache, catalogIds, requireEntity, requireLaunched, requireCapability, unwrapProvider, throttle, recordEvent }: BillingContext,
   { requireTrustedUrl, requireCatalogProducts, requireClientMetadata, requireCurrency }: PurchaseRules,
   { ensureCustomer, profileOf, trialAllowed }: BillingCustomers,
   { freeSubscriptionOf, isFreeProduct }: Pick<BillingFreePlan, 'freeSubscriptionOf' | 'isFreeProduct'>,
@@ -402,7 +402,7 @@ export function createCheckout(
     const { userId } = entity
     if (options.discount !== undefined || options.discountId) throw polarOnly(mode.name, 'a discount of the catalog at checkout')
     // One provider product per catalog product, priced in one currency there: a second one can't be picked here.
-    if (options.currency && pricesManyCurrencies(mode.config.definition)) throw polarOnly(mode.name, 'choosing the currency at checkout')
+    if (options.currency && pricesManyCurrencies(mode.config.definition)) requireCapability('currencies', 'choose the currency at checkout')
     if (options.subscriptionId) throw backendError('invalid_input', { field: 'subscriptionId' }, '[nuxt-backend] Billing: a checkout starts a subscription — switch a plan with updateSubscription (useBilling().changePlan).')
     const [productId, ...more] = options.productIds
     const product = catalogProductOf(mode.config.definition, mode.ids, productId)
@@ -411,6 +411,7 @@ export function createCheckout(
     const profile = await profileOf(ctx, userId)
     const trial = product.kind !== 'plan' || options.trial === false ? undefined : trialDaysOf(options.trial ?? providerTrialOf(product.plan.trial))
     const trialDays = trial && await trialAllowed(ctx, userId, profile, true) ? trial : undefined
+    if (trialDays) requireCapability('trials', 'start a plan with a trial')
     const openedBy = (await ctx.auth?.getUserIdentity())?.subject
     const customerId = await reads.customerId(ctx, userId)
     const returnId = crypto.randomUUID()

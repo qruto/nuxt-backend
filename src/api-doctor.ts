@@ -198,6 +198,43 @@ export async function backendLayoutFindings(rootDir: string): Promise<PreflightF
   ]
 }
 
+/** What the doctor reads of billing on the deployment: the sweep handles (a backend.ts layout only) and the meter mirror's lag. */
+export async function billingDeploymentFindings(rootDir: string, { prod }: { prod: boolean }): Promise<PreflightFinding[]> {
+  const [handles, mirror] = await Promise.all([sweepHandleFindings(rootDir, { prod }), meterMirrorFindings(rootDir, { prod })])
+  return [...handles, ...mirror]
+}
+
+/** How long a spend may wait for the provider's meter before the doctor says the mirror lags: its runner retries every ten minutes. */
+const MIRROR_LAG_MS = 60 * 60 * 1000
+
+/**
+ * `billing-meter-mirror`: the spends the credit ledger recorded that the
+ * provider's meter has not taken after an hour (`usage.ingest`, retried
+ * every ten minutes). The ledger is the balance either way; the provider's
+ * meter, its usage reports and its usage-based prices lag behind it until
+ * the mirror catches up. Nothing when the deployment cannot be read.
+ */
+export async function meterMirrorFindings(rootDir: string, { prod, now = Date.now() }: { prod: boolean, now?: number }): Promise<PreflightFinding[]> {
+  let drift: { pending: number, oldestAt: number | null }
+  try {
+    const { stdout } = await runConvex(rootDir, ['run', ...deploymentFlags({ prod }), '--component', 'backend', 'records:mirrorDrift', JSON.stringify({ before: now - MIRROR_LAG_MS })])
+    drift = JSON.parse(stdout) as typeof drift
+    if (typeof drift?.pending !== 'number') return []
+  }
+  catch {
+    return []
+  }
+  if (drift.pending === 0) return [finding('billing-meter-mirror', 'pass', 'The provider\'s meter has every spend the credit ledger recorded over an hour ago.')]
+  const since = drift.oldestAt === null ? '' : ` (the oldest from ${new Date(drift.oldestAt).toISOString()})`
+  const flag = prod ? ' --prod' : ''
+  return [finding(
+    'billing-meter-mirror',
+    'warn',
+    `${drift.pending >= 1000 ? '1,000 or more' : drift.pending} ${drift.pending === 1 ? 'spend' : 'spends'} the credit ledger recorded over an hour ago ${drift.pending === 1 ? 'has' : 'have'} not reached the provider's meter${since}. Balances stay right (the ledger keeps them); the provider's usage reports and any usage-based price lag behind.`,
+    `Read the \`billing.meter_mirror_failed\` lines in the deployment's logs (npx convex logs${flag}) for the provider's answer: a revoked token or a deleted meter stops the mirror until it is fixed, then it catches up on its own.`,
+  )]
+}
+
 /** The sweeps the backend component wakes the app by, each with the key of `defineBackend` that builds the function it wakes. */
 const SWEEPS = [
   { table: 'billingGiftSweep', wakes: RUN_GIFT_SWEEP_FUNCTION, needs: 'billing', what: 'gift' },

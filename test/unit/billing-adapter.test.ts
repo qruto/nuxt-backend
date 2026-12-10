@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 import type { BillingCatalog } from '#hub/catalog'
 import { adapterCatalogIds, adapterFailure, adapterOf, catalogProductOf, catalogProductRows, localPlanProductId } from '../../src/convex/billing/adapter'
 import { ProviderHttpError, ProviderUnsupportedError } from '../../src/convex/billing/providers/types'
+import { consentFromMetadata, consentMetadata, recordDigitalContentConsent } from '../../src/convex/billing/providers/consent'
 import { getBackendError } from '#hub/errors'
 
 // The adapters' pure parts (adapter.ts): the id map and the product rows
@@ -98,5 +99,24 @@ describe('an adapter at the package boundary', () => {
     expect(adapter.ids.products?.pro).toBe('price_pro')
     expect(adapter.client().name).toBe('creem')
     expect(adapter.client()).toBe(adapter.client())
+  })
+})
+
+describe('the EU digital-content consent', () => {
+  test('refuses anything but an explicit tick, and round-trips through metadata within every provider\'s limits', async () => {
+    await expect(recordDigitalContentConsent({ accepted: 'true' })).rejects.toThrow(/withdrawal/)
+    await expect(recordDigitalContentConsent({ accepted: undefined })).rejects.toThrow(/withdrawal/)
+    await expect(recordDigitalContentConsent({ accepted: 1 })).rejects.toThrow(/withdrawal/)
+    const consent = await recordDigitalContentConsent({ accepted: true, now: Date.UTC(2027, 0, 1) })
+    expect(consent.textHash).toMatch(/^[0-9a-f]{64}$/)
+    const metadata = consentMetadata(consent)
+    // Stripe's limits, the tightest of the four: a key of 40 characters, a value of 500.
+    for (const [key, value] of Object.entries(metadata)) {
+      expect(key.length).toBeLessThanOrEqual(40)
+      expect(value.length).toBeLessThanOrEqual(500)
+    }
+    expect(consentFromMetadata(metadata)).toEqual(consent)
+    expect(consentFromMetadata({})).toBeNull()
+    expect(consentFromMetadata({ ...metadata, [Object.keys(metadata)[0]!]: 'not a date' })).toBeNull()
   })
 })

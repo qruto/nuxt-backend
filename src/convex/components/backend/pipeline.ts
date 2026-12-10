@@ -140,7 +140,7 @@ function tableStore(ctx: { db: QueryCtx['db'] }, provider: BillingProviderName, 
   return {
     claimed: async deliveryId => await claimOf(ctx, 'billing', deliveryId) !== null,
     subscription: async id => rowOf<SubscriptionRow>(await subscription(id), ['createdAt', 'wakeAt']),
-    order: async id => rowOf<OrderRow>(await order(id), ['refundsRefused']),
+    order: async id => rowOf<OrderRow>(await order(id), ['refundsRefused', 'invoiceFile']),
     refund: async id => rowOf<RefundRow>(await refund(id), ['requestedBy']),
     heldRefunds: async (orderId) => {
       const held = await ctx.db.query('billingReversals').withIndex('provider_orderId', q => q.eq('provider', provider).eq('orderId', orderId)).collect()

@@ -319,7 +319,7 @@ describe('applyDelivery: the ledger, in the same transaction', () => {
     await known('wh_1', subscription(), T0, [paid(order(), T0, provider)], provider)
     await t.run(async (ctx) => {
       const row = (await ctx.db.query('billingEntitlements').first())!
-      await ctx.db.patch('billingEntitlements', row._id, { meters: row.meters.map(meter => ({ ...meter, consumedUnits: 30, balance: meter.balance - 30 })) })
+      await ctx.db.patch('billingEntitlements', row._id, { meters: row.meters.map((meter: { balance: number }) => ({ ...meter, consumedUnits: 30, balance: meter.balance - 30 })) })
     })
     expect(await balance()).toBe(70)
     // Changed ten days in: a new yearly period from the change, its charge prorated by the month's unused part.
@@ -338,7 +338,7 @@ describe('applyDelivery: the ledger, in the same transaction', () => {
     const charge = paid(order({ id: 'ord_change', productId: 'prod_pro_year', reason: 'subscription_update', amount: 9667, periodStart: change, periodEnd: change + 365 * DAY, paidAt: change }), change, provider)
     expect(await apply('wh_2', [charge], { provider })).toMatchObject({ claimed: false, refetch: [{ kind: 'subscription', id: 'sub_1' }] })
     await apply('wh_2', [charge], { provider, reads: [asRead(updated(year, change, provider))] })
-    const meter = await t.run(async ctx => (await ctx.db.query('billingEntitlements').first())?.meters.find(entry => entry.meterId === 'credits'))
+    const meter = await t.run(async ctx => (await ctx.db.query('billingEntitlements').first())?.meters.find((entry: { meterId: string }) => entry.meterId === 'credits'))
     expect(meter).toMatchObject({ balance: 1200, cycleStart: change, cycleEnd: change + 365 * DAY })
   })
 

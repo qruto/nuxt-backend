@@ -6,6 +6,8 @@ import { BILLING_MANAGER_ROLES, RECENT_SIGN_IN_SECONDS } from '../core/constants
 import { type AdapterFindOne, type CallerRule, callerRefusal, createAccessReads, hasAnyRole, refuseCaller, refuseStaleSignIn, sandboxAdminRefusal } from '../core/policy.js'
 import { createBillingActivity, type RecordBillingEvent } from './activity.js'
 import { adapterOf, type BillingAdapter, polarOnly } from './adapter.js'
+import { BILLING_CAPABILITIES, requireCapability } from './providers/capabilities.js'
+import type { BillingCapabilities } from './providers/provider.js'
 import { type BillingReads, createBillingReads } from './reads.js'
 import { syncProviderProducts } from './provider-events.js'
 import { markPassing } from './provider-failure.js'
@@ -172,6 +174,10 @@ export interface BillingContext {
   reads: BillingReads
   /** Refuse what only Polar offers, where another provider sells: `unavailable`, reason `provider_unsupported`. */
   polarOnly: (what: string) => void
+  /** The provider's column of `BILLING_CAPABILITIES`: what `getBillingAccess` returns and the server checks. */
+  capabilities: BillingCapabilities
+  /** Refuse `operation` where the provider's `name` capability is none of `accepts` (any but `none`/`false` without them): `unavailable`, reason `provider_unsupported`. */
+  requireCapability: <Name extends Exclude<keyof BillingCapabilities, 'checkedAt'>>(name: Name, operation: string, accepts?: ReadonlyArray<BillingCapabilities[Name]>) => void
   cache: BillingComponents['backend']['billing']
   providerLib: ProviderLibRefs['lib']
   webhookLog: BillingComponents['backend']['webhooks']
@@ -523,6 +529,8 @@ export function createBillingContext(components: BillingComponents, config: Setu
     polarOnly: (what) => {
       if (adapter) throw polarOnly(adapter.name, what)
     },
+    capabilities: BILLING_CAPABILITIES[adapter?.name ?? 'polar'],
+    requireCapability: (name, operation, accepts) => requireCapability(adapter?.name ?? 'polar', name, operation, accepts),
     cache,
     providerLib,
     webhookLog,

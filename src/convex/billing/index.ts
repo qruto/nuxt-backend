@@ -95,20 +95,20 @@ export { ALL_BILLING_EVENTS } from './events.js'
 // The merchants of record billing sells through, and the digital-content
 // consent a checkout records.
 export {
+  BILLING_CAPABILITIES,
   billingProviderName,
   consentFromMetadata,
   consentMetadata,
   DIGITAL_CONTENT_CONSENT_TEXT,
   DIGITAL_CONTENT_CONSENT_VERSION,
-  PROVIDER_CAPABILITIES,
   ProviderHttpError,
   ProviderUnsupportedError,
   recordDigitalContentConsent,
 } from './providers/index.js'
 export type {
+  BillingCapabilities,
   BillingProviderName,
   DigitalContentConsent,
-  ProviderCapabilities,
   ProviderEnvironment,
 } from './providers/index.js'
 // The records the billing pipeline keeps on Stripe, Dodo and Creem, as the `billing:event` hook hears them.

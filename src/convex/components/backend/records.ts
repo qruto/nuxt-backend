@@ -20,7 +20,7 @@ import { billingOrderFields, billingReversalFields, billingSubscriptionFields, v
 const vNullableString = v.union(v.null(), v.string())
 
 export const vSubscriptionRecord = v.object({ ...billingSubscriptionFields, createdAt: v.number() })
-export const vOrderRecord = v.object({ ...billingOrderFields, status: vOrderStatus, refundedAmount: v.number(), refundsRefused: v.optional(v.number()) })
+export const vOrderRecord = v.object({ ...billingOrderFields, status: vOrderStatus, refundedAmount: v.number(), refundsRefused: v.optional(v.number()), invoiceFile: v.optional(v.string()) })
 export const vRefundRecord = v.object({ ...billingReversalFields, entityId: vNullableString, counted: v.number(), requestedBy: v.optional(v.string()) })
 
 /** The most subscriptions an entity's read returns: a live one and its history. */
@@ -176,6 +176,36 @@ export const recordUsage = mutation({
     await ctx.db.insert('billingUsage', { ...args, at: now, ...(mirror ? { mirror: 'pending' as const, customerId: mirror.customerId } : {}) })
     if (mirror) await scheduleRunner(ctx, mirror.runner, now)
     return null
+  },
+})
+
+/**
+ * Keep an order's invoice file, once: a second read that stored its own
+ * while the first was on its way gets the first's back, and deletes its own.
+ * Answers the file kept; `null` for an order the records do not hold.
+ */
+export const keepInvoice = mutation({
+  args: { provider: vBillingProvider, orderId: v.string(), file: v.string() },
+  returns: vNullableString,
+  handler: async (ctx, { provider, orderId, file }) => {
+    const row = await ctx.db.query('billingOrders').withIndex('provider_orderId', q => q.eq('provider', provider).eq('orderId', orderId)).unique()
+    if (!row) return null
+    if (row.invoiceFile !== undefined) return row.invoiceFile
+    await ctx.db.patch('billingOrders', row._id, { invoiceFile: file })
+    return file
+  },
+})
+
+/** The invoice files the entity's orders keep, for its erasure to delete from file storage before the orders go. */
+export const invoiceFilesOf = query({
+  args: { entityId: v.string() },
+  returns: v.array(v.string()),
+  handler: async (ctx, { entityId }) => {
+    const files: string[] = []
+    for await (const order of ctx.db.query('billingOrders').withIndex('entityId_paidAt', q => q.eq('entityId', entityId))) {
+      if (order.invoiceFile !== undefined) files.push(order.invoiceFile)
+    }
+    return files
   },
 })
 

@@ -665,6 +665,8 @@ export const billingTables = {
     announced: v.boolean(),
     /** How many refunds asked through the app the provider refused: the next asks under a new idempotency key, as a refused key answers its refusal again. */
     refundsRefused: v.optional(v.number()),
+    /** The order's invoice PDF as the app's file storage keeps it (Dodo, `invoices: 'pdf'`): read from the provider once, deleted with the account. */
+    invoiceFile: v.optional(v.string()),
   })
     .index('provider_orderId', ['provider', 'orderId'])
     .index('entityId_paidAt', ['entityId', 'paidAt'])

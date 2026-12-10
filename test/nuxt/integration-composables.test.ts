@@ -708,20 +708,13 @@ describe('useUsage', () => {
     expect(result.events.value).toStrictEqual([])
   })
 
-  it('loads only once the server says it keeps a usage history: never on Stripe, Dodo or Creem', async () => {
+  it('loads the usage history on every provider, whatever the access read says: the credit ledger keeps it', async () => {
     const actionSpy = vi.spyOn(client, 'action').mockResolvedValue(page)
     const api = { getUsageHistory: usageRef, getBillingAccess: accessRef } as unknown as BillingApi
-    seed(store => store.setQuery(accessRef, {}, { canManage: true, usageHistory: false }))
-    const adapter = await mountWithConvex(client, () => useUsage({ api }), { provide: authedProvide })
+    seed(store => store.setQuery(accessRef, {}, { canManage: true, capabilities: { pause: 'none' } }))
+    const { result } = await mountWithConvex(client, () => useUsage({ api }), { provide: authedProvide })
     await flushPromises()
-    expect(adapter.result.events.value).toStrictEqual([])
-    expect(adapter.result.error.value).toBeNull()
-    expect(actionSpy).not.toHaveBeenCalled()
-
-    seed(store => store.setQuery(accessRef, {}, { canManage: true, usageHistory: true }))
-    const polar = await mountWithConvex(client, () => useUsage({ api }), { provide: authedProvide })
-    await flushPromises()
-    expect(polar.result.events.value).toHaveLength(2)
+    expect(result.events.value).toHaveLength(2)
     expect(actionSpy).toHaveBeenCalledWith(usageRef, { meter: undefined, page: 1, limit: undefined })
   })
 
@@ -735,18 +728,21 @@ describe('useUsage', () => {
     expect(result.error.value).toMatchObject({ code: 'rate_limited' })
   })
 
-  it('reads a usage history as kept while signed out, so <UsageHistory> shows its empty state, and as not kept until the server says', async () => {
+  it('reads the provider\'s capabilities from the access read, and offers a pause until they say it cannot be until a date', async () => {
     const authenticated = ref(false)
-    const signedOut = await mountWithConvex(client, () => useBillingAccess(accessRef as never), { provide: () => provide(ConvexAuthStateKey, authState(authenticated)) })
+    const access = await mountWithConvex(client, () => useBillingAccess(accessRef as never), { provide: () => provide(ConvexAuthStateKey, authState(authenticated)) })
     await flushPromises()
-    expect(signedOut.result.usageHistory.value).toBe(true)
+    expect(access.result.capabilities.value).toBeNull()
+    expect(access.result.pause.value).toBe(true)
 
     authenticated.value = true
+    seed(store => store.setQuery(accessRef, {}, { canManage: true, capabilities: { pause: 'until-resumed', invoices: 'pdf' } }))
     await flushPromises()
-    expect(signedOut.result.usageHistory.value).toBe(false)
-    seed(store => store.setQuery(accessRef, {}, { canManage: true, usageHistory: true }))
+    expect(access.result.capabilities.value).toMatchObject({ pause: 'until-resumed', invoices: 'pdf' })
+    expect(access.result.pause.value).toBe(false)
+    seed(store => store.setQuery(accessRef, {}, { canManage: true, capabilities: { pause: 'until-date' } }))
     await flushPromises()
-    expect(signedOut.result.usageHistory.value).toBe(true)
+    expect(access.result.pause.value).toBe(true)
   })
 
   it('degrades to an empty list when the backend has no usage function', async () => {

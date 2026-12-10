@@ -4,7 +4,8 @@ import type { BillingProvider, BillingProviderOptions } from './provider.js'
 import { createStripeProvider } from './stripe/index.js'
 import { BILLING_PROVIDER_NAMES, type BillingProviderName } from './types.js'
 
-export { PROVIDER_CAPABILITIES } from './capabilities.js'
+export { BILLING_CAPABILITIES } from './capabilities.js'
+export type { BillingCapabilities } from './provider.js'
 export * from './consent.js'
 export * from './types.js'
 

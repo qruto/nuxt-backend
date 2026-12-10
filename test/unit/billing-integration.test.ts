@@ -9,7 +9,7 @@ import { eventsIngest } from '@polar-sh/sdk/funcs/eventsIngest.js'
 import { checkoutsCreate } from '@polar-sh/sdk/funcs/checkoutsCreate.js'
 import { customerSessionsCreate } from '@polar-sh/sdk/funcs/customerSessionsCreate.js'
 import { productsList } from '@polar-sh/sdk/funcs/productsList.js'
-import { type Billing, type BillingEntityCtx, setupBilling, type SpendReservation } from 'nuxt-backend/billing'
+import { BILLING_CAPABILITIES, type Billing, type BillingEntityCtx, setupBilling, type SpendReservation } from 'nuxt-backend/billing'
 import { setupEmail } from 'nuxt-backend/email'
 import { backendError, getBackendError } from '#hub/errors'
 
@@ -1036,7 +1036,7 @@ describe('billing entity resolution (billTo)', () => {
     })
     const { instance } = setup({ billTo: 'user', resolveEntity: refuse })
     const ctx = identityCtx({ subject: 'u1' }, {})
-    expect(await handlerOf(instance.api.getBillingAccess)(ctx, {})).toEqual({ canManage: false, saveOffers: false, softOptIn: false, pause: true, usageHistory: true })
+    expect(await handlerOf(instance.api.getBillingAccess)(ctx, {})).toEqual({ canManage: false, saveOffers: false, softOptIn: false, capabilities: BILLING_CAPABILITIES.polar })
     await expect(instance.requireEntity(ctx as never, { access: 'manage' })).rejects.toMatchObject({ data: { code: 'forbidden', reason: 'not_billing_manager' } })
 
     const crash = setup({

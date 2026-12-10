@@ -26,8 +26,8 @@ export interface BillingCapabilities {
   invoices: 'none' | 'link' | 'pdf'
   /** `signed`: the provider signs the query it appends to the success URL (Creem), and `finishCheckout` verifies it. `plain`: nothing to verify; the checkout is read back by id. */
   redirect: 'plain' | 'signed'
-  /** Where a trial's days come from. `checkout`: sent with each checkout (`trialDays`: Polar, Stripe, Dodo). `product`: the product's own (Creem `trial_period_days`), which the checkout cannot change. `none`: no trials. */
-  trials: 'none' | 'checkout' | 'product'
+  /** Whether a plan can start with a trial: its days sent with each checkout (`trialDays`: Polar, Stripe, Dodo), or the product's own where the checkout cannot set them (Creem `trial_period_days`). */
+  trials: boolean
   /** Whether a discount code can be passed to, or typed at, the checkout. */
   discounts: boolean
   /** Whether the provider keeps usage meters the credit ledger can mirror its spends to (`usage.ingest`). */
@@ -56,7 +56,7 @@ export interface CheckoutInput {
   discountCode?: string
   /** The provider's discount id, from a discount of the catalog. */
   discountId?: string
-  /** Trial days, where `capabilities.trials` is `checkout`. */
+  /** Trial days, where `capabilities.trials`. */
   trialDays?: number
   /** ISO 4217, where `capabilities.currencies`. */
   currency?: string
