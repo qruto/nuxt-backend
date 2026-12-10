@@ -212,3 +212,7 @@ const { t, data, entity, id } = tab
     </template>
   </section>
 </template>
+
+<style src="./admin.css"></style>
+
+<style src="./AdminBilling.css"></style>

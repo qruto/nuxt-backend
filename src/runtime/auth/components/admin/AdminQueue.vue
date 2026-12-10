@@ -106,3 +106,5 @@ const notices = computed(() => {
     </template>
   </section>
 </template>
+
+<style src="./AdminQueue.css"></style>

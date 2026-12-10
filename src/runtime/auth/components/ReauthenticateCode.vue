@@ -57,3 +57,5 @@ const describedBy = () => [view.sentId, ...(invalidCode() && view.describesError
     </button>
   </form>
 </template>
+
+<style src="./ReauthenticateCode.css"></style>

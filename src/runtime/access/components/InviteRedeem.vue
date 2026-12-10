@@ -141,3 +141,5 @@ const typing = computed(() => checked.value && state.value !== 'member' && state
     </form>
   </section>
 </template>
+
+<style src="./InviteRedeem.css"></style>

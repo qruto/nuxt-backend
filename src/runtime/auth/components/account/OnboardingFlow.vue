@@ -163,3 +163,5 @@ const errorText = onboarding.errorText
     </p>
   </div>
 </template>
+
+<style src="./OnboardingFlow.css"></style>

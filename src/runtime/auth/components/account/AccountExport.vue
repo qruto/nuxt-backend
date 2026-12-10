@@ -64,3 +64,5 @@ const titleId = `${view.id}-export`
     </button>
   </section>
 </template>
+
+<style src="./AccountExport.css"></style>

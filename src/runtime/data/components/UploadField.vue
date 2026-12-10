@@ -112,3 +112,5 @@ const { t, errorMessage } = field.labels
     </button>
   </div>
 </template>
+
+<style src="./UploadField.css"></style>

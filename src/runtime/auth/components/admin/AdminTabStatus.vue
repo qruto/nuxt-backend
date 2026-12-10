@@ -36,3 +36,5 @@ const { t, errorMessage } = useLabels('admin')
     {{ t('loading') }}
   </p>
 </template>
+
+<style src="./admin.css"></style>

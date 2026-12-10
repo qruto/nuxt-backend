@@ -42,3 +42,5 @@ const sentence = computed((): VNodeChild[] | null => {
     <VNodes :nodes="sentence" />
   </p>
 </template>
+
+<style src="./AuthFormAgreement.css"></style>

@@ -100,3 +100,5 @@ function keydown(event: KeyboardEvent) {
     </button>
   </section>
 </template>
+
+<style src="./AccountDeletion.css"></style>

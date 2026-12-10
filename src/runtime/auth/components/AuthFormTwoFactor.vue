@@ -73,3 +73,5 @@ const { t } = view.labels
     </button>
   </form>
 </template>
+
+<style src="./AuthFormTwoFactor.css"></style>

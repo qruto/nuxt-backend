@@ -62,3 +62,7 @@ const { t, access, data, message } = tab
     <AdminTabDialogs :confirmation="tab.confirmation" />
   </section>
 </template>
+
+<style src="./admin.css"></style>
+
+<style src="./AdminAccess.css"></style>

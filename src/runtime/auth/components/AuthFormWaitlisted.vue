@@ -47,3 +47,5 @@ const note = computed(() => {
     </button>
   </section>
 </template>
+
+<style src="./AuthFormWaitlisted.css"></style>

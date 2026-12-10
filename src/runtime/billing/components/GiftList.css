@@ -48,7 +48,7 @@
   }
 
   [data-gift='entry-meta'],
-  [data-gift='hint'],
+  :where([data-gift='list']) [data-gift='hint'],
   [data-gift='empty'] {
     margin: 0;
     color: var(--bk-muted);

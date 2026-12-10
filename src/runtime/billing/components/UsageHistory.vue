@@ -99,3 +99,5 @@ const heading = computed(() => props.title ?? t('title'))
     </PagedList>
   </div>
 </template>
+
+<style src="./UsageHistory.css"></style>

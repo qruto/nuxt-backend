@@ -76,3 +76,5 @@ const meterUnit = computed(() => props.pack.offer.credits?.unit)
     </button>
   </article>
 </template>
+
+<style src="./PricingPackCard.css"></style>

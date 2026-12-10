@@ -102,3 +102,5 @@ const empty = computed(() => !firstLoad.value && items.value.length === 0 && log
     </PagedList>
   </section>
 </template>
+
+<style src="./AuditLog.css"></style>

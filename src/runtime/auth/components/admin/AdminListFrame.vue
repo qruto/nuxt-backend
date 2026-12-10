@@ -86,3 +86,5 @@ const empty = computed(() => !firstLoad.value && props.rows !== undefined && pro
     />
   </div>
 </template>
+
+<style src="./admin.css"></style>

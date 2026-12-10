@@ -74,3 +74,5 @@ const answer = (ok: boolean) => props.confirmation.answer(ok)
     </div>
   </dialog>
 </template>
+
+<style src="./ConfirmDialog.css"></style>

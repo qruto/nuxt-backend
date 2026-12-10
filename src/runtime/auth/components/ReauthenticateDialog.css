@@ -45,11 +45,16 @@
     color: var(--bk-muted);
   }
 
-  [data-reauthenticate^='step-'],
-  [data-reauthenticate='label-otp'] {
+  [data-reauthenticate^='step-'] {
     display: flex;
     flex-direction: column;
     gap: 0.6rem;
+  }
+
+  /* Its gap is the code part's (ReauthenticateCode.css): one owner, whichever stylesheet loads last. */
+  [data-reauthenticate='label-otp'] {
+    display: flex;
+    flex-direction: column;
   }
 
   /* The base of every button, at the specificity of one attribute (:where adds none), so the primary hooks below win. */

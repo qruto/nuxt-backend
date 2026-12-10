@@ -43,3 +43,7 @@ defineProps<{
     </ol>
   </figure>
 </template>
+
+<style src="./admin.css"></style>
+
+<style src="./AdminChart.css"></style>

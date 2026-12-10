@@ -23,3 +23,5 @@ const unit = useMeterUnit()
     >{{ t('units', { count: event.units, unit: unit.word(event.unit, event.units) }) }}</span>
   </article>
 </template>
+
+<style src="./UsageHistoryEvent.css"></style>

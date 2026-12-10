@@ -92,3 +92,5 @@ const { t, filter, questions } = props.tab
     </button>
   </form>
 </template>
+
+<style src="./admin.css"></style>

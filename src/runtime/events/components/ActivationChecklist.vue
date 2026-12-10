@@ -150,3 +150,5 @@ const external = (to: string): boolean => /^https:/i.test(to)
     </p>
   </div>
 </template>
+
+<style src="./ActivationChecklist.css"></style>

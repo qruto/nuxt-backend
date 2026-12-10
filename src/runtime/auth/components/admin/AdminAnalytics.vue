@@ -43,3 +43,7 @@ const { t, views, chosen, current } = useAnalyticsTab()
     />
   </section>
 </template>
+
+<style src="./admin.css"></style>
+
+<style src="./AdminAnalytics.css"></style>

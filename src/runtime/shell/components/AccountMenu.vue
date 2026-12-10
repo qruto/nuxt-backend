@@ -91,3 +91,5 @@ const menu = usePopoverDisclosure()
     </p>
   </div>
 </template>
+
+<style src="./AccountMenu.css"></style>

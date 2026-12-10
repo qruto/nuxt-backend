@@ -307,3 +307,5 @@ const banNote = computed(() => {
     </template>
   </AdminDrawerFrame>
 </template>
+
+<style src="./admin.css"></style>

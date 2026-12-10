@@ -160,3 +160,5 @@ const inviter = computed(() => invite.preview.value?.inviter ?? null)
     </template>
   </section>
 </template>
+
+<style src="./ReferralLanding.css"></style>

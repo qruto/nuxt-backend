@@ -44,7 +44,14 @@
     gap: 0.5rem;
   }
 
-  [data-auth='input-invite-code'] {
+  :where([data-auth='invite']) [data-auth='label-invite-code'] {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    font-size: 0.85rem;
+  }
+
+  :where([data-auth='invite']) [data-auth='input-invite-code'] {
     padding: 0.5rem 0.65rem;
     border: var(--bk-border-width-control, var(--bk-border-width)) solid var(--bk-edge);
     border-radius: var(--bk-radius-control);

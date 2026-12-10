@@ -484,3 +484,7 @@ const listFields = ['users', 'workspaces', 'plans'] as const
     />
   </section>
 </template>
+
+<style src="./admin.css"></style>
+
+<style src="./AdminFlags.css"></style>

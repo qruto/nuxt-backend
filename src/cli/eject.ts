@@ -26,9 +26,17 @@ export interface Ejectable {
   /** What `eject` takes: `PricingPlanCard`, `page:pricing`, `email:invite`. */
   target: string
   kind: 'part' | 'component' | 'page' | 'email'
-  /** Each file: its packaged source, relative to the package's root, and where it lands, relative to the app's. */
-  files: Array<{ source: string, destination: string }>
+  /**
+   * Each file: its packaged source, relative to the package's root, and
+   * where it lands, relative to the app's. A `shared` one is a stylesheet
+   * several copies load (the admin family's): written once, and kept when
+   * the app already has it.
+   */
+  files: Array<{ source: string, destination: string, shared?: true }>
 }
+
+/** The admin family's stylesheet, which every admin file that renders a `data-admin` hook loads beside it. */
+const ADMIN_STYLESHEET = 'src/runtime/auth/components/admin/admin.css'
 
 /** Where an app keeps its components and pages: `app/` (Nuxt 4) when it has one. */
 function srcDir(rootDir: string): string {
@@ -48,8 +56,10 @@ export function ejectables(rootDir: string): Ejectable[] {
   const app = srcDir(rootDir)
   const components = REGISTERED_UI.map((entry): Ejectable => {
     const base = `src/runtime/${uiPath(entry)}`
-    const files = [{ source: `${base}.vue`, destination: posix.join(app, 'components', `${entry.name}.vue`) }]
+    const files: Ejectable['files'] = [{ source: `${base}.vue`, destination: posix.join(app, 'components', `${entry.name}.vue`) }]
     if (packaged(`${base}.css`)) files.push({ source: `${base}.css`, destination: posix.join(app, 'components', `${entry.name}.css`) })
+    const vue = packaged(`${base}.vue`)
+    if (vue && readFileSync(vue, 'utf8').includes('<style src="./admin.css">')) files.push({ source: ADMIN_STYLESHEET, destination: posix.join(app, 'components', 'admin.css'), shared: true })
     return { target: entry.name, kind: entry.kind === 'part' ? 'part' : 'component', files }
   })
   const pages = BACKEND_PAGE_DEFS.map((def): Ejectable => ({
@@ -92,16 +102,23 @@ export function closeMatches(target: string, names: readonly string[]): string[]
  * A packaged `.vue` file's imports as an app's copy reads them: the part
  * types and the accessibility helpers by their aliases (`#backend/parts`,
  * `#backend/a11y`), and every other file of the package's runtime through
- * `#backend/runtime`, which the module points at it.
+ * `#backend/runtime`, which the module points at it. A stylesheet it loads
+ * (`<style src>`) is read the same way, but for those copied beside it,
+ * named in `beside`.
  */
-export function rewriteImports(text: string, source: string): string {
+export function rewriteImports(text: string, source: string, beside: readonly string[] = []): string {
   const from = posix.dirname(source.replace(/^src\/runtime\//, ''))
-  return text.replace(/from '(\.{1,2}\/[^']+)'/g, (match, specifier: string) => {
-    const target = posix.normalize(posix.join(from, specifier))
-    if (target === 'parts') return 'from \'#backend/parts\''
-    if (target === 'core/a11y') return 'from \'#backend/a11y\''
-    return `from '#backend/runtime/${target}'`
-  })
+  const runtime = (specifier: string) => posix.normalize(posix.join(from, specifier))
+  return text
+    .replace(/from '(\.{1,2}\/[^']+)'/g, (match, specifier: string) => {
+      const target = runtime(specifier)
+      if (target === 'parts') return 'from \'#backend/parts\''
+      if (target === 'core/a11y') return 'from \'#backend/a11y\''
+      return `from '#backend/runtime/${target}'`
+    })
+    .replace(/<style src="(\.{1,2}\/[^"]+)"/g, (match, specifier: string) => beside.some(file => posix.basename(file) === posix.basename(specifier))
+      ? match
+      : `<style src="#backend/runtime/${runtime(specifier)}"`)
 }
 
 /** The `definePageMeta` a packaged page's copy needs: the guard the module puts on its own page. */
@@ -178,13 +195,13 @@ function copyEmail(rootDir: string, found: Ejectable, stamp: string, write: Writ
   return undefined
 }
 
-/** A packaged `.vue` file as the app's copy holds it: stamped, its imports on the package's aliases, a page with its guard, and its stylesheet beside it. */
+/** A packaged `.vue` file as the app's copy holds it: stamped, its imports on the package's aliases, and a page with its guard. Its `<style src>` names the stylesheets copied beside it. */
 function vueCopy(found: Ejectable, source: string, text: string, stamp: string): string {
-  let copy = `<!-- ${stamp} -->\n${rewriteImports(text, source)}`
+  const beside = found.files.filter(other => other.source.endsWith('.css')).map(other => other.destination)
+  let copy = `<!-- ${stamp} -->\n${rewriteImports(text, source, beside)}`
   const meta = found.kind === 'page' ? pageMeta(found.target.slice('page:'.length)) : null
   if (meta) copy = copy.replace(/\ndefineOptions\(/, `\n${meta}\ndefineOptions(`)
-  const css = found.files.find(other => other.source.endsWith('.css'))
-  return css ? `${copy.trimEnd()}\n\n<style src="./${posix.basename(css.destination)}"></style>\n` : copy
+  return copy
 }
 
 /** The ejectable a target names, or the error that names the close matches. */
@@ -201,7 +218,7 @@ export function eject(rootDir: string, target: string, options: { force?: boolea
   const found = find(rootDir, target)
   const version = installedVersion(rootDir)
   const stamp = `nuxt-backend eject: ${found.target}@${version}`
-  const taken = found.files.filter(file => existsSync(join(rootDir, file.destination)))
+  const taken = found.files.filter(file => !file.shared && existsSync(join(rootDir, file.destination)))
   if (taken.length && !options.force) throw new EjectError(`${taken.map(file => file.destination).join(' and ')} already exists: pass --force to overwrite it.`)
 
   const written: string[] = []
@@ -215,6 +232,8 @@ export function eject(rootDir: string, target: string, options: { force?: boolea
     return { target: found.target, version, written, ...(todo ? { todo } : {}) }
   }
   for (const file of found.files) {
+    // The admin family's rules, once: an earlier copy wrote them, and the app may have changed them since.
+    if (file.shared && existsSync(join(rootDir, file.destination))) continue
     const source = packaged(file.source)
     if (!source) throw new EjectError(`The installed nuxt-backend ships no ${file.source}: reinstall it, then eject again.`)
     const text = readFileSync(source, 'utf8')
@@ -277,8 +296,11 @@ export function packagedSource(installed: string, fetcher: typeof fetch = fetch)
 export function sourceOf(rootDir: string, ejected: EjectedFile): string | undefined {
   const entry = ejectables(rootDir).find(candidate => candidate.target === ejected.target)
   if (!entry) return undefined
+  // By the file's name first: an admin part's copy has its own stylesheet and the family's.
+  const named = entry.files.find(file => posix.basename(file.destination) === posix.basename(ejected.file))
+  if (named) return named.source
   const extension = posix.extname(ejected.file)
-  return entry.files.find(file => posix.extname(file.source) === extension)?.source
+  return entry.files.find(file => !file.shared && posix.extname(file.source) === extension)?.source
 }
 
 /** The part or component an ejected target names, for a message: `undefined` when this version has none by that name. */

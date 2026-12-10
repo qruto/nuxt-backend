@@ -11,7 +11,7 @@
     line-height: 1.5;
   }
 
-  [data-auth='input-invite-code'] {
+  :where([data-auth='step-invite-code']) [data-auth='input-invite-code'] {
     letter-spacing: 0.08em;
   }
 }

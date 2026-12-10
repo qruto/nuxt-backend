@@ -203,3 +203,5 @@ async function toggleSharing(event: Event) {
     </template>
   </section>
 </template>
+
+<style src="./ReferralCard.css"></style>

@@ -449,19 +449,14 @@ describe('module registration (defaults)', () => {
     expect(getNuxt().options.appConfig.backend).toEqual(backendAppConfigDefaults)
   })
 
-  it('adds the tokens first, exactly once, then the shared rules and each component\'s stylesheet', () => {
+  it('adds the tokens first, exactly once, then the shared rules, and no component\'s stylesheet', () => {
     // First in line, so its `@layer` order statement leads (tokens.css), and
-    // an app's own rules come after it.
+    // an app's own rules come after it. Every other stylesheet travels with
+    // its component (`<style src>`), in that component's chunk.
     const css = getNuxt().options.css.map(posixPath)
-    const tokens = join(runtimeDir, 'core/components/tokens.css')
-    expect(css[0]).toBe(tokens)
-    expect(css.filter(entry => entry === tokens)).toHaveLength(1)
-    expect(css[1]).toBe(join(runtimeDir, 'core/components/shared.css'))
-    // The fixture has a billing catalog (backend/billing.ts): billing's stylesheets load too.
-    for (const file of ['auth/components/AuthForm.css', 'auth/components/account/ProfileIdentity.css', 'shell/components/AccessDenied.css', 'billing/components/PricingPlanCard.css']) {
-      expect(css, file).toContain(join(runtimeDir, file))
-    }
-    for (const entry of css.filter(entry => entry.startsWith(runtimeDir))) expect(existsSync(entry), entry).toBe(true)
+    expect(css.filter(entry => entry.startsWith(runtimeDir))).toEqual([join(runtimeDir, 'core/components/tokens.css'), join(runtimeDir, 'core/components/shared.css')])
+    expect(css.slice(0, 2)).toEqual([join(runtimeDir, 'core/components/tokens.css'), join(runtimeDir, 'core/components/shared.css')])
+    for (const entry of css.slice(0, 2)) expect(existsSync(entry), entry).toBe(true)
   })
 
   it('carries the light-dark default in the tokens, below every layer: no generated theme stylesheet', () => {

@@ -29,3 +29,5 @@ const { t } = injectAcceptInvitationContext('AcceptInvitationActions')
     </button>
   </div>
 </template>
+
+<style src="./AcceptInvitationActions.css"></style>

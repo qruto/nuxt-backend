@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import GiftForm from '../billing/components/GiftForm.vue'
-import GiftList from '../billing/components/GiftList.vue'
 import PageFrame from '../shell/components/PageFrame.vue'
 import { useLabels } from '../core/composables/use-labels'
 import { usePricing } from '../billing/composables/use-pricing'
@@ -16,6 +14,8 @@ import { usePricing } from '../billing/composables/use-pricing'
  * gifts open with the plans (the `gift.soon` label) and offers no form. An
  * app page at the same path replaces it: place `<GiftForm>` and
  * `<GiftList>` in it, or build it on `useGiftForm()` and `useGiftList()`.
+ * Both render by name, so a component of the app's named `GiftForm` or
+ * `GiftList` replaces it here too.
  * The heading and document title are the `gift.title` label.
  */
 defineOptions({ name: 'BackendGiftsPage' })

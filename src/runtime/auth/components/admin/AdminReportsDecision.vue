@@ -81,3 +81,5 @@ const ready = computed(() => form.value.reason.trim().length > 0)
     </div>
   </form>
 </template>
+
+<style src="./admin.css"></style>

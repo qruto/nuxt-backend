@@ -1,14 +1,15 @@
-import { globSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
-import { packageStylesheets, styledCapabilities } from '../../src/nuxt/styles'
-import { UI_ENTRIES, UI_INTERNALS, uiPath } from '../../src/ui/registry'
+import { dropsStylesheet, styledCapabilities } from '../../src/nuxt/styles'
+import { REGISTERED_UI, UI_ENTRIES, UI_INTERNALS, UI_SHARED_STYLES, uiPath } from '../../src/ui/registry'
 
-// The package's stylesheets as the module adds them: the tokens first, then
-// the shared rules, then each component's and part's, only for the
-// capabilities the app uses.
+// The package's stylesheets: the tokens and the shared rules load on every
+// page; every other one travels with the `.vue` file that loads it
+// (`<style src>`), and the build empties those of a capability the app
+// does not use, or all of them with `css: false`.
 
 const runtimeDir = fileURLToPath(new URL('../../src/runtime', import.meta.url))
 let root: string | undefined
@@ -23,22 +24,85 @@ describe('the UI registry', () => {
     expect(files.length).toBeGreaterThan(100)
     expect(files.filter(file => !rows.has(file))).toEqual([])
   })
+
+  // A registered component renders by its name, so an app component of the
+  // same name replaces it everywhere: an import by path would keep the
+  // packaged one on that page, and load its stylesheet there.
+  it('has no packaged file import a registered component by path', () => {
+    const registered = new Set(REGISTERED_UI.map(entry => entry.name))
+    const byPath = globSync('**/*.{vue,ts}', { cwd: runtimeDir }).flatMap(file => [...readFileSync(join(runtimeDir, file), 'utf8').matchAll(/from '(\.{1,2}\/[^']+\.vue)'/g)]
+      .map(match => match[1]!.split('/').at(-1)!.replace(/\.vue$/, ''))
+      .filter(name => registered.has(name))
+      .map(name => `${file.replaceAll('\\', '/')} imports ${name}`))
+    expect(byPath).toEqual([])
+  })
 })
 
+const componentFiles = () => globSync('*/components/**/*.vue', { cwd: runtimeDir }).map(file => file.replaceAll('\\', '/'))
+const styleSources = (file: string) => [...readFileSync(join(runtimeDir, file), 'utf8').matchAll(/<style\b([^>]*)>/g)].map(match => /\bsrc="([^"]+)"/.exec(match[1]!)?.[1] ?? null)
+
 describe('the package stylesheets', () => {
-  it('load the tokens first, then the shared rules', () => {
-    const files = packageStylesheets(runtimeDir, new Set(['auth'])).map(style => style.file)
-    expect(files.slice(0, 2)).toEqual(['core/components/tokens.css', 'core/components/shared.css'])
-    expect(files).toContain('auth/components/AuthForm.css')
+  it('load the tokens first, then the shared rules, on every page', () => {
+    expect(UI_SHARED_STYLES.map(style => style.file)).toEqual(['core/components/tokens.css', 'core/components/shared.css'])
   })
 
-  it('leave billing\'s out without a billing catalog, and name each by the component it styles', () => {
-    const auth = packageStylesheets(runtimeDir, new Set(['auth']))
-    expect(auth.some(style => style.file.startsWith('billing/'))).toBe(false)
-    const both = packageStylesheets(runtimeDir, new Set(['auth', 'billing']))
-    expect(both).toContainEqual({ file: 'billing/components/PricingPlanCard.css', name: 'PricingPlanCard' })
-    // An internal piece's stylesheet goes with its component, named by none.
-    expect(both).toContainEqual({ file: 'shell/components/NoticeGift.css', name: undefined })
+  // A stylesheet no file loads never reaches a page, and one loaded by
+  // another file's chunk arrives on a page that may not need it.
+  it('are each loaded by the `.vue` file of the same name, and only there', () => {
+    const files = componentFiles()
+    expect(files.length).toBeGreaterThan(100)
+    for (const file of files) {
+      const own = file.replace(/\.vue$/, '.css')
+      const expected = [
+        ...readFileSync(join(runtimeDir, file), 'utf8').includes('data-admin=') ? ['./admin.css'] : [],
+        ...existsSync(join(runtimeDir, own)) ? [`./${own.split('/').at(-1)}`] : [],
+      ]
+      expect(styleSources(file), file).toEqual(expected)
+    }
+  })
+
+  it('leave no stylesheet without the file that loads it', () => {
+    const loaded = new Set(componentFiles().flatMap(file => styleSources(file).map(source => join(file, '..', source!).replaceAll('\\', '/'))))
+    const shared = new Set(UI_SHARED_STYLES.map(style => style.file))
+    const sheets = globSync('*/components/**/*.css', { cwd: runtimeDir }).map(file => file.replaceAll('\\', '/'))
+    expect(sheets.filter(sheet => !shared.has(sheet) && !loaded.has(sheet))).toEqual([])
+  })
+
+  describe('as the build sees them', () => {
+    const root = '/app/node_modules/nuxt-backend/dist/runtime'
+    const id = (path: string, query = '') => `${root}/${path}${query}`
+    const authOnly = dropsStylesheet([root], new Set(['auth']))
+
+    it('empty billing\'s without a billing catalog, an internal piece\'s by its own capability included', () => {
+      expect(authOnly(id('billing/components/PricingPlanCard.css', '?vue&type=style&index=0&src=true&lang.css'))).toBe(true)
+      expect(authOnly(id('shell/components/NoticeLowCredits.css'))).toBe(true)
+      expect(authOnly(id('auth/components/AuthForm.css', '?vue&type=style&index=0&src=true&lang.css'))).toBe(false)
+      // The admin family's has no capability of its own: it stays.
+      expect(authOnly(id('auth/components/admin/admin.css'))).toBe(false)
+      expect(dropsStylesheet([root], new Set(['auth', 'billing']))(id('billing/components/PricingPlanCard.css'))).toBe(false)
+    })
+
+    it('empty every one of the package\'s with `css: false`, and nothing else', () => {
+      const none = dropsStylesheet([root], false)
+      expect(none(id('core/components/tokens.css'))).toBe(true)
+      expect(none(id('auth/components/AuthForm.vue', '?vue&type=style&index=0&lang.css'))).toBe(true)
+      // The component's own code, and an app's stylesheet, stay.
+      expect(none(id('auth/components/AuthForm.vue'))).toBe(false)
+      expect(none(id('auth/components/AuthForm.vue', '?vue&type=script&setup=true&lang.ts'))).toBe(false)
+      expect(none('/app/app/assets/main.css')).toBe(false)
+      expect(none('/app/app/components/AuthForm.css')).toBe(false)
+    })
+
+    it('read a Windows path as the same file, whatever its separators and letter case', () => {
+      expect(dropsStylesheet(['C:\\app\\runtime'], false, true)('C:\\app\\runtime\\auth\\components\\AuthForm.css')).toBe(true)
+      // Vite may name the drive and the folders in another case than the module resolved them.
+      expect(dropsStylesheet(['C:\\App\\Runtime'], false, true)('c:/app/runtime/auth/components/AuthForm.css')).toBe(true)
+      const windows = dropsStylesheet(['C:\\App\\Runtime'], new Set(['auth']), true)
+      expect(windows('c:/app/runtime/billing/components/pricingplancard.css?vue&type=style&index=0&src=true&lang.css')).toBe(true)
+      expect(windows('c:/app/runtime/auth/components/authform.css')).toBe(false)
+      // Elsewhere, letter case names another file.
+      expect(dropsStylesheet(['/App/Runtime'], false, false)('/app/runtime/auth/components/AuthForm.css')).toBe(false)
+    })
   })
 
   it('detect billing by the billing key backend.ts sets', async () => {

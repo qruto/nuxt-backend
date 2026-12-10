@@ -40,3 +40,5 @@ const context = computed<MaintenanceNoticeContext>(() => ({ message: notice.valu
     </p>
   </aside>
 </template>
+
+<style src="./NoticeMaintenance.css"></style>

@@ -253,3 +253,5 @@ const portalNote = computed(() => managing.value && section.benefits.value.some(
     >{{ t('viewPlans') }}</a>
   </section>
 </template>
+
+<style src="./WorkspaceBilling.css"></style>

@@ -106,3 +106,5 @@ const context = computed<ImpersonationNoticeContext>(() => ({ name: name.value, 
     </template>
   </aside>
 </template>
+
+<style src="./NoticeImpersonation.css"></style>

@@ -48,3 +48,5 @@ const lastUsed = () => props.flow.lastMethod.value === 'email-otp'
     </button>
   </section>
 </template>
+
+<style src="./AuthFormChoose.css"></style>

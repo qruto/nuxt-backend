@@ -177,3 +177,7 @@ function keydown(event: KeyboardEvent): void {
     </div>
   </div>
 </template>
+
+<style src="./admin.css"></style>
+
+<style src="./AdminConsole.css"></style>

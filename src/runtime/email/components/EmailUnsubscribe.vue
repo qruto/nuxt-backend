@@ -116,3 +116,5 @@ const { remember } = useOutcomeFocus(root, note, () => ['done', 'done-all', 'con
     >{{ announcement }}</span>
   </div>
 </template>
+
+<style src="./EmailUnsubscribe.css"></style>

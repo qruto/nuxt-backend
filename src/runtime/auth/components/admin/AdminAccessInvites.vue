@@ -54,3 +54,5 @@ const rows = computed(() => (data.value?.invites ?? []).map(invite => ({
     </p>
   </section>
 </template>
+
+<style src="./admin.css"></style>

@@ -134,3 +134,5 @@ function keydown(event: KeyboardEvent) {
     </p>
   </section>
 </template>
+
+<style src="./CancelFlow.css"></style>

@@ -58,3 +58,5 @@ const pending = (key: string) => view.context.value.pending === key
     </button>
   </section>
 </template>
+
+<style src="./WorkspaceCredits.css"></style>

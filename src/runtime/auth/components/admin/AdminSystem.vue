@@ -148,3 +148,5 @@ const findingUrl = (id: string) => `https://nuxt-backend.dev/d/${id}`
     </button>
   </section>
 </template>
+
+<style src="./admin.css"></style>

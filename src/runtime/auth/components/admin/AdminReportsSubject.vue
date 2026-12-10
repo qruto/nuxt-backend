@@ -84,3 +84,5 @@ const { t } = props.tab
     />
   </article>
 </template>
+
+<style src="./admin.css"></style>

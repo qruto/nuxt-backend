@@ -114,3 +114,5 @@ const { t, openId, drafts } = props.tab
     </div>
   </li>
 </template>
+
+<style src="./admin.css"></style>

@@ -23,3 +23,5 @@ const { t, busy, running, revoke } = props.tab
     {{ running === `revoke:${target.id}` ? t('access.revoking') : t('access.revoke') }}
   </button>
 </template>
+
+<style src="./admin.css"></style>

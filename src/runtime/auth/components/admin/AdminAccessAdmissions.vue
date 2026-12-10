@@ -57,3 +57,5 @@ const rows = computed(() => (data.value?.admissions ?? []).map(admission => ({
     </p>
   </section>
 </template>
+
+<style src="./admin.css"></style>

@@ -81,3 +81,5 @@ const scope = computed<DeletionNoticeSlotContext | null>(() => deletion.value
     <span v-bind="bind.status">{{ announcement }}</span>
   </aside>
 </template>
+
+<style src="./NoticeDeletion.css"></style>

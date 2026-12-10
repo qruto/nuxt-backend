@@ -22,7 +22,7 @@ The packaged UI follows the pattern the Vue and React communities settled on: st
 | 6. Headless | none of the packaged markup fits | all the markup | state, actions, bindings and accessibility helpers | [Build on the composables](/docs/build/ui/customize/headless) |
 | 7. Eject | you want the source itself | a copy of the part, page or email, stamped with its version | the composables underneath | [Eject a part, page or email](/docs/build/ui/customize/eject) |
 
-`css: false` in the module options sits beside the ladder: it loads no package CSS at all. The components keep their markup, `data-*` hooks and behaviour, and your stylesheet does the rest. Use it when your design system styles everything, or when you build only on the composables.
+`css: false` in the module options sits beside the ladder: it drops every package stylesheet from the build, the tokens and each component's own rules alike, on the client and the server. The components keep their markup, `data-*` hooks and behaviour, and your stylesheet does the rest. Use it when your design system styles everything, or when you build only on the composables.
 
 ```ts [nuxt.config.ts]
 export default defineNuxtConfig({
@@ -35,7 +35,7 @@ export default defineNuxtConfig({
 
 A packaged page carries more than its looks: who may press which button, what a refusal says, where focus goes, what a busy button announces. Each rung moves one of those duties from the package to you, and no more. A token keeps all of them with the package; a slot hands you one region; a swapped part hands you one part everywhere; a headless page hands you the markup but keeps the state and the accessibility attributes in its bindings. Only eject hands you the source, and even then `upgrade` tells you what changed upstream.
 
-The styled defaults are `.vue` components, and their CSS sits in one cascade layer, `@layer nuxt-backend`, with the tokens on `:root` in the lowest one, `@layer nuxt-backend-tokens`. Any rule of yours outside that layer wins without a specificity fight, and the package CSS loads only for the capabilities your app uses.
+The styled defaults are `.vue` components, and their CSS sits in one cascade layer, `@layer nuxt-backend`, with the tokens on `:root` in the lowest one, `@layer nuxt-backend-tokens`. Any rule of yours outside that layer wins without a specificity fight. Each component loads its own stylesheet, so a page carries the rules of what it renders, and only for the capabilities your app uses.
 
 **Why there is no unstyled component layer.** Libraries used to ship three tiers: styled components, unstyled components with the same markup, and hooks. The middle tier has been dropped across the ecosystem. Clerk deprecated its headless Clerk Elements in favour of hooks, Supabase stopped maintaining its Auth UI and moved to a copy-in registry, and Better Auth UI and shadcn-vue install through registries too (checked on 2026-10-25). An unstyled component still fixes your markup, so it rarely fits a design system better than a styled one with `css: false`, and it doubles what must stay accessible. nuxt-backend ships the two ends that hold up, styled defaults and headless composables with bindings, plus `eject` for copy-in source.
 

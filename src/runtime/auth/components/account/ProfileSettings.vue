@@ -198,3 +198,5 @@ provideProfileSettingsContext({
     />
   </div>
 </template>
+
+<style src="./ProfileSettings.css"></style>

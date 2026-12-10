@@ -138,3 +138,5 @@ const { t, draft, topics, running, busy, id } = props.tab
     </button>
   </form>
 </template>
+
+<style src="./admin.css"></style>

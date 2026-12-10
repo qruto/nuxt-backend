@@ -135,3 +135,5 @@ const create = async () => {
     </p>
   </div>
 </template>
+
+<style src="./WorkspaceSwitcher.css"></style>

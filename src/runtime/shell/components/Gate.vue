@@ -145,3 +145,5 @@ const verdict = computed<GateVerdict>(() => {
     </GateQuota>
   </SingleRoot>
 </template>
+
+<style src="./Gate.css"></style>

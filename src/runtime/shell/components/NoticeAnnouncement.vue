@@ -126,3 +126,5 @@ const linkOf = (announcement: LiveAnnouncement) => notices.linkOf(announcement)
     </div>
   </template>
 </template>
+
+<style src="./NoticeAnnouncement.css"></style>

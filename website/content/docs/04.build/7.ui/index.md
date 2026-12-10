@@ -16,7 +16,7 @@ Every capability of the backend comes with its UI. Install the module and your a
 - **[The app shell](/docs/build/ui/app-shell)**: `<AppShell>` puts your brand, the workspace switcher, the notification bell and the account menu around your pages.
 - **[One gate](/docs/build/ui/gate)**: `<Gate>` shows a region only to someone signed in, with a role, in a workspace, with a plan's feature or with room on a quota.
 - **[One notices region](/docs/build/ui/notices)**: `<BackendNotices>` shows an administrator's visit, maintenance, a past-due payment, low credits, a gift to claim and the rest, most important first.
-- **Styled defaults**: `.vue` components themed by `--bk-*` tokens on `:root` inside `@layer nuxt-backend`, with state as `data-*` attributes. The CSS loads only for the capabilities you use, and `css: false` loads none.
+- **Styled defaults**: `.vue` components themed by `--bk-*` tokens on `:root` inside `@layer nuxt-backend`, with state as `data-*` attributes. Each component brings its own CSS in its chunk, only for the capabilities you use, and `css: false` drops all of it.
 - **Headless composables**: state, actions and bindings that carry the accessibility attributes, plus the helpers in `#backend/a11y`.
 - **Every word a label**, changed in app config or translated with `@nuxtjs/i18n`, the emails included.
 - **[An accessibility contract](/docs/build/ui/accessibility)** to WCAG 2.2 AA that every component keeps and the package's tests hold it to.

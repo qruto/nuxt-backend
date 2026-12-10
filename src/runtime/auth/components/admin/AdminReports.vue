@@ -139,3 +139,7 @@ const { t, data, message, queue } = tab
     <AdminTabDialogs :confirmation="tab.confirmation" />
   </section>
 </template>
+
+<style src="./admin.css"></style>
+
+<style src="./AdminReports.css"></style>

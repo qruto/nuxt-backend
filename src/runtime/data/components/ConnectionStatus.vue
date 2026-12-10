@@ -65,3 +65,5 @@ const context = computed<ConnectionStatusSlotContext>(() => ({ status: connectio
     </slot>
   </div>
 </template>
+
+<style src="./ConnectionStatus.css"></style>

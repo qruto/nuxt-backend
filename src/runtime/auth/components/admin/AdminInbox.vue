@@ -94,3 +94,7 @@ const { t, errorMessage, inbox, data, message, rows } = tab
     <ReauthenticateDialog />
   </section>
 </template>
+
+<style src="./admin.css"></style>
+
+<style src="./AdminInbox.css"></style>

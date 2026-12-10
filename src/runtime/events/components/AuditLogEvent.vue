@@ -29,3 +29,5 @@ const described = computed(() => describeAuditEvent(labels, props.event))
     </p>
   </article>
 </template>
+
+<style src="./AuditLogEvent.css"></style>

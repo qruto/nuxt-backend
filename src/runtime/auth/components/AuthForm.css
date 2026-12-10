@@ -21,13 +21,14 @@
     color: var(--auth-ink);
   }
 
-  [data-auth^='step-'] {
+  /* The family's rules reach no further than the form: another component's `input-*` hook is its own. */
+  :where([data-auth='form']) [data-auth^='step-'] {
     display: flex;
     flex-direction: column;
     gap: 0.65rem;
   }
 
-  [data-auth^='label-'] {
+  :where([data-auth='form']) [data-auth^='label-'] {
     display: flex;
     flex-direction: column;
     gap: 0.3rem;
@@ -35,7 +36,7 @@
     color: var(--auth-muted);
   }
 
-  [data-auth^='input-'] {
+  :where([data-auth='form']) [data-auth^='input-'] {
     padding: 0.55rem 0.7rem;
     border: var(--bk-border-width-control, var(--bk-border-width)) solid var(--auth-edge);
     border-radius: var(--auth-radius-control);
@@ -45,11 +46,11 @@
   }
 
   /* A field the last step refused (`aria-invalid`): the border says so, the message says why. */
-  [data-auth^='input-'][aria-invalid='true'] {
+  :where([data-auth='form']) [data-auth^='input-'][aria-invalid='true'] {
     border-color: var(--auth-error);
   }
 
-  [data-auth^='input-']:focus {
+  :where([data-auth='form']) [data-auth^='input-']:focus {
     outline: 2px solid var(--auth-accent);
     outline-offset: 1px;
   }

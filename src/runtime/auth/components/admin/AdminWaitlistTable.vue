@@ -82,3 +82,5 @@ const { t, selected, entries } = props.tab
     </tbody>
   </table>
 </template>
+
+<style src="./admin.css"></style>

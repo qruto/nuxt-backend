@@ -104,3 +104,5 @@ const nameOf = (member: AdminWorkspaceMember) => member.name || member.email
     </template>
   </AdminDrawerFrame>
 </template>
+
+<style src="./admin.css"></style>

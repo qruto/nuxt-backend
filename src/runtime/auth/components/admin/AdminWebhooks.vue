@@ -153,3 +153,7 @@ const { t, errorMessage, log, message, rows } = tab
     <ReauthenticateDialog />
   </section>
 </template>
+
+<style src="./admin.css"></style>
+
+<style src="./AdminWebhooks.css"></style>

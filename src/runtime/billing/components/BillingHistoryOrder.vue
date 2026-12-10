@@ -50,3 +50,5 @@ const named = computed(() => `${dateId.value} ${descriptionId.value}`)
     </button>
   </article>
 </template>
+
+<style src="./BillingHistoryOrder.css"></style>

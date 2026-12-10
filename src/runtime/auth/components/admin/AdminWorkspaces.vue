@@ -113,3 +113,5 @@ const busyList = computed(() => admin.isLoading.value || pages.turning.value !==
     <ReauthenticateDialog />
   </section>
 </template>
+
+<style src="./admin.css"></style>

@@ -18,7 +18,8 @@
     letter-spacing: 0.15em;
   }
 
-  [data-auth='label-trust-device'] {
+  /* Its own root ahead of the hook: the form's `label-*` rule loads after it, at one attribute. */
+  [data-auth='step-two-factor'] [data-auth='label-trust-device'] {
     display: flex;
     gap: 0.5rem;
     align-items: center;

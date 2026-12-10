@@ -176,3 +176,5 @@ const cancel = () => reauth.cancel()
     </div>
   </dialog>
 </template>
+
+<style src="./ReauthenticateDialog.css"></style>

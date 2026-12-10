@@ -55,3 +55,5 @@ const { t, id, errorText, busy } = useWaitlistStep(props.waitlist, view.labels)
     </button>
   </form>
 </template>
+
+<style src="./WaitlistCode.css"></style>

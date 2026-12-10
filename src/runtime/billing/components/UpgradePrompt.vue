@@ -132,3 +132,5 @@ const context = computed<UpgradePromptSlotContext>(() => ({
     </slot>
   </SingleRoot>
 </template>
+
+<style src="./UpgradePrompt.css"></style>

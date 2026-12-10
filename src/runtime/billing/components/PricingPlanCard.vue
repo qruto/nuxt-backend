@@ -162,3 +162,5 @@ const unit = useMeterUnit()
     </button>
   </article>
 </template>
+
+<style src="./PricingPlanCard.css"></style>

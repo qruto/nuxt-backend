@@ -80,3 +80,5 @@ const { t } = view.labels
     </table>
   </AdminListFrame>
 </template>
+
+<style src="./admin.css"></style>

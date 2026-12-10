@@ -779,3 +779,5 @@ const statusText = computed(() => progress.value?.() ?? (billing.isFinishingChec
     </p>
   </div>
 </template>
+
+<style src="./PricingTable.css"></style>

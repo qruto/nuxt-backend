@@ -174,3 +174,5 @@ const named = (gift: ReceivedGift) => `${partId(gift.id, 'message')} ${partId(gi
     </p>
   </div>
 </template>
+
+<style src="./NoticeGift.css"></style>

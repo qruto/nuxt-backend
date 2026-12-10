@@ -107,3 +107,5 @@ const nameOf = (user: { name?: string | null, email: string }) => user.name || u
     </table>
   </AdminListFrame>
 </template>
+
+<style src="./admin.css"></style>

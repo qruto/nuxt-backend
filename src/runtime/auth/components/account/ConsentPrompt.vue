@@ -103,3 +103,5 @@ const choose = (allow: boolean) => settle(prompt.choose(allow))
     @choose="choose"
   />
 </template>
+
+<style src="./ConsentPrompt.css"></style>

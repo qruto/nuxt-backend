@@ -168,3 +168,5 @@ async function leaveAll() {
     >{{ failure ? '' : outcome ?? '' }}</span>
   </section>
 </template>
+
+<style src="./ProfilePreferencesSection.css"></style>
