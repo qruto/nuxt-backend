@@ -20,7 +20,7 @@ export interface UseRoomPresenceOptions {
 }
 
 export interface UseRoomPresenceReturn {
-  /** Everyone in the room, the signed-in person first, or `undefined` while it loads (and while nobody is signed in). */
+  /** Everyone in the room, the signed-in person first, or `undefined` while it loads; empty where nothing is sent (signed out, no room named). */
   members: ComputedRef<RoomMember[] | undefined>
   /** The others online now, for a face pile or "3 people here". */
   others: ComputedRef<RoomMember[]>
@@ -80,9 +80,10 @@ export function useRoomPresence(roomId: MaybeRefOrGetter<string>, options: UseRo
   }, { immediate: true })
   onScopeDispose(stop)
 
-  const members = computed(() => state.value?.value)
   // Whether the room is joined for the current inputs, as the watch above decides.
   const joins = () => Boolean(auth.user.value?.id && toValue(roomId) && api.heartbeat)
+  // Nobody where nothing is sent, once the session is known; `undefined` while it loads.
+  const members = computed(() => state.value?.value ?? (joins() || auth.isLoading.value ? undefined : []))
   const self = computed(() => auth.user.value?.id)
   return {
     members,

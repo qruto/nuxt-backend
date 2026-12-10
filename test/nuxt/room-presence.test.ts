@@ -76,8 +76,8 @@ describe('useRoomPresence', () => {
     userId.value = null
     const { result } = host('doc:1')
     expect(started).toHaveLength(0)
-    expect(result().members.value).toBeUndefined()
     // Signed out, nothing is sent: ready, with nobody listed.
+    expect(result().members.value).toEqual([])
     expect(result().isReady.value).toBe(true)
     userId.value = 'u_ada'
     await nextTick()
@@ -85,16 +85,16 @@ describe('useRoomPresence', () => {
     userId.value = null
     await nextTick()
     expect(started[0]!.stopped).toBe(true)
-    expect(result().members.value).toBeUndefined()
+    expect(result().members.value).toEqual([])
   })
 
   it('is not ready while the session is still read', () => {
     userId.value = null
     sessionLoading.value = true
     const { result } = host('doc:1')
-    expect(result().isReady.value).toBe(false)
+    expect([result().isReady.value, result().members.value]).toEqual([false, undefined])
     sessionLoading.value = false
-    expect(result().isReady.value).toBe(true)
+    expect([result().isReady.value, result().members.value]).toEqual([true, []])
   })
 
   it('joins again as the new account when the account changes', async () => {
@@ -123,5 +123,6 @@ describe('useRoomPresence', () => {
     const { result } = host('doc:1', { withApi: false })
     expect(started).toHaveLength(0)
     expect(result().others.value).toEqual([])
+    expect([result().isReady.value, result().members.value]).toEqual([true, []])
   })
 })

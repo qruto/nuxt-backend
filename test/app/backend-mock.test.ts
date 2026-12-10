@@ -72,7 +72,7 @@ describe('the session', () => {
     expect(backend.callsTo('signOut')).toHaveLength(1)
   })
 
-  it('is ready for signed-in reads once the backend connection holds the token, not when the session says signed in', async () => {
+  it('is authenticated for signed-in reads once the backend connection holds the token, not when the session says signed in', async () => {
     const backend = createBackendMock()
     backend.signIn({ name: 'Grace' })
     // A page load: the session is back, the client's token not yet.
@@ -88,11 +88,11 @@ describe('the session', () => {
     expect(auth.isAuthenticated.value).toBe(false)
     token.value = true
     expect(auth.isAuthenticated.value).toBe(true)
-    // Signed out, nothing is ready, whatever the connection still holds.
+    // Signed out, not authenticated, whatever the connection still holds.
     backend.signOut()
     await nextTick()
     expect(auth.isAuthenticated.value).toBe(false)
-    // On the mock's own connection, ready as soon as signed in.
+    // On the mock's own connection, authenticated as soon as signed in.
     backend.signIn({ name: 'Grace' })
     await nextTick()
     expect(inSetup(() => usePublicAuth()).isAuthenticated.value).toBe(true)

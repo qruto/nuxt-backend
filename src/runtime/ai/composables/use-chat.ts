@@ -91,7 +91,14 @@ export function useChat(chat: ChatApiRefs, options: UseChatOptions = {}): UseCha
   const sending = ref(false)
   const refused = shallowRef<BackendError | null>(null)
 
-  const messages = computed(() => (threadId.value ? [...(read.data.value?.page ?? [])].reverse() : []))
+  // The last page that landed for the open thread: shown while a larger one
+  // loads, so the list grows instead of blanking.
+  const landed = shallowRef<{ threadId: string, data: NonNullable<typeof read.data.value> } | null>(null)
+  watch(() => read.data.value, (data) => {
+    if (data && threadId.value) landed.value = { threadId: threadId.value, data }
+  }, { flush: 'sync' })
+  const shown = computed(() => read.data.value ?? (landed.value && landed.value.threadId === threadId.value ? landed.value.data : undefined))
+  const messages = computed(() => (threadId.value ? [...(shown.value?.page ?? [])].reverse() : []))
   const last = computed(() => messages.value.at(-1))
   const failedReply = computed(() => (last.value?.role === 'assistant' && last.value.status === 'failed' ? getBackendError({ name: 'ConvexError', data: FAILED_REPLY }) : null))
   const error = computed(() => refused.value ?? failedReply.value)
@@ -125,9 +132,9 @@ export function useChat(chat: ChatApiRefs, options: UseChatOptions = {}): UseCha
       if (threadId.value === id) threadId.value = undefined
     },
     loadMore: () => {
-      if (read.data.value && !read.data.value.isDone) size.value += PAGE
+      if (shown.value && !shown.value.isDone && !read.isLoading.value) size.value += PAGE
     },
-    hasMore: computed(() => read.data.value?.isDone === false),
+    hasMore: computed(() => shown.value?.isDone === false),
     isLoadingMore: computed(() => size.value > PAGE && read.isLoading.value),
     status: computed(() => {
       if (sending.value) return 'sending'

@@ -197,6 +197,8 @@ export function useNotifications(options: UseNotificationsOptions = {}): UseNoti
     }
   }
 
+  const isLoadingMore = computed(() => !noInbox.value && Boolean(page) && page!.value.status === 'pending' && entries.value.length > 0)
+
   const needs = (name: string): never => {
     throw new Error(`[nuxt-backend] useNotifications() needs \`${name}\` re-exported from setupNotifications() in backend/notifications.ts (\`export const { ${name} } = notifications.api\`), or pass { api }.`)
   }
@@ -214,8 +216,9 @@ export function useNotifications(options: UseNotificationsOptions = {}): UseNoti
     isLoading: computed(() => authLoading.value || (!noInbox.value && Boolean(page) && page!.value.status === 'pending' && entries.value.length === 0)),
     isReady: computed(() => !authLoading.value && (noInbox.value || !page || page.value.status === 'success')),
     isPending,
-    isLoadingMore: computed(() => !noInbox.value && Boolean(page) && page!.value.status === 'pending' && entries.value.length > 0),
-    hasMore: computed(() => !noInbox.value && Boolean(page) && page!.value.canLoadMore),
+    isLoadingMore,
+    // The base read says no more while the next page loads: there were more, or it would not load.
+    hasMore: computed(() => !noInbox.value && Boolean(page) && (page!.value.canLoadMore || isLoadingMore.value)),
     error: computed(() => failure.value ?? (noInbox.value ? null : page?.value.status === 'error' ? failureOf(page.value.error) : count.error.value)),
     markRead: ids => run(async () => {
       if (ids.length === 0) return
