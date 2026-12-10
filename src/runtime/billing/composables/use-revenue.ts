@@ -95,7 +95,7 @@ export function useRevenue(options: UseRevenueOptions = {}): UseRevenueReturn {
     interval,
     report: computed(() => (signedOut.value ? undefined : read.state.value)),
     isLoading: computed(() => !signedOut.value && read.isLoading.value),
-    isReady: computed(() => !signedOut.value && read.isReady.value && !read.isLoading.value && read.error.value === undefined),
+    isReady: computed(() => (signedOut.value ? auth?.isLoading.value !== true : !api.getRevenue || (read.isReady.value && !read.isLoading.value && read.error.value === undefined))),
     error: computed(() => (signedOut.value || read.error.value === undefined ? null : failureOf(read.error.value))),
     refresh,
   }

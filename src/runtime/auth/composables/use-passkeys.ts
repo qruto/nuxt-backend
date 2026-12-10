@@ -125,7 +125,7 @@ export function usePasskeys(options: UsePasskeysOptions = {}): UsePasskeysReturn
   return {
     passkeys: computed(() => list.value),
     isLoading: computed(() => loads.value > 0),
-    isReady: computed(() => list.value !== undefined && loads.value === 0),
+    isReady: computed(() => signedOut() || (list.value !== undefined && loads.value === 0)),
     isPending,
     error: computed(() => (signedOut() ? null : failure.value ?? loadFailure.value)),
     refresh,

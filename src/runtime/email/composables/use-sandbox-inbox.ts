@@ -128,7 +128,7 @@ export function useSandboxInbox(options: UseSandboxInboxOptions): UseSandboxInbo
     latest,
     code: computed(() => findCode(latest.value)),
     isLoading: computed(() => Boolean(current.value) && Boolean(read) && !loaded.value),
-    isReady: computed(() => Boolean(current.value) && loaded.value && error.value === null),
+    isReady: computed(() => !current.value || !read || (loaded.value && error.value === null)),
     error: computed(() => error.value),
   }
 }

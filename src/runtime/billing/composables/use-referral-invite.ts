@@ -174,9 +174,9 @@ export function useReferralInvite(options: UseReferralInviteOptions = {}): UseRe
     code,
     state,
     preview,
-    isLoading: computed(() => Boolean(api.previewReferral) && preview.value === undefined),
-    // Known without a read in an app without backend/referrals.ts: no link of it works.
-    isReady: computed(() => !api.previewReferral || read.isReady.value),
+    // Loading until the preview of this code lands; ready at once in an app without backend/referrals.ts, where no link works.
+    isLoading: read.isLoading,
+    isReady: read.isReady,
     isPending: computed(() => outcome.value === 'claiming'),
     signInTo,
     inviteTo,

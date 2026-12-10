@@ -239,7 +239,7 @@ export function useWorkspace(): UseWorkspaceReturn {
     members: computed(() => [...(current.value?.members ?? [])]),
     invitations: computed(() => (current.value?.invitations ?? []).filter(invitation => invitation.status === 'pending')),
     isLoading: computed(() => list.value.isPending || active.value.isPending),
-    isReady: computed(() => !signedOut.value && !list.value.isPending && !active.value.isPending && readFailure.value === null),
+    isReady: computed(() => signedOut.value || (!auth.isLoading.value && !list.value.isPending && !active.value.isPending && readFailure.value === null)),
     isPending,
     error: computed(() => (signedOut.value ? null : failure.value ?? readFailure.value)),
     setActive: workspaceId => run(() => switchTo(workspaceId)),

@@ -84,7 +84,7 @@ export function useAiCosts(options: UseAiCostsOptions = {}): UseAiCostsReturn {
     days,
     costs: computed(() => (signedOut.value ? null : read.state.value)),
     isLoading: computed(() => !signedOut.value && read.isLoading.value),
-    isReady: computed(() => !signedOut.value && read.isReady.value && !read.isLoading.value && read.error.value === undefined),
+    isReady: computed(() => (signedOut.value ? auth?.isLoading.value !== true : !api.getCosts || (read.isReady.value && !read.isLoading.value && read.error.value === undefined))),
     isRefused: computed(() => !signedOut.value && read.state.value === null),
     error: computed(() => (signedOut.value || read.error.value === undefined ? null : failureOf(read.error.value))),
     refresh,

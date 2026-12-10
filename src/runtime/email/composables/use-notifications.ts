@@ -212,7 +212,7 @@ export function useNotifications(options: UseNotificationsOptions = {}): UseNoti
     isSignedIn: computed(() => !signedOut.value),
     hasInbox: computed(() => !noInbox.value),
     isLoading: computed(() => authLoading.value || (!noInbox.value && Boolean(page) && page!.value.status === 'pending' && entries.value.length === 0)),
-    isReady: computed(() => !authLoading.value && !noInbox.value && Boolean(page) && page!.value.status === 'success'),
+    isReady: computed(() => !authLoading.value && (noInbox.value || !page || page.value.status === 'success')),
     isPending,
     isLoadingMore: computed(() => !noInbox.value && Boolean(page) && page!.value.status === 'pending' && entries.value.length > 0),
     canLoadMore: computed(() => !noInbox.value && Boolean(page) && page!.value.canLoadMore),

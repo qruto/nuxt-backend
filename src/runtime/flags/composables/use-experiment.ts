@@ -64,7 +64,7 @@ const sent = new Set<string>()
 export function useExperiment(key: MaybeRefOrGetter<string>, options: UseExperimentOptions = {}): UseExperimentReturn {
   const api = useBackendNamespace<ExperimentApiRefs>('flags', 'useExperiment', options.api)
   // Without flags there is nothing to expose, and nothing to warn of.
-  if (!api.getFlags) return { variant: computed(() => undefined), isLoading: computed(() => false), isReady: computed(() => false) }
+  if (!api.getFlags) return { variant: computed(() => undefined), isLoading: computed(() => false), isReady: computed(() => true) }
   const read = useLiveQuery(api.getFlags, {}, { server: true })
   const variant = computed(() => read.data.value?.variants?.[toValue(key)])
   exposeOnRead(api, () => read.data.value, () => toValue(key), true)

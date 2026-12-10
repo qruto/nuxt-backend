@@ -1,6 +1,6 @@
 import type { FunctionReference } from 'convex/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, defineComponent, h, nextTick, reactive, ref, toValue, type MaybeRefOrGetter } from 'vue'
+import { computed, defineComponent, h, nextTick, reactive, ref, shallowRef, toValue, type MaybeRefOrGetter, type Ref } from 'vue'
 import { mount } from '@vue/test-utils'
 import { useNuxtApp } from '#imports'
 import { backendError } from '#hub/errors'
@@ -28,6 +28,35 @@ vi.mock('nuxt-convex-module/client', async original => ({
   }),
 }))
 
+/** Each server read sent, in order: its arguments, and how to land its answer. */
+const fetches: Array<{ args: unknown, land: (value: unknown) => void }> = []
+
+// The base module's server read, as it behaves without its live
+// subscription: the payload holds what was read for the arguments it was
+// read with, and only a refresh reads again.
+vi.mock('nuxt-convex-module/app', async original => ({
+  ...await original<Record<string, unknown>>(),
+  useAsyncQuery: (_query: unknown, args: MaybeRefOrGetter<unknown>) => {
+    const data = shallowRef<unknown>(undefined)
+    const status = shallowRef<'idle' | 'pending' | 'success' | 'error'>('idle')
+    const error = shallowRef<Error | null>(null)
+    const read = () => new Promise<void>((resolve) => {
+      status.value = 'pending'
+      fetches.push({
+        args: toValue(args),
+        land: (value) => {
+          data.value = value
+          status.value = 'success'
+          resolve()
+        },
+      })
+    })
+    const result = { data, status, error, refresh: read }
+    return Object.assign(read().then(() => result), result)
+  },
+}))
+
+const { ConvexAuthStateKey } = await import('nuxt-convex-module/client')
 const { awaitable, useLiveQuery } = await import('../../src/runtime/core/utils/live-query')
 const { useActions } = await import('../../src/runtime/core/utils/actions')
 const { combineState } = await import('../../src/runtime/core/utils/state')
@@ -45,15 +74,28 @@ function inSetup<T>(runner: () => T): T {
   return result!
 }
 
+/** As `inSetup`, under a session whose state `session` holds. */
+function inSession<T>(session: { isLoading: Ref<boolean>, isAuthenticated: Ref<boolean> }, runner: () => T): T {
+  let result: T
+  mount(defineComponent({
+    setup() {
+      result = runner()
+      return () => h('div')
+    },
+  }), { global: { provide: { [ConvexAuthStateKey as symbol]: session } } })
+  return result!
+}
+
 const query = 'things:list' as unknown as FunctionReference<'query', 'public', Record<string, unknown>, unknown>
 
 beforeEach(() => {
   answers.clear()
   asked.length = 0
+  fetches.length = 0
 })
 
 describe('useLiveQuery', () => {
-  it('is ready once the read for the current arguments lands, and not while it loads, fails or pauses', async () => {
+  it('is ready once the read for the current arguments lands, and not while it loads or fails; a paused read is ready with nothing', async () => {
     const paused = ref(false)
     const read = inSetup(() => useLiveQuery(query, () => (paused.value ? 'skip' : {})))
     expect([read.isLoading.value, read.isReady.value]).toEqual([true, false])
@@ -61,7 +103,7 @@ describe('useLiveQuery', () => {
     await nextTick()
     expect([read.isLoading.value, read.isReady.value, read.data.value]).toEqual([false, true, []])
     paused.value = true
-    expect([read.isLoading.value, read.isReady.value]).toEqual([false, false])
+    expect([read.isLoading.value, read.isReady.value, read.data.value]).toEqual([false, true, undefined])
     paused.value = false
     answers.set('things:list', new Error('boom'))
     expect([read.isLoading.value, read.isReady.value, read.error.value?.code]).toEqual([false, false, 'unavailable'])
@@ -77,11 +119,50 @@ describe('useLiveQuery', () => {
     expect(asked).toEqual([{ query: 'things:list', args: { id: 1 } }])
   })
 
-  it('reads a query the backend does not export as never loading and never ready', async () => {
+  it('reads a query the backend does not export as ready at once, with nothing, never loading', async () => {
     const read = inSetup(() => useLiveQuery(undefined, {}))
-    expect([read.data.value, read.isLoading.value, read.isReady.value, read.error.value]).toEqual([undefined, false, false, null])
+    expect([read.data.value, read.isLoading.value, read.isReady.value, read.error.value]).toEqual([undefined, false, true, null])
     const awaited = await read
-    expect(awaited.isReady.value).toBe(false)
+    expect(awaited.isReady.value).toBe(true)
+  })
+
+  it('reads a read skipped for a signed-out visitor as ready with nothing, once the session is known, and not while it is unknown', () => {
+    const session = { isLoading: ref(true), isAuthenticated: ref(false) }
+    const read = inSession(session, () => useLiveQuery(query, () => (session.isAuthenticated.value ? {} : 'skip')))
+    // The session is still read: a signed-in visitor must not see "ready, nothing".
+    expect([read.isLoading.value, read.isReady.value, read.data.value]).toEqual([false, false, undefined])
+    session.isLoading.value = false
+    expect([read.isLoading.value, read.isReady.value, read.data.value]).toEqual([false, true, undefined])
+    expect(asked).toEqual([])
+    // Signed in: loading until the read lands.
+    session.isAuthenticated.value = true
+    expect([read.isLoading.value, read.isReady.value]).toEqual([true, false])
+  })
+
+  it('reads on the server: not ready for new arguments until their read lands, the last data kept meanwhile', async () => {
+    const id = ref(1)
+    const read = inSetup(() => useLiveQuery(query, () => ({ id: id.value }), { server: true }))
+    expect([read.isLoading.value, read.isReady.value]).toEqual([true, false])
+    fetches.at(-1)!.land(['one'])
+    await read
+    expect([read.isLoading.value, read.isReady.value, read.data.value]).toEqual([false, true, ['one']])
+
+    id.value = 2
+    // The payload still holds the first read: shown, but not as the answer for these arguments.
+    expect([read.isLoading.value, read.isReady.value, read.data.value]).toEqual([true, false, ['one']])
+    expect(fetches.map(fetch => fetch.args)).toEqual([{ id: 1 }, { id: 2 }])
+    fetches.at(-1)!.land(['two'])
+    expect([read.isLoading.value, read.isReady.value, read.data.value]).toEqual([false, true, ['two']])
+  })
+
+  it('reads on the server as ready with nothing while paused, and reads once arguments arrive', async () => {
+    const id = ref<number | null>(null)
+    const read = inSetup(() => useLiveQuery(query, () => (id.value === null ? 'skip' : { id: id.value }), { server: true }))
+    expect([read.isLoading.value, read.isReady.value]).toEqual([false, true])
+    id.value = 3
+    expect([read.isLoading.value, read.isReady.value]).toEqual([true, false])
+    fetches.at(-1)!.land(['three'])
+    expect([read.isLoading.value, read.isReady.value, read.data.value]).toEqual([false, true, ['three']])
   })
 
   it('can be awaited, resolving with refs that destructure and no `then` of their own', async () => {
@@ -147,6 +228,19 @@ describe('useActions', () => {
     expect(actions.error.value?.code).toBe('unauthenticated')
     expect(inner.error.value?.code).toBe('unauthenticated')
     expect(heard).not.toHaveBeenCalled()
+  })
+
+  it('keeps a step quiet until it settles: the calls it makes after an await too, and nothing once it has settled', async () => {
+    const step = inSetup(() => useActions())
+    const auth = inSetup(() => useActions())
+    // A refusal the step reads as its next step, sent after the step's first await.
+    await step.attempt(async () => {
+      await Promise.resolve()
+      await auth.run(() => Promise.reject(backendError('forbidden', { reason: 'two_factor_required' }))).catch(() => undefined)
+    })
+    expect(heard).not.toHaveBeenCalled()
+    await auth.run(() => Promise.reject(backendError('unauthenticated'))).catch(() => undefined)
+    expect(heard).toHaveBeenCalledOnce()
   })
 
   it('tells the hook once of an error two actions fail with, one running the other', async () => {

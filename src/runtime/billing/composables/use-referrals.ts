@@ -87,7 +87,7 @@ function linkFor(origin: string, path: string, code: string): string {
  */
 export function useReferrals(options: UseReferralsOptions = {}): UseReferralsReturn {
   const api = useBackendNamespace<ReferralsApiRefs>('referrals', 'useReferrals', options.api)
-  const { isAuthenticated } = useAuthSession()
+  const { isAuthenticated, isLoading: sessionLoading } = useAuthSession()
   const signedOut = computed(() => !isAuthenticated.value)
   const { t } = useLabels('referral')
   const landing = useBackendPagePath('referral')
@@ -169,7 +169,7 @@ export function useReferrals(options: UseReferralsOptions = {}): UseReferralsRet
     referrals,
     sharePages,
     isLoading: computed(() => !signedOut.value && (loadingCode.value || (Boolean(api.getReferrals) && counts.isLoading.value))),
-    isReady: computed(() => !signedOut.value && !loadingCode.value && codeError.value === null && (!api.getReferrals || counts.isReady.value)),
+    isReady: computed(() => (signedOut.value ? !sessionLoading.value : !loadingCode.value && codeError.value === null && counts.isReady.value)),
     isPending,
     error: computed(() => failure.value ?? codeError.value ?? counts.error.value),
     canShare,
