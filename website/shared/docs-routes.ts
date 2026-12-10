@@ -449,6 +449,9 @@ export const DOCS_REDIRECTS: DocsRedirect[] = [
   // lane 8: compliance
   // end lane 8
 
+  // 0.7.0 cut A/B experiments: their page goes to the flags they were built on.
+  { from: '/docs/build/growth/measure/experiments', to: '/docs/ship/operate/flags' },
+
   // The generated reference.
   { from: OLD_REFERENCE, to: REFERENCE_ROUTE },
   // 0.7.0 renamed `useBackendPagePath` to `usePagePath`, and its page with it.

@@ -6,7 +6,7 @@ import { useNuxtApp } from '#imports'
 import type { AdminUser, AdminUserDetail, AdminUserPage, AdminWorkspaceDetail, AdminWorkspacePage } from 'nuxt-backend/admin'
 import { ConvexError } from 'convex/values'
 import { withoutComments } from '../helpers/html'
-import type { AdminFlag, ExperimentResult } from 'nuxt-backend/flags'
+import type { AdminFlag } from 'nuxt-backend/flags'
 import type { AccessConsole } from 'nuxt-backend/access'
 import type { WaitlistConsole } from '../../src/convex/access/waitlist/index'
 import type { InboxConsole } from '../../src/convex/email/inbound/index'
@@ -1612,7 +1612,7 @@ describe('the Analytics tab', () => {
     expect(keys.indexOf('analytics')).toBe(keys.indexOf('costs') + 1)
     expect(keys.at(-1)).toBe('system')
     expect(ADMIN_TABS.find(tab => tab.key === 'analytics')!.anyOf).toBe(ANALYTICS_VIEWS)
-    expect(ANALYTICS_VIEWS.map(view => [view.key, view.needs, view.has])).toEqual([['revenue', 'billing', 'getRevenue'], ['growth', 'admin', 'getFunnel'], ['experiments', 'flags', 'getExperiments']])
+    expect(ANALYTICS_VIEWS.map(view => [view.key, view.needs, view.has])).toEqual([['revenue', 'billing', 'getRevenue'], ['growth', 'admin', 'getFunnel']])
     const wrapper = await analyticsTab(report(), { getOrders: 'billing:getOrders' })
     expect(wrapper.find('[data-admin="revenue"]').exists()).toBe(false)
     wrapper.unmount()
@@ -1680,44 +1680,5 @@ describe('the Analytics tab\'s growth views', () => {
     const refused = await growthTab(new ConvexError({ code: 'forbidden', reason: 'admin_only', message: 'getFunnel is for administrators.' }))
     expect(refused.find('[data-admin="error"]').attributes('role')).toBe('alert')
     refused.unmount()
-  })
-
-  it('compares each experiment\'s variants, and picks a winner for everyone', async () => {
-    const interval = (rate: number) => ({ rate, low: rate / 2, high: Math.min(1, rate * 1.5) })
-    const results: ExperimentResult[] = [{
-      key: 'pricingHeadline',
-      description: 'The headline.',
-      goal: 'billing.subscription_created',
-      guardrails: ['billing.order_refunded'],
-      by: 'user',
-      running: true,
-      winner: null,
-      override: { enabled: true },
-      startedAt: Date.now() - 15 * 24 * 60 * 60 * 1000,
-      variants: [
-        { name: 'plans', share: 0.5, exposed: 120, goal: { count: 12, ...interval(0.1) }, guardrails: [{ kind: 'billing.order_refunded', count: 1, worse: false, ...interval(0.01) }], discount: null },
-        { name: 'strip', share: 0.5, exposed: 118, goal: { count: 24, ...interval(0.2) }, guardrails: [{ kind: 'billing.order_refunded', count: 9, worse: true, ...interval(0.08) }], discount: 'annual20' },
-      ],
-      verdict: { kind: 'leading', leader: 'strip' },
-    }]
-    answers.set(key('flags:getExperiments', {}), results)
-    const wrapper = mount(AdminAnalytics as never, {
-      attachTo: document.body,
-      global: { provide: { ...provide, [BackendApiKey as symbol]: { flags: { getExperiments: 'flags:getExperiments', setFlag: 'flags:setFlag' } } } },
-    }) as VueWrapper
-    await vi.dynamicImportSettled()
-    await flushPromises()
-    const experiment = wrapper.find('[data-admin="experiment"]')
-    expect(experiment.attributes('data-state')).toBe('running')
-    expect(experiment.find('[data-admin="experiment-meta"]').text()).toContain('15 days, 2 full weeks')
-    const strip = experiment.find('[data-variant="strip"]')
-    expect(strip.find('[data-admin="experiment-discount"]').text()).toBe('Shows the promotion annual20')
-    expect(strip.find('[data-admin="experiment-guardrail"]').attributes('data-state')).toBe('worse')
-    expect(experiment.find('[data-admin="experiment-verdict"]').text()).toBe('strip leads: its interval is clear of the control\'s.')
-    setFlagCall.mockClear()
-    await experiment.findAll('[data-admin="experiment-pick"]')[1]!.trigger('click')
-    await flushPromises()
-    expect(setFlagCall).toHaveBeenCalledWith({ key: 'pricingHeadline', override: { enabled: true, winner: 'strip' } })
-    wrapper.unmount()
   })
 })

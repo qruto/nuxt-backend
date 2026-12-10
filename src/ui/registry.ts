@@ -269,7 +269,6 @@ export const UI_INTERNALS: readonly UiEntry[] = [
   internal('AdminRevenue', 'auth/components/admin', 'billing'),
   internal('AdminChart', 'auth/components/admin', 'auth'),
   internal('AdminGrowth', 'auth/components/admin', 'auth'),
-  internal('AdminExperiments', 'auth/components/admin', 'auth'),
 ]
 
 /**

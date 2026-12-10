@@ -1408,12 +1408,6 @@
       "summary": "The activation checklist without its markup: the first tasks `defineActivation` declares, which of them are done, the progress, and dismissing it.",
       "url": "/docs/reference/nuxt/composables"
     },
-    "useExperiment": {
-      "tab": "Ship",
-      "tier": "stable",
-      "summary": "The variant of an experiment, a `defineFlags` flag with `variants`, for whoever is looking.",
-      "url": "/docs/reference/nuxt/composables"
-    },
     "useAppShell": {
       "tab": "UI",
       "tier": "stable",

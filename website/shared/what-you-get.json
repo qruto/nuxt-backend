@@ -1600,10 +1600,6 @@
         {
           "name": "useReportAppeal",
           "to": "/docs/reference/nuxt/composables#at-a-glance"
-        },
-        {
-          "name": "useExperiment",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
         }
       ]
     },
@@ -1679,9 +1675,9 @@
       "kind": "Composables",
       "items": [
         {
-          "name": "76 in all",
+          "name": "75 in all",
           "to": "/docs/reference/nuxt/composables",
-          "label": "76 composables in all"
+          "label": "75 composables in all"
         }
       ]
     },
@@ -2118,10 +2114,6 @@
         },
         {
           "name": "useActivation",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
-        },
-        {
-          "name": "useExperiment",
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {

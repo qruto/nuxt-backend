@@ -206,7 +206,6 @@ The cancel flow offers a win-back promotion as a save offer, by cancellation rea
 - **Test prices openly**: to try a lower price, give a cohort a promotion and show it as one. Never show two people different list prices for the same plan.
 
 ::note
-**Run a price test as an experiment.** Its variants are discount cohorts: every visitor sees the regular price, and a variant's promotion shows with its terms. The admin console's Experiments view compares what each cohort converts ([Run an experiment](/docs/build/growth/measure/experiments#test-a-price)).
 ::
 
 ## What happens when…

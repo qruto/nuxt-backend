@@ -94,10 +94,6 @@ Count what works inside your deployment, with no tracking script.
   :::card{icon="i-lucide-chart-line" title="Read revenue and usage" to="/docs/build/growth/measure/revenue"}
   Polar's revenue, churn per reason, usage and margin in the admin console.
   :::
-
-  :::card{icon="i-lucide-flask-conical" title="Run an experiment" to="/docs/build/growth/measure/experiments"}
-  Variant flags, exposure, results with guardrails, and price tests as disclosed discounts.
-  :::
 ::
 
 ## Growth across the package

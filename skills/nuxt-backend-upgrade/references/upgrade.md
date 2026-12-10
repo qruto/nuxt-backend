@@ -81,3 +81,4 @@ agent files and skills.
 | `useUploadField({ claim, ...options })` | `useUploadField(claim, options)` | reshaped | the subject is positional: the claim leaves the options and comes first |
 | `useFlag(key, options)` | `useFlag(key, options)` | reshaped | returns one `ComputedRef<boolean>` where 0.6 returned `{ isEnabled, isLoading, error }`: read the ref itself |
 | `listError` | `error` | removed | `useSessions()` returns one `error`, the latest failure: a read that fails after an action did takes it over |
+| `useExperiment()` | — | removed | A/B experiments are cut |

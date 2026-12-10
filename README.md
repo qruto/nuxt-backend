@@ -145,7 +145,6 @@ Listing `nuxt-backend` in `modules` registers everything below — nothing needs
 - `useEmailLink` — the unsubscribe page without its markup: what the link names, and one press that leaves the topic (or every topic), or confirms a double opt-in
 - `useEmailPreferences` — the email topics the signed-in person receives and their notification channels, kind by kind, live, and the actions that change them: the same choices as the profile's Email section, the unsubscribe page and the provider's own page, which all stay in step
 - `useEmailStatus` — reactive delivery status for a sent email, by the id `send` returned (a value, ref or getter; tracking pauses while it is `null`, `undefined` or blank)
-- `useExperiment` — the variant of an experiment, a `defineFlags` flag with `variants`, for whoever is looking
 - `useFeatures` — reactive feature-gating for the current user — the SaaS access primitive
 - `useFlag` — whether a feature flag is on for whoever is looking: their account, their active workspace and their plan, as `backend/flags.ts` declares the flag and the admin console overrides it
 - `useGiftForm` — the gift form without its markup: a credit pack or a plan pass with its length (the lengths the plan is gifted for, at their live prices), the recipient, a note and a delivery day, and the send, which signs a visitor in and brings them back, then opens the purchaser's checkout over `useGifts().send` (experimental)

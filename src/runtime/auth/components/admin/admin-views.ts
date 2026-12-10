@@ -27,8 +27,6 @@ export const ANALYTICS_VIEWS: readonly AdminTabView[] = [
   { key: 'revenue', needs: 'billing', has: 'getRevenue', panel: () => import('./AdminRevenue.vue') },
   // The growth funnel, counted inside the deployment, once backend/admin.ts re-exports `getFunnel`.
   { key: 'growth', needs: 'admin', has: 'getFunnel', panel: () => import('./AdminGrowth.vue') },
-  // Each experiment's results per variant, once backend/flags.ts re-exports `getExperiments`.
-  { key: 'experiments', needs: 'flags', has: 'getExperiments', panel: () => import('./AdminExperiments.vue') },
 ]
 
 /**

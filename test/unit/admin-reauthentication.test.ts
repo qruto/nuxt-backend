@@ -20,7 +20,7 @@ describe('admin views that ask for a recent sign-in', () => {
   const guarded = views.filter(view => view.script.includes('withReauthentication'))
 
   it('are found', () => {
-    expect(guarded.map(view => view.file)).toContain('AdminExperiments.vue')
+    expect(guarded.map(view => view.file)).toEqual(expect.arrayContaining(['AdminFlags.vue', 'AdminUsers.vue', 'AdminWorkspaces.vue']))
   })
 
   it.each(guarded.map(view => [view.file, view.vue]))('%s mounts its own <ReauthenticateDialog>', (_file, vue) => {

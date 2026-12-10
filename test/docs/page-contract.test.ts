@@ -134,7 +134,11 @@ describe('API names', () => {
   const base = new Set([...read('node_modules/nuxt-convex-module/dist/module.mjs').matchAll(/"(use[A-Z]\w*|[A-Z][A-Za-z]+)"/g)].map(([, name]) => name!))
   // The accessibility helpers an app imports from `#backend/a11y`, not auto-imported.
   const a11y = new Set([...read('src/runtime/core/a11y.ts').matchAll(/^export function (use[A-Z]\w*)/gm)].map(([, name]) => name!))
-  const known = (name: string) => ours.has(name) || base.has(name) || a11y.has(name) || NUXT_NAMES.has(name) || AUTH_CLIENT_HOOKS.has(name)
+  // DELETE WITH B3: the server's event catalog (src/convex/events/catalog.ts)
+  // still names the client call that recorded `experiment.exposed` until B3
+  // cuts experiments from the server; the Events reference is generated from it.
+  const cutWithServer = new Set(['useExperiment'])
+  const known = (name: string) => ours.has(name) || base.has(name) || a11y.has(name) || NUXT_NAMES.has(name) || AUTH_CLIENT_HOOKS.has(name) || cutWithServer.has(name)
   // With the commands the 0.2.0 units add (`deploy`, `email sync`, `analyze`, `eject`; `dev --anonymous` is `dev`; `mcp` is built).
   const commands = new Set(['init', 'dev', 'doctor', 'status', 'env', 'billing', 'access', 'inbox', 'upgrade', 'deploy', 'email', 'analyze', 'eject', 'mcp'])
   const checked = built.filter(file => !NAME_EXEMPT.includes(contentRoute(file)))

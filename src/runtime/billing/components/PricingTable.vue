@@ -8,7 +8,6 @@ import { usePagePath } from '../../core/composables/use-page-path'
 import { useBilling } from '../composables/use-billing'
 import { useCampaign } from '../composables/use-campaign'
 import { useCredits } from '../composables/use-credits'
-import { useExperimentDiscount } from '../../flags/composables/use-experiment'
 import { useLabels, type BackendLabels, type LabelKey, type LabelOverrides } from '../../core/composables/use-labels'
 import { usePlanChange } from '../composables/use-plan-change'
 import { usePricing, type PricedOffer, type PricedPlan, type PricingInterval, type PricingSuccessUrls, type UsePricingReturn } from '../composables/use-pricing'
@@ -130,10 +129,8 @@ const slots = defineSlots<PricingTableSlots>()
 const billing = useBilling()
 const credits = useCredits()
 const campaign = useCampaign()
-// A price test's promotion for the person's variant, when the address carries no campaign code.
-const experimentDiscount = useExperimentDiscount()
-/** The promotion the table shows: the prop's, else the campaign link's code, else a price test's. */
-const asked = () => props.discount ?? campaign.discountCode.value ?? experimentDiscount.value
+/** The promotion the table shows: the prop's, else the campaign link's code. */
+const asked = () => props.discount ?? campaign.discountCode.value
 const pricing = usePricing({
   discount: asked,
   actions: false,

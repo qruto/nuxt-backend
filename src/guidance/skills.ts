@@ -86,7 +86,7 @@ export const TASK_SKILLS = [
     name: 'nuxt-backend-growth',
     covers: 'launch phases, offers, referrals, gifts, lifecycle email and the funnel',
     docs: ['/docs/build/growth'],
-    composables: ['useCampaign', 'useGifts', 'useGiftForm', 'useGiftList', 'useOnboarding', 'useActivation', 'useExperiment', 'useReferrals', 'useReferralInvite', 'useAdminReferrals'],
+    composables: ['useCampaign', 'useGifts', 'useGiftForm', 'useGiftList', 'useOnboarding', 'useActivation', 'useReferrals', 'useReferralInvite', 'useAdminReferrals'],
     components: ['OnboardingFlow', 'ActivationChecklist', 'HowDidYouHear', 'ReferralCard', 'GiftForm', 'GiftList'],
     findings: ['analytics'],
   },
