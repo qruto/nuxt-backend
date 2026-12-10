@@ -453,7 +453,7 @@ export function setupReferrals(components: ReferralComponents, options: SetupRef
   const rewardOne = async (ctx: RunWriteCtx, id: string): Promise<void> => {
     const referral = await ctx.runQuery(refs.get, { id })
     if (referral?.state !== 'held') return
-    if (!await rewards.orderIsSound(referral.orderId)) {
+    if (!await rewards.orderIsSound(ctx, referral.orderId)) {
       await ctx.runMutation(refs.voidReferral, { id, reason: 'refunded' })
       return
     }

@@ -1,4 +1,4 @@
-import type { BillingDelivery, BillingEntity, Checkout, Invoice, Order, Refund, Subscription } from './records.js'
+import type { BillingDelivery, ProviderEntity, Checkout, Invoice, Order, Refund, Subscription } from './records.js'
 import type { BillingProviderName, ProviderEnvironment } from './types.js'
 
 // The one interface the four merchants of record are driven through. An
@@ -47,7 +47,7 @@ export interface CheckoutInput {
   /** The provider's product id, from the catalog's ids for this environment. */
   productId: string
   kind: 'subscription' | 'one_time'
-  entity: BillingEntity
+  entity: ProviderEntity
   /** The provider's customer of the entity, when `billingCustomers` has one: without it the provider makes one, and the first delivery links it. */
   customerId?: string
   /** Where the buyer lands after paying, already carrying the package's return id. Creem refuses a URL with a port: its adapter leaves the URL out and the product's default applies. */
@@ -191,7 +191,7 @@ export interface BillingProvider {
   /** The provider's customer of a billing entity. */
   readonly customers: {
     /** Find the customer of an entity: by external id on Polar, by the `entity_id` metadata key on Stripe (search) and Dodo, by email on Creem. `null` for none. */
-    find: (entity: BillingEntity) => Promise<{ id: string } | null>
+    find: (entity: ProviderEntity) => Promise<{ id: string } | null>
     /**
      * Create the customer of an entity, under a key derived from the entity
      * (`customer:<entityId>`): Stripe and Dodo return the first one to a
@@ -199,7 +199,7 @@ export interface BillingProvider {
      * which the adapter reads as the first; Creem creates customers only at
      * checkout and throws `ProviderUnsupportedError`.
      */
-    create: (entity: BillingEntity, idempotencyKey: string) => Promise<{ id: string }>
+    create: (entity: ProviderEntity, idempotencyKey: string) => Promise<{ id: string }>
     /** Delete the customer for an account's erasure, where `capabilities.erasure`: Polar `DELETE /v1/customers/{id}?anonymize=true`, Stripe `DELETE /v1/customers/{id}`. Dodo and Creem throw `ProviderUnsupportedError`. */
     delete: (customerId: string) => Promise<void>
   }

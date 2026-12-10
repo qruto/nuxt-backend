@@ -3,13 +3,14 @@ import { discountsDelete } from '@polar-sh/sdk/funcs/discountsDelete.js'
 import { discountsList } from '@polar-sh/sdk/funcs/discountsList.js'
 import { subscriptionsUpdate } from '@polar-sh/sdk/funcs/subscriptionsUpdate.js'
 import type { Auth } from 'convex/server'
-import { applyCommerceUpdate } from './commerce.js'
+import { applyAdapterUpdate } from './adapter.js'
+import { heldChangeOf } from './reads.js'
 import { BILLING_ACCESS, type BillingContext, resolveLimit, resolvePage } from './context.js'
 import { logBackend } from '../core/log.js'
 import { type CatalogDiscounts, refusedDiscount } from './discounts.js'
 import type { BillingFreePlan } from './free-plan.js'
 import type { PurchaseRules } from './purchase.js'
-import type { ProviderCtx, ProviderSubscription, RunQueryCtx, RunWriteCtx, SubscriptionUpdatePayload } from './types/base.js'
+import type { ProviderSubscription, RunQueryCtx, RunWriteCtx, SubscriptionUpdatePayload } from './types/base.js'
 import type { BillingDiscounts, SubscriptionTarget } from './types/options.js'
 import type { Billing } from './types/surface.js'
 import { backendError } from '../core/errors.js'
@@ -78,7 +79,7 @@ const PLAN_CHANGES: Readonly<Record<string, string>> = {
 }
 
 export function createSubscriptions(
-  { components, provider, commerce, cache, requireEntity, requireProviderAccess, requireLaunched, unwrapProvider, throttle, recordEvent }: BillingContext,
+  { components, provider, adapter, reads, cache, requireEntity, requireProviderAccess, requireLaunched, unwrapProvider, throttle, recordEvent }: BillingContext,
   { requirePlan }: PurchaseRules,
   { isFreeProduct }: Pick<BillingFreePlan, 'isFreeProduct'>,
   catalogDiscounts: CatalogDiscounts,
@@ -173,10 +174,9 @@ export function createSubscriptions(
    * a subscription nothing was recorded for, and for a record that is out of
    * date: older than the synced row (the subscription moved on since), or a
    * date that has already passed (the change applied, the pause ended).
-   * On an adapter provider every delivery that writes the row settles the
-   * record too (commerce-events.ts `keepScheduledChange`), and the row's
-   * time is when the delivery ran, which can be after a lifecycle answer
-   * newer than what it delivered: the row's time judges no record there.
+   * Where the backend keeps the records the row holds the provider's own
+   * plan change and resume date, as of the provider's time: a lifecycle
+   * answer recorded since stands over them, else they do.
    */
   const withChanges = async <Row extends { id: string, modifiedAt?: unknown, createdAt?: unknown }>(ctx: RunQueryCtx, rows: Row[]): Promise<Array<Row & SubscriptionChange>> => {
     if (rows.length === 0) return []
@@ -185,9 +185,12 @@ export function createSubscriptions(
     return rows.map((row) => {
       const synced = epochOf(row.modifiedAt) ?? epochOf(row.createdAt) ?? 0
       const change = recorded.get(row.id)
-      const current = change && (commerce || change.modifiedAt >= synced) ? change : undefined
-      const pending = current?.pendingChange && current.pendingChange.appliesAt > now ? current.pendingChange : null
-      const resumesAt = current?.resumesAt != null && current.resumesAt > now ? current.resumesAt : null
+      const current = change && change.modifiedAt >= synced ? change : undefined
+      const held = heldChangeOf(row)
+      const wanted = current ? current.pendingChange : held?.pendingChange
+      const resuming = current ? current.resumesAt : held?.resumesAt
+      const pending = wanted && wanted.appliesAt > now ? wanted : null
+      const resumesAt = resuming != null && resuming > now ? resuming : null
       return {
         ...row,
         pendingChange: pending ? { productId: pending.productId, appliesAt: new Date(pending.appliesAt).toISOString() } : null,
@@ -209,7 +212,7 @@ export function createSubscriptions(
     userId: string,
     subscriptionId?: string,
   ): Promise<SyncedSubscription> => {
-    const all = await provider.listAllUserSubscriptions(ctx as unknown as ProviderCtx, { userId })
+    const all = await reads.subscriptions(ctx, userId)
     if (subscriptionId) {
       const found = all.find(subscription => subscription.id === subscriptionId)
       if (!found) {
@@ -255,20 +258,9 @@ export function createSubscriptions(
    * (a plan switch) is refused while checkout is paused, right after the
    * caller's check.
    */
-  /**
-   * An adapter's change and its read back, keeping a plan change scheduled
-   * before it where the read back can't say (Creem's reads no schedule), so
-   * a later uncancel or pause would otherwise record none. A subscription
-   * that ended keeps none.
-   */
-  const commerceUpdated = async (ctx: RunWriteCtx, subscription: SyncedSubscription, payload: SubscriptionUpdatePayload, operation: string) => {
-    const updated = await applyCommerceUpdate(commerce!, subscription.id, payload as Parameters<typeof applyCommerceUpdate>[2], operation, subscription.currentPeriodEnd)
-    // The read back said what the provider holds (a change, or none now): that stands.
-    if ('pendingUpdate' in updated || updated.status === 'canceled') return updated
-    const [synced] = await withChanges(ctx, [subscription])
-    const pending = synced?.pendingChange
-    return pending && pending.productId !== updated.productId ? { ...updated, pendingUpdate: { ...pending, modifiedAt: updated.modifiedAt } } : updated
-  }
+  /** The provider's change where the backend keeps the records, and its read back: what the provider holds now, a scheduled plan change included. */
+  const adapterUpdated = (subscription: SyncedSubscription, payload: SubscriptionUpdatePayload, operation: string) =>
+    applyAdapterUpdate(adapter!, subscription.id, payload as Parameters<typeof applyAdapterUpdate>[2], operation, subscription.currentPeriodEnd)
 
   const applySubscriptionUpdate = async (
     ctx: RunWriteCtx & { auth?: Auth },
@@ -289,8 +281,8 @@ export function createSubscriptions(
     await refuse?.(subscription)
     const payload = typeof update === 'function' ? update(subscription) : update
     // On an adapter provider the same change is the adapter's call, and the response its read back.
-    const updated = commerce
-      ? await commerceUpdated(ctx, subscription, payload, operation) as unknown as ProviderSubscription
+    const updated = adapter
+      ? await adapterUpdated(subscription, payload, operation) as unknown as ProviderSubscription
       : unwrapProvider(await subscriptionsUpdate(provider.polar, { id: subscription.id, subscriptionUpdate: payload }), operation)
     // The response is the subscription as the change left it: a scheduled
     // plan change or a resume date reads back before its webhook lands.
@@ -309,7 +301,7 @@ export function createSubscriptions(
    */
   const leavesPaidYear = async (ctx: RunWriteCtx, from: string, to: { recurringInterval?: string | null }): Promise<boolean> => {
     if (to.recurringInterval !== 'month') return false
-    const current = await provider.getProduct(ctx as unknown as ProviderCtx, { productId: from })
+    const current = await reads.product(ctx, from)
     return current?.recurringInterval === 'year'
   }
 

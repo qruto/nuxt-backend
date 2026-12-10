@@ -31,6 +31,12 @@ export let RESYNC_ENTITLEMENTS_FUNCTION = 'billing:resyncEntitlements'
  * is scheduled on it.
  */
 export let RUN_GIFT_SWEEP_FUNCTION = 'billing:runGiftSweep'
+/**
+ * The billing outbox's runner: the pipeline's mutation schedules it by its
+ * handle when a delivery owed the app something, and it schedules itself
+ * while effects are due.
+ */
+export let RUN_BILLING_EFFECTS_FUNCTION = 'billing:runBillingEffects'
 /** The referral sweep: the component's cron wakes it when a hold has ended. */
 export let RUN_REFERRAL_SWEEP_FUNCTION = 'referrals:runReferralSweep'
 /**
@@ -71,6 +77,7 @@ export function nameFunctionsUnderBackend(): void {
   START_FREE_PLAN_FUNCTION = underBackend(START_FREE_PLAN_FUNCTION)
   RESYNC_ENTITLEMENTS_FUNCTION = underBackend(RESYNC_ENTITLEMENTS_FUNCTION)
   RUN_GIFT_SWEEP_FUNCTION = underBackend(RUN_GIFT_SWEEP_FUNCTION)
+  RUN_BILLING_EFFECTS_FUNCTION = underBackend(RUN_BILLING_EFFECTS_FUNCTION)
   RUN_REFERRAL_SWEEP_FUNCTION = underBackend(RUN_REFERRAL_SWEEP_FUNCTION)
   ERASE_ACCOUNT_FUNCTION = underBackend(ERASE_ACCOUNT_FUNCTION)
   ACCESS_INVITATION_FUNCTION = underBackend(ACCESS_INVITATION_FUNCTION)

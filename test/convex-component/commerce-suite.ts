@@ -5,17 +5,20 @@ import type { TestConvex } from 'convex-test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import type { BillingCatalog } from '#hub/catalog'
 import { getBackendError } from '#hub/errors'
+import type { BillingEvent } from '../../src/convex/billing/types/setup'
 import type { Billing } from '../../src/convex/billing/types/surface'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 
-// The flows every adapter provider must carry the same way, run against a
-// fake of one provider's API and its signed webhooks: the free plan, a
+// The flows every adapter provider must carry the same way, through the
+// billing pipeline (the route, its one mutation and the outbox runner), run
+// against a fake of one provider's API and its signed webhooks: the free plan, a
 // checkout, a subscription and its charge filling the plan, a pack bought,
 // refunded and disputed, the portal, a cancellation taken back and ended,
 // a pause, the invoice and the admin's refund. Each provider's suite
 // (billing-commerce-dodo, billing-commerce-creem) gives its fake, its
-// event payloads and what its API was asked; Stripe's runs in
-// billing-commerce.test.ts.
+// event payloads and what its API was asked. Stripe has no app-level suite
+// yet: its adapter is tested on its own, in
+// test/unit/billing-provider-stripe.test.ts.
 
 export const SITE = 'http://localhost:3000'
 
@@ -36,10 +39,11 @@ export const CATALOG: BillingCatalog = {
 /** One call the fake API took. */
 export interface FakeCall { method: string, path: string, query: URLSearchParams, body: Record<string, unknown> }
 
-/** A provider's fake API: what it was asked, and the subscriptions it holds by id. */
+/** A provider's fake API: what it was asked, the subscriptions it holds by id, and its other objects (orders, refunds, disputes) by id. */
 export interface FakeApi {
   calls: FakeCall[]
   subscriptions: Record<string, Record<string, unknown>>
+  objects: Record<string, Record<string, unknown>>
 }
 
 /** A webhook event, before it is wrapped and signed. */
@@ -52,6 +56,8 @@ export interface ProviderFixture {
   ids: { 'pro': string, 'pro:year': string, 'credits100': string }
   /** Stub `fetch` with the provider's API. */
   fake: () => FakeApi
+  /** Hold an event's object where the fake API answers it, as the provider holds it once it sends the event. */
+  hold: (event: FakeEvent, api: FakeApi) => void
   /** The delivery `/billing/events` takes: its body and signed headers. */
   delivery: (event: FakeEvent, id: string) => Promise<{ body: string, headers: Record<string, string> }>
   events: {
@@ -66,7 +72,8 @@ export interface ProviderFixture {
     ended: (subscription: Record<string, unknown>) => FakeEvent
     /** The subscription's paid charge, an order of `orderId`. */
     charge: (subscription: Record<string, unknown>, orderId: string) => FakeEvent
-    pack: (entityId: string, orderId: string) => FakeEvent
+    /** A paid pack, its checkout's metadata beside the entity (a gift's `giftId`). */
+    pack: (entityId: string, orderId: string, metadata?: Record<string, string>) => FakeEvent
     refund: (orderId: string, refundId: string) => FakeEvent
     dispute: (orderId: string) => FakeEvent
   }
@@ -91,12 +98,35 @@ const SCAFFOLD = '../fixtures/registration/backend/'
 const scaffold = import.meta.glob(['../fixtures/registration/backend/*.ts', '!**/convex.config.ts', '!**/auth.config.ts'])
 const testApp = defineBackendTestApp(defineSchema({}), { ...scaffold, [`${SCAFFOLD}_generated/api.js`]: () => Promise.resolve({}) })
 
+/**
+ * The steps a paid order runs through (`consent`, `referral`, `gift`) and
+ * the app's hook (`hook`), each made to throw at its next run, once, by
+ * naming it here; `ran` records each step the wrapped module went on to run.
+ * The suites' mocks of the lifecycle, referral and gift modules wrap the
+ * steps with {@link step}.
+ */
+export const tripwires = { armed: new Set<string>(), ran: [] as string[] }
+
+/** Throw once when `name` is armed. */
+export function trip(name: string): void {
+  if (tripwires.armed.delete(name)) throw new Error(`${name} failed once`)
+}
+
+/** `run`, thrown once first when `name` is armed, and recorded when it runs. */
+export function step<Args extends unknown[], R>(name: string, run: (...args: Args) => Promise<R>): (...args: Args) => Promise<R> {
+  return async (...args) => {
+    trip(name)
+    tripwires.ran.push(name)
+    return run(...args)
+  }
+}
+
 /** Answer `value` as the providers answer JSON. */
 export const json = (value: unknown) => new Response(JSON.stringify(value), { status: 200, headers: { 'content-type': 'application/json' } })
 
 /** Stub `fetch` for one host: each call recorded, then answered by `answer`, a 404 when it answers nothing. */
 export function stubApi(host: string, prefix: string, answer: (call: FakeCall, state: FakeApi) => Response | undefined): FakeApi {
-  const state: FakeApi = { calls: [], subscriptions: {} }
+  const state: FakeApi = { calls: [], subscriptions: {}, objects: {} }
   vi.stubGlobal('fetch', async (input: string | URL, init: RequestInit = {}) => {
     const url = new URL(String(input))
     if (url.host !== host) throw new Error(`unexpected fetch to ${url.host}`)
@@ -108,15 +138,23 @@ export function stubApi(host: string, prefix: string, answer: (call: FakeCall, s
 }
 
 /** The shared flows, against `fixture`'s provider. `built` is where the suite's mocked `setupBilling` keeps what it built. */
-export function commerceSuite(fixture: ProviderFixture, built: { billing: Billing | undefined }) {
+export function commerceSuite(fixture: ProviderFixture, built: { billing: Billing | undefined, heard?: BillingEvent[] }) {
   let t: TestConvex<ReturnType<typeof defineSchema>>
   let api: FakeApi
   type Caller = Awaited<ReturnType<typeof asUser>>
   const { events } = fixture
 
-  const deliver = async (event: FakeEvent, id = `evt_${crypto.randomUUID()}`) => {
+  /**
+   * Deliver an event, the provider holding its object as it says first, and
+   * run the outbox it filled. A `late` one arrives after the provider moved
+   * on: its object is not what the provider holds.
+   */
+  const deliver = async (event: FakeEvent, id = `evt_${crypto.randomUUID()}`, late = false) => {
+    if (!late) fixture.hold(event, api)
     const { body, headers } = await fixture.delivery(event, id)
-    return t.fetch('/billing/events', { method: 'POST', body, headers })
+    const answer = await t.fetch('/billing/events', { method: 'POST', body, headers })
+    await t.action(internalFn('billing:runBillingEffects'), {})
+    return answer
   }
   const spend = (caller: Caller, times: number) => t.run(async (ctx) => {
     for (let spent = 0; spent < times; spent++) await built.billing!.spendCredits(ctx as never, { userId: caller.workspaceId!, meter: 'credits', name: 'credits' })
@@ -135,6 +173,20 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
     if (!refused) throw error
     return refused
   })
+
+  /** The paid order's activity entries and notifications, as Ada's workspace and inbox hold them. */
+  const orderTrail = async (caller: Caller, orderId: string) => {
+    const audit = (await t.query(components.backend.audit.list, { view: { kind: 'workspace', workspaceId: caller.workspaceId!, viewerId: caller.userId }, paginationOpts: { numItems: 100, cursor: null } }))
+      .page.filter(entry => entry.type === 'billing.order_paid' && entry.targetId === orderId).length
+    const inbox = (await t.query(components.backend.notifications.list, { userId: caller.userId, paginationOpts: { numItems: 100, cursor: null } }))
+      .page.filter(entry => entry.type === 'billing.order_paid' && entry.targetId === orderId).length
+    return { audit, inbox }
+  }
+  /** Past the first retry's backoff (30 s), short of the second's, the outbox run again. */
+  const retry = async () => {
+    vi.setSystemTime(Date.now() + 60_000)
+    await t.action(internalFn('billing:runBillingEffects'), {})
+  }
 
   /** Ada on the free plan. */
   const freeAda = async () => {
@@ -164,6 +216,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
   })
 
   beforeEach(async () => {
+    built.heard?.splice(0)
     t = testApp()
     api = fixture.fake()
     await t.action(internalFn('billing:syncProducts'), {})
@@ -209,6 +262,110 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       expect(await credits(ada)).toBe(400)
       const orders = await ada.action(fn<'action'>('billing:getOrders'), {}) as { items: Array<{ id: string, totalAmount: number }> }
       expect(orders.items).toMatchObject([{ id: 'order_plan_1', totalAmount: 1200 }])
+    })
+
+    if (built.heard) {
+      test('tells the app\'s `billing:event` hook each change once, with the object as the records hold it', async () => {
+        const { ada, subscription } = await subscribedAda()
+        await deliver(events.charge(subscription, 'order_plan_1'))
+        await deliver(events.pack(ada.workspaceId!, 'order_pack_1'))
+        await deliver(events.refund('order_pack_1', 'refund_1'))
+        await deliver(events.dispute('order_plan_1'))
+        await deliver(events.ended(subscription))
+        expect(built.heard!.map(event => [event.type, event.change])).toEqual([
+          ['subscription.updated', 'subscription.created'],
+          ['order.paid', 'order.paid'],
+          ['order.paid', 'order.paid'],
+          ['order.refunded', 'order.refunded'],
+          ['order.disputed', 'order.disputed'],
+          ['subscription.updated', 'subscription.ended'],
+        ])
+        expect(built.heard![0]).toMatchObject({ provider: fixture.name, entityId: ada.workspaceId, subscription: { productId: fixture.ids.pro, status: 'active' } })
+        expect(built.heard![1]).toMatchObject({ order: { id: 'order_plan_1', amount: 1200 } })
+        expect(built.heard![3]).toMatchObject({ refund: { orderId: 'order_pack_1', kind: 'refund', status: 'succeeded' }, order: { id: 'order_pack_1', amount: 500 } })
+      })
+    }
+
+    if (built.heard) {
+      describe('a retry of the outbox', () => {
+        beforeEach(() => {
+          vi.useFakeTimers({ toFake: ['Date'] })
+          tripwires.armed.clear()
+          tripwires.ran.splice(0)
+          onTestFinished(() => {
+            vi.useRealTimers()
+          })
+        })
+
+        test('gives each change its own `event.id`: two renewals of one subscription are two ids', async () => {
+          const day = 24 * 3600 * 1000
+          const { subscription } = await subscribedAda()
+          vi.setSystemTime(Date.now() + 31 * day)
+          const first = events.renewed(subscription, Date.now() + 30 * day)
+          await deliver(events.updated(first))
+          vi.setSystemTime(Date.now() + 31 * day)
+          await deliver(events.updated(events.renewed(first, Date.now() + 30 * day)))
+          const renewals = built.heard!.filter(event => event.change === 'subscription.renewed')
+          expect(renewals).toHaveLength(2)
+          expect(renewals[0]!.id).not.toBe(renewals[1]!.id)
+        })
+
+        test('runs a hook that threw again with the same `event.id`, and none of the steps before it: one activity entry, one notification', async () => {
+          const { ada } = await subscribedAda()
+          tripwires.ran.splice(0)
+          tripwires.armed.add('hook')
+          await deliver(events.pack(ada.workspaceId!, 'order_pack_1'))
+          const heard = () => built.heard!.filter(event => event.type === 'order.paid' && event.order.id === 'order_pack_1')
+          expect(heard()).toHaveLength(1)
+          await retry()
+          expect(heard()).toHaveLength(2)
+          expect(heard()[1]!.id).toBe(heard()[0]!.id)
+          expect(await orderTrail(ada, 'order_pack_1')).toEqual({ audit: 1, inbox: 1 })
+          expect(tripwires.ran.filter(name => name === 'consent' || name === 'referral')).toEqual(['consent', 'referral'])
+          expect(await credits(ada)).toBe(500)
+        })
+
+        test.each(['consent', 'referral'])('resumes a paid order at its %s step that threw: each step and the hook once, one activity entry, one notification', async (failing) => {
+          const { ada } = await subscribedAda()
+          built.heard!.splice(0)
+          tripwires.ran.splice(0)
+          tripwires.armed.add(failing)
+          await deliver(events.pack(ada.workspaceId!, 'order_pack_1'))
+          expect(built.heard).toEqual([])
+          await retry()
+          expect(tripwires.ran).toEqual(['consent', 'referral'])
+          expect(built.heard!.map(event => event.type)).toEqual(['order.paid'])
+          expect(await orderTrail(ada, 'order_pack_1')).toEqual({ audit: 1, inbox: 1 })
+        })
+      })
+    }
+
+    test('`billing resync` reads a subscription the records lack back from the provider, so the plan holds; the app hears nothing again', async () => {
+      const ada = await freeAda()
+      const subscription = events.subscription(ada.workspaceId!)
+      // At the provider alone, as 0.6's adapters left it: no row of it in the records, nor of its customer.
+      api.subscriptions[String(subscription.id ?? subscription.subscription_id)] = subscription
+      built.heard?.splice(0)
+      for (let run = 0; run < 2; run++) {
+        expect(await t.action(internalFn('billing:resyncEntitlements'), { entityId: ada.workspaceId! })).toBe('synced')
+        expect(await current(ada)).toMatchObject({ productId: fixture.ids.pro, status: 'active' })
+        expect((await features(ada))?.plans).toEqual([fixture.ids.pro])
+      }
+      expect(built.heard ?? []).toEqual([])
+      expect(await t.query(components.backend.pipeline.nextEffectAt, {})).toBeNull()
+    })
+
+    test('reads the Revenue view and the usage history from the records the backend keeps', async () => {
+      const { ada } = await subscribedAda()
+      await deliver(events.pack(ada.workspaceId!, 'order_pack_1'))
+      await spend(ada, 2)
+      const admin = await asUser(t, { email: 'admin@example.com', role: 'admin' })
+      const report = await admin.action(fn<'action'>('billing:getRevenue'), { since: Date.now() - 24 * 3600 * 1000 }) as { totals: Record<string, number | null>, meters: Array<{ meter: string, total: number }> }
+      // The plan's charge and the pack's, and the plan's twelve a month of recurring revenue, in the catalog's currency.
+      expect(report.totals).toMatchObject({ revenue: 1700, monthlyRecurringRevenue: 1200 })
+      expect(report.meters).toMatchObject([{ meter: 'credits', total: 2 }])
+      const history = await ada.action(fn<'action'>('billing:getUsageHistory'), { meter: 'credits' }) as { items: Array<{ name: string, units: number }> }
+      expect(history.items).toMatchObject([{ name: 'credits', units: 1 }, { name: 'credits', units: 1 }])
     })
 
     test('opens the portal on the provider customer the deliveries linked', async () => {
@@ -385,25 +542,6 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       }
     })
 
-    test('grants a charge its first attempt recorded for the product it recorded, though the provider moved the plan since', async () => {
-      vi.useFakeTimers({ toFake: ['setTimeout'] })
-      try {
-        const { ada, subscription } = await subscribedAda()
-        const id = String(subscription.id ?? subscription.subscription_id)
-        await spend(ada, 3)
-        const monthly = structuredClone(subscription)
-        // A first attempt recorded the monthly charge and stopped before its grant.
-        await t.mutation(components.backend.commerce.recordOrder, { orderId: 'order_retry', provider: fixture.name, entityId: ada.workspaceId!, productId: fixture.ids.pro, subscriptionId: id, amount: 1200, currency: 'usd' })
-        await ada.action(fn<'action'>('billing:updateSubscription'), { productId: fixture.ids['pro:year'] })
-        // Its retry grants the month's 400 at once, the plan's leftover lapsing; never the yearly price's cycle.
-        expect((await deliver(events.charge(monthly, 'order_retry'))).status).toBe(200)
-        expect(await credits(ada)).toBe(400)
-      }
-      finally {
-        vi.useRealTimers()
-      }
-    })
-
     test('records a subscription\'s charge for the synced plan when the provider cannot be read', async () => {
       const { ada, subscription } = await subscribedAda()
       // The provider answers no subscription of that id.
@@ -430,6 +568,88 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       if (fixture.name === 'creem') expect(gift).toMatchObject({ code: 'unavailable', data: { reason: 'provider_unsupported' } })
       else expect(gift).toBeNull()
     })
+
+    if (fixture.name !== 'creem') {
+      describe('a gift of a pack', () => {
+        const RECIPIENT = 'delivered+gift@resend.dev'
+        beforeEach(() => {
+          // The gift's email to its recipient goes out with a key (a test address takes it in test mode).
+          vi.stubEnv('EMAIL_API_KEY', 're_test_key')
+          onTestFinished(() => {
+            vi.stubEnv('EMAIL_API_KEY', '')
+          })
+        })
+
+        /** Ada, a pack bought before (gifts open after a first purchase), and the gift she bought for the recipient, paid. */
+        const bought = async () => {
+          const ada = await freeAda()
+          await deliver(events.pack(ada.workspaceId!, 'order_first'))
+          await ada.action(fn<'action'>('billing:giftCheckout'), { pack: 'credits100', recipientEmail: RECIPIENT, origin: SITE, successUrl: `${SITE}/gifts` })
+          const giftId = String((api.calls.filter(call => call.path === 'checkouts').at(-1)!.body.metadata as Record<string, string>).giftId)
+          expect((await deliver(events.pack(ada.workspaceId!, 'order_gift', { giftId }))).status).toBe(200)
+          return { ada, giftId }
+        }
+
+        test('grants the purchaser nothing, and the recipient\'s claim grants the pack once into their own workspace', async () => {
+          const { ada, giftId } = await bought()
+          // The free month's 30 and the first pack's 100: the gift's 100 are not Ada's.
+          expect(await credits(ada)).toBe(130)
+          const recipient = await asUser(t, { email: RECIPIENT })
+          expect(await recipient.query(fn<'query'>('billing:getReceivedGifts'), {})).toMatchObject([{ id: giftId, pack: 'credits100', status: 'paid' }])
+          expect(await recipient.action(fn<'action'>('billing:claimGift'), { giftId })).toEqual({ url: null })
+          expect(await credits(recipient)).toBe(100)
+          // A second claim, and a redelivered purchase, grant nothing more.
+          expect(await recipient.action(fn<'action'>('billing:claimGift'), { giftId })).toEqual({ url: null })
+          await deliver(events.pack(ada.workspaceId!, 'order_gift', { giftId }))
+          expect(await credits(recipient)).toBe(100)
+          expect(await credits(ada)).toBe(130)
+          // A refund after the claim leaves the credits with the recipient.
+          await deliver(events.refund('order_gift', 'refund_gift'))
+          expect(await credits(recipient)).toBe(100)
+        })
+
+        if (built.heard) {
+          test('resumes the gift\'s paid order at the gift step that threw: the gift paid once, each step before it once', async () => {
+            vi.useFakeTimers({ toFake: ['Date'] })
+            onTestFinished(() => {
+              vi.useRealTimers()
+            })
+            const ada = await freeAda()
+            await deliver(events.pack(ada.workspaceId!, 'order_first'))
+            await ada.action(fn<'action'>('billing:giftCheckout'), { pack: 'credits100', recipientEmail: RECIPIENT, origin: SITE, successUrl: `${SITE}/gifts` })
+            const giftId = String((api.calls.filter(call => call.path === 'checkouts').at(-1)!.body.metadata as Record<string, string>).giftId)
+            tripwires.ran.splice(0)
+            tripwires.armed.add('gift')
+            await deliver(events.pack(ada.workspaceId!, 'order_gift', { giftId }))
+            expect(tripwires.ran).toEqual(['consent', 'referral'])
+            await retry()
+            expect(tripwires.ran).toEqual(['consent', 'referral', 'gift'])
+            const recipient = await asUser(t, { email: RECIPIENT })
+            expect(await recipient.query(fn<'query'>('billing:getReceivedGifts'), {})).toMatchObject([{ id: giftId, pack: 'credits100', status: 'paid' }])
+            expect(await orderTrail(ada, 'order_gift')).toEqual({ audit: 1, inbox: 1 })
+            expect(await credits(ada)).toBe(130)
+          })
+        }
+
+        test('voids the gift on a refund before the claim', async () => {
+          const { giftId } = await bought()
+          await deliver(events.refund('order_gift', 'refund_gift'))
+          const recipient = await asUser(t, { email: RECIPIENT })
+          expect(await recipient.query(fn<'query'>('billing:getReceivedGifts'), {})).toEqual([])
+          expect(await refusal(recipient.action(fn<'action'>('billing:claimGift'), { giftId }))).toMatchObject({ code: 'forbidden', data: { reason: 'gift_refunded' } })
+        })
+
+        test('grants the pack to whoever paid when the order names a gift it did not buy', async () => {
+          const { ada, giftId } = await bought()
+          // A second payment for the gift already paid: the pack is the payer's.
+          await deliver(events.pack(ada.workspaceId!, 'order_again', { giftId }))
+          expect(await credits(ada)).toBe(230)
+          // A gift that does not exist names no gift at all.
+          await deliver(events.pack(ada.workspaceId!, 'order_none', { giftId: 'no-such-gift' }))
+          expect(await credits(ada)).toBe(330)
+        })
+      })
+    }
 
     test('cancels at the period\'s end, takes it back, pauses, and returns to the free plan when it ends', async () => {
       const { ada, subscription } = await subscribedAda()
@@ -474,7 +694,8 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       await deliver(events.ended(subscription))
       expect(await count('billing.subscription_revoked')).toBe(1)
       expect(await count('billing.subscription_canceled')).toBe(1)
-      expect(await count('billing.subscription_updated')).toBeGreaterThan(1)
+      // Each change of no name of its own is one update: here, the recovery from past due.
+      expect(await count('billing.subscription_updated')).toBe(1)
     })
 
     test('records a failed renewal once, though two deliveries of it arrive at once', async () => {
@@ -560,9 +781,9 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       })
     }
 
-    test('tells the billing section it pauses no plan until a date, keeps the soft opt-in\'s box off its checkouts and shows no usage history', async () => {
+    test('tells the billing section it pauses no plan until a date, keeps the soft opt-in\'s box off its checkouts and shows the usage history the backend records', async () => {
       const ada = await freeAda()
-      expect(await ada.query(fn<'query'>('billing:getBillingAccess'), {})).toMatchObject({ canManage: true, pause: false, softOptIn: false, usageHistory: false })
+      expect(await ada.query(fn<'query'>('billing:getBillingAccess'), {})).toMatchObject({ canManage: true, pause: false, softOptIn: false, usageHistory: true })
     })
 
     test(fixture.invoices ? 'lists each order with its invoice' : 'lists each order without an invoice, which the provider\'s API does not serve', async () => {
@@ -605,17 +826,19 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       }
     })
 
-    test('ends the paid period\'s plan credits when its renewal fails, and grants the next period\'s once a charge recovers it', async () => {
+    test('keeps the paid period\'s plan credits when its renewal fails, and replaces them with the next period\'s once a charge recovers it', async () => {
       const { ada, subscription } = await subscribedAda()
-      expect(await credits(ada)).toBe(400)
+      await spend(ada, 3)
+      expect(await credits(ada)).toBe(397)
+      // A failed renewal grants nothing: what was granted stays until the recovery's order replaces it, or the plan ends.
       expect((await deliver(events.updated({ ...subscription, status: 'past_due' }))).status).toBe(200)
-      expect(await credits(ada)).toBe(0)
+      expect(await credits(ada)).toBe(397)
       expect((await deliver(events.charge(subscription, 'order_plan_2'))).status).toBe(200)
       expect((await deliver(events.updated(subscription))).status).toBe(200)
       expect(await credits(ada)).toBe(400)
     })
 
-    test('grants a past-due yearly plan no month until it is paid again', async () => {
+    test('keeps a past-due yearly plan\'s month and grants it no next one until it is paid again', async () => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'Date'], now: Date.UTC(2027, 0, 10, 12) })
       try {
         const ada = await freeAda()
@@ -624,13 +847,15 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         expect((await deliver(events.created(subscription))).status).toBe(200)
         await runScheduledNow()
         expect(await credits(ada)).toBe(400)
+        await spend(ada, 3)
+        // A failed renewal grants nothing and takes nothing: January's month stays.
         expect((await deliver(events.updated({ ...subscription, status: 'past_due' }))).status).toBe(200)
         await runScheduledNow()
-        expect(await credits(ada)).toBe(0)
+        expect(await credits(ada)).toBe(397)
         // February's month is not granted while it is past due.
         vi.setSystemTime(Date.UTC(2027, 1, 1, 0, 1))
         await t.action(internalFn('billing:startFreePlan'), { entityId: ada.workspaceId! })
-        expect(await credits(ada)).toBe(0)
+        expect(await credits(ada)).toBe(397)
         // Paid again: the month's credits land.
         expect((await deliver(events.updated(subscription))).status).toBe(200)
         await runScheduledNow()
@@ -692,7 +917,8 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       const forged = await t.fetch('/billing/events', { method: 'POST', body: body.replace('order_forged', 'order_forged_2'), headers })
       expect(forged.status).toBeGreaterThanOrEqual(400)
       expect(await credits(ada)).toBe(30)
-      expect((await deliver(events.pack('entity_unknown', 'order_stranger'))).status).toBe(200)
+      // Refused, never a billing entity of its own word (S15): answered 2xx all the same, logged unclaimed.
+      expect((await deliver(events.pack('entity_unknown', 'order_stranger'))).status).toBe(202)
       expect(await credits(ada)).toBe(30)
     })
   })

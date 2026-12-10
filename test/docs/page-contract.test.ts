@@ -49,7 +49,7 @@ const EXPERIMENTAL: Record<string, string[]> = {
   '`useSandboxInbox`': ['/docs/develop/dev-inbox'],
   '`<Gate quota>`': ['/docs/build/billing/subscriptions/quotas'],
   '`nuxt-backend/presence`': ['/docs/build/data/read-write/presence'],
-  '`createCommerceProvider`': ['/docs/services/merchants'],
+  '`billingProviderName`': ['/docs/services/merchants'],
   '`backend.auth: \'convex-auth\'`': ['/docs/build/auth/convex-auth'],
 }
 

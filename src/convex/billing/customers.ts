@@ -6,10 +6,10 @@ import { customersList } from '@polar-sh/sdk/funcs/customersList.js'
 import { customersUpdate } from '@polar-sh/sdk/funcs/customersUpdate.js'
 import { membersListMembers } from '@polar-sh/sdk/funcs/membersListMembers.js'
 import type { Auth } from 'convex/server'
-import { commerceCall } from './commerce.js'
+import { adapterCall } from './adapter.js'
 import { BILLING_ACCESS, type BillingContext, isProviderNotFound } from './context.js'
 import type { PurchaseRules } from './purchase.js'
-import type { ProviderCtx, RunQueryCtx, RunWriteCtx } from './types/base.js'
+import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
 import type { BillingEntity, EntityProfile } from './types/setup.js'
 import { backendError, getBackendError } from '../core/errors.js'
 import { logBackend } from '../core/log.js'
@@ -94,12 +94,12 @@ async function callerOf(ctx: { auth?: Auth }): Promise<Caller | null> {
 
 /** Find, create and map the provider customer of each billing entity; open its portal. */
 export function createCustomers(
-  { billTo, provider, commerce, providerLib, cache, requireEntity, requireProviderAccess, unwrapProvider, throttle, customerOwner }: BillingContext,
+  { billTo, provider, adapter, reads, providerLib, cache, requireEntity, requireProviderAccess, unwrapProvider, throttle, customerOwner }: BillingContext,
   { requireTrustedUrl }: PurchaseRules,
 ) {
   /** The provider customer the component maps this entity to, or `null`. */
   const mappedCustomer = async (ctx: RunQueryCtx, entityId: string): Promise<string | null> =>
-    (await provider.getCustomerByUserId(ctx as unknown as ProviderCtx, entityId))?.id ?? null
+    await reads.customerId(ctx, entityId)
 
   /** A workspace entity's name, owner and owned workspaces; `null` with `billTo: 'user'` or for an id that is no workspace. */
   const profileOf = async (ctx: RunQueryCtx, entityId: string): Promise<EntityProfile | null> =>
@@ -255,11 +255,8 @@ export function createCustomers(
     operation: string,
     onBehalfOf?: Caller,
   ): Promise<string> => {
-    // An adapter provider makes its customer at checkout: the provider component maps the entity to itself.
-    if (commerce) {
-      await ctx.runMutation(providerLib.insertCustomer, { id: entity.userId, userId: entity.userId })
-      return entity.userId
-    }
+    // Where the backend keeps the records the provider makes the customer at checkout, and its first delivery links it.
+    if (adapter) return await reads.customerId(ctx, entity.userId) ?? entity.userId
     const mapped = await mappedCustomer(ctx, entity.userId)
     if (mapped) return await knownMapping(mapped, operation)
     const customerId = (await customerByExternalId(entity.userId, operation))?.id
@@ -284,7 +281,7 @@ export function createCustomers(
    */
   const trialAllowed = async (ctx: RunWriteCtx & { auth?: Auth }, entityId: string, profile: EntityProfile | null, offers: boolean): Promise<boolean> => {
     for (const id of profile?.ownedEntityIds ?? [entityId]) {
-      const subscriptions = await provider.listAllUserSubscriptions(ctx as unknown as ProviderCtx, { userId: id })
+      const subscriptions = await reads.subscriptions(ctx, id)
       if (subscriptions.some(subscription => subscription.trialStart != null)) return false
     }
     // A checkout that offers no trial has none to hold.
@@ -334,13 +331,13 @@ export function createCustomers(
     requireProviderAccess('portal session')
     requireTrustedUrl(options.returnUrl, 'returnUrl')
     await throttle(ctx, userId, 'portal sessions')
-    // On an adapter provider the customer is the one its checkout made, and the portal is the provider's own.
-    if (commerce) {
-      const providerCustomerId = await ctx.runQuery(commerce.refs.customerOf, { entityId: userId, provider: commerce.name })
-      if (!providerCustomerId) {
+    // Where the backend keeps the records the customer is the one the provider's checkout made, and the portal is the provider's own.
+    if (adapter) {
+      const customerId = await reads.customerId(ctx, userId)
+      if (!customerId) {
         throw backendError('not_ready', { reason: 'no_customer' }, '[nuxt-backend] No billing customer yet — the portal opens after a first checkout.')
       }
-      return { url: await commerceCall('portal session', () => commerce.client().customerPortalUrl(providerCustomerId, options.returnUrl ? { returnUrl: options.returnUrl } : {})) }
+      return await adapterCall('portal session', () => adapter.client().createPortal(customerId, options.returnUrl ? { returnUrl: options.returnUrl } : {}))
     }
     const customerId = await mappedCustomer(ctx, userId)
     if (!customerId) {

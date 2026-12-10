@@ -13,7 +13,7 @@ import { refusedDiscount } from './discounts.js'
 import { giftCaller } from './gift-access.js'
 import type { BillingPasses } from './passes.js'
 import type { PurchaseRules } from './purchase.js'
-import type { ProviderCtx, RunQueryCtx, RunWriteCtx } from './types/base.js'
+import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
 
 // What the referral program asks of billing: the rewards it grants and
 // the facts it checks, all against the provider through the billing
@@ -49,8 +49,8 @@ export interface BillingRewards {
   ownerOf: (ctx: RunQueryCtx, entityId: string) => Promise<string | null>
   /** Where a person's rewards land: their own billing entity (their personal workspace, or the account itself) and the address it is billed to. `null` for an account that is gone or banned. */
   recipientOf: (ctx: RunQueryCtx, userId: string) => Promise<RewardRecipient | null>
-  /** Whether an order is paid and has no refund against it, read live from the provider. */
-  orderIsSound: (orderId: string) => Promise<boolean>
+  /** Whether an order is paid and has no refund against it: read live from Polar, from the records everywhere else. */
+  orderIsSound: (ctx: RunQueryCtx, orderId: string) => Promise<boolean>
   /**
    * Grant a credit pack at no cost: a single-use, code-free discount and a $0
    * checkout the provider fulfils, the way a gift is claimed. `discountId`
@@ -74,7 +74,7 @@ export function createRewards(
   discounts: CatalogDiscounts,
   passes: Pick<BillingPasses, 'rewardMonths'>,
 ): BillingRewards {
-  const { components, config, billTo, provider, account, requireAdmin, requireProviderAccess, unwrapProvider } = context
+  const { components, config, billTo, provider, adapter, reads, account, requireAdmin, requireProviderAccess, unwrapProvider } = context
   const findOne = components.backend.adapter.findOne as FunctionReference<'query', 'internal'>
 
   const ownerOf: BillingRewards['ownerOf'] = async (ctx, entityId) => {
@@ -93,7 +93,11 @@ export function createRewards(
     return entityId ? { userId, entityId, email: user.email.toLowerCase() } : null
   }
 
-  const orderIsSound: BillingRewards['orderIsSound'] = async (orderId) => {
+  const orderIsSound: BillingRewards['orderIsSound'] = async (ctx, orderId) => {
+    if (adapter) {
+      const order = await ctx.runQuery(components.backend.records.orderOf, { provider: adapter.name, orderId })
+      return order?.status === 'paid' && order.refundedAmount === 0
+    }
     const read = await ordersGet(provider.polar, { id: orderId })
     if (!read.ok && isProviderNotFound(read.error)) return false
     const order = unwrapProvider(read, 'referral order') as unknown as { status?: string, refundedAmount?: number }
@@ -102,6 +106,13 @@ export function createRewards(
 
   const grantPack: BillingRewards['grantPack'] = async (ctx, { referralId, to, pack, discountId, remember }) => {
     requireProviderAccess('referral reward')
+    // Where the backend keeps the records a pack is the ledger's to grant, once under the referral's key.
+    if (adapter) {
+      const credits = adapter.config.definition.packs?.[pack]?.credits
+      if (!credits) throw backendError('not_ready', { reason: 'no_catalog' }, `[nuxt-backend] referral reward: the catalog has no credit pack ${pack}.`)
+      await ctx.runMutation(components.backend.ledger.grantCredits, { userId: to.entityId, meterId: credits.meter, amount: credits.units, externalId: `referral:${referralId}`, source: 'pack', rollover: credits.rollover ?? true })
+      return
+    }
     const productId = await requirePack(ctx, pack)
     await ensureCustomer(ctx, { userId: to.entityId, email: to.email }, await profileOf(ctx, to.entityId), 'referral reward')
     const minted = discountId ?? await mintClaimDiscount(context, { kind: 'referral', id: referralId, productIds: [productId] }, 'referral discount')
@@ -141,7 +152,7 @@ export function createRewards(
     },
     packName: async (ctx, key) => {
       try {
-        const product = await provider.getProduct(ctx as unknown as ProviderCtx, { productId: await requirePack(ctx, key) })
+        const product = await reads.product(ctx, await requirePack(ctx, key))
         return product?.name ?? key
       }
       catch {
@@ -166,6 +177,9 @@ export function createRewards(
     recipientOf,
     orderIsSound,
     grantPack,
-    grantMonths: (ctx, { referralId, to, months, plan, target, remember }) => passes.rewardMonths(ctx, { rewardId: referralId, userId: to.userId, entityId: to.entityId, email: to.email, months, plan, target, remember }),
+    grantMonths: (ctx, { referralId, to, months, plan, target, remember }) => {
+      context.polarOnly('free months of a plan as a reward')
+      return passes.rewardMonths(ctx, { rewardId: referralId, userId: to.userId, entityId: to.entityId, email: to.email, months, plan, target, remember })
+    },
   }
 }

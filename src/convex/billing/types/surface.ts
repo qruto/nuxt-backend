@@ -140,6 +140,14 @@ export interface Billing {
      */
     runGiftSweep: ReturnType<typeof internalActionGeneric>
     /**
+     * Internal: the billing outbox's runner. On Stripe, Dodo and Creem the
+     * pipeline's mutation schedules it by its handle after a delivery that
+     * owes the app something (the activity trail, an email, a gift, the
+     * `billing:event` hook); it reschedules itself while effects are due.
+     * On Polar it finds nothing to run.
+     */
+    runBillingEffects: ReturnType<typeof internalActionGeneric>
+    /**
      * The admin console's Billing tab: the save offers the cancel flow
      * made, the EU withdrawals and the confirmed renewal consent proofs,
      * newest first, the latest 50 of each; `{ entityId }` for one billing

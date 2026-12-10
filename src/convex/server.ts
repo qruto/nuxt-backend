@@ -26,7 +26,7 @@ import { setupAuth } from './auth/index.js'
 import type { AuthCreatedUser, AuthDeletedUser, AuthSetupComponents, SetupAuthOptions } from './auth/types.js'
 import { setupBilling } from './billing/index.js'
 import { type ReferralComponents, type Referrals, setupReferrals, type SetupReferralsOptions } from './billing/referrals/index.js'
-import type { BillingComponents, SetupBillingConfig } from './billing/types/setup.js'
+import type { BillingComponents, BillingEvent, SetupBillingConfig } from './billing/types/setup.js'
 import type { Billing } from './billing/types/surface.js'
 import { unconfigured } from './core/forward.js'
 import { nameFunctionsUnderBackend } from './core/function-names.js'
@@ -91,6 +91,13 @@ export interface BackendHooks {
   'user:created'?: (ctx: BackendHookCtx, user: AuthCreatedUser) => unknown
   /** After an account is deleted. Make what it erases safe to run again. */
   'user:deleted'?: (ctx: BackendHookCtx, user: AuthDeletedUser) => unknown
+  /**
+   * After a change of the billing records on Stripe, Dodo or Creem, once
+   * the package acted on it: a subscription's change, an order paid,
+   * refunded or disputed. It runs from the outbox, so a throw runs it again
+   * later with the same `event.id`: key what it starts on that id.
+   */
+  'billing:event'?: (ctx: GenericActionCtx<RegisteredDataModel>, event: BillingEvent) => unknown
 }
 
 /** Query, mutation and action builders of the app's own: triggers, a custom ctx. */
@@ -138,7 +145,7 @@ export interface BackendOptions extends BackendConfig {
   /** Files: accepted types, sizes, quotas. */
   storage?: Omit<SetupStorageOptions, 'billing' | 'rateLimiter'>
   /** Billing. Optional: without it billing is not built, and its functions and its webhook answer `unavailable`. */
-  billing?: Omit<SetupBillingConfig, 'email' | 'audit' | 'paths'>
+  billing?: Omit<SetupBillingConfig, 'email' | 'audit' | 'paths' | 'hooks'>
   /** AI. Optional, and needs `billing` beside it: without it, AI's functions and its stream answer `unavailable`. */
   ai?: Omit<SetupAiConfig, 'billing' | 'rateLimiter'>
   /** Referrals. Optional, and needs `billing` beside it: without it, the referral functions answer `unavailable`. */
@@ -325,6 +332,12 @@ function accessParts(options: BackendOptions['access']) {
   return { questions, rule: options ? { ...rest, waitlist: waitlistRule } : { phases: ['public'] as const } }
 }
 
+/** The hook billing calls, as billing takes it: what it returns is dropped. */
+function billingHooks(hooks: BackendHooks = {}): SetupBillingConfig['hooks'] {
+  const event = hooks['billing:event']
+  return event ? { 'billing:event': async (ctx, billingEvent) => void await event(ctx as GenericActionCtx<RegisteredDataModel>, billingEvent) } : {}
+}
+
 /** The routes of a domain the options left out: mounted, and refusing every request before reading it. */
 const DORMANT_ROUTES = {
   billing: { webhookHandler: async () => unconfiguredResponse('billing') },
@@ -386,7 +399,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   // An optional domain is built only once its key is here. Building billing
   // reads the deployment's env (`BILLING_PROVIDER`, the provider's keys), and
   // an app without billing must not fail its push over a variable it never uses.
-  const billing = configured.has('billing') ? setupBilling(components, { ...options.billing, email, audit: events, paths } as SetupBillingConfig) : undefined
+  const billing = configured.has('billing') ? setupBilling(components, { ...options.billing, email, audit: events, paths, hooks: billingHooks(options.hooks) } as SetupBillingConfig) : undefined
   // Left out as a key, not passed as undefined: a factory reads an undefined dependency as an import cycle.
   const ownBilling = billing ? { billing } : {}
   const account = setupAccount(components, { ...options.account, audit: events, ...ownBilling, email, paths })

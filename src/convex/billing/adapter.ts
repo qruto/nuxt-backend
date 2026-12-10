@@ -1,44 +1,49 @@
 import { type BillingCatalog, type CatalogInterval, type CatalogPlan, freePlanOf, isFreePlan, packPricesByCurrency, planCreditUnits, planPricesByCurrency, planProductKey, planQuotasKey, pricedIntervals, providerTrialOf, QUOTA_METADATA_PREFIX } from './catalog.js'
 import { backendError } from '../core/errors.js'
-import { billingProviderName, createCommerceProvider, isAdapterProvider } from './providers/index.js'
-import type { BillingProviderName, CommerceProvider, NeutralSubscription, ProviderEnvironment } from './providers/types.js'
+import { BILLING_CAPABILITIES } from './providers/capabilities.js'
+import { billingProviderName, createBillingProvider, isAdapterProvider } from './providers/index.js'
+import type { BillingCapabilities, BillingProvider } from './providers/provider.js'
+import type { Subscription } from './providers/records.js'
+import type { BillingProviderName, ProviderEnvironment } from './providers/types.js'
 import { ProviderHttpError, ProviderUnsupportedError } from './providers/types.js'
 import type { BillingCatalogIds, CreditMeterConfig } from './types/records.js'
-import type { BillingComponents, CommerceConfig } from './types/setup.js'
+import type { CommerceConfig } from './types/setup.js'
 
-// Adapter mode: billing on a provider served by the neutral adapters
-// (Stripe Managed Payments, Dodo, Creem), named by `BILLING_PROVIDER`.
-// None of them holds what Polar holds for the package (benefits, meters,
-// customer state), so the catalog definition says what each plan and pack
-// grants, and the app keeps it: the catalog's products are written to the
-// provider component's products table as Polar's sync would write them
-// (every read of pricing, features and quotas works on them unchanged), the
-// subscriptions a provider delivers are written to its subscriptions table,
-// and the credits land on the entitlement cache through the component's
-// grant ledger (`components.backend.commerce`).
+// Billing on a provider whose records the backend keeps (Stripe Managed
+// Payments, Dodo, Creem), named by `BILLING_PROVIDER`: the provider sells
+// and bills; its deliveries run through the billing pipeline into the
+// component's tables (`billingSubscriptions`, `billingOrders`, the credit
+// ledger), which every read of the plan, the history and the revenue view
+// reads. None of them holds what Polar holds for the package (benefits,
+// meters, customer state), so the catalog in code says what each plan and
+// pack grants: its products are served from the code (`catalogProductRows`),
+// never written to a table. Polar stays on its own path until it moves onto
+// the pipeline too.
 
 /** The prefix of an id the app made rather than the provider: the free plan's product, a catalog benefit. */
 export const LOCAL_ID_PREFIX = 'local:'
 
-/** Every synthesized row's timestamp: fixed, so a re-sync of an unchanged catalog writes the same row. */
+/** Every catalog product's timestamp: fixed, so the same catalog reads the same. */
 const CATALOG_EPOCH = '2026-01-01T00:00:00.000Z'
 
-/** The organization the synthesized rows name. */
+/** The organization the catalog's products name. */
 const LOCAL_ORGANIZATION = 'local'
 
 /** The adapter providers. */
 export type AdapterProviderName = Exclude<BillingProviderName, 'polar'>
 
 /** Adapter mode as one `setupBilling` call resolved it. */
-export interface CommerceMode {
+export interface BillingAdapter {
   name: AdapterProviderName
   config: CommerceConfig
-  /** The component's records: customers, orders, grants. */
-  refs: NonNullable<BillingComponents['backend']['commerce']>
+  /** The provider's column of `BILLING_CAPABILITIES`. */
+  capabilities: BillingCapabilities
   /** The adapter, built on first use: a deployment without a key still reads. */
-  client: () => CommerceProvider
+  client: () => BillingProvider
   /** The ids in force: the deployment's billing environment's. */
   ids: BillingCatalogIds
+  /** The catalog's products, in the provider component's shape, by the ids in force. */
+  products: Array<ReturnType<typeof productRow>>
 }
 
 /** The free plan's product id, which no provider holds: the app's own. */
@@ -147,7 +152,7 @@ function planBenefits(definition: BillingCatalog, key: string, plan: CatalogPlan
   return benefits
 }
 
-/** A price row of a synthesized product. */
+/** A price row of a catalog product. */
 function priceRow(productId: string, currency: string, amount: number, interval: CatalogInterval | null) {
   return {
     id: `${productId}:${currency}`,
@@ -163,7 +168,7 @@ function priceRow(productId: string, currency: string, amount: number, interval:
   }
 }
 
-/** A product row with the fields every synthesized one shares. */
+/** A product row with the fields every catalog product shares. */
 function productRow(id: string, fields: { name: string, description?: string, interval: CatalogInterval | null, archived: boolean, metadata: Record<string, string>, prices: ReturnType<typeof priceRow>[], benefits: ReturnType<typeof benefitRow>[], trial?: { interval: string, count?: number } }) {
   return {
     id,
@@ -185,8 +190,8 @@ function productRow(id: string, fields: { name: string, description?: string, in
 }
 
 /**
- * The catalog's products as the provider component's products table keeps
- * them, by the ids in force: what pricing, features and quotas read. Each
+ * The catalog's products in the shape Polar's products have, by the ids in
+ * force, served from the code: what pricing, features and quotas read. Each
  * product a plan or pack has an id for; prices in every currency the
  * catalog names.
  *
@@ -261,7 +266,7 @@ const REFUND_REFUSALS: Readonly<Record<string, string>> = {
  * provider declines for good (its code and what to do in the message: a
  * retry changes nothing), else `provider_refused`.
  */
-export function commerceFailure(error: unknown, operation: string): Error {
+export function adapterFailure(error: unknown, operation: string): Error {
   if (error instanceof ProviderUnsupportedError) {
     return backendError('unavailable', { service: 'billing', reason: 'provider_unsupported' }, error.message)
   }
@@ -275,13 +280,13 @@ export function commerceFailure(error: unknown, operation: string): Error {
   return error instanceof Error ? error : new Error(String(error))
 }
 
-/** Run one adapter call, its failure turned into the package's refusal (see {@link commerceFailure}). */
-export async function commerceCall<T>(operation: string, run: () => Promise<T>): Promise<T> {
+/** Run one adapter call, its failure turned into the package's refusal (see {@link adapterFailure}). */
+export async function adapterCall<T>(operation: string, run: () => Promise<T>): Promise<T> {
   try {
     return await run()
   }
   catch (error) {
-    throw commerceFailure(error, operation)
+    throw adapterFailure(error, operation)
   }
 }
 
@@ -291,82 +296,31 @@ export function polarOnly(name: AdapterProviderName, what: string): Error {
 }
 
 /**
- * The Polar SDK client in adapter mode: any use of it is refused (see
- * {@link polarOnly}), so a path the adapters do not serve yet (plan passes,
- * discounts, revenue, usage history, rewards) fails clearly instead of
- * calling Polar with a key of another provider.
+ * The adapter for one billing setup, or `null` on Polar. A provider other
+ * than Polar without `commerce` config is a setup error, said at once.
  */
-export function refusingPolarClient<T extends object>(name: AdapterProviderName): T {
-  return new Proxy({} as T, {
-    get(_target, property) {
-      // Promise resolution and inspection probe these: answer them as an object would.
-      if (property === 'then' || typeof property === 'symbol') return undefined
-      throw polarOnly(name, 'this billing feature')
-    },
-  })
-}
-
-/** The provider component client's product and current-subscription reads, which adapter mode answers from the catalog. */
-interface ProductReads<Ctx, Product, Subscription> {
-  products: Record<string, string>
-  getProduct: (ctx: Ctx, args: { productId: string }) => Promise<Product | null>
-  listProducts: (ctx: Ctx, args?: { includeArchived?: boolean }) => Promise<Product[]>
-  listAllUserSubscriptions: (ctx: Ctx, args: { userId: string }) => Promise<Subscription[]>
-  getCurrentSubscription: (ctx: Ctx, args: { userId: string }) => Promise<(Subscription & { productKey?: string, product: Product }) | null>
-}
-
-/**
- * Answer the provider client's product reads from the catalog in code, not
- * the products table: an adapter provider's catalog is the code, so a
- * changed `billing.products.ts` or another `BILLING_PROVIDER` prices the
- * page at the next push, with no `billing:syncProducts` to run, and a
- * subscription whose product the table lacks never fails a read. The
- * current subscription is the component's own read on these products: the
- * one not ended, none for a trial past its end.
- */
-export function serveCatalogProducts<Ctx, Product extends { id: string, isArchived: boolean }, Subscription extends { productId: string, endedAt?: string | null, status: string, trialEnd?: string | null }>(
-  client: ProductReads<Ctx, Product, Subscription>,
-  rows: readonly Product[],
-): void {
-  const byId = new Map(rows.map(row => [row.id, row]))
-  client.getProduct = async (_ctx, { productId }) => byId.get(productId) ?? null
-  client.listProducts = async (_ctx, args) => rows.filter(row => args?.includeArchived || !row.isArchived)
-  client.getCurrentSubscription = async (ctx, { userId }) => {
-    const subscription = (await client.listAllUserSubscriptions(ctx, { userId })).find(row => row.endedAt == null)
-    if (!subscription) return null
-    if (subscription.status === 'trialing' && subscription.trialEnd && subscription.trialEnd <= new Date().toISOString()) return null
-    const product = byId.get(subscription.productId)
-    if (!product) return null
-    const productKey = Object.keys(client.products).find(key => client.products[key] === subscription.productId)
-    return { ...subscription, productKey, product }
-  }
-}
-
-/**
- * Adapter mode for one `setupBilling` call, or `null` on Polar. An adapter
- * provider without `commerce` config is a setup error, said at once.
- */
-export function commerceModeOf(components: BillingComponents, config: { commerce?: CommerceConfig, products?: Record<string, string> }, provider: string | undefined, environment: ProviderEnvironment, accessToken: string | undefined): CommerceMode | null {
+export function adapterOf(config: { commerce?: CommerceConfig, products?: Record<string, string> }, provider: string | undefined, environment: ProviderEnvironment, accessToken: string | undefined): BillingAdapter | null {
   const name = billingProviderName(provider)
   if (!isAdapterProvider(name)) return null
   if (!config.commerce?.definition) {
     throw new TypeError(`[nuxt-backend] setupBilling: BILLING_PROVIDER is ${name}, which needs \`commerce: { definition, products }\` — the catalog (billing.catalog.ts) and ${name}'s id for each product.`)
   }
-  // One id map: the products table and a subscription's productKey both read commerce.products.
+  // One id map: the catalog's products and a subscription's productKey both read commerce.products.
   if (config.products) throw new TypeError(`[nuxt-backend] setupBilling: on ${name}, \`commerce.products\` names each product's id; drop the top-level \`products\`, which would disagree with it.`)
-  const refs = components.backend.commerce
   const commerce = config.commerce
-  let client: CommerceProvider | undefined
+  const ids = adapterCatalogIds(commerce.definition, commerce.products[environment] ?? {})
+  let client: BillingProvider | undefined
   return {
     name,
     config: commerce,
-    refs,
-    client: () => client ??= createCommerceProvider(name, { apiKey: accessToken ?? '', environment, fetch: (input, init) => globalThis.fetch(input, init) }),
-    ids: adapterCatalogIds(commerce.definition, commerce.products[environment] ?? {}),
+    capabilities: BILLING_CAPABILITIES[name],
+    client: () => client ??= createBillingProvider(name, { apiKey: accessToken ?? '', environment, fetch: (input, init) => globalThis.fetch(input, init) }),
+    ids,
+    products: catalogProductRows(commerce.definition, ids),
   }
 }
 
-/** A lifecycle change as the Polar SDK's `subscriptions.update` takes it: the arms adapter mode reads. */
+/** A lifecycle change, as Polar's update arm names it. */
 interface LifecycleUpdate {
   productId?: string | null
   prorationBehavior?: string | null
@@ -380,26 +334,21 @@ interface LifecycleUpdate {
 }
 
 /**
- * Make one lifecycle change at an adapter provider, as Polar's update arm
- * names it, and answer the subscription as the provider now has it, in the
+ * Make one lifecycle change at the provider, as Polar's update arm names
+ * it, and answer the subscription as the provider now has it, in the
  * shape a lifecycle caller reads (`endsAt`, `currentPeriodEnd` as dates).
- * An arm the adapters have no call for (a discount, a pause that resumes
- * on a date) is refused as Polar's. The answer carries the plan change the
- * provider holds for the period's end, as its read back says (a Stripe
- * schedule, Dodo's `scheduled_change`), or `null` once none is; a read back
- * that can't say (Creem's) answers the change just scheduled, at the
- * period's end (the synced row's, where the read back has none).
+ * An arm the provider has no call for (a discount, a pause that resumes on
+ * a date) is refused as Polar's. The answer carries the plan change the
+ * provider holds for the period's end, else the one just scheduled, at
+ * the period's end (the stored row's, where the answer has none). The
+ * provider's webhook brings the same into the records.
  */
-export async function applyCommerceUpdate(mode: CommerceMode, subscriptionId: string, update: LifecycleUpdate, operation: string, syncedPeriodEnd?: unknown) {
-  const client = mode.client()
-  await commerceCall(operation, () => callLifecycle(mode, subscriptionId, update, operation))
+export async function applyAdapterUpdate(adapter: BillingAdapter, subscriptionId: string, update: LifecycleUpdate, operation: string, storedPeriodEnd?: unknown) {
+  const read = await adapterCall(operation, () => callLifecycle(adapter, subscriptionId, update, operation))
   const now = new Date()
-  // Read back for the caller; the provider's webhook brings the same into the synced table.
-  const read = await commerceCall(operation, () => client.getSubscription(subscriptionId))
   const periodEnd = read.currentPeriodEnd === null ? null : new Date(read.currentPeriodEnd)
-  // A read back without its period's end schedules the change at the end the synced row knows.
-  const synced = typeof syncedPeriodEnd === 'string' || syncedPeriodEnd instanceof Date ? new Date(syncedPeriodEnd) : null
-  const appliesAt = periodEnd ?? (synced && Number.isFinite(synced.getTime()) ? synced : null)
+  const stored = typeof storedPeriodEnd === 'string' || storedPeriodEnd instanceof Date ? new Date(storedPeriodEnd) : null
+  const appliesAt = periodEnd ?? (stored && Number.isFinite(stored.getTime()) ? stored : null)
   return {
     id: read.id,
     productId: read.productId,
@@ -413,34 +362,29 @@ export async function applyCommerceUpdate(mode: CommerceMode, subscriptionId: st
   }
 }
 
-/** The adapter's call for one of Polar's update arms; an arm it has no call for is refused as Polar's. */
-async function callLifecycle(mode: CommerceMode, subscriptionId: string, update: LifecycleUpdate, operation: string): Promise<void> {
-  const client = mode.client()
-  const takeBack = 'pendingUpdate' in update
-  if (takeBack) await client.cancelScheduledChange(subscriptionId)
-  else if ('discountId' in update) throw polarOnly(mode.name, 'a discount on a subscription')
-  if (update.pauseAtPeriodEnd && update.resumesAt) throw polarOnly(mode.name, 'a pause that resumes on a date')
-  if (update.productId) {
-    await client.changePlan({ subscriptionId, productId: update.productId, proration: update.prorationBehavior === 'next_period' ? 'next_period' : 'immediately' })
-  }
-  else if (update.revoke) await client.cancelSubscription(subscriptionId, { immediately: true })
-  else if (update.cancelAtPeriodEnd === true) await client.cancelSubscription(subscriptionId)
-  else if (update.cancelAtPeriodEnd === false) await client.uncancelSubscription(subscriptionId)
-  else if (update.pauseAtPeriodEnd) await client.pauseSubscription(subscriptionId)
-  else if (update.resume) await client.resumeSubscription(subscriptionId)
-  else if (!takeBack) throw polarOnly(mode.name, operation)
+async function callLifecycle(adapter: BillingAdapter, subscriptionId: string, update: LifecycleUpdate, operation: string): Promise<Subscription> {
+  const client = adapter.client()
+  if ('discountId' in update) throw polarOnly(adapter.name, 'a discount on a subscription')
+  if (update.pauseAtPeriodEnd && update.resumesAt) throw polarOnly(adapter.name, 'a pause that resumes on a date')
+  if ('pendingUpdate' in update) return client.cancelPlanChange(subscriptionId)
+  if (update.productId) return client.changePlan({ subscriptionId, productId: update.productId, proration: update.prorationBehavior === 'next_period' ? 'next_period' : 'immediately' })
+  if (update.revoke) return client.cancelSubscription(subscriptionId, { immediately: true })
+  if (update.cancelAtPeriodEnd === true) return client.cancelSubscription(subscriptionId)
+  if (update.cancelAtPeriodEnd === false) return client.uncancelSubscription(subscriptionId)
+  if (update.pauseAtPeriodEnd) return client.pauseSubscription(subscriptionId)
+  if (update.resume) return client.resumeSubscription(subscriptionId)
+  throw polarOnly(adapter.name, operation)
 }
 
 /**
  * The plan change a lifecycle answer carries: the one the provider holds,
- * where its read back says (a Stripe schedule, Dodo's `scheduled_change`),
  * else the one just asked for, at `appliesAt`. Said outright as `null`
- * when the read back knows there is none, or one was just taken back: a
- * change kept from before is gone. Nothing when neither can say.
+ * when one was just taken back, or the provider holds none and none was
+ * asked: a change kept from before is gone.
  */
-function pendingAnswer(read: NeutralSubscription, update: LifecycleUpdate, appliesAt: Date | null, now: Date): { pendingUpdate?: { productId: string, appliesAt: Date, modifiedAt: Date } | null } {
+function pendingAnswer(read: Subscription, update: LifecycleUpdate, appliesAt: Date | null, now: Date): { pendingUpdate: { productId: string, appliesAt: Date, modifiedAt: Date } | null } {
+  if ('pendingUpdate' in update) return { pendingUpdate: null }
   const asked = update.productId && update.prorationBehavior === 'next_period' && read.productId !== update.productId && appliesAt ? { productId: update.productId, appliesAt } : null
-  const held = read.scheduledChange === undefined ? asked : read.scheduledChange && { productId: read.scheduledChange.productId, appliesAt: new Date(read.scheduledChange.appliesAt) }
-  if (held) return { pendingUpdate: { ...held, modifiedAt: now } }
-  return read.scheduledChange === null || 'pendingUpdate' in update ? { pendingUpdate: null } : {}
+  const held = read.pendingChange ? { productId: read.pendingChange.productId, appliesAt: new Date(read.pendingChange.appliesAt) } : asked
+  return { pendingUpdate: held && { ...held, modifiedAt: now } }
 }

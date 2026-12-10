@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { createCreemProvider, CREEM_WEBHOOK_EVENTS } from '../../src/convex/billing/providers/creem/index'
 import { StaleDelivery } from '../../src/convex/billing/providers/http'
 import { ProviderAnswerError, ProviderUnsupportedError } from '../../src/convex/billing/providers/types'
-import type { BillingEvent, Order, Refund, Subscription } from '../../src/convex/billing/providers/records'
+import type { ProviderEvent, Order, Refund, Subscription } from '../../src/convex/billing/providers/records'
 import { fakeCredential } from '../helpers/secrets'
 import { describeProvider, memoryPipeline, orderState, refundState, subscriptionState } from './billing-provider-suite'
 import type { DeliveryStamp, EventCase, ProviderFixtures, SentRequest, World } from './billing-provider-suite'
@@ -300,7 +300,7 @@ const NOW = Date.UTC(2026, 11, 8, 17)
 let sequence = 0
 
 /** Sign a body as Creem does and read it with an adapter that calls nothing. */
-async function read(eventType: string, object: Json, options: { secret?: string, now?: number, stamp?: Partial<DeliveryStamp> } = {}): Promise<BillingEvent[] | null> {
+async function read(eventType: string, object: Json, options: { secret?: string, now?: number, stamp?: Partial<DeliveryStamp> } = {}): Promise<ProviderEvent[] | null> {
   const secret = options.secret ?? fakeCredential(WHSEC)
   const body = envelope(eventType, object, { id: `evt_${++sequence}`, at: NOW, ...options.stamp })
   return (await wire().adapter.verifyWebhook(body, new Headers({ 'creem-signature': signature(body, secret) }), [secret], options.now ?? NOW))?.events ?? null
@@ -483,7 +483,8 @@ describe('creem, through the pipeline', () => {
     // `POST …/end-trial` sent `subscription.active` and `subscription.paid` (2026-12-08): one state, the second with the charge.
     expect(await rows.arrive('subscription.active', store.trial)).toBe('applied')
     expect(await rows.arrive('subscription.paid', store.trial)).toBe('applied')
-    expect(rows.subscriptions.get(READ.trial.id)).toMatchObject({ status: 'active', trialEnd: null, activated: true, currentPeriodStart: READ.trial.currentPeriodStart, providerUpdatedAt: READ.trial.updatedAt })
+    // Its trial ended where the paid period starts: Creem's read names no trial any more (#292).
+    expect(rows.subscriptions.get(READ.trial.id)).toMatchObject({ status: 'active', trialEnd: READ.trial.currentPeriodStart, activated: true, currentPeriodStart: READ.trial.currentPeriodStart, providerUpdatedAt: READ.trial.updatedAt })
     expect(rows.ledger).toEqual([{ kind: 'order.grant', orderId: TRIAL_CHARGE.id, productId: STUDIO, subscriptionId: READ.trial.id, periodStart: READ.trial.currentPeriodStart, periodEnd: READ.trial.currentPeriodEnd }])
     expect(rows.effects()).toEqual(['subscription.created', 'subscription.activated', 'order.paid'])
     // The two in the other order come to the same records.

@@ -1,6 +1,6 @@
 import { ENTITY_METADATA_KEY, idOf, loggableId, millis, num, str, stringMetadata } from '../http.js'
 import type { ProviderProduct } from '../provider.js'
-import type { BillingEvent, Order, OrderReason, Refund, Subscription, SubscriptionStatus } from '../records.js'
+import type { ProviderEvent, Order, OrderReason, Refund, Subscription, SubscriptionStatus } from '../records.js'
 
 // Creem's payloads read into the package's records. A webhook's `object`
 // and an API answer are one shape, so one reader serves both. Every reader
@@ -227,7 +227,7 @@ export function creemProduct(value: unknown): ProviderProduct | null {
 }
 
 /** A billing event before it is named: each member of the union without the provider's name for it. */
-type Reading = BillingEvent extends infer Event ? Event extends unknown ? Omit<Event, 'providerType'> : never : never
+type Reading = ProviderEvent extends infer Event ? Event extends unknown ? Omit<Event, 'providerType'> : never : never
 
 type Read = (object: Raw) => Reading[]
 
@@ -303,7 +303,7 @@ export const CREEM_WEBHOOK_EVENTS: readonly string[] = Object.keys(READERS)
  * does not read is `ignored`; one it reads and cannot read whole is
  * `unreadable`, with the object's id.
  */
-export function creemEvents(payload: unknown): BillingEvent[] {
+export function creemEvents(payload: unknown): ProviderEvent[] {
   const envelope = raw(payload)
   const providerType = str(envelope?.eventType) ?? 'unknown'
   if (!Object.hasOwn(READERS, providerType)) return [{ type: 'ignored', providerType }]

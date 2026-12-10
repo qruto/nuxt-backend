@@ -1,7 +1,7 @@
 import type { BillingContext } from './context.js'
 import { readEnv, backendEnvironment } from '../core/delivery.js'
 import { currencyOf } from './pricing.js'
-import type { CheckoutCreateInput, ProviderCtx, RunQueryCtx } from './types/base.js'
+import type { CheckoutCreateInput, RunQueryCtx } from './types/base.js'
 import type { CampaignAttribution, CheckoutTrial } from './types/options.js'
 import { backendError } from '../core/errors.js'
 import { trustsLocalOrigins } from '../core/environment.js'
@@ -80,7 +80,7 @@ function originOf(value: string | undefined): string | null {
 }
 
 /** The rules every purchase goes through, bound to one `setupBilling` call. */
-export function createPurchaseRules({ config, catalogIds: generated, products, retiredProductIds, freePlan, provider }: BillingContext) {
+export function createPurchaseRules({ config, catalogIds: generated, products, retiredProductIds, freePlan, reads }: BillingContext) {
   // An entry without a scheme (`app.example.com`) is no origin and never
   // matches: say so when billing is set up, not on a refused checkout.
   for (const entry of config.trustedOrigins ?? []) {
@@ -169,7 +169,7 @@ export function createPurchaseRules({ config, catalogIds: generated, products, r
 
   /** A catalog product as `billing sync` loaded it, or `null` when the products table has no live row for it. */
   const syncedProduct = async (ctx: RunQueryCtx, productId: string) => {
-    const product = await provider.getProduct(ctx as unknown as ProviderCtx, { productId })
+    const product = await reads.product(ctx, productId)
     return product && !product.isArchived ? product : null
   }
 

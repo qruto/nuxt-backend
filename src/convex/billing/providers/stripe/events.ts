@@ -1,5 +1,5 @@
 import { idOf, loggableId, str } from '../http.js'
-import type { BillingEvent } from '../records.js'
+import type { ProviderEvent } from '../records.js'
 import { stripeDisputeOf, stripeInvoiceOfSubscription, stripeObject as raw, stripeOrderOfInvoice, stripeOrderOfSession, stripeRefundOf, stripeSessionPaid, stripeSubscriptionOf } from './read.js'
 
 // Stripe's events read into the package's: which ones the adapter keeps,
@@ -9,10 +9,10 @@ import { stripeDisputeOf, stripeInvoiceOfSubscription, stripeObject as raw, stri
 
 type Raw = Record<string, unknown>
 
-type Refetch = NonNullable<BillingEvent['refetch']>
+type Refetch = NonNullable<ProviderEvent['refetch']>
 
 /** A billing event before it is named: each member of the union without the provider's name for it. */
-type Reading = BillingEvent extends infer Event ? Event extends { type: 'unreadable' } ? never : Omit<Event, 'providerType'> : never
+type Reading = ProviderEvent extends infer Event ? Event extends { type: 'unreadable' } ? never : Omit<Event, 'providerType'> : never
 
 /** How one of Stripe's events is read: `null` for an object that cannot be read whole, which `names` then says how to read from the API. */
 interface Reader {
@@ -126,7 +126,7 @@ export const STRIPE_WEBHOOK_EVENTS: readonly string[] = [...READERS.keys()]
  * one it reads and cannot read whole is `unreadable`, with the object's id
  * and what to read in its place.
  */
-export function stripeEvent(payload: unknown): BillingEvent {
+export function stripeEvent(payload: unknown): ProviderEvent {
   const envelope = raw(payload)
   const providerType = str(envelope?.type) ?? 'unknown'
   const reader = READERS.get(providerType)

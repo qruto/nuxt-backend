@@ -3,6 +3,7 @@ import { metricsGet } from '@polar-sh/sdk/funcs/metricsGet.js'
 import { RFCDate } from '@polar-sh/sdk/types/rfcdate.js'
 import type { Auth } from 'convex/server'
 import type { BillingContext } from './context.js'
+import { createLedgerRevenue } from './ledger-revenue.js'
 import type { CancellationReason, RunWriteCtx } from './types/base.js'
 import { REVENUE_INTERVALS, REVENUE_MAX_DAYS, REVENUE_METRICS, type MeterUsage, type RevenueInterval, type RevenueMetric, type RevenueOptions, type RevenueReport, type RevenueValues } from './types/revenue.js'
 import { backendError } from '../core/errors.js'
@@ -124,7 +125,10 @@ function merged(a: MetricsAnswer, b: MetricsAnswer): MetricsAnswer {
 }
 
 /** The Revenue view's read: `getRevenue`, for administrators. */
-export function createRevenue({ components, creditMeters, provider, requireAdmin, requireProviderAccess, unwrapProvider }: BillingContext) {
+export function createRevenue(context: BillingContext) {
+  const { components, creditMeters, provider, requireAdmin, requireProviderAccess, unwrapProvider } = context
+  // Where the backend keeps the records the report is summed from them.
+  const ledgerRevenue = context.adapter ? createLedgerRevenue(context, context.adapter) : null
   /** One catalog meter's quantities over the window, as the provider answers. */
   const meterRead = (meterId: string, window: { first: number, last: number, interval: RevenueInterval }) => metersQuantities(provider.polar, {
     id: meterId,
@@ -138,6 +142,10 @@ export function createRevenue({ components, creditMeters, provider, requireAdmin
     await requireAdmin(ctx, 'getRevenue', ADMIN_VIEW)
     requireProviderAccess('revenue read')
     const window = revenueWindow(options, Date.now())
+    if (ledgerRevenue) {
+      const until = window.last + DAY_MS
+      return { since: window.first, until, interval: window.interval, ...await ledgerRevenue(ctx, { since: window.first, until, interval: window.interval }) }
+    }
     const slugs = [...METRICS.map(metric => PROVIDER_SLUG[metric]), ...REASONS.map(([, slug]) => slug)]
     const meters = Object.entries(creditMeters).filter(([, meter]) => meter.meterId)
     const read = (metrics: string[]) => metricsGet(provider.polar, { startDate: new RFCDate(isoDay(window.first)), endDate: new RFCDate(isoDay(window.last)), interval: window.interval, timezone: 'UTC', metrics })

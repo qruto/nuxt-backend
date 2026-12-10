@@ -679,14 +679,6 @@
       "kind": "Setup helpers",
       "items": [
         {
-          "name": "createCommerceProvider",
-          "to": "/docs/reference/api/billing"
-        },
-        {
-          "name": "createCommerceWebhookHandler",
-          "to": "/docs/reference/api/billing"
-        },
-        {
           "name": "defineBillingCatalog",
           "to": "/docs/reference/api/billing"
         },
@@ -1729,9 +1721,9 @@
       "kind": "Setup helpers",
       "items": [
         {
-          "name": "31 in all",
+          "name": "29 in all",
           "to": "/docs/reference/backend",
-          "label": "31 setup helpers in all"
+          "label": "29 setup helpers in all"
         }
       ]
     },

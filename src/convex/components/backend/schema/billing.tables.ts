@@ -15,20 +15,8 @@ import { v } from 'convex/values'
  * Intentionally NOT part of the auth-only `tables` export above, which is the
  * Better Auth adapter's schema — billing data is the component's own.
  */
-/** What a paid order on an adapter provider (Stripe, Dodo, Creem) records: `billingCommerceOrders`, and the order `commerce.recordOrder` takes. */
-export const commerceOrderFields = {
-  orderId: v.string(),
-  provider: v.string(),
-  entityId: v.string(),
-  productId: v.optional(v.string()),
-  subscriptionId: v.optional(v.string()),
-  amount: v.number(),
-  taxAmount: v.optional(v.number()),
-  currency: v.string(),
-}
-
 /** Where a recorded order stands: paid, refunded in part or in full, or disputed. */
-export const vCommerceOrderStatus = v.union(v.literal('paid'), v.literal('refunded'), v.literal('partially_refunded'), v.literal('disputed'))
+export const vOrderStatus = v.union(v.literal('paid'), v.literal('refunded'), v.literal('partially_refunded'), v.literal('disputed'))
 
 export const vEntitlementBenefit = v.object({
   id: v.string(),
@@ -256,6 +244,19 @@ const vPendingPlanChange = v.union(v.null(), v.object({ productId: v.string(), a
 /** The four merchants of record, as every neutral billing row names its own. */
 export const vBillingProvider = v.union(v.literal('polar'), v.literal('stripe'), v.literal('dodo'), v.literal('creem'))
 
+/** What an effect of the billing outbox names: the change, its kind, its entity and objects, and what it needs beyond them. */
+export const billingEffectFields = {
+  effectId: v.string(),
+  kind: v.string(),
+  provider: vBillingProvider,
+  entityId: v.string(),
+  subscriptionId: v.optional(v.string()),
+  orderId: v.optional(v.string()),
+  refundId: v.optional(v.string()),
+  /** What the effect needs beyond the ids: the product before and after, an amount, a date. */
+  data: v.record(v.string(), v.union(v.string(), v.number(), v.boolean(), v.null())),
+}
+
 /** Where a subscription stands (providers/records.ts `SubscriptionStatus`). `ended` is final: a row that reached it is never written live again. */
 export const vSubscriptionStatus = v.union(v.literal('incomplete'), v.literal('trialing'), v.literal('active'), v.literal('past_due'), v.literal('paused'), v.literal('ended'))
 
@@ -404,53 +405,6 @@ export const billingTables = {
     at: v.number(),
   })
     .index('ownerUserId', ['ownerUserId']),
-  // A billing entity's customer at a provider on the neutral adapters
-  // (Stripe Managed Payments, Dodo, Creem), which makes one at the first
-  // checkout: the next checkout and the portal name it, and a delivery that
-  // names only the customer finds its entity by it. Polar's are the
-  // provider component's.
-  billingCommerceCustomers: defineTable({
-    entityId: v.string(),
-    provider: v.string(),
-    customerId: v.string(),
-  })
-    .index('entityId_provider', ['entityId', 'provider'])
-    .index('provider_customerId', ['provider', 'customerId']),
-  // The orders an adapter provider delivered as paid, one row per order:
-  // the order history, a refund's lookup, and what a refunded order's
-  // credits are taken back by. The provider, the merchant of record, keeps
-  // the invoice and the tax.
-  billingCommerceOrders: defineTable({
-    ...commerceOrderFields,
-    status: vCommerceOrderStatus,
-    refundedAmount: v.number(),
-    /** The refunds counted in `refundedAmount`, by id: a redelivered refund counts once. */
-    refundIds: v.array(v.string()),
-    /** The refunds that failed (a card refund the customer's bank returned), by id, among `refundIds`: counted no more, nor again. */
-    failedRefundIds: v.optional(v.array(v.string())),
-    /** How many refund requests of it the provider refused: the next one goes under a new idempotency key, as the refused key answers its refusal again. */
-    refundsRefused: v.optional(v.number()),
-    createdAt: v.number(),
-  })
-    .index('orderId', ['orderId'])
-    .index('entityId_createdAt', ['entityId', 'createdAt'])
-    .index('subscriptionId_createdAt', ['subscriptionId', 'createdAt']),
-  // A refund or a dispute that arrived before the order it names, held
-  // until the order's own delivery records it: the order then lands
-  // refunded or disputed, and its credits go back with it. One row per
-  // refund id (a dispute's is `dispute`), so a redelivery is held once.
-  // A refund that failed before its order landed stays as `failed`: the
-  // order lands without it, and a late delivery of its success is held
-  // no more.
-  billingCommerceReversals: defineTable({
-    orderId: v.string(),
-    kind: v.union(v.literal('refund'), v.literal('dispute')),
-    refundId: v.string(),
-    amount: v.optional(v.number()),
-    failed: v.optional(v.boolean()),
-    at: v.number(),
-  })
-    .index('orderId', ['orderId']),
   // Each credit grant on an adapter provider, where no provider meter keeps
   // the balance: once per `externalId` (an order, a free plan's month, a
   // welcome, a refund), so a redelivered event grants once. A plan's grant
@@ -477,7 +431,66 @@ export const billingTables = {
   })
     .index('externalId', ['externalId'])
     .index('userId_meterId', ['userId', 'meterId'])
-    .index('userId_orderId', ['userId', 'orderId']),
+    .index('userId_orderId', ['userId', 'orderId'])
+    .index('subscriptionId_at', ['subscriptionId', 'at']),
+  // 0.6's adapter-mode tables on Stripe, Dodo and Creem, experimental there:
+  // the billing pipeline keeps none of their data (`billing resync` reads
+  // the subscriptions back from the provider). Declared only until the
+  // 0.7.0 package migrations (`adapterCustomers`, `adapterOrders`,
+  // `adapterReversals`) have deleted their rows, so the
+  // migration reads them and a push onto a deployment that holds them
+  // passes. Removed in 0.8.
+  /** @deprecated Read by nothing since 0.7; emptied by a 0.7.0 package migration. Removed in 0.8. */
+  billingCommerceCustomers: defineTable({
+    entityId: v.string(),
+    provider: v.string(),
+    customerId: v.string(),
+  })
+    .index('entityId_provider', ['entityId', 'provider']),
+  /** @deprecated Read by nothing since 0.7; emptied by a 0.7.0 package migration. Removed in 0.8. */
+  billingCommerceOrders: defineTable({
+    orderId: v.string(),
+    provider: v.string(),
+    entityId: v.string(),
+    productId: v.optional(v.string()),
+    subscriptionId: v.optional(v.string()),
+    amount: v.number(),
+    taxAmount: v.optional(v.number()),
+    currency: v.string(),
+    status: vOrderStatus,
+    refundedAmount: v.number(),
+    refundIds: v.array(v.string()),
+    failedRefundIds: v.optional(v.array(v.string())),
+    refundsRefused: v.optional(v.number()),
+    createdAt: v.number(),
+  })
+    .index('entityId_createdAt', ['entityId', 'createdAt']),
+  /** @deprecated Read by nothing since 0.7; emptied by a 0.7.0 package migration. Removed in 0.8. */
+  billingCommerceReversals: defineTable({
+    orderId: v.string(),
+    kind: v.union(v.literal('refund'), v.literal('dispute')),
+    refundId: v.string(),
+    amount: v.optional(v.number()),
+    failed: v.optional(v.boolean()),
+    at: v.number(),
+  }),
+  // Each spend of credits settled on a provider that keeps no meters of its
+  // own (Stripe, Dodo, Creem): the usage history and the revenue view's
+  // meters read it. Polar's meters keep Polar's.
+  billingUsage: defineTable({
+    userId: v.string(),
+    meterId: v.string(),
+    /** The event name the spend was settled under: the meter's `eventName`, or the spend's own `name`. */
+    name: v.string(),
+    amount: v.number(),
+    /** The reservation's key: one settle records once. */
+    externalId: v.string(),
+    at: v.number(),
+  })
+    .index('userId_at', ['userId', 'at'])
+    .index('userId_meterId_at', ['userId', 'meterId', 'at'])
+    .index('meterId_at', ['meterId', 'at'])
+    .index('externalId', ['externalId']),
   // What the provider's subscription carries and the synced subscriptions
   // table does not: the plan change scheduled for the next period and when a
   // paused subscription resumes. One row per subscription, written from its
@@ -493,7 +506,11 @@ export const billingTables = {
     resumesAt: v.union(v.null(), v.number()),
     // The provider's `modifiedAt` (else `createdAt`) of the state written, epoch ms.
     modifiedAt: v.number(),
-    // On Stripe, Dodo or Creem, the state its last delivery left it in, which its next one is judged against (`swapSubscriptionState`); `null` before its first.
+    /**
+     * @deprecated Written by 0.6's adapters on Stripe, Dodo and Creem, read
+     * by nothing since 0.7: declared only so a push onto rows that carry it
+     * passes. The `adapterSubscriptionStates` package migration strips it. Removed in 0.8.
+     */
     state: v.optional(v.union(v.null(), v.object({ status: v.string(), ending: v.boolean(), ended: v.boolean() }))),
   })
     .index('subscriptionId', ['subscriptionId'])
@@ -622,25 +639,28 @@ export const billingTables = {
     .index('entityId_endedAt', ['entityId', 'endedAt'])
     .index('provider_customerId', ['provider', 'customerId'])
     // The renewal reminder's and the revenue page's read: live subscriptions by when they renew.
-    .index('status_currentPeriodEnd', ['status', 'currentPeriodEnd']),
+    .index('status_currentPeriodEnd', ['status', 'currentPeriodEnd'])
+    // The revenue view's read: the subscriptions started before a window ends, newest first.
+    .index('createdAt', ['createdAt']),
   // Each paid order, with what was taken back of it. `refundedAmount` is
   // the sum of the `billingReversals` rows counted into it, never a number a
   // delivery sets: two refunds of one order arriving at once add up.
   billingOrders: defineTable({
     ...billingOrderFields,
-    status: vCommerceOrderStatus,
+    status: vOrderStatus,
     refundedAmount: v.number(),
     // Whether `order.paid` and the grant went out for it: `false` for an
     // order recorded as history (a resync, a provider's "order updated").
     announced: v.boolean(),
+    /** How many refunds asked through the app the provider refused: the next asks under a new idempotency key, as a refused key answers its refusal again. */
+    refundsRefused: v.optional(v.number()),
   })
     .index('provider_orderId', ['provider', 'orderId'])
     .index('entityId_paidAt', ['entityId', 'paidAt'])
     .index('subscriptionId_paidAt', ['subscriptionId', 'paidAt'])
     .index('paidAt', ['paidAt']),
   // Each refund and dispute. One that arrives before its order is kept with
-  // no entity and nothing counted, and applied when the order lands (what
-  // `billingCommerceReversals` held). `counted` is how much of it the
+  // no entity and nothing counted, and applied when the order lands. `counted` is how much of it the
   // order's `refundedAmount` and the credit ledger hold: a failed refund
   // gives it back, once. `requestedBy` is who asked through the app, absent
   // for one made at the provider. The record is a `Refund` of either kind.
@@ -680,7 +700,9 @@ export const billingTables = {
     .index('entityId_productId_status', ['entityId', 'productId', 'status'])
     .index('key', ['key'])
     .index('provider_checkoutId', ['provider', 'checkoutId'])
-    .index('expiresAt', ['expiresAt']),
+    .index('expiresAt', ['expiresAt'])
+    // The revenue view's read: the checkouts opened in a window.
+    .index('createdAt', ['createdAt']),
   // A delivery's id is claimed in the mutation that applies it, in
   // `webhookDeliveries` (core.tables.ts): the one claim table of every
   // signed webhook, keyed `(service, deliveryId)`.
@@ -691,15 +713,7 @@ export const billingTables = {
   // (`sub:<id>:past_due:<providerUpdatedAt>`, `order:<id>:paid`), so it is
   // inserted once however many deliveries say the same thing.
   billingEffects: defineTable({
-    effectId: v.string(),
-    kind: v.string(),
-    provider: vBillingProvider,
-    entityId: v.string(),
-    subscriptionId: v.optional(v.string()),
-    orderId: v.optional(v.string()),
-    refundId: v.optional(v.string()),
-    /** What the effect needs beyond the ids: the product before and after, an amount, a date. */
-    data: v.record(v.string(), v.union(v.string(), v.number(), v.boolean(), v.null())),
+    ...billingEffectFields,
     status: vBillingEffectStatus,
     attempts: v.number(),
     /** When a runner may take it next: when it was written, past a failed run's backoff, or when a runner's lease runs out. */
@@ -708,10 +722,19 @@ export const billingTables = {
     leaseUntil: v.optional(v.number()),
     createdAt: v.number(),
     doneAt: v.optional(v.number()),
+    /** The steps of its handlers that finished, by name: a retry resumes at the first not here, so a step runs once. */
+    done: v.optional(v.array(v.string())),
   })
     .index('effectId', ['effectId'])
     .index('status_nextAttemptAt', ['status', 'nextAttemptAt'])
     .index('entityId_createdAt', ['entityId', 'createdAt']),
+  // The outbox runner's next run, one row: a delivery and a runner that
+  // finishes schedule it only through this, so one run waits at a time,
+  // moved earlier when an effect is due sooner.
+  billingEffectRunners: defineTable({
+    scheduledId: v.id('_scheduled_functions'),
+    at: v.number(),
+  }),
 }
 
 /** What the person referred gets, as a program names it. */

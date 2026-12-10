@@ -8,6 +8,7 @@ import schema from '#hub/component-schema'
 import { api } from '#hub/component-api'
 import { activityOf, type EffectOutbox, runEffects } from '../../src/convex/billing/pipeline/effects'
 import type { Order, Refund, Subscription } from '../../src/convex/billing/providers/records'
+import { readUnreadableDeliveries, type RunComponentQuery } from '../../src/convex/billing/pipeline/unreadable'
 
 // The one mutation of the billing pipeline (components/backend/pipeline.ts)
 // through convex-test: the claim, the order of states, the two-phase read,
@@ -269,6 +270,25 @@ describe('applyDelivery: what could not be read (rule 18)', () => {
     expect((await limited.query(api.pipeline.unreadableDeliveries, { since: 0, limit: 10 })).map(row => row.deliveryId)).toEqual(['wh_3', 'wh_2', 'wh_1'])
     expect((await limited.query(api.pipeline.unreadableDeliveries, { since: T0 + 2 })).map(row => row.deliveryId)).toEqual(['wh_3', 'wh_2'])
   })
+
+  test('the doctor\'s data: the last 30 days\' unreadable deliveries, counted, the latest first, each object they named once', async () => {
+    const now = T0 + 40 * DAY
+    await t.run(async (ctx) => {
+      await ctx.db.insert('webhookDeliveries', { service: 'billing', deliveryId: 'wh_old', outcome: 'unreadable', note: 'order.paid ord_old', receivedAt: now - 31 * DAY })
+      await ctx.db.insert('webhookDeliveries', { service: 'billing', deliveryId: 'wh_a', type: 'subscription.updated', outcome: 'unreadable', note: 'subscription.updated sub_9', receivedAt: now - 2 * DAY })
+      await ctx.db.insert('webhookDeliveries', { service: 'billing', deliveryId: 'wh_b', outcome: 'unreadable', note: 'subscription.updated sub_9, order.paid ord_2', receivedAt: now - DAY })
+    })
+    const run: RunComponentQuery = (_path, args) => t.query(api.pipeline.unreadableDeliveries, args)
+    expect(await readUnreadableDeliveries(run, now)).toEqual({
+      count: 2,
+      since: now - 30 * DAY,
+      latestAt: now - DAY,
+      deliveries: [expect.objectContaining({ deliveryId: 'wh_b' }), expect.objectContaining({ deliveryId: 'wh_a', type: 'subscription.updated' })],
+      objects: ['subscription.updated sub_9', 'order.paid ord_2'],
+    })
+    // None in the window: the finding passes.
+    expect(await readUnreadableDeliveries(run, now + 30 * DAY)).toBeNull()
+  })
 })
 
 describe('applyDelivery: the ledger, in the same transaction', () => {
@@ -317,6 +337,9 @@ describe('the outbox runner', () => {
   const outbox: EffectOutbox = {
     lease: limit => t.mutation(api.pipeline.leaseEffects, { limit }),
     settle: (effectId, leaseUntil, error) => t.mutation(api.pipeline.settleEffect, { effectId, leaseUntil, ...(error === undefined ? {} : { error }) }),
+    progress: async (effectId, leaseUntil, step) => {
+      await t.mutation(api.pipeline.markEffectStep, { effectId, leaseUntil, step })
+    },
     nextAt: () => t.query(api.pipeline.nextEffectAt, {}),
     schedule: async (at) => {
       scheduled.push(at)
@@ -327,13 +350,13 @@ describe('the outbox runner', () => {
   test('runs each due effect through its kind\'s handlers and the ones for any kind, once, oldest first', async () => {
     await known('wh_1', subscription(), T0, [paid(order(), T0)])
     const seen: string[] = []
-    const run = await runEffects(outbox, { 'order.paid': [async effect => void seen.push(`paid ${effect.orderId}`)], '*': [async effect => void seen.push(effect.kind)] })
+    const run = await runEffects(outbox, { 'order.paid': { paid: async effect => void seen.push(`paid ${effect.orderId}`) }, '*': { kind: async effect => void seen.push(effect.kind) } })
     expect(run).toMatchObject({ retried: 0, failed: 0, nextAt: null })
     expect(seen).toContain('paid ord_1')
     expect(seen.indexOf('paid ord_1')).toBeLessThan(seen.lastIndexOf('order.paid'))
     expect(Object.values(await status()).every(([state]) => state === 'done')).toBe(true)
     // A second run finds nothing to do, and schedules nothing.
-    expect(await runEffects(outbox, { '*': [async () => void seen.push('again')] })).toEqual({ done: 0, retried: 0, failed: 0, nextAt: null })
+    expect(await runEffects(outbox, { '*': { again: async () => void seen.push('again') } })).toEqual({ done: 0, retried: 0, failed: 0, nextAt: null })
     expect([seen, scheduled]).toEqual([expect.not.arrayContaining(['again']), []])
   })
 
@@ -341,11 +364,11 @@ describe('the outbox runner', () => {
     await known('wh_1', subscription(), T0, [paid(order(), T0)])
     const count = Object.keys(await status()).length
     const seen: string[] = []
-    const handlers = { '*': [async (effect: { effectId: string }) => {
+    const handlers = { '*': { seen: async (effect: { effectId: string }) => {
       seen.push(effect.effectId)
       // Let the other runner lease and run in between.
       await new Promise(resolve => queueMicrotask(() => resolve(undefined)))
-    }] }
+    } } }
     const runs = await Promise.all([runEffects(outbox, handlers, 1), runEffects(outbox, handlers, 1), runEffects(outbox, handlers)])
     expect(runs.reduce((sum, run) => sum + run.done, 0)).toBe(count)
     expect(seen.toSorted()).toEqual(Object.keys(await status()).toSorted())
@@ -372,10 +395,10 @@ describe('the outbox runner', () => {
   test('a throw counts an attempt and the effect runs again after 30 s, 2 min, 10 min and 1 h; the fifth leaves it `failed`', async () => {
     await known('wh_1', subscription(), T0, [paid(order(), T0)])
     let calls = 0
-    const failing = { 'order.paid': [async () => {
+    const failing = { 'order.paid': { mail: async () => {
       calls += 1
       throw new Error('mail down')
-    }] }
+    } } }
     let failedAt = Date.now()
     expect((await runEffects(outbox, failing)).retried).toBe(1)
     let last: Awaited<ReturnType<typeof runEffects>> | undefined
@@ -395,6 +418,59 @@ describe('the outbox runner', () => {
     expect((await status())['order:polar:ord_1:paid']).toEqual(['failed', 5])
     expect(calls).toBe(5)
     expect(await t.query(api.pipeline.nextEffectAt, {})).toBeNull()
+  })
+
+  test('a retry resumes at the step that threw: the steps before it ran once, and are noted on the effect', async () => {
+    await known('wh_1', subscription(), T0, [paid(order(), T0)])
+    const ran: string[] = []
+    let throws = 1
+    const step = (name: string) => async () => {
+      ran.push(name)
+      if (name === 'referral' && throws-- > 0) throw new Error('referral down')
+    }
+    const handlers = { 'order.paid': { consent: step('consent'), referral: step('referral'), gift: step('gift') }, '*': { activity: step('activity'), hook: step('hook') } }
+    await runEffects(outbox, handlers)
+    const done = () => t.run(async ctx => (await ctx.db.query('billingEffects').collect()).find(row => row.effectId === 'order:polar:ord_1:paid')?.done)
+    expect(await done()).toEqual(['consent'])
+    vi.setSystemTime(scheduled.at(-1)!)
+    await runEffects(outbox, handlers)
+    const paidRan = ran.filter(name => ['consent', 'referral', 'gift'].includes(name))
+    expect(paidRan).toEqual(['consent', 'referral', 'referral', 'gift'])
+    expect(await done()).toEqual(['consent', 'referral', 'gift', 'activity', 'hook'])
+    expect((await status())['order:polar:ord_1:paid']).toEqual(['done', 2])
+  })
+
+  test('a step noted under a lease no longer held is not noted: the runner holding the effect runs it as its own', async () => {
+    await known('wh_1', subscription(), T0, [paid(order(), T0)])
+    const first = await t.mutation(api.pipeline.leaseEffects, {})
+    vi.setSystemTime(first.leaseUntil)
+    await t.mutation(api.pipeline.leaseEffects, {})
+    await t.mutation(api.pipeline.markEffectStep, { effectId: 'order:polar:ord_1:paid', leaseUntil: first.leaseUntil, step: 'consent' })
+    expect(await t.run(async ctx => (await ctx.db.query('billingEffects').collect()).find(row => row.effectId === 'order:polar:ord_1:paid')?.done ?? [])).toEqual([])
+  })
+
+  test('one chain of runs: five deliveries and a failing step leave at most one run waiting', async () => {
+    // Any function's handle serves: the runs are counted, never run.
+    const handle = 'function://;pipeline:nextEffectAt'
+    const pending = () => t.run(async ctx => (await ctx.db.system.query('_scheduled_functions').collect()).filter(job => job.state.kind === 'pending').length)
+    const chained: EffectOutbox = { ...outbox, schedule: async (at) => {
+      await t.mutation(api.pipeline.scheduleEffectRunner, { handle, at })
+    } }
+    const failing = { 'order.paid': { mail: async () => {
+      throw new Error('mail down')
+    } } }
+    for (let index = 1; index <= 5; index++) {
+      const state = subscription({ id: `sub_${index}`, customerId: 'cus_1' })
+      const delivered = [updated(state, T0 + index), paid(order({ id: `ord_${index}`, subscriptionId: state.id }), T0 + index)]
+      await apply(`wh_${index}`, delivered, { runEffects: handle })
+      await apply(`wh_${index}`, delivered, { runEffects: handle, reads: [asRead(updated(state, T0 + index))] })
+      expect(await pending()).toBe(1)
+      await runEffects(chained, failing)
+      expect(await pending()).toBe(1)
+    }
+    // The one run waiting is due no later than the earliest retry.
+    const [job] = await t.run(async ctx => (await ctx.db.system.query('_scheduled_functions').collect()).filter(job => job.state.kind === 'pending'))
+    expect(job!.scheduledTime).toBeLessThanOrEqual((await t.query(api.pipeline.nextEffectAt, {}))!)
   })
 
   test('the activity trail\'s event of an effect', () => {

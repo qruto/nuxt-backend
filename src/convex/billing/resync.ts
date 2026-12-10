@@ -23,7 +23,11 @@ import type { RunWriteCtx } from './types/base.js'
 // a second sweep beside a running one: the CLI says to wait for that line.
 // An app that bills entities of its own (`billTo: 'user'` with its own
 // `resolveEntity`, a team in its own tables) has none the backend can page:
-// the sweep says so, and each entity is read again by its id.
+// the sweep says so, and each entity is read again by its id. Where the
+// backend keeps the records (Stripe, Dodo, Creem), the entity's
+// subscriptions are read back from the provider into them first, so an
+// entity whose rows are missing (0.6's adapter data, which 0.7 does not
+// carry) keeps its plan instead of dropping to the free one.
 
 /**
  * What one run answers: a page queued (and whether more follow), one
@@ -84,6 +88,7 @@ function gaveUp(entityId: string, attempt: number, rateLimited: boolean, outlast
 export function createResync(
   { components, config, billTo, entityDeleting, requireProviderAccess }: BillingContext,
   { refreshEntitlements }: Pick<BillingEntitlements, 'refreshEntitlements'>,
+  rebuildSubscriptions?: (ctx: RunWriteCtx, entityId: string) => Promise<void>,
 ) {
   // The scaffold's `resyncEntitlements`, by its module name: what each run of a sweep schedules next.
   const reference = makeFunctionReference<'action', ResyncArgs>(RESYNC_ENTITLEMENTS_FUNCTION) as unknown as FunctionReference<'action', 'internal', ResyncArgs>
@@ -91,6 +96,7 @@ export function createResync(
   /** One read of an entity's state: left alone while an erasure deletes it. */
   const readOnce = async (ctx: RunWriteCtx, entityId: string): Promise<'synced' | 'gone'> => {
     if (await entityDeleting(ctx, entityId)) return 'gone'
+    if (rebuildSubscriptions) await rebuildSubscriptions(ctx, entityId)
     await refreshEntitlements(ctx, entityId)
     return 'synced'
   }

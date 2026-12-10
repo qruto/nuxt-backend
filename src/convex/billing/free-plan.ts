@@ -7,7 +7,7 @@ import { logBackend } from '../core/log.js'
 import { Workpool } from '@convex-dev/workpool'
 import { type BillingContext, isProviderNotFound } from './context.js'
 import type { BillingCustomers, Caller } from './customers.js'
-import type { ProviderCtx, RunQueryCtx, RunWriteCtx } from './types/base.js'
+import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
 import type { BillingEntity, EntityProfile } from './types/setup.js'
 
 // The free plan as a real subscription at the provider (A7b): every billing
@@ -117,7 +117,7 @@ interface FoundEntity { entity: BillingEntity, profile: EntityProfile | null, ac
 
 /** The free plan of one `setupBilling` call: started, recognised, and restarted when a paid plan ends. */
 export function createFreePlan(
-  { freePlan, billTo, provider, components, accessToken, unwrapProvider, entityDeleting: deleting, catalogIds, commerce }: BillingContext,
+  { freePlan, billTo, provider, reads, components, accessToken, unwrapProvider, entityDeleting: deleting, catalogIds, adapter }: BillingContext,
   { ensureCustomer, profileOf }: Pick<BillingCustomers, 'ensureCustomer' | 'profileOf'>,
 ) {
   // The scaffold's `startFreePlan` (`billing.api.startFreePlan`), by the
@@ -170,14 +170,14 @@ export function createFreePlan(
   const passProductIds = new Set(Object.values(catalogIds?.passes ?? {}).map(entry => entry.pass))
   const isFreeProduct = async (ctx: RunQueryCtx, productId: string): Promise<boolean> => {
     if (freePlan?.productId === productId || passProductIds.has(productId)) return true
-    const product = await provider.getProduct(ctx as unknown as ProviderCtx, { productId })
+    const product = await reads.product(ctx, productId)
     const prices = (product?.prices ?? []).filter(price => !price.isArchived && (price.amountType === 'fixed' || price.amountType === 'free'))
     return Boolean(product?.isRecurring) && prices.length > 0 && prices.every(price => price.amountType === 'free' || price.priceAmount === 0)
   }
 
   /** The entity's subscriptions it still holds, as the synced table lists them. */
   const liveSubscriptions = async (ctx: RunQueryCtx, userId: string): Promise<SyncedSubscription[]> =>
-    (await provider.listAllUserSubscriptions(ctx as unknown as ProviderCtx, { userId }) as SyncedSubscription[])
+    (await reads.subscriptions(ctx, userId) as SyncedSubscription[])
       .filter(subscription => subscription.endedAt == null && LIVE_STATUSES.has(subscription.status))
 
   /** The entity's live free subscription, if it is on one: what a checkout of a paid plan upgrades in place. */
@@ -259,7 +259,7 @@ export function createFreePlan(
     const owner = found.profile?.owner ?? found.account
     if (!owner || !hooks.queueWelcome || !freePlan || held.length !== 1 || held[0]!.productId !== freePlan.productId) return 'subscribed'
     if (Date.now() - (held[0]!.startedAt ?? held[0]!.createdAt).getTime() > LOST_START_WINDOW_MS) return 'subscribed'
-    const synced = await provider.listAllUserSubscriptions(ctx as unknown as ProviderCtx, { userId: entityId }) as SyncedSubscription[]
+    const synced = await reads.subscriptions(ctx, entityId) as SyncedSubscription[]
     if (synced.every(subscription => subscription.productId === freePlan.productId)) await hooks.queueWelcome(ctx, entityId, { userId: owner.userId, email: owner.email })
     return 'subscribed'
   }
@@ -276,15 +276,15 @@ export function createFreePlan(
    * subscribed.
    */
   const start = async (ctx: RunWriteCtx, entityId: string, kind?: CreatedEntityKind): Promise<FreePlanStart> => {
-    // On an adapter provider a paid plan's monthly credit cycle runs here too, free plan or not.
-    if (!freePlan && !commerce) return 'no_plan'
+    // Where the backend keeps the records a paid plan's monthly credit cycle runs here too, free plan or not.
+    if (!freePlan && !adapter) return 'no_plan'
     // A workspace with `billTo: 'user'`, an account without: queued by name, never billed.
     if (kind && kind !== billedKind) return 'not_billed'
-    if (!accessToken && !commerce) return 'not_configured'
+    if (!accessToken && !adapter) return 'not_configured'
     const found = await deleting(ctx, entityId) ? null : await entityOf(ctx, entityId)
     if (!found) return 'gone'
-    // The free plan is the app's own on an adapter provider: no subscription, its credits a cycle of grants.
-    if (commerce) return await localStart(ctx, entityId, found)
+    // The free plan is the app's own where the backend keeps the records: no subscription, its credits a cycle of grants.
+    if (adapter) return await localStart(ctx, entityId, found)
     return freePlan ? await providerStart(ctx, entityId, found, freePlan.productId) : 'no_plan'
   }
 
@@ -310,7 +310,7 @@ export function createFreePlan(
     const held = await providerSubscriptions(entityId)
     if (held.length > 0) return await subscribedAlready(ctx, entityId, held, found)
     // Its first subscription ever: none was synced for it, ended or not.
-    const first = (await provider.listAllUserSubscriptions(ctx as unknown as ProviderCtx, { userId: entityId })).length === 0
+    const first = (await reads.subscriptions(ctx, entityId)).length === 0
     const created = await subscriptionsCreate(provider.polar, { productId, externalCustomerId: entityId })
     if (!created.ok) {
       const after = await providerSubscriptions(entityId)

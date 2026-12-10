@@ -3,7 +3,7 @@ import type { Auth, FunctionReference } from 'convex/server'
 import { resolveBackendPaths } from '../core/paths.js'
 import { backendError } from '../core/errors.js'
 import { logBackend } from '../core/log.js'
-import { commerceCall } from './commerce.js'
+import { adapterCall } from './adapter.js'
 import { BILLING_ACCESS, type BillingContext } from './context.js'
 import { backendEnvironment, isSandboxAddress, readEnv } from '../core/delivery.js'
 import { type BackendEnvironment, isLive } from '../core/environment.js'
@@ -12,7 +12,7 @@ import type { BillingFreePlan } from './free-plan.js'
 import { addMonths, type BillingPasses } from './passes.js'
 import { EMAIL_OPT_OUT_METADATA } from './purchase.js'
 import { type BillingSubscriptions, CANCELLATION_COMMENT_MAX, epochOf, type SyncedSubscription } from './subscriptions.js'
-import type { CancellationReason, ProviderCtx, RunQueryCtx, RunWriteCtx } from './types/base.js'
+import type { CancellationReason, RunQueryCtx, RunWriteCtx } from './types/base.js'
 import type { BillingLifecycle, CancelFlowState, CancelOutcome, BillingConsole, SaveOffer, SaveOfferRule, WithdrawalPeriod } from './types/lifecycle.js'
 import type { CancelSubscriptionOptions, SubscriptionTarget } from './types/options.js'
 
@@ -104,7 +104,7 @@ function offerRuleProblem(rule: SaveOfferRule): string | undefined {
 
 /** The billing lifecycle of one `setupBilling` call. */
 export function createLifecycle(
-  { components, config, catalogIds, provider, requireEntity, allowedEntity, unwrapProvider, throttle, recordEvent, cache, commerce }: BillingContext,
+  { components, config, catalogIds, provider, requireEntity, allowedEntity, unwrapProvider, throttle, recordEvent, cache, adapter, reads }: BillingContext,
   subscriptions: BillingSubscriptions,
   discounts: CatalogDiscounts,
   passes: Pick<BillingPasses, 'managersOf' | 'planName' | 'startTrialPass'>,
@@ -127,7 +127,7 @@ export function createLifecycle(
   const nameOf = async (ctx: RunQueryCtx, productId: string): Promise<string> => {
     const plan = planOf(productId)?.plan
     if (plan) return await passes.planName(ctx, plan)
-    return (await provider.getProduct(ctx as unknown as ProviderCtx, { productId }))?.name ?? ''
+    return (await reads.product(ctx, productId))?.name ?? ''
   }
 
   /** When a subscription started, epoch ms. */
@@ -160,7 +160,7 @@ export function createLifecycle(
   const termsOf = async (ctx: RunQueryCtx, subscription: SyncedSubscription, rule: SaveOfferRule) => {
     const periodEnd = epochOf(subscription.currentPeriodEnd)
     // An adapter provider (Stripe, Dodo, Creem) pauses with no resume date and takes no catalog discount: neither offer is made there.
-    if (commerce && !('downgrade' in rule)) return null
+    if (adapter && !('downgrade' in rule)) return null
     if ('pause' in rule) {
       if (periodEnd === null || subscription.status !== 'active') return null
       return { kind: 'pause' as const, months: rule.pause.months, resumesAt: addMonths(periodEnd, rule.pause.months) }
@@ -288,7 +288,7 @@ export function createLifecycle(
    */
   const openWithdrawal = async (ctx: RunQueryCtx, entityId: string, { subscriptionId, now }: { subscriptionId?: string, now?: number } = {}): Promise<{ period: WithdrawalPeriod, subscription: SyncedSubscription } | null> => {
     if (!lifecycle.withdrawal) return null
-    const all = await provider.listAllUserSubscriptions(ctx as unknown as ProviderCtx, { userId: entityId }) as SyncedSubscription[]
+    const all = await reads.subscriptions(ctx, entityId) as SyncedSubscription[]
     let latest: { period: WithdrawalPeriod, subscription: SyncedSubscription } | null = null
     for (const subscription of all) {
       if (subscriptionId !== undefined && subscription.id !== subscriptionId) continue
@@ -335,8 +335,8 @@ export function createLifecycle(
     await throttle(ctx, entityId, 'withdrawals')
     const identity = await ctx.auth?.getUserIdentity()
     const caller = { userId: identity?.subject ?? entityId, email: typeof (identity as { email?: unknown } | null)?.email === 'string' ? (identity as unknown as { email: string }).email : '' }
-    // On an adapter provider, its own immediate cancellation, with no read back to fail once it went through; its webhook ends the plan's credits.
-    if (commerce) await commerceCall('withdrawal', () => commerce.client().cancelSubscription(open.subscription.id, { immediately: true }))
+    // Where the backend keeps the records, the provider's own immediate cancellation; its delivery ends the plan's credits.
+    if (adapter) await adapterCall('withdrawal', () => adapter.client().cancelSubscription(open.subscription.id, { immediately: true }))
     else unwrapProvider(await subscriptionsUpdate(provider.polar, { id: open.subscription.id, subscriptionUpdate: { revoke: true } }), 'withdrawal')
     const withdrawnAt = Date.now()
     await ctx.runMutation(records.recordWithdrawal, { entityId, subscriptionId: open.subscription.id, userId: caller.userId, productId: open.subscription.productId, at: withdrawnAt })

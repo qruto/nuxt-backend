@@ -1272,6 +1272,16 @@ const revokeShareLink: PackagedApi["revokeShareLink"];
 
 ***
 
+### runBillingEffects
+
+```ts
+const runBillingEffects: PackagedApi["runBillingEffects"];
+```
+
+`backend:runBillingEffects`: an internal action of billing, with the `billing` key.
+
+***
+
 ### runGiftSweep
 
 ```ts

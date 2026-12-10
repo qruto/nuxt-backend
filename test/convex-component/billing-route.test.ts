@@ -6,7 +6,7 @@ import component from 'nuxt-backend/test'
 import schema from '#hub/component-schema'
 import { api } from '#hub/component-api'
 import { type BillingRoute, handleBillingDelivery } from '../../src/convex/billing/pipeline/route'
-import type { BillingDelivery, BillingEvent, Refund, Subscription } from '../../src/convex/billing/providers/records'
+import type { BillingDelivery, ProviderEvent, Refund, Subscription } from '../../src/convex/billing/providers/records'
 import { StaleDelivery } from '../../src/convex/billing/providers/http'
 import { createCreemProvider } from '../../src/convex/billing/providers/creem/index'
 import { ProviderAnswerError, ProviderHttpError, ProviderUnsupportedError } from '../../src/convex/billing/providers/types'
@@ -29,7 +29,7 @@ const state = (patch: Partial<Subscription> = {}): Subscription => ({
 })
 
 /** A Stripe-shaped provider: every event a refetch, every read from `served`. */
-function provider(served: { subscription?: () => Promise<Subscription> }, events: BillingEvent[]): BillingRoute['provider'] {
+function provider(served: { subscription?: () => Promise<Subscription> }, events: ProviderEvent[]): BillingRoute['provider'] {
   return {
     name: 'stripe',
     verifyWebhook: async (_body, headers) => headers.get('x-test-signature') === 'good'
@@ -48,9 +48,9 @@ function provider(served: { subscription?: () => Promise<Subscription> }, events
   }
 }
 
-const updated: BillingEvent = { type: 'subscription.updated', subscription: state({ entityId: '' }), version: null, providerType: 'customer.subscription.updated', refetch: { kind: 'subscription', id: 'sub_1' } }
+const updated: ProviderEvent = { type: 'subscription.updated', subscription: state({ entityId: '' }), version: null, providerType: 'customer.subscription.updated', refetch: { kind: 'subscription', id: 'sub_1' } }
 
-function route(served: Parameters<typeof provider>[0], events: BillingEvent[] = [updated], patch: Partial<BillingRoute> = {}): BillingRoute {
+function route(served: Parameters<typeof provider>[0], events: ProviderEvent[] = [updated], patch: Partial<BillingRoute> = {}): BillingRoute {
   return {
     provider: provider(served, events),
     secrets: [signingSecret()],
@@ -143,7 +143,7 @@ describe('the billing route', () => {
   })
 
   test('rule 18: an unreadable event whose read fails for good is logged once, under the event, and answered 2xx', async () => {
-    const unreadable: BillingEvent = { type: 'unreadable', objectId: 'sub_1', providerType: 'customer.subscription.updated', refetch: { kind: 'subscription', id: 'sub_1' } }
+    const unreadable: ProviderEvent = { type: 'unreadable', objectId: 'sub_1', providerType: 'customer.subscription.updated', refetch: { kind: 'subscription', id: 'sub_1' } }
     const answer = await handleBillingDelivery(request(), route({ subscription: async () => {
       throw new ProviderAnswerError('stripe', 'subscription read', 200, 'sub_1')
     } }, [unreadable]))
@@ -152,7 +152,7 @@ describe('the billing route', () => {
   })
 
   test('rule 18: an unreadable event is answered 2xx, logged with its object, and the object read by id in its place', async () => {
-    const unreadable: BillingEvent = { type: 'unreadable', objectId: 'sub_1', providerType: 'customer.subscription.updated', refetch: { kind: 'subscription', id: 'sub_1' } }
+    const unreadable: ProviderEvent = { type: 'unreadable', objectId: 'sub_1', providerType: 'customer.subscription.updated', refetch: { kind: 'subscription', id: 'sub_1' } }
     const answer = await handleBillingDelivery(request(), route({ subscription: async () => state() }, [unreadable]))
     expect(answer.status).toBe(202)
     expect((await log())[0]).toMatchObject({ outcome: 'unreadable', note: 'customer.subscription.updated sub_1' })
@@ -166,7 +166,7 @@ describe('the billing route', () => {
   })
 
   test('a versioned event whose read the adapter cannot make is dropped too: read once, 2xx, never a loop to 503', async () => {
-    const versioned: BillingEvent = { type: 'subscription.updated', subscription: state({ updatedAt: T0 }), version: T0, providerType: 'subscription.updated' }
+    const versioned: ProviderEvent = { type: 'subscription.updated', subscription: state({ updatedAt: T0 }), version: T0, providerType: 'subscription.updated' }
     const read = vi.fn(async (): Promise<Subscription> => {
       throw new ProviderUnsupportedError('stripe', 'subscription read', 'a stand-in')
     })
@@ -180,12 +180,12 @@ describe('the billing route', () => {
       throw new Error('no request is made')
     }) as typeof fetch })
     const refund = { id: 're_1', kind: 'refund' as const, orderId: null, status: 'pending' as Refund['status'], amount: 1000, currency: 'usd', reason: null, createdAt: T0, updatedAt: T0 }
-    const delivered = (events: BillingEvent[]): BillingRoute => ({
+    const delivered = (events: ProviderEvent[]): BillingRoute => ({
       ...route({}, events),
       provider: { ...creem, verifyWebhook: async (_body, headers) => ({ provider: 'creem', deliveryId: headers.get('webhook-id') ?? 'evt_1', sentAt: T0, ordering: 'timestamp', events }) },
     })
     const getRefund = vi.spyOn(creem, 'getRefund')
-    const refunded = (patch: Partial<typeof refund>): BillingEvent => ({ type: 'order.refunded', refund: { ...refund, ...patch }, version: T0, providerType: 'refund.created' })
+    const refunded = (patch: Partial<typeof refund>): ProviderEvent => ({ type: 'order.refunded', refund: { ...refund, ...patch }, version: T0, providerType: 'refund.created' })
     expect((await handleBillingDelivery(request('good', 'evt_r1'), delivered([refunded({})]))).status).toBe(200)
     const answer = await handleBillingDelivery(request('good', 'evt_r2'), delivered([refunded({ status: 'succeeded' })]))
     expect([answer.status, getRefund.mock.calls.length]).toEqual([202, 1])

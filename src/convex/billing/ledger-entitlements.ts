@@ -1,0 +1,82 @@
+import type { BillingAdapter } from './adapter.js'
+import type { BillingContext } from './context.js'
+import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
+import type { CustomerEntitlements } from './types/records.js'
+import type { Billing } from './types/surface.js'
+
+// The entitlement cache where the backend keeps the records (Stripe, Dodo,
+// Creem): the plan is the entity's live subscriptions in
+// `billingSubscriptions`, else the free plan; the benefits are what the
+// catalog in code says those products carry; the meters are the credit
+// ledger's, which the billing pipeline and the credit cycle move. Nothing
+// here reads the provider.
+
+/** The statuses a subscription grants its plan in. */
+const LIVE_STATUSES = new Set(['active', 'trialing', 'past_due', 'paused'])
+
+interface ProductBenefit { id: string, type: string, description: string, metadata?: Record<string, string | number | boolean> }
+
+export function createLedgerEntitlements(context: BillingContext, adapter: BillingAdapter) {
+  const { cache, freePlan, reads, components } = context
+  const ledger = components.backend.ledger
+
+  /** The products the entity's plan is now: its live subscriptions', else the free plan's. */
+  const activeProducts = async (ctx: RunQueryCtx, userId: string): Promise<string[]> => {
+    const now = new Date().toISOString()
+    const live = (await reads.subscriptions(ctx, userId))
+      .filter(subscription => subscription.endedAt == null && LIVE_STATUSES.has(subscription.status)
+        && !(subscription.status === 'trialing' && subscription.trialEnd != null && subscription.trialEnd <= now))
+      .map(subscription => subscription.productId)
+    if (live.length > 0) return [...new Set(live)]
+    return freePlan ? [freePlan.productId] : []
+  }
+
+  /** The benefits the catalog's products carry, each once. */
+  const benefitsOf = (productIds: string[]): ProductBenefit[] => {
+    const seen = new Map<string, ProductBenefit>()
+    for (const productId of productIds) {
+      const product = adapter.products.find(row => row.id === productId)
+      for (const benefit of (product?.benefits ?? []) as ProductBenefit[]) if (!seen.has(benefit.id)) seen.set(benefit.id, benefit)
+    }
+    return [...seen.values()]
+  }
+
+  const getCustomerState: Billing['getCustomerState'] = async (ctx, { userId }): Promise<CustomerEntitlements> => {
+    const customerId = await reads.customerId(ctx, userId)
+    const activeProductIds = await activeProducts(ctx, userId)
+    const meters = (await ctx.runQuery(cache.getByUser, { userId }))?.meters ?? []
+    return {
+      customerId,
+      activeProductIds,
+      benefits: benefitsOf(activeProductIds).map(benefit => ({
+        id: benefit.id,
+        benefitId: benefit.id,
+        type: benefit.type,
+        // The catalog's benefits are features and credit grants only.
+        kind: benefit.type === 'meter_credit' ? 'credits' as const : 'feature' as const,
+        name: benefit.description,
+        metadata: benefit.metadata ?? {},
+      })),
+      meters,
+    }
+  }
+
+  /** Write the entity's plan and benefits to the cache, its meters kept. */
+  const refreshEntitlements = async (ctx: RunWriteCtx, userId: string): Promise<void> => {
+    const activeProductIds = await activeProducts(ctx, userId)
+    const customerId = await reads.customerId(ctx, userId)
+    await ctx.runMutation(ledger.setPlanState, {
+      userId,
+      ...(customerId ? { customerId } : {}),
+      activeProductIds,
+      benefits: benefitsOf(activeProductIds).map(benefit => ({ id: benefit.id, benefitId: benefit.id, type: benefit.type, metadata: benefit.metadata ?? {} })),
+    })
+  }
+
+  const forgetEntity: Billing['forgetEntity'] = async (ctx, userId) => {
+    await ctx.runMutation(cache.deleteByUser, { userId })
+    await ctx.runMutation(ledger.forgetEntity, { entityId: userId })
+  }
+
+  return { getCustomerState, refreshEntitlements, forgetEntity }
+}

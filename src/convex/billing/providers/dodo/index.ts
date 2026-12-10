@@ -281,12 +281,12 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, time
       }
       return readAs('dispute read', readDodoDispute(await call('dispute read', { method: 'GET', path: `disputes/${id(refundId)}` })))
     },
-    // The PDF is served by the API itself, under the key: the URL is where the server reads the bytes it proxies, never one for a browser.
+    // The PDF is served by the API itself, under the key: the server reads the bytes it proxies, and no URL of it reaches a browser.
     getInvoice: async (orderId) => {
       const payment = await getPayment('invoice read', orderId)
       // A payment with no invoice yet, or never (a card update's), names none.
       if (!str(payment.invoice_id)) return { state: 'pending' }
-      return { state: 'ready', url: providerUrl('dodo', 'invoice read', new URL(`invoices/payments/${id(orderId)}`, base).href), kind: 'pdf' }
+      return { state: 'ready', kind: 'pdf', bytes: await call<ArrayBuffer>('invoice read', { method: 'GET', path: `invoices/payments/${id(orderId)}`, binary: true }) }
     },
     catalog: {
       list: async () => {

@@ -16,7 +16,7 @@ import type { BillingProviderName } from './types.js'
  * `email` is the address the provider's customer is created with: Stripe,
  * Dodo and Creem require one, and Creem identifies a customer by it.
  */
-export interface BillingEntity {
+export interface ProviderEntity {
   id: string
   kind: 'user' | 'workspace'
   email: string
@@ -102,7 +102,7 @@ export interface Subscription {
    * never modified), Creem `updated_at`. `null` on Dodo and Stripe, whose
    * objects carry none. It is what a read of the object is ordered by
    * (else when the read started); a delivery is ordered by its event's
-   * {@link BillingEvent} `version`, which the adapter sets.
+   * `version`, which the adapter sets.
    */
   updatedAt: number | null
 }
@@ -166,7 +166,7 @@ export interface Checkout {
 }
 
 /** Where an order's invoice is: a hosted page, a PDF to proxy, or not ready yet. Creem has no invoice API. */
-export type Invoice = { state: 'ready', url: string, kind: 'link' | 'pdf' } | { state: 'pending' }
+export type Invoice = { state: 'ready', kind: 'link', url: string } | { state: 'ready', kind: 'pdf', bytes: ArrayBuffer } | { state: 'pending' }
 
 /**
  * One thing a verified delivery says, in the package's words. An adapter
@@ -217,7 +217,7 @@ export type Invoice = { state: 'ready', url: string, kind: 'link' | 'pdf' } | { 
  * payload that holds nothing the package keeps and says an object moved
  * (a Stripe subscription schedule names its subscription).
  */
-export type BillingEvent = (
+export type ProviderEvent = (
   | { type: 'subscription.updated', subscription: Subscription, version: number | null }
   | { type: 'order.paid', order: Order, subscription?: Subscription, version: number | null, history?: true }
   | { type: 'order.refunded', refund: Refund, version: number | null }
@@ -259,5 +259,5 @@ export interface BillingDelivery {
   deliveryId: string
   sentAt: number
   ordering: 'timestamp' | 'refetch'
-  events: BillingEvent[]
+  events: ProviderEvent[]
 }

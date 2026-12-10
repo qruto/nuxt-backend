@@ -1,4 +1,4 @@
-import { type Infer, v } from 'convex/values'
+import { v } from 'convex/values'
 import { type MutationCtx, mutation, query, type QueryCtx } from './_generated/server.js'
 import { PENDING_CREDIT_TTL_MS } from '../../core/constants.js'
 import { retierOwner } from './jobs.js'
@@ -647,50 +647,6 @@ export const recordSubscriptionChange = mutation({
     return null
   },
 })
-
-const vSubscriptionState = v.object({ status: v.string(), ending: v.boolean(), ended: v.boolean() })
-
-/** Write a subscription's noted state, beside the plan change it may have recorded: `modifiedAt` 0 lets any recorded one write over it. */
-async function writeSubscriptionState(ctx: MutationCtx, subscriptionId: string, userId: string, state: Infer<typeof vSubscriptionState> | null, keep: boolean): Promise<Infer<typeof vSubscriptionState> | null> {
-  const existing = await ctx.db
-    .query('billingSubscriptionChanges')
-    .withIndex('subscriptionId', q => q.eq('subscriptionId', subscriptionId))
-    .first()
-  if (!existing) await ctx.db.insert('billingSubscriptionChanges', { subscriptionId, userId, pendingChange: null, resumesAt: null, modifiedAt: 0, state })
-  else if (!keep || existing.state === undefined) await ctx.db.patch('billingSubscriptionChanges', existing._id, { state })
-  return existing?.state ?? null
-}
-
-/**
- * Note the state a subscription is in before a delivery on Stripe, Dodo or
- * Creem saves it (`null` for none yet), unless one is noted already: the
- * first delivery to read it fixes what {@link swapSubscriptionState} judges
- * the next state against, so a delivery that reads the row another one just
- * saved can't hide that one's change.
- */
-export const noteSubscriptionState = mutation({
-  args: { subscriptionId: v.string(), userId: v.string(), state: v.union(v.null(), vSubscriptionState) },
-  returns: v.null(),
-  handler: async (ctx, { subscriptionId, userId, state }) => {
-    await writeSubscriptionState(ctx, subscriptionId, userId, state, true)
-    return null
-  },
-})
-
-/**
- * Note the state a delivery leaves a subscription in on Stripe, Dodo or
- * Creem (its status, whether it is set to end, whether it ended), and answer
- * the one noted before it, `null` for none: in one transaction, so two
- * deliveries of the same change at once (Dodo sends `subscription.updated`
- * beside each of its events) find it changed once between them, and its
- * start, cancellation, failed renewal and end are each recorded once.
- */
-export const swapSubscriptionState = mutation({
-  args: { subscriptionId: v.string(), userId: v.string(), state: vSubscriptionState },
-  returns: v.union(v.null(), vSubscriptionState),
-  handler: async (ctx, { subscriptionId, userId, state }) => writeSubscriptionState(ctx, subscriptionId, userId, state, false),
-})
-
 /**
  * The recorded plan changes and resume dates of these subscriptions, with
  * the provider time each was recorded at: one indexed read per id, so an
@@ -781,7 +737,7 @@ export const userByCustomer = query({
 })
 
 /** Whether a member row's role — comma-separated when it holds several — names the owner. */
-function isOwnerRole(role: string): boolean {
+export function isOwnerRole(role: string): boolean {
   return role.split(',').some(entry => entry.trim() === 'owner')
 }
 

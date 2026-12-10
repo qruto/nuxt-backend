@@ -2,7 +2,7 @@ import type { FunctionHandle } from 'convex/server'
 import { v } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel.js'
 import { internalMutation, mutation, query, type QueryCtx } from './_generated/server.js'
-import { vGift, vPackCredits } from './schema.js'
+import { vBillingProvider, vGift, vPackCredits } from './schema.js'
 import { keepWake } from './wake.js'
 
 /**
@@ -152,14 +152,16 @@ export const markPaid = mutation({
     billingOrderId: v.optional(v.string()),
     amount: v.optional(v.number()),
     currency: v.optional(v.string()),
+    /** The provider of an order kept in `billingOrders` (Stripe, Dodo, Creem), read here as it stands now. */
+    provider: v.optional(vBillingProvider),
   },
   returns: v.null(),
-  handler: async (ctx, { giftId, ...paid }) => {
+  handler: async (ctx, { giftId, provider, ...paid }) => {
     const gift = await ctx.db.get('billingGifts', giftId)
     if (!gift || gift.status !== 'pending') return null
     const now = Date.now()
-    // An adapter's order refunded or disputed since its webhook read it as paid: the gift ends here, in this transaction.
-    const order = paid.billingOrderId === undefined ? null : await ctx.db.query('billingCommerceOrders').withIndex('orderId', q => q.eq('orderId', paid.billingOrderId!)).first()
+    // An order refunded or disputed since the outbox read it as paid: the gift ends here, in this transaction.
+    const order = paid.billingOrderId === undefined || provider === undefined ? null : await ctx.db.query('billingOrders').withIndex('provider_orderId', q => q.eq('provider', provider).eq('orderId', paid.billingOrderId!)).first()
     if (order && order.status !== 'paid') {
       await ctx.db.patch('billingGifts', giftId, { status: 'refunded', refundedAt: now })
       return null

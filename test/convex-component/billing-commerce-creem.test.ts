@@ -7,7 +7,10 @@ import { commerceSuite, json, stubApi, type FakeEvent } from './commerce-suite'
 // Billing on Creem end to end: the shared adapter flows (commerce-suite.ts)
 // against a fake of Creem's API, its webhooks signed with the
 // `creem-signature` HMAC of the body. Creem refunds a whole transaction
-// through its API, and has no invoice API.
+// through its API, and has no invoice API. The objects are shaped as the
+// agent test store answers them (test/fixtures/billing/creem): a
+// subscription's state is versioned by its own `updated_at`, which each
+// change moves on.
 
 const fixture = vi.hoisted(() => ({
   billing: undefined as Billing | undefined,
@@ -31,7 +34,19 @@ vi.stubEnv('BILLING_WEBHOOK_SECRET', SECRET)
 vi.stubEnv('SITE_URL', 'http://localhost:3000')
 vi.stubEnv('AUTH_SECRET', 'commerce-suite-secret-0123456789abcdefghijkl')
 
-const periodEnd = () => new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString()
+const DAY = 24 * 3600 * 1000
+const iso = (at: number) => new Date(at).toISOString()
+
+/** A subscription's `updated_at` for its next change: later than the last, however the clock stands. */
+let lastChange = 0
+const changedAt = () => iso(lastChange = Math.max(Date.now(), lastChange + 1))
+
+/** When each transaction was made: its time never moves, however often it is delivered. */
+const PAID = new Map<string, number>()
+const paidAt = (orderId: string) => PAID.get(orderId) ?? PAID.set(orderId, Date.now()).get(orderId)!
+
+/** The subscription as Creem holds it after a change. */
+const changed = (subscription: Record<string, unknown>, fields: Record<string, unknown> = {}) => ({ ...subscription, ...fields, updated_at: changedAt() })
 
 /** The status each lifecycle call leaves a Creem subscription in. */
 const AFTER: Record<string, (body: Record<string, unknown>) => string> = {
@@ -43,18 +58,34 @@ const AFTER: Record<string, (body: Record<string, unknown>) => string> = {
 commerceSuite({
   name: 'creem',
   ids: fixture.ids,
-  fake: () => stubApi('test-api.creem.io', '/v1/', (call, state) => {
-    if (call.path === 'checkouts') return json({ id: 'ch_1', checkout_url: 'https://creem.io/test/checkout/ch_1' })
-    if (call.path === 'customers/billing') return json({ customer_portal_link: 'https://creem.io/test/portal/cust_1' })
-    if (call.path === 'refunds') return json({ status: 'pending' })
-    if (call.path === 'subscriptions') return state.subscriptions[call.query.get('subscription_id') ?? ''] ? json(state.subscriptions[call.query.get('subscription_id')!]) : undefined
-    const [, id, action] = /^subscriptions\/([^/]+)\/(.+)$/.exec(call.path) ?? []
-    const held = id ? state.subscriptions[id] : undefined
-    if (!held || !action) return undefined
-    if (action === 'upgrade') held.product = call.body.product_id
-    else if (AFTER[action]) held.status = AFTER[action](call.body)
-    return json(held)
-  }),
+  fake: () => {
+    PAID.clear()
+    return stubApi('test-api.creem.io', '/v1/', (call, state) => {
+      if (call.path === 'checkouts') return json({ id: 'ch_1', checkout_url: 'https://creem.io/test/checkout/ch_1' })
+      if (call.path === 'customers/billing') return json({ customer_portal_link: 'https://creem.io/test/portal/cust_1' })
+      if (call.path === 'refunds') return json({ id: 'ref_1', object: 'refund', status: 'pending', refund_amount: 1440, refund_currency: 'USD', transaction: { id: call.body.transaction_id }, created_at: Date.now() })
+      if (call.path === 'subscriptions') return state.subscriptions[call.query.get('subscription_id') ?? ''] ? json(state.subscriptions[call.query.get('subscription_id')!]) : undefined
+      // `billing resync`'s reads: the customer found by its address, then its subscriptions.
+      const customer = Object.values(state.subscriptions).map(subscription => subscription.customer as { id: string }).find(Boolean)
+      if (call.path === 'customers') return customer ? json({ ...customer, email: call.query.get('email') }) : undefined
+      if (call.path === 'subscriptions/search') {
+        return json({ items: Object.values(state.subscriptions).filter(subscription => (subscription.customer as { id: string }).id === call.query.get('customer_id')), pagination: { next_page: null } })
+      }
+      if (call.path === 'transactions') return state.objects[call.query.get('transaction_id') ?? ''] ? json(state.objects[call.query.get('transaction_id')!]) : undefined
+      const [, id, action] = /^subscriptions\/([^/]+)\/(.+)$/.exec(call.path) ?? []
+      const held = id ? state.subscriptions[id] : undefined
+      if (!held || !action) return undefined
+      if (action === 'upgrade') held.product = { ...held.product as object, id: call.body.product_id }
+      else if (AFTER[action]) held.status = AFTER[action](call.body)
+      held.updated_at = changedAt()
+      return json(held)
+    })
+  },
+  hold: ({ type, object }, api) => {
+    if (type.startsWith('subscription.')) api.subscriptions[String(object.id)] = object
+    const transaction = (type === 'subscription.paid' ? object.last_transaction : null) as Record<string, unknown> | null
+    if (transaction) api.objects[String(transaction.id)] = transaction
+  },
   delivery: async ({ type, object }: FakeEvent, id: string) => {
     const body = JSON.stringify({ id, eventType: type, created_at: Date.now(), object })
     return { body, headers: { 'creem-signature': await hmacSha256Hex(SECRET, body) } }
@@ -63,27 +94,35 @@ commerceSuite({
     subscription: (entityId, fields = {}) => ({
       id: 'sub_creem_1',
       object: 'subscription',
-      customer: { id: 'cust_1' },
-      product: { id: fixture.ids.pro },
+      customer: { id: 'cust_1', email: 'delivered+creem@resend.dev' },
+      product: { id: fixture.ids.pro, price: 1200, currency: 'USD', billing_type: 'recurring', billing_period: 'every-month' },
+      items: [{ units: 1 }],
       status: 'active',
-      current_period_end_date: periodEnd(),
+      current_period_start_date: iso(Date.now() - 60_000),
+      current_period_end_date: iso(Date.now() + 30 * DAY),
+      created_at: iso(Date.now() - 60_000),
+      updated_at: changedAt(),
       metadata: { entity_id: entityId },
       ...fields,
     }),
     yearly(entityId) {
-      return this.subscription(entityId, { product: { id: fixture.ids['pro:year'] } })
+      return this.subscription(entityId, { product: { id: fixture.ids['pro:year'], price: 12000, currency: 'USD', billing_type: 'recurring', billing_period: 'every-year' }, current_period_end_date: iso(Date.now() + 365 * DAY) })
     },
-    renewed: (subscription, periodEnd) => ({ ...subscription, current_period_end_date: new Date(periodEnd).toISOString() }),
+    // A period ending later than the one held is the next: it starts where the last one ended.
+    renewed: (subscription, periodEnd) => changed(subscription, { ...(periodEnd > Date.parse(String(subscription.current_period_end_date)) ? { current_period_start_date: subscription.current_period_end_date } : {}), current_period_end_date: iso(periodEnd) }),
     created: subscription => ({ type: 'subscription.active', object: subscription }),
-    updated: subscription => ({ type: 'subscription.update', object: subscription }),
-    ended: subscription => ({ type: 'subscription.canceled', object: { ...subscription, status: 'canceled' } }),
-    charge: (subscription, orderId) => ({ type: 'subscription.paid', object: { ...subscription, last_transaction: { id: orderId, amount_paid: 1200, currency: 'USD' } } }),
+    updated: subscription => ({ type: 'subscription.update', object: changed(subscription) }),
+    ended: subscription => ({ type: 'subscription.canceled', object: changed(subscription, { status: 'canceled', canceled_at: iso(Date.now()) }) }),
+    charge: (subscription, orderId) => {
+      const transaction = { id: orderId, object: 'transaction', amount: 1200, amount_paid: 1200, tax_amount: 0, currency: 'USD', type: 'invoice', status: 'paid', subscription: subscription.id, customer: (subscription.customer as { id: string }).id, period_start: Date.parse(String(subscription.current_period_start_date)), period_end: Date.parse(String(subscription.current_period_end_date)), created_at: paidAt(orderId) }
+      return { type: 'subscription.paid', object: changed(subscription, { last_transaction_id: orderId, last_transaction: transaction }) }
+    },
     pack: (entityId, orderId) => ({
       type: 'checkout.completed',
-      object: { id: `ch_${orderId}`, customer: { id: 'cust_1' }, product: { id: fixture.ids.credits100 }, order: { id: `ord_${orderId}`, transaction: orderId, amount_paid: 500, currency: 'USD' }, metadata: { entity_id: entityId } },
+      object: { id: `ch_${orderId}`, customer: { id: 'cust_1' }, product: { id: fixture.ids.credits100 }, order: { id: `ord_${orderId}`, transaction: orderId, status: 'paid', amount_paid: 500, currency: 'USD', updated_at: iso(paidAt(orderId)) }, metadata: { entity_id: entityId } },
     }),
-    refund: (orderId, refundId) => ({ type: 'refund.created', object: { id: refundId, transaction: { id: orderId }, refund_amount: 500, refund_currency: 'USD', status: 'succeeded' } }),
-    dispute: orderId => ({ type: 'dispute.created', object: { id: 'disp_1', transaction: { id: orderId } } }),
+    refund: (orderId, refundId) => ({ type: 'refund.created', object: { id: refundId, transaction: { id: orderId }, refund_amount: 500, refund_currency: 'USD', status: 'succeeded', created_at: Date.now() } }),
+    dispute: orderId => ({ type: 'dispute.created', object: { id: `disp_${orderId}`, transaction: { id: orderId }, amount: 500, currency: 'USD', created_at: Date.now() } }),
   },
   checkoutOf: call => ({ productId: call.body.product_id, entityId: (call.body.metadata as Record<string, string>).entity_id }),
   portalUrl: 'https://creem.io/test/portal/cust_1',

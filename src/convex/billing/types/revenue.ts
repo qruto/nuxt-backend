@@ -110,6 +110,12 @@ export interface RevenueReport {
   cancellations: RevenueCancellations
   /** Usage per meter of the billing catalog, credits included. */
   meters: MeterUsage[]
+  /**
+   * `true` when the window held more records than one read sums (on Stripe,
+   * Dodo and Creem, where the backend keeps them): the sums leave the rest
+   * out, the oldest subscriptions first. Absent otherwise.
+   */
+  capped?: boolean
 }
 
 /** What `getRevenue` takes. */

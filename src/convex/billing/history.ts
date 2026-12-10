@@ -5,7 +5,7 @@ import { ordersInvoice } from '@polar-sh/sdk/funcs/ordersInvoice.js'
 import { ordersList } from '@polar-sh/sdk/funcs/ordersList.js'
 import { refundsCreate } from '@polar-sh/sdk/funcs/refundsCreate.js'
 import { ADMIN_WRITE, BILLING_ACCESS, type BillingContext, isProviderNotFound, resolveLimit, resolvePage } from './context.js'
-import { createCommerceHistory } from './commerce-history.js'
+import { createLedgerHistory } from './ledger-history.js'
 import type { BillingCustomers } from './customers.js'
 import type { ProviderCtx } from './types/base.js'
 import type { BillingOrder, UsageEvent } from './types/options.js'
@@ -49,8 +49,8 @@ export function createHistory(
   context: BillingContext,
   customers: Pick<BillingCustomers, 'hasCustomer'>,
 ) {
-  // Adapter mode reads the app's order ledger, and its provider's invoice and refund.
-  return context.commerce ? createCommerceHistory(context) : createPolarHistory(context, customers)
+  // Where the backend keeps the records: its orders and usage, and the provider's invoice and refund.
+  return context.adapter ? createLedgerHistory(context, context.adapter) : createPolarHistory(context, customers)
 }
 
 function createPolarHistory(

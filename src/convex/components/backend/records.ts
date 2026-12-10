@@ -1,0 +1,226 @@
+import { paginationOptsValidator } from 'convex/server'
+import { v } from 'convex/values'
+import type { Doc } from './_generated/dataModel.js'
+import { mutation, query } from './_generated/server.js'
+import { isOwnerRole } from './billing.js'
+import { billingOrderFields, billingReversalFields, billingSubscriptionFields, vBillingProvider, vOrderStatus } from './schema.js'
+
+// The billing records the app reads where the backend keeps them (Stripe,
+// Dodo, Creem; Polar's stay the provider component's until it moves onto
+// the pipeline): an entity's subscriptions, customer, orders and usage, the
+// object an outbox effect names, and the rows the revenue view sums. The
+// billing pipeline writes most of them (pipeline.ts); here the app adds
+// what it starts itself: a checkout it opened, a spend it settled, the
+// refusal count a refund asked through it keeps.
+//
+// Public component functions, like the rest of the cache: only the parent
+// app reaches them, through `components.backend.records.*`.
+
+const vNullableString = v.union(v.null(), v.string())
+
+export const vSubscriptionRecord = v.object({ ...billingSubscriptionFields, createdAt: v.number() })
+export const vOrderRecord = v.object({ ...billingOrderFields, status: vOrderStatus, refundedAmount: v.number(), refundsRefused: v.optional(v.number()) })
+export const vRefundRecord = v.object({ ...billingReversalFields, entityId: vNullableString, counted: v.number(), requestedBy: v.optional(v.string()) })
+
+/** The most subscriptions an entity's read returns: a live one and its history. */
+const SUBSCRIPTIONS_READ = 100
+
+/** The most rows of each table a revenue read sums: a window's orders, every subscription. */
+const REVENUE_ROWS = 8000
+
+function subscriptionRecord({ _id, _creationTime, wakeAt: _wake, ...row }: Doc<'billingSubscriptions'>): typeof vSubscriptionRecord.type {
+  return row
+}
+
+function orderRecord({ _id, _creationTime, announced: _announced, ...row }: Doc<'billingOrders'>): typeof vOrderRecord.type {
+  return row
+}
+
+function refundRecord({ _id, _creationTime, ...row }: Doc<'billingReversals'>): typeof vRefundRecord.type {
+  return row
+}
+
+/** The entity's subscriptions at every provider, the running ones first. */
+export const subscriptionsOf = query({
+  args: { entityId: v.string() },
+  returns: v.array(vSubscriptionRecord),
+  handler: async (ctx, { entityId }) => {
+    const rows = await ctx.db.query('billingSubscriptions').withIndex('entityId_endedAt', q => q.eq('entityId', entityId)).take(SUBSCRIPTIONS_READ)
+    return rows.map(subscriptionRecord)
+  },
+})
+
+/** The entity's customer at `provider`, or `null`: none made yet, or deleted there. */
+export const customerOf = query({
+  args: { entityId: v.string(), provider: vBillingProvider },
+  returns: vNullableString,
+  handler: async (ctx, { entityId, provider }) => {
+    const rows = await ctx.db.query('billingCustomers').withIndex('entityId_provider', q => q.eq('entityId', entityId).eq('provider', provider)).take(10)
+    return rows.find(row => row.deletedAt === undefined)?.customerId ?? null
+  },
+})
+
+/** The entity's orders, newest paid first. */
+export const ordersOf = query({
+  args: { entityId: v.string(), paginationOpts: paginationOptsValidator },
+  returns: v.object({ page: v.array(vOrderRecord), isDone: v.boolean(), continueCursor: v.string() }),
+  handler: async (ctx, { entityId, paginationOpts }) => {
+    const { page, isDone, continueCursor } = await ctx.db.query('billingOrders').withIndex('entityId_paidAt', q => q.eq('entityId', entityId)).order('desc').paginate(paginationOpts)
+    return { page: page.map(orderRecord), isDone, continueCursor }
+  },
+})
+
+/** One order, or `null`. */
+export const orderOf = query({
+  args: { provider: vBillingProvider, orderId: v.string() },
+  returns: v.union(v.null(), vOrderRecord),
+  handler: async (ctx, { provider, orderId }) => {
+    const row = await ctx.db.query('billingOrders').withIndex('provider_orderId', q => q.eq('provider', provider).eq('orderId', orderId)).unique()
+    return row && orderRecord(row)
+  },
+})
+
+/**
+ * Count a refund the provider refused for good: the next one asked of the
+ * order goes under a new idempotency key. Answers the count.
+ */
+export const refundRefused = mutation({
+  args: { provider: vBillingProvider, orderId: v.string() },
+  returns: v.number(),
+  handler: async (ctx, { provider, orderId }) => {
+    const row = await ctx.db.query('billingOrders').withIndex('provider_orderId', q => q.eq('provider', provider).eq('orderId', orderId)).unique()
+    if (!row) return 0
+    const refundsRefused = (row.refundsRefused ?? 0) + 1
+    await ctx.db.patch('billingOrders', row._id, { refundsRefused })
+    return refundsRefused
+  },
+})
+
+/**
+ * What an outbox effect names, as the pipeline last wrote it: its
+ * subscription, its order and its refund, each `null` when it names none
+ * or the row is gone (an erasure since).
+ */
+export const effectRecords = query({
+  args: { provider: vBillingProvider, subscriptionId: v.optional(v.string()), orderId: v.optional(v.string()), refundId: v.optional(v.string()) },
+  returns: v.object({ subscription: v.union(v.null(), vSubscriptionRecord), order: v.union(v.null(), vOrderRecord), refund: v.union(v.null(), vRefundRecord) }),
+  handler: async (ctx, { provider, subscriptionId, orderId, refundId }) => {
+    const subscription = subscriptionId === undefined ? null : await ctx.db.query('billingSubscriptions').withIndex('provider_subscriptionId', q => q.eq('provider', provider).eq('subscriptionId', subscriptionId)).unique()
+    const order = orderId === undefined ? null : await ctx.db.query('billingOrders').withIndex('provider_orderId', q => q.eq('provider', provider).eq('orderId', orderId)).unique()
+    const refund = refundId === undefined ? null : await ctx.db.query('billingReversals').withIndex('provider_refundId', q => q.eq('provider', provider).eq('refundId', refundId)).unique()
+    return { subscription: subscription && subscriptionRecord(subscription), order: order && orderRecord(order), refund: refund && refundRecord(refund) }
+  },
+})
+
+/**
+ * Who a provider knows a billing entity as: its kind and the email its
+ * customer was made with (a user's own, a workspace's owner's). What
+ * `billing resync` finds the entity's customer by when no delivery linked
+ * one. `null` for an id that is neither, or a workspace with no owner.
+ */
+export const entityContact = query({
+  args: { entityId: v.string() },
+  returns: v.union(v.null(), v.object({ kind: v.union(v.literal('user'), v.literal('workspace')), email: v.string() })),
+  handler: async (ctx, { entityId }) => {
+    const userId = ctx.db.normalizeId('user', entityId)
+    if (userId) {
+      const user = await ctx.db.get('user', userId)
+      return user ? { kind: 'user' as const, email: user.email } : null
+    }
+    if (!ctx.db.normalizeId('organization', entityId)) return null
+    for await (const member of ctx.db.query('member').withIndex('organizationId', q => q.eq('organizationId', entityId))) {
+      if (!isOwnerRole(member.role)) continue
+      const ownerId = ctx.db.normalizeId('user', member.userId)
+      const owner = ownerId ? await ctx.db.get('user', ownerId) : null
+      return owner ? { kind: 'workspace' as const, email: owner.email } : null
+    }
+    return null
+  },
+})
+
+/** How long a checkout whose provider gives no expiry is counted open: a day. */
+const CHECKOUT_TTL_MS = 24 * 60 * 60 * 1000
+
+/**
+ * Record a checkout the app opened at the provider, once by its key: the
+ * revenue view counts it, and the pipeline completes it with the order it
+ * was paid by, or expires it.
+ */
+export const recordCheckout = mutation({
+  args: { provider: vBillingProvider, entityId: v.string(), productId: v.string(), key: v.string(), checkoutId: v.string(), url: v.string(), expiresAt: v.union(v.null(), v.number()), openedBy: v.optional(v.string()) },
+  returns: v.null(),
+  handler: async (ctx, { expiresAt, ...checkout }) => {
+    if (await ctx.db.query('billingCheckouts').withIndex('key', q => q.eq('key', checkout.key)).first()) return null
+    const now = Date.now()
+    await ctx.db.insert('billingCheckouts', { ...checkout, fingerprint: checkout.productId, status: 'open', createdAt: now, expiresAt: expiresAt ?? now + CHECKOUT_TTL_MS })
+    return null
+  },
+})
+
+/** Record a settled spend once, by its reservation's key: the usage history's row. */
+export const recordUsage = mutation({
+  args: { userId: v.string(), meterId: v.string(), name: v.string(), amount: v.number(), externalId: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    if (await ctx.db.query('billingUsage').withIndex('externalId', q => q.eq('externalId', args.externalId)).first()) return null
+    await ctx.db.insert('billingUsage', { ...args, at: Date.now() })
+    return null
+  },
+})
+
+const vUsage = v.object({ meterId: v.string(), name: v.string(), amount: v.number(), externalId: v.string(), at: v.number() })
+
+/** The entity's settled spends, newest first: of one meter, within `[since, until)`. */
+export const usageOf = query({
+  args: { userId: v.string(), meterId: v.optional(v.string()), since: v.optional(v.number()), until: v.optional(v.number()), paginationOpts: paginationOptsValidator },
+  returns: v.object({ page: v.array(vUsage), isDone: v.boolean(), continueCursor: v.string() }),
+  handler: async (ctx, { userId, meterId, since, until, paginationOpts }) => {
+    const from = since ?? 0
+    const to = until ?? Number.MAX_SAFE_INTEGER
+    const read = meterId === undefined
+      ? ctx.db.query('billingUsage').withIndex('userId_at', q => q.eq('userId', userId).gte('at', from).lt('at', to))
+      : ctx.db.query('billingUsage').withIndex('userId_meterId_at', q => q.eq('userId', userId).eq('meterId', meterId).gte('at', from).lt('at', to))
+    const { page, isDone, continueCursor } = await read.order('desc').paginate(paginationOpts)
+    return { page: page.map(({ meterId, name, amount, externalId, at }) => ({ meterId, name, amount, externalId, at })), isDone, continueCursor }
+  },
+})
+
+/**
+ * What the revenue view sums over `[since, until)`: the orders paid in it,
+ * with what was refunded of them; every subscription started before it
+ * ends, newest first, by when it started and ended; the checkouts opened in it and how many completed; and each
+ * meter's settled spends. `truncated` names a table read past its cap.
+ */
+export const revenueRows = query({
+  args: { since: v.number(), until: v.number(), meterIds: v.array(v.string()) },
+  returns: v.object({
+    orders: v.array(v.object({ paidAt: v.number(), amount: v.number(), taxAmount: v.union(v.null(), v.number()), refundedAmount: v.number(), currency: v.string(), reason: v.string() })),
+    subscriptions: v.array(v.object({ createdAt: v.number(), endedAt: v.union(v.null(), v.number()), amount: v.union(v.null(), v.number()), currency: vNullableString, productId: v.string(), free: v.boolean(), status: v.string() })),
+    checkouts: v.array(v.object({ createdAt: v.number(), completed: v.boolean() })),
+    usage: v.array(v.object({ meterId: v.string(), at: v.number(), amount: v.number() })),
+    truncated: v.array(v.string()),
+  }),
+  handler: async (ctx, { since, until, meterIds }) => {
+    const truncated: string[] = []
+    const capped = <T>(table: string, rows: T[]): T[] => {
+      if (rows.length > REVENUE_ROWS) truncated.push(table)
+      return rows.slice(0, REVENUE_ROWS)
+    }
+    const orders = capped('billingOrders', await ctx.db.query('billingOrders').withIndex('paidAt', q => q.gte('paidAt', since).lt('paidAt', until)).take(REVENUE_ROWS + 1))
+    // Every subscription started before the window ends, newest first: past the cap, the oldest are the ones left out.
+    const subscriptions = capped('billingSubscriptions', await ctx.db.query('billingSubscriptions').withIndex('createdAt', q => q.lt('createdAt', until)).order('desc').take(REVENUE_ROWS + 1))
+    const checkouts = capped('billingCheckouts', await ctx.db.query('billingCheckouts').withIndex('createdAt', q => q.gte('createdAt', since).lt('createdAt', until)).take(REVENUE_ROWS + 1))
+    const usage: Array<{ meterId: string, at: number, amount: number }> = []
+    for (const meterId of meterIds) {
+      const rows = capped(`billingUsage:${meterId}`, await ctx.db.query('billingUsage').withIndex('meterId_at', q => q.eq('meterId', meterId).gte('at', since).lt('at', until)).take(REVENUE_ROWS + 1))
+      usage.push(...rows.map(row => ({ meterId, at: row.at, amount: row.amount })))
+    }
+    return {
+      orders: orders.map(row => ({ paidAt: row.paidAt, amount: row.amount, taxAmount: row.taxAmount, refundedAmount: row.refundedAmount, currency: row.currency, reason: row.reason })),
+      subscriptions: subscriptions.map(row => ({ createdAt: row.createdAt, endedAt: row.endedAt, amount: row.amount, currency: row.currency, productId: row.productId, free: row.free, status: row.status })),
+      checkouts: checkouts.map(row => ({ createdAt: row.createdAt, completed: row.status === 'completed' })),
+      usage,
+      truncated,
+    }
+  },
+})

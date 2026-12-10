@@ -7,7 +7,7 @@ import { readAndApply, type ReadLoop } from '../../src/convex/billing/pipeline/r
 import type { DeliveryPlan, DeliveryStore } from '../../src/convex/billing/pipeline/deliver'
 import { BILLING_CAPABILITIES } from '../../src/convex/billing/providers/capabilities'
 import type { BillingProvider, BillingProviderOptions, ProviderProduct } from '../../src/convex/billing/providers/provider'
-import type { BillingDelivery, BillingEntity, BillingEvent, Order, Refund, Subscription } from '../../src/convex/billing/providers/records'
+import type { BillingDelivery, ProviderEntity, ProviderEvent, Order, Refund, Subscription } from '../../src/convex/billing/providers/records'
 import { ProviderAnswerError, ProviderHttpError, ProviderUnsupportedError } from '../../src/convex/billing/providers/types'
 import type { BillingProviderName } from '../../src/convex/billing/providers/types'
 
@@ -165,7 +165,7 @@ const NOW = Date.UTC(2026, 11, 1, 12)
 const P1 = Date.UTC(2026, 10, 20)
 const P2 = P1 + 30 * DAY
 
-const entity: BillingEntity = { id: 'entity_1', kind: 'user', email: 'delivered+suite@resend.dev' }
+const entity: ProviderEntity = { id: 'entity_1', kind: 'user', email: 'delivered+suite@resend.dev' }
 
 /** A subscription of the suite, active in its first period. */
 export const subscriptionState = (over: Partial<Subscription> = {}): Subscription => ({
@@ -382,7 +382,7 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
       const signed = await fixtures.sign(body(stamp), { secret: options.secret ?? secret, ...stamp })
       return adapter.verifyWebhook(signed.body, signed.headers, options.secrets ?? [options.secret ?? secret], options.now ?? stamp.at)
     }
-    const read = async (body: (delivery: DeliveryStamp) => string): Promise<BillingEvent> => {
+    const read = async (body: (delivery: DeliveryStamp) => string): Promise<ProviderEvent> => {
       const delivery = await deliver(body)
       if (!delivery?.events[0]) throw new Error('The delivery did not verify, or read as nothing.')
       return delivery.events[0]
@@ -612,7 +612,7 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
 
       it('sets each state\'s version to the provider\'s own time for it (Polar modified_at, Creem updated_at), which a retry keeps, or asks for a refetch of every object named (Stripe, Dodo)', async () => {
         const state = subscriptionState({ updatedAt: P1 + 5000 })
-        const sentAt = async (at: number): Promise<BillingEvent | undefined> => (await deliver(stamp => fixtures.subscriptionEvent(state, stamp), { at }))?.events[0]
+        const sentAt = async (at: number): Promise<ProviderEvent | undefined> => (await deliver(stamp => fixtures.subscriptionEvent(state, stamp), { at }))?.events[0]
         const [first, retried] = [await sentAt(NOW), await sentAt(NOW + 3_600_000)]
         if (first?.type !== 'subscription.updated' || retried?.type !== 'subscription.updated') throw new Error('Not a subscription.')
         if (fixtures.ordering === 'refetch') {

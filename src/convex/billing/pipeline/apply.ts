@@ -220,7 +220,7 @@ export interface IncomingSubscription {
   /** The entity, already checked against `billingCustomers`: used for a first write only; a stored row keeps its own. */
   entityId: string
   provider: BillingProviderName
-  /** The state's version: the event's own (`BillingEvent.version`), or for a read the object's own time, else when the read started. */
+  /** The state's version: the event's own (`ProviderEvent.version`), or for a read the object's own time, else when the read started. */
   version: number
   source: StateSource
   /** The product is the catalog's free plan: no paid plan. Set by the caller, from the catalog. */
@@ -290,8 +290,11 @@ const unordered = (row: Stored, incoming: { version: number, source: StateSource
 /** The row a subscription state would be stored as. */
 function subscriptionRowOf(row: SubscriptionRow | null, incoming: IncomingSubscription): SubscriptionRow {
   const { id, entityId: _claimed, updatedAt: _updatedAt, ...state } = incoming.subscription
+  // A trial the provider names no more ended where the paid period starts (Creem keeps no end of its own after an end-trial, #292), and stays on record after.
+  const trialEnd = state.trialEnd ?? (row?.status === 'trialing' && state.status !== 'trialing' && state.status !== 'ended' ? state.currentPeriodStart : row?.trialEnd ?? null)
   return {
     ...state,
+    trialEnd,
     provider: incoming.provider,
     subscriptionId: id,
     entityId: row?.entityId ?? incoming.entityId,
@@ -740,7 +743,7 @@ export interface ApplyDeliveryArgs {
   events: DeliveredEvent[]
   /** The provider's answers to the refetches the last call asked for, each a `read`. */
   reads?: ApplicableEvent[]
-  /** The events of the delivery the adapter could not read whole (`BillingEvent` `unreadable`), for the delivery log. */
+  /** The events of the delivery the adapter could not read whole (`ProviderEvent` `unreadable`), for the delivery log. */
   unreadable?: UnreadableEvent[]
 }
 

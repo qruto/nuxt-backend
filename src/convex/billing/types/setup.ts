@@ -2,7 +2,8 @@ import type { WebhookEventHandlers } from '@convex-dev/polar'
 import type { ComponentApi } from '../../components/backend/_generated/component.js'
 import type { Auth, FunctionReference, GenericActionCtx, GenericDataModel } from 'convex/server'
 import type { BillingCatalog, CatalogInterval } from '../catalog.js'
-import type { NeutralBillingEvent } from '../providers/types.js'
+import type { Order, Refund, Subscription } from '../providers/records.js'
+import type { BillingProviderName } from '../providers/types.js'
 import type { CallerRule } from '../../core/policy.js'
 import type { ShardedCounter } from '@convex-dev/sharded-counter'
 import type { Workpool } from '@convex-dev/workpool'
@@ -152,18 +153,6 @@ export interface BillingComponents {
         resumesAt: number | null
         modifiedAt: number
       }, null>
-      /** On Stripe, Dodo or Creem: note the state a subscription is in before a delivery saves it (`null` for none yet), unless one is noted already. */
-      noteSubscriptionState: FunctionReference<'mutation', 'internal', {
-        subscriptionId: string
-        userId: string
-        state: { status: string, ending: boolean, ended: boolean } | null
-      }, null>
-      /** On Stripe, Dodo or Creem: note the state a delivery leaves a subscription in, answering the one noted before it (`null` for none), in one transaction. */
-      swapSubscriptionState: FunctionReference<'mutation', 'internal', {
-        subscriptionId: string
-        userId: string
-        state: { status: string, ending: boolean, ended: boolean }
-      }, { status: string, ending: boolean, ended: boolean } | null>
       /** The recorded plan changes and resume dates (epoch ms) of these subscriptions, with the provider time each was recorded at. */
       subscriptionChanges: FunctionReference<'query', 'internal', { subscriptionIds: string[] }, Array<{
         subscriptionId: string
@@ -193,7 +182,7 @@ export interface BillingComponents {
         packCredits?: { meter: string, units: number, rollover: boolean }
         message?: string
       }, string>
-      markPaid: FunctionReference<'mutation', 'internal', { giftId: string, billingOrderId?: string, amount?: number, currency?: string }, null>
+      markPaid: FunctionReference<'mutation', 'internal', { giftId: string, billingOrderId?: string, amount?: number, currency?: string, provider?: BillingProviderName }, null>
       setDiscount: FunctionReference<'mutation', 'internal', { giftId: string, discountId: string }, boolean>
       markNotified: FunctionReference<'mutation', 'internal', { giftId: string }, boolean>
       startClaim: FunctionReference<'mutation', 'internal', { giftId: string, userId: string, entityId: string }, boolean>
@@ -250,10 +239,18 @@ export interface BillingComponents {
       latest: FunctionReference<'query', 'internal', { userId: string, kind: string }, { kind: string, version: string, granted: boolean, at: number } | null>
     }
     /**
-     * The records of a provider on the neutral adapters (`BILLING_PROVIDER`
-     * stripe, dodo or creem): customers, orders and credit grants.
+     * The billing pipeline: the mutation a verified delivery runs, and the
+     * outbox of what each change owes the app.
      */
-    commerce: ComponentApi['commerce']
+    pipeline: ComponentApi['pipeline']
+    /**
+     * The records the pipeline keeps where the backend keeps them
+     * (`BILLING_PROVIDER` stripe, dodo or creem): subscriptions, customers,
+     * orders, checkouts and usage, as the app reads them.
+     */
+    records: ComponentApi['records']
+    /** The credit ledger of those providers: grants, their lapse and their reversal. */
+    ledger: ComponentApi['ledger']
     /**
      * What the storage module counts by billing quota key (a holder's files
      * and bytes): a quota read adds it to the count the app claims itself,
@@ -373,16 +370,41 @@ export interface CommerceConfig {
    * needs none: it is the app's own.
    */
   products: Partial<Record<'sandbox' | 'production', Record<string, string>>>
-  /**
-   * What the app does with each verified event, in neutral words, after
-   * the package kept its records: the place for the app's own reaction to
-   * a paid order or a subscription's change. It must be idempotent: a
-   * provider sends an event again until it gets a 2xx.
-   */
-  onEvent?: (ctx: RunWriteCtx, event: NeutralBillingEvent, delivery: { id: string }) => Promise<void>
 }
 
+/**
+ * What the app's `billing:event` hook hears, once per change of the billing
+ * records, after the package acted on it, with the object as the records
+ * hold it now: `subscription.updated` for every change of a subscription,
+ * and an order paid, refunded (or its refund failed) or disputed (opened,
+ * won or lost). `change` names what changed (`subscription.renewed`,
+ * `order.dispute_won`, …). A change can be heard more than once, after a
+ * throw: `id` is the same each time, and another for every change, so
+ * key what the hook starts on `event.id`.
+ */
+export type BillingEvent = (
+  | { type: 'subscription.updated', subscription: Subscription }
+  | { type: 'order.paid', order: Order }
+  | { type: 'order.refunded' | 'order.disputed', refund: Refund, order: Order | null }
+) & {
+  /** The change's own id: the same however often the hook hears it, and another for each change (two renewals of a subscription are two). */
+  id: string
+  change: string
+  provider: BillingProviderName
+  entityId: string
+}
+
+/** The `billing:event` hook: what it returns is awaited and dropped, and a throw runs it again later. */
+export type BillingEventHook = (ctx: RunWriteCtx, event: BillingEvent) => unknown
+
 export interface SetupBillingConfig {
+  /**
+   * The hooks billing calls: `billing:event` after each change of the
+   * records, on Stripe, Dodo and Creem (Polar's deliveries keep their own
+   * path until it moves onto the pipeline). `defineBackend` passes its
+   * `hooks` here.
+   */
+  hooks?: { 'billing:event'?: BillingEventHook }
   /**
    * The app's `setupEmail` instance. A gift's recipient hears of it through
    * its `gift` template once the purchase is paid; restyle it there, with

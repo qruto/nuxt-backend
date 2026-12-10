@@ -55,7 +55,7 @@ export const {
   cancelPendingChange, pauseSubscription, resumeSubscription,
   getOrders, getInvoiceUrl, getUsageHistory, refundOrder, getWithdrawal, withdraw,
   giftCheckout, getReceivedGifts, claimGift, getSentGifts, resendGift, changeGiftRecipient,
-  rescheduleGift, cancelGift, runGiftSweep, getRevenue, getBillingConsole,
+  rescheduleGift, cancelGift, runGiftSweep, runBillingEffects, getRevenue, getBillingConsole,
 } = billing.api
 
 // Credits are prepaid: a credit pack is a one-time product whose Credits
