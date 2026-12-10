@@ -9,6 +9,7 @@ import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-back
 import type { UseReferralInviteOptions, UseReferralInviteReturn } from '../../src/runtime/billing/composables/use-referral-invite'
 import { BackendApiKey } from '../../src/runtime/core/utils/namespace'
 import { registerComponents } from '../helpers/register-components'
+import { kept } from '../helpers/kept'
 
 // The page a referral link opens, `/r/<code>`: the test app has no pages, so
 // the route the link opens is stood in for, with its code and query.
@@ -69,7 +70,7 @@ async function withInvite(options?: UseReferralInviteOptions): Promise<UseReferr
     },
   }))
   await flushPromises()
-  return invite!
+  return kept(invite!)
 }
 
 const part = (wrapper: VueWrapper, name: string) => wrapper.find(`[data-referral="${name}"]`)

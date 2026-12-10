@@ -35,6 +35,8 @@ export interface UseRevenueReturn {
   report: ComputedRef<RevenueReport | undefined>
   /** `true` while a read is on its way. */
   isLoading: ComputedRef<boolean>
+  /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
   /** Why the last read failed, else `null`: `forbidden` for a caller who is no administrator, `unavailable` when the provider refused. */
   error: ComputedRef<BackendError | null>
   /** Read the window again. */
@@ -93,6 +95,7 @@ export function useRevenue(options: UseRevenueOptions = {}): UseRevenueReturn {
     interval,
     report: computed(() => (signedOut.value ? undefined : read.state.value)),
     isLoading: computed(() => !signedOut.value && read.isLoading.value),
+    isReady: computed(() => !signedOut.value && read.isReady.value && !read.isLoading.value && read.error.value === undefined),
     error: computed(() => (signedOut.value || read.error.value === undefined ? null : failureOf(read.error.value))),
     refresh,
   }

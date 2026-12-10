@@ -1,7 +1,7 @@
 import { computed, ref, toValue, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
 import { CATALOG_INTERVALS } from '../../../convex/billing/catalog.js'
 import type { PricedPlan, PricedPlanPrice } from '../../../convex/billing/types/records.js'
-import { useActionState } from '../../core/utils/action-state'
+import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
 import { CONFIRMED_PRORATION, planChangeWhen } from '../utils/plan-change-confirm'
 import { pricingCheckout } from '../utils/pricing-checkout'
@@ -238,7 +238,9 @@ export function usePlanChange(options: UsePlanChangeOptions = {}): UsePlanChange
   const target = ref<Required<PlanChangeTarget> | null>(null)
   const preview = computed(() => (target.value ? billing.changeOf(target.value.productId) : null))
   const applies = computed<PlanChangeApplies | null>(() => (target.value === null ? null : gifted.value ? 'checkout' : preview.value?.applies ?? null))
-  const { isPending, failure, run } = useActionState()
+  const actions = useActions()
+  const { isPending, run } = actions
+  const failure = actions.error
   // A gifted plan's checkout carries the campaign as the table's does: a held plan is offered no promotion.
   const { payIn, withCampaign } = pricingCheckout({
     campaign: useCampaign(),

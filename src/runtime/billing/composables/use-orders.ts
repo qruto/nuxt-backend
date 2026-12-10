@@ -1,10 +1,11 @@
 import { computed, inject, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
 import { useAction, ConvexAuthStateKey } from 'nuxt-convex-module/client'
-import { useActionState } from '../../core/utils/action-state'
+import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { openUrl } from '../../core/utils/open-url'
 import { useReaderKey } from '../../core/utils/reader'
+import { combineState } from '../../core/utils/state'
 import { type BillingApi, type BillingOrder, createProviderPager } from './use-billing'
 import { notConfigured } from './billing-provider'
 
@@ -44,6 +45,8 @@ export interface UseOrdersReturn {
   hasPrevious: ComputedRef<boolean>
   /** Whether a load is in flight. */
   isLoading: ComputedRef<boolean>
+  /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
   /** `true` while `invoice` runs. */
   isPending: ComputedRef<boolean>
   /** Why the last `invoice` failed, else why the last load failed, else `null`. Loads never reject. */
@@ -101,7 +104,8 @@ export function useOrders(options: UseOrdersOptions = {}): UseOrdersReturn {
   const runOrders = billing.getOrders ? useAction(billing.getOrders) : null
   const runInvoice = billing.getInvoiceUrl ? useAction(billing.getInvoiceUrl) : null
 
-  const { isPending, failure, run } = useActionState(() => signedOut.value)
+  const actions = useActions({ signedOut: () => signedOut.value })
+  const { isPending, run } = actions
   const reader = useReaderKey()
   const pager = createProviderPager<BillingOrder>(
     runOrders && (args => runOrders({ page: args.page, limit: args.limit })),
@@ -109,6 +113,7 @@ export function useOrders(options: UseOrdersOptions = {}): UseOrdersReturn {
     { limit: options.limit, immediate: options.immediate, enabled: () => !signedOut.value, reader: () => reader.value },
   )
 
+  const state = combineState({ reads: [pager], actions: actions })
   return {
     orders: pager.items,
     page: pager.page,
@@ -116,9 +121,10 @@ export function useOrders(options: UseOrdersOptions = {}): UseOrdersReturn {
     pageCount: pager.pageCount,
     hasMore: pager.hasMore,
     hasPrevious: pager.hasPrevious,
-    isLoading: pager.isLoading,
+    isLoading: state.isLoading,
+    isReady: state.isReady,
     isPending,
-    error: computed(() => failure.value ?? pager.error.value),
+    error: state.error,
     refresh: pager.refresh,
     next: pager.next,
     previous: pager.previous,

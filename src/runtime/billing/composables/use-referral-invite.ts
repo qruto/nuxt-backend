@@ -1,12 +1,11 @@
 import { computed, type ComputedRef, inject, ref, shallowRef, watch } from 'vue'
 import { useTimeout } from '@vueuse/core'
 import { useRoute } from '#imports'
-import { useAsyncQuery } from 'nuxt-convex-module/app'
 import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
 import type { ReferralPreview } from '../../../convex/billing/referrals/index'
 import type { BackendError } from '../../core/utils/backend-error'
 import { failureOf } from '../../core/utils/backend-error'
-import { absentQuery } from '../../core/utils/live-query'
+import { awaitable, useLiveQuery } from '../../core/utils/live-query'
 import { useApiNamespace, useBackendNamespace } from '../../core/utils/namespace'
 import { type AccessApiRefs, useAccessPhase } from '../../access/composables/use-access'
 import { useBackendPagePath } from '../../core/composables/use-backend-page-path'
@@ -37,6 +36,8 @@ export interface UseReferralInviteReturn {
   preview: ComputedRef<ReferralPreview | null | undefined>
   /** `true` until the link has been read. */
   isLoading: ComputedRef<boolean>
+  /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
   /** `true` while the claim runs. */
   isPending: ComputedRef<boolean>
   /** Where the sign-in page sends a visitor, who is returned to this page to claim. `null` with the sign-in page turned off. */
@@ -97,7 +98,7 @@ export interface UseReferralInviteReturn {
  * </template>
  * ```
  */
-export function useReferralInvite(options: UseReferralInviteOptions = {}): UseReferralInviteReturn {
+export function useReferralInvite(options: UseReferralInviteOptions = {}): UseReferralInviteReturn & PromiseLike<UseReferralInviteReturn> {
   const route = useRoute()
   const api = useBackendNamespace<ReferralsApiRefs>('referrals', 'useReferralInvite', options.api)
   const auth = inject(ConvexAuthStateKey, null)
@@ -106,7 +107,8 @@ export function useReferralInvite(options: UseReferralInviteOptions = {}): UseRe
   const landing = useBackendPagePath('referral')
   const invitePath = useBackendPagePath('invite')
   // An app without backend/access.ts is open, and lacks no file: its phase reads as public, with no warning.
-  const { phase, isLoading: phaseLoading } = useAccessPhase({ api: useApiNamespace<AccessApiRefs>('access') ?? {} })
+  const access = useAccessPhase({ api: useApiNamespace<AccessApiRefs>('access') ?? {} })
+  const { phase, isLoading: phaseLoading } = access
   // In the browser only: the server renders the wait, and hydrates unchanged.
   const phaseWaited = useTimeout(PHASE_WAIT_MS)
 
@@ -114,8 +116,8 @@ export function useReferralInvite(options: UseReferralInviteOptions = {}): UseRe
     const value = route.params.code
     return String(Array.isArray(value) ? value[0] : value ?? '')
   })
-  const read = api.previewReferral ? useAsyncQuery(api.previewReferral, () => ({ code: code.value })) : absentQuery<ReferralPreview | null>()
-  const readFailure = computed(() => (read.error.value ? failureOf(read.error.value) : null))
+  const read = useLiveQuery(api.previewReferral, () => ({ code: code.value }), { server: true })
+  const readFailure = read.error
   // An app without backend/referrals.ts has no referral program: no link of it works.
   const preview = computed(() => (!api.previewReferral || (read.data.value === undefined && readFailure.value) ? null : read.data.value))
   const runClaim = api.claimReferral ? useMutation(api.claimReferral) : null
@@ -168,11 +170,13 @@ export function useReferralInvite(options: UseReferralInviteOptions = {}): UseRe
 
   const inviteTo = computed(() => (invitePath.value ? `${invitePath.value}?ref=${encodeURIComponent(code.value)}` : null))
 
-  return {
+  return awaitable({
     code,
     state,
     preview,
     isLoading: computed(() => Boolean(api.previewReferral) && preview.value === undefined),
+    // Known without a read in an app without backend/referrals.ts: no link of it works.
+    isReady: computed(() => !api.previewReferral || read.isReady.value),
     isPending: computed(() => outcome.value === 'claiming'),
     signInTo,
     inviteTo,
@@ -182,5 +186,5 @@ export function useReferralInvite(options: UseReferralInviteOptions = {}): UseRe
     }),
     claim,
     error: computed(() => claimFailure.value ?? readFailure.value),
-  }
+  }, Promise.all([read, access]))
 }

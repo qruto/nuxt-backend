@@ -1,11 +1,12 @@
 import { computed, type ComputedRef, inject, type MaybeRefOrGetter, toValue } from 'vue'
 import { ConvexAuthStateKey, useAction } from 'nuxt-convex-module/client'
 import type { MeterUnit } from '../../../convex/billing/catalog.js'
-import { useActionState } from '../../core/utils/action-state'
+import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
-import { absentQuery, useLiveQuery, warnCallShape } from '../../core/utils/live-query'
+import { useLiveQuery, warnCallShape } from '../../core/utils/live-query'
+import { combineState } from '../../core/utils/state'
 import { useBackendNamespace } from '../../core/utils/namespace'
-import { type BillingApi, type CheckoutOptions, createCheckout, type Credits } from './use-billing'
+import { type BillingApi, type CheckoutOptions, createCheckout } from './use-billing'
 import { notConfigured } from './billing-provider'
 
 /** The billing period a meter's credited units belong to. */
@@ -65,6 +66,8 @@ export interface UseCreditsReturn {
   unit: ComputedRef<MeterUnit | undefined>
   /** `true` until credit balances have loaded (`false` once the read failed). */
   isLoading: ComputedRef<boolean>
+  /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
   /** `true` while `topUp` or `refresh` runs. */
   isPending: ComputedRef<boolean>
   /** Why the last action failed, else why the balances could not be read, else `null`. */
@@ -109,7 +112,7 @@ export function useCredits(options: UseCreditsOptions = {}): UseCreditsReturn {
   // Read only for a signed-in session: signed out, there are no credits to read.
   const auth = inject(ConvexAuthStateKey, null)
   const signedOut = computed(() => auth != null && !auth.isAuthenticated.value)
-  const read = billing.getCredits ? useLiveQuery(billing.getCredits, () => (signedOut.value ? 'skip' : {})) : absentQuery<Credits | null>()
+  const read = useLiveQuery(billing.getCredits, () => (signedOut.value ? 'skip' : {}))
   const credits = read.data
 
   // Resolve the target meter — by configured name first (`{ meter: 'credits' }`),
@@ -136,10 +139,12 @@ export function useCredits(options: UseCreditsOptions = {}): UseCreditsReturn {
       return m?.[key] ?? 0
     })
 
-  const { isPending, failure, run } = useActionState(() => signedOut.value)
+  const actions = useActions({ signedOut: () => signedOut.value })
+  const { isPending, run } = actions
   const topUp = createCheckout(billing)
   const runSync = billing.syncEntitlements ? useAction(billing.syncEntitlements) : null
 
+  const state = combineState({ reads: [read], actions: actions })
   return {
     balance: pick('balance'),
     credited: pick('creditedUnits'),
@@ -168,9 +173,10 @@ export function useCredits(options: UseCreditsOptions = {}): UseCreditsReturn {
     }),
     meterId: computed(() => meter.value?.meterId),
     unit: computed(() => meter.value?.unit),
-    isLoading: read.isLoading,
+    isLoading: state.isLoading,
+    isReady: state.isReady,
     isPending,
-    error: computed(() => failure.value ?? read.error.value),
+    error: state.error,
     topUp: (productIds, opts) => run(() => topUp(productIds, opts)),
     refresh: () => run(async () => {
       if (!runSync) notConfigured('refresh')

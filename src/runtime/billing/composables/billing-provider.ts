@@ -201,6 +201,7 @@ export function createProviderPager<Item>(
     }),
     hasPrevious: computed(() => page.value > 1),
     isLoading: computed(() => loading.value),
+    isReady: computed(() => items.value !== undefined && !loading.value && error.value === null),
     error: computed(() => error.value),
     refresh: () => load(page.value),
     next: async () => {

@@ -9,6 +9,7 @@ import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-back
 import { usePricing, type UsePricingOptions, type UsePricingReturn } from '../../src/runtime/billing/composables/use-pricing'
 import { usePageClock } from '../../src/runtime/billing/utils/pricing-bindings'
 import { diagnostics } from '../../src/runtime/core/utils/diagnostics'
+import { kept } from '../helpers/kept'
 
 // Where the provider's page opens: nowhere, here.
 vi.mock('../../src/runtime/core/utils/open-url', () => ({ openUrl: vi.fn() }))
@@ -64,7 +65,7 @@ async function read(options: UsePricingOptions = {}, route = '/pricing'): Promis
     },
   }), { route })
   await flushPromises()
-  return pricing
+  return kept(pricing)
 }
 
 /** Press a plan's button, as `v-bind="bind.planAction(plan)"` wires it. */

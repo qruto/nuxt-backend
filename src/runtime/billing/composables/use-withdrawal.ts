@@ -1,9 +1,10 @@
 import { useIntervalFn, useNow } from '@vueuse/core'
 import { computed, inject, ref, type ComputedRef, type Ref } from 'vue'
 import { ConvexAuthStateKey, useAction } from 'nuxt-convex-module/client'
-import { useActionState } from '../../core/utils/action-state'
+import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
-import { absentQuery, useLiveQuery } from '../../core/utils/live-query'
+import { useLiveQuery } from '../../core/utils/live-query'
+import { combineState } from '../../core/utils/state'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { notConfigured } from './billing-provider'
 import type { BillingApi, WithdrawalPeriod } from './use-billing'
@@ -29,6 +30,8 @@ export interface UseWithdrawalReturn {
   endsAt: ComputedRef<Date | null>
   /** `true` until the period is known (`false` when signed out, and once the read failed). */
   isLoading: ComputedRef<boolean>
+  /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
   /** `true` while the withdrawal is on its way. */
   isPending: ComputedRef<boolean>
   /** Why the withdrawal failed, else why the period could not be read, else `null`. */
@@ -73,11 +76,10 @@ export function useWithdrawal(options: UseWithdrawalOptions = {}): UseWithdrawal
   const billing = useBackendNamespace<BillingApi>('billing', 'useWithdrawal', options.api)
   const auth = inject(ConvexAuthStateKey, null)
   const signedOut = computed(() => auth != null && !auth.isAuthenticated.value)
-  const read = billing.getWithdrawal
-    ? useLiveQuery(billing.getWithdrawal, () => (signedOut.value ? 'skip' as const : {}))
-    : absentQuery<{ period: WithdrawalPeriod | null } | null>()
+  const read = useLiveQuery(billing.getWithdrawal, () => (signedOut.value ? 'skip' as const : {}))
   const runWithdraw = billing.withdraw ? useAction(billing.withdraw) : null
-  const { isPending, failure, run } = useActionState(() => signedOut.value)
+  const actions = useActions({ signedOut: () => signedOut.value })
+  const { isPending, run } = actions
   const withdrawnAt = ref<number | null>(null)
   // The read can't watch the clock, so this does: a period is open until its end.
   const now = useNow({ scheduler: tick => useIntervalFn(tick, 60_000) })
@@ -88,13 +90,15 @@ export function useWithdrawal(options: UseWithdrawalOptions = {}): UseWithdrawal
     return found && found.endsAt > now.value.getTime() ? found : null
   })
 
+  const state = combineState({ reads: [read], actions: actions })
   return {
     period,
     isOpen: computed(() => period.value != null),
     endsAt: computed(() => (period.value ? new Date(period.value.endsAt) : null)),
-    isLoading: computed(() => !signedOut.value && Boolean(billing.getWithdrawal) && read.isLoading.value),
+    isLoading: state.isLoading,
+    isReady: state.isReady,
     isPending,
-    error: computed(() => failure.value ?? read.error.value),
+    error: state.error,
     withdrawnAt,
     withdraw: () => run(async () => {
       if (!runWithdraw) notConfigured('withdraw')
