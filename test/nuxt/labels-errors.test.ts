@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, type PropType } from 'vue'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
+import { ConvexError } from 'convex/values'
 import { backendError } from '#hub/errors'
 import { LABELS } from '#hub/labels'
+import { diagnostics } from '../../src/runtime/core/utils/diagnostics'
 
 // A refusal's sentence in an app without @nuxtjs/i18n, its `errors` labels
 // overridden in app config: the app's labels are searched first, from the
@@ -20,6 +22,8 @@ vi.mock('../../src/runtime/core/composables/use-backend-config', () => ({ useBac
 enableAutoUnmount(afterEach)
 afterEach(() => {
   config.labels = {}
+  diagnostics.enabled = false
+  vi.restoreAllMocks()
 })
 
 const Message = defineComponent({
@@ -31,6 +35,16 @@ const Message = defineComponent({
 })
 const { useLabels } = await import('../../src/runtime/core/composables/use-labels')
 const sentence = (error: unknown) => mount(Message, { props: { error } }).text()
+
+/** The sentence a component shows for a failed action it has words of its own for. */
+const Fallback = defineComponent({
+  props: { error: { type: null as unknown as PropType<unknown>, required: true } },
+  setup(props) {
+    const { errorMessage } = useLabels('errors')
+    return () => h('p', errorMessage(props.error, 'The gift could not be claimed.'))
+  },
+})
+const sentenceOr = (error: unknown) => mount(Fallback, { props: { error } }).text()
 
 const required = backendError('invalid_input', { field: 'email', reason: 'required' })
 const paused = backendError('unavailable', { service: 'checkout', reason: 'checkout_paused' })
@@ -75,5 +89,43 @@ describe('an app\'s errors labels', () => {
     expect(sentence(paused)).toBe(LABELS.errors.unavailable_checkout_paused)
     expect(sentence(required)).toBe(LABELS.errors.invalid_input_required)
     expect(sentence(backendError('insufficient_credits', { balance: 2, need: 5 }))).toBe('Not enough credits: 2 left, 5 needed. Top up to continue.')
+  })
+})
+
+describe('errorMessage with a fallback', () => {
+  it('says the fallback for a failure with no code and no sentence of its own, never the error\'s own message', () => {
+    for (const crash of [new Error('[CONVEX A(billing:claimGift)] Server Error'), new Error('Network down', { cause: { message: 'Network down', status: 503, statusText: 'Service Unavailable' } }), 'a string', null]) {
+      expect(sentenceOr(crash)).toBe('The gift could not be claimed.')
+      expect(sentence(crash)).toBe('Something went wrong.')
+    }
+    // An app's own sentence for the generic failure, where a component has none.
+    config.labels = { errors: { unavailable_unexpected: 'That did not work (app).' } }
+    expect(sentence(new Error('boom'))).toBe('That did not work (app).')
+    expect(sentenceOr(new Error('boom'))).toBe('The gift could not be claimed.')
+  })
+
+  it('keeps a refusal\'s sentence and an app\'s own over the fallback', () => {
+    expect(sentenceOr(backendError('forbidden', { reason: 'not_member' }))).toBe('You\'re not a member of this workspace.')
+    expect(sentenceOr(new ConvexError('That gift was claimed already.'))).toBe('That gift was claimed already.')
+    // A composable's `error`, already read.
+    expect(sentenceOr({ code: 'unavailable', data: { service: 'backend', reason: 'unexpected' }, message: 'Something went wrong.' })).toBe('The gift could not be claimed.')
+    expect(sentenceOr({ code: 'rate_limited', data: { retryAfter: 3000 }, message: 'Too many requests. Try again in 3 seconds.' })).toBe('Too many requests. Try again in 3 seconds.')
+  })
+
+  it('logs the original error once in development, where the sentence says nothing of the cause', () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const crash = new Error('boom')
+    expect(sentenceOr(crash)).toBe('The gift could not be claimed.')
+    expect(logged).not.toHaveBeenCalled()
+
+    diagnostics.enabled = true
+    expect(sentenceOr(crash)).toBe('The gift could not be claimed.')
+    expect(sentence(crash)).toBe('Something went wrong.')
+    expect(logged.mock.calls).toEqual([['[nuxt-backend] unexpected failure:', crash]])
+    // A refusal is no surprise: nothing to log.
+    sentence(backendError('forbidden', { reason: 'not_member' }))
+    expect(logged).toHaveBeenCalledTimes(1)
+    // Development keeps the package's setup message, which a fallback does not hide.
+    expect(sentenceOr(new Error('[nuxt-backend] useGifts(): the backend exports no `claimGift`.'))).toContain('`claimGift`')
   })
 })

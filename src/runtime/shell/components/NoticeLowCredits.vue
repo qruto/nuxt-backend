@@ -7,7 +7,7 @@ import { useBackendConfig } from '../../core/composables/use-backend-config'
 import { useBackendPagePath } from '../../core/composables/use-backend-page-path'
 import { useBilling } from '../../billing/composables/use-billing'
 import { useCredits } from '../../billing/composables/use-credits'
-import { refusalText, useLabels } from '../../core/composables/use-labels'
+import { useLabels } from '../../core/composables/use-labels'
 import { usePricing } from '../../billing/composables/use-pricing'
 import { holdsFocus, returnFocus } from '../../core/utils/focus-return'
 import { useMeterUnit } from '../../billing/utils/meter-unit'
@@ -119,7 +119,7 @@ async function topUp(): Promise<void> {
     if (url) emit('topped-up', url)
   }
   catch (failure) {
-    failed.value = () => refusalText(labels, failure, t('topUpFailed'))
+    failed.value = () => labels.errorMessage(failure, t('topUpFailed'))
     emit('error', failed.value())
   }
   finally {

@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, useId } from 'vue'
 import { busyAttributes } from '../../core/a11y'
 import { type LiveAnnouncement, useAnnouncements } from '../../email/composables/use-announcements'
-import { refusalText, useLabels } from '../../core/composables/use-labels'
+import { useLabels } from '../../core/composables/use-labels'
 import { focusDropped, holdsFocus, returnFocus } from '../../core/utils/focus-return'
 import { useShownFirst } from '../utils/shown-first'
 import { VNodes } from '../../core/utils/vnodes'
@@ -46,7 +46,7 @@ async function dismiss(id: string): Promise<void> {
     await notices.dismiss(id)
   }
   catch (error) {
-    failed.value = () => refusalText(labels, error, t('dismissFailed'))
+    failed.value = () => labels.errorMessage(error, t('dismissFailed'))
     return
   }
   await nextTick()

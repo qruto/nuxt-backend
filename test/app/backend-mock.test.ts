@@ -274,7 +274,9 @@ describe('workspaces', () => {
     const backend = createBackendMock({ user: {} })
     backend.fail('useActiveOrganization', { status: 500, message: 'Database down', statusText: 'Internal Server Error' })
     const workspace = inSetup(() => useWorkspace())
-    expect(workspace.error.value).toMatchObject({ code: 'unavailable', message: 'Database down' })
+    // The auth client's own text is a developer's: the person reads the catalog's sentence.
+    expect(workspace.error.value).toMatchObject({ code: 'unavailable', message: 'Something went wrong.' })
+    expect((workspace.error.value as { cause?: unknown }).cause).toMatchObject({ message: 'Database down' })
   })
 })
 

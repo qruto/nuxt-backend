@@ -2,6 +2,7 @@
 import { computed, h, onMounted, ref, shallowRef } from 'vue'
 import { useLabels, valueLabel, type BackendLabels, type LabelOverrides } from '../../../core/composables/use-labels'
 import { useWorkspace, type InvitationDetails } from '../../composables/use-workspace'
+import { failureOf, isUnworded } from '../../../core/utils/backend-error'
 import { SingleRoot, VNodes } from '../../../core/utils/vnodes'
 import { provideInvitationLabels, type AcceptInvitationSlots, type InvitationState, type InvitationView } from './accept-invitation'
 
@@ -49,6 +50,8 @@ const invitation = ref<InvitationDetails | null>(null)
 // What went wrong, worded when it renders: a locale switch rewords it.
 const failed = shallowRef<unknown>(null)
 const failure = computed(() => (failed.value === null ? '' : errorMessage(failed.value)))
+// "Something went wrong: <why>", or that sentence once when the failure says no more than it.
+const failureText = computed(() => (failed.value !== null && isUnworded(failureOf(failed.value)) ? failure.value : t('failed', { message: failure.value })))
 const pending = ref(false)
 // Which answer is on its way, so its button says so.
 const answering = ref<'accept' | 'decline' | null>(null)
@@ -161,7 +164,7 @@ const invited = computed(() => {
           data-invitation="message"
           role="alert"
         >
-          {{ t('failed', { message: failure }) }}
+          {{ failureText }}
         </p>
         <p
           v-else-if="state === 'accepted'"

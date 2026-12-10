@@ -4,7 +4,8 @@ import { findLabel, formatLabel, type LabelParams, type LabelTree } from '../../
 import type { BackendLabels, LabelGroup, LabelGroupOverrides, LabelKey } from '../../../convex/labels/index.js'
 import { translateBackendError } from '../../../convex/core/errors.js'
 import { intlLocaleOf } from '../utils/active-locale'
-import { failureOf, getBackendError, refusalMessage } from '../utils/backend-error'
+import { type BackendError, failureOf, isUnexpected, isUnworded } from '../utils/backend-error'
+import { logOriginal } from '../utils/diagnostics'
 import { englishLabels } from '../utils/label-registry'
 import { useBackendConfig } from './use-backend-config'
 
@@ -35,9 +36,10 @@ export interface UseLabelsReturn<G extends LabelGroup> {
    * composable's `error`, or anything a call threw, read the way a
    * composable reads it. A catalog refusal reads through the `errors` group;
    * a sentence written for the person stays as written; a failure without a
-   * code reads as `errors.unavailable_unexpected`.
+   * code reads as `fallback` when one is given (a component's own sentence
+   * for the action that failed), else as `errors.unavailable_unexpected`.
    */
-  errorMessage: (error: unknown) => string
+  errorMessage: (error: unknown, fallback?: string) => string
   /**
    * The label at `group.key` of any group, or `null` when no source has it
    * (not the component's `labels`, not `appConfig.backend.labels`, not a
@@ -238,13 +240,18 @@ export function useLabels<G extends LabelGroup>(group: G, overrides?: MaybeRefOr
     return resolve(groupName as LabelGroup, rest.join('.'), params, undefined, sources)
   }
   // The app's own labels first, each source from its most specific key to the code's, then the package's.
-  const errorMessage = (error: unknown): string =>
-    translateBackendError(
-      (isFailure(error) ? error : failureOf(error)) as Parameters<typeof translateBackendError>[0],
+  const errorMessage = (error: unknown, fallback?: string): string => {
+    const failure = (isFailure(error) ? error : failureOf(error)) as BackendError
+    // The sentence says nothing of the cause, which a component that caught the error shows nowhere else.
+    if (isUnexpected(failure)) logOriginal('[nuxt-backend] unexpected failure:', (failure as { cause?: unknown }).cause)
+    if (fallback !== undefined && isUnworded(failure)) return fallback
+    return translateBackendError(
+      failure,
       anyGroup,
       (key, params) => anyGroup(key, params, 'overrides'),
       (key, params) => anyGroup(key, params, 'messages'),
     )
+  }
 
   const lookup = (key: string, params: LabelParams = {}): string | null => {
     if (!/^[A-Z]\w*(?:\.\w+)+$/i.test(key)) return null
@@ -253,18 +260,6 @@ export function useLabels<G extends LabelGroup>(group: G, overrides?: MaybeRefOr
   }
 
   return { t, rich, errorMessage, lookup, locale } as UseLabelsReturn<G>
-}
-
-/**
- * The sentence a billing component shows for a failed action: a catalog
- * refusal through the `errors` labels, else the text the error carries
- * (an app's own `ConvexError`, a provider's message), else `fallback`,
- * else `errors.unavailable_unexpected`.
- *
- * @internal
- */
-export function refusalText(labels: Pick<UseLabelsReturn<LabelGroup>, 'errorMessage'>, error: unknown, fallback?: string): string {
-  return getBackendError(error) ? labels.errorMessage(error) : refusalMessage(error, fallback ?? labels.errorMessage(null))
 }
 
 /**

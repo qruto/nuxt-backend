@@ -9,7 +9,8 @@ import type {
 } from '../../../convex/email/announcements/index'
 import { useActionState } from '../../core/utils/action-state'
 import type { BackendError } from '../../core/utils/backend-error'
-import { absentQuery, diagnostics, useLiveQuery } from '../../core/utils/live-query'
+import { diagnostics } from '../../core/utils/diagnostics'
+import { absentQuery, useLiveQuery } from '../../core/utils/live-query'
 import { useApiNamespace, useBackendNamespace } from '../../core/utils/namespace'
 
 export type {

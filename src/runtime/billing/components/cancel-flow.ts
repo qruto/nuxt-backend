@@ -3,7 +3,7 @@ import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
 import { toMajorUnits } from '../../../convex/core/money.js'
 import { busyAttributes } from '../../core/a11y'
 import { type BillingApi, type CancellationReason, type SaveOffer, useBilling } from '../composables/use-billing'
-import { refusalText, useLabels, type BackendLabels, type LabelOverrides, type UseLabelsReturn } from '../../core/composables/use-labels'
+import { useLabels, type BackendLabels, type LabelOverrides, type UseLabelsReturn } from '../../core/composables/use-labels'
 import { formatDate, formatNumber } from '../../core/utils/format'
 import { useLiveQuery } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
@@ -142,7 +142,7 @@ export function useCancelFlow(options: CancelFlowOptions = {}): UseCancelFlowRet
       await work()
     }
     catch (failure) {
-      error.value = refusalText(labels, failure, t('failed'))
+      error.value = labels.errorMessage(failure, t('failed'))
       options.onError?.(error.value)
     }
     finally {

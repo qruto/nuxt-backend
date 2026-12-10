@@ -2,7 +2,7 @@ import { computed, type ComputedRef, ref, type Ref, useId } from 'vue'
 import { busyAttributes } from '../../core/a11y'
 import { formatDate } from '../../core/utils/format'
 import { useBilling, type WithdrawalPeriod } from '../composables/use-billing'
-import { refusalText, useLabels, type BackendLabels, type LabelOverrides, type UseLabelsReturn } from '../../core/composables/use-labels'
+import { useLabels, type BackendLabels, type LabelOverrides, type UseLabelsReturn } from '../../core/composables/use-labels'
 import { useWithdrawal } from '../composables/use-withdrawal'
 
 /** `useWithdrawalButton()`: the EU withdrawal button's state, its actions and what its controls carry. */
@@ -79,7 +79,7 @@ export function useWithdrawalButton(options: { labels?: () => LabelOverrides<Bac
         options.onWithdrawn?.(at)
       }
       catch (failure) {
-        error.value = refusalText(labels, failure, t('failed'))
+        error.value = labels.errorMessage(failure, t('failed'))
         options.onError?.(error.value)
       }
     },

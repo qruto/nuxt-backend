@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h, nextTick, ref, toValue, type MaybeRefOrGetter } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { ConvexError } from 'convex/values'
+import { diagnostics } from '../../src/runtime/core/utils/diagnostics'
 
 const user = ref<Record<string, unknown> | null>({ email: 'ada@example.com', emailVerified: false })
 
@@ -332,7 +333,16 @@ describe('useSessions', () => {
   it('says what to export when revokeSession is missing', async () => {
     const sessions = withSessions({ listSessions: 'auth:listSessions' } as never)
     await expect(sessions.revoke('s-other')).rejects.toThrow('needs `revokeSession`')
-    expect(sessions.error.value?.message).toContain('[nuxt-backend] Revoking a session needs `revokeSession`')
+    // Production words it for a person; development says what to export.
+    expect(sessions.error.value?.message).toBe('Something went wrong.')
+    diagnostics.enabled = true
+    try {
+      await expect(sessions.revoke('s-other')).rejects.toThrow('needs `revokeSession`')
+      expect(sessions.error.value?.message).toContain('[nuxt-backend] Revoking a session needs `revokeSession`')
+    }
+    finally {
+      diagnostics.enabled = false
+    }
   })
 
   it('puts a failed read in error instead of throwing', () => {
@@ -395,7 +405,8 @@ describe('useSessions', () => {
 
     client.revokeOtherSessions.mockResolvedValueOnce({ error: { message: 'nope' } })
     await expect(sessions.revokeOthers()).rejects.toThrow('nope')
-    expect(sessions.error.value?.message).toBe('nope')
+    // The auth client's own text stays on what was thrown; `error` words it for the person.
+    expect(sessions.error.value?.message).toBe('Something went wrong.')
 
     client.revokeOtherSessions.mockResolvedValueOnce({ error: { status: 429, statusText: 'Too Many Requests', message: 'Too many requests', retryAfter: 5000 } })
     await expect(sessions.revokeOthers()).rejects.toThrow()
@@ -483,7 +494,8 @@ describe('useEmailChange', () => {
     client.emailOtp.requestEmailChange.mockResolvedValueOnce({ data: null, error: { status: 400, message: 'Invalid OTP', statusText: 'Bad Request' } })
     await expect(change.confirmCurrent()).resolves.toBeUndefined()
     expect(change.step.value).toBe('confirm-current')
-    expect(change.error.value?.message).toBe('Invalid OTP')
+    // A body without a code is no refusal the catalog knows: its text is the auth client's, not the person's.
+    expect(change.error.value?.message).toBe('Something went wrong.')
     expect(change.isPending.value).toBe(false)
 
     client.emailOtp.requestEmailChange.mockResolvedValueOnce({ data: null, error: { status: 429, retryAfter: 61_000, statusText: 'Too Many Requests' } })

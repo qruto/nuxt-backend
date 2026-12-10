@@ -8,7 +8,7 @@ import type { PricedPack, PricedPlan, PricedPromotion, Pricing } from '../../../
 import { failureOf, type BackendError } from '../../core/utils/backend-error'
 import { useActiveLocale } from '../../core/utils/active-locale'
 import { currencyCode, visitorCurrency } from '../utils/currency'
-import { diagnostics } from '../../core/utils/live-query'
+import { diagnostics } from '../../core/utils/diagnostics'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { askedInterval, onSite, pricingBindings, promotionRuns, shownInterval, usePageClock, type PricingBindings } from '../utils/pricing-bindings'
 import { useAuthSession } from '../../auth/utils/auth-session'

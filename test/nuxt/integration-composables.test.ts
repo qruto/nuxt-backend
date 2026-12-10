@@ -18,7 +18,7 @@ import { type SandboxInboxApi, useSandboxInbox } from '../../src/runtime/email/c
 import { useGifts } from '../../src/runtime/billing/composables/use-gifts'
 import { useSearch } from '../../src/runtime/data/composables/use-search'
 import { useWorkflowStatus } from '../../src/runtime/data/composables/use-workflow'
-import { diagnostics } from '../../src/runtime/core/utils/live-query'
+import { diagnostics } from '../../src/runtime/core/utils/diagnostics'
 
 /** The session the provider history is read as: its account and its active workspace. */
 const reader = vi.hoisted(() => ({ workspace: undefined as unknown as { value: string } }))

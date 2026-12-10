@@ -2,7 +2,7 @@
 import { computed, useId } from 'vue'
 import { busyAttributes } from '../../core/a11y'
 import { GIFT_MESSAGE_MAX, useGiftForm, type GiftField } from '../composables/use-gift-form'
-import { refusalText, useLabels, type BackendLabels, type LabelKey, type LabelOverrides } from '../../core/composables/use-labels'
+import { useLabels, type BackendLabels, type LabelKey, type LabelOverrides } from '../../core/composables/use-labels'
 
 /**
  * The gift form: a credit pack or a plan pass with its length (the lengths
@@ -42,7 +42,7 @@ const { t } = labels
 const uid = useId()
 const id = (part: string) => `${uid}-${part}`
 
-const problem = computed(() => (form.error.value ? refusalText(labels, form.error.value, t('sendFailed')) : null))
+const problem = computed(() => (form.error.value ? labels.errorMessage(form.error.value, t('sendFailed')) : null))
 /** What a field carries when the refusal names it: invalid, described by the alert. */
 const invalid = (field: GiftField): { 'aria-invalid'?: 'true', 'aria-describedby'?: string } => (form.invalidField.value === field ? { 'aria-invalid': 'true', 'aria-describedby': id('error') } : {})
 

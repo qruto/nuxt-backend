@@ -209,7 +209,7 @@ describe('extended useAuth', () => {
     const auth = inSetup(() => useAuth())
     client.updateUser.mockResolvedValueOnce({ data: null, error: { status: 400, message: 'Bad name', statusText: 'Bad Request' } })
     await expect(auth.updateUser({ name: '' })).rejects.toThrow('Bad name')
-    expect(auth.error.value?.message).toBe('Bad name')
+    expect(auth.error.value?.message).toBe('Something went wrong.')
     user.value = null
     await nextTick()
     expect(auth.error.value).toBeNull()
@@ -470,7 +470,7 @@ describe('useWorkspace', () => {
     user.value = { id: 'u1' }
     activeOrganization.value = { data: null, isPending: false, error: { status: 500, message: 'Database down', statusText: 'Internal Server Error' } }
     const organization = inSetup(() => useWorkspace())
-    expect(organization.error.value).toMatchObject({ code: 'unavailable', message: 'Database down' })
+    expect(organization.error.value).toMatchObject({ code: 'unavailable', message: 'Something went wrong.' })
 
     // An action's failure goes over the read's.
     client.organization.setActive.mockResolvedValueOnce({ data: null, error: { status: 403, code: 'NOT_A_MEMBER', message: 'Not a member', statusText: 'Forbidden' } })

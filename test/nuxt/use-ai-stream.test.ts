@@ -8,6 +8,7 @@ import { ConvexVueClient } from 'nuxt-convex-module/client'
 import { failClientQuery, mountWithConvex } from '../helpers/vue_test_utils'
 import { silentConnectLogger } from '../helpers/silent-logger'
 import { useAiStream } from '../../src/runtime/ai/composables/use-ai-stream'
+import { diagnostics } from '../../src/runtime/core/utils/diagnostics'
 
 // useAiStream against a real client: the start action and the persisted body
 // go through ConvexVueClient (the body seeded as an optimistic result), and
@@ -134,7 +135,16 @@ describe('useAiStream', () => {
 
     endpoint.value = undefined
     await expect(result.start()).rejects.toThrow(/no stream endpoint/)
-    expect(result.error.value).toMatchObject({ code: 'unavailable', message: expect.stringMatching(/no stream endpoint/) })
+    // Production words it for a person; development says what to configure.
+    expect(result.error.value).toMatchObject({ code: 'unavailable', message: 'Something went wrong.' })
+    diagnostics.enabled = true
+    try {
+      await expect(result.start()).rejects.toThrow(/no stream endpoint/)
+      expect(result.error.value).toMatchObject({ code: 'unavailable', message: expect.stringMatching(/no stream endpoint/) })
+    }
+    finally {
+      diagnostics.enabled = false
+    }
     expect(result.status.value).toBe('error')
     expect(result.isPending.value).toBe(false)
 

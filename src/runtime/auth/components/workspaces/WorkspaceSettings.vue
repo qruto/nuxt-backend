@@ -7,7 +7,7 @@ import { useBilling } from '../../../billing/composables/use-billing'
 import { useBillingSection } from '../../../billing/composables/use-billing-section'
 import { useCredits } from '../../../billing/composables/use-credits'
 import { useFeatures } from '../../../billing/composables/use-features'
-import { refusalText, useLabels, type BackendLabels, type LabelKey, type LabelOverrides } from '../../../core/composables/use-labels'
+import { useLabels, type BackendLabels, type LabelKey, type LabelOverrides } from '../../../core/composables/use-labels'
 import { useWorkspace, type Workspace } from '../../composables/use-workspace'
 import { useSettingsMessage } from '../../utils/settings-message'
 import { workspaceSlug } from '../../utils/slug'
@@ -97,7 +97,7 @@ async function run(key: string, busy: () => string, action: () => Promise<unknow
     if (okText) note.value = { ok: true, text: okText }
   }
   catch (e) {
-    note.value = { ok: false, text: () => refusalText(labels, e) }
+    note.value = { ok: false, text: () => labels.errorMessage(e) }
     emit('error', message.value!.text)
   }
   finally {

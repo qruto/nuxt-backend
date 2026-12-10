@@ -2,12 +2,7 @@ import type { FunctionArgs, FunctionReference, FunctionReference_future, Functio
 import { computed, isRef, toValue, watch, type ComputedRef, type MaybeRefOrGetter } from 'vue'
 import { useQuery_experimental } from 'nuxt-convex-module/client'
 import { type BackendError, failureOf, isUnexpected } from './backend-error'
-
-/**
- * Whether the development-only diagnostics run: `import.meta.dev`, read
- * once. A flag on an object so the tests can turn them on.
- */
-export const diagnostics = { enabled: Boolean(import.meta.dev) }
+import { diagnostics, logOriginal } from './diagnostics'
 
 /** A live query as composable state. */
 export interface LiveQuery<T> {
@@ -43,7 +38,7 @@ export function useLiveQuery<Query extends FunctionReference<'query'> | Function
       const key = original instanceof Error ? original.message : String(original)
       if (logged.has(key)) return
       logged.add(key)
-      console.error('[nuxt-backend] query failed:', original)
+      logOriginal('[nuxt-backend] query failed:', original)
     }, { immediate: true })
   }
 

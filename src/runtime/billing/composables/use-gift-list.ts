@@ -2,7 +2,7 @@ import { computed, type ComputedRef, ref, type Ref, toValue, type MaybeRefOrGett
 import { formatDate } from '../../core/utils/format'
 import type { ReceivedGift, SentGift } from './use-billing'
 import { useGifts } from './use-gifts'
-import { type LabelGroupOverrides, refusalText, useLabels } from '../../core/composables/use-labels'
+import { type LabelGroupOverrides, useLabels } from '../../core/composables/use-labels'
 import { usePricing } from './use-pricing'
 import { useReauthentication } from '../../auth/composables/use-reauthentication'
 import { useWorkspace } from '../../auth/composables/use-workspace'
@@ -203,7 +203,7 @@ export function useGiftList(options: UseGiftListOptions = {}): UseGiftListReturn
       return result
     }
     catch (error) {
-      failure.value = refusalText(labels, error, t('actionFailed'))
+      failure.value = labels.errorMessage(error, t('actionFailed'))
       return undefined
     }
     finally {

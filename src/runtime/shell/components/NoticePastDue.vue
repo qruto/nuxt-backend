@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { busyAttributes } from '../../core/a11y'
 import { useBilling } from '../../billing/composables/use-billing'
-import { refusalText, useLabels } from '../../core/composables/use-labels'
+import { useLabels } from '../../core/composables/use-labels'
 import { VNodes } from '../../core/utils/vnodes'
 import { type PastDueNoticeContext, turnedOff } from './notices'
 
@@ -31,7 +31,7 @@ async function portal(): Promise<void> {
     await billing.portal({ redirect: true })
   }
   catch (failure) {
-    failed.value = refusalText(labels, failure)
+    failed.value = labels.errorMessage(failure)
   }
   finally {
     isPending.value = false

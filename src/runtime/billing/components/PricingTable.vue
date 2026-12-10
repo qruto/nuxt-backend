@@ -8,7 +8,7 @@ import { useBilling } from '../composables/use-billing'
 import { useCampaign } from '../composables/use-campaign'
 import { useCredits } from '../composables/use-credits'
 import { useExperimentDiscount } from '../../flags/composables/use-experiment'
-import { refusalText, useLabels, type BackendLabels, type LabelKey, type LabelOverrides } from '../../core/composables/use-labels'
+import { useLabels, type BackendLabels, type LabelKey, type LabelOverrides } from '../../core/composables/use-labels'
 import { usePlanChange } from '../composables/use-plan-change'
 import { usePricing, type PricedOffer, type PricedPlan, type PricingInterval, type PricingSuccessUrls, type UsePricingReturn } from '../composables/use-pricing'
 import { busyAttributes } from '../../core/a11y'
@@ -289,7 +289,7 @@ async function run(key: string, busy: () => string, action: () => Promise<unknow
     await action()
   }
   catch (e) {
-    error.value = () => refusalText(labels, e)
+    error.value = () => labels.errorMessage(e)
     emit('error', error.value())
   }
   finally {
