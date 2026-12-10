@@ -4,6 +4,8 @@ import { anyApi } from 'convex/server'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import { getBackendError } from '#hub/errors'
 import type { api as Api, internal as Internal } from '../fixtures/zero-scaffold/backend/_generated/api'
+import { signDelivery } from '../fixtures/polar-fake/deliver'
+import { signingSecret } from '../helpers/secrets'
 import schema from '../fixtures/zero-scaffold/backend/schema'
 
 // An app on the zero-scaffold layout, run as it is written:
@@ -35,6 +37,9 @@ async function refusal(call: Promise<unknown>) {
   return read ? { code: read.code, ...read.data, message: undefined } : { thrown: String(error) }
 }
 
+/** The secret a deployment that once had billing still holds: the provider signs its deliveries with it. */
+const BILLING_SECRET = signingSecret()
+
 let t: ReturnType<typeof testApp>
 
 beforeEach(() => {
@@ -42,6 +47,10 @@ beforeEach(() => {
   vi.stubEnv('AUTH_SECRET', 'a-test-secret-that-is-long-enough-1234')
   vi.stubEnv('SITE_URL', 'https://app.example.com')
   vi.stubEnv('CONVEX_SITE_URL', 'https://example.convex.site')
+  // Billing's variables are still on the deployment, one of them stale: the app has no `billing` key, so none is read.
+  vi.stubEnv('BILLING_WEBHOOK_SECRET', BILLING_SECRET)
+  vi.stubEnv('BILLING_ACCESS_TOKEN', 'polar_oat_left_behind')
+  vi.stubEnv('BILLING_PROVIDER', 'a-provider-long-gone')
   vi.spyOn(console, 'info').mockImplementation(() => {})
   vi.spyOn(console, 'warn').mockImplementation(() => {})
   t = testApp()
@@ -112,12 +121,32 @@ describe('the packaged router', () => {
     expect((await t.fetch('/nowhere')).status).toBe(404)
   })
 
-  test('mounts the webhooks: an unsigned delivery is refused, not unrouted', async () => {
+  test('mounts the email webhook: an unsigned delivery is refused, not unrouted', async () => {
     const email = await t.fetch('/email/events', { method: 'POST', body: '{}' })
-    const billing = await t.fetch('/billing/events', { method: 'POST', body: '{}' })
-    expect([email.status, billing.status]).not.toContain(404)
+    expect(email.status).not.toBe(404)
     expect(email.status).toBeGreaterThanOrEqual(400)
-    expect(billing.status).toBeGreaterThanOrEqual(400)
+  })
+
+  test('fails the billing webhook closed while the app has no `billing` key: a correctly signed delivery is refused and nothing is done with it', async () => {
+    // What the provider would send, signed with the secret the deployment holds: on an app with
+    // billing, this signature is what lets a delivery in (test/convex-component/billing-provider-records.test.ts).
+    const id = 'msg_2yZ8XoQ4nB1cR7dL0aWk'
+    const at = new Date()
+    const body = JSON.stringify({ type: 'subscription.active', timestamp: at.toISOString(), data: { id: 'sub_1', status: 'active', customerId: 'cus_1', productId: 'prod_1' } })
+    const response = await t.fetch('/billing/events', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'webhook-id': id, 'webhook-timestamp': String(Math.floor(at.getTime() / 1000)), 'webhook-signature': signDelivery(BILLING_SECRET, id, at, body) },
+      body,
+    })
+    expect(response.status).toBe(503)
+    expect(await response.json()).toEqual({ code: 'unavailable', service: 'billing', reason: 'unconfigured' })
+    // Nothing was logged as delivered, and nothing was queued to act on it.
+    const boss = await asUser(t, { role: 'admin' })
+    expect(await boss.query(api.backend.getWebhookDeliveries, {})).toEqual([])
+    expect(await t.run(async ctx => ctx.db.system.query('_scheduled_functions').collect())).toEqual([])
+    // Unsigned, it answers the same: the refusal comes before the delivery is read.
+    const unsigned = await t.fetch('/billing/events', { method: 'POST', body: '{}' })
+    expect([unsigned.status, await unsigned.json()]).toEqual([503, { code: 'unavailable', service: 'billing', reason: 'unconfigured' }])
   })
 
   test('answers the AI stream as unconfigured while the app has no `ai` key', async () => {
@@ -142,9 +171,16 @@ describe('a domain the options leave out', () => {
     expect(await refusal(ada.query(api.notes.plans, {}))).toMatchObject({ code: 'unavailable', service: 'billing', reason: 'unconfigured' })
   })
 
-  test('leaves its internal functions to the package', async () => {
-    // The component's cron wakes the sweep whether or not the app sells gifts: nothing is due, and it ends.
-    expect(await t.action(internal.backend.runGiftSweep, {})).toBeNull()
+  test('refuses its internal functions too: nothing was built to stand behind them', async () => {
+    // Nothing of the package calls one on an app without the domain; `npx convex run` gets the reason.
+    expect(await refusal(t.action(internal.backend.runGiftSweep, {}))).toMatchObject({ code: 'unavailable', service: 'billing', reason: 'unconfigured' })
+    expect(await refusal(t.action(internal.backend.resyncEntitlements, {}))).toMatchObject({ code: 'unavailable', service: 'billing', reason: 'unconfigured' })
+  })
+
+  test('refuses the functions of an option left out, by the domain the option belongs to', async () => {
+    // No `admin.reports`: the report functions are deployed and say what is missing.
+    expect(await refusal(t.query(api.backend.getReports, {}))).toMatchObject({ code: 'unavailable', service: 'admin', reason: 'unconfigured' })
+    expect(await refusal(t.mutation(api.backend.reportContent, {} as never))).toMatchObject({ code: 'unavailable', service: 'admin', reason: 'unconfigured' })
   })
 })
 

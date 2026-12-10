@@ -6,7 +6,8 @@
       "kind": "action",
       "visibility": "public",
       "args": "fc0c5d66ab3e286d",
-      "returns": "bcde375ebd4cbacf"
+      "returns": "bcde375ebd4cbacf",
+      "needs": "billing"
     },
     {
       "name": "admitEmails",
@@ -23,6 +24,15 @@
       "visibility": "public",
       "args": "83b9496ea233184e",
       "returns": null
+    },
+    {
+      "name": "appealDecision",
+      "domain": "admin",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "6bf5cf0b199c37a1",
+      "returns": "bcde375ebd4cbacf",
+      "needs": "admin.reports"
     },
     {
       "name": "authConfig",
@@ -54,7 +64,8 @@
       "kind": "action",
       "visibility": "public",
       "args": "30bd241cd1372db9",
-      "returns": null
+      "returns": null,
+      "needs": "billing"
     },
     {
       "name": "cancelPendingChange",
@@ -62,7 +73,8 @@
       "kind": "action",
       "visibility": "public",
       "args": "cf4f59da78824b17",
-      "returns": null
+      "returns": null,
+      "needs": "billing"
     },
     {
       "name": "cancelSubscription",
@@ -70,7 +82,8 @@
       "kind": "action",
       "visibility": "public",
       "args": "aec210c8fc2e565a",
-      "returns": "4f6b6883d4fca959"
+      "returns": "4f6b6883d4fca959",
+      "needs": "billing"
     },
     {
       "name": "changeGiftRecipient",
@@ -78,7 +91,8 @@
       "kind": "action",
       "visibility": "public",
       "args": "d55a6afb07289b63",
-      "returns": null
+      "returns": null,
+      "needs": "billing"
     },
     {
       "name": "checkInvite",
@@ -102,7 +116,8 @@
       "kind": "action",
       "visibility": "public",
       "args": "b53e13e238394180",
-      "returns": null
+      "returns": null,
+      "needs": "billing"
     },
     {
       "name": "claimReferral",
@@ -110,7 +125,8 @@
       "kind": "mutation",
       "visibility": "public",
       "args": "6f1de6fdccdb2666",
-      "returns": null
+      "returns": null,
+      "needs": "referrals"
     },
     {
       "name": "completeOnboarding",
@@ -135,6 +151,24 @@
       "visibility": "public",
       "args": "4ffafafa0bacec7a",
       "returns": null
+    },
+    {
+      "name": "decideAppeal",
+      "domain": "admin",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "fc9c31fdfbac0106",
+      "returns": "bcde375ebd4cbacf",
+      "needs": "admin.reports"
+    },
+    {
+      "name": "decideReport",
+      "domain": "admin",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "07a1ec19b65e3905",
+      "returns": "bcde375ebd4cbacf",
+      "needs": "admin.reports"
     },
     {
       "name": "declineWaitlist",
@@ -217,12 +251,22 @@
       "returns": "747b30d1f4904d56"
     },
     {
+      "name": "flagCrime",
+      "domain": "admin",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "4969620e64e70e69",
+      "returns": "bcde375ebd4cbacf",
+      "needs": "admin.reports"
+    },
+    {
       "name": "generateCheckoutLink",
       "domain": "billing",
       "kind": "action",
       "visibility": "public",
       "args": "21362f7c373a89f2",
-      "returns": "54a27eed635f2569"
+      "returns": "54a27eed635f2569",
+      "needs": "billing"
     },
     {
       "name": "generateCustomerPortalUrl",
@@ -230,7 +274,8 @@
       "kind": "action",
       "visibility": "public",
       "args": "b59d01022c4862cc",
-      "returns": "54a27eed635f2569"
+      "returns": "54a27eed635f2569",
+      "needs": "billing"
     },
     {
       "name": "generateUploadUrl",
@@ -297,6 +342,15 @@
       "returns": null
     },
     {
+      "name": "getAppeal",
+      "domain": "admin",
+      "kind": "query",
+      "visibility": "public",
+      "args": "220a4e46249e56ca",
+      "returns": null,
+      "needs": "admin.reports"
+    },
+    {
       "name": "getAuthUser",
       "domain": "auth",
       "kind": "query",
@@ -310,7 +364,8 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": null
+      "returns": null,
+      "needs": "billing"
     },
     {
       "name": "getBillingConsole",
@@ -318,7 +373,8 @@
       "kind": "query",
       "visibility": "public",
       "args": "8d49614b92e13c35",
-      "returns": null
+      "returns": null,
+      "needs": "billing"
     },
     {
       "name": "getCancelFlow",
@@ -326,7 +382,8 @@
       "kind": "query",
       "visibility": "public",
       "args": "cf4f59da78824b17",
-      "returns": "e8b31a5bdc1e4fc6"
+      "returns": "e8b31a5bdc1e4fc6",
+      "needs": "billing"
     },
     {
       "name": "getConfiguredProducts",
@@ -334,7 +391,8 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": null
+      "returns": null,
+      "needs": "billing"
     },
     {
       "name": "getConsentTerms",
@@ -358,7 +416,8 @@
       "kind": "query",
       "visibility": "public",
       "args": "e78aa252a693279c",
-      "returns": null
+      "returns": null,
+      "needs": "ai"
     },
     {
       "name": "getCredits",
@@ -366,7 +425,8 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": null
+      "returns": null,
+      "needs": "billing"
     },
     {
       "name": "getCurrentSubscription",
@@ -374,7 +434,8 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": null
+      "returns": null,
+      "needs": "billing"
     },
     {
       "name": "getEmailLink",
@@ -414,7 +475,8 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": null
+      "returns": null,
+      "needs": "billing"
     },
     {
       "name": "getFileUrl",
@@ -454,7 +516,8 @@
       "kind": "action",
       "visibility": "public",
       "args": "05d90b8c910b2b07",
-      "returns": null
+      "returns": null,
+      "needs": "billing"
     },
     {
       "name": "getModerationStatement",
@@ -462,7 +525,8 @@
       "kind": "query",
       "visibility": "public",
       "args": "acefabfc02a44459",
-      "returns": null
+      "returns": null,
+      "needs": "ai"
     },
     {
       "name": "getNotificationChannels",
@@ -486,7 +550,8 @@
       "kind": "action",
       "visibility": "public",
       "args": "aec95d7e75640c37",
-      "returns": null
+      "returns": null,
+      "needs": "billing"
     },
     {
       "name": "getPricing",
@@ -494,7 +559,8 @@
       "kind": "query",
       "visibility": "public",
       "args": "d79be52005dcce59",
-      "returns": null
+      "returns": null,
+      "needs": "billing"
     },
     {
       "name": "getPushConfig",
@@ -510,7 +576,8 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": null
+      "returns": null,
+      "needs": "billing"
     },
     {
       "name": "getReferralCode",
@@ -518,7 +585,8 @@
       "kind": "mutation",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": null
+      "returns": null,
+      "needs": "referrals"
     },
     {
       "name": "getReferralConsole",
@@ -526,7 +594,8 @@
       "kind": "query",
       "visibility": "public",
       "args": "be97a5eba404c810",
-      "returns": null
+      "returns": null,
+      "needs": "referrals"
     },
     {
       "name": "getReferrals",
@@ -534,7 +603,17 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": null
+      "returns": null,
+      "needs": "referrals"
+    },
+    {
+      "name": "getReports",
+      "domain": "admin",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": null,
+      "needs": "admin.reports"
     },
     {
       "name": "getRevenue",
@@ -542,7 +621,8 @@
       "kind": "action",
       "visibility": "public",
       "args": "e3b79b6fbc1909d2",
-      "returns": null
+      "returns": null,
+      "needs": "billing"
     },
     {
       "name": "getSandboxInbox",
@@ -558,7 +638,8 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": null
+      "returns": null,
+      "needs": "billing"
     },
     {
       "name": "getShareLink",
@@ -598,7 +679,8 @@
       "kind": "action",
       "visibility": "public",
       "args": "ee3f2b62a9910048",
-      "returns": null
+      "returns": null,
+      "needs": "billing"
     },
     {
       "name": "getUser",
@@ -646,7 +728,8 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": "da13fbe023e84568"
+      "returns": "da13fbe023e84568",
+      "needs": "billing"
     },
     {
       "name": "getWorkspace",
@@ -662,7 +745,8 @@
       "kind": "action",
       "visibility": "public",
       "args": "609b9dcc624b871a",
-      "returns": null
+      "returns": null,
+      "needs": "billing"
     },
     {
       "name": "grantConsent",
@@ -718,7 +802,8 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": null
+      "returns": null,
+      "needs": "billing"
     },
     {
       "name": "listFlags",
@@ -734,7 +819,8 @@
       "kind": "query",
       "visibility": "public",
       "args": "e5b5488147c5a859",
-      "returns": null
+      "returns": null,
+      "needs": "ai"
     },
     {
       "name": "listNotifications",
@@ -806,7 +892,8 @@
       "kind": "action",
       "visibility": "public",
       "args": "5c79a2987840e85b",
-      "returns": null
+      "returns": null,
+      "needs": "billing"
     },
     {
       "name": "planWaitlistWave",
@@ -838,7 +925,8 @@
       "kind": "query",
       "visibility": "public",
       "args": "7ce6507fc4db4d21",
-      "returns": null
+      "returns": null,
+      "needs": "referrals"
     },
     {
       "name": "publishAnnouncement",
@@ -870,7 +958,8 @@
       "kind": "action",
       "visibility": "public",
       "args": "7007dd424f3121c5",
-      "returns": null
+      "returns": null,
+      "needs": "billing"
     },
     {
       "name": "replayWebhookDelivery",
@@ -889,12 +978,22 @@
       "returns": "bcde375ebd4cbacf"
     },
     {
+      "name": "reportContent",
+      "domain": "admin",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "d4b7b66a199523f9",
+      "returns": "bcde375ebd4cbacf",
+      "needs": "admin.reports"
+    },
+    {
       "name": "rescheduleGift",
       "domain": "billing",
       "kind": "action",
       "visibility": "public",
       "args": "b14512a01f6a0930",
-      "returns": null
+      "returns": null,
+      "needs": "billing"
     },
     {
       "name": "resendGift",
@@ -902,7 +1001,8 @@
       "kind": "action",
       "visibility": "public",
       "args": "30bd241cd1372db9",
-      "returns": null
+      "returns": null,
+      "needs": "billing"
     },
     {
       "name": "resolveReferral",
@@ -910,7 +1010,8 @@
       "kind": "mutation",
       "visibility": "public",
       "args": "b6daba4adebb2e0a",
-      "returns": null
+      "returns": null,
+      "needs": "referrals"
     },
     {
       "name": "resumeSubscription",
@@ -918,7 +1019,8 @@
       "kind": "action",
       "visibility": "public",
       "args": "cf4f59da78824b17",
-      "returns": null
+      "returns": null,
+      "needs": "billing"
     },
     {
       "name": "resyncEntitlements",
@@ -926,7 +1028,8 @@
       "kind": "action",
       "visibility": "internal",
       "args": "72586dc324ba88ef",
-      "returns": "655daeae807cc409"
+      "returns": "655daeae807cc409",
+      "needs": "billing"
     },
     {
       "name": "revokeInvite",
@@ -958,7 +1061,8 @@
       "kind": "action",
       "visibility": "internal",
       "args": "d714928d76ab84be",
-      "returns": null
+      "returns": null,
+      "needs": "billing"
     },
     {
       "name": "runReferralSweep",
@@ -966,7 +1070,8 @@
       "kind": "action",
       "visibility": "internal",
       "args": "b7cff88cc32e8139",
-      "returns": null
+      "returns": null,
+      "needs": "referrals"
     },
     {
       "name": "sendAnnouncement",
@@ -983,6 +1088,15 @@
       "visibility": "internal",
       "args": "d6880000aae58bbe",
       "returns": null
+    },
+    {
+      "name": "sendNotice",
+      "domain": "admin",
+      "kind": "action",
+      "visibility": "public",
+      "args": "cd9da9f3217063a6",
+      "returns": "bcde375ebd4cbacf",
+      "needs": "admin.reports"
     },
     {
       "name": "setAccessPhase",
@@ -1022,7 +1136,8 @@
       "kind": "mutation",
       "visibility": "public",
       "args": "edd47dbd4e993724",
-      "returns": "bcde375ebd4cbacf"
+      "returns": "bcde375ebd4cbacf",
+      "needs": "referrals"
     },
     {
       "name": "setUserRole",
@@ -1038,7 +1153,8 @@
       "kind": "action",
       "visibility": "internal",
       "args": "7192d70015401506",
-      "returns": null
+      "returns": null,
+      "needs": "billing"
     },
     {
       "name": "submitContactMessage",
@@ -1070,7 +1186,8 @@
       "kind": "action",
       "visibility": "public",
       "args": "eea42dd0ecc89d58",
-      "returns": null
+      "returns": null,
+      "needs": "billing"
     },
     {
       "name": "syncInbound",
@@ -1086,7 +1203,8 @@
       "kind": "action",
       "visibility": "internal",
       "args": "5151b7eb8536aa97",
-      "returns": null
+      "returns": null,
+      "needs": "billing"
     },
     {
       "name": "uncancelSubscription",
@@ -1094,7 +1212,8 @@
       "kind": "action",
       "visibility": "public",
       "args": "cf4f59da78824b17",
-      "returns": null
+      "returns": null,
+      "needs": "billing"
     },
     {
       "name": "unsubscribeAllTopics",
@@ -1134,7 +1253,8 @@
       "kind": "action",
       "visibility": "public",
       "args": "a8999ef5bcc7372a",
-      "returns": null
+      "returns": null,
+      "needs": "billing"
     },
     {
       "name": "waitlistStatus",
@@ -1150,7 +1270,8 @@
       "kind": "action",
       "visibility": "public",
       "args": "cf4f59da78824b17",
-      "returns": "4ba6aa80b3717c02"
+      "returns": "4ba6aa80b3717c02",
+      "needs": "billing"
     },
     {
       "name": "withdrawConsent",

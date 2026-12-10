@@ -119,16 +119,16 @@ dependencies the package now hands over itself.
 | <a id="limits"></a> `limits?` | [`BackendLimits`](#backendlimits) | Your limit definitions, merged over `DEFAULT_LIMITS`. Checked when `backend.ts` is evaluated: one that cannot work fails the push, naming the limit. | - |
 | <a id="auth"></a> `auth?` | `Omit`\<[`SetupAuthOptions`](/docs/reference/api/auth#setupauthoptions)\<`GenericDataModel`\>, \| `"email"` \| `"account"` \| `"access"` \| `"audit"` \| `"rateLimiter"` \| `"onUserCreated"` \| `"onUserDeleted"` \| `"paths"`\> | Sign-in: methods, gates, workspaces. | - |
 | <a id="account"></a> `account?` | `Omit`\<[`SetupAccountOptions`](/docs/reference/api/account#setupaccountoptions), `"email"` \| `"billing"` \| `"audit"` \| `"paths"`\> | Account data: export, erasure, consents. | - |
-| <a id="admin"></a> `admin?` | [`SetupAdminOptions`](/docs/reference/api/admin#setupadminoptions)\<`GenericDataModel`\> | The admin console. | - |
+| <a id="admin"></a> `admin?` | `Omit`\<[`SetupAdminOptions`](/docs/reference/api/admin#setupadminoptions)\<`GenericDataModel`\>, `"email"` \| `"paths"`\> | The admin console. With `reports`, the content duties: the report functions exist once it is set. | - |
 | <a id="email"></a> `email?` | `Omit`\<[`SetupEmailOptions`](/docs/reference/api/email#setupemailoptions), `"paths"` \| `"brand"` \| `"labels"`\> | Email: templates, topics, the theme. | - |
 | <a id="notifications"></a> `notifications?` | `Omit`\<[`SetupNotificationsOptions`](/docs/reference/api/notifications#setupnotificationsoptions), `"email"` \| `"paths"`\> | Notifications: which events notify, and on which channels. | - |
 | <a id="events"></a> `events?` | `Omit`\<[`SetupAuditOptions`](/docs/reference/api/audit#setupauditoptions), `"notifications"`\> | The event trail. | - |
 | <a id="access"></a> `access?` | [`BackendAccessOptions`](#backendaccessoptions) | Launch phases, invites, the waitlist. Without it the app is open: the one phase `public`. | - |
 | <a id="flags"></a> `flags?` | [`FlagDefinitions`](/docs/reference/api/flags#flagdefinitions) | The app's flags, by key. Checked when `backend.ts` is evaluated: a key or a definition that cannot work fails the push, naming the flag. | - |
 | <a id="storage"></a> `storage?` | `Omit`\<[`SetupStorageOptions`](/docs/reference/api/storage#setupstorageoptions), `"billing"` \| `"rateLimiter"`\> | Files: accepted types, sizes, quotas. | - |
-| <a id="billing"></a> `billing?` | `Omit`\<[`SetupBillingConfig`](/docs/reference/api/billing#setupbillingconfig), `"email"` \| `"audit"` \| `"paths"`\> | Billing. Optional: without it, billing's functions answer `unavailable`. | - |
-| <a id="ai"></a> `ai?` | `Omit`\<[`SetupAiConfig`](/docs/reference/api/ai#setupaiconfig), `"billing"` \| `"rateLimiter"`\> | AI. Optional: without it, AI's functions answer `unavailable`. | - |
-| <a id="referrals"></a> `referrals?` | `Omit`\<[`SetupReferralsOptions`](/docs/reference/api/billing#setupreferralsoptions), `"billing"`\> | Referrals. Optional: without it, the referral functions answer `unavailable`. | - |
+| <a id="billing"></a> `billing?` | `Omit`\<[`SetupBillingConfig`](/docs/reference/api/billing#setupbillingconfig), `"email"` \| `"audit"` \| `"paths"`\> | Billing. Optional: without it billing is not built, and its functions and its webhook answer `unavailable`. | - |
+| <a id="ai"></a> `ai?` | `Omit`\<[`SetupAiConfig`](/docs/reference/api/ai#setupaiconfig), `"billing"` \| `"rateLimiter"`\> | AI. Optional, and needs `billing` beside it: without it, AI's functions and its stream answer `unavailable`. | - |
+| <a id="referrals"></a> `referrals?` | `Omit`\<[`SetupReferralsOptions`](/docs/reference/api/billing#setupreferralsoptions), `"billing"`\> | Referrals. Optional, and needs `billing` beside it: without it, the referral functions answer `unavailable`. | - |
 | <a id="builders"></a> `builders?` | [`BackendBuilders`](#backendbuilders) | Only query, mutation and action builders of your own. | - |
 
 ***
@@ -230,8 +230,9 @@ The access domain, with its waitlist.
 ### Backend
 
 What [defineBackend](#definebackend) returns: every domain, by name. An optional
-domain is always here; while its key is out of the options, calling one of
-its helpers throws `unavailable`, reason `unconfigured`.
+domain is always here; while its key is out of the options it is not
+built, and every member of it reads as a function that throws
+`unavailable`, reason `unconfigured`.
 
 #### Properties
 
@@ -303,7 +304,7 @@ The auth instance and the factory of its Better Auth server, for an HTTP action 
 ### PackagedApi
 
 ```ts
-type PackagedApi = Omit<ReturnType<typeof setupAuth>, "authComponent" | "createAuth"> & Pick<ReturnType<typeof createFunctions>, "setUserRole"> & Account["api"] & Admin["api"] & Webhooks["api"] & Email["api"] & Notifications["api"] & Audit["api"] & Access["api"] & Waitlist["api"] & Flags<FlagDefinitions>["api"] & Storage<GenericDataModel>["api"] & Billing["api"] & Ai["api"] & Referrals["api"];
+type PackagedApi = Omit<ReturnType<typeof setupAuth>, "authComponent" | "createAuth"> & Pick<ReturnType<typeof createFunctions>, "setUserRole"> & Account["api"] & Admin["api"] & ReportsApi & Webhooks["api"] & Email["api"] & Notifications["api"] & Audit["api"] & Access["api"] & Waitlist["api"] & Flags<FlagDefinitions>["api"] & Storage<GenericDataModel>["api"] & Billing["api"] & Ai["api"] & Referrals["api"];
 ```
 
 The packaged functions by name: what `nuxt-backend/api` exports, and what
@@ -320,8 +321,10 @@ function defineBackend(options?): Backend;
 The whole backend, from one call in `backend/backend.ts`. With no options:
 sign-in by email code and passkey, accounts, the admin console, email
 (codes print in the dev console without a key), events, notifications,
-flags, files, and open sign-up. Billing, AI and referrals exist once their
-key is in the options.
+flags, files, and open sign-up. Billing, AI and referrals are built once
+their key is in the options, and AI and referrals need billing beside them.
+
+An app calls it once: a second call throws.
 
 It registers the instance the packaged functions (`nuxt-backend/api`) and
 the packaged router (`nuxt-backend/http`) read, so every other entry file

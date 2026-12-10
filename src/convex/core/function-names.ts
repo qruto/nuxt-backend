@@ -6,9 +6,13 @@
 // other (`backend:startFreePlan`).
 //
 // The names are live bindings: `defineBackend` switches them before it builds
-// a domain, and every reader is inside a factory or a handler, which runs
-// after. They become plain constants again once the scaffolded layout is
-// gone and the first form with it.
+// a domain. Inside the deployment every reader is a factory or a handler,
+// which runs after, so it reads the name of the app's own layout. The CLI
+// is the exception: `nuxt-backend billing resync` (src/cli/billing/resync.ts)
+// reads `RESYNC_ENTITLEMENTS_FUNCTION` in a process where no `defineBackend`
+// ever runs, so it always gets the scaffolded name; it has to choose the
+// name by the app's layout itself. They become plain constants again once
+// the scaffolded layout is gone and the first form with it.
 
 /* eslint-disable import/no-mutable-exports -- the names follow the app's layout until one layout is left */
 
@@ -40,6 +44,18 @@ export let ACCESS_INVITATION_FUNCTION = 'access:emailInvitations'
 export let NOTIFICATION_DELIVERY_FUNCTION = 'notifications:deliverNotification'
 
 /* eslint-enable import/no-mutable-exports */
+
+/**
+ * Where the app exports a function the package calls by name, for a message
+ * about one that is missing: its own module in the scaffolded layout, the
+ * star of `backend/backend.ts` in the other.
+ */
+export function whereExported(name: string): string {
+  const [module, fn] = name.split(':')
+  return module === 'backend'
+    ? `backend/backend.ts must keep \`export * from 'nuxt-backend/api'\`, which exports ${fn} (\`${name}\`)`
+    : `backend/${module}.ts must export ${fn} (\`${name}\`)`
+}
 
 /** A function's name in the one namespace: `billing:startFreePlan` is `backend:startFreePlan`. */
 function underBackend(name: string): string {

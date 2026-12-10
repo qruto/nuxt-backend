@@ -2,6 +2,7 @@ import { actionGeneric, type FunctionReference, type GenericActionCtx, type Gene
 import { v } from 'convex/values'
 import { AGE_KIND, ageVersion, assertDeclarations, type ConsentDeclaration, type ConsentDeclarations, encodeStorage, isCurrent, parseStorage, readAge, requiredKinds, STORAGE_KIND, STORAGE_PURPOSES, type StoragePurpose } from './consent.js'
 import { ERASE_ACCOUNT_FUNCTION } from '../../core/constants.js'
+import { whereExported } from '../../core/function-names.js'
 import { type BackendPaths, resolveBackendPaths } from '../../core/paths.js'
 import { readEnv } from '../../core/delivery.js'
 import { backendError } from '../../core/errors.js'
@@ -676,7 +677,7 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
       await ctx.scheduler.runAfter(0, eraseByName, args)
     }
     catch (error) {
-      logBackend('error', 'account.erasure_failed', `An account's erasure could not start its providers' and the app's part: backend/account.ts must export eraseAccountData (\`${ERASE_ACCOUNT_FUNCTION}\`).`, error)
+      logBackend('error', 'account.erasure_failed', `An account's erasure could not start its providers' and the app's part: ${whereExported(ERASE_ACCOUNT_FUNCTION)}.`, error)
     }
   }
 

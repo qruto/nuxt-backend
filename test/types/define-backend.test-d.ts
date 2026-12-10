@@ -83,6 +83,10 @@ describe('nuxt-backend/server', () => {
   test('takes no option a domain is handed by the package', () => {
     expectTypeOf<BackendOptions>().not.toHaveProperty('components')
     expectTypeOf<NonNullable<BackendOptions['billing']>>().not.toHaveProperty('email')
+    // Content duties take the app's own code and nothing the call already holds.
+    expectTypeOf<NonNullable<BackendOptions['admin']>>().toHaveProperty('reports')
+    expectTypeOf<NonNullable<BackendOptions['admin']>>().not.toHaveProperty('email')
+    expectTypeOf<NonNullable<BackendOptions['admin']>>().not.toHaveProperty('paths')
     expectTypeOf<NonNullable<BackendOptions['auth']>>().not.toHaveProperty('onUserCreated')
     expectTypeOf<NonNullable<BackendOptions['ai']>>().not.toHaveProperty('billing')
     expectTypeOf(defineBackend).toBeCallableWith()

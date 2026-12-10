@@ -1,6 +1,6 @@
 import { actionGeneric, mutationGeneric, queryGeneric } from 'convex/server'
 import { backendError } from './errors.js'
-import { OPTIONAL_DOMAINS, type OptionalDomain, type RegisteredFunction, useBackend } from './registry.js'
+import { type RegisteredFunction, useBackend } from './registry.js'
 
 // A packaged function as `nuxt-backend/api` exports it while its domain
 // still builds it inside a factory: a registered Convex function whose kind
@@ -17,38 +17,54 @@ import { OPTIONAL_DOMAINS, type OptionalDomain, type RegisteredFunction, useBack
 type Kind = 'query' | 'mutation' | 'action'
 type Visibility = 'public' | 'internal'
 
-/** The function the instance holds under `name`. */
-function target(name: string): RegisteredFunction {
-  const found = useBackend(`backend:${name}`).forwarded.get(name)
-  if (!found) throw new Error(`[nuxt-backend] backend:${name} is not a function of the installed nuxt-backend. Run \`pnpm generate\` in the package, or reinstall it.`)
-  return found.fn
+/**
+ * The error of a call into what the options left out: code `unavailable`,
+ * reason `unconfigured`, and for its service the domain the key belongs to.
+ *
+ * @param needs - The key that turns it on, as `defineBackend` takes it: `billing`, `admin.reports`.
+ * @param subject - What was called: `getPricing`, `backend.billing.activePlans`.
+ */
+export function unconfigured(needs: string, subject: string): Error {
+  return backendError('unavailable', { service: needs.split('.')[0]!, reason: 'unconfigured' }, `[nuxt-backend] ${subject} needs the \`${needs}\` key in defineBackend (backend/backend.ts).`)
 }
 
-/** Whether a domain is one the options may leave out. */
-function isOptional(domain: string): domain is OptionalDomain {
-  return (OPTIONAL_DOMAINS as readonly string[]).includes(domain)
+/** The error of a listed function nothing builds and no key turns on: the package's own mistake. */
+function stray(name: string): Error {
+  return new Error(`[nuxt-backend] backend:${name} is not a function of the installed nuxt-backend. Run \`pnpm generate\` in the package, or reinstall it.`)
 }
 
 /**
- * The refusal of a public function whose optional domain the options left
- * out, or nothing. The package's own schedules and `npx convex run` pass:
- * they call internal functions.
+ * What answers a call of `name`: the instance's function, or what refuses
+ * it. A refusal is a thrower, for a registered function to throw from.
  */
-function refusal(domain: string, name: string, visibility: Visibility): (() => never) | undefined {
-  if (visibility === 'internal' || !isOptional(domain)) return undefined
-  if (useBackend(`backend:${name}`).configured.has(domain)) return undefined
-  return () => {
-    throw unconfigured(domain, `${name} needs`)
+function resolve(name: string, needs: string | undefined): { fn: RegisteredFunction } | { refuse: () => never } {
+  let found: RegisteredFunction | undefined
+  try {
+    found = useBackend(`backend:${name}`).forwarded.get(name)?.fn
   }
-}
-
-/** The error of a call into an optional domain the options left out. */
-export function unconfigured(domain: OptionalDomain, subject: string): Error {
-  return backendError('unavailable', { service: domain, reason: 'unconfigured' }, `[nuxt-backend] ${subject} the \`${domain}\` key in defineBackend (backend/backend.ts).`)
+  catch (error) {
+    // No instance: this entry file never loaded backend.ts.
+    return {
+      refuse: () => {
+        throw error
+      },
+    }
+  }
+  if (found) return { fn: found }
+  return {
+    refuse: () => {
+      // Every option's functions are listed with the key they need.
+      throw needs ? unconfigured(needs, name) : stray(name)
+    },
+  }
 }
 
 /**
  * One packaged function, forwarded to the instance.
+ *
+ * A function the options did not build (its domain's key, or the option it
+ * belongs to, is out of `defineBackend`) is deployed all the same and
+ * refuses: public or internal, since nothing stands behind either.
  *
  * A refusal is thrown inside a registered function of its own, never by the
  * forwarder: Convex serializes a `ConvexError`'s data in the wrapper that
@@ -59,16 +75,17 @@ export function unconfigured(domain: OptionalDomain, subject: string): Error {
  * @param name - Its name: `backend:<name>` once deployed.
  * @param kind - Query, mutation or action.
  * @param visibility - Public or internal.
+ * @param needs - The key of `defineBackend` it exists under, when it is not in every app: `billing`, `admin.reports`.
  */
-export function forward<F>(domain: string, name: string, kind: Kind, visibility: Visibility): F {
+export function forward<F>(domain: string, name: string, kind: Kind, visibility: Visibility, needs?: string): F {
   const fn = (() => {
-    throw new Error(`[nuxt-backend] backend:${name} is a Convex ${kind}: call it through the client or \`ctx.run${kind[0]!.toUpperCase()}${kind.slice(1)}\`, not as a function.`)
+    throw new Error(`[nuxt-backend] backend:${name} (${domain}) is a Convex ${kind}: call it through the client or \`ctx.run${kind[0]!.toUpperCase()}${kind.slice(1)}\`, not as a function.`)
   }) as unknown as RegisteredFunction
-  /** What answers this call: the refusal, or the instance's function. */
+  /** What answers this call: the instance's function, or a registered function that refuses. */
   const answering = (): RegisteredFunction => {
-    const refuse = refusal(domain, name, visibility)
-    if (!refuse) return target(name)
-    const refusing = kind === 'query' ? queryGeneric(refuse) : kind === 'mutation' ? mutationGeneric(refuse) : actionGeneric(refuse)
+    const found = resolve(name, needs)
+    if ('fn' in found) return found.fn
+    const refusing = kind === 'query' ? queryGeneric(found.refuse) : kind === 'mutation' ? mutationGeneric(found.refuse) : actionGeneric(found.refuse)
     return refusing as unknown as RegisteredFunction
   }
   if (kind === 'query') {
@@ -85,8 +102,14 @@ export function forward<F>(domain: string, name: string, kind: Kind, visibility:
   }
   if (visibility === 'public') fn.isPublic = true
   else fn.isInternal = true
-  fn.exportArgs = () => target(name).exportArgs()
-  fn.exportReturns = () => target(name).exportReturns()
+  // The push reads these, and fails there when there is no instance (by the message that says what to
+  // import) or nothing builds the function. One the options left out takes any arguments: all it does is refuse.
+  const exported = (validator: 'exportArgs' | 'exportReturns') => (): string => {
+    if (!useBackend(`backend:${name}`).forwarded.has(name) && !needs) throw stray(name)
+    return answering()[validator]()
+  }
+  fn.exportArgs = exported('exportArgs')
+  fn.exportReturns = exported('exportReturns')
   // What calls a registered function in process reads `_handler`: convex-test, and a custom function wrapping this one.
   Object.defineProperty(fn, '_handler', { enumerable: true, get: () => answering()._handler })
   return fn as unknown as F
