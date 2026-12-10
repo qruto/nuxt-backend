@@ -71,4 +71,8 @@ extend-ignore-re = [
   "[A-Za-z0-9_-]{40,}",
   # A hash format's tag between dollar signs, such as `$ba$`.
   "\\$[a-z]{2}\\$",
+  # A billing provider's object id, a short prefix and random letters
+  # (`tran_6mKOtXHW…`, `pdt_0Nt6f405…`, `sub_1Qx…`): recorded as the provider
+  # sent it, not words.
+  "\\b[a-z]{2,5}_[A-Za-z0-9]{12,}\\b",
 ]
