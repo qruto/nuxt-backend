@@ -4,7 +4,7 @@ import { useActionState } from '../../core/utils/action-state'
 import type { BackendError } from '../../core/utils/backend-error'
 import { absentQuery, useLiveQuery } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
-import { openProviderUrl } from '../utils/open-url'
+import { openUrl } from '../../core/utils/open-url'
 import { createGiftCheckout, notConfigured } from './billing-provider'
 import type { BillingApi, GiftOptions, ReceivedGift, SentGift } from './use-billing'
 
@@ -143,7 +143,7 @@ export function useGifts(options: UseGiftsOptions = {}): UseGiftsReturn {
     const successUrl = claimOptions.successUrl ?? (typeof window === 'undefined' ? undefined : window.location.href)
     const { url } = await runClaim({ giftId, ...(successUrl ? { successUrl } : {}), ...(claimOptions.workspaceId ? { workspaceId: claimOptions.workspaceId } : {}) })
     if (url === null) return true
-    openProviderUrl(url, claimOptions.redirect)
+    openUrl(url, { redirect: claimOptions.redirect })
     return false
   })
 

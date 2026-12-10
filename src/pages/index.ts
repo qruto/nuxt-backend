@@ -1,10 +1,16 @@
 import type { BackendPageDef } from './define'
+import type { BackendPageKey } from '../runtime/core/composables/use-backend-page-path'
 import { BACKEND_PAGE_DEFS, type ModulePagesOptions } from './registry'
 
 export { BACKEND_PAGE_DEFS, type ModulePagesOptions } from './registry'
 export type { BackendPageDef } from './define'
 
-export type BackendPageKey = keyof ModulePagesOptions
+// Declared where the page reads it: the runtime ships file by file, and
+// cannot import from here. The two stay in step without a second list:
+// `resolvePagePath` reads `pages[key]`, which does not compile for a key the
+// `pages` option lacks, and `publishedBackendPages` hands it every page
+// definition's key, which does not compile for a key the runtime lacks.
+export type { BackendPageKey } from '../runtime/core/composables/use-backend-page-path'
 
 /**
  * `/settings/` → `/settings`; guarantees a leading slash; `''` stays `''`.

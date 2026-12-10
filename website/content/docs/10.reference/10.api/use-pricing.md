@@ -299,7 +299,7 @@ const interval = ref<'month' | 'year'>('month')
 <template>
   <article v-for="plan in plans?.filter(plan => !plan.retired)" :key="plan.key">
     <h3>{{ plan.name }}</h3>
-    <p v-if="plan.prices[interval]">{{ formatBillingAmount(plan.prices[interval].amount, plan.prices[interval].currency) }}</p>
+    <p v-if="plan.prices[interval]">{{ formatMoney(plan.prices[interval].amount, plan.prices[interval].currency) }}</p>
   </article>
 </template>
 ```

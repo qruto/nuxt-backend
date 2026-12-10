@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue'
 import { reloadNuxtApp } from '#imports'
-import { formatBillingDate } from '../../../billing/composables/billing-format'
+import { formatDate } from '../../../core/utils/format'
 import { useAdmin } from '../../composables/use-admin'
 import { useLabels, type BackendLabels, type LabelOverrides } from '../../../core/composables/use-labels'
 import { useReauthentication } from '../../composables/use-reauthentication'
@@ -80,7 +80,7 @@ const view = provideAdminWorkspacesView({
   slots,
   id,
   pages,
-  date: value => formatBillingDate(value, { dateStyle: 'medium' }, locale.value),
+  date: value => formatDate(value, { dateStyle: 'medium' }, locale.value),
   impersonate,
 })
 

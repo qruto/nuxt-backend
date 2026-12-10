@@ -637,7 +637,7 @@
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
-          "name": "formatBillingAmount",
+          "name": "formatMoney",
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         }
       ]
@@ -2189,7 +2189,7 @@
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
-          "name": "formatBillingAmount",
+          "name": "formatMoney",
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {

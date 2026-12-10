@@ -5,6 +5,7 @@ import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
 import { backendError } from '#hub/errors'
 import { useReportForm, type UseReportFormReturn } from '../../src/runtime/ai/composables/use-report-form'
+import { useContactForm, type UseContactFormReturn } from '../../src/runtime/email/composables/use-contact-form'
 import { useSignInAlerts, type UseSignInAlertsReturn } from '../../src/runtime/auth/composables/use-sign-in-alerts'
 import type { SignInAlert } from '../../src/runtime/auth/components/account/security-alerts'
 
@@ -195,15 +196,69 @@ describe('useReportForm: a notice (DSA Art. 16)', () => {
     expect(feed.url.value).toBe('https://panels.example/s/strip_3')
   })
 
-  it('holds the limit\'s wait in seconds after a rate_limited refusal', async () => {
+  it('holds the limit\'s wait in seconds after a rate_limited failure, which is no refusal of the report', async () => {
     notice.mockRejectedValueOnce(backendError('rate_limited', { limit: 'report', retryAfter: 120_000 }))
     const form = withComposable(() => useReportForm(strip, { api }))
     form.reason.value = 'child_abuse'
     form.details.value = 'It is abuse.'
     form.goodFaith.value = true
     await expect(form.send()).resolves.toBe(false)
-    expect(form.state.value).toBe('refused')
+    expect(form.state.value).toBe('error')
     expect(form.retryAfter.value).toBe(120)
+  })
+
+  it('tells a failure that may pass on its own from the deployment\'s decision about the report', async () => {
+    const outcomes: Array<[unknown, 'error' | 'refused']> = [
+      [backendError('unavailable', { service: 'email', reason: 'provider_refused' }), 'error'],
+      [backendError('not_ready', { reason: 'no_customer' }), 'error'],
+      [new Error('[CONVEX A(moderation:sendNotice)] Server Error'), 'error'],
+      [backendError('forbidden', { reason: 'bot_check' }), 'refused'],
+      [backendError('unauthenticated', {}), 'refused'],
+      [backendError('invalid_input', { field: 'details', reason: 'too_long' }), 'refused'],
+    ]
+    for (const [failure, state] of outcomes) {
+      notice.mockRejectedValueOnce(failure)
+      const form = withComposable(() => useReportForm(strip, { api }))
+      form.reason.value = 'child_abuse'
+      form.details.value = 'It is abuse.'
+      form.goodFaith.value = true
+      await expect(form.send()).resolves.toBe(false)
+      expect(form.state.value, form.error.value?.code).toBe(state)
+    }
+  })
+})
+
+describe('useContactForm', () => {
+  const contactApi = { submitContactMessage: {} as never }
+  const write = (form: UseContactFormReturn) => {
+    form.message.value = 'The export never arrives in my inbox.'
+  }
+
+  it('reads a limit, a service that is down and a crash as a failure on the way, and a decision about the message as a refusal', async () => {
+    const outcomes: Array<[unknown, 'error' | 'refused']> = [
+      [backendError('rate_limited', { limit: 'contact', retryAfter: 60_000 }), 'error'],
+      [backendError('unavailable', { service: 'email', reason: 'provider_refused' }), 'error'],
+      [new Error('[CONVEX A(email:submitContactMessage)] Server Error'), 'error'],
+      [backendError('forbidden', { reason: 'bot_check' }), 'refused'],
+      [backendError('invalid_input', { field: 'message', reason: 'too_long' }), 'refused'],
+      [backendError('unauthenticated', {}), 'refused'],
+    ]
+    for (const [failure, state] of outcomes) {
+      notice.mockRejectedValueOnce(failure)
+      const form = withComposable(() => useContactForm({ api: contactApi }))
+      write(form)
+      await expect(form.send()).resolves.toBe(false)
+      expect(form.state.value, form.error.value?.code).toBe(state)
+    }
+  })
+
+  it('holds a limit\'s wait in seconds', async () => {
+    notice.mockRejectedValueOnce(backendError('rate_limited', { limit: 'contact', retryAfter: 60_000 }))
+    const form = withComposable(() => useContactForm({ api: contactApi }))
+    write(form)
+    await form.send()
+    expect(form.retryAfter.value).toBe(60)
+    expect(form.error.value?.message).toBe('Too many requests. Try again in 60 seconds.')
   })
 })
 

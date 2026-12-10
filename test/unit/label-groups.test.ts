@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { LABELS } from '#hub/labels'
 import { labelGroupFiles, labelGroupsIn, registerLabelGroups } from '../../src/nuxt/labels'
-import { englishLabels, registerLabels } from '../../src/runtime/core/utils/label-registry'
+import { englishLabels, setLabelSource } from '../../src/runtime/core/utils/label-registry'
 
 // The labels load by group: a module that names a group gets it imported and
 // registered (src/nuxt/labels.ts), so a page ships the groups its components
@@ -49,14 +49,14 @@ describe('naming a group', () => {
     const out = registerLabelGroups(code, files, '/registry')!
     expect(out.startsWith(code)).toBe(true)
     expect(out).toContain(`import __backendLabels_auth from ${JSON.stringify(files.get('auth'))}`)
-    expect(out).toContain('__backendRegisterLabels("auth", __backendLabels_auth)')
+    expect(out).toContain('__backendSetLabelSource("auth", __backendLabels_auth)')
   })
 })
 
 describe('the registry', () => {
   it('holds every group where nothing loads them one by one, and keeps the first registration', () => {
     expect(englishLabels('pricing')).toBe(LABELS.pricing)
-    registerLabels('pricing', { ...LABELS.pricing, title: 'Other' })
+    setLabelSource('pricing', { ...LABELS.pricing, title: 'Other' })
     expect(englishLabels('pricing')).toBe(LABELS.pricing)
     expect(englishLabels('mine')).toBeUndefined()
   })

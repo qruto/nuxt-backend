@@ -3,6 +3,7 @@ import { computed, h, type VNodeChild } from 'vue'
 import { useConsents } from '../composables/use-consents'
 import type { LoginStep } from '../composables/use-login-flow'
 import type { AuthFormAgreementProps } from '../../parts'
+import { formatListParts } from '../../core/utils/format'
 import { VNodes } from '../../core/utils/vnodes'
 import { useAuthFormView } from './auth-form'
 
@@ -27,7 +28,7 @@ const sentence = computed((): VNodeChild[] | null => {
     : t('agreementItem', { title: term.title })))
   // The list reads the way the language joins it ("the Terms and the Privacy policy").
   const parts: VNodeChild[] = []
-  const formatted = new Intl.ListFormat(locale.value ?? 'en', { style: 'long', type: 'conjunction' }).formatToParts(links.map((_, index) => String(index)))
+  const formatted = formatListParts(links.map((_, index) => String(index)), 'conjunction', locale.value)
   for (const part of formatted) parts.push(part.type === 'element' ? links[Number(part.value)]! : part.value)
   return rich('agreement', { terms: parts })
 })

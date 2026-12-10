@@ -4,12 +4,16 @@ import { ConvexAuthStateKey, useAction } from 'nuxt-convex-module/client'
 import { backendError } from '../../../convex/core/errors.js'
 import { CONTACT_MESSAGE_MAX, CONTACT_MESSAGE_MIN, contactProblem } from '../../../convex/email/inbound/rules.js'
 import { useActiveLocale } from '../../core/utils/active-locale'
-import { type BackendError, failureOf } from '../../core/utils/backend-error'
+import { type BackendError, failureOf, isTransient } from '../../core/utils/backend-error'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { useHumanCheck } from '../../protection/composables/use-human-check'
 import { type LabelGroupOverrides, useLabels, type UseLabelsReturn } from '../../core/composables/use-labels'
 
-/** Where a contact form is: waiting for a message, sending one, done, refused by the deployment, or failed on the way. */
+/**
+ * Where a contact form is: waiting for a message, sending one, done,
+ * refused (the deployment's decision about the message), or failed on the
+ * way (a limit to wait out, a service that is down, a crash).
+ */
 export type ContactFormState = 'ready' | 'pending' | 'sent' | 'error' | 'refused'
 
 /** The fields a contact message is checked on. */
@@ -52,7 +56,7 @@ export interface UseContactFormReturn {
   error: Readonly<Ref<BackendError | null>>
   /** The field the last refusal names, when it names one. */
   errorField: ComputedRef<ContactField | null>
-  /** How long to wait before another message, in seconds, after a `rate_limited` refusal. */
+  /** How long to wait before another message, in seconds, after a `rate_limited` failure. */
   retryAfter: ComputedRef<number | null>
   /** Check and send the message. Resolves `true` once the deployment stored it, `false` otherwise; never rejects. */
   send: () => Promise<boolean>
@@ -81,9 +85,6 @@ export interface UseContactFormReturn {
     errorText: ComputedRef<Record<string, unknown>>
   }
 }
-
-/** A failure that is the deployment's decision about the message, rather than a failure on the way. */
-const isRefusal = (error: BackendError): boolean => error.code === 'invalid_input' || error.code === 'forbidden' || error.code === 'rate_limited'
 
 /**
  * The contact form without its markup: a name and an address for a visitor,
@@ -137,7 +138,7 @@ export function useContactForm(options: UseContactFormOptions = {}): UseContactF
 
   function fail(failure: BackendError): false {
     error.value = failure
-    phase.value = isRefusal(failure) ? 'refused' : 'error'
+    phase.value = isTransient(failure) ? 'error' : 'refused'
     options.onError?.(failure)
     return false
   }

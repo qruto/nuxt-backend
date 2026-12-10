@@ -2,6 +2,7 @@ import { computed, ref, useId } from 'vue'
 import { FUNNEL_DIMENSIONS, FUNNEL_DIRECT, FUNNEL_OTHER, FUNNEL_STEPS, type FunnelDimension, PERSON_STEPS } from '../../../../convex/events/funnel'
 import { FUNNEL_WINDOWS, useFunnel } from '../../../events/composables/use-funnel'
 import { useLabels } from '../../../core/composables/use-labels'
+import { formatDate, formatNumber, formatPercent } from '../../../core/utils/format'
 
 // The Growth view's state, headless: `AdminGrowth.vue` renders it. The
 // funnel's steps with each one's share of the step before, one dimension's
@@ -20,9 +21,9 @@ export function useGrowthTab() {
   const report = computed(() => funnel.report.value ?? null)
   const dimension = ref<FunnelDimension>('campaign')
 
-  const count = (value: number) => new Intl.NumberFormat(locale.value).format(value)
-  const rate = (part: number, whole: number) => new Intl.NumberFormat(locale.value, { style: 'percent', maximumFractionDigits: 1 }).format(whole > 0 ? part / whole : 0)
-  const week = (at: number) => new Intl.DateTimeFormat(locale.value, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(at)
+  const count = (value: number) => formatNumber(value, undefined, locale.value)
+  const rate = (part: number, whole: number) => formatPercent(whole > 0 ? part / whole : 0, 1, locale.value)
+  const week = (at: number) => formatDate(at, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }, locale.value)
 
   /** Each step with its count and its share of the step before; the bars' scale is the largest. */
   const steps = computed(() => {

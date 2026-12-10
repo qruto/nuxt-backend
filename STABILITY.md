@@ -199,7 +199,7 @@ The names the module registers, exactly as it registers them (`src/module.ts` an
 
 - **Composables**:
   - `PhotoPrepError` — the refusal `preparePhoto` throws for a file that is no photo, one too large to open, or one the browser can't open, read by `getBackendError` as `invalid_input` on `file`
-  - `formatBillingAmount` — writes a price the way the provider states it, in the currency's smallest unit, by the digits the provider states that currency in
+  - `formatMoney` — writes a price the way the provider states it, in the currency's smallest unit, by the digits the provider states that currency in
   - `getBackendError` — reads a refusal's catalog code out of anything a call threw or resolved with
   - `isPhotoFile` — whether a picked or dropped file is worth preparing as a photo: an image type other than SVG and GIF, or a HEIC the device left untyped
   - `preparePhoto` — a photo made ready in the browser before it uploads: HEIC decoded, turned upright, scaled to a long edge and re-encoded with no metadata; `useUploadField`'s `prepare` as it is

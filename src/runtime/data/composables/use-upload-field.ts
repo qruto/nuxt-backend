@@ -1,13 +1,14 @@
 import { computed, ref, toValue, useId, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
 import { type GenerateUploadUrl, type UploadQueueItem, useUploadQueue } from 'nuxt-convex-module/client'
-import { type BackendError, failureOf } from '../../core/utils/backend-error'
+import { type BackendError, failureOf, isTransient } from '../../core/utils/backend-error'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { type LabelGroupOverrides, useLabels, type UseLabelsReturn } from '../../core/composables/use-labels'
 
 /**
  * Where an upload field is: waiting for a file, preparing and sending it,
  * waiting for the claim, kept, refused (the deployment or `prepare` turned
- * the file away: pick another), or failed on the way (`retry` sends it
+ * the file away: pick another), or failed on the way (a limit to wait
+ * out, a service that is down or not ready, a crash: `retry` sends it
  * again).
  */
 export type UploadFieldState = 'ready' | 'uploading' | 'claiming' | 'done' | 'refused' | 'error'
@@ -88,10 +89,6 @@ export interface UseUploadFieldReturn {
   }
 }
 
-/** A failure that is the deployment's decision about the file, rather than a failure on the way. */
-const isRefusal = (error: BackendError): boolean =>
-  error.code !== 'unavailable' && error.code !== 'unauthenticated' && error.code !== 'rate_limited'
-
 /**
  * The upload field without its markup: pick a file (by the button or by
  * dropping it), run your `prepare` on it, upload it with the base module's
@@ -151,7 +148,7 @@ export function useUploadField(options: UseUploadFieldOptions): UseUploadFieldRe
         after: async (stored) => {
           await options.claim(stored)
         },
-        isRefusal: cause => isRefusal(failureOf(cause)),
+        isRefusal: cause => !isTransient(failureOf(cause)),
         onItemSuccess: (stored, item) => {
           if (item.id !== current.value?.id) return
           storageId.value = stored

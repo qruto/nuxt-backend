@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, useId, type Ref } from 'vue'
 import { useRoute } from '#imports'
-import { formatBillingAmount, formatBillingDate, formatUnitPrice } from '../composables/billing-format'
+import { formatDate, formatMoney, formatPercent, formatUnitPrice } from '../../core/utils/format'
 import { useBackendConfig } from '../../core/composables/use-backend-config'
+import { asWritten } from '../../core/utils/as-written'
 import { useBackendPagePath } from '../../core/composables/use-backend-page-path'
 import { useBilling } from '../composables/use-billing'
 import { useCampaign } from '../composables/use-campaign'
 import { useCredits } from '../composables/use-credits'
 import { useExperimentDiscount } from '../../flags/composables/use-experiment'
-import { refusalText, useLabels, type BackendLabels, type LabelKey, type LabelOverrides } from '../../core/composables/use-labels'
+import { useLabels, type BackendLabels, type LabelKey, type LabelOverrides } from '../../core/composables/use-labels'
 import { usePlanChange } from '../composables/use-plan-change'
 import { usePricing, type PricedOffer, type PricedPlan, type PricingInterval, type PricingSuccessUrls, type UsePricingReturn } from '../composables/use-pricing'
 import { busyAttributes } from '../../core/a11y'
@@ -173,9 +174,9 @@ const setInterval = (next: PricingInterval) => {
 
 // The app's copy decides which cards and in which order; without any,
 // every plan and pack on sale, in catalog order.
-const planCards = computed(() => props.plans ?? (config.billing.plans.length > 0 ? config.billing.plans : (pricing.plans.value ?? []).map(plan => ({ key: plan.key }))))
-const packCards = computed(() => props.packs ?? (config.billing.packs.length > 0 ? config.billing.packs : (pricing.packs.value ?? []).map(pack => ({ key: pack.key }))))
-const contact = computed(() => (props.contact === undefined ? config.billing.contact ?? null : props.contact))
+const planCards = computed<PricingPlan[]>(() => props.plans ?? (config.billing.plans.length > 0 ? asWritten<PricingPlan[]>(config.billing.plans) : (pricing.plans.value ?? []).map(plan => ({ key: plan.key }))))
+const packCards = computed<CreditPack[]>(() => props.packs ?? (config.billing.packs.length > 0 ? asWritten<CreditPack[]>(config.billing.packs) : (pricing.packs.value ?? []).map(pack => ({ key: pack.key }))))
+const contact = computed<PricingContact | null>(() => (props.contact === undefined ? (config.billing.contact ? asWritten<PricingContact>(config.billing.contact) : null) : props.contact))
 
 // The promotion that runs now, by the page's clock: the server's while
 // hydrating, so the HTML and the hydrated page agree on it, then the browser's.
@@ -211,7 +212,7 @@ function resolvePlan(card: PricingPlan, offer: PricedPlan): ResolvedPlan | null 
     name: offer.name,
     interval: at,
     priceAt,
-    price: formatBillingAmount(priceAt.amount, priceCurrency, locale.value),
+    price: formatMoney(priceAt.amount, priceCurrency, locale.value),
     ...(priceAt.credits ? { credits: priceAt.credits } : {}),
     ...(priceAt.savings === undefined ? {} : { savings: priceAt.savings }),
     ...(priceAt.trial ? { trial: priceAt.trial } : {}),
@@ -252,7 +253,7 @@ const resolvedPacks = computed<ResolvedPack[]>(() => {
       ...card,
       offer,
       name: offer.name,
-      price: formatBillingAmount(offer.amount, offer.currency, locale.value),
+      price: formatMoney(offer.amount, offer.currency, locale.value),
       ...(offer.credits ? { credits: offer.credits.units } : {}),
       ...(offer.perCredit === undefined ? {} : { perCredit: formatUnitPrice(offer.perCredit, offer.currency, locale.value) }),
       ...(offer.lessPerCredit === undefined ? {} : { lessPerCredit: offer.lessPerCredit }),
@@ -289,7 +290,7 @@ async function run(key: string, busy: () => string, action: () => Promise<unknow
     await action()
   }
   catch (e) {
-    error.value = () => refusalText(labels, e)
+    error.value = () => labels.errorMessage(e)
     emit('error', error.value())
   }
   finally {
@@ -358,7 +359,7 @@ const confirm = createCancelConfirm({
   isBusy: () => pending.value !== null && pending.value === currentPlan.value?.key,
   confirm: () => currentPlan.value && cancelPlan(currentPlan.value.key),
   t,
-  endsOn: () => formatBillingDate(billing.subscription.value?.currentPeriodEnd, { dateStyle: 'medium' }, locale.value) || null,
+  endsOn: () => formatDate(billing.subscription.value?.currentPeriodEnd, { dateStyle: 'medium' }, locale.value) || null,
 })
 // A subscriber's switch takes one step too: the price it moves to, when,
 // and how the period's difference is settled, then the button that switches.
@@ -371,7 +372,7 @@ const change = createPlanChangeConfirm({
   change: planChange,
   confirm: target => (billing.pass.value === null ? switchTo(target.key) : checkOutFromPass(target.key)),
   t,
-  date: value => formatBillingDate(value, { dateStyle: 'medium' }, locale.value) || null,
+  date: value => formatDate(value, { dateStyle: 'medium' }, locale.value) || null,
   gifted: target => t('changeGifted', { price: target.price }),
 })
 function cancelPlan(key: string): Promise<void> {
@@ -474,7 +475,7 @@ function planAction(plan: ResolvedPlan): PlanAction {
   }
   // The subscription moves here when its period ends: say when, rather than
   // offer the same change again.
-  if (plan.scheduledFor) return { kind: 'note', hook: 'plan-scheduled', text: t('scheduled', { date: formatBillingDate(plan.scheduledFor, { dateStyle: 'medium' }, locale.value) }) }
+  if (plan.scheduledFor) return { kind: 'note', hook: 'plan-scheduled', text: t('scheduled', { date: formatDate(plan.scheduledFor, { dateStyle: 'medium' }, locale.value) }) }
   if (billing.isSubscribed.value) {
     // Their own plan at the other interval is a switch of billing period; a
     // retired one is never switched to. A switch asks first: a subscriber's
@@ -504,13 +505,8 @@ function planAction(plan: ResolvedPlan): PlanAction {
 /** What a promotion takes off one payment: its percentage, else its amount in the price's currency. */
 function promotionOff(offer: PricedOffer, currency: string): string {
   const percent = promotion.value?.percentOff
-  if (percent === undefined) return formatBillingAmount(offer.off, currency, locale.value)
-  try {
-    return new Intl.NumberFormat(locale.value, { style: 'percent', maximumFractionDigits: 2 }).format(percent / 100)
-  }
-  catch {
-    return `${percent}%`
-  }
+  if (percent === undefined) return formatMoney(offer.off, currency, locale.value)
+  return formatPercent(percent / 100, 2, locale.value)
 }
 
 providePricingView({
@@ -538,11 +534,11 @@ providePricingView({
   packPromotion: (pack) => {
     const offer = pack.promotion
     if (!offer || !promotion.value) return null
-    return t('promotion.pack', { off: promotionOff(offer, pack.offer.currency), price: formatBillingAmount(offer.amount, pack.offer.currency, locale.value) })
+    return t('promotion.pack', { off: promotionOff(offer, pack.offer.currency), price: formatMoney(offer.amount, pack.offer.currency, locale.value) })
   },
   promotionEnds: () => {
     const ends = promotion.value?.endsAt
-    return ends ? t('promotion.ends', { date: formatBillingDate(ends, { dateStyle: 'medium' }, locale.value) }) : null
+    return ends ? t('promotion.ends', { date: formatDate(ends, { dateStyle: 'medium' }, locale.value) }) : null
   },
   manages,
   confirm,

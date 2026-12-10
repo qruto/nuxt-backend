@@ -5,6 +5,7 @@
 // Internal: a part of the admin console's Queue tab (AdminQueue.vue).
 import { reactive, watch } from 'vue'
 import { type QueueOverview, type UseJobQueueReturn, useQueueLabels } from '../../../ai/composables/use-job-queue'
+import { DATE_AND_TIME, formatDate } from '../../../core/utils/format'
 
 const props = defineProps<{
   /** The tab's headless composable. */
@@ -13,7 +14,7 @@ const props = defineProps<{
   queue: QueueOverview
 }>()
 
-const { tr } = useQueueLabels()
+const { tr, locale } = useQueueLabels()
 
 const rates = reactive<Record<string, string>>({})
 // The rate each field last showed: a field still showing it follows the
@@ -27,7 +28,7 @@ watch(() => props.queue.models, (models) => {
   }
 }, { immediate: true })
 
-const time = (at: number) => new Date(at).toLocaleString()
+const time = (at: number) => formatDate(at, DATE_AND_TIME, locale.value)
 const setQueue = props.jobQueue.setQueue
 </script>
 

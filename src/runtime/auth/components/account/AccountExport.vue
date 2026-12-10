@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { busyAttributes } from '../../../core/a11y'
-import { formatBillingDate } from '../../../billing/composables/billing-format'
+import { formatDate } from '../../../core/utils/format'
 import type { AccountExportProps } from '../../../parts'
 import { useAccountDataView } from './account-data'
 
@@ -39,7 +39,7 @@ const titleId = `${view.id}-export`
         rel="noopener"
       >{{ t('download') }}</a>
       {{ ' ' }}
-      <span data-account="export-expiry">{{ t('expires', { time: formatBillingDate(view.context.value.latestExport.expiresAt, { timeStyle: 'short' }, locale) }) }}</span>
+      <span data-account="export-expiry">{{ t('expires', { time: formatDate(view.context.value.latestExport.expiresAt, { timeStyle: 'short' }, locale) }) }}</span>
     </p>
     <!-- The account's files as zip parts, behind links that end with the export's. -->
     <p

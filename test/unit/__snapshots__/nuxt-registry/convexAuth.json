@@ -1105,8 +1105,8 @@
   },
   {
     "addImports": {
-      "name": "formatBillingAmount",
-      "from": "<src>/runtime/billing/composables/billing-format"
+      "name": "formatMoney",
+      "from": "<src>/runtime/core/utils/format"
     }
   },
   {

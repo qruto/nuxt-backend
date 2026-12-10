@@ -2,7 +2,7 @@ import { computed, type ComputedRef, type MaybeRefOrGetter, ref, toValue } from 
 import { busyAttributes } from '../../core/a11y'
 import { alertDevice, type SignInAlert, type SignInAlertsApi, useSignInAlertsState } from '../components/account/security-alerts'
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
-import { inLocale } from '../../core/utils/intl'
+import { DATE_AND_TIME, formatDate } from '../../core/utils/format'
 import { type LabelGroupOverrides, useLabels, type UseLabelsReturn } from '../../core/composables/use-labels'
 import { type SessionInfo, type SessionsApi, useSessions } from './use-sessions'
 
@@ -99,7 +99,7 @@ export function useSignInAlerts(options: UseSignInAlertsOptions = {}): UseSignIn
   const failure = ref<BackendError | null>(null)
 
   const device = (alert: SignInAlert) => alertDevice(alert, labels.t)
-  const date = (alert: SignInAlert) => inLocale(labels.locale.value, tag => new Date(alert.at).toLocaleString(tag))
+  const date = (alert: SignInAlert) => formatDate(alert.at, DATE_AND_TIME, labels.locale.value)
   const sentence = (alert: SignInAlert) => labels.t(alert.recovery ? 'alertRecovery' : 'alertNewDevice', { device: device(alert), date: date(alert) })
   const sessionOf = (alert: SignInAlert) => (alert.sessionId ? sessions.sessions.value?.find(row => row.id === alert.sessionId) : undefined)
   const canSignOut = (alert: SignInAlert) => sessionOf(alert)?.current === false

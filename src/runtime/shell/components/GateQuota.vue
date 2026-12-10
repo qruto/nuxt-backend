@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useLabels, type BackendLabels, type LabelOverrides } from '../../core/composables/use-labels'
-import { inLocale } from '../../core/utils/intl'
+import { formatNumber } from '../../core/utils/format'
 import { planNames, useUpgradeOffer } from '../../billing/utils/upgrade-offer'
 import { SingleRoot } from '../../core/utils/vnodes'
 import type { GateQuotaContext } from './gate'
@@ -31,7 +31,7 @@ const offer = useUpgradeOffer((plan) => {
   return limit === 'unlimited' || (limit ?? 0) >= props.used + props.amount
 }, 'Gate')
 const { t, locale } = useLabels('quota', () => props.labels)
-const count = (value: number) => inLocale(locale.value, tag => new Intl.NumberFormat(tag).format(value))
+const count = (value: number) => formatNumber(value, undefined, locale.value)
 const context = computed<GateQuotaContext>(() => ({
   quota: props.quota,
   limit: props.limit,

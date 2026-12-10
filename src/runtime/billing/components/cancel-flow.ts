@@ -3,7 +3,8 @@ import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
 import { toMajorUnits } from '../../../convex/core/money.js'
 import { busyAttributes } from '../../core/a11y'
 import { type BillingApi, type CancellationReason, type SaveOffer, useBilling } from '../composables/use-billing'
-import { refusalText, useLabels, type BackendLabels, type LabelOverrides, type UseLabelsReturn } from '../../core/composables/use-labels'
+import { useLabels, type BackendLabels, type LabelOverrides, type UseLabelsReturn } from '../../core/composables/use-labels'
+import { formatDate, formatNumber } from '../../core/utils/format'
 import { useLiveQuery } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
 
@@ -101,7 +102,7 @@ export interface UseCancelFlowReturn {
 
 /** A money amount in the reader's words, from the currency's smallest unit. */
 function money(amount: number, currency: string, locale: string | undefined): string {
-  return new Intl.NumberFormat(locale, { style: 'currency', currency: currency.toUpperCase() }).format(toMajorUnits(amount, currency))
+  return formatNumber(toMajorUnits(amount, currency), { style: 'currency', currency: currency.toUpperCase() }, locale)
 }
 
 /**
@@ -129,7 +130,7 @@ export function useCancelFlow(options: CancelFlowOptions = {}): UseCancelFlowRet
   const running = ref<UseCancelFlowReturn['running']['value']>(null)
   const error = ref<string | null>(null)
 
-  const date = (value: number | null) => value === null ? '' : new Intl.DateTimeFormat(locale.value, { dateStyle: 'long' }).format(value)
+  const date = (value: number | null) => value === null ? '' : formatDate(value, { dateStyle: 'long' }, locale.value)
   const planName = (key: string | null) => (key ? billing.products.value?.[key]?.name : undefined) ?? key ?? ''
 
   /** Run one action of the flow: one at a time, its failure in `error`. */
@@ -141,7 +142,7 @@ export function useCancelFlow(options: CancelFlowOptions = {}): UseCancelFlowRet
       await work()
     }
     catch (failure) {
-      error.value = refusalText(labels, failure, t('failed'))
+      error.value = labels.errorMessage(failure, t('failed'))
       options.onError?.(error.value)
     }
     finally {

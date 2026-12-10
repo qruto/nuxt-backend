@@ -12,7 +12,7 @@ import { inRuntimeLocale } from '../helpers/runtime-locale'
 import { serverRender } from '../helpers/server-render'
 
 // Where the provider's page opens: nowhere, here.
-vi.mock('../../src/runtime/billing/utils/open-url', () => ({ openProviderUrl: vi.fn() }))
+vi.mock('../../src/runtime/core/utils/open-url', () => ({ openUrl: vi.fn() }))
 
 await registerComponents('GiftForm')
 const { default: GiftForm } = await import('../../src/runtime/billing/components/GiftForm.vue')

@@ -1,5 +1,5 @@
 import { useId } from 'vue'
-import { formatBillingDate } from '../../../billing/composables/billing-format'
+import { formatDate } from '../../../core/utils/format'
 import { type Suppression, useSuppressionsAdmin } from '../../../email/composables/use-suppressions-admin'
 import { useAdminChanges } from '../../utils/admin-changes'
 import type { ConfirmFn } from '../../../core/utils/confirmation'
@@ -36,6 +36,6 @@ export function useSuppressionsTab(confirm?: () => ConfirmFn | undefined) {
     confirmation,
     lift,
     originName: (row: Suppression) => t(`suppressions.origins.${row.origin}`),
-    date: (at: number) => formatBillingDate(at, { dateStyle: 'medium', timeStyle: 'short' }, locale.value),
+    date: (at: number) => formatDate(at, { dateStyle: 'medium', timeStyle: 'short' }, locale.value),
   }
 }

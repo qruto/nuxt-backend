@@ -3,7 +3,7 @@ import { computed, h, onMounted, ref, shallowRef, useId } from 'vue'
 import { clearError, navigateTo, useError, useRoute, useRuntimeConfig } from '#imports'
 import { busyAttributes } from '../../core/a11y'
 import { useBackendPagePath } from '../../core/composables/use-backend-page-path'
-import { refusalText, useLabels, type BackendLabels, type LabelOverrides } from '../../core/composables/use-labels'
+import { useLabels, type BackendLabels, type LabelOverrides } from '../../core/composables/use-labels'
 import { ACCESS_DENIED_REASONS, type AccessDeniedReason } from '../../auth/utils/access-rules'
 import { useAuthSession } from '../../auth/utils/auth-session'
 import { focusDropped, returnFocus } from '../../core/utils/focus-return'
@@ -103,7 +103,7 @@ async function switchAccount(): Promise<void> {
     await auth.signOut()
   }
   catch (failure) {
-    failed.value = () => refusalText(labels, failure, t('switchAccountFailed'))
+    failed.value = () => labels.errorMessage(failure, t('switchAccountFailed'))
     emit('error', failed.value())
     pending.value = false
     return

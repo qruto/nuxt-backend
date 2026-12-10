@@ -1,8 +1,8 @@
 import { computed, type ComputedRef, ref, type Ref, useId } from 'vue'
 import { busyAttributes } from '../../core/a11y'
-import { formatBillingDate } from '../composables/billing-format'
+import { formatDate } from '../../core/utils/format'
 import { useBilling, type WithdrawalPeriod } from '../composables/use-billing'
-import { refusalText, useLabels, type BackendLabels, type LabelOverrides, type UseLabelsReturn } from '../../core/composables/use-labels'
+import { useLabels, type BackendLabels, type LabelOverrides, type UseLabelsReturn } from '../../core/composables/use-labels'
 import { useWithdrawal } from '../composables/use-withdrawal'
 
 /** `useWithdrawalButton()`: the EU withdrawal button's state, its actions and what its controls carry. */
@@ -50,7 +50,7 @@ export function useWithdrawalButton(options: { labels?: () => LabelOverrides<Bac
   const period = withdrawal.period
 
   // In the app's language, else English, as the labels around it: never the visitor's runtime default.
-  const format = (value: number | undefined, time = false) => value === undefined ? '' : formatBillingDate(value, time ? { dateStyle: 'long', timeStyle: 'short' } : { dateStyle: 'long' }, locale.value)
+  const format = (value: number | undefined, time = false) => value === undefined ? '' : formatDate(value, time ? { dateStyle: 'long', timeStyle: 'short' } : { dateStyle: 'long' }, locale.value)
 
   return {
     period,
@@ -79,7 +79,7 @@ export function useWithdrawalButton(options: { labels?: () => LabelOverrides<Bac
         options.onWithdrawn?.(at)
       }
       catch (failure) {
-        error.value = refusalText(labels, failure, t('failed'))
+        error.value = labels.errorMessage(failure, t('failed'))
         options.onError?.(error.value)
       }
     },

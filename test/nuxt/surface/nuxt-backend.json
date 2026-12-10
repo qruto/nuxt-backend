@@ -8,7 +8,7 @@
   "registry": {
     "composables": [
       "getBackendError",
-      "formatBillingAmount",
+      "formatMoney",
       "useAccount",
       "useConsents",
       "useContactForm",

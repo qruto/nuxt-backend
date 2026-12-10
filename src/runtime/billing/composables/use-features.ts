@@ -1,10 +1,10 @@
 import { computed, type ComputedRef } from 'vue'
 import { grantsFeature } from '../../../convex/billing/catalog.js'
-import type { QuotaUsage } from '../../../convex/billing/types/records.js'
+import type { EntitlementBenefit, QuotaUsage } from '../../../convex/billing/types/records.js'
 import type { BackendError } from '../../core/utils/backend-error'
 import { absentQuery, useLiveQuery } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
-import type { BillingApi, EntitlementBenefit, Features } from './use-billing'
+import type { BillingApi, Features } from './use-billing'
 
 export type { QuotaUsage } from '../../../convex/billing/types/records.js'
 

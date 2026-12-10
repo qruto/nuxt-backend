@@ -5,24 +5,23 @@ import { useActionState } from '../../core/utils/action-state'
 import { useBillingAccess } from '../utils/billing-access'
 import { finishingCheckout } from '../utils/checkout-return'
 import type { BackendError } from '../../core/utils/backend-error'
-import { absentQuery, diagnostics, useLiveQuery } from '../../core/utils/live-query'
+import { diagnostics } from '../../core/utils/diagnostics'
+import { absentQuery, useLiveQuery } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { addMonths, type MeterUnit } from '../../../convex/billing/catalog.js'
-import type { QuotaUsage } from '../../../convex/billing/types/records.js'
+import type { EntitlementBenefit, EntitlementMeter, QuotaUsage } from '../../../convex/billing/types/records.js'
 import type { CancelFlowState, CancelOutcome, SaveOffer, WithdrawalPeriod } from '../../../convex/billing/types/lifecycle.js'
-import { openProviderUrl } from '../utils/open-url'
-import { toBillingDate } from './billing-format'
+import { openUrl } from '../../core/utils/open-url'
+import { toDate } from '../../core/utils/format'
 import { createCheckout, notConfigured } from './billing-provider'
 
 export type { CancelFlowState, CancelOutcome, SaveOffer, WithdrawalPeriod }
 
 // The helpers the billing composables and components share live in
-// billing-format.ts and billing-provider.ts, re-exported here and documented
-// on this module's reference page. TypeDoc lists a page's symbols by
-// declaring file, then position, and `useBilling` is the page's last
-// function: the functions moved to files that sort before this one (a
-// file under utils/ would sort after it), and every type stayed.
-export { formatBillingAmount, toBillingDate } from './billing-format'
+// core/utils/format.ts and billing-provider.ts; the auto-imported one and the
+// provider's are re-exported here and documented on this module's reference
+// page. TypeDoc lists a page's symbols by declaring file, then position.
+export { formatMoney } from '../../core/utils/format'
 export { createCheckout, createProviderPager } from './billing-provider'
 
 /** A billing-provider product (loose — the provider owns the full shape; cast as needed). */
@@ -203,77 +202,6 @@ function trialRunsAt(trial: ProductTrial | null, start: Date | null, now: number
 type EmptyArgs = Record<string, never>
 type Query<Result> = FunctionReference<'query', 'public', EmptyArgs, Result>
 
-/**
- * What a granted benefit gives, in the package's own words rather than the
- * provider's benefit types: a license key, file downloads, a role in a
- * community server, access to a code repository, a shared chat channel, a
- * perk you deliver yourself (`custom`), prepaid credits, a feature of the
- * catalog, or `other` for a type newer than the package.
- */
-export type BenefitKind
-  = | 'license_key'
-    | 'download'
-    | 'community'
-    | 'repository'
-    | 'shared_channel'
-    | 'custom'
-    | 'credits'
-    | 'feature'
-    | 'other'
-
-/** A granted benefit — the unit of feature-gating (`useFeatures().has()`). */
-export interface EntitlementBenefit {
-  /** The grant's id. */
-  id: string
-  benefitId: string
-  /** The provider's own benefit type; `kind` says the same in neutral words. */
-  type: string
-  /** What the benefit gives (see {@link BenefitKind}). */
-  kind?: BenefitKind
-  /** The benefit's name, as the provider lists it to the customer. Absent until the benefit was read once. */
-  name?: string
-  /** When it was granted (epoch ms). */
-  grantedAt?: number
-  /** A license key's display key: masked but for its last characters. The whole key is in the billing portal. */
-  licenseKey?: string
-  /** How many files a download benefit grants; the files are in the billing portal. */
-  files?: number
-  /** The repository a repository benefit opens, as `owner/name`. */
-  repository?: string
-  /**
-   * The benefit's live provider metadata (not the grant-time snapshot). Set a
-   * stable `key` here (e.g. `{ key: 'premium' }`) to gate on it:
-   * `useFeatures().has('premium')` and `billing.requireFeature` match the
-   * `key`, else the benefit id, and no other value.
-   */
-  metadata?: Record<string, string | number | boolean>
-}
-
-/** A prepaid credit-meter balance (`useCredits()`). */
-export interface EntitlementMeter {
-  meterId: string
-  /** The configured friendly name (`setupBilling({ credits })` / catalog key). */
-  name?: string
-  /** What the meter counts, when the catalog names its unit (`meters.<key>.unit`). */
-  unit?: MeterUnit
-  consumedUnits: number
-  creditedUnits: number
-  balance: number
-  /**
-   * The granting subscription's current period (epoch ms), when it has one — a
-   * meter has no period of its own in the provider's model, and one bought as
-   * a one-time credit pack has no cycle at all.
-   */
-  cycleStart?: number
-  cycleEnd?: number
-  /**
-   * Whether unspent credited units carry into the next cycle. Only known on
-   * the syncs that re-read the granting benefit, so `undefined` means "not
-   * said", never "no".
-   */
-  rollover?: boolean
-}
-
 /** Feature-gating state for the current user, as returned by `getFeatures`. */
 export interface Features {
   /** Active product ids the user is subscribed to. */
@@ -289,7 +217,8 @@ export interface Features {
 
 /** Prepaid credit balances for the current user, as returned by `getCredits`. */
 export interface Credits {
-  meters: EntitlementMeter[]
+  /** Each meter's balance, with the friendly name the catalog gives it (`meters.<key>`) when it has one. */
+  meters: Array<EntitlementMeter & { name?: string }>
 }
 
 /** Pre-filled customer details for a checkout session (all still editable). */
@@ -935,8 +864,8 @@ export function useBilling(options: UseBillingOptions = {}): UseBillingReturn {
     const subscription = currentSubscription.value
     return subscription === undefined ? undefined : subscription === null ? null : subscription.status
   })
-  const trialEnd = field(subscription => toBillingDate(subscription.trialEnd))
-  const resumesAt = field(subscription => toBillingDate(subscription.resumesAt))
+  const trialEnd = field(subscription => toDate(subscription.trialEnd))
+  const resumesAt = field(subscription => toDate(subscription.resumesAt))
 
   // Who may buy and manage, as the server decides it on every billing call.
   const { canManage, saveOffers, softOptIn, pause: canPause } = useBillingAccess(billing.getBillingAccess)
@@ -965,18 +894,18 @@ export function useBilling(options: UseBillingOptions = {}): UseBillingReturn {
         : productTerms.value.get(subscription.productId)?.interval
     const waits = fromInterval === 'year' && target?.interval === 'month'
     const now = Date.now()
-    const trial = subscription.status === 'trialing' || (toBillingDate(subscription.trialEnd)?.getTime() ?? 0) > now
+    const trial = subscription.status === 'trialing' || (toDate(subscription.trialEnd)?.getTime() ?? 0) > now
     // During a trial the provider carries it over to a plan with a trial of
     // its own, counted from the trial's start; else the trial ends and the
     // new plan's first period is charged. A product not known yet keeps it.
-    const trialCarries = !target || trialRunsAt(target.trial, toBillingDate(subscription.trialStart), now)
+    const trialCarries = !target || trialRunsAt(target.trial, toDate(subscription.trialStart), now)
     return {
       productId,
       ...(target ? { plan: target.plan } : {}),
       ...(target?.interval ? { interval: target.interval } : {}),
       ...(fromInterval ? { fromInterval } : {}),
       applies: waits ? 'period_end' : 'now',
-      appliesAt: waits ? toBillingDate(subscription.currentPeriodEnd) : null,
+      appliesAt: waits ? toDate(subscription.currentPeriodEnd) : null,
       proration: waits || (trial && trialCarries) ? 'none' : 'now',
       trial,
       rule: waits ? 'paid_year' : null,
@@ -1035,7 +964,7 @@ export function useBilling(options: UseBillingOptions = {}): UseBillingReturn {
     isFinishingCheckout: computed(() => finishingCheckout.value),
     pendingChange: computed(() => {
       const change = currentSubscription.value?.pendingChange as Record<string, unknown> | null | undefined
-      const appliesAt = toBillingDate(change?.appliesAt)
+      const appliesAt = toDate(change?.appliesAt)
       if (!change || typeof change.productId !== 'string' || !appliesAt) return null
       return { productId: change.productId, appliesAt }
     }),
@@ -1044,7 +973,7 @@ export function useBilling(options: UseBillingOptions = {}): UseBillingReturn {
     portal: (opts = {}) => run(async () => {
       if (!runPortal) notConfigured('portal')
       const { url } = await runPortal({ returnUrl: opts.returnUrl })
-      openProviderUrl(url, opts.redirect)
+      openUrl(url, { redirect: opts.redirect })
       return url
     }),
     changePlan: (productId, opts = {}) => run(async () => {

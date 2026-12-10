@@ -1,5 +1,6 @@
 import { defineNuxtRouteMiddleware, useNuxtApp, useRequestEvent, useRequestFetch, useRuntimeConfig } from '#imports'
 import { pageAccessRules, samePagePath, signInPath } from '../auth/utils/page-rules'
+import { authRoute } from '../core/utils/auth-route'
 
 /**
  * The page guard: `definePageMeta({ auth: true })`, or
@@ -22,10 +23,11 @@ export default defineNuxtRouteMiddleware(async (to) => {
   // was rendered for no one.
   const { serverRendered, prerenderedAt, path: rendered } = nuxtApp.payload
   if (import.meta.client && nuxtApp.isHydrating && serverRendered && !prerenderedAt && samePagePath(to.path, rendered)) return
-  const backend = useRuntimeConfig().public.backend as { pages?: { login?: string | false }, authRoute?: string } | undefined
+  const runtimeConfig = useRuntimeConfig()
+  const backend = runtimeConfig.public.backend as { pages?: { login?: string | false } } | undefined
   const context = {
     loginPath: signInPath(backend?.pages),
-    authRoute: backend?.authRoute ?? '/api/auth',
+    authRoute: authRoute(runtimeConfig),
     event: import.meta.server ? useRequestEvent() : undefined,
     fetch: useRequestFetch() as (url: string) => Promise<unknown>,
   }

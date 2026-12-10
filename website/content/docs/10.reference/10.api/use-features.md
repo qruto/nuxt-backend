@@ -47,7 +47,7 @@ quota, so a quota fails closed — or `'unlimited'`.
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="plans"></a> `plans` | `ComputedRef`\<`string`[] \| `undefined`\> | Active product ids the user is subscribed to, or `undefined` while loading. |
-| <a id="benefits"></a> `benefits` | `ComputedRef`\<[`EntitlementBenefit`](/docs/reference/api/use-billing#entitlementbenefit)[] \| `undefined`\> | Granted benefits (entitlements), or `undefined` while loading. |
+| <a id="benefits"></a> `benefits` | `ComputedRef`\< \| [`EntitlementBenefit`](/docs/reference/api/billing#entitlementbenefit)[] \| `undefined`\> | Granted benefits (entitlements), or `undefined` while loading. |
 | <a id="quotas"></a> `quotas` | `ComputedRef`\<`Record`\<`string`, [`QuotaUsage`](#quotausage)\> \| `undefined`\> | **`Experimental`** Every quota the catalog declares or a grant names, by key, or `undefined` while loading. |
 | <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` until features have loaded (`false` once the read failed). |
 | <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the features could not be read, else `null`. While it is set, `has` and `hasPlan` say no. |

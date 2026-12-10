@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
+import { DEFAULT_AUTH_ROUTE } from '../convex/core/constants'
 import { computeDeployment } from '../deployment'
 import { detectCapabilities } from '../capabilities'
 import { appMonitoringDsn, monitoringSdkInstalled } from '../monitoring'
@@ -126,7 +127,7 @@ export function buildDevtoolsInfo(input: BuildDevtoolsInfoInput): DevtoolsServer
   return {
     functionsDir: input.functionsDir,
     options: {
-      authRoute: options.authRoute ?? '/api/auth',
+      authRoute: options.authRoute ?? DEFAULT_AUTH_ROUTE,
     },
     deployment,
     pages: input.pages,

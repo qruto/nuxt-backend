@@ -149,7 +149,7 @@ export function useJobQueue(options: UseJobQueueOptions = {}): UseJobQueueReturn
  * @internal
  */
 export function useQueueLabels() {
-  const { t, errorMessage } = useLabels('admin')
+  const { t, errorMessage, locale } = useLabels('admin')
   const tr = (key: string, params?: Record<string, string | number>): string => t(key as LabelKey<BackendLabels['admin']>, params)
-  return { tr, errorMessage }
+  return { tr, errorMessage, locale }
 }

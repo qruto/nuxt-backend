@@ -6,7 +6,7 @@ import { backendError } from '../../../convex/core/errors.js'
 import type { NoticeInput } from '../../../convex/ai/reports/index.js'
 import { REPORT_DETAILS_MAX, REPORT_REASONS, type ReportReason } from '../../../convex/ai/reports/rules.js'
 import { useActiveLocale } from '../../core/utils/active-locale'
-import { type BackendError, failureOf } from '../../core/utils/backend-error'
+import { type BackendError, failureOf, isTransient } from '../../core/utils/backend-error'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { useBackendPagePath } from '../../core/composables/use-backend-page-path'
 import { useHumanCheck } from '../../protection/composables/use-human-check'
@@ -21,7 +21,11 @@ export type { ReportReason } from '../../../convex/ai/reports/rules.js'
  */
 export type ReportFormMode = 'notice' | 'quick'
 
-/** Where a report form is: waiting for its fields, sending, done, refused by the deployment, or failed on the way. */
+/**
+ * Where a report form is: waiting for its fields, sending, done, refused
+ * (the deployment's decision about the report), or failed on the way (a
+ * limit to wait out, a service that is down, a crash).
+ */
 export type ReportFormState = 'ready' | 'pending' | 'sent' | 'error' | 'refused'
 
 /** The fields a report is checked on. */
@@ -97,7 +101,7 @@ export interface UseReportFormReturn {
   error: Readonly<Ref<BackendError | null>>
   /** The field the last refusal names, when it names one. */
   errorField: ComputedRef<ReportField | null>
-  /** How long to wait before another report, in seconds, after a `rate_limited` refusal. */
+  /** How long to wait before another report, in seconds, after a `rate_limited` failure. */
   retryAfter: ComputedRef<number | null>
   /** The public report page, with the thing and its address in its query (`?table=&id=&url=`), which the page fills its form from: where a quick report sends someone signed out. `null` when the app turned the page off. */
   noticePath: ComputedRef<string | null>
@@ -147,9 +151,6 @@ export interface UseReportFormReturn {
     errorText: ComputedRef<Record<string, unknown>>
   }
 }
-
-/** A failure that is the deployment's decision about the report, rather than a failure on the way. */
-const isRefusal = (error: BackendError): boolean => ['invalid_input', 'forbidden', 'rate_limited', 'unauthenticated'].includes(error.code)
 
 const FIELDS: readonly ReportField[] = ['reason', 'details', 'url', 'name', 'email', 'goodFaith', 'signature']
 
@@ -290,7 +291,7 @@ export function useReportForm(subject?: MaybeRefOrGetter<ReportFormSubject | nul
 
   function fail(failure: BackendError): false {
     error.value = failure
-    phase.value = isRefusal(failure) ? 'refused' : 'error'
+    phase.value = isTransient(failure) ? 'error' : 'refused'
     options.onError?.(failure)
     return false
   }

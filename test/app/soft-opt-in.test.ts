@@ -6,7 +6,7 @@ import { createBackendMock, resetBackendMock } from 'nuxt-backend/test-utils'
 import { registerComponents } from '../helpers/register-components'
 
 // Where the provider's page opens: nowhere, here.
-vi.mock('../../src/runtime/billing/utils/open-url', () => ({ openProviderUrl: vi.fn() }))
+vi.mock('../../src/runtime/core/utils/open-url', () => ({ openUrl: vi.fn() }))
 
 await registerComponents('PricingTable', 'BillingCheckoutLink', 'PricingEmailOptOut')
 const { default: PricingTable } = await import('../../src/runtime/billing/components/PricingTable.vue')

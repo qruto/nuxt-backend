@@ -1,5 +1,5 @@
 import { computed, ref, useId } from 'vue'
-import { formatBillingDate } from '../../../billing/composables/billing-format'
+import { formatDate } from '../../../core/utils/format'
 import { useWebhookLog, type WebhookDeliveryRow } from '../../composables/use-webhook-log'
 import { useAdminChanges } from '../../utils/admin-changes'
 
@@ -30,7 +30,7 @@ export function useWebhooksTab() {
   const service = ref<'all' | typeof WEBHOOK_SERVICES[number]>('all')
 
   const rows = computed<WebhookDeliveryRow[]>(() => (log.deliveries.value ?? []).filter(row => service.value === 'all' || row.service === service.value))
-  const date = (at: number) => formatBillingDate(at, { dateStyle: 'medium', timeStyle: 'medium' }, locale.value)
+  const date = (at: number) => formatDate(at, { dateStyle: 'medium', timeStyle: 'medium' }, locale.value)
 
   return {
     id,

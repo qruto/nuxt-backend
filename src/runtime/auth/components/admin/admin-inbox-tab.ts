@@ -1,5 +1,5 @@
 import { computed, ref, useId } from 'vue'
-import { formatBillingDate } from '../../../billing/composables/billing-format'
+import { formatDate } from '../../../core/utils/format'
 import { type InboxRow, useInboxAdmin } from '../../../email/composables/use-inbox-admin'
 import { useAdminChanges } from '../../utils/admin-changes'
 
@@ -53,7 +53,7 @@ export function useInboxTab() {
     drafts,
     reply,
     kindName: (value: InboxRow['kind']) => t(`inbox.kinds.${value}`),
-    date: (at: number) => formatBillingDate(at, { dateStyle: 'medium', timeStyle: 'short' }, locale.value),
+    date: (at: number) => formatDate(at, { dateStyle: 'medium', timeStyle: 'short' }, locale.value),
     /** Who wrote: the account's name, else the name given, else the address. */
     sender: (row: InboxRow) => row.account?.name || row.name || row.from || '',
   }

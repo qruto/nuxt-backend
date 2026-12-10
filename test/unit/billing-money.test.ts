@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { PresentmentCurrency } from '@polar-sh/sdk/models/components/presentmentcurrency.js'
 import { minorUnitDigits, toMajorUnits } from '../../src/convex/core/money'
-import { formatBillingAmount, formatBillingDate, formatUnitPrice } from '../../src/runtime/billing/composables/billing-format'
+import { formatMoney, formatDate, formatUnitPrice } from '../../src/runtime/core/utils/format'
 import { inRuntimeLocale } from '../helpers/runtime-locale'
 import { renewalReminder } from '../../src/convex/email/emails/renewal-reminder'
 import type { EmailRenderContext } from '../../src/convex/email/templates'
@@ -50,30 +50,30 @@ describe('the minor unit of a currency', () => {
   })
 })
 
-describe('formatBillingAmount', () => {
+describe('formatMoney', () => {
   it('formats USD and EUR from cents, a whole amount without decimals', () => {
-    expect(formatBillingAmount(1999, 'usd', 'en-US')).toBe('$19.99')
-    expect(formatBillingAmount(2000, 'usd', 'en-US')).toBe('$20')
-    expect(formatBillingAmount(1950, 'eur', 'en-US')).toBe('€19.50')
-    expect(formatBillingAmount(1999, 'eur', 'de-DE')).toBe('19,99 €')
+    expect(formatMoney(1999, 'usd', 'en-US')).toBe('$19.99')
+    expect(formatMoney(2000, 'usd', 'en-US')).toBe('$20')
+    expect(formatMoney(1950, 'eur', 'en-US')).toBe('€19.50')
+    expect(formatMoney(1999, 'eur', 'de-DE')).toBe('19,99 €')
   })
 
   it('formats JPY from the yen itself: no hundredfold shrink, no decimals', () => {
-    expect(formatBillingAmount(1500, 'jpy', 'en-US')).toBe('¥1,500')
-    expect(formatBillingAmount(1500, 'JPY', 'ja-JP')).toBe('￥1,500')
+    expect(formatMoney(1500, 'jpy', 'en-US')).toBe('¥1,500')
+    expect(formatMoney(1500, 'JPY', 'ja-JP')).toBe('￥1,500')
   })
 
   it('formats HUF and ISK from hundredths: a 5 000 Ft plan is never 500 000 Ft', () => {
-    expect(formatBillingAmount(500000, 'huf', 'en-US')).toBe('HUF\u00A05,000')
-    expect(formatBillingAmount(500000, 'huf', 'hu-HU')).toBe('5000\u00A0Ft')
-    expect(formatBillingAmount(500050, 'huf', 'en-US')).toBe('HUF\u00A05,000.50')
-    expect(formatBillingAmount(70000, 'isk', 'en-US')).toBe('ISK\u00A0700')
+    expect(formatMoney(500000, 'huf', 'en-US')).toBe('HUF\u00A05,000')
+    expect(formatMoney(500000, 'huf', 'hu-HU')).toBe('5000\u00A0Ft')
+    expect(formatMoney(500050, 'huf', 'en-US')).toBe('HUF\u00A05,000.50')
+    expect(formatMoney(70000, 'isk', 'en-US')).toBe('ISK\u00A0700')
   })
 
   it('counts cents without a currency, and falls back to the bare amount for an unknown one', () => {
-    expect(formatBillingAmount(1999)).toBe('19.99')
-    expect(formatBillingAmount(2000)).toBe('20')
-    expect(formatBillingAmount(1999, 'not-a-code')).toBe('19.99')
+    expect(formatMoney(1999)).toBe('19.99')
+    expect(formatMoney(2000)).toBe('20')
+    expect(formatMoney(1999, 'not-a-code')).toBe('19.99')
   })
 })
 
@@ -82,9 +82,9 @@ describe('money and dates without a locale', () => {
   // with no locale named (no @nuxtjs/i18n), both format in the package's
   // English, never in either default.
   const strings = () => [
-    formatBillingAmount(123456, 'usd'),
+    formatMoney(123456, 'usd'),
     formatUnitPrice(5, 'usd'),
-    formatBillingDate(Date.parse('2027-02-01T12:00:00Z'), { dateStyle: 'medium', timeZone: 'UTC' }),
+    formatDate(Date.parse('2027-02-01T12:00:00Z'), { dateStyle: 'medium', timeZone: 'UTC' }),
   ]
 
   it('read the same on a server and in a browser whose default locales differ', async () => {
@@ -96,11 +96,11 @@ describe('money and dates without a locale', () => {
 
   it('still format in the locale named, and in English for one Intl refuses', async () => {
     await inRuntimeLocale('en-US', () => {
-      expect(formatBillingAmount(123456, 'eur', 'de-DE')).toBe('1.234,56\u00A0€')
-      expect(formatBillingDate(Date.parse('2027-02-01T12:00:00Z'), { dateStyle: 'medium', timeZone: 'UTC' }, 'fr')).toBe('1 févr. 2027')
+      expect(formatMoney(123456, 'eur', 'de-DE')).toBe('1.234,56\u00A0€')
+      expect(formatDate(Date.parse('2027-02-01T12:00:00Z'), { dateStyle: 'medium', timeZone: 'UTC' }, 'fr')).toBe('1 févr. 2027')
     })
     await inRuntimeLocale('de-DE', () => {
-      expect(formatBillingAmount(123456, 'usd', 'not a tag')).toBe('$1,234.56')
+      expect(formatMoney(123456, 'usd', 'not a tag')).toBe('$1,234.56')
     })
   })
 })

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { busyAttributes } from '../../core/a11y'
-import { formatBillingDate } from '../composables/billing-format'
-import { formatBillingAmount } from '../composables/use-billing'
+import { formatDate } from '../../core/utils/format'
+import { formatMoney } from '../composables/use-billing'
 import { valueLabel } from '../../core/composables/use-labels'
 import type { BillingHistoryOrderProps } from '../../parts'
 import { useBillingHistoryView } from './billing-history'
@@ -31,12 +31,12 @@ const named = computed(() => `${dateId.value} ${descriptionId.value}`)
     <span
       :id="dateId"
       data-history="order-date"
-    >{{ formatBillingDate(order.createdAt, { dateStyle: 'medium' }, locale) }}</span>
+    >{{ formatDate(order.createdAt, { dateStyle: 'medium' }, locale) }}</span>
     <span
       :id="descriptionId"
       data-history="order-description"
     >{{ order.product?.name ?? order.invoiceNumber ?? order.id }}</span>
-    <span data-history="order-amount">{{ formatBillingAmount(order.totalAmount, order.currency, locale) }}</span>
+    <span data-history="order-amount">{{ formatMoney(order.totalAmount, order.currency, locale) }}</span>
     <span data-history="order-status">{{ valueLabel(labels, 'history', 'statuses', order.status) }}</span>
     <button
       v-if="hasInvoice"

@@ -1,7 +1,7 @@
 import { computed, ref, useId } from 'vue'
 import type { AccessPhase, InviteKind, InviteStatus } from '../../../../convex/access/tickets'
 import type { AdmitResult } from '../../../../convex/access/index'
-import { formatBillingDate } from '../../../billing/composables/billing-format'
+import { formatDate } from '../../../core/utils/format'
 import { useAccessAdmin } from '../../../access/composables/use-access'
 import { useBackendPagePath } from '../../../core/composables/use-backend-page-path'
 import type { BackendLabels, LabelKey } from '../../../core/composables/use-labels'
@@ -107,7 +107,7 @@ export function useAccessTab(confirm?: () => ConfirmFn | undefined) {
     confirmation,
     phaseName,
     statusName: (status: InviteStatus) => t(STATUS_KEYS[status]),
-    date: (at: number | null) => (at === null ? t('access.noExpiry') : formatBillingDate(at, { dateStyle: 'medium' }, locale.value)),
+    date: (at: number | null) => (at === null ? t('access.noExpiry') : formatDate(at, { dateStyle: 'medium' }, locale.value)),
     movePhase,
     form,
     shown,

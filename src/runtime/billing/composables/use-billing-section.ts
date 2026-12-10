@@ -2,7 +2,7 @@ import { computed, toValue, type ComputedRef, type MaybeRefOrGetter } from 'vue'
 import { addMonths } from '../../../convex/billing/catalog.js'
 import { useActionState } from '../../core/utils/action-state'
 import type { BackendError } from '../../core/utils/backend-error'
-import { toBillingDate } from './billing-format'
+import { toDate } from '../../core/utils/format'
 import { useBilling, type CheckoutOptions } from './use-billing'
 import type { LabelGroupOverrides } from '../../core/composables/use-labels'
 import { usePlanChange, type UsePlanChangeReturn } from './use-plan-change'
@@ -168,7 +168,7 @@ export function useBillingSection(options: UseBillingSectionOptions = {}): UseBi
     return offered.filter((action): action is BillingSectionAction => action !== false)
   })
   const resumesAfter = (months: number): Date | null => {
-    const end = toBillingDate(billing.subscription.value?.currentPeriodEnd)
+    const end = toDate(billing.subscription.value?.currentPeriodEnd)
     return end ? new Date(addMonths(end.getTime(), months)) : null
   }
   const { isPending, failure, run } = useActionState()

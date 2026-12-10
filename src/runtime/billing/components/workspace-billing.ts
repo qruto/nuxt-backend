@@ -1,6 +1,7 @@
 import { computed, nextTick, ref, type ComputedRef, type Ref } from 'vue'
-import { formatBillingDate } from '../composables/billing-format'
-import type { CancellationReason, EntitlementBenefit, UseBillingReturn } from '../composables/use-billing'
+import { formatDate } from '../../core/utils/format'
+import type { EntitlementBenefit } from '../../../convex/billing/types/records.js'
+import type { CancellationReason, UseBillingReturn } from '../composables/use-billing'
 import { PLAN_STATES, type BillingSectionAction, type PlanState, type UseBillingSectionReturn } from '../composables/use-billing-section'
 import type { UseFeaturesReturn } from '../composables/use-features'
 import type { UseLabelsReturn } from '../../core/composables/use-labels'
@@ -134,7 +135,7 @@ export function createBillingSection(context: BillingSectionContext): BillingSec
   })
   const benefits = computed(() => features.benefits.value ?? [])
   const stateLine = ref<HTMLElement | null>(null)
-  const date = (value: unknown): string | null => formatBillingDate(value, { dateStyle: 'medium' }, locale.value) || null
+  const date = (value: unknown): string | null => formatDate(value, { dateStyle: 'medium' }, locale.value) || null
 
   // The one-step cancellation: what ends when and the one button, nothing else.
   const confirm = createCancelConfirm({

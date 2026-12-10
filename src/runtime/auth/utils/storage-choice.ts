@@ -1,8 +1,8 @@
 import { ref, type Ref } from 'vue'
 import { tryUseNuxtApp, useCookie, useState } from '#imports'
-import { LAST_SIGN_IN_COOKIE } from '../../../convex/core/constants.js'
+import { LAST_SIGN_IN_COOKIE, type SignInMethod } from '../../../convex/core/constants.js'
 import { parseStorage, STORAGE_COOKIE, STORAGE_COOKIE_MAX_AGE, storageFromCookieHeader, type StoragePurpose } from '../../../convex/auth/account/consent.js'
-import type { SignInMethod } from './auth-session'
+import { authRoute } from '../../core/utils/auth-route'
 
 // What this browser chose for optional storage (the consent manager): a
 // first-party cookie the page and the auth route both read. The server
@@ -57,8 +57,8 @@ export function deleteBrowserCookie(name: string): void {
   if (typeof document === 'undefined') return
   const gone = { 'Max-Age': 0, 'Expires': 'Thu, 01 Jan 1970 00:00:00 GMT' }
   document.cookie = serialize(name, '', { ...gone, Path: '/' })
-  // Better Auth's cookie sits on the auth route's path as well.
-  document.cookie = serialize(name, '', { ...gone, Path: '/api/auth' })
+  // Better Auth's cookie sits on the auth route's path as well: the app's own, when it moved it.
+  document.cookie = serialize(name, '', { ...gone, Path: authRoute(tryUseNuxtApp()?.$config ?? {}) })
 }
 
 /**

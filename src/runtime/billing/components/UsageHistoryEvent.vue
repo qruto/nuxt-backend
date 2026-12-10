@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatBillingDate } from '../composables/billing-format'
+import { formatDate } from '../../core/utils/format'
 import { useLabels } from '../../core/composables/use-labels'
 import type { UsageHistoryEventProps } from '../../parts'
 import { useMeterUnit } from '../utils/meter-unit'
@@ -14,7 +14,7 @@ const unit = useMeterUnit()
 
 <template>
   <article data-usage="event">
-    <span data-usage="event-time">{{ formatBillingDate(event.timestamp, { dateStyle: 'medium', timeStyle: 'short' }, locale) }}</span>
+    <span data-usage="event-time">{{ formatDate(event.timestamp, { dateStyle: 'medium', timeStyle: 'short' }, locale) }}</span>
     <span data-usage="event-name">{{ event.name }}</span>
     <!-- Units are resolved server-side from the meter's value property; an event the meter does not price shows no amount. -->
     <span

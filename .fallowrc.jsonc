@@ -125,19 +125,7 @@
     { "file": "src/runtime/ai/composables/use-ai-stream.ts", "exports": ["useAiStream"] },
     { "file": "src/runtime/access/composables/use-access.ts", "exports": ["useAccessPhase"] },
     { "file": "src/runtime/flags/composables/use-experiment.ts", "exports": ["useExperiment"] },
-    { "file": "src/runtime/core/utils/backend-error.ts", "exports": ["getBackendError"] },
-    // The same name on both sides of a boundary, on purpose: a type the client
-    // restates beside the server's or the build's, and the two label
-    // registries, the build's and the page's. fallow compares them since the
-    // runtime left the folder its Nuxt plugin reads as entry points.
-    { "file": "src/runtime/billing/composables/use-billing.ts", "exports": ["BenefitKind", "EntitlementBenefit", "EntitlementMeter"] },
-    { "file": "src/runtime/events/composables/use-activation.ts", "exports": ["ActivationTask"] },
-    { "file": "src/runtime/core/composables/use-backend-page-path.ts", "exports": ["BackendPageKey"] },
-    { "file": "src/runtime/auth/utils/auth-session.ts", "exports": ["SignInMethod"] },
-    { "file": "src/runtime/core/utils/label-registry.ts", "exports": ["registerLabels"] },
-    // Documented on the useBilling reference page beside formatBillingAmount;
-    // the packaged components read dates through formatBillingDate instead.
-    { "file": "src/runtime/billing/composables/use-billing.ts", "exports": ["toBillingDate"] }
+    { "file": "src/runtime/core/utils/backend-error.ts", "exports": ["getBackendError"] }
   ],
 
   // Installed on purpose, never imported by name.

@@ -7,6 +7,7 @@ import { backendError } from '#hub/errors'
 import { createBackendMock, resetBackendMock } from 'nuxt-backend/test-utils'
 import { useAccessAdmin, useAccessPhase, useInvite, useMemberTicket } from '../../src/runtime/access/composables/use-access'
 import { forgetInvite, keepInvite, keptInvite } from '../../src/runtime/access/utils/kept-invite'
+import { diagnostics } from '../../src/runtime/core/utils/diagnostics'
 
 // The launch-access composables over the backend mock: the phase a page
 // offers its sign-up by, an invite check with nothing to check and with no
@@ -23,7 +24,10 @@ beforeEach(() => {
   forgetInvite()
   serverRequest.current = null
 })
-afterEach(() => resetBackendMock())
+afterEach(() => {
+  resetBackendMock()
+  diagnostics.enabled = false
+})
 
 /** Run a composable inside a page of the test's Nuxt app. */
 async function inPage<T>(composable: () => T): Promise<T> {
@@ -109,6 +113,10 @@ describe('useInvite', () => {
     createBackendMock()
     const invite = await inPage(() => useInvite({ api: {} }))
     expect(await invite.check('7KQ2M-XW9PA')).toBeNull()
+    // Production words it for a person; development says what to export.
+    expect(invite.error.value?.message).toBe('Something went wrong.')
+    diagnostics.enabled = true
+    expect(await invite.check('7KQ2M-XW9PA')).toBeNull()
     expect(invite.error.value?.message).toContain('`checkInvite`')
     // Nothing answered that the code admits nobody: it stays for the sign-in.
     expect(keptInvite()).toBe('7KQ2M-XW9PA')
@@ -123,6 +131,10 @@ describe('useAccessAdmin', () => {
     await expect(admin.setPhase('public')).rejects.toThrow('`setAccessPhase`')
     await expect(admin.createInvite({ kind: 'code', label: 'x', maxUses: 1 })).rejects.toThrow('`createInvite`')
     await expect(admin.revoke('i1')).rejects.toThrow('`revokeInvite`')
+    await expect(admin.admit(['ada@example.org'])).rejects.toThrow('`admitEmails`')
+    // Production words it for a person; development says what to export.
+    expect(admin.error.value?.message).toBe('Something went wrong.')
+    diagnostics.enabled = true
     await expect(admin.admit(['ada@example.org'])).rejects.toThrow('`admitEmails`')
     expect(admin.error.value?.message).toContain('`admitEmails`')
     // No read to wait for.

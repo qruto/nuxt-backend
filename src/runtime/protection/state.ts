@@ -1,4 +1,5 @@
 import type { BetterAuthClientPlugin } from 'better-auth/client'
+import { DEFAULT_AUTH_ROUTE } from '../../convex/core/constants.js'
 import { CHALLENGE_HEADER, HUMAN_PROOF_ROUTE, isProtectedAuthPath, PROTECTED_AUTH_ROUTES } from '../../convex/core/proof.js'
 
 // The browser's half of bot protection: what the app's runtime config says
@@ -58,13 +59,10 @@ async function answer(siteKey: string, action?: string): Promise<string> {
   return challengeAnswer(siteKey, { action, caption: await config?.caption().catch(() => '') ?? '' })
 }
 
-/** The route Better Auth's client is created with. */
-const DEFAULT_AUTH_ROUTE = '/api/auth'
-
 /**
  * The auth client plugin. Every request goes to the app's auth route
  * (`backend.authRoute`), where the proxy is, instead of the route the
- * client was created with. With a challenge, every request to a protected
+ * client was created with (`DEFAULT_AUTH_ROUTE`). With a challenge, every request to a protected
  * auth route carries its answer, so `useLoginFlow`
  * and an app's own call to `client.emailOtp.sendVerificationOtp` all pass
  * the deployment's check alike. A challenge that fails sends the request

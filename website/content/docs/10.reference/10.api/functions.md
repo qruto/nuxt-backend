@@ -507,13 +507,13 @@ const BACKEND_ERRORS: {
      status: 402;
      data: VObject<{
         message?: string;
-        feature: string;
         plans: string[];
+        feature: string;
       }, {
         feature: VString<string, "required">;
         plans: VArray<string[], VString<string, "required">, "required">;
         message: VString<string | undefined, "optional">;
-     }, "required", "feature" | "message" | "plans">;
+     }, "required", "message" | "plans" | "feature">;
   };
   quota_exceeded: {
      status: 402;
@@ -659,9 +659,9 @@ never renames one.
 | <a id="property-insufficient_credits"></a> `insufficient_credits` | \{ `status`: `402`; `data`: `VObject`\<\{ `message?`: `string`; `meter?`: `string`; `balance`: `number`; `need`: `number`; \}, \{ `meter`: `VString`\<`string` \| `undefined`, `"optional"`\>; `balance`: `VFloat64`\<`number`, `"required"`\>; `need`: `VFloat64`\<`number`, `"required"`\>; `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"` \| `"meter"` \| `"balance"` \| `"need"`\>; \} | - |
 | `insufficient_credits.status` | `402` | `402` |
 | `insufficient_credits.data` | `VObject`\<\{ `message?`: `string`; `meter?`: `string`; `balance`: `number`; `need`: `number`; \}, \{ `meter`: `VString`\<`string` \| `undefined`, `"optional"`\>; `balance`: `VFloat64`\<`number`, `"required"`\>; `need`: `VFloat64`\<`number`, `"required"`\>; `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"` \| `"meter"` \| `"balance"` \| `"need"`\> | - |
-| <a id="property-feature_required"></a> `feature_required` | \{ `status`: `402`; `data`: `VObject`\<\{ `message?`: `string`; `feature`: `string`; `plans`: `string`[]; \}, \{ `feature`: `VString`\<`string`, `"required"`\>; `plans`: `VArray`\<`string`[], `VString`\<`string`, `"required"`\>, `"required"`\>; `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"feature"` \| `"message"` \| `"plans"`\>; \} | - |
+| <a id="property-feature_required"></a> `feature_required` | \{ `status`: `402`; `data`: `VObject`\<\{ `message?`: `string`; `plans`: `string`[]; `feature`: `string`; \}, \{ `feature`: `VString`\<`string`, `"required"`\>; `plans`: `VArray`\<`string`[], `VString`\<`string`, `"required"`\>, `"required"`\>; `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"` \| `"plans"` \| `"feature"`\>; \} | - |
 | `feature_required.status` | `402` | `402` |
-| `feature_required.data` | `VObject`\<\{ `message?`: `string`; `feature`: `string`; `plans`: `string`[]; \}, \{ `feature`: `VString`\<`string`, `"required"`\>; `plans`: `VArray`\<`string`[], `VString`\<`string`, `"required"`\>, `"required"`\>; `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"feature"` \| `"message"` \| `"plans"`\> | - |
+| `feature_required.data` | `VObject`\<\{ `message?`: `string`; `plans`: `string`[]; `feature`: `string`; \}, \{ `feature`: `VString`\<`string`, `"required"`\>; `plans`: `VArray`\<`string`[], `VString`\<`string`, `"required"`\>, `"required"`\>; `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"` \| `"plans"` \| `"feature"`\> | - |
 | <a id="property-quota_exceeded"></a> `quota_exceeded` | \{ `status`: `402`; `data`: `VObject`\<\{ `message?`: `string`; `limit`: `number`; `plans`: `string`[]; `quota`: `string`; `used`: `number`; `amount`: `number`; \}, \{ `quota`: `VString`\<`string`, `"required"`\>; `limit`: `VFloat64`\<`number`, `"required"`\>; `used`: `VFloat64`\<`number`, `"required"`\>; `amount`: `VFloat64`\<`number`, `"required"`\>; `plans`: `VArray`\<`string`[], `VString`\<`string`, `"required"`\>, `"required"`\>; `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"` \| `"limit"` \| `"plans"` \| `"quota"` \| `"used"` \| `"amount"`\>; \} | - |
 | `quota_exceeded.status` | `402` | `402` |
 | `quota_exceeded.data` | `VObject`\<\{ `message?`: `string`; `limit`: `number`; `plans`: `string`[]; `quota`: `string`; `used`: `number`; `amount`: `number`; \}, \{ `quota`: `VString`\<`string`, `"required"`\>; `limit`: `VFloat64`\<`number`, `"required"`\>; `used`: `VFloat64`\<`number`, `"required"`\>; `amount`: `VFloat64`\<`number`, `"required"`\>; `plans`: `VArray`\<`string`[], `VString`\<`string`, `"required"`\>, `"required"`\>; `message`: `VString`\<`string` \| `undefined`, `"optional"`\>; \}, `"required"`, `"message"` \| `"limit"` \| `"plans"` \| `"quota"` \| `"used"` \| `"amount"`\> | - |

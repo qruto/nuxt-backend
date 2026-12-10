@@ -1,5 +1,6 @@
 import { inject, provide, type ComputedRef, type InjectionKey, type Ref } from 'vue'
-import type { EntitlementBenefit, UseBillingReturn } from '../../../billing/composables/use-billing'
+import type { EntitlementBenefit } from '../../../../convex/billing/types/records.js'
+import type { UseBillingReturn } from '../../../billing/composables/use-billing'
 import type { UseCreditsReturn } from '../../../billing/composables/use-credits'
 import type { UseLabelsReturn } from '../../../core/composables/use-labels'
 import type { UseWorkspaceReturn, Workspace } from '../../composables/use-workspace'

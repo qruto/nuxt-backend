@@ -3,7 +3,7 @@ import type { BillingApi } from '../composables/use-billing'
 import { useBackendPagePath } from '../../core/composables/use-backend-page-path'
 import { usePricing, type PricedPlan } from '../composables/use-pricing'
 import { useCanManage } from './billing-access'
-import { inLocale } from '../../core/utils/intl'
+import { formatList } from '../../core/utils/format'
 import { useBackendNamespace } from '../../core/utils/namespace'
 
 /** What a prompt to upgrade offers, and where its one action goes. */
@@ -40,5 +40,5 @@ export function useUpgradeOffer(offers: (plan: PricedPlan) => boolean, component
 
 /** "Pro or Ultra": the plans' names joined in the locale's words (English without `@nuxtjs/i18n`). */
 export function planNames(plans: PricedPlan[], locale: string | undefined): string {
-  return inLocale(locale ?? 'en', tag => new Intl.ListFormat(tag, { type: 'disjunction' }).format(plans.map(plan => plan.name)))
+  return formatList(plans.map(plan => plan.name), 'disjunction', locale)
 }

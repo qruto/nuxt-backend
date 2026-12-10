@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, useId, watch, type Ref } from 'vue'
 import { useBackendConfig } from '../../../core/composables/use-backend-config'
+import { asWritten } from '../../../core/utils/as-written'
 import { useBackendPagePath } from '../../../core/composables/use-backend-page-path'
-import { formatBillingAmount } from '../../../billing/composables/billing-format'
+import { formatDate, formatMoney } from '../../../core/utils/format'
 import { useBilling } from '../../../billing/composables/use-billing'
 import { useBillingSection } from '../../../billing/composables/use-billing-section'
 import { useCredits } from '../../../billing/composables/use-credits'
 import { useFeatures } from '../../../billing/composables/use-features'
-import { refusalText, useLabels, type BackendLabels, type LabelKey, type LabelOverrides } from '../../../core/composables/use-labels'
+import { useLabels, type BackendLabels, type LabelKey, type LabelOverrides } from '../../../core/composables/use-labels'
 import { useWorkspace, type Workspace } from '../../composables/use-workspace'
-import { inLocale } from '../../../core/utils/intl'
 import { useSettingsMessage } from '../../utils/settings-message'
 import { workspaceSlug } from '../../utils/slug'
 import type { CreditPack } from '../../../config'
@@ -98,7 +98,7 @@ async function run(key: string, busy: () => string, action: () => Promise<unknow
     if (okText) note.value = { ok: true, text: okText }
   }
   catch (e) {
-    note.value = { ok: false, text: () => refusalText(labels, e) }
+    note.value = { ok: false, text: () => labels.errorMessage(e) }
     emit('error', message.value!.text)
   }
   finally {
@@ -154,7 +154,7 @@ const productName = (productId: string) => Object.values(products.value).find(pr
 // The app's packs, in its order; without any, every pack on sale — the
 // catalog's one-time products, as `<PricingTable>` shows them.
 const packs = computed<CreditPack[]>(() => config.billing.packs.length > 0
-  ? config.billing.packs
+  ? asWritten<CreditPack[]>(config.billing.packs)
   : Object.entries(products.value).flatMap(([key, product]) => product?.isRecurring === false && product.isArchived !== true ? [{ key }] : []))
 
 /**
@@ -167,7 +167,7 @@ function switchOptions(): PlanSwitchOption[] {
     key: target.productId,
     productId: target.productId,
     plan: t(`billedAt.${target.interval}` as LabelKey<BackendLabels['settings']>, { plan: target.name }),
-    price: `${formatBillingAmount(target.amount, target.currency, locale.value)}${t(`period.${target.interval}` as LabelKey<BackendLabels['settings']>)}`,
+    price: `${formatMoney(target.amount, target.currency, locale.value)}${t(`period.${target.interval}` as LabelKey<BackendLabels['settings']>)}`,
   }))
 }
 
@@ -200,7 +200,7 @@ const planName = computed(() => {
 // The subscription payload is loosely typed on the client.
 const periodEnd = computed(() => {
   const raw = billing.subscription.value?.currentPeriodEnd
-  return typeof raw === 'string' || typeof raw === 'number' ? inLocale(locale.value, tag => new Date(raw).toLocaleDateString(tag)) : null
+  return typeof raw === 'string' || typeof raw === 'number' ? formatDate(raw, undefined, locale.value) : null
 })
 
 const context = computed<WorkspaceSettingsSlotContext>(() => ({

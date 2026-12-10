@@ -7,6 +7,7 @@ import { BROWSER_STORAGE, browserStorageInUse, capabilityInUse, dataMap, type Da
 import { useBackendConfig } from '../../core/composables/use-backend-config'
 import { useBackendPagePath } from '../../core/composables/use-backend-page-path'
 import { type LabelGroupOverrides, useLabels } from '../../core/composables/use-labels'
+import { displayName } from '../../core/utils/format'
 import { absentQuery, useLiveQuery } from '../../core/utils/live-query'
 import { useApiNamespace } from '../../core/utils/namespace'
 
@@ -342,13 +343,7 @@ export function useContactPoints(overrides: () => LabelGroupOverrides<'legal'> |
   })
   const languages = computed(() => (config.legal?.contactPoints?.languages ?? []).flatMap((code) => {
     const tag = code.trim()
-    if (!tag) return []
-    try {
-      return [new Intl.DisplayNames(labels.locale.value ? [labels.locale.value] : undefined, { type: 'language' }).of(tag) ?? tag]
-    }
-    catch {
-      return [tag]
-    }
+    return tag ? [displayName(tag, 'language', labels.locale.value)] : []
   }))
   const app = computed(() => config.brand?.name || labels.t('thisApp'))
   return { ...labels, points, languages, app }

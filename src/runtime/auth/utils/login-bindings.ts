@@ -2,7 +2,7 @@ import type { ComputedRef, Ref, VNode } from 'vue'
 import { busyAttributes } from '../../core/a11y'
 import { AUTOFILL_AUTOCOMPLETE } from '../client/passkey-ceremony'
 import type { BackendError } from '../../core/utils/backend-error'
-import type { SignInMethod } from './auth-session'
+import type { SignInMethod } from '../../../convex/core/constants.js'
 import type { LoginStep } from '../composables/use-login-flow'
 
 /** The steps of the login flow the bindings move between. */

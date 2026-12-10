@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useBackendPagePath } from '../../core/composables/use-backend-page-path'
 import { useLabels } from '../../core/composables/use-labels'
+import { formatDate, formatNumber } from '../../core/utils/format'
 import type { WaitlistPlaceProps } from '../../parts'
 import { useWaitlistFormView } from './waitlist-form'
 
@@ -21,10 +22,10 @@ const view = useWaitlistFormView()
 const { t, errorMessage, locale } = useLabels('waitlist', view.labels)
 const loginPath = useBackendPagePath('login')
 const place = computed(() => props.waitlist.place.value)
-const number = (value: number) => value.toLocaleString(locale.value)
-const day = (at: number) => new Date(at).toLocaleDateString(locale.value, { dateStyle: 'long' })
+const number = (value: number) => formatNumber(value, undefined, locale.value)
+const day = (at: number) => formatDate(at, { dateStyle: 'long' }, locale.value)
 // A wave opens on the UTC day the administrator picked, wherever the person reads it.
-const utcDay = (at: number) => new Date(at).toLocaleDateString(locale.value, { dateStyle: 'long', timeZone: 'UTC' })
+const utcDay = (at: number) => formatDate(at, { dateStyle: 'long', timeZone: 'UTC' }, locale.value)
 const MINUTE_MS = 60 * 1000
 const HOUR_MS = 60 * MINUTE_MS
 const DAY_MS = 24 * HOUR_MS

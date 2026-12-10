@@ -8,6 +8,7 @@
 // Internal: a part of the admin console's Queue tab (AdminQueueJobs.vue).
 import { computed } from 'vue'
 import { type AdminJobView, type UseJobQueueReturn, useQueueLabels } from '../../../ai/composables/use-job-queue'
+import { DATE_AND_TIME, formatDate } from '../../../core/utils/format'
 
 const props = defineProps<{
   /** The tab's headless composable. */
@@ -16,7 +17,7 @@ const props = defineProps<{
   job: AdminJobView
 }>()
 
-const { tr } = useQueueLabels()
+const { tr, locale } = useQueueLabels()
 const { cancel, retry, discard } = props.jobQueue
 
 const cells = computed(() => {
@@ -25,7 +26,7 @@ const cells = computed(() => {
   const tier = job.guest ? tr('queue.guest') : (job.tier ?? tr('queue.none'))
   const status = tr(`queue.status.${job.status}`)
   const owed = job.owed ? tr(job.owed.givenUp ? 'queue.jobs.owedGivenUp' : 'queue.jobs.owed', { status, credits: job.owed.credits }) : status
-  return [job.owner, tier, owed, String(job.attempts), new Date(job.joinedAt).toLocaleString(), job.lastError ?? '']
+  return [job.owner, tier, owed, String(job.attempts), formatDate(job.joinedAt, DATE_AND_TIME, locale.value), job.lastError ?? '']
 })
 
 const actions = computed(() => {

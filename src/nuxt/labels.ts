@@ -49,9 +49,9 @@ export function registerLabelGroups(code: string, files: ReadonlyMap<string, str
   const groups = labelGroupsIn(code, new Set(files.keys()))
   if (groups.length === 0) return null
   const lines = [
-    `import { registerLabels as __backendRegisterLabels } from ${JSON.stringify(registry)}`,
+    `import { setLabelSource as __backendSetLabelSource } from ${JSON.stringify(registry)}`,
     ...groups.map(group => `import __backendLabels_${group} from ${JSON.stringify(files.get(group))}`),
-    ...groups.map(group => `__backendRegisterLabels(${JSON.stringify(group)}, __backendLabels_${group})`),
+    ...groups.map(group => `__backendSetLabelSource(${JSON.stringify(group)}, __backendLabels_${group})`),
   ]
   return `${code}\n${lines.join('\n')}\n`
 }

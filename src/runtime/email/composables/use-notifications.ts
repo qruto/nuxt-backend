@@ -9,7 +9,7 @@ import { type BackendError, failureOf } from '../../core/utils/backend-error'
 import { absentQuery, useLiveQuery } from '../../core/utils/live-query'
 import { useMeterUnit } from '../../billing/utils/meter-unit'
 import { useBackendNamespace } from '../../core/utils/namespace'
-import { formatBillingAmount } from '../../billing/composables/billing-format'
+import { formatMoney } from '../../core/utils/format'
 import { useBackendPagePath } from '../../core/composables/use-backend-page-path'
 import { type LabelGroupOverrides, useLabels } from '../../core/composables/use-labels'
 
@@ -153,7 +153,7 @@ export function useNotifications(options: UseNotificationsOptions = {}): UseNoti
     const filled: Record<string, string | number> = {}
     for (const [name, value] of Object.entries(data)) filled[name] = Array.isArray(value) ? value.join(', ') : typeof value === 'string' || typeof value === 'number' ? value : String(value)
     // An amount is kept in the currency's smallest unit; the words read it as the person's currency writes it.
-    if (typeof data.amount === 'number' && typeof data.currency === 'string') filled.amount = formatBillingAmount(data.amount, data.currency, labels.locale.value)
+    if (typeof data.amount === 'number' && typeof data.currency === 'string') filled.amount = formatMoney(data.amount, data.currency, labels.locale.value)
     filled.actor = actor.name ?? labels.t(({ you: 'actorSomeone', user: 'actorSomeone', administrator: 'actorAdministrator', app: 'actorApp', erased: 'actorErased' } as const)[actor.kind])
     filled.workspace = workspace?.name ?? labels.t('workspaceUnnamed')
     // What the credits count, in the form the balance takes: the `credits.unit` labels, as app config names them.

@@ -106,7 +106,7 @@ const COMPOSABLE_NAMES = [
   'useWaitlist',
   'useWaitlistAdmin',
   'getBackendError',
-  'formatBillingAmount',
+  'formatMoney',
   'useBackendConfig',
   'useLabels',
   'useBackendPagePath',

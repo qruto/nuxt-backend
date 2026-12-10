@@ -1,6 +1,7 @@
 import { computed, toValue, useId, type ComputedRef, type MaybeRefOrGetter } from 'vue'
 import type { JobProvenance } from '../../../convex/ai/provenance/index'
 import { useLabels, type LabelGroupOverrides, type UseLabelsReturn } from '../../core/composables/use-labels'
+import { formatDate, formatList } from '../../core/utils/format'
 
 export type { JobProvenance } from '../../../convex/ai/provenance/index'
 
@@ -84,7 +85,7 @@ export function useAiLabel(options: UseAiLabelOptions = {}): UseAiLabelReturn {
   const models = computed(() => {
     const list = record.value?.models ?? []
     try {
-      return new Intl.ListFormat(labels.locale.value, { type: 'conjunction' }).format(list)
+      return formatList(list, 'conjunction', labels.locale.value)
     }
     catch {
       return list.join(', ')
@@ -92,13 +93,7 @@ export function useAiLabel(options: UseAiLabelOptions = {}): UseAiLabelReturn {
   })
   const madeOn = computed(() => {
     const at = record.value?.finishedAt
-    if (at === undefined) return ''
-    try {
-      return new Intl.DateTimeFormat(labels.locale.value, { dateStyle: 'medium' }).format(new Date(at))
-    }
-    catch {
-      return new Date(at).toISOString().slice(0, 10)
-    }
+    return at === undefined ? '' : formatDate(at, { dateStyle: 'medium' }, labels.locale.value)
   })
   const verifyHref = computed(() => {
     const src = toValue(options.src)

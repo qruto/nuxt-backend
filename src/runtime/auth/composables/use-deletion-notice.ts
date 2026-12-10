@@ -5,7 +5,7 @@ import { useActionState } from '../../core/utils/action-state'
 import { absentQuery, useLiveQuery } from '../../core/utils/live-query'
 import { useApiNamespace } from '../../core/utils/namespace'
 import type { AccountApi } from './use-account'
-import { formatBillingDate } from '../../billing/composables/billing-format'
+import { formatDate } from '../../core/utils/format'
 import { type LabelGroupOverrides, useLabels } from '../../core/composables/use-labels'
 
 /** What the `deletion` slot of `<BackendNotices>` receives. */
@@ -80,7 +80,7 @@ export function useDeletionNotice(overrides?: MaybeRefOrGetter<LabelGroupOverrid
     if (now) kept.value = false
   })
   const visible = computed(() => deletion.value !== null || kept.value)
-  const message = computed(() => labels.t('message', { date: deletion.value ? formatBillingDate(deletion.value.deletesAt, { dateStyle: 'long' }, labels.locale.value) : '' }))
+  const message = computed(() => labels.t('message', { date: deletion.value ? formatDate(deletion.value.deletesAt, { dateStyle: 'long' }, labels.locale.value) : '' }))
   const error = computed(() => (failure.value ? labels.errorMessage(failure.value) : null))
   const announcement = computed(() => (isPending.value ? labels.t('keeping') : kept.value ? labels.t('kept') : ''))
 

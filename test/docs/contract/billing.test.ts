@@ -38,9 +38,11 @@ describe('the billing section of /settings', () => {
     const table = section.slice(section.indexOf('### What the plan includes'))
     // The rows under the header, whose first cell names the `kind` column.
     const kinds = [...table.slice(table.indexOf('|---')).matchAll(/^\| `([a-z_]+)` \|/gm)].map(match => match[1]!)
-    expect(kinds).toEqual(unionMembers('src/runtime/billing/composables/use-billing.ts', 'BenefitKind'))
-    // The component's record type says the same.
+    // One declaration, the server's record type: the client restates none, and reads a benefit as the server's.
     expect(unionMembers('src/convex/billing/types/records.ts', 'BenefitKind')).toEqual(kinds)
+    const client = read('src/runtime/billing/composables/use-billing.ts')
+    expect(client).not.toMatch(/export (type|interface) (BenefitKind|EntitlementBenefit|EntitlementMeter)\b/)
+    expect(client).toMatch(/^import type \{[^}]*\bEntitlementBenefit\b[^}]*\} from '\.\.\/\.\.\/\.\.\/convex\/billing\/types\/records\.js'$/m)
   })
 })
 

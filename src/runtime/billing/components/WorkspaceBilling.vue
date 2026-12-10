@@ -2,7 +2,7 @@
 import { computed, resolveComponent, type Ref } from 'vue'
 import { busyAttributes } from '../../core/a11y'
 import { valueLabel } from '../../core/composables/use-labels'
-import type { EntitlementBenefit } from '../composables/use-billing'
+import type { EntitlementBenefit } from '../../../convex/billing/types/records.js'
 import type { BillingSectionAction } from '../composables/use-billing-section'
 import type { WorkspaceBillingProps } from '../../parts'
 import CancelConfirmGroup from './CancelConfirmGroup.vue'

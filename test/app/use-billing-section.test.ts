@@ -10,7 +10,7 @@ import { PLAN_STATES, useBillingSection, type UseBillingSectionReturn } from '..
 import { finishingCheckout } from '../../src/runtime/billing/utils/checkout-return'
 
 // Where the provider's page opens: nowhere, here.
-vi.mock('../../src/runtime/billing/utils/open-url', () => ({ openProviderUrl: vi.fn() }))
+vi.mock('../../src/runtime/core/utils/open-url', () => ({ openUrl: vi.fn() }))
 
 // useBillingSection over the backend mock, the way a billing settings page
 // of an app's own reads it: the state the plan is in, a failed read as a

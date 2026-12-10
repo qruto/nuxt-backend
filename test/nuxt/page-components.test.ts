@@ -634,7 +634,7 @@ describe('PricingTable', () => {
   })
 
   it('surfaces a failed action as an alert and the empty catalog as a status', async () => {
-    billing.checkout.mockRejectedValueOnce(new Error('Card declined'))
+    billing.checkout.mockRejectedValueOnce(new ConvexError('Card declined'))
     const wrapper = mount(PricingTable)
     await wrapper.find('[data-pricing="plan-action"][data-intent="subscribe"]').trigger('click')
     await flushPromises()
@@ -642,6 +642,12 @@ describe('PricingTable', () => {
     expect(error.text()).toBe('Card declined')
     expect(error.attributes('role')).toBe('alert')
     expect(wrapper.emitted('error')).toEqual([['Card declined']])
+
+    // A crash's own message is not for the person.
+    billing.checkout.mockRejectedValueOnce(new Error('[CONVEX A(billing:generateCheckoutLink)] Server Error'))
+    await wrapper.find('[data-pricing="plan-action"][data-intent="subscribe"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-pricing="error"]').text()).toBe('Something went wrong.')
 
     pricingPlans.value = []
     const empty = mount(PricingTable).find('[data-pricing="empty"]')
@@ -1795,7 +1801,7 @@ describe('WorkspaceSettings', () => {
     expect(ok.attributes('role')).toBeUndefined()
     expect(wrapper.find('[data-settings="status"]').text()).toBe(ok.text())
 
-    organization.create.mockRejectedValueOnce(new Error('Slug taken'))
+    organization.create.mockRejectedValueOnce(new ConvexError('Slug taken'))
     await wrapper.find('[data-settings="input-name"]').setValue('Team')
     await wrapper.find('[data-settings="create-form"]').trigger('submit')
     await flushPromises()
@@ -2654,7 +2660,8 @@ describe('SecuritySettings', () => {
     await wrapper.find('[data-security="add-passkey"]').trigger('click')
     await flushPromises()
     const error = wrapper.find('[data-security="message"]')
-    expect(error.text()).toBe('Ceremony cancelled')
+    // A body without a code: the auth client's text stays out of the page.
+    expect(error.text()).toBe('Something went wrong.')
     expect(error.attributes('data-tone')).toBe('error')
     expect(error.attributes('role')).toBe('alert')
   })
@@ -2723,8 +2730,9 @@ describe('AcceptInvitation', () => {
     await flushPromises()
     const alert = failed.find('[data-invitation="error"] [data-invitation="message"]')
     expect(alert.attributes('role')).toBe('alert')
-    expect(alert.text()).toContain('Network down')
-    expect(failed.emitted('error')).toEqual([['Network down']])
+    // The auth client's text stays out of the page, and the sentence is not said twice.
+    expect(alert.text()).toBe('Something went wrong.')
+    expect(failed.emitted('error')).toEqual([['Something went wrong.']])
   })
 })
 

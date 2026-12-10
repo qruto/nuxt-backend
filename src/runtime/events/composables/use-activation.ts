@@ -24,15 +24,15 @@ export interface UseActivationOptions {
   labels?: MaybeRefOrGetter<LabelGroupOverrides<'activation'> | undefined>
 }
 
-/** One task, as the checklist shows it: its label read in the person's language. */
-export interface ActivationTask extends Omit<ActivationTaskView, 'label'> {
-  /** What to show: the task's `label` as plain text, or the label it names (`group.key`) in the active language. */
-  label: string
-}
-
 export interface UseActivationReturn {
-  /** The tasks in the order `defineActivation` listed them, each with whether its event landed. Empty while loading, signed out, and without a checklist. */
-  tasks: ComputedRef<ActivationTask[]>
+  /**
+   * The tasks in the order `defineActivation` listed them, each with whether
+   * its event landed and its `label` as the checklist shows it: plain text,
+   * or the label it names (`group.key`) read in the person's language. Empty
+   * while loading, signed out, and without a checklist. One task's type is
+   * `UseActivationReturn['tasks']['value'][number]`.
+   */
+  tasks: ComputedRef<Array<Omit<ActivationTaskView, 'label'> & { label: string }>>
   /** How many tasks are done. */
   done: ComputedRef<number>
   /** How many tasks there are. */
@@ -66,7 +66,7 @@ export interface UseActivationReturn {
     /** The dismiss button. */
     dismiss: ComputedRef<Record<string, unknown>>
     /** One task's list item: its key and whether it is done. */
-    task: (task: ActivationTask) => Record<string, unknown>
+    task: (task: UseActivationReturn['tasks']['value'][number]) => Record<string, unknown>
   }
 }
 
@@ -111,7 +111,7 @@ export function useActivation(options: UseActivationOptions = {}): UseActivation
   const { isPending, failure, run } = useActionState(() => signedOut.value)
 
   const view = computed(() => (signedOut.value ? null : read.data.value ?? null))
-  const tasks = computed<ActivationTask[]>(() => (view.value?.tasks ?? []).map(task => ({ ...task, label: labels.lookup(task.label) ?? task.label })))
+  const tasks: UseActivationReturn['tasks'] = computed(() => (view.value?.tasks ?? []).map(task => ({ ...task, label: labels.lookup(task.label) ?? task.label })))
   const done = computed(() => view.value?.done ?? 0)
   const total = computed(() => view.value?.total ?? 0)
   const isDismissed = computed(() => view.value?.isDismissed ?? false)

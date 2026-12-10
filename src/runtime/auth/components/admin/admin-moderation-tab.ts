@@ -1,7 +1,7 @@
 import type { FunctionReference } from 'convex/server'
 import { computed, ref, useId } from 'vue'
 import type { ModerationFlag } from '../../../../convex/ai/moderation'
-import { formatBillingDate } from '../../../billing/composables/billing-format'
+import { formatDate } from '../../../core/utils/format'
 import { useLabels } from '../../../core/composables/use-labels'
 import { useCursorPages } from '../../../core/utils/cursor-pages'
 import { absentQuery, useLiveQuery } from '../../../core/utils/live-query'
@@ -48,7 +48,7 @@ export function useModerationTab() {
     isRefused: computed(() => list.data.value === null),
     isLoading: computed(() => list.isLoading.value),
     error: computed(() => list.error.value),
-    when: (at: number) => formatBillingDate(at, { dateStyle: 'medium', timeStyle: 'short' }, locale.value),
+    when: (at: number) => formatDate(at, { dateStyle: 'medium', timeStyle: 'short' }, locale.value),
     /** What was checked, in the app's words: its stage and its id. */
     what: (flag: ModerationFlag) => [flag.stage, flag.subject].filter(Boolean).join(' · '),
     outcome: (flag: ModerationFlag) => t(flag.blocked ? 'moderation.blocked' : 'moderation.passed'),

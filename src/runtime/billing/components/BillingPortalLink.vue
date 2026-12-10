@@ -4,7 +4,7 @@ import { notConfigured } from '../composables/billing-provider'
 import type { BillingApi } from '../composables/use-billing'
 import { useCanManage } from '../utils/billing-access'
 import { useBackendNamespace } from '../../core/utils/namespace'
-import { openProviderUrl } from '../utils/open-url'
+import { openUrl } from '../../core/utils/open-url'
 import { type BillingLinkSlots, useClickSession } from './billing-links'
 
 /**
@@ -47,7 +47,7 @@ const { pending, onClick } = useClickSession(async () => {
   const here = typeof window === 'undefined' ? undefined : window.location.href
   const returnUrl = props.returnUrl && typeof window !== 'undefined' ? new URL(props.returnUrl, window.location.href).href : here
   const { url } = await runPortal({ returnUrl })
-  openProviderUrl(url, props.redirect)
+  openUrl(url, { redirect: props.redirect })
 }, emit)
 </script>
 

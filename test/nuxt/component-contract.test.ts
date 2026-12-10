@@ -626,7 +626,7 @@ const contactRef = { name: 'submitContactMessage' }
 const cancelFlowRef = { name: 'getCancelFlow' }
 const submitContact = vi.fn(async (): Promise<{ sent: true }> => {
   if (world.contactOutcome.value === 'hang') return never()
-  if (world.contactOutcome.value === 'refuse') throw backendError('rate_limited', { limit: 'contact', retryAfter: 60_000 }, 'Too many messages.')
+  if (world.contactOutcome.value === 'refuse') throw backendError('forbidden', { reason: 'bot_check' })
   if (world.contactOutcome.value === 'fail') throw backendError('unavailable', { service: 'email', reason: 'provider_refused' }, 'The provider refused.')
   return { sent: true }
 })
@@ -1313,7 +1313,7 @@ const STAGING: Record<ContractedComponent, Staging> = {
       // The message is on its way: the button says so and keeps focus.
       pending: { prepare: fillContact, busy: '[data-contact="submit"]', shows: '[data-contact="form"][data-state="pending"][aria-busy="true"]' },
       sent: { before: () => (world.contactOutcome.value = 'ok'), after: sendContact, shows: '[data-contact="root"][data-state="sent"] [data-contact="done"] [data-contact="another"]' },
-      // The deployment said no (a limit, the bot check, a field): an alert says what to do.
+      // The deployment said no (the bot check, a field): an alert says what to do. A limit is a wait, which reads as `error`.
       refused: { before: () => (world.contactOutcome.value = 'refuse'), after: sendContact, shows: '[data-contact="root"][data-state="refused"] [data-contact="error"][role="alert"]' },
       error: { before: () => (world.contactOutcome.value = 'fail'), after: sendContact, shows: '[data-contact="root"][data-state="error"] [data-contact="error"][role="alert"]' },
     },

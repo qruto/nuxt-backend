@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue'
 import { reloadNuxtApp } from '#imports'
-import { formatBillingDate } from '../../../billing/composables/billing-format'
+import { formatDate } from '../../../core/utils/format'
 import { type AdminUser, useAdmin } from '../../composables/use-admin'
 import { useLabels, valueLabel, type BackendLabels, type LabelOverrides } from '../../../core/composables/use-labels'
 import { useReauthentication } from '../../composables/use-reauthentication'
@@ -67,7 +67,7 @@ const list = useAdminList({ labels, onError: message => emit('error', message) }
 const { selected, act } = list
 const admin = useAdmin({ search: list.search, limit: () => props.limit, userId: selected })
 const items = computed(() => admin.users.value ?? [])
-const date = (value: number) => formatBillingDate(value, { dateStyle: 'medium' }, locale.value)
+const date = (value: number) => formatDate(value, { dateStyle: 'medium' }, locale.value)
 const roleWord = (role: string) => role.split(',').map(part => valueLabel(labels, 'admin', 'roles', part.trim())).join(', ')
 const nameOf = (user: Pick<AdminUser, 'name' | 'email'>) => user.name || user.email
 

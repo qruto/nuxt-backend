@@ -155,6 +155,29 @@ describe('<UploadField>, on the backend mock', () => {
     expect(field.find('[role="alert"]').exists()).toBe(false)
   })
 
+  it('offers Try again for a wait, a service not ready and a crash, and none for a decision about the file', async () => {
+    const outcomes: Array<[unknown, 'error' | 'refused']> = [
+      [backendError('rate_limited', { limit: 'upload', retryAfter: 30_000 }), 'error'],
+      [backendError('not_ready', { reason: 'no_customer' }), 'error'],
+      [backendError('unavailable', { service: 'storage', reason: 'provider_refused' }), 'error'],
+      [new Error('[CONVEX M(files:claim)] Server Error'), 'error'],
+      [backendError('unauthenticated', {}), 'refused'],
+      [backendError('forbidden', { reason: 'not_member' }), 'refused'],
+      [backendError('invalid_input', { field: 'file', reason: 'too_large' }), 'refused'],
+    ]
+    for (const [failure, state] of outcomes) {
+      const claim = vi.fn(async () => {
+        throw failure
+      })
+      const field = await mountSuspended(UploadField, { props: { claim } })
+      await choose(field, photo())
+      const code = failure instanceof Error && !('data' in failure) ? 'crash' : JSON.stringify((failure as { data?: unknown }).data)
+      expect(field.find('[data-upload="field"]').attributes('data-state'), code).toBe(state)
+      expect(field.find('button[data-upload="retry"]').exists(), code).toBe(state === 'error')
+      field.unmount()
+    }
+  })
+
   it('sends the file again when the transfer itself failed', async () => {
     FakeUpload.failNext = 1
     const claim = vi.fn(async () => null)

@@ -5,7 +5,8 @@ import { checkEmail, invalidInput, stepRunner } from '../utils/auth-steps'
 import { useActiveLocale } from '../../core/utils/active-locale'
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
 import { onLastSignInSettled } from '../utils/last-sign-in'
-import { type SignInMethod, useAuthSession } from '../utils/auth-session'
+import type { SignInMethod } from '../../../convex/core/constants.js'
+import { useAuthSession } from '../utils/auth-session'
 import { loginBindings, type LoginBindings } from '../utils/login-bindings'
 import { useLabels } from '../../core/composables/use-labels'
 import { canSavePasskey } from '../utils/passkey-signals'
@@ -31,8 +32,6 @@ export type { LoginBindings } from '../utils/login-bindings'
  * New accounts are always created through the OTP flow (which verifies email
  * ownership); a passkey is added afterwards from the authenticated session.
  */
-export type { SignInMethod } from '../utils/auth-session'
-
 export type LoginStep = 'choose' | 'request-code' | 'verify-code' | 'passkey-offer' | 'recover' | 'waitlisted' | 'invite-code' | 'age' | 'undeliverable' | 'two-factor'
 
 export interface UseLoginFlowOptions {

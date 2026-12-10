@@ -2,7 +2,8 @@ import { computed, type ComputedRef, inject, type MaybeRefOrGetter, toValue } fr
 import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
 import { useActionState } from '../../core/utils/action-state'
 import type { BackendError } from '../../core/utils/backend-error'
-import { absentQuery, diagnostics, useLiveQuery } from '../../core/utils/live-query'
+import { diagnostics } from '../../core/utils/diagnostics'
+import { absentQuery, useLiveQuery } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import type { ReferralConsole, ReferralsApiRefs } from './use-referrals'
 

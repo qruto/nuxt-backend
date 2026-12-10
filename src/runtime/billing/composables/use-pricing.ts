@@ -8,7 +8,7 @@ import type { PricedPack, PricedPlan, PricedPromotion, Pricing } from '../../../
 import { failureOf, type BackendError } from '../../core/utils/backend-error'
 import { useActiveLocale } from '../../core/utils/active-locale'
 import { currencyCode, visitorCurrency } from '../utils/currency'
-import { diagnostics } from '../../core/utils/live-query'
+import { diagnostics } from '../../core/utils/diagnostics'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { askedInterval, onSite, pricingBindings, promotionRuns, shownInterval, usePageClock, type PricingBindings } from '../utils/pricing-bindings'
 import { useAuthSession } from '../../auth/utils/auth-session'
@@ -270,7 +270,7 @@ function useDetectedCurrency() {
  * <template>
  *   <article v-for="plan in plans?.filter(plan => !plan.retired)" :key="plan.key">
  *     <h3>{{ plan.name }}</h3>
- *     <p v-if="plan.prices[interval]">{{ formatBillingAmount(plan.prices[interval].amount, plan.prices[interval].currency) }}</p>
+ *     <p v-if="plan.prices[interval]">{{ formatMoney(plan.prices[interval].amount, plan.prices[interval].currency) }}</p>
  *   </article>
  * </template>
  * ```

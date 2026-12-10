@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { busyAttributes } from '../../../core/a11y'
-import { formatBillingDate } from '../../../billing/composables/billing-format'
+import { formatDate } from '../../../core/utils/format'
 import type { AdminSession } from '../../composables/use-admin'
 import { valueLabel } from '../../../core/composables/use-labels'
 import { parseUserAgent } from '../../composables/use-sessions'
@@ -24,7 +24,7 @@ const { role, banReason, banFor } = view
 
 const detail = computed(() => props.admin.user.value)
 const nameOf = (user: { name?: string | null, email: string }) => user.name || user.email
-const dateTime = (value: number) => formatBillingDate(value, { dateStyle: 'medium', timeStyle: 'short' }, locale.value)
+const dateTime = (value: number) => formatDate(value, { dateStyle: 'medium', timeStyle: 'short' }, locale.value)
 const busy = (key: string) => busyAttributes(view.running.value === key)
 const running = (key: string) => view.running.value === key
 const own = computed(() => view.own(props.user))
