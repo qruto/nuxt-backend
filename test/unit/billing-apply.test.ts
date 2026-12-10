@@ -155,8 +155,12 @@ describe('a subscription\'s state', () => {
     expect(effects).toEqual(['subscription.created', 'subscription.past_due', 'subscription.recovered'])
     expect(ledger).toEqual([])
     // The failed charge made no order, so nothing was granted for the new period until this one.
-    const recovery = applyOrder(null, charge(3, { id: 'ord_2' }), row)
+    const recovery = applyOrder(null, charge(3, { id: 'ord_2', periodStart: T0 + 30 * DAY, periodEnd: T0 + 60 * DAY }), row)
     expect(recovery.ledger).toEqual([{ kind: 'order.grant', orderId: 'ord_2', productId: 'prod_pro', subscriptionId: 'sub_1', periodStart: T0 + 30 * DAY, periodEnd: T0 + 60 * DAY }])
+    // The previous period's order, first seen now: stored and announced, and it grants nothing; one a moment early still grants.
+    const late = applyOrder(null, charge(4, { id: 'ord_1' }), row)
+    expect([late.outcome, late.ledger, late.effects.map(effect => effect.kind)]).toEqual(['applied', [], ['order.paid']])
+    expect(applyOrder(null, charge(4, { id: 'ord_3', periodStart: T0 + 30 * DAY - 1000 }), row).ledger).toHaveLength(1)
   })
 
   it('a renewal that fails and then ends: nothing is granted, and the plan and its credits go with the subscription', () => {
@@ -406,11 +410,19 @@ describe('a refund', () => {
 
 describe('whose a delivery is (S15)', () => {
   it('is the linked customer\'s entity, the named one for a new customer, and no one\'s when the two disagree', () => {
-    expect(entityOf('entity_1', 'entity_1')).toBe('entity_1')
-    expect(entityOf('entity_1', null)).toBe('entity_1')
-    expect(entityOf(null, 'entity_2')).toBe('entity_2')
-    expect(entityOf('entity_1', 'entity_2')).toBeNull()
-    expect(entityOf(null, null)).toBeNull()
+    expect(entityOf('entity_1', 'entity_1', true)).toBe('entity_1')
+    expect(entityOf('entity_1', null, true)).toBe('entity_1')
+    expect(entityOf(null, 'entity_2', true)).toBe('entity_2')
+    expect(entityOf('entity_1', 'entity_2', true)).toBeNull()
+    expect(entityOf(null, null, true)).toBeNull()
+  })
+
+  it('links a new customer only to an entity the app holds: the provider\'s word alone names no one', () => {
+    expect(entityOf(null, 'entity_2', false)).toBeNull()
+    // A linked customer's entity stands whether or not the claim's can still be looked up.
+    expect(entityOf('entity_1', 'entity_1', false)).toBe('entity_1')
+    expect(entityOf('entity_1', null, false)).toBe('entity_1')
+    expect(entityOf('entity_1', 'entity_2', false)).toBeNull()
   })
 })
 

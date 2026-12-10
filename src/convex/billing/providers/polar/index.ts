@@ -1,5 +1,6 @@
 import { BILLING_CAPABILITIES } from '../capabilities.js'
-import { ENTITY_METADATA_KEY, loggableId, millis, num, pathSegment, providerClient, providerUrl, str } from '../http.js'
+import { everyPage, type Listing, listedItems } from '../listing.js'
+import { ENTITY_METADATA_KEY, millis, num, pathSegment, providerClient, providerUrl, str } from '../http.js'
 import type { ProviderCall } from '../http.js'
 import type { BillingProvider, BillingProviderOptions, ProviderPage, ProviderProduct } from '../provider.js'
 import type { Order, Refund, Subscription } from '../records.js'
@@ -49,44 +50,17 @@ function readAs<T>(operation: string, read: T | null): T {
 /** Whether a failure is the provider saying the thing is not there. */
 const notFound = (error: unknown): boolean => error instanceof ProviderHttpError && error.statusCode === 404
 
-/** How a list is read: each item by `read`, after `keep` left out the ones the package does not keep. */
-interface Listing<T> {
-  operation: string
-  path: string
-  query?: Record<string, string>
-  read: (item: unknown) => T | null
-  keep?: (item: unknown) => boolean
-}
-
-/**
- * One page of a Polar list; the cursor is the page number. An item the
- * reader cannot read (a status the package has no word for, a field
- * missing) fails the whole listing, naming the object: a resync must never
- * take "could not read" for "is not there".
- */
-async function pageOf<T>(call: ProviderCall, { operation, path, query, read, keep = () => true }: Listing<T>, cursor?: string): Promise<ProviderPage<T>> {
+/** One page of a Polar list; the cursor is the page number. */
+async function pageOf<T>(call: ProviderCall, listing: Listing<T, Record<string, string>>, cursor?: string): Promise<ProviderPage<T>> {
   const page = Number(cursor ?? 1)
-  const answer = await call<Page>(operation, { method: 'GET', path, query: { ...query, limit: 100, page } })
-  if (!Array.isArray(answer?.items)) throw new ProviderAnswerError('polar', operation)
-  const items = answer.items.filter(keep).map((item: unknown) => {
-    const record = read(item)
-    if (record === null) throw new ProviderAnswerError('polar', operation, 200, loggableId((item as Raw | null)?.id))
-    return record
-  })
+  const answer = await call<Page>(listing.operation, { method: 'GET', path: listing.path, query: { ...listing.query, limit: 100, page } })
+  if (!Array.isArray(answer?.items)) throw new ProviderAnswerError('polar', listing.operation)
+  const items = listedItems('polar', listing, answer.items, item => (item as Raw | null)?.id)
   return { items, next: page < (answer.pagination?.max_page ?? 1) ? String(page + 1) : null }
 }
 
 /** Every page of a Polar list. */
-async function everyPage<T>(call: ProviderCall, listing: Listing<T>): Promise<T[]> {
-  const all: T[] = []
-  let cursor: string | undefined
-  do {
-    const page = await pageOf(call, listing, cursor)
-    all.push(...page.items)
-    cursor = page.next ?? undefined
-  } while (cursor)
-  return all
-}
+const everyPolarPage = <T>(call: ProviderCall, listing: Listing<T, Record<string, string>>): Promise<T[]> => everyPage('polar', listing.operation, cursor => pageOf(call, listing, cursor))
 
 /** Polar's own refund reasons; anything else is sent as `other`, with the text as the comment. */
 const REFUND_REASONS = new Set(['duplicate', 'fraudulent', 'customer_request', 'service_disruption', 'satisfaction_guarantee', 'dispute_prevention', 'other'])
@@ -237,7 +211,7 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
       return { state: 'ready', url: providerUrl('polar', 'invoice read', invoice?.url), kind: 'link' }
     },
     catalog: {
-      list: () => everyPage(call, { operation: 'product list', path: 'products/', read: polarProduct }),
+      list: () => everyPolarPage(call, { operation: 'product list', path: 'products/', read: polarProduct }),
       upsert: async ({ id: productId, ...product }) => {
         const answer = productId
           ? await call('product update', { method: 'PATCH', path: `products/${id(productId)}`, body: productBody(product) })
@@ -250,7 +224,7 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
     },
     webhooks: {
       ensure: async (url, events) => {
-        const endpoints = await everyPage(call, { operation: 'webhook endpoint list', path: 'webhooks/endpoints', read: item => item as Raw | null })
+        const endpoints = await everyPolarPage(call, { operation: 'webhook endpoint list', path: 'webhooks/endpoints', read: item => item as Raw | null })
         const existing = endpoints.find(endpoint => endpoint.url === url)
         const endpoint = existing
           ? await call<Raw>('webhook endpoint update', { method: 'PATCH', path: `webhooks/endpoints/${id(String(existing.id))}`, body: { events, enabled: true } })
@@ -259,7 +233,7 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
       },
     },
     discounts: {
-      list: () => everyPage(call, {
+      list: () => everyPolarPage(call, {
         operation: 'discount list',
         path: 'discounts/',
         read: (item) => {

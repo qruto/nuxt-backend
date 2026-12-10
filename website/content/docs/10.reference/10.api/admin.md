@@ -664,7 +664,10 @@ type WebhookOutcome =
   | "handler_error"
   | "duplicate"
   | "oversized"
-  | "missing_secret";
+  | "missing_secret"
+  | "unreadable"
+  | "refused"
+  | "stale";
 ```
 
 How a webhook route answered a request, as its row of the delivery log
@@ -672,7 +675,10 @@ says: `ok` handled, `duplicate` a redelivery of one handled already,
 `unknown_type` verified but of a type the route does not parse,
 `handler_error` a handler threw (the provider retries), and
 `invalid_signature`, `oversized` and `missing_secret` refused before
-any signature verified.
+any signature verified. A billing delivery is also `unreadable` (an
+event the adapter could not read, logged with its object) or `refused`
+(its entity is not its customer's, S15): logged, never a claim; or
+`stale`, signed but outside the provider's time window, tallied.
 
 ***
 

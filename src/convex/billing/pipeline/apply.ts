@@ -513,10 +513,25 @@ function subscriptionToRead(order: OrderRow, subscription: SubscriptionRow | nul
   return subscription === null || behind(subscription, order) ? order.subscriptionId : null
 }
 
-/** What a paid order grants: a pack's credits, or a plan's under its subscription's period. Nothing for a subscription's charge with no plan left to grant to: not held (the free product's), ended, or free by now. */
+/** How far an order's period may start before its subscription's and still be of that period. */
+const PERIOD_SKEW_MS = 60 * 60_000
+
+/**
+ * What a paid order grants: a pack's credits, or a plan's under its
+ * subscription's period. Nothing for a subscription's charge with no plan
+ * left to grant to (not held, the free product's, ended, or free by now),
+ * and nothing for one of an earlier period than the subscription is in: a
+ * late order of a period already granted would replace the current
+ * period's credits with the old one's. It is stored and announced all the
+ * same, and its refund then takes nothing back. Earlier by more than
+ * {@link PERIOD_SKEW_MS}: an order's line period and its subscription's
+ * own may differ by moments (Dodo's trial charge starts 0.3 s before the
+ * subscription it opened), and no plan renews more often than daily.
+ */
 function grantOf(order: OrderRow, subscription: SubscriptionRow | null): LedgerMove[] {
   const planless = order.subscriptionId !== null && (subscription === null || subscription.status === 'ended' || subscription.free)
-  if (planless) return []
+  const earlier = subscription !== null && order.periodStart !== null && order.periodStart < subscription.currentPeriodStart - PERIOD_SKEW_MS
+  if (planless || earlier) return []
   return [{
     kind: 'order.grant',
     orderId: order.orderId,
@@ -667,11 +682,15 @@ export function heldRefund(row: RefundRow): IncomingRefund {
  * `billingCustomers` holds for the object's customer, `claimed` the one
  * the delivery names (the customer's external id, the `entity_id` metadata
  * key). A linked customer's objects are its entity's, and a delivery that
- * names another one is refused; a customer not seen before is linked to the
- * entity the delivery names. `null` is a refusal: nothing is written.
+ * names another one is refused. A customer not seen before is linked to the
+ * entity the delivery names only when `held` says the app's own records
+ * hold that entity (an account, a workspace, an entity it resolved
+ * before): what a provider's object says of itself is a claim, and a
+ * forged or mistyped one must not make a billing entity. `null` is a
+ * refusal: nothing is written, and no link is made.
  */
-export function entityOf(linked: string | null, claimed: string | null): string | null {
-  if (linked === null) return claimed
+export function entityOf(linked: string | null, claimed: string | null, held: boolean): string | null {
+  if (linked === null) return held ? claimed : null
   return claimed === null || claimed === linked ? linked : null
 }
 
@@ -692,8 +711,9 @@ export type ApplicableEvent
  * 1. answers `duplicate` when `('billing', deliveryId)` is claimed in
  *    `webhookDeliveries`, the one claim table of every signed webhook;
  * 2. checks each event's entity against `billingCustomers` (S15): a
- *    customer linked to another entity refuses the event, an unknown
- *    customer is linked to the entity the event names;
+ *    customer linked to another entity refuses the event; an unknown
+ *    customer is linked to the entity the event names only when the app's
+ *    own records hold that entity, never on the provider's word alone;
  * 3. applies each event with the functions above, a delivery's
  *    subscription before its order, one of the catalog's free product
  *    marked `free`. A read stands in for the delivery's own state of the
@@ -703,9 +723,13 @@ export type ApplicableEvent
  *    and answers what to read: the HTTP action reads each from the
  *    provider (`getSubscription`, `getOrder`, `getRefund`) and calls
  *    again with them as `reads`;
- * 5. otherwise claims the delivery, writes the rows, the ledger moves and
- *    the entitlements they change, inserts the effects whose id the
- *    outbox does not hold, and schedules `runEffects` when it inserted any.
+ * 5. otherwise writes the rows, the ledger moves and the entitlements
+ *    they change, inserts the effects whose id the outbox does not hold,
+ *    and schedules `runEffects` when it inserted any;
+ * 6. claims the delivery, unless an event of it was refused or could not
+ *    be read: such a delivery is logged as what it was and stays
+ *    unclaimed, so the provider's resend of it runs again once the link
+ *    or the adapter is fixed.
  */
 export interface ApplyDeliveryArgs {
   /** The claim's service in `webhookDeliveries`. */
@@ -713,21 +737,59 @@ export interface ApplyDeliveryArgs {
   provider: BillingProviderName
   deliveryId: string
   receivedAt: number
-  events: Array<
-    | ApplicableEvent
-    | { type: 'customer.deleted', provider: BillingProviderName, customerId: string }
-    | { type: 'checkout.expired', provider: BillingProviderName, checkoutId: string }
-  >
+  events: DeliveredEvent[]
   /** The provider's answers to the refetches the last call asked for, each a `read`. */
   reads?: ApplicableEvent[]
+  /** The events of the delivery the adapter could not read whole (`BillingEvent` `unreadable`), for the delivery log. */
+  unreadable?: UnreadableEvent[]
 }
+
+/**
+ * One event of a delivery as the mutation takes it. `refetch` stands for an
+ * event whose state carries no version of its own (Stripe's, Dodo's) or no
+ * state at all (a Stripe schedule's): nothing of its payload is applied,
+ * the object it names is read from the provider, and the read is applied
+ * in its place. `productId` is the product the payload names: a
+ * subscription the records do not hold, or an order, of the catalog's free
+ * product answers `free` with no read (rule 8).
+ */
+export type DeliveredEvent
+  = | ApplicableEvent
+    | { type: 'customer.deleted', provider: BillingProviderName, customerId: string }
+    | { type: 'checkout.expired', provider: BillingProviderName, checkoutId: string }
+    | ({ type: 'refetch', provider: BillingProviderName, productId?: string } & Refetch)
+
+/**
+ * An event the adapter could not read: the provider's name for it and the
+ * object it was about, where the body says. `kind` marks a read of that
+ * object that failed for good (an answer the adapter cannot read, a 4xx, a
+ * read the provider offers no API for): the mutation asks for it no more,
+ * and the state that wanted it is left unapplied.
+ */
+export interface UnreadableEvent {
+  providerType: string
+  objectId: string | null
+  kind?: Refetch['kind']
+}
+
+/** What an event of a delivery came to. `refused`: it names an entity its customer is not linked to, or one the app does not hold (S15). */
+export type DeliveredOutcome = AppliedOutcome | 'refused'
 
 /** What the one mutation answers: whether the delivery was new, and what each event came to, for the delivery log. */
 export interface ApplyDeliveryResult {
   duplicate: boolean
-  outcomes: Array<AppliedOutcome | 'refused'>
+  outcomes: DeliveredOutcome[]
   /** How many effects went into the outbox. */
   effects: number
   /** What to read from the provider before the delivery can be applied; not empty only when nothing was written. */
   refetch: Refetch[]
+  /** Whether the delivery's id is claimed now: `false` while it asks for a read, and for one with a refused or unreadable event. */
+  claimed: boolean
+}
+
+/** The key a read stands in for a delivery's own state of the same object by. @internal */
+export function objectKey(event: Exclude<DeliveredEvent, { type: 'customer.deleted' | 'checkout.expired' }>): string {
+  if (event.type === 'refetch') return `${event.kind}:${event.id}`
+  if (event.type === 'subscription.updated') return `subscription:${event.subscription.id}`
+  return event.type === 'order.paid' ? `order:${event.order.id}` : `refund:${event.refund.id}`
 }

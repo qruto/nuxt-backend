@@ -300,6 +300,7 @@ const fixtures: ProviderFixtures = {
   vectors,
   unsignedIdHeaders: { 'svix-id': 'msg_forged', 'x-webhook-id': 'msg_forged', 'x-polar-delivery': 'msg_forged' },
   ordering: 'timestamp',
+  timeless: [],
   subscriptionEvent: (state, { at }) => envelope('subscription.updated', subscriptionData(state), at),
   statusEvent: (status, { at }) => envelope('subscription.updated', { ...subscriptionData(subscriptionState()), status }, at),
   // The entity under every key but the customer's external id: the metadata of the subscription, of the customer, and Polar's own `user_id`.

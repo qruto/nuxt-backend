@@ -6208,6 +6208,351 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         Name
       >;
     };
+    pipeline: {
+      applyDelivery: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          catalog: {
+            credits: Array<{
+              meterId: string;
+              productId: string;
+              rollover: boolean;
+              source: "plan" | "pack";
+              units: number;
+            }>;
+            free: Array<string>;
+          };
+          deliveryId: string;
+          events: Array<
+            | {
+                entityId: null | string;
+                free?: boolean;
+                provider: "polar" | "stripe" | "dodo" | "creem";
+                source: "delivery" | "read";
+                subscription: {
+                  amount: null | number;
+                  cancelAtPeriodEnd: boolean;
+                  currency: null | string;
+                  currentPeriodEnd: null | number;
+                  currentPeriodStart: number;
+                  customerId: string;
+                  endedAt: null | number;
+                  entityId: null | string;
+                  id: string;
+                  pendingChange: null | {
+                    appliesAt: number;
+                    productId: string;
+                  };
+                  productId: string;
+                  resumesAt: null | number;
+                  status:
+                    | "incomplete"
+                    | "trialing"
+                    | "active"
+                    | "past_due"
+                    | "paused"
+                    | "ended";
+                  trialEnd: null | number;
+                  updatedAt: null | number;
+                };
+                type: "subscription.updated";
+                version: number;
+              }
+            | {
+                entityId: null | string;
+                free?: boolean;
+                history?: boolean;
+                order: {
+                  amount: number;
+                  checkoutId: null | string;
+                  currency: string;
+                  customerId: string;
+                  entityId: null | string;
+                  id: string;
+                  metadata: Record<string, string>;
+                  paidAt: number;
+                  periodEnd: null | number;
+                  periodStart: null | number;
+                  productId: null | string;
+                  reason:
+                    | "purchase"
+                    | "subscription_create"
+                    | "subscription_cycle"
+                    | "subscription_update";
+                  subscriptionId: null | string;
+                  taxAmount: null | number;
+                  updatedAt: null | number;
+                };
+                provider: "polar" | "stripe" | "dodo" | "creem";
+                source: "delivery" | "read";
+                subscription?: {
+                  entityId: null | string;
+                  free?: boolean;
+                  provider: "polar" | "stripe" | "dodo" | "creem";
+                  source: "delivery" | "read";
+                  subscription: {
+                    amount: null | number;
+                    cancelAtPeriodEnd: boolean;
+                    currency: null | string;
+                    currentPeriodEnd: null | number;
+                    currentPeriodStart: number;
+                    customerId: string;
+                    endedAt: null | number;
+                    entityId: null | string;
+                    id: string;
+                    pendingChange: null | {
+                      appliesAt: number;
+                      productId: string;
+                    };
+                    productId: string;
+                    resumesAt: null | number;
+                    status:
+                      | "incomplete"
+                      | "trialing"
+                      | "active"
+                      | "past_due"
+                      | "paused"
+                      | "ended";
+                    trialEnd: null | number;
+                    updatedAt: null | number;
+                  };
+                  version: number;
+                };
+                type: "order.paid";
+                version: number;
+              }
+            | {
+                free?: boolean;
+                provider: "polar" | "stripe" | "dodo" | "creem";
+                refund: {
+                  amount: number;
+                  createdAt: number;
+                  currency: string;
+                  id: string;
+                  kind: "refund" | "dispute";
+                  orderId: null | string;
+                  reason: null | string;
+                  status: "pending" | "succeeded" | "failed";
+                  updatedAt: null | number;
+                };
+                source: "delivery" | "read";
+                type: "order.refunded" | "order.disputed";
+                version: number;
+              }
+            | {
+                customerId: string;
+                provider: "polar" | "stripe" | "dodo" | "creem";
+                type: "customer.deleted";
+              }
+            | {
+                checkoutId: string;
+                provider: "polar" | "stripe" | "dodo" | "creem";
+                type: "checkout.expired";
+              }
+            | {
+                id: string;
+                kind: "subscription" | "order" | "refund";
+                productId?: string;
+                provider: "polar" | "stripe" | "dodo" | "creem";
+                type: "refetch";
+              }
+          >;
+          provider: "polar" | "stripe" | "dodo" | "creem";
+          reads?: Array<
+            | {
+                entityId: null | string;
+                free?: boolean;
+                provider: "polar" | "stripe" | "dodo" | "creem";
+                source: "delivery" | "read";
+                subscription: {
+                  amount: null | number;
+                  cancelAtPeriodEnd: boolean;
+                  currency: null | string;
+                  currentPeriodEnd: null | number;
+                  currentPeriodStart: number;
+                  customerId: string;
+                  endedAt: null | number;
+                  entityId: null | string;
+                  id: string;
+                  pendingChange: null | {
+                    appliesAt: number;
+                    productId: string;
+                  };
+                  productId: string;
+                  resumesAt: null | number;
+                  status:
+                    | "incomplete"
+                    | "trialing"
+                    | "active"
+                    | "past_due"
+                    | "paused"
+                    | "ended";
+                  trialEnd: null | number;
+                  updatedAt: null | number;
+                };
+                type: "subscription.updated";
+                version: number;
+              }
+            | {
+                entityId: null | string;
+                free?: boolean;
+                history?: boolean;
+                order: {
+                  amount: number;
+                  checkoutId: null | string;
+                  currency: string;
+                  customerId: string;
+                  entityId: null | string;
+                  id: string;
+                  metadata: Record<string, string>;
+                  paidAt: number;
+                  periodEnd: null | number;
+                  periodStart: null | number;
+                  productId: null | string;
+                  reason:
+                    | "purchase"
+                    | "subscription_create"
+                    | "subscription_cycle"
+                    | "subscription_update";
+                  subscriptionId: null | string;
+                  taxAmount: null | number;
+                  updatedAt: null | number;
+                };
+                provider: "polar" | "stripe" | "dodo" | "creem";
+                source: "delivery" | "read";
+                subscription?: {
+                  entityId: null | string;
+                  free?: boolean;
+                  provider: "polar" | "stripe" | "dodo" | "creem";
+                  source: "delivery" | "read";
+                  subscription: {
+                    amount: null | number;
+                    cancelAtPeriodEnd: boolean;
+                    currency: null | string;
+                    currentPeriodEnd: null | number;
+                    currentPeriodStart: number;
+                    customerId: string;
+                    endedAt: null | number;
+                    entityId: null | string;
+                    id: string;
+                    pendingChange: null | {
+                      appliesAt: number;
+                      productId: string;
+                    };
+                    productId: string;
+                    resumesAt: null | number;
+                    status:
+                      | "incomplete"
+                      | "trialing"
+                      | "active"
+                      | "past_due"
+                      | "paused"
+                      | "ended";
+                    trialEnd: null | number;
+                    updatedAt: null | number;
+                  };
+                  version: number;
+                };
+                type: "order.paid";
+                version: number;
+              }
+            | {
+                free?: boolean;
+                provider: "polar" | "stripe" | "dodo" | "creem";
+                refund: {
+                  amount: number;
+                  createdAt: number;
+                  currency: string;
+                  id: string;
+                  kind: "refund" | "dispute";
+                  orderId: null | string;
+                  reason: null | string;
+                  status: "pending" | "succeeded" | "failed";
+                  updatedAt: null | number;
+                };
+                source: "delivery" | "read";
+                type: "order.refunded" | "order.disputed";
+                version: number;
+              }
+          >;
+          receivedAt: number;
+          runEffects?: string;
+          type?: string;
+          unreadable?: Array<{
+            kind?: "subscription" | "order" | "refund";
+            objectId: null | string;
+            providerType: string;
+          }>;
+        },
+        {
+          claimed: boolean;
+          duplicate: boolean;
+          effects: number;
+          outcomes: Array<
+            | "applied"
+            | "unchanged"
+            | "stale"
+            | "final"
+            | "free"
+            | "refetch"
+            | "refused"
+          >;
+          refetch: Array<{
+            id: string;
+            kind: "subscription" | "order" | "refund";
+          }>;
+        },
+        Name
+      >;
+      leaseEffects: FunctionReference<
+        "mutation",
+        "internal",
+        { limit?: number },
+        {
+          effects: Array<{
+            attempts: number;
+            createdAt: number;
+            data: Record<string, string | number | boolean | null>;
+            effectId: string;
+            entityId: string;
+            kind: string;
+            orderId?: string;
+            provider: "polar" | "stripe" | "dodo" | "creem";
+            refundId?: string;
+            subscriptionId?: string;
+          }>;
+          leaseUntil: number;
+        },
+        Name
+      >;
+      nextEffectAt: FunctionReference<
+        "query",
+        "internal",
+        {},
+        number | null,
+        Name
+      >;
+      settleEffect: FunctionReference<
+        "mutation",
+        "internal",
+        { effectId: string; error?: string; leaseUntil: number },
+        boolean,
+        Name
+      >;
+      unreadableDeliveries: FunctionReference<
+        "query",
+        "internal",
+        { limit?: number; since: number },
+        Array<{
+          deliveryId: string;
+          objects: string;
+          receivedAt: number;
+          type?: string;
+        }>,
+        Name
+      >;
+    };
     preferences: {
       choose: FunctionReference<
         "mutation",
@@ -7424,7 +7769,10 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             | "handler_error"
             | "duplicate"
             | "oversized"
-            | "missing_secret";
+            | "missing_secret"
+            | "unreadable"
+            | "refused"
+            | "stale";
           receivedAt: number;
           replayedAt?: number;
           type?: string;
@@ -7443,7 +7791,10 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             | "handler_error"
             | "duplicate"
             | "oversized"
-            | "missing_secret";
+            | "missing_secret"
+            | "unreadable"
+            | "refused"
+            | "stale";
           receivedAt: number;
         } | null,
         Name
@@ -7463,7 +7814,10 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             | "handler_error"
             | "duplicate"
             | "oversized"
-            | "missing_secret";
+            | "missing_secret"
+            | "unreadable"
+            | "refused"
+            | "stale";
           receivedAt: number;
           replayedAt?: number;
           service: string;
@@ -7491,7 +7845,10 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             | "handler_error"
             | "duplicate"
             | "oversized"
-            | "missing_secret";
+            | "missing_secret"
+            | "unreadable"
+            | "refused"
+            | "stale";
           service: string;
           type?: string;
         },
