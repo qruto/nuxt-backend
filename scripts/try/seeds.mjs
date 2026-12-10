@@ -68,7 +68,7 @@ async function seedAccounts(personas, context, accounts) {
 
 /**
  * Put each persona's own workspace on the catalog's free plan through
- * `billing:startFreePlan`, the package's own start (the backfill's
+ * `backend:startFreePlan`, the package's own start (the backfill's
  * function): the seeded accounts are written outside the auth routes, so
  * nothing queued it. It makes the workspace's customer as the package
  * does, leaves one on a plan as it is, and starts none without a free plan
@@ -78,7 +78,7 @@ async function startFreePlans(personas, context, accounts) {
   if (!context.catalog?.free) return
   for (const persona of personas) {
     const account = accounts.get(persona.key)
-    const started = await context.convexRun('billing:startFreePlan', { entityId: account.workspaceId })
+    const started = await context.convexRun('backend:startFreePlan', { entityId: account.workspaceId })
     if (started === 'started') context.log(`Persona ${persona.key}: on the free plan`)
   }
 }
@@ -186,7 +186,7 @@ export async function seedPersonas(context, personas = PERSONAS) {
   const ordered = seedOrder(personas)
   const accounts = new Map()
   // A wiped deployment lost its products: load them from the sandbox again.
-  if (context.catalog) await context.convexRun('billing:syncProducts', {})
+  if (context.catalog) await context.convexRun('backend:syncProducts', {})
   for (const step of SEEDS) {
     const applies = ordered.filter(step.applies)
     if (applies.length > 0) await step.run(applies, context, accounts)

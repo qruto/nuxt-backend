@@ -23,8 +23,7 @@ export const UPGRADE_BASE = '0.6.0'
 
 /**
  * What the scaffold gained after {@link UPGRADE_BASE}, which `doctor --fix`
- * must add to the old starter while it is still on the 0.6 layout (it is
- * measured against 0.6's text, `SCAFFOLDED_REFERENCE` in src/layout.ts):
+ * must add to the old starter while it is still on the 0.6 layout:
  * backend files, `convex.config.ts` mounts (by
  * component name) and forwarded env names, and `registerBackendRoutes` route
  * groups in `http.ts`. A change that is not an addition (a file, mount or

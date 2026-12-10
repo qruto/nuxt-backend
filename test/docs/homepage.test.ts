@@ -33,7 +33,7 @@ vi.mock('#hub/convex-cli', () => ({
   runConvex: vi.fn(async (_rootDir: string, args: string[]) => {
     if (args[0] === 'env') return { stdout: `${DEPLOYED_ENV.join('\n')}\n`, stderr: '' }
     if (args[0] === 'function-spec') return { stdout: JSON.stringify({ url: 'https://happy-otter-123.convex.cloud', functions: [] }), stderr: '' }
-    if (args.includes('auth:authConfig')) return { stdout: JSON.stringify({ paths: { authRoute: '/api/auth', acceptInvitation: '/accept-invitation', keepAccount: '/account/keep', security: '/security', waitlist: '/waitlist' } }), stderr: '' }
+    if (args.includes('backend:authConfig')) return { stdout: JSON.stringify({ paths: { authRoute: '/api/auth', acceptInvitation: '/accept-invitation', keepAccount: '/account/keep', security: '/security', waitlist: '/waitlist' } }), stderr: '' }
     return { stdout: '', stderr: '' }
   }),
 }))
@@ -52,8 +52,8 @@ describe('the console', () => {
     app = mkdtempSync(join(tmpdir(), 'homepage-console-'))
     mkdirSync(join(app, 'backend'))
     writeFileSync(join(app, '.env.local'), 'CONVEX_DEPLOYMENT=dev:happy-otter-123\nBILLING_ACCESS_TOKEN=polar_oat_example\n')
-    // Laid out as 0.6 laid it out, as the homepage's transcripts were read; B1c moves it to backend.ts.
-    writeFileSync(join(app, 'backend/auth.ts'), 'export {}\n')
+    // backend.ts turns billing and AI on, so their checks run.
+    writeFileSync(join(app, 'backend/backend.ts'), 'import { defineBackend } from \'nuxt-backend/server\'\nimport { config } from \'./config.generated\'\n\nexport * from \'nuxt-backend/api\'\n\nexport const backend = defineBackend({ ...config, billing: {}, ai: {} })\n')
     writeFileSync(join(app, 'backend/billing.catalog.ts'), 'export default { plans: { pro: { name: \'Pro\', prices: { month: 1000 } }, team: { name: \'Team\', prices: { month: 3000 } } } }\n')
   })
   afterAll(() => rmSync(app, { recursive: true, force: true }))

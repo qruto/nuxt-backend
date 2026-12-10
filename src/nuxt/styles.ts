@@ -4,7 +4,6 @@ import type { Resolver } from '@nuxt/kit'
 import type { Nuxt } from '@nuxt/schema'
 import { resolveFunctionsDir } from '../aliases'
 import { BACKEND_FILE, backendFileOf, setsOption } from '../backend-file'
-import { usesScaffoldedLayout } from '../layout'
 import { UI_ENTRIES, UI_INTERNALS, UI_SHARED_STYLES, uiPath, type UiCapability } from '../ui/registry'
 
 // The package's stylesheets: the tokens, the shared rules, then one file per
@@ -17,25 +16,17 @@ import { UI_ENTRIES, UI_INTERNALS, UI_SHARED_STYLES, uiPath, type UiCapability }
  * The capabilities whose stylesheets load, as the build sees the app: every
  * app signs in and notifies, and billing is the app's once
  * `backend/backend.ts` sets `defineBackend`'s `billing` key (or cannot be
- * read, where loading too much beats an unstyled pricing table). In an app
- * laid out as 0.6 scaffolded it, a capability is its file
- * (`backend/billing.ts`, `backend/notifications.ts`).
+ * read, where loading too much beats an unstyled pricing table).
  *
  * @internal
  */
 export async function styledCapabilities(rootDir: string): Promise<Set<UiCapability>> {
   const capabilities = new Set<UiCapability>(['auth'])
-  if (!usesScaffoldedLayout(rootDir)) {
-    // No backend yet: the sign-in pages are all there is to style.
-    if (!existsSync(join(rootDir, resolveFunctionsDir(rootDir), BACKEND_FILE))) return capabilities
-    const file = await backendFileOf(rootDir)
-    if (setsOption(file, 'billing') !== false) capabilities.add('billing')
-    return capabilities.add('notifications')
-  }
-  const functionsDir = join(rootDir, resolveFunctionsDir(rootDir))
-  if (['billing.ts', 'billing.js'].some(file => existsSync(join(functionsDir, file)))) capabilities.add('billing')
-  if (['notifications.ts', 'notifications.js'].some(file => existsSync(join(functionsDir, file)))) capabilities.add('notifications')
-  return capabilities
+  // No backend yet: the sign-in pages are all there is to style.
+  if (!existsSync(join(rootDir, resolveFunctionsDir(rootDir), BACKEND_FILE))) return capabilities
+  const file = await backendFileOf(rootDir)
+  if (setsOption(file, 'billing') !== false) capabilities.add('billing')
+  return capabilities.add('notifications')
 }
 
 /**

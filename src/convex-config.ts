@@ -24,17 +24,10 @@ import { REMOVED_ENV } from './env-registry'
 import { finding, type PreflightFinding } from './findings'
 import { resolveFunctionsDir } from './scaffold'
 import { applyEdits, keyOf, type Magicast, type Node, parse, readSource, type SourceText, walk, writeSource } from './source-text'
-import { SCAFFOLDED_REFERENCE, usesScaffoldedLayout } from './layout'
 import { MANAGED_FILE_TEMPLATES } from './templates'
 
-/**
- * The two files an app's own are measured against: the managed files of
- * this version, or 0.6's scaffold in an app still laid out that way
- * (src/layout.ts). Set at the top of each entry point, after its last
- * `await`: everything under it runs without yielding, so two runs never
- * read each other's.
- */
-let reference: Readonly<Record<'convex.config.ts' | 'http.ts', string>> = MANAGED_FILE_TEMPLATES
+/** The two files an app's own are measured against: the managed files of this version. */
+const reference: Readonly<Record<'convex.config.ts' | 'http.ts', string>> = MANAGED_FILE_TEMPLATES
 
 /** The package's own router, as the managed `http.ts` re-exports it. */
 const PACKAGED_ROUTER = 'nuxt-backend/http'
@@ -491,7 +484,6 @@ function mountDrift(magicast: Magicast, code: string | undefined, usage: Backend
  */
 export async function readConvexConfigDrift(rootDir: string): Promise<ConvexConfigDrift> {
   const magicast = await import('magicast')
-  reference = usesScaffoldedLayout(rootDir) ? SCAFFOLDED_REFERENCE : MANAGED_FILE_TEMPLATES
   const functionsDir = resolveFunctionsDir(rootDir)
   const configPath = join(rootDir, functionsDir, 'convex.config.ts')
   const httpPath = join(rootDir, functionsDir, 'http.ts')
@@ -888,7 +880,6 @@ function fixRoutes(magicast: Magicast, path: string, label: string, missing: str
 export async function fixConvexConfig(rootDir: string): Promise<string[]> {
   const magicast = await import('magicast')
   const drift = await readConvexConfigDrift(rootDir)
-  reference = usesScaffoldedLayout(rootDir) ? SCAFFOLDED_REFERENCE : MANAGED_FILE_TEMPLATES
   const { functionsDir } = drift
   if (drift.unreadable.length > 0) return drift.unreadable.map(entry => `${entry.split(':')[0]}: left as it is — it does not parse`)
   const configPath = join(rootDir, functionsDir, 'convex.config.ts')

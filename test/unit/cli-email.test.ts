@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -91,16 +91,6 @@ describe('email sync', () => {
     expect(exitCode).toBe(0)
     expect(printed.filter(line => line.includes('syncInbound'))).toHaveLength(1)
     expect(output).toMatchObject({ log: REPORT.log, inbound: null })
-  })
-
-  it('runs email:syncEmail and email:syncInbound in an app on the scaffolded layout, and says where to re-export the second', async () => {
-    mkdirSync(join(rootDir, 'backend'))
-    writeFileSync(join(rootDir, 'backend', 'auth.ts'), 'export {}\n')
-    deployment.functions = { 'email:syncEmail': REPORT }
-    const { exitCode } = await runEmailSyncCommand(rootDir, {}, print)
-    expect(exitCode).toBe(0)
-    expect(vi.mocked(runConvex).mock.calls.map(([, args]) => args.find(arg => SYNC.test(arg)))).toEqual(['email:syncEmail', 'email:syncInbound'])
-    expect(printed).toContain('  skipped       inbound   the deployment has no email:syncInbound: re-export it from backend/email.ts to sync the support inbox')
   })
 
   it('leaves the support inbox alone on a dry run', async () => {

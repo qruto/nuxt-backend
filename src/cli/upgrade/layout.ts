@@ -15,9 +15,8 @@
  */
 import { existsSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { usesScaffoldedLayout } from '../../layout'
+import { resolveFunctionsDir } from '../../functions-dir'
 import { MANAGED_FILES, type ManagedFile, MANAGED_MARKER, managedHash } from '../../managed-files'
-import { resolveFunctionsDir } from '../../scaffold'
 import { readTextIfPresent } from '../../source-text'
 import { BACKEND_FILE } from '../../backend-file'
 import { CONFIG_FILE } from '../../config-file'
@@ -53,6 +52,16 @@ export function leftoverFiles(rootDir: string): string[] {
   return REPLACED_FILES.filter(file => existsSync(join(rootDir, functionsDir, file))).map(file => `${functionsDir}/${file}`)
 }
 
+/**
+ * Whether the app is still laid out as 0.6 scaffolded it: a file 0.6 wrote
+ * beside no `backend.ts`. `upgrade` moves such an app; `init` and
+ * `doctor --fix` leave its functions directory alone and point there. A new
+ * app has neither, and is on the 0.7 layout from its first file.
+ */
+export function onLayout06(rootDir: string): boolean {
+  return !existsSync(join(rootDir, resolveFunctionsDir(rootDir), BACKEND_FILE)) && leftoverFiles(rootDir).length > 0
+}
+
 /** What the move did with the three files both layouts name. */
 export interface LayoutMove {
   /** Whether the app was on the 0.6 layout when the command started. */
@@ -72,7 +81,7 @@ export interface LayoutMove {
  * rest after. `created` names those two when this wrote them.
  */
 export function moveManagedFiles(rootDir: string): LayoutMove & { created: string[] } {
-  if (!usesScaffoldedLayout(rootDir)) return { moved: false, replaced: [], kept: [], created: [] }
+  if (!onLayout06(rootDir)) return { moved: false, replaced: [], kept: [], created: [] }
   const functionsDir = resolveFunctionsDir(rootDir)
   const created = [BACKEND_FILE, CONFIG_FILE].filter((file) => {
     const path = join(rootDir, functionsDir, file)

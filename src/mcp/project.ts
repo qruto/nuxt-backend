@@ -10,8 +10,7 @@ import { capabilityOfEnv, CAPABILITY_NAMES, type CapabilityName } from '../capab
 import { runBillingSync } from '../cli/billing'
 import { collectStatus } from '../cli/status'
 import { lockOf, packagedFunctions, readLock } from '../api-lock'
-import { scaffoldedContract } from '../contract'
-import { BACKEND_MODULE, usesScaffoldedLayout } from '../layout'
+import { BACKEND_MODULE } from '../backend-file'
 import { SENSITIVE_ACTIONS } from '../convex/core/sensitive-actions'
 import { runDoctorChecks } from '../doctor'
 import { BACKEND_ENV, REMOVED_DEPLOYMENT_ENV } from '../env-registry'
@@ -87,12 +86,10 @@ export interface FunctionReport {
 /**
  * The contract's paths, each with its row of the sensitive-action table:
  * the public functions `api.lock.json` lists (the package's, without a
- * lock) under the one module, or 0.6's scaffold exports in an app still
- * laid out that way. The table keys a function by its domain; a packaged
+ * lock) under the one module. The table keys a function by its domain; a packaged
  * name is unique across them.
  */
 function contractPaths(rootDir: string): Array<{ name: string, row: (typeof SENSITIVE_ACTIONS)[string] | undefined }> {
-  if (usesScaffoldedLayout(rootDir)) return scaffoldedContract().map(name => ({ name, row: SENSITIVE_ACTIONS[name] }))
   const held = readLock(rootDir)
   const lock = held && !('unreadable' in held) ? held : lockOf(packagedFunctions())
   const rows = new Map(Object.entries(SENSITIVE_ACTIONS).filter(([key]) => !key.startsWith('/')).map(([key, row]) => [key.slice(key.indexOf(':') + 1), row]))

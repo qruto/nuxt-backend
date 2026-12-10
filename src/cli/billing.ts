@@ -48,7 +48,6 @@ import { type BillingResyncReport, resyncEntityRefusal, resyncLines, resyncRefus
 import { syncBillingCatalog, type BillingSyncOptions, type BillingSyncResult, type ProvisionedWebhook } from './billing/sync'
 import { finish, progress, withContract } from './contract'
 import { targetKeyRefusal } from './target'
-import { functionPath } from '../layout'
 
 // The command lives here; the reconciliation (billing/sync.ts), the
 // deployment it writes (billing/deployment.ts), doctor's cross-checks
@@ -317,7 +316,7 @@ async function setWebhookSecret(rootDir: string, secret: string, prod: boolean, 
  */
 async function refreshProducts(rootDir: string, context: { deployment: SyncDeployment, environment: Environment, prod: boolean, where: string }, deps: BillingSyncDeps, print: Print): Promise<BillingSyncReport['products']> {
   const { deployment, environment, prod, where } = context
-  const syncProducts = functionPath(rootDir, 'billing', 'syncProducts')
+  const syncProducts = 'backend:syncProducts'
   const blocker = productsRefreshBlocker(deployment, environment, prod, syncProducts)
   if (blocker) {
     print(`[nuxt-backend] Products not loaded: ${blocker}`)

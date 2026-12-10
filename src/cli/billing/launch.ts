@@ -4,7 +4,7 @@ import type { adapterProviderOf } from './adapter-doctor'
 import { loadAdapterProducts } from './adapter-doctor'
 import { loadCatalog } from './doctor'
 import { loadGenerated } from './generated'
-import { BACKEND_MODULE } from '../../layout'
+import { BACKEND_MODULE } from '../../backend-file'
 
 // Under `doctor --prod`, whether billing sells on production yet, by the
 // rule the deployment itself follows (src/convex/billing/launch.ts): a

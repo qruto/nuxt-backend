@@ -7,12 +7,24 @@
  */
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { BACKEND_MODULE } from './layout'
 import { resolveFunctionsDir } from './functions-dir'
 import { keyOf, type Magicast, type Node, parse, readTextIfPresent, walk } from './source-text'
 
+/** The module every packaged function is deployed under: `backend:<name>`. */
+export const BACKEND_MODULE = 'backend'
+
 /** The app's own file: `defineBackend` and the star. `init` writes it once. */
 export const BACKEND_FILE = `${BACKEND_MODULE}.ts`
+
+/** `backend.ts` in the app's functions directory, as a message names it: `backend/backend.ts`, or the directory `convex.json` names. */
+export function backendFileName(rootDir: string): string {
+  return `${resolveFunctionsDir(rootDir)}/${BACKEND_FILE}`
+}
+
+/** What a deployment that lacks a packaged function is missing, for a message: the star of `backend.ts`, pushed. */
+export function keepTheStar(rootDir: string): string {
+  return `${backendFileName(rootDir)} must keep \`export * from '${PACKAGED_API}'\`, which exports it; then push the backend (npx nuxt-backend dev, or deploy)`
+}
 
 /** The specifier the packaged functions are exported from. */
 export const PACKAGED_API = 'nuxt-backend/api'

@@ -1440,11 +1440,13 @@ describe('an app on the backend.ts layout', () => {
 
   it('maps the namespaces backend.ts turns on onto api.backend, and leaves the app\'s own module and the domains it leaves off', async () => {
     const plugin = await templateContents(nuxt, 'nuxt-backend-provide-api.mjs')
-    const served = JSON.parse(/const served = new Set\((\[[^\]]*\])\)/.exec(plugin)?.[1] ?? 'null') as string[]
-    expect(served).toContain('billing')
-    expect(served).toContain('auth')
-    expect(served).not.toContain('referrals')
-    expect(served).not.toContain('ai')
-    expect(plugin).toContain('"notes"')
+    // A static object: each namespace a composable reads, and the app's own modules, by name.
+    const provided = /const provided = \{ (.*) \}/.exec(plugin)?.[1] ?? ''
+    expect(provided).toContain('"billing": api["backend"]')
+    expect(provided).toContain('"auth": api["backend"]')
+    expect(provided).not.toContain('"referrals"')
+    expect(provided).not.toContain('"ai"')
+    expect(provided).toContain('"notes": api["notes"]')
+    expect(plugin).not.toContain('Proxy')
   })
 })

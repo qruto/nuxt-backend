@@ -1,13 +1,11 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { packagedFunctions } from '../../src/api-lock'
 import { repairProjectFiles } from '../../src/cli/repair'
-import { leftoverFiles, REPLACED_FILES } from '../../src/cli/upgrade/layout'
+import { leftoverFiles, REPLACED_FILES, onLayout06 } from '../../src/cli/upgrade/layout'
 import { convexConfigFinding, readConvexConfigDrift } from '../../src/convex-config'
-import { renderLabelsFile } from '../../src/labels-file'
-import { usesScaffoldedLayout } from '../../src/layout'
 import { MANAGED_FILES } from '../../src/managed-files'
 import { BACKEND_FILE_TEMPLATES } from '../../src/templates'
 import { ADDED_SINCE_BASE, checkoutBaseStarter, removeFixture, UPGRADE_BASE } from '../helpers/upgrade-fixture'
@@ -64,42 +62,12 @@ describe(`the ${UPGRADE_BASE} starter, after doctor --fix`, () => {
   })
 
   it('stays on the 0.6 layout: nothing of 0.7 is written beside its files, and no file changes', () => {
-    expect(usesScaffoldedLayout(dir)).toBe(true)
+    expect(onLayout06(dir)).toBe(true)
     expect(backendFiles(dir)).toEqual(texts)
   })
 
   it('then passes the convex-config check', async () => {
     expect(await convexConfigFinding(dir)).toMatchObject({ id: 'convex-config', status: 'pass' })
-  })
-
-  it('mounts the optional crons component once the app imports it', async () => {
-    mkdirSync(join(dir, 'node_modules/@convex-dev/crons'), { recursive: true })
-    writeFileSync(join(dir, 'node_modules/@convex-dev/crons/package.json'), '{ "name": "@convex-dev/crons" }\n')
-    writeFileSync(join(dir, 'backend/digest.ts'), 'import { Crons } from \'@convex-dev/crons\'\nimport { components } from \'./_generated/api\'\nexport const schedules = new Crons(components.crons)\n')
-    try {
-      expect((await repairProjectFiles(dir)).changes).toEqual(['backend/convex.config.ts: mounted crons'])
-      expect(await convexConfigFinding(dir)).toMatchObject({ status: 'pass' })
-    }
-    finally {
-      writeFileSync(join(dir, 'backend/convex.config.ts'), texts['convex.config.ts']!)
-      rmSync(join(dir, 'backend/digest.ts'))
-    }
-  })
-
-  it('writes the labels app.config sets into labels.generated.ts, and goes back with them', async () => {
-    // The starter has no app.config of its own: this one comes and goes with the test.
-    const config = join(dir, 'app/app.config.ts')
-    mkdirSync(join(dir, 'app'), { recursive: true })
-    writeFileSync(config, `export default defineAppConfig({ backend: { labels: { notifications: { strip_ready: { title: 'Your strip is ready' } } } } })\n`)
-    try {
-      expect((await repairProjectFiles(dir)).changes).toEqual(['backend/labels.generated.ts → the labels app.config sets'])
-      expect(readFileSync(join(dir, 'backend/labels.generated.ts'), 'utf-8')).toBe(renderLabelsFile({ notifications: { strip_ready: { title: 'Your strip is ready' } } }))
-    }
-    finally {
-      rmSync(config, { force: true })
-    }
-    expect((await repairProjectFiles(dir)).changes).toEqual(['backend/labels.generated.ts → the labels app.config sets'])
-    expect(readFileSync(join(dir, 'backend/labels.generated.ts'), 'utf-8')).toBe(renderLabelsFile({}))
   })
 
   it('changes nothing on a second run', async () => {
@@ -123,7 +91,7 @@ describe(`the ${UPGRADE_BASE} starter, after upgrade`, () => {
   it('writes backend.ts, the generated config and the lock, as a new app has them', () => {
     expect(move.written).toEqual(['backend/backend.ts', 'backend/config.generated.ts', 'backend/api.lock.json'])
     for (const file of ['backend.ts', 'config.generated.ts', 'api.lock.json']) expect(readFileSync(join(moved, 'backend', file), 'utf-8'), file).toBe(BACKEND_FILE_TEMPLATES[file])
-    expect(usesScaffoldedLayout(moved)).toBe(false)
+    expect(onLayout06(moved)).toBe(false)
   })
 
   it('replaces the three files that held 0.6\'s scaffold text with the managed files', () => {

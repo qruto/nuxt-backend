@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { anyApi } from 'convex/server'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import { getBackendError } from '#hub/errors'
-import type { api as Api, internal as Internal } from '../fixtures/zero-scaffold/backend/_generated/api'
 import { signDelivery } from '../fixtures/polar-fake/deliver'
 import { signingSecret } from '../helpers/secrets'
 import schema from '../fixtures/zero-scaffold/backend/schema'
@@ -25,9 +24,11 @@ const testApp = defineBackendTestApp(schema, {
   // convex-test finds the functions' root by its `_generated` directory.
   [`${APP}_generated/api.js`]: () => Promise.resolve({}),
 })
-// What codegen types an app's references as; at runtime they are names.
-const api = anyApi as unknown as typeof Api
-const internal = anyApi as unknown as typeof Internal
+// References by name, as at runtime. Untyped here: the app's codegen types
+// declare its data model on `Register`, and this program already has the
+// website's (test/types/define-backend.test-d.ts checks the app's types).
+const api = anyApi as any
+const internal = anyApi as any
 
 /** The refusal a call rejects with, as a client reads it. */
 async function refusal(call: Promise<unknown>) {

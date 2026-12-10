@@ -30,13 +30,6 @@ import { config } from './config.generated'
 export const backend = defineBackend({ ...config, account: { ${consents} } })
 `
 
-/** A 0.6 app's `backend/account.ts`, beside its `auth.ts`. */
-const setupAccount = (consents: string) => `
-import { setupAccount } from 'nuxt-backend/account'
-import { components } from './_generated/api'
-export const account = setupAccount(components, { audit, ${consents} })
-`
-
 describe('the consent documents finding', () => {
   it('passes when every required kind links its document', async () => {
     const dir = project(account(`consents: {
@@ -58,14 +51,6 @@ describe('the consent documents finding', () => {
     expect(found!.message).not.toContain('gallery-rules')
     expect(found!.fixHint).toContain('/terms')
     expect(found!.fixHint).toContain('defineBackend({ account: { consents } })')
-  })
-
-  it('reads setupAccount in a 0.6 app\'s backend/account.ts', async () => {
-    const dir = project(setupAccount(`consents: { terms: { version: '1', required: true } }`), 'account.ts')
-    writeFileSync(join(dir, 'backend', 'auth.ts'), 'export {}\n')
-    const [found] = await consentFindings(dir, { prod: true })
-    expect(found).toMatchObject({ id: 'consent-urls', status: 'warn', message: expect.stringContaining('terms has no `url`') })
-    expect(found!.fixHint).toContain('setupAccount({ consents })` (backend/account.ts)')
   })
 
   it('reads a url that is an expression as present, and leaves what it cannot read alone', async () => {

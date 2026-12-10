@@ -1,17 +1,11 @@
 import { type ApiLock, lockDifference, type LockDifference, lockLocation, lockOf, packagedFunctions, readLock, sameLock, writeLock } from '../api-lock'
 import { backendFileOf } from '../backend-file'
-import { appBrandOf } from '../brand-file'
-import { brandFileLocation, syncBrandFile } from '../brand-sync'
 import { configFileLocation, configPartsOf, syncConfigFile } from '../config-file'
 import { fixConvexConfig } from '../convex-config'
-import { appLabelsOf } from '../labels-file'
-import { labelsFileLocation, syncLabelsFile } from '../labels-sync'
-import { usesScaffoldedLayout } from '../layout'
-import { backendPathsOf, pathsSourceOf, type PathsSource } from '../paths-file'
-import { pathsFileLocation, syncPathsFile } from '../paths-sync'
+import type { PathsSource } from '../paths-file'
 import { scaffoldBackendFiles } from '../scaffold'
 import { adoptBackendDevScript } from './dev'
-import { type LayoutMove, moveManagedFiles } from './upgrade/layout'
+import { type LayoutMove, moveManagedFiles, onLayout06 } from './upgrade/layout'
 
 /** What the file repairs did. */
 export interface ProjectRepairs {
@@ -57,8 +51,8 @@ export async function repairProjectFiles(rootDir: string, print: (line: string) 
     print(`[nuxt-backend] doctor --fix: ${line}`)
   }
   const config = await loadConfig(configRoot)
-  if (!move && usesScaffoldedLayout(rootDir)) {
-    await repairScaffoldedFiles(rootDir, config, changed)
+  if (!move && onLayout06(rootDir)) {
+    print('[nuxt-backend] doctor --fix: the app is laid out as 0.6 laid it out, so its functions directory is left as it is. Run: npx nuxt-backend upgrade')
     return { written: [], changes }
   }
   // The lock as it was, before the scaffolder writes one where there is none.
@@ -94,23 +88,6 @@ async function rewriteLock(rootDir: string, held: ReturnType<typeof readLock>, c
     changed(`${lockLocation(rootDir).name} → ${[...count(difference.added, 'added'), ...count(difference.removed, 'removed'), ...count(difference.changed, 'changed')].join(', ') || 'rewritten'}`)
   }
   return difference
-}
-
-/**
- * The repairs of an app still on the 0.6 layout: its mounts and route
- * groups, its three generated files, its dev script. Nothing of the 0.7
- * layout is written beside its files. Goes with src/layout.ts.
- */
-async function repairScaffoldedFiles(rootDir: string, config: Awaited<ReturnType<typeof loadConfig>>, changed: (line: string) => void): Promise<void> {
-  for (const change of await fixConvexConfig(rootDir)) changed(change)
-  const source = config ? pathsSourceOf(config) : null
-  if (source && syncPathsFile(rootDir, backendPathsOf(source)) === 'written') changed(`${pathsFileLocation(rootDir).name} → the paths nuxt.config declares`)
-  const brand = await appBrandOf(config as Parameters<typeof appBrandOf>[0])
-  if (brand && syncBrandFile(rootDir, brand) === 'written') changed(`${brandFileLocation(rootDir).name} → the brand app.config declares`)
-  const labels = await appLabelsOf(config as Parameters<typeof appLabelsOf>[0])
-  if (labels && syncLabelsFile(rootDir, labels) === 'written') changed(`${labelsFileLocation(rootDir).name} → the labels app.config sets`)
-  const devScript = adoptBackendDevScript(rootDir, { onlyCombined: true })
-  if (devScript?.changed) changed(`scripts.dev → \`${devScript.script}\``)
 }
 
 /** The app's resolved nuxt.config, or `null` when it does not load. */

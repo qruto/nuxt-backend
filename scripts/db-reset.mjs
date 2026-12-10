@@ -23,7 +23,7 @@
  *            log, inbox
  *   email    the email provider's component (sent emails and their events)
  *   polar    the billing provider's component (customers, products and
- *            subscriptions); refill products with `billing:syncProducts`
+ *            subscriptions); refill products with `backend:syncProducts`
  */
 
 import { execFileSync } from 'node:child_process'
@@ -133,7 +133,7 @@ async function main() {
   }
   console.log('\nReset complete.')
   if (scopes.includes('polar')) {
-    console.log(`Refill the plan catalog: npx convex run billing:syncProducts '{}'${prod ? ' --prod' : ''}`)
+    console.log(`Refill the plan catalog: npx convex run backend:syncProducts '{}'${prod ? ' --prod' : ''}`)
   }
 }
 

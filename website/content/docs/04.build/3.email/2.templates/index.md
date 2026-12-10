@@ -192,7 +192,7 @@ npx nuxt-backend eject email:invite
 
 ```ts [backend/emails/invite.ts]
 // nuxt-backend eject: email:invite@0.2.0
-// Sent in place of the packaged `invite` email: ../email.ts lists it in `setupEmail`'s `templates`.
+// Sent in place of the packaged `invite` email: ../backend.ts lists it in `defineBackend({ email: { templates } })`.
 import type { EmailMessage, EmailRenderContext, InviteEmailData } from 'nuxt-backend/email'
 import { linkBlocks, plainName } from 'nuxt-backend/email'
 

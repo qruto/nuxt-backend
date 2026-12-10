@@ -17,13 +17,13 @@ Panels is one app with three uses. The tutorial builds it, the public demo runs 
 | Screen | What it does | Package APIs |
 |---|---|---|
 | `/login` | Sign in with a sign-in code or a passkey | `<AuthForm>`, `useLoginFlow` |
-| `/strips` | The workspace's strips, and a field for a new idea | `createFunctions` → `workspace`, `definePageMeta({ auth: true })`, `<AppShell>` |
+| `/strips` | The workspace's strips, and a field for a new idea | `backend.functions` → `member`, `definePageMeta({ auth: true })`, `<AppShell>` |
 | `/pricing` | Credit packs and a plan with a head start | `defineBillingCatalog`, `<PricingTable>`, `useCredits` |
-| `/strips/[id]` | The photo, the strip as it draws, its place in line, and the share link | `setupStorage`, `<UploadField>`, `defineJobQueue`, `useJob`, `<Gate>`, `<AiLabel>`, `useShareLink` |
+| `/strips/[id]` | The photo, the strip as it draws, its place in line, and the share link | `defineBackend({ storage })`, `<UploadField>`, `defineJobQueue`, `useJob`, `<Gate>`, `<AiLabel>`, `useShareLink` |
 | `/s/[token]` | A finished strip, for anyone with the link | `storage.shareable`, `storage.resolveShareLink` |
-| The bell, `/notifications` and email | "Your strip is ready", in the app, as a push and by email | `setupEmail`, `setupNotifications`, `<AppShell>`, `useEmailPreferences` |
+| The bell, `/notifications` and email | "Your strip is ready", in the app, as a push and by email | `defineBackend({ email, notifications })`, `<AppShell>`, `useEmailPreferences` |
 
-The backend is a few files of your own in `backend/`, next to the ones the install wrote: `schema.ts`, `routes.ts`, `strips.ts`, `demo.ts`, `storage.ts` and `jobs.ts`, and a few lines in `ai.ts`, `email.ts`, `notifications.ts`, `admin.ts`, `account.ts` and `auth.ts`.
+The backend is a few files of your own in `backend/`, next to the ones the install wrote: `schema.ts`, `routes.ts`, `strips.ts`, `demo.ts` and `jobs.ts`, and a few keys in the `defineBackend` call of `backend.ts`.
 
 ## Accounts and time
 

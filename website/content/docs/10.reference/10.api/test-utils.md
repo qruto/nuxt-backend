@@ -155,7 +155,7 @@ composable reading it follows, as it would follow the live backend.
 | <a id="activeworkspace"></a> `activeWorkspace` | `string` \| `null` | **`Experimental`** The id of the active workspace, or `null` for none. |
 | <a id="invitations-1"></a> `invitations` | [`BackendMockInvitation`](#backendmockinvitation)[] | **`Experimental`** Invitations sent to the account, which it can accept or decline. |
 | <a id="passkeys"></a> `passkeys` | [`Passkey`](/docs/reference/api/use-passkeys#passkey)[] | **`Experimental`** The account's passkeys. |
-| <a id="queries"></a> `queries` | `Record`\<`string`, `unknown`\> | **`Experimental`** Query results by function name (`'billing:getCredits'`): a value, or a function of the query's arguments. A query with no entry, or whose function returns `undefined`, is still loading. |
+| <a id="queries"></a> `queries` | `Record`\<`string`, `unknown`\> | **`Experimental`** Query results by function name (`'backend:getCredits'`): a value, or a function of the query's arguments. A query with no entry, or whose function returns `undefined`, is still loading. |
 
 ***
 
@@ -193,7 +193,7 @@ One call the mock answered: a backend function by its name, or an auth client me
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="kind"></a> `kind` | `"query"` \| `"action"` \| `"mutation"` \| `"auth"` | **`Experimental`** |
-| <a id="name-2"></a> `name` | `string` | **`Experimental`** `'billing:generateCheckoutLink'` for a function, `'organization.setActive'` for an auth client method. |
+| <a id="name-2"></a> `name` | `string` | **`Experimental`** `'backend:generateCheckoutLink'` for a function, `'organization.setActive'` for an auth client method. |
 | <a id="args"></a> `args` | `unknown` | **`Experimental`** |
 
 ***
@@ -228,7 +228,7 @@ type BackendMockName =
 
 **`Experimental`**
 
-A backend function by name (`'billing:getCredits'`) or reference
+A backend function by name (`'backend:getCredits'`) or reference
 (`api.billing.getCredits`), or an auth client method by its path
 (`'organization.setActive'`, `'signIn.emailOtp'`).
 
@@ -381,12 +381,12 @@ import CreditsPage from '~/pages/credits.vue'
 test('the balance follows the backend', async () => {
   const backend = createBackendMock({
     user: { name: 'Ada' },
-    queries: { 'billing:getCredits': { meters: [{ meterId: 'm1', name: 'credits', balance: 42 }] } },
+    queries: { 'backend:getCredits': { meters: [{ meterId: 'm1', name: 'credits', balance: 42 }] } },
   })
   const page = await mountSuspended(CreditsPage)
   expect(page.text()).toContain('42')
 
-  backend.state.queries['billing:getCredits'] = { meters: [{ meterId: 'm1', name: 'credits', balance: 0 }] }
+  backend.state.queries['backend:getCredits'] = { meters: [{ meterId: 'm1', name: 'credits', balance: 0 }] }
   await flushPromises()
   expect(page.text()).toContain('0')
 })

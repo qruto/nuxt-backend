@@ -409,13 +409,6 @@ describe('billing sync — the products', () => {
     expect(output()).toContain('npx convex run backend:syncProducts')
   })
 
-  it('names billing:syncProducts in an app on the scaffolded layout', async () => {
-    writeFileSync(join(rootDir, 'backend/auth.ts'), 'export {}\n')
-    const { report } = await runBillingSync(rootDir, {}, deps({ deployment: { envNames: ['AUTH_SECRET', 'SITE_URL'] } }))
-
-    expect(report?.products).toMatchObject({ status: 'skipped', note: expect.stringContaining('npx convex run billing:syncProducts') })
-  })
-
   it('does not load the other environment\'s catalog', async () => {
     writeFileSync(join(rootDir, '.env.local'), 'CONVEX_DEPLOYMENT=dev:happy-otter-123\n')
     // Production's BACKEND_ENVIRONMENT is unset, so it bills in the sandbox.

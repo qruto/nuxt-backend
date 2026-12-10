@@ -5,7 +5,7 @@ import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import schema from '../../templates/panels/backend/schema'
 
 // templates/panels/backend on another merchant of record: the template's own
-// billing.ts with `BILLING_PROVIDER=stripe` and the ids a developer puts in
+// backend.ts with `BILLING_PROVIDER=stripe` and the ids a developer puts in
 // billing.products.ts. Setting the env var is all it takes, so the template
 // sells its own catalog there with no other change. Pricing reads the
 // catalog and the free plan is the app's own; only a checkout calls Stripe.
@@ -50,23 +50,23 @@ describe('templates/panels/backend on BILLING_PROVIDER=stripe', () => {
   test('prices Studio and the packs by the ids in billing.products.ts, and starts the free plan with its credits', async () => {
     const t = testApp()
     const ada = await asUser(t, { email: 'ada@example.com' })
-    expect(await t.action(internalFn('billing:startFreePlan'), { entityId: ada.workspaceId! })).toBe('started')
-    const pricing = await ada.query(fn<'query'>('billing:getPricing'), {}) as { plans: Array<{ key: string, prices: Record<string, { productId?: string }> }>, packs: Array<{ productId: string }> }
+    expect(await t.action(internalFn('backend:startFreePlan'), { entityId: ada.workspaceId! })).toBe('started')
+    const pricing = await ada.query(fn<'query'>('backend:getPricing'), {}) as { plans: Array<{ key: string, prices: Record<string, { productId?: string }> }>, packs: Array<{ productId: string }> }
     const studio = pricing.plans.find(plan => plan.key === 'studio')
     expect([studio?.prices.month?.productId, studio?.prices.year?.productId]).toEqual([PRICES.studio, PRICES['studio:year']])
     expect(pricing.packs.map(pack => pack.productId).sort()).toEqual([PRICES.credits100, PRICES.credits500])
-    const credits = await ada.query(fn<'query'>('billing:getCredits'), {}) as { meters: Array<{ name?: string, balance: number }> } | null
+    const credits = await ada.query(fn<'query'>('backend:getCredits'), {}) as { meters: Array<{ name?: string, balance: number }> } | null
     expect(credits?.meters.find(meter => meter.name === 'credits')?.balance).toBe(30)
   })
 
   test('prices in US dollars only, so a checkout the pricing page opens in its currency reaches Stripe', async () => {
     const t = testApp()
     const ada = await asUser(t, { email: 'ada@example.com' })
-    await t.action(internalFn('billing:startFreePlan'), { entityId: ada.workspaceId! })
-    const pricing = await ada.query(fn<'query'>('billing:getPricing'), {}) as { currencies: string[], plans: Array<{ key: string, prices: Record<string, { currency?: string }> }> }
+    await t.action(internalFn('backend:startFreePlan'), { entityId: ada.workspaceId! })
+    const pricing = await ada.query(fn<'query'>('backend:getPricing'), {}) as { currencies: string[], plans: Array<{ key: string, prices: Record<string, { currency?: string }> }> }
     expect(pricing.currencies).toEqual(['usd'])
     expect(pricing.plans.find(plan => plan.key === 'studio')?.prices.month?.currency).toBe('usd')
-    const { url } = await ada.action(fn<'action'>('billing:generateCheckoutLink'), { productIds: [PRICES.studio], origin: 'http://localhost:3000', successUrl: 'http://localhost:3000/billing', currency: 'usd' }) as { url: string }
+    const { url } = await ada.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [PRICES.studio], origin: 'http://localhost:3000', successUrl: 'http://localhost:3000/billing', currency: 'usd' }) as { url: string }
     expect(url).toBe('https://checkout.stripe.com/c/pay/cs_test_1')
     expect(checkouts.at(-1)?.get('line_items[0][price]')).toBe(PRICES.studio)
   })

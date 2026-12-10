@@ -7,7 +7,7 @@ import { BACKEND_PAGE_DEFS } from '../pages'
 import { REGISTERED_UI, uiEntry, uiPath } from '../ui/registry'
 import { installedVersion } from '../agents'
 import { resolveFunctionsDir } from '../scaffold'
-import { byLayout } from '../layout'
+import { BACKEND_FILE } from '../backend-file'
 import { withContract } from './contract'
 
 // `nuxt-backend eject <Part|page:<key>|email:<name>>`: the packaged source
@@ -167,8 +167,8 @@ function copyEmail(rootDir: string, found: Ejectable, stamp: string, write: Writ
   const source = packaged(file.source)
   if (!source) throw new EjectError(`The installed nuxt-backend ships no ${file.source}: reinstall it, then eject again.`)
   // Where the app lists its templates: the `email` key of defineBackend, or setupEmail in a 0.6 app's email.ts.
-  const call = byLayout(rootDir, '`defineBackend({ email: { templates } })`', '`setupEmail`\'s `templates`')
-  const emailPath = posix.join(resolveFunctionsDir(rootDir), byLayout(rootDir, 'backend.ts', 'email.ts'))
+  const call = '`defineBackend({ email: { templates } })`'
+  const emailPath = posix.join(resolveFunctionsDir(rootDir), BACKEND_FILE)
   write(file.destination, emailCopy(name, readFileSync(source, 'utf8'), stamp, `../${posix.basename(emailPath)} lists it in ${call}`))
   const emailFile = join(rootDir, emailPath)
   const before = existsSync(emailFile) ? readFileSync(emailFile, 'utf8') : undefined

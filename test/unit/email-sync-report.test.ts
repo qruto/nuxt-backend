@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runCommand } from 'citty'
@@ -237,14 +237,6 @@ describe('email sync, the command', () => {
     deployment.failing.set('backend:syncEmail', new Error('convex run exited with code 1: Uncaught Error: provider says 500'))
     expect(await runEmailSyncCommand(rootDir, {}, print)).toEqual({ exitCode: 1, output: null })
     expect(printed.at(-1)).toBe('[nuxt-backend] email sync failed: convex run exited with code 1: Uncaught Error: provider says 500')
-  })
-
-  it('says where to re-export email:syncEmail in an app on the scaffolded layout that lacks it', async () => {
-    mkdirSync(join(rootDir, 'backend'))
-    writeFileSync(join(rootDir, 'backend', 'auth.ts'), 'export {}\n')
-    deployment.missing.add('email:syncEmail')
-    expect(await runEmailSyncCommand(rootDir, {}, print)).toEqual({ exitCode: 1, output: null })
-    expect(printed.at(-1)).toBe('[nuxt-backend] The deployment has no email:syncEmail. Re-export it from backend/email.ts (`export const { syncEmail } = email.api`), then push the backend.')
   })
 
   it('keeps the rest of the sync when the support inbox\'s fails, and exits 1', async () => {

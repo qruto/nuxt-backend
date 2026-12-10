@@ -43,7 +43,7 @@ describe('the sync', () => {
   })
 
   it('keeps the site\'s own files in place, and writes none of them', () => {
-    const own = ['nuxt.config.ts', 'app.config.ts', 'pages/login.vue', 'pages/playground/offline.vue', 'middleware/playground-offline.global.ts', 'backend/counter.ts', 'backend/personas.ts', 'backend/billing.generated.ts', 'backend/paths.generated.ts', 'backend/_generated/api.d.ts']
+    const own = ['nuxt.config.ts', 'app.config.ts', 'pages/login.vue', 'pages/playground/offline.vue', 'middleware/playground-offline.global.ts', 'backend/counter.ts', 'backend/personas.ts', 'backend/billing.generated.ts', 'backend/config.generated.ts', 'backend/_generated/api.d.ts']
     for (const file of own) {
       expect(existsSync(join(TARGET, file)), file).toBe(true)
       expect(OWNED.some(pattern => pattern.test(file)), file).toBe(true)
@@ -57,7 +57,7 @@ describe('the sync', () => {
     expect(targetOf('app/layouts/default.vue')).toBe('layouts/panels.vue')
     expect(targetOf('app/pages/index.vue')).toBe('pages/playground/index.vue')
     expect(targetOf('backend/strips.ts')).toBe('backend/strips.ts')
-    for (const file of ['app/app.vue', 'app/app.config.ts', 'app/assets/main.css', 'backend/billing.generated.ts', 'backend/paths.generated.ts', 'backend/strips.test.ts', 'nuxt.config.ts', 'package.json', 'test/app/strips.test.ts']) {
+    for (const file of ['app/app.vue', 'app/app.config.ts', 'app/assets/main.css', 'backend/billing.generated.ts', 'backend/config.generated.ts', 'backend/strips.test.ts', 'nuxt.config.ts', 'package.json', 'test/app/strips.test.ts']) {
       expect(targetOf(file), file).toBeNull()
     }
   })
@@ -101,8 +101,9 @@ describe('the mount', () => {
     for (const path of Object.values(MODULE_PAGES)) expect(path.startsWith(`${BASE}/`), path).toBe(true)
   })
 
-  it('shows the codes it sends on the sign-in page: the site\'s login reads the sandbox inbox Panels exports', () => {
-    expect(read('templates/panels/backend/email.ts')).toMatch(/^export const \{ getSandboxInbox \} = email\.api$/m)
+  it('shows the codes it sends on the sign-in page: the site\'s login reads the sandbox inbox Panels deploys', () => {
+    expect(read('templates/panels/backend/backend.ts')).toMatch(/^export \* from 'nuxt-backend\/api'$/m)
+    expect(JSON.parse(read('templates/panels/backend/api.lock.json')).functions).toHaveProperty('getSandboxInbox')
     expect(read('website/pages/login.vue')).toMatch(/SandboxInbox/)
   })
 

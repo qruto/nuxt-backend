@@ -1,0 +1,218 @@
+import { backendEnvironment } from 'nuxt-backend/app'
+import { APIError } from 'nuxt-backend/auth'
+import { defineBackend } from 'nuxt-backend/server'
+import { v } from 'convex/values'
+import { internal } from './_generated/api'
+import { internalAction } from './_generated/server'
+import definition from './billing.catalog'
+import { catalog } from './billing.generated'
+import { products } from './billing.products'
+import { config } from './config.generated'
+import { presence } from './presence'
+import { routes } from './routes'
+
+// Every function the package ships, deployed under this file's name: a page
+// calls `api.backend.<name>`, and a terminal `npx convex run backend:<name>`.
+export * from 'nuxt-backend/api'
+
+const MB = 1024 * 1024
+
+// The public demo (a `sandbox` deployment, demo.ts) is open to anyone, so it
+// holds no real address: every account there is a generated sandbox
+// identity, the email provider's test inbox with a long random label
+// (`delivered+<label>@resend.dev`), whose codes the sign-in page reads from
+// the dev inbox. Anywhere else, any address signs in.
+
+/** Whether this deployment is the public demo. */
+const isDemo = () => backendEnvironment() === 'sandbox'
+
+/** A sandbox identity: the delivered test inbox with a random label of 16+ characters. */
+const SANDBOX_IDENTITY = /^delivered\+[a-z0-9]{16,}@resend\.dev$/
+
+/** Why the demo refused an address: what the forms and the server say. */
+const SANDBOX_IDENTITY_HELP = 'The demo is a sandbox: accounts use a generated address (delivered+…@resend.dev), and its mail shows up on the sign-in page.'
+
+/** Whether `email` may hold an account here: always, but on the public demo only a sandbox identity. */
+function admitsAddress(email: string): boolean {
+  return !isDemo() || SANDBOX_IDENTITY.test(email.trim().toLowerCase())
+}
+
+// Stripe, Dodo and Creem sell from the catalog and each product's id there
+// (billing.products.ts); Polar ignores `commerce`, so `BILLING_PROVIDER`
+// alone switches the provider once those ids are in. Each of their products
+// sells in one currency, so they get the US dollar prices only, and the
+// pricing page offers no euro price they would refuse.
+const { plans: { studio }, packs: { credits100, credits500 } } = definition
+const inDollars = {
+  ...definition,
+  plans: { ...definition.plans, studio: { ...studio, prices: { usd: studio.prices.usd } } },
+  packs: { credits100: { ...credits100, price: credits100.price.usd }, credits500: { ...credits500, price: credits500.price.usd } },
+}
+
+// The whole backend, in one call. `config` carries the paths from
+// nuxt.config and the labels from app.config; each key beside it turns a
+// domain on or changes one.
+export const backend = defineBackend({
+  ...config,
+  // Panels' brand: the package's own emails, sign-in codes and receipts
+  // included, use the same layout. The logo is public/email-logo.png.
+  brand: { ...config.brand, name: 'Panels', logo: '/email-logo.png', address: 'Panels, 1 Example Street, 10115 Berlin, Germany' },
+  auth: {
+    // The demo's addresses: `canSignIn` guards sign-in and sign-up, the
+    // invitation check and the update hook the other ways an address gets in.
+    canSignIn: async (_ctx, { email }) => admitsAddress(email) || { allowed: false, message: SANDBOX_IDENTITY_HELP },
+    workspaces: {
+      canInvite: async (_ctx, { email }) => admitsAddress(email) || { allowed: false, message: SANDBOX_IDENTITY_HELP },
+      // A removed member stops showing up on the workspace's strips (presence.ts).
+      onMemberRemoved: async (ctx, { workspace, userId }) => {
+        await ctx.runMutation(internal.presence.leaveWorkspace, { workspaceId: workspace.id, userId })
+      },
+    },
+    authOptions: {
+      databaseHooks: {
+        user: {
+          update: {
+            before: async (user) => {
+              if (typeof user.email === 'string' && !admitsAddress(user.email)) throw new APIError('BAD_REQUEST', { message: SANDBOX_IDENTITY_HELP })
+            },
+          },
+        },
+      },
+    },
+  },
+  hooks: {
+    // The onboarding sequence below, once an account exists. The packaged
+    // welcome email has already gone out.
+    'user:created': (ctx, user) => backend.workflows.start(ctx, internal.backend.onSignup, { userId: user.id, email: user.email, name: user.name }),
+  },
+  // An erasure deletes the strips the account started, and an export lists
+  // them (strips.ts says why not anonymise).
+  account: {
+    sources: {
+      strips: {
+        description: 'The strips the account started: each idea, its photo and its drawn panels.',
+        export: internal.strips.exportFor,
+        forget: internal.strips.forgetFor,
+      },
+    },
+  },
+  // The Reports tab: how to describe a reported strip, and how to hide one.
+  admin: {
+    reports: {
+      describe: async (ctx, { table, id }) => {
+        if (table !== 'strips') return null
+        const strip = await ctx.db.get('strips', id)
+        return strip && { title: strip.idea, url: routes.strip(id), authorId: strip.authorId, files: strip.photoId ? [strip.photoId] : [] }
+      },
+      hide: async (ctx, { table, id }) => {
+        if (table !== 'strips') return
+        await ctx.db.patch('strips', id, { hidden: true })
+        // Nobody may open a hidden strip, so nobody is still looking at it.
+        await presence.removeRoom(ctx, `strip:${id}`)
+      },
+    },
+  },
+  // Panels' colours and topics, and the languages its emails are written in,
+  // by each account's own: the package's translations, as the site runs
+  // without @nuxtjs/i18n.
+  email: {
+    theme: {
+      colors: { background: '#f6f1e7', card: '#ffffff', text: '#1d1b16', accent: '#e4572e', accentText: '#ffffff' },
+    },
+    topics: {
+      productNews: {
+        name: 'Product news',
+        description: 'New styles and features, about once a month.',
+        subscribedByDefault: false,
+      },
+    },
+    locales: ['en', 'de', 'es', 'fr', 'ru'],
+  },
+  // The strip-ready event strips.ts records becomes a notification in the
+  // inbox, an email, and a push to each device that allowed them. Its words
+  // are labels: app.config.ts sets them.
+  notifications: {
+    notify: {
+      'app.strip_ready': {
+        channels: ['app', 'email', 'push'],
+        link: event => routes.strip(event.targetId ?? ''),
+      },
+    },
+  },
+  // An experiment: does a row of example ideas under the field lead to more
+  // finished strips? The strips page reads it with useExperiment, and the
+  // admin console's Analytics tab compares the variants by the goal.
+  flags: {
+    ideaExamples: {
+      default: false,
+      description: 'Example ideas under the field for a new strip.',
+      variants: ['plain', 'examples'],
+      goal: 'app.strip_ready',
+    },
+  },
+  // Photos only, up to 8 MB, 200 files and 500 MB a workspace, stripped of
+  // their EXIF and GPS data.
+  storage: {
+    maxSize: 8 * MB,
+    accept: ['image/jpeg', 'image/png', 'image/webp'],
+    quota: { files: 200, bytes: 500 * MB },
+    stripMetadata: true,
+  },
+  // The catalog is billing.catalog.ts, pushed with `npx nuxt-backend billing
+  // sync`, which writes its ids to billing.generated.ts.
+  billing: { catalog, commerce: { definition: inDollars, products } },
+  // Moderation refuses a flagged photo (strips.ts); each image a job step
+  // stores carries a signed C2PA manifest. A strip costs cents, so 5 dollars
+  // a UTC day holds a busy demo day; the sandbox refuses AI without a limit.
+  ai: {
+    moderation: { model: 'meta-llama/llama-guard-4-12b' },
+    provenance: { name: 'Panels' },
+    spendLimit: { usdPerDay: 5 },
+  },
+})
+
+// The builders of Panels' own functions: a signed-in person, a member of the
+// active workspace, an admin.
+export const { user, member, admin } = backend.functions
+
+// A finished strip can be shared by a link: a long random token in a URL
+// under routes.share (/s). Anyone with it reads the strip, without an
+// account, until the author turns the link off. The public demo shares
+// nothing: a link there would publish whatever anyone drew.
+backend.storage.shareable('strips', {
+  path: routes.share,
+  canShare: (ctx, strip) => !isDemo() && strip.authorId === ctx.user.id && strip.status === 'ready',
+})
+
+// Runs once on signup: a durable follow-up after the packaged welcome email.
+// Steps sleep durably, and each email is delivery-tracked.
+export const onSignup = backend.email.defineSequence({
+  args: { userId: v.string(), email: v.string(), name: v.string() },
+  steps: [
+    {
+      after: 3 * 24 * 60 * 60 * 1000, // three days later
+      email: ({ email, name }) => ({
+        to: email,
+        subject: 'How is it going?',
+        text: `Hi${name ? ` ${name}` : ''}, you signed up three days ago. Reply to this email if anything is in your way.`,
+      }),
+    },
+  ],
+})
+
+// A metered action: swap the echo for your model call. Costs 1 credit from
+// the 'credits' meter per call (billing.catalog.ts).
+export const transform = backend.ai.meteredAction({
+  meter: 'credits',
+  args: { prompt: v.string() },
+  handler: async (ctx, { prompt }) => ({ echo: prompt.toUpperCase(), chargedTo: ctx.usage.entityId }),
+})
+
+// Send a transactional email from your own server code, or with `npx convex
+// run backend:send`. Internal on purpose: a public action that takes the
+// recipient is an open relay on your verified domain.
+export const send = internalAction({
+  args: { to: v.string(), subject: v.string(), text: v.string() },
+  returns: v.union(v.string(), v.null()),
+  handler: async (ctx, args) => backend.email.send(ctx, args),
+})

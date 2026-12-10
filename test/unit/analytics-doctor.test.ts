@@ -91,18 +91,6 @@ describe('the analytics-activation finding', () => {
     writeFileSync(join(root, 'backend/strips.ts'), `await backend.events.recordBackendEvent(ctx, { type: 'app.strip_published' })\n`)
     expect(activationFindings(root)).toEqual([expect.objectContaining({ id: 'analytics-activation', status: 'pass' })])
   })
-
-  it('reads setupAudit in backend/audit.ts on the scaffolded (0.6) layout', () => {
-    writeFileSync(join(root, 'backend/auth.ts'), 'export {}\n')
-    const audit = (options: string) => writeFileSync(join(root, 'backend/audit.ts'), `import { setupAudit } from 'nuxt-backend/audit'\nexport const audit = setupAudit(components, ${options})\n`)
-    expect(activationFindings(root)).toEqual([])
-    audit(`{ activation: 'app.strip_published' }`)
-    const [found] = activationFindings(root)
-    expect(found).toMatchObject({ id: 'analytics-activation', status: 'warn' })
-    expect(found!.message).toContain('setupAudit({ activation })')
-    writeFileSync(join(root, 'backend/strips.ts'), `await audit.recordBackendEvent(ctx, { type: 'app.strip_published' })\n`)
-    expect(activationFindings(root)).toEqual([expect.objectContaining({ id: 'analytics-activation', status: 'pass' })])
-  })
 })
 
 describe('the analytics-activation finding, in comments', () => {

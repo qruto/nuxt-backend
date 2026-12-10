@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -108,14 +108,6 @@ describe('doctor --fix\'s first administrator', () => {
     expect(await bootstrapAdmin(rootDir, { prod: false, ask, print })).toBe('ada@example.com')
     expect(deployment.calls.at(-1)).toEqual(['run', 'backend:setUserRole', JSON.stringify({ email: 'ada@example.com', role: 'admin' })])
     expect(print).toHaveBeenCalledWith('[nuxt-backend] doctor --fix: ada@example.com is the first administrator.')
-  })
-
-  it('runs functions:setUserRole, and names it, in an app on the scaffolded layout', async () => {
-    mkdirSync(join(rootDir, 'backend'))
-    writeFileSync(join(rootDir, 'backend', 'auth.ts'), 'export {}\n')
-    expect(adminBootstrapFindings(false, { prod: false, rootDir })[0]!.fixHint).toContain('npx convex run functions:setUserRole')
-    expect(await bootstrapAdmin(rootDir, { prod: false, ask: async () => 'ada@example.com', print: vi.fn() })).toBe('ada@example.com')
-    expect(deployment.calls.at(-1)!.slice(0, 2)).toEqual(['run', 'functions:setUserRole'])
   })
 
   it('asks nothing when an account already holds the role', async () => {

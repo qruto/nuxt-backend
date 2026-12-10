@@ -12,7 +12,7 @@ const photo = ref<string | null>(null)
 <template>
   <StorageImage
     v-if="photoId"
-    :get-url="api.storage.getFileUrl"
+    :get-url="api.backend.getFileUrl"
     :storage-id="photoId"
     alt="The photo this strip is drawn from"
     width="320"

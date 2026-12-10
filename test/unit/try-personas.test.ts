@@ -3,8 +3,6 @@ import { PERSONAS, type TryPersona } from '../../scripts/try/personas.mjs'
 import { fixturePanels, purchaseOf, type SeedContext, SEEDS, seedOrder, seedPersonas } from '../../scripts/try/seeds.mjs'
 import { SOURCE_ANSWERS } from '../../src/convex/events/funnel'
 import declared from '../../website/backend/billing.catalog'
-import { flags } from '../../website/backend/flags'
-import { localDeploymentRefusal } from '../../website/backend/personas'
 import { isSandboxIdentity } from '../../website/utils/testEmail'
 
 // The try kit's seed registry: the personas `pnpm try` seeds, and the steps
@@ -16,6 +14,13 @@ import { isSandboxIdentity } from '../../website/utils/testEmail'
 
 /** Panels' catalog as plain keys: its plans and packs by name. */
 const billingCatalog = declared as { plans?: Record<string, unknown>, packs?: Record<string, unknown> }
+
+// The site's backend.ts and personas.ts, loaded as the app loads them. By
+// URL, so this program does not take the app's types: the module
+// augmentation its config.generated.ts carries belongs to the app's own.
+type Flags = { definitions: Record<string, { variants?: readonly string[], by?: string }> }
+const { backend: { flags } } = await import(new URL('../../website/backend/backend.ts', import.meta.url).href) as { backend: { flags: Flags } }
+const { localDeploymentRefusal } = await import(new URL('../../website/backend/personas.ts', import.meta.url).href) as { localDeploymentRefusal: (vars: Readonly<Record<string, string | undefined>>) => string | null }
 
 const byKey = new Map(PERSONAS.map(persona => [persona.key, persona]))
 
@@ -51,7 +56,7 @@ describe('the personas', () => {
   })
 
   it('name only personas that exist, and plans, packs, experiments and answers Panels declares', () => {
-    const definitions = flags.definitions as Record<string, { variants?: readonly string[], by?: string }>
+    const definitions = flags.definitions
     for (const persona of PERSONAS) {
       if (persona.joins) expect(byKey.has(persona.joins.persona), persona.key).toBe(true)
       if (persona.gift) {
@@ -119,8 +124,8 @@ function fakeWorld(options: { ai?: boolean, cache?: () => unknown } = {}) {
     if (fn === 'personas:seedExperiments') return (args.keys as string[]).map(key => ({ key, variant: 'examples' }))
     if (fn === 'personas:seedSource') return args.answer
     if (fn === 'demo:seedInternal') return options.cache ? options.cache() : { queued: 4 }
-    if (fn === 'billing:syncProducts') return null
-    if (fn === 'billing:startFreePlan') {
+    if (fn === 'backend:syncProducts') return null
+    if (fn === 'backend:startFreePlan') {
       const entityId = args.entityId as string
       if (onFreePlan.has(entityId)) return 'subscribed'
       onFreePlan.add(entityId)
@@ -159,7 +164,7 @@ describe('seedPersonas', () => {
     expect(seeded!.personas[1]).toMatchObject({ role: 'admin', passkeyOnly: true })
 
     // Every workspace of its own, a paid persona's too, starts on the free plan through the package's own start.
-    expect(args('billing:startFreePlan')).toEqual(['ws_admin', 'ws_passkeyAdmin', 'ws_owner', 'ws_free', 'ws_purchaser', 'ws_recipient', 'ws_leaving'].map(entityId => ({ entityId })))
+    expect(args('backend:startFreePlan')).toEqual(['ws_admin', 'ws_passkeyAdmin', 'ws_owner', 'ws_free', 'ws_purchaser', 'ws_recipient', 'ws_leaving'].map(entityId => ({ entityId })))
     // The strips, in one call, each in its author's workspace: the member's in Acme, the free user's reported by the owner.
     expect(args('personas:seedStrips')).toEqual([{
       panels: ['cGFuZWw='],
@@ -172,7 +177,7 @@ describe('seedPersonas', () => {
     expect(args('personas:seedExperiments')).toEqual([{ userId: 'user_free', keys: ['ideaExamples'] }])
     expect(args('personas:seedSource')).toEqual([{ userId: 'user_free', answer: 'podcast' }])
     // A wiped deployment lost its products: they load from the sandbox again, before anything else reads them.
-    expect(calls[0]![0]).toBe('billing:syncProducts')
+    expect(calls[0]![0]).toBe('backend:syncProducts')
     // The canned ideas come last, through Panels' internal entry.
     expect(calls.at(-1)![0]).toBe('demo:seedInternal')
   })
@@ -211,6 +216,6 @@ describe('seedPersonas', () => {
     const { context, args } = fakeWorld()
     await seedPersonas(context)
     await seedPersonas(context)
-    expect(args('billing:startFreePlan')).toHaveLength(14)
+    expect(args('backend:startFreePlan')).toHaveLength(14)
   })
 })

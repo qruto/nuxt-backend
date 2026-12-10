@@ -2,8 +2,9 @@ import { flagBucket } from 'nuxt-backend/flags'
 import { v } from 'convex/values'
 import { components } from './_generated/api'
 import { env, internalMutation, type MutationCtx } from './_generated/server'
-import { audit } from './audit'
-import { flags } from './flags'
+import { backend } from './backend'
+
+const { events: audit, flags } = backend
 
 /**
  * The try kit's personas (`pnpm try`, scripts/try/personas.mjs): accounts in
@@ -276,7 +277,7 @@ export const seedExperiments = internalMutation({
     const assigned: Array<{ key: string, variant: string }> = []
     for (const key of keys) {
       const definition = definitions[key]
-      if (!definition?.variants?.length || definition.by === 'workspace') throw new Error(`${key} is no experiment by account in backend/flags.ts.`)
+      if (!definition?.variants?.length || definition.by === 'workspace') throw new Error(`${key} is no experiment by account in the flags of backend/backend.ts.`)
       const override = (await ctx.runQuery(components.backend.flags.get, { key }))?.override ?? {}
       if (!override.users?.includes(userId)) {
         await ctx.runMutation(components.backend.flags.set, { key, override: { ...override, users: [...override.users ?? [], userId] } })

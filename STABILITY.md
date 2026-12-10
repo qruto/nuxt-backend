@@ -581,7 +581,6 @@ The backend component's maintenance is part of this surface by its windows: what
   - `api-overrides`
   - `backend-file`
   - `backend-site-url`
-  - `brand-file`
   - `bundle-duplicates`
   - `config-file`
   - `convex-codegen`
@@ -593,10 +592,8 @@ The backend component's maintenance is part of this surface by its windows: what
   - `env-defaults`
   - `env-example`
   - `function-contract`
-  - `labels-file`
   - `managed-files`
   - `name-collisions`
-  - `paths-file`
 - `email`:
   - `deployment-email-api-key`
   - `deployment-email-dev-inbox`

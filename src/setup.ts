@@ -7,7 +7,8 @@ import { renderEnvExample } from './capabilities'
 import { execBinary, packageManagerOf, runScript, type PackageManager } from './cli/deploy/package-manager'
 import { adoptBackendDevScript } from './cli/dev'
 import { packageDir } from './dirs'
-import { backendFileName, usesScaffoldedLayout } from './layout'
+import { backendFileName } from './backend-file'
+import { onLayout06 } from './cli/upgrade/layout'
 import { recordPnpmSkillsDenial, pnpmWorkspaceMessage, type PnpmWorkspaceAction } from './pnpm-workspace'
 import { ensureDefaultLayout, ensureIndexPage, mountPagesInAppComponent, scaffoldBackendFiles } from './scaffold'
 
@@ -120,7 +121,7 @@ function declarePeer(rootDir: string, name: string, field: 'dependencies' | 'dev
  * dependency. A file that exists is never touched without `force`.
  */
 export function setUpProject(rootDir: string, { force = false, agents = true, print }: { force?: boolean, agents?: boolean, print: (line: string) => void }): ProjectSetup {
-  if (usesScaffoldedLayout(rootDir)) print(`[nuxt-backend] This app has the 0.6 layout, a file per domain: init leaves its functions directory as it is. \`npx nuxt-backend upgrade\` moves it to ${backendFileName(rootDir)}.`)
+  if (onLayout06(rootDir)) print(`[nuxt-backend] This app has the 0.6 layout, a file per domain: init leaves its functions directory as it is. \`npx nuxt-backend upgrade\` moves it to ${backendFileName(rootDir)}.`)
   const created = scaffoldBackendFiles(rootDir, { force, log: print })
   if (writeEnvExample(rootDir, force, print)) created.push('.env.example')
   const appComponent = mountPagesInAppComponent(rootDir) ?? null

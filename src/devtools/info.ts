@@ -5,7 +5,6 @@ import { DEFAULT_AUTH_ROUTE } from '../convex/core/constants'
 import { BACKEND_FILE } from '../backend-file'
 import { REPLACED_FILES } from '../cli/upgrade/layout'
 import { computeDeployment } from '../deployment'
-import { functionPath } from '../layout'
 import { detectCapabilities } from '../capabilities'
 import { appMonitoringDsn, monitoringSdkInstalled } from '../monitoring'
 import { collectPreflightFindings, OPTIONAL_DEPLOYMENT_ENV, REQUIRED_DEPLOYMENT_ENV, type PreflightFinding } from '../preflight'
@@ -129,7 +128,7 @@ export function buildDevtoolsInfo(input: BuildDevtoolsInfoInput): DevtoolsServer
   })
   return {
     functionsDir: input.functionsDir,
-    setUserRole: functionPath(input.rootDir, 'functions', 'setUserRole'),
+    setUserRole: 'backend:setUserRole',
     options: {
       authRoute: options.authRoute ?? DEFAULT_AUTH_ROUTE,
     },

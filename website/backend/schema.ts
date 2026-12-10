@@ -16,7 +16,7 @@ export default defineSchema({
     // One of the canned ideas (demo.ts), when the strip started from one.
     ideaId: v.optional(v.string()),
     status: v.union(v.literal('draft'), v.literal('queued'), v.literal('ready')),
-    // An upload the package's storage keeps (storage.ts): its id, as a string.
+    // An upload the package's storage keeps (the `storage` key of backend.ts): its id, as a string.
     photoId: v.optional(v.string()),
     jobId: v.optional(v.string()),
     // The drawn panels, each image its workspace's file, stored by the job.
@@ -27,7 +27,7 @@ export default defineSchema({
     hidden: v.optional(v.boolean()),
   })
     .index('by_workspace', ['workspaceId'])
-    // An account's strips, for its export and its erasure (account.ts).
+    // An account's strips, for its export and its erasure (the `account` key of backend.ts).
     .index('by_author', ['authorId']),
 
   // The panels each canned idea was drawn into once, by the seed job

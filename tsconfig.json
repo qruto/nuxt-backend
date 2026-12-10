@@ -31,6 +31,12 @@
     // `pack` job): they import `nuxt-backend/test-utils` and `#components` as
     // that app resolves them, which this root app cannot.
     "test/fixtures/test-utils",
+    // Apps of their own, each declaring its data model on `Register`: this
+    // program has the website's (#backend, through the playground config), and
+    // a second declaration conflicts. test/types checks the zero-scaffold app;
+    // the registration fixture is never built (no codegen).
+    "test/fixtures/zero-scaffold",
+    "test/fixtures/registration",
     // A local scan workspace (SECURITY.md), never part of the build.
     ".deepsec"
   ]

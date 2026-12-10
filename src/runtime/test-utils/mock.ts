@@ -71,7 +71,7 @@ export interface BackendMockState {
   /** The account's passkeys. */
   passkeys: Passkey[]
   /**
-   * Query results by function name (`'billing:getCredits'`): a value, or a
+   * Query results by function name (`'backend:getCredits'`): a value, or a
    * function of the query's arguments. A query with no entry, or whose
    * function returns `undefined`, is still loading.
    */
@@ -96,13 +96,13 @@ export interface BackendMockInit {
 /** One call the mock answered: a backend function by its name, or an auth client method by its path. */
 export interface BackendMockCall {
   kind: 'query' | 'mutation' | 'action' | 'auth'
-  /** `'billing:generateCheckoutLink'` for a function, `'organization.setActive'` for an auth client method. */
+  /** `'backend:generateCheckoutLink'` for a function, `'organization.setActive'` for an auth client method. */
   name: string
   args: unknown
 }
 
 /**
- * A backend function by name (`'billing:getCredits'`) or reference
+ * A backend function by name (`'backend:getCredits'`) or reference
  * (`api.billing.getCredits`), or an auth client method by its path
  * (`'organization.setActive'`, `'signIn.emailOtp'`).
  */
@@ -253,12 +253,12 @@ function buildMock(init: BackendMockInit): BackendMock {
  * test('the balance follows the backend', async () => {
  *   const backend = createBackendMock({
  *     user: { name: 'Ada' },
- *     queries: { 'billing:getCredits': { meters: [{ meterId: 'm1', name: 'credits', balance: 42 }] } },
+ *     queries: { 'backend:getCredits': { meters: [{ meterId: 'm1', name: 'credits', balance: 42 }] } },
  *   })
  *   const page = await mountSuspended(CreditsPage)
  *   expect(page.text()).toContain('42')
  *
- *   backend.state.queries['billing:getCredits'] = { meters: [{ meterId: 'm1', name: 'credits', balance: 0 }] }
+ *   backend.state.queries['backend:getCredits'] = { meters: [{ meterId: 'm1', name: 'credits', balance: 0 }] }
  *   await flushPromises()
  *   expect(page.text()).toContain('0')
  * })

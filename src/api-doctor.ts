@@ -16,14 +16,13 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { type ApiLock, deployedFunctions, lockDifference, lockLocation, lockOf, type PackagedFunction, packagedFunctions, readLock, sameLock } from './api-lock'
-import { type BackendFile, PACKAGED_API, readBackendFile, setsOption } from './backend-file'
+import { BACKEND_MODULE, type BackendFile, backendFileName, PACKAGED_API, readBackendFile, setsOption } from './backend-file'
 import { leftoverFiles } from './cli/upgrade/layout'
 import { runConvex } from './convex-cli'
 import { ACCESS_INVITATION_FUNCTION, ERASE_ACCOUNT_FUNCTION, NOTIFICATION_DELIVERY_FUNCTION, RESYNC_ENTITLEMENTS_FUNCTION, RUN_GIFT_SWEEP_FUNCTION, RUN_REFERRAL_SWEEP_FUNCTION, START_FREE_PLAN_FUNCTION } from './convex/core/function-names'
 import { deploymentFlags } from './env-push'
 import { finding, type PreflightFinding } from './findings'
 import { resolveFunctionsDir } from './functions-dir'
-import { BACKEND_MODULE } from './layout'
 import { managedFilesFinding } from './managed-files'
 import { MANAGED_FILE_TEMPLATES } from './templates'
 
@@ -51,12 +50,12 @@ function listed(names: readonly string[]): string {
 function backendFileFinding(rootDir: string, file: Awaited<ReturnType<typeof readBackendFile>>): PreflightFinding[] {
   const functionsDir = resolveFunctionsDir(rootDir)
   if (!existsSync(join(rootDir, functionsDir))) return []
-  const name = `${functionsDir}/${BACKEND_MODULE}.ts`
-  if (!file) return [finding('backend-file', 'fail', `${name} is missing: it calls defineBackend and exports every packaged function, so without it the deployment has none of them.`, 'Run: npx nuxt-backend init')]
+  const name = backendFileName(rootDir)
+  const leftover = leftoverFiles(rootDir)
+  if (!file) return [finding('backend-file', 'fail', `${name} is missing: it calls defineBackend and exports every packaged function, so without it the deployment has none of them.`, leftover.length > 0 ? `The app is laid out as 0.6 laid it out (${leftover.join(', ')}). Run: npx nuxt-backend upgrade` : 'Run: npx nuxt-backend init')]
   if ('unreadable' in file) return [finding('backend-file', 'warn', `Could not read ${name}: ${file.unreadable}.`, 'Fix the syntax error, then run doctor again.')]
   if (!file.defines) return [finding('backend-file', 'fail', `${name} does not call defineBackend: every packaged function refuses with \`unavailable\`, reason \`unconfigured\`.`, 'Export `const backend = defineBackend(config)` from it, as `npx nuxt-backend init` writes it in a new app.')]
   if (!file.star && file.listed.length === 0) return [finding('backend-file', 'fail', `${name} exports no packaged function, so the pages and the CLI find none on the deployment.`, `Add \`export * from '${PACKAGED_API}'\` to it.`)]
-  const leftover = leftoverFiles(rootDir)
   if (leftover.length > 0) {
     return [finding('backend-file', 'warn', `0.6 files remain beside ${name}: ${leftover.join(', ')}. Their functions deploy beside the packaged ones, and each still builds its domain a second time.`, 'Move each file\'s options into defineBackend (https://nuxt-backend.dev/docs/reference/configuration/project-files#from-06), then delete it.')]
   }
