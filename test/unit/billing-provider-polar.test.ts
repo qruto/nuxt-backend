@@ -2,8 +2,9 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { Webhook } from 'standardwebhooks'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { hmacSha256Base64 } from '../../src/convex/billing/providers/http'
 import { createPolarProvider, POLAR_WEBHOOK_EVENTS } from '../../src/convex/billing/providers/polar'
-import { polarWebhookKeys } from '../../src/convex/billing/providers/polar/webhook'
+import { polarWebhookKey, verifyPolarSignature } from '../../src/convex/billing/providers/polar/webhook'
 import { ProviderAnswerError } from '../../src/convex/billing/providers/types'
 import type { Order, Refund, Subscription } from '../../src/convex/billing/providers/records'
 import { fakeCredential, signingSecret } from '../helpers/secrets'
@@ -288,13 +289,12 @@ const sign: ProviderFixtures['sign'] = (body, { secret, id, at }) => ({ body, he
 const VECTOR_AT = Date.UTC(2026, 11, 10, 12)
 const VECTOR_BODY = '{"type":"subscription.updated","timestamp":"2026-12-10T12:00:00Z","data":{}}'
 const vectors: ProviderFixtures['vectors'] = [
-  { name: 'the secret\'s UTF-8 bytes (issued before 2026-09-08)', secret: () => ['polar', 'whs', 'madeUpForTheVectorOnly0000000001'].join('_'), body: VECTOR_BODY, at: VECTOR_AT, headers: { 'webhook-id': 'vector-utf8', 'webhook-timestamp': String(VECTOR_AT / 1000), 'webhook-signature': 'v1,HS586GGPiXIKyOdn0l/DA9Y+mfoib9OcTfnKmUyL0pw=' } },
   { name: 'Standard Webhooks: the base64 after the prefix', secret: () => `${['wh', 'sec'].join('')}_${btoa(String.fromCharCode(...Array.from({ length: 24 }, (_, index) => index + 1)))}`, body: VECTOR_BODY, at: VECTOR_AT, headers: { 'webhook-id': 'vector-base64', 'webhook-timestamp': String(VECTOR_AT / 1000), 'webhook-signature': 'v1,Rp14TR89BvwSD5r5irsYIf5VvWcUkQ0v/infmFjxkaQ=' } },
 ]
 
 const fixtures: ProviderFixtures = {
   secret: () => signingSecret(),
-  // Eight bytes of key: 12 characters after the prefix, too few under either reading.
+  // Eight bytes of key: 12 characters after the prefix, too few.
   shortSecret: () => signingSecret(8),
   sign,
   vectors,
@@ -605,27 +605,23 @@ describe('polar on the wire', () => {
   })
 })
 
-describe('a Polar webhook secret\'s keys', () => {
-  it('are the base64 after the prefix and the secret\'s own bytes, each only with 16 bytes of key', () => {
-    const standard = signingSecret(24)
-    expect(polarWebhookKeys(standard).map(key => key.length)).toEqual([24, standard.length])
-    const legacy = fakeCredential('polar_whs_')
-    expect(polarWebhookKeys(legacy).map(key => key.length)).toEqual([legacy.length])
-    expect(polarWebhookKeys(signingSecret(8))).toEqual([])
-    expect(polarWebhookKeys(signingSecret(15))).toEqual([])
-    const least = signingSecret(16)
-    expect(polarWebhookKeys(least).map(key => key.length)).toEqual([16, least.length])
-    expect(polarWebhookKeys(['wh', 'sec_'].join(''))).toEqual([])
-    expect(polarWebhookKeys('polar_whs_short')).toEqual([])
-    expect(polarWebhookKeys('')).toEqual([])
+describe('a Polar webhook secret\'s key', () => {
+  it('is the base64 after the prefix, decoded, with 16 bytes of key at least', () => {
+    expect(polarWebhookKey(signingSecret(24))).toHaveLength(24)
+    expect(polarWebhookKey(signingSecret(16))).toHaveLength(16)
+    expect(polarWebhookKey(signingSecret(15))).toBeNull()
+    expect(polarWebhookKey(['wh', 'sec_'].join(''))).toBeNull()
+    expect(polarWebhookKey('')).toBeNull()
   })
 
-  it('count the bytes a secret\'s text can hold, not its characters: sixteen characters are twelve bytes', () => {
-    const legacy = (characters: number): string => `${['polar', 'whs'].join('_')}_${'k'.repeat(characters)}`
-    expect(polarWebhookKeys(legacy(16))).toEqual([])
-    expect(polarWebhookKeys(legacy(21))).toEqual([])
-    expect(polarWebhookKeys(legacy(22))).toHaveLength(1)
-    // Padding holds nothing.
-    expect(polarWebhookKeys(`${legacy(20)}==`)).toEqual([])
+  // The legacy signing key is cut: a secret issued before 2026-09-08 signed with its own text, and verifies nothing until rotated.
+  it('is never a secret\'s own text: a legacy secret signs nothing that verifies', async () => {
+    const legacy = fakeCredential('polar_whs_')
+    expect(polarWebhookKey(legacy)).toBeNull()
+    const body = '{"type":"order.paid","data":{}}'
+    const sentAt = Math.floor(Date.now() / 1000)
+    const signature = await hmacSha256Base64(new TextEncoder().encode(legacy), `msg_1.${sentAt}.${body}`)
+    const headers = new Headers({ 'webhook-id': 'msg_1', 'webhook-timestamp': String(sentAt), 'webhook-signature': `v1,${signature}` })
+    expect(await verifyPolarSignature(body, headers, [legacy], Date.now())).toBeNull()
   })
 })
