@@ -27,6 +27,7 @@ agent files and skills.
 | Was | Now |
 |---|---|
 | `formatBillingAmount()` | `formatMoney()` |
+| `useBackendPagePath()` | `usePagePath()` |
 
 ## [The package requires Convex 1.49, and the workflow component moves to 0.5](https://nuxt-backend.dev/docs/ship/releases/upgrade#the-package-requires-convex-149-and-the-workflow-component-moves-to-05)
 
@@ -50,3 +51,11 @@ agent files and skills.
 | `useWaitlist()` | `useWaitlist()` | reshaped | a step machine's `error` and `retryAfter` are read-only, `ComputedRef`s where 0.6 returned writable `Ref`s: call `clearError()` where a form set `error` to `null` |
 | `useReauthentication()` | `useReauthentication()` | reshaped | a step machine's `error` and `retryAfter` are read-only, `ComputedRef`s where 0.6 returned writable `Ref`s: call `clearError()` where a form set `error` to `null` |
 | `bind.<element>.value` | `bind.<element>` | reshaped | one `bind` convention: spread `bind.<element>` as it is, or call `bind.<element>(item)` for one of many; no binding is a ref |
+| `useBackendPagePath()` | `usePagePath()` | renamed |  |
+| `useAuth().isReady` | `useAuth().isAuthenticated` | renamed | signed in, and the backend connection holds the token, as before: `isReady` now means a read has landed on every other composable, and `useAuth()` returns none |
+| `useContactForm().signedIn` | `isSignedIn` | renamed | as `useAuth()` and `useNotifications()` spell it |
+| `useReportForm().signedIn` | `isSignedIn` | renamed | as `useAuth()` and `useNotifications()` spell it |
+| `useWaitlist().signedIn` | `isSignedIn` | renamed | as `useAuth()` and `useNotifications()` spell it |
+| `useRoomPresence().ready` | `useRoomPresence().isReady` | renamed | and, as every `isReady`, `true` at once where nothing is sent: signed out once the session is known, or no room named |
+| `useChat().canLoadMore` | `hasMore` | renamed | a list that grows reads `hasMore`, `loadMore` and `isLoadingMore`, which `useChat()` now returns too. Convex's own `usePaginatedQuery_experimental` keeps its `canLoadMore` |
+| `useNotifications().canLoadMore` | `hasMore` | renamed | a list that grows reads `hasMore`, `loadMore` and `isLoadingMore`. Convex's own `usePaginatedQuery_experimental` keeps its `canLoadMore` |

@@ -30,7 +30,7 @@ bridge: put any kit's components in slots, parts or your own markup.
    `labels` prop overrides its group for one placement. To translate, add `@nuxtjs/i18n` and
    write `backend.<group>.<key>` messages per locale; never hard-code copy around a packaged
    component. In your own UI, `useLabels(group)` gives the same copy and `errorMessage(error)`,
-   and `useBackendPagePath('pricing')` links to a packaged page in the active locale (`null`
+   and `usePagePath('pricing')` links to a packaged page in the active locale (`null`
    when the page is off).
 3. **Slots**: keep a packaged component and replace one region of one placement, such as
    `<PricingTable>`'s `plan-action` or `<AuthForm>`'s `verify-code` step. Every slot is typed.

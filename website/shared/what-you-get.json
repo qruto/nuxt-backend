@@ -1545,8 +1545,8 @@
           "to": "/docs/reference/api/use-labels"
         },
         {
-          "name": "useBackendPagePath",
-          "to": "/docs/reference/api/use-backend-page-path"
+          "name": "usePagePath",
+          "to": "/docs/reference/api/use-page-path"
         }
       ]
     }
@@ -2169,8 +2169,8 @@
           "to": "/docs/reference/api/use-labels"
         },
         {
-          "name": "useBackendPagePath",
-          "to": "/docs/reference/api/use-backend-page-path"
+          "name": "usePagePath",
+          "to": "/docs/reference/api/use-page-path"
         },
         {
           "name": "useReturnPath",

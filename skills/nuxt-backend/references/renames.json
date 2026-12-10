@@ -198,6 +198,150 @@
       ],
       "match": "v-bind=\"[^\"]*\\bbind\\.\\w+\\.value\"",
       "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "composable",
+      "from": "useBackendPagePath()",
+      "to": "usePagePath()",
+      "change": "renamed",
+      "section": "Composables take their subject first, and billing reads one query",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\buseBackendPagePath\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "composable",
+      "from": "useAuth().isReady",
+      "to": "useAuth().isAuthenticated",
+      "change": "renamed",
+      "section": "Composables take their subject first, and billing reads one query",
+      "note": "signed in, and the backend connection holds the token, as before: `isReady` now means a read has landed on every other composable, and `useAuth()` returns none",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\buseAuth\\(\\)\\.isReady\\b|\\{[^}]*\\bisReady\\b[^}]*\\}\\s*=\\s*useAuth\\(",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "composable",
+      "from": "useContactForm().signedIn",
+      "to": "isSignedIn",
+      "change": "renamed",
+      "section": "Composables take their subject first, and billing reads one query",
+      "note": "as `useAuth()` and `useNotifications()` spell it",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\.signedIn\\b|\\{[^}]*\\bsignedIn\\b[^}]*\\}\\s*=\\s*useContactForm\\(",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "composable",
+      "from": "useReportForm().signedIn",
+      "to": "isSignedIn",
+      "change": "renamed",
+      "section": "Composables take their subject first, and billing reads one query",
+      "note": "as `useAuth()` and `useNotifications()` spell it",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\.signedIn\\b|\\{[^}]*\\bsignedIn\\b[^}]*\\}\\s*=\\s*useReportForm\\(",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "composable",
+      "from": "useWaitlist().signedIn",
+      "to": "isSignedIn",
+      "change": "renamed",
+      "section": "Composables take their subject first, and billing reads one query",
+      "note": "as `useAuth()` and `useNotifications()` spell it",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\.signedIn\\b|\\{[^}]*\\bsignedIn\\b[^}]*\\}\\s*=\\s*useWaitlist\\(",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "composable",
+      "from": "useRoomPresence().ready",
+      "to": "useRoomPresence().isReady",
+      "change": "renamed",
+      "section": "Composables take their subject first, and billing reads one query",
+      "note": "and, as every `isReady`, `true` at once where nothing is sent: signed out once the session is known, or no room named",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\.ready\\b|\\{[^}]*\\bready\\b[^}]*\\}\\s*=\\s*useRoomPresence\\(",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "composable",
+      "from": "useChat().canLoadMore",
+      "to": "hasMore",
+      "change": "renamed",
+      "section": "Composables take their subject first, and billing reads one query",
+      "note": "a list that grows reads `hasMore`, `loadMore` and `isLoadingMore`, which `useChat()` now returns too. Convex's own `usePaginatedQuery_experimental` keeps its `canLoadMore`",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bcanLoadMore\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "composable",
+      "from": "useNotifications().canLoadMore",
+      "to": "hasMore",
+      "change": "renamed",
+      "section": "Composables take their subject first, and billing reads one query",
+      "note": "a list that grows reads `hasMore`, `loadMore` and `isLoadingMore`. Convex's own `usePaginatedQuery_experimental` keeps its `canLoadMore`",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bcanLoadMore\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
     }
   ]
 }

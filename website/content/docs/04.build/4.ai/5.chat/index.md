@@ -154,8 +154,8 @@ async function submit() {
   Clear the open thread, so the next `send` starts one. Delete a thread for good.
   :::
 
-  :::field{name="loadMore() / canLoadMore"}
-  Loads older messages of a long thread, 20 more each time. Only the newest 20 load first. `canLoadMore` says whether older ones are left.
+  :::field{name="loadMore() / hasMore / isLoadingMore"}
+  Loads older messages of a long thread, 20 more each time. Only the newest 20 load first. `hasMore` says whether older ones are left, and `isLoadingMore` is `true` while they load.
   :::
 
   :::field{name="status" type="ComputedRef<'idle' | 'sending' | 'streaming' | 'error'>"}
