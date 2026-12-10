@@ -1,22 +1,8 @@
 import type { Nuxt } from '@nuxt/schema'
 import { configFileLocation, configPartsOf, syncConfigFile } from '../config-file'
-import { usesScaffoldedLayout } from '../layout'
 import type { PathsSource } from '../paths-file'
-import { registerAppConfigFiles, syncOnConfigChange } from './brand'
+import { syncOnConfigChange } from './brand'
 import { logger } from './logger'
-import { registerPathsFile } from './paths'
-
-/**
- * The paths the backend links to, and the brand and the labels its emails
- * and notifications read, carried from nuxt.config and app.config into the
- * functions directory: one file, or the three an app laid out as 0.6
- * scaffolded them.
- */
-export function registerBackendConfig(options: PathsSource, nuxt: Nuxt): void {
-  if (!usesScaffoldedLayout(nuxt.options.rootDir)) return registerConfigFile(options, nuxt)
-  registerPathsFile(options, nuxt)
-  registerAppConfigFiles(nuxt)
-}
 
 /**
  * Keep `config.generated.ts` in step with the two configs: the paths of

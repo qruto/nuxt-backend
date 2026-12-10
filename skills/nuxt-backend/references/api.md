@@ -354,7 +354,7 @@ Types: `Register`, `RegisteredDataModel`, `BackendConfig`, `BackendHookCtx`, `Ba
 | `setReferralSharing` | `backend:setReferralSharing`: a public mutation of referrals, with the `referrals` key. |
 | `setUserRole` | `backend:setUserRole`: an internal mutation of auth. |
 | `startFreePlan` | `backend:startFreePlan`: an internal action of billing, with the `billing` key. |
-| `submitContactMessage` | `backend:submitContactMessage`: a public action of email. |
+| `submitContactMessage` | `backend:submitContactMessage`: a public action of email, with the `email.contact` key. |
 | `subscribePush` | `backend:subscribePush`: a public mutation of notifications. |
 | `syncEmail` | `backend:syncEmail`: an internal action of email. |
 | `syncEntitlements` | `backend:syncEntitlements`: a public action of billing, with the `billing` key. |
@@ -922,9 +922,6 @@ The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx n
 | `deployment-removed-env` | data | Removed variables |
 | `env-defaults` | data | Preview env defaults |
 | `convex-codegen` | data | Convex codegen |
-| `paths-file` | data | Paths file |
-| `brand-file` | data | Brand file |
-| `labels-file` | data | Labels file |
 | `backend-file` | data | backend.ts |
 | `config-file` | data | Generated config |
 | `managed-files` | data | Managed files |

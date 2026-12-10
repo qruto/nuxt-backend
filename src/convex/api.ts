@@ -284,8 +284,8 @@ export const setReferralSharing: PackagedApi['setReferralSharing'] = /* @__PURE_
 export const setUserRole: PackagedApi['setUserRole'] = /* @__PURE__ */ forward('auth', 'setUserRole', 'mutation', 'internal')
 /** `backend:startFreePlan`: an internal action of billing, with the `billing` key. */
 export const startFreePlan: PackagedApi['startFreePlan'] = /* @__PURE__ */ forward('billing', 'startFreePlan', 'action', 'internal', 'billing')
-/** `backend:submitContactMessage`: a public action of email. */
-export const submitContactMessage: PackagedApi['submitContactMessage'] = /* @__PURE__ */ forward('email', 'submitContactMessage', 'action', 'public')
+/** `backend:submitContactMessage`: a public action of email, with the `email.contact` key. */
+export const submitContactMessage: PackagedApi['submitContactMessage'] = /* @__PURE__ */ forward('email', 'submitContactMessage', 'action', 'public', 'email.contact')
 /** `backend:subscribePush`: a public mutation of notifications. */
 export const subscribePush: PackagedApi['subscribePush'] = /* @__PURE__ */ forward('notifications', 'subscribePush', 'mutation', 'public')
 /** `backend:syncEmail`: an internal action of email. */

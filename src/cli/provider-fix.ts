@@ -14,7 +14,6 @@ import {
 } from './billing/settings'
 import type { InboundSyncReport } from '../convex/email/inbound/index'
 import { emailSyncLines, emailSyncRefusal, inboundSyncLines, runEmailSync, runEmailSyncCommand, runInboundSync, type EmailSyncReport } from './email'
-import { functionPath } from '../layout'
 
 /**
  * `doctor --fix`'s provider half: the billing settings the warn-only
@@ -249,7 +248,7 @@ async function planEmailSync(rootDir: string, prod: boolean, print: (line: strin
     return 'failed'
   }
   if (!report) {
-    print(`[nuxt-backend] doctor --fix: email sync skipped: the deployment has no ${functionPath(rootDir, 'email', 'syncEmail')}.`)
+    print(`[nuxt-backend] doctor --fix: email sync skipped: the deployment has no backend:syncEmail.`)
     return 'skipped'
   }
   if (report.key !== 'full') {

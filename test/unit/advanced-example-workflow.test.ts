@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs'
 import ts from 'typescript'
 import { describe, expect, it, vi } from 'vitest'
 
-// examples/advanced hand-rolls its sign-up follow-up with `workflow.define`
-// rather than `defineEmailSequence`. Users copy it, so it keeps the promise
+// examples/advanced hand-rolls its sign-up follow-up with
+// `backend.workflows.define` rather than `backend.email.defineSequence`. Users copy it, so it keeps the promise
 // the packaged sequence makes: after the sleep it reads the account again,
 // writes nobody once the account is gone, and writes the current address.
 // The example is a standalone app whose dependencies and codegen are not
@@ -12,15 +12,22 @@ import { describe, expect, it, vi } from 'vitest'
 type Definition = { handler: (step: unknown, args: { userId: string, email: string, name: string }) => Promise<void> }
 
 function loadOnSignup(): Definition {
-  const source = readFileSync(new URL('../../examples/advanced/backend/workflows.ts', import.meta.url), 'utf8')
-  const imports = [...source.matchAll(/^import .* from '(.+)'$/gm)].map(([, from]) => from)
-  expect(imports.sort()).toEqual(['./_generated/api', 'convex/values', 'nuxt-backend/workflows'])
-  const body = ts.transpileModule(source.replace(/^import .*$/gm, ''), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
+  const source = readFileSync(new URL('../../examples/advanced/backend/backend.ts', import.meta.url), 'utf8')
+  const imports = [...source.matchAll(/^(?:import|export) .* from '(.+)'$/gm)].map(([, from]) => from)
+  expect(imports.sort()).toEqual(['../i18n/locales/fr.json', './_generated/api', './_generated/server', './billing.generated', './config.generated', 'convex/values', 'nuxt-backend/api', 'nuxt-backend/server'])
+  const body = ts.transpileModule(source.replace(/^(?:import .*|export \* from .*)$/gm, ''), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
   const exports: Record<string, unknown> = {}
   const stand = {
-    setupWorkflows: () => ({ define: (definition: Definition) => definition }),
-    v: { string: () => 'string' },
+    defineBackend: () => ({ functions: {}, workflows: { define: (definition: Definition) => definition }, ai: { meteredAction: (definition: unknown) => definition } }),
+    v: { string: () => 'string', union: () => 'union', null: () => 'null' },
     components: { backend: { adapter: { findOne: 'backend:adapter.findOne' }, email: { send: 'backend:email.send' } } },
+    internal: {},
+    env: {},
+    internalAction: () => ({}),
+    internalMutation: () => ({}),
+    catalog: {},
+    config: {},
+    fr: {},
   }
   // The example's own module body, with its imports stood in.
   new Function('exports', ...Object.keys(stand), body)(exports, ...Object.values(stand))

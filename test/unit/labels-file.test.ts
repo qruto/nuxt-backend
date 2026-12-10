@@ -1,14 +1,10 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import * as magicast from 'magicast'
 import { brandSourceDirs } from '../../src/brand-file'
-import { DEFAULT_CONFIG_PARTS, renderConfigFile } from '../../src/config-file'
-import { appLabelsOf, labelsOfAppConfig, readAppLabels, renderLabelsFile } from '../../src/labels-file'
-import { labelsFileFinding, syncLabelsFile } from '../../src/labels-sync'
-import { registerAppConfigFiles } from '../../src/nuxt/brand'
-import { logger } from '../../src/nuxt/logger'
+import { appLabelsOf, labelsOfAppConfig, readAppLabels } from '../../src/labels-file'
 
 // The labels app.config sets (`backend.labels`), carried into the functions
 // directory as labels.generated.ts, which the scaffold's email.ts passes to
@@ -135,83 +131,5 @@ export default defineAppConfig({ backend: { labels: { auth: everything, gift: co
     writeFileSync(join(dir, 'layer', 'app.config.ts'), `export default defineAppConfig({ backend: { labels: { auth: { title: 'Layer', sendCode: 'Send' }, gift: { claim: 'Take it' } } } })`)
     const dirs = brandSourceDirs({ rootDir: join(dir, 'app'), _layers: [{ cwd: join(dir, 'app'), config: { rootDir: join(dir, 'app'), srcDir: join(dir, 'app', 'app') } }, { cwd: join(dir, 'layer'), config: { rootDir: join(dir, 'layer') } }] })
     expect(await readAppLabels(dirs)).toEqual({ auth: { title: 'Sign in to Panels', sendCode: 'Send' }, gift: { claim: 'Take it' } })
-  })
-})
-
-describe('the generated file', () => {
-  let rootDir: string
-  beforeEach(() => {
-    rootDir = mkdtempSync(join(tmpdir(), 'labels-file-'))
-  })
-  afterEach(() => {
-    rmSync(rootDir, { recursive: true, force: true })
-  })
-
-  it('renders the labels as an object literal, quoted for the app\'s linter, and none as an empty object', () => {
-    const text = renderLabelsFile({ notifications: { 'strip-ready': { title: 'Kai\'s strip is ready' } } })
-    expect(text).toContain(`export const labels = {\n  notifications: {\n    'strip-ready': {\n      title: 'Kai\\'s strip is ready',\n    },\n  },\n}\n`)
-    expect(renderLabelsFile({})).toContain('export const labels = {}\n')
-  })
-
-  it('is written once into the functions directory, and doctor names one missing or out of date', () => {
-    expect(syncLabelsFile(rootDir, {})).toBe('no-functions-dir')
-    expect(labelsFileFinding(rootDir, {})).toEqual([])
-    mkdirSync(join(rootDir, 'backend'))
-    expect(labelsFileFinding(rootDir, { auth: { title: 'Hi' } })).toMatchObject([{ id: 'labels-file', status: 'warn', message: expect.stringContaining('backend/labels.generated.ts is missing') }])
-    expect(syncLabelsFile(rootDir, { auth: { title: 'Hi' } })).toBe('written')
-    expect(syncLabelsFile(rootDir, { auth: { title: 'Hi' } })).toBe('unchanged')
-    expect(readFileSync(join(rootDir, 'backend', 'labels.generated.ts'), 'utf-8')).toContain('title: \'Hi\'')
-    expect(labelsFileFinding(rootDir, { auth: { title: 'Hi' } })).toMatchObject([{ id: 'labels-file', status: 'pass' }])
-    expect(labelsFileFinding(rootDir, { auth: { title: 'Hello' } })).toMatchObject([{ id: 'labels-file', status: 'warn', message: expect.stringContaining('out of date'), fixHint: expect.stringContaining('doctor --fix') }])
-    expect(labelsFileFinding(rootDir, null)).toEqual([])
-  })
-
-  it('is what the starter and Panels ship: the labels their app.config sets', async () => {
-    const root = join(import.meta.dirname, '../..')
-    // The starter carries its labels in config.generated.ts, beside the paths and the brand.
-    expect(readFileSync(join(root, 'templates/starter/backend/config.generated.ts'), 'utf-8')).toBe(renderConfigFile({ ...DEFAULT_CONFIG_PARTS, labels: await readAppLabels([join(root, 'templates/starter/app')]) }))
-    expect(readFileSync(join(root, 'templates/panels/backend/labels.generated.ts'), 'utf-8')).toBe(renderLabelsFile(await readAppLabels([join(root, 'templates/panels/app')])))
-  })
-})
-
-describe('the module', () => {
-  let rootDir: string
-  beforeEach(() => {
-    rootDir = mkdtempSync(join(tmpdir(), 'labels-module-'))
-    mkdirSync(join(rootDir, 'app'))
-    mkdirSync(join(rootDir, 'backend'))
-    vi.spyOn(logger, 'info').mockImplementation(() => {})
-  })
-  afterEach(() => {
-    vi.restoreAllMocks()
-    rmSync(rootDir, { recursive: true, force: true })
-  })
-
-  it('writes the brand and labels files on start, and the labels again when a script changes', async () => {
-    const hooks: Record<string, (...args: unknown[]) => Promise<void> | void> = {}
-    const hook = (name: string, run: (...args: unknown[]) => Promise<void>) => {
-      hooks[name] = run
-    }
-    const nuxt = { options: { rootDir, srcDir: join(rootDir, 'app'), test: false, _layers: [] }, hook }
-    const config = (title: string) => writeFileSync(join(rootDir, 'app', 'app.config.ts'), `export default defineAppConfig({ backend: { brand: { name: 'Panels' }, labels: { auth: { title: '${title}' } } } })\n`)
-    config('Sign in to Panels')
-    registerAppConfigFiles(nuxt as never)
-    await hooks['modules:done']!()
-    const labels = () => readFileSync(join(rootDir, 'backend', 'labels.generated.ts'), 'utf-8')
-    expect(labels()).toBe(renderLabelsFile({ auth: { title: 'Sign in to Panels' } }))
-    expect(readFileSync(join(rootDir, 'backend', 'brand.generated.ts'), 'utf-8')).toContain('name: \'Panels\'')
-    config('Welcome back')
-    // A page or a generated file changing is no reason to read app.config again.
-    await hooks['builder:watch']!('change', 'pages/index.vue')
-    await hooks['builder:watch']!('change', 'backend/labels.generated.ts')
-    expect(labels()).toContain('Sign in to Panels')
-    await hooks['builder:watch']!('change', 'app.config.ts')
-    expect(labels()).toBe(renderLabelsFile({ auth: { title: 'Welcome back' } }))
-  })
-
-  it('writes nothing under a test runner', () => {
-    const hook = vi.fn()
-    registerAppConfigFiles({ options: { rootDir, test: true }, hook } as never)
-    expect(hook).not.toHaveBeenCalled()
   })
 })

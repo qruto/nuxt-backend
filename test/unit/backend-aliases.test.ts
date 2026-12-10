@@ -89,7 +89,7 @@ describe('generatedModules', () => {
 
   it('reads the website\'s own codegen', () => {
     const website = join(import.meta.dirname, '../../website')
-    expect(generatedModules(website)).toEqual(expect.arrayContaining(['account', 'billing', 'strips']))
+    expect(generatedModules(website)).toEqual(expect.arrayContaining(['backend', 'personas', 'strips']))
   })
 })
 

@@ -17,7 +17,7 @@ import { assertModuleOptions } from './nuxt/options'
 import { registerModulePages } from './nuxt/pages'
 import { registerInstallable } from './nuxt/installable'
 import type { InstallableOptions } from './installable'
-import { registerBackendConfig } from './nuxt/config-file'
+import { registerConfigFile } from './nuxt/config-file'
 import { hideBaseBrandNames, registerBackendApi, registerBaseComponentAliases, registerPageAccess, registerSaasComposables } from './nuxt/registry'
 import { imageDependency } from './nuxt/image'
 import { registerStyles } from './nuxt/styles'
@@ -345,7 +345,8 @@ export default defineNuxtModule<ModuleOptions>({
     const pagesInfo = registerModulePages(betterAuth ? options : { ...options, pages: pagesOff() }, resolver, nuxt)
     // The paths the backend links to, and the brand and the labels its emails and
     // notifications read, carried from this config and app.config into the functions directory.
-    registerBackendConfig(options, nuxt)
+    // Convex Auth mode runs no defineBackend, so nothing reads them.
+    if (betterAuth) registerConfigFile(options, nuxt)
     // The web push worker, and the web app manifest from the brand and two icons.
     registerInstallable(resolver, nuxt, options.installable)
 

@@ -5,7 +5,6 @@ import {
   type GenericActionCtx,
   type GenericDataModel,
   type GenericMutationCtx,
-  httpActionGeneric,
   type HttpRouter,
   mutationGeneric,
   type MutationBuilder,
@@ -28,7 +27,7 @@ import { setupBilling } from './billing/index.js'
 import { type ReferralComponents, type Referrals, setupReferrals, type SetupReferralsOptions } from './billing/referrals/index.js'
 import type { BillingComponents, BillingEvent, SetupBillingConfig } from './billing/types/setup.js'
 import type { Billing } from './billing/types/surface.js'
-import { unconfigured } from './core/forward.js'
+import { dormant, DORMANT_ROUTES } from './core/dormant.js'
 import { nameFunctionsUnderBackend } from './core/function-names.js'
 import { createFunctions, type FunctionsComponents } from './core/functions.js'
 import type { BackendPaths } from './core/paths.js'
@@ -242,28 +241,6 @@ function collect(into: Map<string, ForwardedFunction>, domain: string, functions
 const OPTIONAL_DOMAINS = ['billing', 'ai', 'referrals'] as const satisfies readonly OptionalDomain[]
 
 /**
- * An optional domain the options left out, as the app's code sees it. It
- * was never built, so there is nothing to read: every member is a function
- * that throws `unavailable`, reason `unconfigured`, naming the key to add.
- */
-function dormant<T extends object>(domain: OptionalDomain): T {
-  return new Proxy({}, {
-    get(_target, key) {
-      // A promise check, a serializer and an inspector ask for these of anything.
-      if (typeof key !== 'string' || key === 'then' || key === 'toJSON') return undefined
-      return () => {
-        throw unconfigured(domain, `backend.${domain}.${key}`)
-      }
-    },
-  }) as T
-}
-
-/** What a route of a domain the options left out answers: 503 and the refusal's fields, nothing read and nothing done. */
-function unconfiguredResponse(domain: OptionalDomain, headers: Record<string, string> = {}): Response {
-  return Response.json({ code: 'unavailable', service: domain, reason: 'unconfigured' }, { status: 503, headers })
-}
-
-/**
  * The app's flags, checked when `backend.ts` is evaluated. `defineFlags`
  * names the flag; the message says where this app declared it.
  */
@@ -338,13 +315,10 @@ function billingHooks(hooks: BackendHooks = {}): SetupBillingConfig['hooks'] {
   return event ? { 'billing:event': async (ctx, billingEvent) => void await event(ctx as GenericActionCtx<RegisteredDataModel>, billingEvent) } : {}
 }
 
-/** The routes of a domain the options left out: mounted, and refusing every request before reading it. */
-const DORMANT_ROUTES = {
-  billing: { webhookHandler: async () => unconfiguredResponse('billing') },
-  ai: {
-    corsOrigin: '*',
-    httpHandler: httpActionGeneric(async () => unconfiguredResponse('ai', { 'Access-Control-Allow-Origin': '*', 'Vary': 'Origin' })),
-  },
+/** Email's functions as this call deploys them: the contact form is a public write, there only for an app that asks for it with `email.contact`. */
+function emailFunctions(api: Email['api'], options: BackendOptions['email']): object {
+  const { submitContactMessage: _contactForm, ...rest } = api
+  return options?.contact === undefined ? rest : api
 }
 
 /**
@@ -433,7 +407,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   collect(forwarded, 'account', account.api)
   collect(forwarded, 'admin', admin.api)
   collect(forwarded, 'webhooks', webhooks.api)
-  collect(forwarded, 'email', email.api)
+  collect(forwarded, 'email', emailFunctions(email.api, options.email))
   collect(forwarded, 'notifications', notifications.api)
   collect(forwarded, 'events', events.api)
   collect(forwarded, 'access', access.api)

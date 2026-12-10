@@ -27,7 +27,7 @@ import type { InboundSyncReport } from '../convex/email/inbound/index'
 import { deployKeyType, deploymentFlags, executeEnvPush, readEnvFiles } from '../env-push'
 import { finding, type PreflightFinding } from '../findings'
 import { finish, progress, withContract } from './contract'
-import { BACKEND_MODULE, byLayout, functionPath, keepTheStar } from '../layout'
+import { BACKEND_MODULE, keepTheStar } from '../backend-file'
 
 export type { EmailSyncReport } from '../convex/email/sync'
 
@@ -68,20 +68,16 @@ function namesNoFunction(error: unknown): boolean {
  */
 const EMAIL_SYNC_TIMEOUT_MS = 5 * 60_000
 
-/** What a deployment without the email sync is missing, by the app's layout. */
+/** What a deployment without the email sync is missing. */
 export function noEmailSync(rootDir: string): string {
-  return byLayout(
-    rootDir,
-    `The deployment has no ${BACKEND_MODULE}:syncEmail: ${keepTheStar(rootDir)}.`,
-    'The deployment has no email:syncEmail. Re-export it from backend/email.ts (`export const { syncEmail } = email.api`), then push the backend.',
-  )
+  return `The deployment has no ${BACKEND_MODULE}:syncEmail: ${keepTheStar(rootDir)}.`
 }
 
 /** Run the deployment's email sync: `null` when it has no `email:syncEmail` (no `backend/email.ts`, or one from before 0.2.0). */
 export async function runEmailSync(rootDir: string, { prod = false, dryRun = false, webhook, enableWebhook, rotateWebhookSecret }: EmailSyncCommandOptions = {}, run: typeof runConvex = runConvex): Promise<EmailSyncReport | null> {
   let stdout: string
   try {
-    ({ stdout } = await run(rootDir, ['run', ...deploymentFlags({ prod }), functionPath(rootDir, 'email', 'syncEmail'), JSON.stringify({ dryRun, ...(webhook ? { webhook } : {}), ...(enableWebhook ? { enableWebhook } : {}), ...(rotateWebhookSecret ? { rotateWebhookSecret } : {}) })], { timeout: EMAIL_SYNC_TIMEOUT_MS }))
+    ({ stdout } = await run(rootDir, ['run', ...deploymentFlags({ prod }), 'backend:syncEmail', JSON.stringify({ dryRun, ...(webhook ? { webhook } : {}), ...(enableWebhook ? { enableWebhook } : {}), ...(rotateWebhookSecret ? { rotateWebhookSecret } : {}) })], { timeout: EMAIL_SYNC_TIMEOUT_MS }))
   }
   catch (error) {
     if (namesNoFunction(error)) return null
@@ -99,7 +95,7 @@ export async function runEmailSync(rootDir: string, { prod = false, dryRun = fal
 export async function runInboundSync(rootDir: string, { prod = false, dryRun = false }: { prod?: boolean, dryRun?: boolean } = {}, run: typeof runConvex = runConvex): Promise<InboundSyncReport | null> {
   let stdout: string
   try {
-    ({ stdout } = await run(rootDir, ['run', ...deploymentFlags({ prod }), functionPath(rootDir, 'email', 'syncInbound'), JSON.stringify(dryRun ? { dryRun } : {})]))
+    ({ stdout } = await run(rootDir, ['run', ...deploymentFlags({ prod }), 'backend:syncInbound', JSON.stringify(dryRun ? { dryRun } : {})]))
   }
   catch (error) {
     if (namesNoFunction(error)) return null
@@ -133,7 +129,7 @@ async function syncInbound(rootDir: string, report: EmailSyncReport, prod: boole
   }
   try {
     const inbound = await runInboundSync(rootDir, { prod })
-    if (!inbound) print(`  skipped       inbound   the deployment has no ${functionPath(rootDir, 'email', 'syncInbound')}: ${byLayout(rootDir, 'push the backend', 're-export it from backend/email.ts')} to sync the support inbox`)
+    if (!inbound) print(`  skipped       inbound   the deployment has no backend:syncInbound: push the backend to sync the support inbox`)
     else for (const line of inboundSyncLines(inbound)) print(line)
     return { inbound, failed: false }
   }

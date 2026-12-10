@@ -4,7 +4,7 @@ import { readTextIfPresent } from './source-text'
 import { LOCK_FILE } from './api-lock'
 import { CONFIG_FILE } from './config-file'
 import { resolveFunctionsDir, STANDARD_FUNCTIONS_DIR } from './functions-dir'
-import { usesScaffoldedLayout } from './layout'
+import { onLayout06, runsConvexAuth } from './cli/upgrade/layout'
 import { MANAGED_MARKER, managedFiles, type ManagedState, syncManagedFiles } from './managed-files'
 import { BACKEND_FILE } from './backend-file'
 import { BACKEND_FILE_TEMPLATES, DEFAULT_INDEX_PAGE_TEMPLATE, DEFAULT_LAYOUT_TEMPLATE, MANAGED_FILE_TEMPLATES } from './templates'
@@ -42,7 +42,7 @@ export interface ScaffoldOptions {
  */
 export function scaffoldBackendFiles(rootDir: string, options: ScaffoldOptions = {}): string[] {
   const log = options.log ?? console.log
-  if (!options.move && usesScaffoldedLayout(rootDir)) return []
+  if (runsConvexAuth(rootDir) || (!options.move && onLayout06(rootDir))) return []
   const functionsDir = resolveFunctionsDir(rootDir)
   const functionsDirPath = join(rootDir, functionsDir)
   if (!existsSync(functionsDirPath)) {

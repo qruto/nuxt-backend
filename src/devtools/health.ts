@@ -22,15 +22,14 @@ async function readMaintenance(rootDir: string): Promise<DevtoolsBackendHealth['
 
 /**
  * The panel's Overview health: every component the scaffold or the app
- * mounts and whether it is mounted, the route groups `http.ts` lacks, and
- * the backend component's maintenance.
+ * mounts and whether it is mounted, and the backend component's
+ * maintenance.
  */
 export async function readBackendHealth(rootDir: string, now: () => number = Date.now): Promise<DevtoolsBackendHealth> {
   const [drift, maintenance] = await Promise.all([readConvexConfigDrift(rootDir), readMaintenance(rootDir)])
   return {
     readAt: now(),
     mounts: drift.mounts,
-    missingRoutes: drift.missingRoutes,
     maintenance,
   }
 }

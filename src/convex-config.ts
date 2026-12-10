@@ -1,16 +1,15 @@
 /**
  * The `convex-config` doctor check and its `--fix`: whether the app's
- * `convex.config.ts` mounts every component the scaffold mounts (and the
- * optional ones its backend code calls for), and its `http.ts` passes every
- * route group the scaffold passes to `registerBackendRoutes`, and its
- * `backend` mount forwards every env name the scaffold forwards. What
- * "every" means is read from the scaffold's own templates, so a component,
- * route or forwarded name a release adds to them is checked — and added by
+ * `convex.config.ts` mounts every component the managed file mounts (and
+ * the optional ones its backend code calls for), and, where it lists the
+ * `backend` mount's env by name, forwards every name the component declares
+ * and none 0.2.0 removed. What "every" means is read from the managed
+ * file, so a component a release adds to it is checked — and added by
  * `--fix` — without a list kept here.
  *
  * An app that predates a mount keeps working without it, until code uses the
  * component: so a missing mount warns, and fails only once a backend file
- * needs it. `--fix` parses the two files with magicast and inserts text at
+ * needs it. `--fix` parses the file with magicast and inserts text at
  * the parsed positions, keeping everything else byte for byte (a BOM and
  * every line end included); it mounts only on a top-level `defineApp()`
  * variable, re-parses the result and refuses to write one that does not
@@ -20,31 +19,15 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
+import { FORWARDED_ENV } from './convex/core/forwarded-env'
 import { REMOVED_ENV } from './env-registry'
 import { finding, type PreflightFinding } from './findings'
 import { resolveFunctionsDir } from './scaffold'
 import { applyEdits, keyOf, type Magicast, type Node, parse, readSource, type SourceText, walk, writeSource } from './source-text'
-import { SCAFFOLDED_REFERENCE, usesScaffoldedLayout } from './layout'
 import { MANAGED_FILE_TEMPLATES } from './templates'
 
-/**
- * The two files an app's own are measured against: the managed files of
- * this version, or 0.6's scaffold in an app still laid out that way
- * (src/layout.ts). Set at the top of each entry point, after its last
- * `await`: everything under it runs without yielding, so two runs never
- * read each other's.
- */
-let reference: Readonly<Record<'convex.config.ts' | 'http.ts', string>> = MANAGED_FILE_TEMPLATES
-
-/** The package's own router, as the managed `http.ts` re-exports it. */
-const PACKAGED_ROUTER = 'nuxt-backend/http'
-
-/** Whether a program's default export is the packaged router, re-exported: `export { default } from 'nuxt-backend/http'`. */
-function exportsPackagedRouter(program: Node): boolean {
-  return (program.body as Node[]).some(statement => statement.type === 'ExportNamedDeclaration'
-    && (statement.source as Node | undefined)?.value === PACKAGED_ROUTER
-    && (statement.specifiers as Node[]).some(specifier => ((specifier.exported as Node).name ?? (specifier.exported as Node).value) === 'default'))
-}
+/** The file an app's own is measured against: the managed `convex.config.ts` of this version. */
+const reference: Readonly<Record<'convex.config.ts', string>> = MANAGED_FILE_TEMPLATES
 
 /** One mount `convex.config.ts` should have: its import, its `app.use(…)` statement, and where it goes. */
 interface ExpectedMount {
@@ -62,14 +45,6 @@ interface ExpectedMount {
   neededBy?: string
   /** The package an optional mount needs installed. */
   requires?: string
-}
-
-/** One route group of the scaffold's `registerBackendRoutes` call: its key, its value and the imports the value reads. */
-interface ScaffoldRoute {
-  key: string
-  /** The property as the scaffold writes it, `ai` or `auth: { authComponent, createAuth, mcp }`. */
-  property: string
-  imports: Array<{ local: string, imported: string, from: string }>
 }
 
 /**
@@ -126,21 +101,19 @@ export interface ConvexConfigDrift {
    * scaffold's for one that is missing), and whether it is mounted.
    */
   mounts: Array<{ from: string, name: string, mounted: boolean, scaffold: boolean }>
-  /** Route groups the scaffold passes to `registerBackendRoutes` that `http.ts` does not. */
-  missingRoutes: string[]
-  /** Whether `http.ts` calls `registerBackendRoutes`, or re-exports the packaged router whole: with neither there is nothing to check. */
-  routerFound: boolean
   /**
-   * Env names the scaffold forwards to the `backend` component that the
-   * app's mount does not: an app without an `env` object on that mount
-   * forwards on purpose, and is not checked.
+   * Names the `backend` component declares that the app's mount does not
+   * forward: only for an `env` object written out by name, where one the
+   * component gained since is easy to miss. `forwardEnv(app.env)` forwards
+   * them all.
    */
   missingForwards: string[]
   /**
    * Forwarded names the app's mount still carries that 0.2.0 removed
    * (`EMAIL_TEST_MODE`, `MONITORING_ENVIRONMENT`): the deployment declares
-   * none of them any more, so the push fails on the line. `--fix` leaves the
-   * app's own code alone: the line goes by hand.
+   * none of them any more, so the push fails on the line. `--fix` deletes
+   * the scaffold's own line (`NAME: app.env.NAME`); one written another way
+   * goes by hand.
    */
   staleForwards: string[]
   /** Files that could not be read as TypeScript, each with the parser's message. */
@@ -229,15 +202,6 @@ function topLevelMounts(program: Node, app: { name: string, index: number }): Se
     if (mount?.app === app.name) locals.add(mount.local)
   }
   return locals
-}
-
-/** Whether `name` occurs in `text` as a whole identifier (or member path), not inside a longer one. */
-function hasIdentifier(text: string, name: string): boolean {
-  const isPart = (char: string | undefined) => char !== undefined && /[\w$]/.test(char)
-  for (let at = text.indexOf(name); at >= 0; at = text.indexOf(name, at + 1)) {
-    if (!isPart(text[at - 1]) && !isPart(text[at + name.length])) return true
-  }
-  return false
 }
 
 /** The source text of a node, from the code it was parsed from. */
@@ -371,38 +335,6 @@ function blockedReason(mount: ExpectedMount, context: { sources: Map<string, str
   return undefined
 }
 
-/** The `registerBackendRoutes(http, { … })` call's options of a program, by the name it imports it under. */
-function routerCall(program: Node): Node | undefined {
-  const local = [...importSources(program)].find(([, from]) => from === 'nuxt-backend/http')?.[0] ?? 'registerBackendRoutes'
-  let found: Node | undefined
-  walk(program, (node) => {
-    if (found || node.type !== 'CallExpression' || (node.callee as Node).type !== 'Identifier' || (node.callee as Node).name !== local) return
-    const options = (node.arguments as Node[])[1]
-    if (options?.type === 'ObjectExpression') found = options
-  })
-  return found
-}
-
-/** The scaffold's route groups, read from its `http.ts` template. */
-function scaffoldRoutes(magicast: Magicast): ScaffoldRoute[] {
-  const code = reference['http.ts']
-  const program = magicast.parseModule(code).$ast as unknown as Node
-  const named = (program.body as Node[]).filter(statement => statement.type === 'ImportDeclaration').flatMap(statement =>
-    (statement.specifiers as Node[]).map(specifier => ({
-      local: (specifier.local as Node).name as string,
-      imported: specifier.type === 'ImportDefaultSpecifier' ? 'default' : ((specifier.imported as Node).name as string),
-      from: (statement.source as Node).value as string,
-    })))
-  const options = routerCall(program)
-  if (!options) return []
-  return (options.properties as Node[]).flatMap((property) => {
-    const key = keyOf(property)
-    if (!key) return []
-    const text = textOf(code, property)
-    return [{ key, property: text, imports: named.filter(entry => entry.from.startsWith('./') && hasIdentifier(text, entry.local)) }]
-  })
-}
-
 /** The package's own component, as `convex.config.ts` imports it. */
 const BACKEND_COMPONENT = 'nuxt-backend/convex.config'
 
@@ -424,22 +356,12 @@ function backendForwards(program: Node): { env: Node, app: string } | undefined 
   return found
 }
 
-/** The env names the scaffold forwards to the `backend` component, in its order, each with its property as written. */
-function scaffoldForwards(magicast: Magicast): Array<{ key: string, property: string }> {
-  const code = reference['convex.config.ts']
-  const forwards = backendForwards(magicast.parseModule(code).$ast as unknown as Node)
-  return ((forwards?.env.properties as Node[] | undefined) ?? []).flatMap((property) => {
-    const key = keyOf(property)
-    return key ? [{ key, property: textOf(code, property) }] : []
-  })
-}
-
-/** The forwarded names the app's mount lacks, by the scaffold's; none when it forwards no `env` object. */
-function forwardDrift(magicast: Magicast, program: Node | undefined): string[] {
+/** The names the component declares that the app's mount does not forward; none when it forwards no `env` object. */
+function forwardDrift(program: Node | undefined): string[] {
   const forwards = program ? backendForwards(program) : undefined
   if (!forwards) return []
   const present = new Set((forwards.env.properties as Node[]).map(keyOf))
-  return scaffoldForwards(magicast).map(entry => entry.key).filter(key => !present.has(key))
+  return FORWARDED_ENV.filter(name => !present.has(name))
 }
 
 /** The forwarded names the app's mount carries that a release removed; none when it forwards no `env` object. */
@@ -447,13 +369,6 @@ function staleDrift(program: Node | undefined): string[] {
   const forwards = program ? backendForwards(program) : undefined
   if (!forwards) return []
   return (forwards.env.properties as Node[]).map(keyOf).filter((key): key is string => key !== undefined && key in REMOVED_ENV)
-}
-
-/** The forwarded names `convex.config.ts` at `path` lacks, and those it carries that a release removed; none when it is missing or does not parse. */
-function configForwards(magicast: Magicast, path: string): { missing: string[], stale: string[] } {
-  if (!existsSync(path)) return { missing: [], stale: [] }
-  const program = parse(magicast, readSource(path).code)
-  return typeof program === 'string' ? { missing: [], stale: [] } : { missing: forwardDrift(magicast, program), stale: staleDrift(program) }
 }
 
 /** What `convex.config.ts` mounts against what it should, or why it could not be read. */
@@ -484,31 +399,21 @@ function mountDrift(magicast: Magicast, code: string | undefined, usage: Backend
 }
 
 /**
- * Compare the app's `convex.config.ts` and `http.ts` with the scaffold's.
- * Missing files count as missing everything they hold; `doctor --fix`
- * restores them first. Never throws on what the files hold: a file that
- * does not parse is listed in `unreadable`.
+ * Compare the app's `convex.config.ts` with the managed one. A missing
+ * file counts as missing every mount; `doctor --fix` restores it first.
+ * Never throws on what the file holds: one that does not parse is listed
+ * in `unreadable`.
  */
 export async function readConvexConfigDrift(rootDir: string): Promise<ConvexConfigDrift> {
   const magicast = await import('magicast')
-  reference = usesScaffoldedLayout(rootDir) ? SCAFFOLDED_REFERENCE : MANAGED_FILE_TEMPLATES
   const functionsDir = resolveFunctionsDir(rootDir)
   const configPath = join(rootDir, functionsDir, 'convex.config.ts')
-  const httpPath = join(rootDir, functionsDir, 'http.ts')
-  const mounts = mountDrift(magicast, existsSync(configPath) ? readSource(configPath).code : undefined, backendUsage(magicast, rootDir, functionsDir), rootDir)
-  const unreadable = mounts.unreadable !== undefined ? [`${functionsDir}/convex.config.ts: ${mounts.unreadable}`] : []
-  const http = existsSync(httpPath) ? parse(magicast, readSource(httpPath).code) : undefined
-  if (typeof http === 'string') unreadable.push(`${functionsDir}/http.ts: ${http}`)
-  const program = http && typeof http !== 'string' ? http : undefined
-  const forwards = mounts.unreadable === undefined ? configForwards(magicast, configPath) : { missing: [], stale: [] }
-  return {
-    functionsDir,
-    ...mountFields(mounts),
-    ...routeFields(magicast, program),
-    missingForwards: forwards.missing,
-    staleForwards: forwards.stale,
-    unreadable,
-  }
+  const code = existsSync(configPath) ? readSource(configPath).code : undefined
+  const mounts = mountDrift(magicast, code, backendUsage(magicast, rootDir, functionsDir), rootDir)
+  if (mounts.unreadable !== undefined) return { functionsDir, ...mountFields(mounts), missingForwards: [], staleForwards: [], unreadable: [`${functionsDir}/convex.config.ts: ${mounts.unreadable}`] }
+  const parsed = code === undefined ? undefined : parse(magicast, code)
+  const program = typeof parsed === 'string' ? undefined : parsed
+  return { functionsDir, ...mountFields(mounts), missingForwards: forwardDrift(program), staleForwards: staleDrift(program), unreadable: [] }
 }
 
 /** The drift's mount fields: none for a `convex.config.ts` that does not parse. */
@@ -517,19 +422,9 @@ function mountFields(mounts: ReturnType<typeof mountDrift>): Pick<ConvexConfigDr
   return { missingMounts: mounts.missing.map(mount => mount.from), usedButUnmounted: mounts.used.map(mount => mount.local), blocked: mounts.blocked, mounts: mounts.mounts }
 }
 
-/** The drift's route fields, from `http.ts`'s program (`undefined` when it is missing or does not parse). */
-function routeFields(magicast: Magicast, program: Node | undefined): Pick<ConvexConfigDrift, 'missingRoutes' | 'routerFound'> {
-  const options = program ? routerCall(program) : undefined
-  if (!options) return { missingRoutes: [], routerFound: Boolean(program && exportsPackagedRouter(program)) }
-  const present = new Set((options.properties as Node[]).map(keyOf))
-  return { missingRoutes: scaffoldRoutes(magicast).map(route => route.key).filter(key => !present.has(key)), routerFound: true }
-}
-
 /** The finding for a drift with nothing missing. */
 function passing(drift: ConvexConfigDrift): PreflightFinding {
-  return finding('convex-config', 'pass', drift.routerFound
-    ? 'Every component the scaffold mounts is mounted, and every route group is registered.'
-    : `Every component the scaffold mounts is mounted (${drift.functionsDir}/http.ts does not call registerBackendRoutes, so its routes are yours to check).`)
+  return finding('convex-config', 'pass', `Every component the managed ${drift.functionsDir}/convex.config.ts mounts is mounted.`)
 }
 
 /**
@@ -551,18 +446,17 @@ export async function convexConfigFinding(rootDir: string): Promise<PreflightFin
   const drift = await readConvexConfigDrift(rootDir)
   const { functionsDir } = drift
   if (drift.unreadable.length > 0) {
-    return finding('convex-config', 'warn', `Could not check the mounts and routes: ${drift.unreadable.join('; ')}.`, 'Fix the syntax error, then run doctor again; --fix leaves a file it cannot parse alone.')
+    return finding('convex-config', 'warn', `Could not check the mounts: ${drift.unreadable.join('; ')}.`, 'Fix the syntax error, then run doctor again; --fix leaves a file it cannot parse alone.')
   }
   const missing = drift.mounts.filter(mount => drift.missingMounts.includes(mount.from)).map(mount => mount.name)
   const gaps = [
     ...missing.length ? [`${functionsDir}/convex.config.ts does not mount ${missing.join(', ')}`] : [],
-    ...drift.missingRoutes.length ? [`${functionsDir}/http.ts passes no ${drift.missingRoutes.join(', ')} to registerBackendRoutes`] : [],
     ...drift.missingForwards.length ? [`${functionsDir}/convex.config.ts does not forward ${drift.missingForwards.join(', ')} to the backend component`] : [],
     ...drift.staleForwards.length ? [`${functionsDir}/convex.config.ts still forwards ${drift.staleForwards.join(', ')}, which 0.2.0 removed (BACKEND_ENVIRONMENT replaces them)`] : [],
     ...drift.blocked.map(entry => `${entry.name} is left alone: ${functionsDir}/convex.config.ts ${entry.reason}`),
   ]
   if (gaps.length === 0) return passing(drift)
-  const fixHint = convexConfigFixHint(drift, { fixable: Boolean(missing.length || drift.missingRoutes.length || drift.missingForwards.length), onlyStale: gaps.length === 1 })
+  const fixHint = convexConfigFixHint(drift, { fixable: missing.length + drift.missingForwards.length > 0, onlyStale: gaps.length === 1 })
   if (drift.usedButUnmounted.length > 0) {
     return finding('convex-config', 'fail', `${gaps.join('; ')} — and ${drift.usedButUnmounted.join(', ')} is needed by a backend file, so the push fails.`, fixHint)
   }
@@ -690,78 +584,6 @@ function addMounts(magicast: Magicast, source: SourceText, missing: ExpectedMoun
   return { code: applyInsertions(source, insertions), added }
 }
 
-/** The whitespace a line starts with, for the line `offset` is on. */
-function indentAt(code: string, offset: number): string {
-  const lineStart = code.lastIndexOf('\n', offset - 1) + 1
-  return /^[\t ]*/.exec(code.slice(lineStart))![0]
-}
-
-/** Where an import goes among `imports` so their sources keep the scaffold's `order`. */
-function orderedImportInsertion(code: string, imports: Node[], order: string[], from: string, line: string): Insertion {
-  const rank = order.indexOf(from)
-  const rankOf = (node: Node) => order.indexOf((node.source as Node).value as string)
-  const after = lastIndex(imports, node => rankOf(node) >= 0 && rankOf(node) < rank)
-  const before = imports.find(node => rankOf(node) > rank)
-  if (after >= 0) return lineAfter(code, imports[after]!.end as number, line)
-  if (before) return { at: before.start as number, text: `${line}\n` }
-  return imports.length > 0 ? lineAfter(code, imports.at(-1)!.end as number, line) : { at: 0, text: `${line}\n` }
-}
-
-/**
- * Where a route group goes in the options object: on a line of its own
- * after an `earlier` group (past a comment ending that group's line), else
- * first, at their indent.
- */
-function propertyInsertions(code: string, options: Node, earlier: Set<string>, property: string): Insertion[] {
-  const properties = options.properties as Node[]
-  const anchor = lastIndex(properties, node => earlier.has(keyOf(node) ?? ''))
-  if (anchor >= 0) {
-    const node = properties[anchor]!
-    const indent = indentAt(code, node.start as number)
-    const lineEnd = lineEndAt(code, node.end as number)
-    if (!/^\s*(?:,\s*)?(?:\/\/.*|\/\*.*\*\/\s*)?$/.test(code.slice(node.end as number, lineEnd))) {
-      return [{ at: node.end as number, text: `,\n${indent}${property}` }]
-    }
-    const comma = /^\s*,/.test(code.slice(node.end as number, lineEnd))
-    return [...comma ? [] : [{ at: node.end as number, text: ',' }], lineAfter(code, lineEnd, `${indent}${property}${comma ? ',' : ''}`)]
-  }
-  const first = properties[0]
-  if (first) return [{ at: first.start as number, text: `${property},\n${indentAt(code, first.start as number)}` }]
-  const indent = indentAt(code, options.start as number)
-  return [{ at: (options.start as number) + 1, text: `\n${indent}  ${property},\n${indent}` }]
-}
-
-/**
- * Add the missing route groups to `registerBackendRoutes`, each after the
- * group the scaffold lists before it, with the imports they read, placed
- * among the file's imports in the scaffold's order. Returns the new code
- * and the groups added.
- */
-function addRoutes(magicast: Magicast, source: SourceText, missing: string[]): { code: string, added: string[] } {
-  const { code } = source
-  const program = magicast.parseModule(code).$ast as unknown as Node
-  const options = routerCall(program)
-  if (!options) return { code: source.raw, added: [] }
-  const imports = (program.body as Node[]).filter(node => node.type === 'ImportDeclaration')
-  const bindings = topLevelNames(program)
-  const order = scaffoldRoutes(magicast)
-  // The scaffold's own import order, which a restored import follows.
-  const importOrder = [...importSources(magicast.parseModule(reference['http.ts']).$ast as unknown as Node).values()]
-  const insertions: Insertion[] = []
-  const added: string[] = []
-  for (const [position, route] of order.entries()) {
-    if (!missing.includes(route.key)) continue
-    for (const entry of route.imports.filter(item => !bindings.has(item.local))) {
-      bindings.add(entry.local)
-      const specifier = entry.imported === 'default' ? entry.local : `{ ${entry.imported === entry.local ? entry.local : `${entry.imported} as ${entry.local}`} }`
-      insertions.push(orderedImportInsertion(code, imports, importOrder, entry.from, importLine(magicast, code, specifier, entry.from)))
-    }
-    insertions.push(...propertyInsertions(code, options, new Set(order.slice(0, position).map(entry => entry.key)), route.property))
-    added.push(route.key)
-  }
-  return { code: applyInsertions(source, insertions), added }
-}
-
 /** Fix `convex.config.ts` if it needs it; returns the change line, or why it was left alone. */
 function fixMounts(magicast: Magicast, path: string, label: string, usage: BackendUsage, rootDir: string): string[] {
   const source = readSource(path)
@@ -788,29 +610,55 @@ function readForwards(magicast: Magicast, path: string): { source: SourceText, p
 }
 
 /**
- * Forward the env names the `backend` mount lacks, each after the name the
- * scaffold forwards before it, on the app's own name. Re-parses the edit and
- * leaves the file alone when it does not come out forwarding them.
+ * Forward the env names the `backend` mount lacks, each after the name
+ * the component declares before it, on the app's own name. Re-parses the
+ * edit and leaves the file alone when it does not come out forwarding them.
  */
 function fixForwards(magicast: Magicast, path: string, label: string): string[] {
   const read = readForwards(magicast, path)
-  if (!read) return []
+  if (!read?.forwards) return []
   const { source, program, forwards } = read
-  const missing = forwardDrift(magicast, program)
-  if (!forwards || missing.length === 0) return []
-  const order = scaffoldForwards(magicast)
-  const insertions: Insertion[] = []
-  for (const [position, entry] of order.entries()) {
-    if (!missing.includes(entry.key)) continue
-    const property = entry.property.replace(/\bapp\./g, `${forwards.app}.`)
-    insertions.push(...propertyInsertions(source.code, forwards.env, new Set(order.slice(0, position).map(item => item.key)), property))
-  }
+  const missing = forwardDrift(program)
+  if (missing.length === 0) return []
+  const insertions = FORWARDED_ENV.flatMap((name, position) => missing.includes(name)
+    ? propertyInsertions(source.code, forwards.env, new Set(FORWARDED_ENV.slice(0, position)), `${name}: ${forwards.app}.env.${name}`)
+    : [])
   const code = applyInsertions(source, insertions)
   const edited = parse(magicast, code.replace(/\r\n/g, '\n'))
-  const left = typeof edited === 'string' ? missing : forwardDrift(magicast, edited)
+  const left = typeof edited === 'string' ? missing : forwardDrift(edited)
   if (left.length > 0) return [`${label}: left as it is — the edit did not come out forwarding ${missing.join(', ')}; add them by hand`]
   writeSource(path, source, code)
   return [`${label}: forwarded ${missing.join(', ')}`]
+}
+
+/** The whitespace a line starts with, for the line `offset` is on. */
+function indentAt(code: string, offset: number): string {
+  const lineStart = code.lastIndexOf('\n', offset - 1) + 1
+  return /^[\t ]*/.exec(code.slice(lineStart))![0]
+}
+
+/**
+ * Where a property goes in an object literal: on a line of its own after
+ * an `earlier` key (past a comment ending that key's line), else first, at
+ * their indent.
+ */
+function propertyInsertions(code: string, object: Node, earlier: Set<string>, property: string): Insertion[] {
+  const properties = object.properties as Node[]
+  const anchor = lastIndex(properties, node => earlier.has(keyOf(node) ?? ''))
+  if (anchor >= 0) {
+    const node = properties[anchor]!
+    const indent = indentAt(code, node.start as number)
+    const lineEnd = lineEndAt(code, node.end as number)
+    if (!/^\s*(?:,\s*)?(?:\/\/.*|\/\*.*\*\/\s*)?$/.test(code.slice(node.end as number, lineEnd))) {
+      return [{ at: node.end as number, text: `,\n${indent}${property}` }]
+    }
+    const comma = /^\s*,/.test(code.slice(node.end as number, lineEnd))
+    return [...comma ? [] : [{ at: node.end as number, text: ',' }], lineAfter(code, lineEnd, `${indent}${property}${comma ? ',' : ''}`)]
+  }
+  const first = properties[0]
+  if (first) return [{ at: first.start as number, text: `${property},\n${indentAt(code, first.start as number)}` }]
+  const indent = indentAt(code, object.start as number)
+  return [{ at: (object.start as number) + 1, text: `\n${indent}  ${property},\n${indent}` }]
 }
 
 /**
@@ -861,26 +709,11 @@ function fixStaleForwards(magicast: Magicast, path: string, label: string): stri
   return [`${label}: deleted the forwarded ${removed.join(', ')}, which 0.2.0 removed`, ...leftNote]
 }
 
-/** Fix `http.ts` if it needs it; returns the change line, or why it was left alone. */
-function fixRoutes(magicast: Magicast, path: string, label: string, missing: string[]): string[] {
-  const source = readSource(path)
-  const { code, added } = addRoutes(magicast, source, missing)
-  if (added.length === 0) return []
-  const program = parse(magicast, code)
-  const options = typeof program === 'string' ? undefined : routerCall(program)
-  const keys = new Set((options?.properties as Node[] | undefined ?? []).map(keyOf))
-  const missed = added.filter(key => !keys.has(key))
-  if (!options || missed.length > 0) return [`${label}: left as it is — the edit did not come out registering ${added.join(', ')}; add them by hand`]
-  writeSource(path, source, code)
-  return [`${label}: registered ${added.join(', ')}`]
-}
-
 /**
  * `doctor --fix` for `convex-config`: add the missing mounts and forwarded
- * env names to `convex.config.ts`, delete the forwards 0.2.0 removed where
- * they are the scaffold's own lines, and add the missing route groups to
- * `http.ts`. Run it after
- * the scaffold restored any missing file, so every import it adds resolves.
+ * env names to `convex.config.ts`, and delete the forwards 0.2.0 removed
+ * where they are the scaffold's own lines. Run it after the scaffold restored any missing
+ * file, so every import it adds resolves.
  * A file that does not parse, or whose edit does not re-parse to what was
  * intended, is left as it is. Returns a line per change or refusal, for the
  * repair's progress output.
@@ -888,11 +721,9 @@ function fixRoutes(magicast: Magicast, path: string, label: string, missing: str
 export async function fixConvexConfig(rootDir: string): Promise<string[]> {
   const magicast = await import('magicast')
   const drift = await readConvexConfigDrift(rootDir)
-  reference = usesScaffoldedLayout(rootDir) ? SCAFFOLDED_REFERENCE : MANAGED_FILE_TEMPLATES
   const { functionsDir } = drift
   if (drift.unreadable.length > 0) return drift.unreadable.map(entry => `${entry.split(':')[0]}: left as it is — it does not parse`)
   const configPath = join(rootDir, functionsDir, 'convex.config.ts')
-  const httpPath = join(rootDir, functionsDir, 'http.ts')
   const mounted = drift.missingMounts.length > 0 && existsSync(configPath)
     ? fixMounts(magicast, configPath, `${functionsDir}/convex.config.ts`, backendUsage(magicast, rootDir, functionsDir), rootDir)
     : []
@@ -901,6 +732,5 @@ export async function fixConvexConfig(rootDir: string): Promise<string[]> {
     // Read again: the mounts' edit, if any, is on disk now.
     ...drift.missingForwards.length > 0 && existsSync(configPath) ? fixForwards(magicast, configPath, `${functionsDir}/convex.config.ts`) : [],
     ...drift.staleForwards.length > 0 && existsSync(configPath) ? fixStaleForwards(magicast, configPath, `${functionsDir}/convex.config.ts`) : [],
-    ...drift.missingRoutes.length > 0 && existsSync(httpPath) ? fixRoutes(magicast, httpPath, `${functionsDir}/http.ts`, drift.missingRoutes) : [],
   ]
 }

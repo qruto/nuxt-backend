@@ -136,14 +136,6 @@ describe('billing reset — the reset', () => {
     expect(deployment.calls.at(-1)).toEqual(['run', '--push', '--typecheck', 'disable', 'backend:startFreePlan', '{}'])
   })
 
-  it('queues billing:startFreePlan in an app on the scaffolded layout', async () => {
-    writeFileSync(join(rootDir, 'backend/auth.ts'), 'export {}\n')
-    const { exitCode } = await runBillingReset(rootDir, deps())
-    expect(exitCode).toBe(0)
-    expect(deployment.calls.at(-1)).toEqual(['run', 'billing:startFreePlan', '{}'])
-    expect(lines).toContain('[nuxt-backend] Queued the free plan for every billing entity (billing:startFreePlan).')
-  })
-
   it('starts no free plan for a catalog without one', async () => {
     writeFileSync(join(rootDir, 'backend/billing.catalog.ts'), 'export default { plans: { pro: { name: \'Pro\', prices: { month: 1000 } } } }\n')
     const { exitCode, report } = await runBillingReset(rootDir, deps())

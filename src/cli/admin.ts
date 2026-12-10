@@ -2,7 +2,7 @@ import { runConvex } from '../convex-cli'
 import { ADMISSION_TTL_MS, ADMIT_BATCH_MAX, cleanAddresses, INVITE_LABEL_MAX } from '../convex/access/tickets'
 import { deploymentFlags } from '../env-push'
 import { finding, type PreflightFinding } from '../findings'
-import { BACKEND_MODULE, functionPath } from '../layout'
+import { BACKEND_MODULE } from '../backend-file'
 
 // The first administrator. A fresh deployment has none: nobody can open the
 // admin console, ban an account or act as one until an account holds the
@@ -50,7 +50,7 @@ export async function deploymentHasAdmin(rootDir: string, { prod }: { prod: bool
 
 /** The command that makes `email` an administrator, as a person types it. */
 function setRoleCommand(rootDir: string | undefined, email: string, prod: boolean): string {
-  return `npx convex run${prod ? ' --prod' : ''} ${rootDir ? functionPath(rootDir, 'functions', 'setUserRole') : `${BACKEND_MODULE}:setUserRole`} '${JSON.stringify({ email, role: 'admin' })}'`
+  return `npx convex run${prod ? ' --prod' : ''} ${BACKEND_MODULE}:setUserRole '${JSON.stringify({ email, role: 'admin' })}'`
 }
 
 /** The admin-bootstrap finding for what {@link deploymentHasAdmin} read: none when it could not read. */
@@ -194,7 +194,7 @@ export async function bootstrapAdmin(rootDir: string, { prod, ask, print }: { pr
     return null
   }
   try {
-    await runConvex(rootDir, ['run', ...deploymentFlags({ prod }), functionPath(rootDir, 'functions', 'setUserRole'), JSON.stringify({ email, role: 'admin' })])
+    await runConvex(rootDir, ['run', ...deploymentFlags({ prod }), 'backend:setUserRole', JSON.stringify({ email, role: 'admin' })])
   }
   catch (error) {
     const why = error instanceof Error ? error.message : String(error)

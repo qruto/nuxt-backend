@@ -4,9 +4,8 @@ import { DAY } from 'nuxt-backend/rate-limit'
 import { v } from 'convex/values'
 import { components, internal } from './_generated/api'
 import { internalMutation, type MutationCtx, query, type QueryCtx } from './_generated/server'
-import { admin } from './functions'
+import { admin, backend } from './backend'
 import { jobs } from './jobs'
-import { storage } from './storage'
 import { captionsFor, deleteStrip, panelFor } from './strips'
 
 // Panels as a public demo. A `sandbox` deployment (BACKEND_ENVIRONMENT) is
@@ -14,10 +13,12 @@ import { captionsFor, deleteStrip, panelFor } from './strips'
 // - a strip starts from one of the canned ideas below, whose panels were
 //   drawn once and are copied at 0 credits, with no model call (strips.ts);
 // - an idea of one's own asks for a passkey sign-in (strips.create);
-// - share links are off (storage.ts);
+// - share links are off (backend.ts);
 // - a nightly reset deletes every strip older than a day (crons.ts).
-// setupAi's spendLimit (ai.ts) caps what a day of model calls may cost.
+// The `ai` key's spendLimit (backend.ts) caps what a day of model calls may cost.
 // Everywhere else the canned ideas are suggestions, drawn like any other.
+
+const { storage } = backend
 
 /** Whether this deployment is the public demo. */
 export const isDemo = () => backendEnvironment() === 'sandbox'

@@ -1,6 +1,6 @@
 import { ConvexCliError, runConvex } from '../../convex-cli'
 import { deploymentFlags } from '../../env-push'
-import { BACKEND_MODULE, byLayout, functionPath, keepTheStar } from '../../layout'
+import { BACKEND_MODULE, keepTheStar } from '../../backend-file'
 
 // `billing resync`: every billing entity's entitlements read again from the
 // provider into the deployment's cache, through the scaffold's
@@ -54,13 +54,9 @@ const ENTITY_TIMEOUT_MS = 360_000
 /** The most entities `--entity` names in one run: each is a `convex run` of its own. */
 export const RESYNC_ENTITY_MAX = 100
 
-/** What a deployment without the function is missing, by the app's layout. */
+/** What a deployment without the function is missing. */
 function missingNote(rootDir: string): string {
-  return byLayout(
-    rootDir,
-    `the deployment has no ${BACKEND_MODULE}:resyncEntitlements: ${keepTheStar(rootDir)}, then run billing resync again.`,
-    'the deployment has no billing:resyncEntitlements: its backend/billing.ts was scaffolded before it. Add `resyncEntitlements` to the names billing.ts re-exports from `billing.api`, push the backend (npx convex dev, or deploy), then run billing resync again.',
-  )
+  return `the deployment has no ${BACKEND_MODULE}:resyncEntitlements: ${keepTheStar(rootDir)}, then run billing resync again.`
 }
 
 /** What a sweep of an app with entities of its own says to do instead. */
@@ -109,7 +105,7 @@ function failureFields(rootDir: string, error: unknown, prod: boolean): Pick<Bil
 export async function runBillingResync(rootDir: string, { prod, entities = [] }: { prod: boolean, entities?: readonly string[] }, run: typeof runConvex = runConvex): Promise<BillingResyncReport> {
   const base = { deployment: prod ? 'production' : 'dev', queued: 0, more: false } as const
   const call = async (args: Record<string, string>): Promise<unknown> =>
-    JSON.parse((await run(rootDir, ['run', ...deploymentFlags({ prod }), functionPath(rootDir, 'billing', 'resyncEntitlements'), JSON.stringify(args)], { timeout: args.entityId ? ENTITY_TIMEOUT_MS : RESYNC_TIMEOUT_MS })).stdout)
+    JSON.parse((await run(rootDir, ['run', ...deploymentFlags({ prod }), 'backend:resyncEntitlements', JSON.stringify(args)], { timeout: args.entityId ? ENTITY_TIMEOUT_MS : RESYNC_TIMEOUT_MS })).stdout)
   const read: ResyncedEntity[] = []
   try {
     if (entities.length === 0) return { ...base, entities: read, ...sweepFields(await call({})) }

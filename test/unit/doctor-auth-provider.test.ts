@@ -76,4 +76,13 @@ describe('auth-provider', () => {
     expect(found.some(entry => entry.capability === 'billing')).toBe(false)
     expect(await runDoctorChecks(rootDir, { prod: false, only: ['billing'] })).toEqual([])
   })
+
+  it('checks no backend.ts, generated config, managed file or lock, which Convex Auth mode does not run', async () => {
+    const layout = ['backend-file', 'config-file', 'managed-files', 'api-lock']
+    app(`export default { backend: { auth: 'convex-auth' } }\n`)
+    writeFileSync(join(rootDir, 'backend/auth.ts'), 'export {}\n')
+    expect((await runDoctorChecks(rootDir, { prod: false })).filter(entry => layout.includes(entry.id))).toEqual([])
+    app(`export default { backend: {} }\n`)
+    expect((await runDoctorChecks(rootDir, { prod: false })).map(entry => entry.id)).toContain('backend-file')
+  })
 })

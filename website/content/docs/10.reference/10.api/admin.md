@@ -328,7 +328,7 @@ A workspace in full, read-only.
 
 ### AdminApi
 
-The public reads `backend/admin.ts` re-exports, behind `useAdmin` and the admin console.
+The public reads `backend/admin.ts` re-exports, behind `useAdminDirectory` and the admin console.
 
 #### Properties
 
@@ -785,7 +785,7 @@ import { components } from './_generated/api'
 
 const admin = setupAdmin(components)
 
-// The reads behind useAdmin and the admin console (/admin).
+// The reads behind useAdminDirectory and the admin console (/admin).
 export const { listUsers, getUser, listWorkspaces, getWorkspace } = admin.api
 ```
 

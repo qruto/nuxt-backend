@@ -1,10 +1,8 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { moveManagedFiles } from '../../src/cli/upgrade/layout'
 import { BACKEND_FILE_TEMPLATES } from '../../src/templates'
+import { readConvexConfigDrift } from '../../src/convex-config'
 
 const packageJsonPath = fileURLToPath(new URL('../../package.json', import.meta.url))
 const websiteBackendTsconfigPath = fileURLToPath(new URL('../../website/backend/tsconfig.json', import.meta.url))
@@ -103,24 +101,13 @@ describe('scaffold templates', () => {
 })
 
 describe('website app', () => {
-  it('mounts its backend with the exact 0.6 scaffold, which upgrade replaces with the managed file', () => {
-    // The docs site's backend is the reference consumer, still on the 0.6
-    // layout: its convex.config.ts is 0.6's default template verbatim, plus
-    // the two components it imports directly and the presence component
-    // Panels mounts. upgrade recognizes that text and replaces it.
-    const target = fileURLToPath(new URL('../../website/backend/convex.config.ts', import.meta.url))
-    const own = /^(?:import (?:aggregate|migrations|presence) from .*|app\.use\((?:aggregate|migrations|presence)\)|\/\/ The playground's own: .*|\/\/ backfills \(migrations\.ts\).*)\n/gm
-    const root = mkdtempSync(join(tmpdir(), 'website-convex-config-'))
-    try {
-      mkdirSync(join(root, 'backend'))
-      writeFileSync(join(root, 'backend/auth.ts'), 'export {}\n')
-      writeFileSync(join(root, 'backend/convex.config.ts'), readFileSync(target, 'utf-8').replace(own, ''))
-      expect(moveManagedFiles(root)).toMatchObject({ moved: true, replaced: ['backend/convex.config.ts'] })
-      expect(readFileSync(join(root, 'backend/convex.config.ts'), 'utf-8')).toBe(BACKEND_FILE_TEMPLATES['convex.config.ts'])
-    }
-    finally {
-      rmSync(root, { recursive: true, force: true })
-    }
+  it('mounts every component the managed convex.config.ts mounts, and presence beside them', async () => {
+    // The docs site's backend is Panels': its convex.config.ts is the app's
+    // own, the managed file without its marker line, with the presence
+    // component Panels mounts for who else has a strip open.
+    const drift = await readConvexConfigDrift(fileURLToPath(new URL('../../website', import.meta.url)))
+    expect(drift).toMatchObject({ missingMounts: [], usedButUnmounted: [], unreadable: [] })
+    expect(drift.mounts.find(mount => mount.name === 'presence')).toMatchObject({ mounted: true, scaffold: false })
   })
 
   it('does not enable React JSX in backend functions', () => {

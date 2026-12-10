@@ -1408,7 +1408,7 @@ const startFreePlan: PackagedApi["startFreePlan"];
 const submitContactMessage: PackagedApi["submitContactMessage"];
 ```
 
-`backend:submitContactMessage`: a public action of email.
+`backend:submitContactMessage`: a public action of email, with the `email.contact` key.
 
 ***
 

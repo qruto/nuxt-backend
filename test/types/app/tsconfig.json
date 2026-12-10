@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  // The `types-app` vitest project's program: an app's own data model on
+  // `Register`. Apart from test/types/tsconfig.json, whose program carries
+  // Nuxt's declarations — and through them the website's codegen, which
+  // declares the website's data model on the same interface; one program
+  // holds one app's. It inherits the root config's `paths`, so
+  // `nuxt-backend/*` is the sources here too.
+  "extends": "../../../tsconfig.json",
+  // Node's globals, which the package's server code reads (`process.env`).
+  "compilerOptions": { "types": ["node"] },
+  "include": ["../define-backend.test-d.ts"],
+  "exclude": ["../../../node_modules", "../../../dist"]
+}

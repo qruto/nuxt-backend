@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -86,14 +86,44 @@ describe('scaffoldBackendFiles options', () => {
   })
 
   it('leaves an app on the 0.6 layout as it is, unless it is moving it', () => {
+    const auth = 'import { setupAuth } from \'nuxt-backend/auth\'\n'
     mkdirSync(join(rootDir, 'backend'))
-    writeFileSync(join(rootDir, 'backend/auth.ts'), 'export {}\n')
+    writeFileSync(join(rootDir, 'backend/auth.ts'), auth)
 
     expect(scaffoldBackendFiles(rootDir, { log: () => {} })).toEqual([])
     expect(readdirSync(join(rootDir, 'backend'))).toEqual(['auth.ts'])
 
     expect(scaffoldBackendFiles(rootDir, { move: true, log: () => {} })).toContain('backend/backend.ts')
-    expect(readFileSync(join(rootDir, 'backend/auth.ts'), 'utf-8')).toBe('export {}\n')
+    expect(readFileSync(join(rootDir, 'backend/auth.ts'), 'utf-8')).toBe(auth)
+  })
+
+  it('takes a file only 0.6 generated for the 0.6 layout, with no import to read', () => {
+    mkdirSync(join(rootDir, 'backend'))
+    writeFileSync(join(rootDir, 'backend/paths.generated.ts'), 'export const paths = {}\n')
+    expect(scaffoldBackendFiles(rootDir, { log: () => {} })).toEqual([])
+  })
+
+  it('scaffolds a Convex app whose own files carry 0.6\'s names but import nothing of the package', () => {
+    mkdirSync(join(rootDir, 'backend'))
+    writeFileSync(join(rootDir, 'backend/functions.ts'), 'import { query } from \'./_generated/server\'\nexport const ping = query({ handler: async () => \'pong\' })\n')
+    writeFileSync(join(rootDir, 'backend/auth.ts'), 'export const owner = \'me\'\n')
+    expect(scaffoldBackendFiles(rootDir, { log: () => {} })).toContain('backend/backend.ts')
+  })
+
+  it('writes nothing into a Convex Auth backend, its auth.ts included, even when moving', () => {
+    cpSync(join(__dirname, '../../examples/convex-auth/backend'), join(rootDir, 'backend'), { recursive: true })
+    const before = readdirSync(join(rootDir, 'backend')).sort()
+    expect(scaffoldBackendFiles(rootDir, { log: () => {} })).toEqual([])
+    expect(scaffoldBackendFiles(rootDir, { move: true, log: () => {} })).toEqual([])
+    expect(readdirSync(join(rootDir, 'backend')).sort()).toEqual(before)
+  })
+
+  it('init in a Convex Auth app writes none of the backend files, and says why', async () => {
+    cpSync(join(__dirname, '../../examples/convex-auth/backend'), join(rootDir, 'backend'), { recursive: true })
+    await run(['init'])
+    expect(existsSync(join(rootDir, 'backend/backend.ts'))).toBe(false)
+    expect(existsSync(join(rootDir, 'backend/http.ts'))).toBe(false)
+    expect(vi.mocked(console.log).mock.calls.flat().join('\n')).toContain('This app runs Convex Auth')
   })
 })
 

@@ -1171,7 +1171,8 @@
       "kind": "action",
       "visibility": "public",
       "args": "878e7c9d0ef101e6",
-      "returns": "659c95f1433090dc"
+      "returns": "659c95f1433090dc",
+      "needs": "email.contact"
     },
     {
       "name": "subscribePush",

@@ -74,18 +74,6 @@
           "to": "/docs/reference/cli/diagnostics#convex-codegen"
         },
         {
-          "name": "paths-file",
-          "to": "/docs/reference/cli/diagnostics#paths-file"
-        },
-        {
-          "name": "brand-file",
-          "to": "/docs/reference/cli/diagnostics#brand-file"
-        },
-        {
-          "name": "labels-file",
-          "to": "/docs/reference/cli/diagnostics#labels-file"
-        },
-        {
           "name": "backend-file",
           "to": "/docs/reference/cli/diagnostics#backend-file"
         },
@@ -1741,9 +1729,9 @@
       "kind": "Findings",
       "items": [
         {
-          "name": "122 in all",
+          "name": "119 in all",
           "to": "/docs/reference/cli/diagnostics",
-          "label": "122 findings in all"
+          "label": "119 findings in all"
         }
       ]
     }

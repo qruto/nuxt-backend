@@ -6,7 +6,7 @@ import { internalMutation } from './_generated/server'
 // Who else has a strip open, live (app/components/StripViewers.vue). A
 // strip's room is `strip:<id>`, and it lets in the members of the strip's
 // workspace only: the same people who may open the strip. Membership is read
-// fresh from the member table, as `workspace` functions read it, because a
+// fresh from the member table, as `member` functions read it, because a
 // removed member's sign-in can still name the workspace for a while.
 export const { list, heartbeat, disconnect, presence } = setupPresence(components, {
   canJoin: async ({ roomId, userId, claims }, ctx) => {
@@ -22,8 +22,9 @@ export const { list, heartbeat, disconnect, presence } = setupPresence(component
 })
 
 // A heartbeat lets people in but never takes them out, so the mutations that
-// take access away do: hiding a strip empties its room (admin.ts), and a
-// member removed from a workspace leaves its strips' rooms (auth.ts).
+// take access away do: hiding a strip empties its room (the `admin` key of
+// backend.ts), and a member removed from a workspace leaves its strips' rooms
+// (its `auth` key).
 export const leaveWorkspace = internalMutation({
   args: { workspaceId: v.string(), userId: v.string() },
   handler: async (ctx, { workspaceId, userId }) => {

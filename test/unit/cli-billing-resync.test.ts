@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -66,17 +66,6 @@ describe('billing resync', () => {
     expect(report).toMatchObject({ status: 'missing', queued: 0 })
     expect(report.note).toContain('the deployment has no backend:resyncEntitlements')
     expect(report.note).toContain('must keep `export * from \'nuxt-backend/api\'`')
-    expect(process.exitCode).toBe(1)
-  })
-
-  it('runs billing:resyncEntitlements in an app on the scaffolded layout, and names the export it lacks', async () => {
-    mkdirSync(join(dir, 'backend'))
-    writeFileSync(join(dir, 'backend', 'auth.ts'), 'export {}\n')
-    vi.mocked(runConvex).mockRejectedValueOnce(new ConvexCliError('convex run exited with code 1', { code: 1, signal: null, timedOut: false, stderrTail: '• billing:syncProducts', missingFunction: true }))
-    const report = await resync()
-    expect(vi.mocked(runConvex).mock.calls[0]![1]).toEqual(['run', 'billing:resyncEntitlements', '{}'])
-    expect(report).toMatchObject({ status: 'missing', queued: 0 })
-    expect(report.note).toContain('Add `resyncEntitlements` to the names billing.ts re-exports from `billing.api`')
     expect(process.exitCode).toBe(1)
   })
 

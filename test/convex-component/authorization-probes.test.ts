@@ -26,8 +26,9 @@ import { GAPS } from './authorization-gaps'
 
 const SCAFFOLD = '../fixtures/registration/backend/'
 // The deployment config is no module of functions, and its component
-// imports are for the Convex bundler only.
-const scaffold = import.meta.glob(['../fixtures/registration/backend/*.ts', '!**/convex.config.ts', '!**/auth.config.ts'])
+// imports are for the Convex bundler only. backend.ts is the module's to read
+// (test/module/registration.test.ts): this registry is 0.6's files.
+const scaffold = import.meta.glob(['../fixtures/registration/backend/*.ts', '!**/convex.config.ts', '!**/auth.config.ts', '!**/backend.ts', '!**/config.generated.ts'])
 const testApp = defineBackendTestApp(defineSchema({}), {
   ...scaffold,
   // convex-test finds the functions' root by its `_generated` directory.

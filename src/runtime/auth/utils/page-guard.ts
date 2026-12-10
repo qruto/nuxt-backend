@@ -59,18 +59,22 @@ function memberRole(member: unknown): string | null {
 /** The features read: the plan's benefits of the caller's billing entity, the active workspace by default; `null` for a caller it does not know. */
 type FeaturesQuery = FunctionReference<'query', 'public', Record<string, never>, { benefits?: Array<{ metadata?: Record<string, unknown> }> } | null>
 
-/** The read before the app provides its `api`: the 0.6 layout's `backend/billing.ts`. */
-const SCAFFOLDED_FEATURES = makeFunctionReference<'query', Record<string, never>, { benefits?: Array<{ metadata?: Record<string, unknown> }> } | null>('billing:getFeatures')
+/**
+ * The read where the provided `api` has no `billing` namespace (billing is
+ * off in `backend.ts`, or nothing is provided yet): the packaged
+ * `backend:getFeatures`, which refuses while billing is off, so a feature
+ * grants nothing.
+ */
+const PACKAGED_FEATURES = makeFunctionReference<'query', Record<string, never>, { benefits?: Array<{ metadata?: Record<string, unknown> }> } | null>('backend:getFeatures')
 
 /**
- * The features read `useFeatures` reads, where the app's layout puts it:
- * the `billing` namespace of the provided `api`, which is `api.backend`
- * on the `backend.ts` layout.
+ * The features read `useFeatures` reads: the `billing` namespace of the
+ * provided `api`, which is `api.backend` once `backend.ts` sets `billing`.
  *
  * @internal
  */
 export function featuresQuery(nuxtApp: NuxtApp): FeaturesQuery {
-  return nuxtApp.vueApp.runWithContext(() => useApiNamespace<{ getFeatures?: FeaturesQuery }>('billing')?.getFeatures) ?? SCAFFOLDED_FEATURES
+  return nuxtApp.vueApp.runWithContext(() => useApiNamespace<{ getFeatures?: FeaturesQuery }>('billing')?.getFeatures) ?? PACKAGED_FEATURES
 }
 
 /** Whether a features answer grants `feature`; nothing read grants nothing. */
@@ -88,7 +92,7 @@ function granted(features: { benefits?: Array<{ metadata?: Record<string, unknow
  *
  * @internal
  */
-export async function serverSubject(context: PageGuardContext, features: FeaturesQuery = SCAFFOLDED_FEATURES): Promise<AccessSubject | null> {
+export async function serverSubject(context: PageGuardContext, features: FeaturesQuery = PACKAGED_FEATURES): Promise<AccessSubject | null> {
   if (!context.event) return null
   const { convexBetterAuthNuxt } = await import('nuxt-convex-module/better-auth/server')
   const auth = convexBetterAuthNuxt(context.event)

@@ -61,23 +61,38 @@ export function useApiNamespace<T = Record<string, unknown>>(name: string): T | 
 
 const warned = new Set<string>()
 
+/** The namespaces a key of `defineBackend` turns on: provided only once `backend.ts` sets it. */
+const KEYED = new Set(['billing', 'ai', 'referrals'])
+
+/** The namespaces that are files of the app's own, not the package's. */
+const OWN_FILES = new Set(['jobs', 'presence'])
+
 /**
- * Resolve a scaffolded `backend/<name>.ts` function namespace, warning once
- * per namespace in dev when it is missing. Composables bind to the scaffolded
- * files by name — renaming `backend/billing.ts` (or trimming its exports)
- * otherwise degrades `useBilling()` to silent undefineds with nothing in the
- * console. `nuxt-backend doctor` performs the deployment-side version of this
- * check against the required export contract.
+ * Say in the console that the app serves no `name` functions, why, and
+ * what turns them on. `useBackendNamespace` calls it once per namespace,
+ * in dev.
+ *
+ * @internal
+ */
+export function warnMissingNamespace(name: string, composable: string): void {
+  const found = `[nuxt-backend] ${composable}() found no \`${name}\` functions:`
+  if (KEYED.has(name)) console.warn(`${found} ${name} is off in backend/backend.ts. Add the \`${name}\` key to defineBackend there (or pass { api } explicitly). Until then its queries stay undefined and its actions throw.`)
+  else if (OWN_FILES.has(name)) console.warn(`${found} backend/${name}.ts is not deployed. Add it (or pass { api } explicitly). Until then its queries stay undefined and its actions throw.`)
+  else console.warn(`${found} the app's api is not generated yet. Run \`npx nuxt-backend dev\` once (or pass { api } explicitly). Until then its queries stay undefined and its actions throw.`)
+}
+
+/**
+ * Resolve a packaged function namespace (`'billing'`), warning once per
+ * namespace in dev when the app does not serve it. A keyed domain's
+ * namespace is provided only once `backend.ts` sets its key, so
+ * `useBilling()` in an app with billing off would otherwise degrade to
+ * silent undefineds with nothing in the console.
  */
 export function useBackendNamespace<T>(name: string, composable: string, api?: T): T {
   const resolved = api ?? useApiNamespace<T>(name)
   if (resolved === undefined && import.meta.dev && !warned.has(name)) {
     warned.add(name)
-    console.warn(
-      `[nuxt-backend] ${composable}() found no \`${name}\` function namespace. `
-      + `Expected backend/${name}.ts with its scaffolded exports deployed — restore it with \`npx nuxt-backend init\` `
-      + `(or pass { api } explicitly). Until then its queries stay undefined and its actions throw.`,
-    )
+    warnMissingNamespace(name, composable)
   }
   return (resolved ?? {}) as T
 }

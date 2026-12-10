@@ -42,13 +42,4 @@ describe('the package stylesheets', () => {
     backend('makeOptions()')
     expect([...await styledCapabilities(root)]).toEqual(['auth', 'billing', 'notifications'])
   })
-
-  it('detect billing by its file in a 0.6 app', async () => {
-    root = mkdtempSync(join(tmpdir(), 'nb-styles-'))
-    mkdirSync(join(root, 'backend'))
-    writeFileSync(join(root, 'backend/auth.ts'), 'export {}\n')
-    expect([...await styledCapabilities(root)]).toEqual(['auth'])
-    writeFileSync(join(root, 'backend/billing.ts'), '')
-    expect([...await styledCapabilities(root)]).toEqual(['auth', 'billing'])
-  })
 })

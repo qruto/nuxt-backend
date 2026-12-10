@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { finding, type PreflightFinding } from '../../findings'
 import { resolveFunctionsDir } from '../../scaffold'
-import { byLayout } from '../../layout'
+import { BACKEND_FILE } from '../../backend-file'
 
 // --- doctor: the growth funnel's activation step ---
 
@@ -36,7 +36,7 @@ function backendSources(dir: string): string[] {
  */
 export function activationFindings(rootDir: string): PreflightFinding[] {
   const dir = join(rootDir, resolveFunctionsDir(rootDir))
-  const auditFile = join(dir, byLayout(rootDir, 'backend.ts', 'audit.ts'))
+  const auditFile = join(dir, BACKEND_FILE)
   if (!existsSync(auditFile)) return []
   const kind = ACTIVATION.exec(codeOf(auditFile))?.[1]
   if (!kind) return []
@@ -49,7 +49,7 @@ export function activationFindings(rootDir: string): PreflightFinding[] {
   return [finding(
     'analytics-activation',
     'warn',
-    `${byLayout(rootDir, 'defineBackend({ events: { activation } })', 'setupAudit({ activation })')} names ${kind}, which no backend file records: the growth funnel's activation step stays at zero.`,
-    `Record it where a person first gets value: \`await ${byLayout(rootDir, 'backend.events', 'audit')}.recordBackendEvent(ctx, { type: '${kind}' })\`, or name the kind you do record.`,
+    `defineBackend({ events: { activation } }) names ${kind}, which no backend file records: the growth funnel's activation step stays at zero.`,
+    `Record it where a person first gets value: \`await backend.events.recordBackendEvent(ctx, { type: '${kind}' })\`, or name the kind you do record.`,
   )]
 }

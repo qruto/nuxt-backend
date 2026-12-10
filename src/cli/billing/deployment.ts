@@ -3,7 +3,7 @@ import { billingEnvironment } from '../../convex/core/environment'
 import { deploymentBackendEnvironment, deploymentEnvNames, deploymentFunctionSpec } from '../../env-push'
 import { isHttpUrl } from '../../preflight'
 import type { Environment } from './provider'
-import { BACKEND_MODULE } from '../../layout'
+import { BACKEND_MODULE } from '../../backend-file'
 
 // Where `billing sync` writes: the deployment the Convex CLI acts on, read
 // before anything is written; the webhook endpoint that belongs to it; and

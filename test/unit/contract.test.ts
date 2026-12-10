@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { lockOf, packagedFunctions } from '../../src/api-lock'
-import { missingContractFunctions, REQUIRED_FUNCTION_EXPORTS, scaffoldedContract } from '../../src/contract'
+import { missingContractFunctions, REQUIRED_FUNCTION_EXPORTS } from '../../src/contract'
 
 /**
  * The functions the CLI runs on a deployment (`convex run backend:<name>`),
@@ -10,11 +10,10 @@ import { missingContractFunctions, REQUIRED_FUNCTION_EXPORTS, scaffoldedContract
 const RUN_BY_THE_CLI = ['syncProducts', 'startFreePlan', 'runGiftSweep', 'runBillingEffects', 'previewEmails', 'sendEmailPreview', 'syncEmail', 'deliverNotification', 'eraseAccountData']
 
 /**
- * On the 0.7 layout the contract doctor verifies is the lock, built from the
- * package's list of functions; on the 0.6 layout it is
- * REQUIRED_FUNCTION_EXPORTS. Every name the composables call must be a public
- * function of the list, so the star of `backend.ts` still serves it —
- * otherwise a composable would read a function no app deploys.
+ * The contract doctor verifies is the lock, built from the package's list of
+ * functions. Every name the composables call (REQUIRED_FUNCTION_EXPORTS) must
+ * be a public function of the list, so the star of `backend.ts` still serves
+ * it — otherwise a composable would read a function no app deploys.
  */
 describe('REQUIRED_FUNCTION_EXPORTS ↔ the package\'s functions', () => {
   const functions = packagedFunctions()
@@ -32,17 +31,6 @@ describe('REQUIRED_FUNCTION_EXPORTS ↔ the package\'s functions', () => {
 })
 
 describe('missingContractFunctions', () => {
-  const everything = new Set(scaffoldedContract())
-
-  it('reports nothing for a full deployment', () => {
-    expect(missingContractFunctions(everything)).toEqual([])
-  })
-
-  it('names every missing function with its module', () => {
-    const deployed = new Set([...everything].filter(id => id !== 'billing:getCredits' && id !== 'email:getEmailStatus'))
-    expect(missingContractFunctions(deployed)).toEqual(['billing:getCredits', 'email:getEmailStatus'])
-  })
-
   it('measures a deployment against the contract it is given', () => {
     const contract = ['backend:getPricing', 'backend:getCredits', 'backend:getEmailStatus']
     expect(missingContractFunctions(new Set(contract), contract)).toEqual([])

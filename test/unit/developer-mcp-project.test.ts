@@ -123,19 +123,6 @@ describe('the project tools, as an agent calls them', () => {
     await close()
   })
 
-  it('functions: the scaffold\'s exports, each under its own module, in an app on the scaffolded layout', async () => {
-    mkdirSync(join(dir, 'backend'))
-    writeFileSync(join(dir, 'backend', 'auth.ts'), 'export {}\n')
-    deployment.functions = ['billing.js:getPricing', 'auth.js:listSessions']
-    const { call, close } = await connect()
-    const { functions } = (await call('functions')).data() as { functions: Array<{ name: string, deployed: boolean | null, takes: unknown }> }
-    const named = Object.fromEntries(functions.map(entry => [entry.name, entry]))
-    expect(named['billing:getPricing']).toMatchObject({ deployed: true })
-    expect(named['auth:revokeSession']).toMatchObject({ deployed: false, takes: { recentSignIn: null, impersonation: 'refused', limit: null } })
-    expect(named['backend:getPricing']).toBeUndefined()
-    await close()
-  })
-
   it('catalog: answers why billing sync cannot plan, as a refusal the agent can act on', async () => {
     vi.stubEnv('BILLING_ACCESS_TOKEN', 'polar_oat_sandbox')
     const { call, close } = await connect()

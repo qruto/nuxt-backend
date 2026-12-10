@@ -1,6 +1,7 @@
 import type { EnvDefinition } from 'convex/server'
 import { v } from 'convex/values'
 import { type BackendEnvironment, parseBackendEnvironment } from './core/environment.js'
+import { FORWARDED_ENV } from './core/forwarded-env.js'
 
 // This module imports NOTHING from any `convex.config` — no component
 // definitions, no app helper. Convex discovers its component tree by
@@ -175,8 +176,6 @@ export interface ForwardedEnv<Ref = unknown> {
   EMAIL_WEBHOOK_SECRET: Ref
   MONITORING_DSN: Ref
 }
-
-const FORWARDED_ENV = ['BACKEND_ENVIRONMENT', 'EMAIL_API_KEY', 'EMAIL_FROM', 'EMAIL_WEBHOOK_SECRET', 'MONITORING_DSN'] as const satisfies ReadonlyArray<keyof ForwardedEnv>
 
 /**
  * The app's env references the `backend` component reads, for the managed

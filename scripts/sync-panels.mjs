@@ -64,8 +64,9 @@ export const TEMPLATE_ONLY = [
   // The catalog's ids for the template's own Polar organization; the site
   // syncs its own (`billing sync`), and owns the file.
   /^backend\/billing\.generated\.ts$/,
-  // The pages' paths, which the module writes from each app's `backend.pages`.
-  /^backend\/paths\.generated\.ts$/,
+  // The paths, brand and labels, which the module writes from each app's
+  // nuxt.config and app.config.
+  /^backend\/config\.generated\.ts$/,
   // Tests run against the template (vitest.config.ts there); the site has no
   // runner for them, and Convex would push nothing from them anyway.
   /\.test\.ts$/,
@@ -75,8 +76,8 @@ export const TEMPLATE_ONLY = [
  * Site files the sync never writes nor removes. Its config and its own
  * pages, the docs demos' counter (`::demo-counter`), the try kit's seeding
  * functions, and what is generated for the site's own deployment and config
- * (codegen, the billing ids, the pages' paths the module writes from
- * `backend.pages`). components/ is the docs' too: only the files Panels has
+ * (codegen, the billing ids, the config the module writes from its
+ * nuxt.config and app.config). components/ is the docs' too: only the files Panels has
  * are written there.
  */
 export const OWNED = [
@@ -92,7 +93,7 @@ export const OWNED = [
   /^backend\/counter\.ts$/,
   /^backend\/personas\.ts$/,
   /^backend\/billing\.generated\.ts$/,
-  /^backend\/paths\.generated\.ts$/,
+  /^backend\/config\.generated\.ts$/,
 ]
 
 /** The site's folders the sync owns: a file there that is neither synced nor owned is stale. */

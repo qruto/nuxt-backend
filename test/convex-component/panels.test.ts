@@ -14,7 +14,7 @@ import catalogDefinition from '../../templates/panels/backend/billing.catalog'
 import schema from '../../templates/panels/backend/schema'
 
 // templates/panels/backend, the tutorial's app, run as the app runs: its own
-// strips, storage, jobs and email modules over the scaffold beside them, on
+// strips, demo and jobs modules over its backend.ts, on
 // convex-test (test/helpers/scaffold-backend.ts resolves the imports, so
 // there is no codegen and no deployment). The billing provider is the fake
 // one, with Panels' own catalog synced to it, and every model answers with
@@ -175,13 +175,13 @@ async function drain() {
 
 /** The caller's credit balance, as useCredits reads it. */
 async function balance(caller: Caller): Promise<number | undefined> {
-  return (await caller.query(fn<'query'>('billing:getCredits'), {}) as { meters: Array<{ balance: number }> } | null)?.meters[0]?.balance
+  return (await caller.query(fn<'query'>('backend:getCredits'), {}) as { meters: Array<{ balance: number }> } | null)?.meters[0]?.balance
 }
 
 /** A signed-in person whose workspace bought the 100-credit pack on the provider's checkout. */
 async function withCredits(email: string, options: Parameters<typeof asUser>[1] = {}): Promise<Caller> {
   const caller = await asUser(t, { ...options, email })
-  const { url } = await caller.action(fn<'action'>('billing:generateCheckoutLink'), { productIds: [ids.products.credits100!], origin: SITE, successUrl: `${SITE}/strips` })
+  const { url } = await caller.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [ids.products.credits100!], origin: SITE, successUrl: `${SITE}/strips` })
   await fake.handle(new Request(`${url}/pay`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'origin': FAKE } }))
   await fake.idle()
   return caller
@@ -355,7 +355,7 @@ describe('templates/panels/backend', () => {
     expect(await strip(ada, id)).toMatchObject({ status: 'ready', panels: [{ imageId: first }] })
     expect(await stored(second)).toBe(false)
     expect(await stored(stale)).toBe(false)
-    const inbox = await ada.query(fn<'query'>('notifications:listNotifications'), { paginationOpts: { numItems: 10, cursor: null } }) as { page: Array<{ type: string }> }
+    const inbox = await ada.query(fn<'query'>('backend:listNotifications'), { paginationOpts: { numItems: 10, cursor: null } }) as { page: Array<{ type: string }> }
     expect(inbox.page.filter(item => item.type === 'app.strip_ready')).toHaveLength(1)
     expect(mail.filter(message => message.subject === 'Your strip is ready')).toHaveLength(1)
   })
@@ -376,22 +376,22 @@ describe('templates/panels/backend', () => {
   test('the ready email follows the author\'s channels', async () => {
     const ada = await withCredits('delivered+channels@resend.dev')
     // The kind offers each channel, and the author turns email off.
-    const kinds = await ada.query(fn<'query'>('notifications:getNotificationChannels'), {}) as Array<{ type: string, channels: Array<{ channel: string }> }>
+    const kinds = await ada.query(fn<'query'>('backend:getNotificationChannels'), {}) as Array<{ type: string, channels: Array<{ channel: string }> }>
     expect(kinds.find(kind => kind.type === 'app.strip_ready')?.channels.map(choice => choice.channel)).toEqual(['app', 'email', 'push'])
-    await ada.mutation(fn<'mutation'>('notifications:setNotificationChannel'), { type: 'app.strip_ready', channel: 'email', enabled: false })
+    await ada.mutation(fn<'mutation'>('backend:setNotificationChannel'), { type: 'app.strip_ready', channel: 'email', enabled: false })
     holdTheClock()
     const id = await ada.mutation(fn<'mutation'>('strips:create'), { idea: 'A cat learns to surf' }) as string
     await ada.mutation(fn<'mutation'>('strips:generate'), { id })
     await drain()
     expect(await strip(ada, id)).toMatchObject({ status: 'ready' })
-    const inbox = await ada.query(fn<'query'>('notifications:listNotifications'), { paginationOpts: { numItems: 10, cursor: null } }) as { page: Array<{ type: string }> }
+    const inbox = await ada.query(fn<'query'>('backend:listNotifications'), { paginationOpts: { numItems: 10, cursor: null } }) as { page: Array<{ type: string }> }
     expect(inbox.page).toContainEqual(expect.objectContaining({ type: 'app.strip_ready' }))
     expect(mail.filter(message => message.subject === 'Your strip is ready')).toEqual([])
   })
 
   test('writes each account\'s email in its own language, of the five the package translates', async () => {
     // Through the glob the app runs on, as a module of the template: its imports resolve as an app's do.
-    const { email } = await modules[`${PANELS}email.ts`]!() as { email: { locales: readonly string[], render: (name: 'gift', data: Record<string, unknown>, options: { locale: string }) => Promise<{ subject: string, html?: string }> } }
+    const { backend: { email } } = await modules[`${PANELS}backend.ts`]!() as { backend: { email: { locales: readonly string[], render: (name: 'gift', data: Record<string, unknown>, options: { locale: string }) => Promise<{ subject: string, html?: string }> } } }
     expect(email.locales).toEqual(['en', 'de', 'es', 'fr', 'ru'])
     // The try kit's gift recipient reads German.
     const gift = await email.render('gift', { recipientEmail: 'delivered+trygiftrecipient@resend.dev', purchaserName: 'Gus Giver', item: '100 credits', claimUrl: `${SITE}/` }, { locale: 'de' })
@@ -477,8 +477,8 @@ describe('templates/panels/backend', () => {
     expect(answers.calls).toBe(checked)
     expect(await stored(panel)).toBe(true)
     expect(await strip(ada, id)).toMatchObject({ photoId })
-    expect(await ada.query(fn<'query'>('storage:getFileUrl'), { storageId: photoId })).toEqual(expect.any(String))
-    expect(await grace.query(fn<'query'>('storage:getFileUrl'), { storageId: photoId })).toBeNull()
+    expect(await ada.query(fn<'query'>('backend:getFileUrl'), { storageId: photoId })).toEqual(expect.any(String))
+    expect(await grace.query(fn<'query'>('backend:getFileUrl'), { storageId: photoId })).toBeNull()
   })
 
   test('a strip\'s room lets in its workspace\'s members, read fresh, and a removed member leaves its rooms only', async () => {
@@ -528,11 +528,11 @@ describe('templates/panels/backend', () => {
     // storage, with its URL for the members of the workspace.
     expect(ready.panels[0]!.url).toEqual(expect.any(String))
     expect(await t.query(backend().storage.served, { storageId: ready.panels[0]!.imageId })).toMatchObject({ contentType: 'image/png' })
-    expect(await ada.query(fn<'query'>('storage:getFileUrl'), { storageId: ready.panels[0]!.imageId })).toEqual(expect.any(String))
+    expect(await ada.query(fn<'query'>('backend:getFileUrl'), { storageId: ready.panels[0]!.imageId })).toEqual(expect.any(String))
     expect(await t.run(async ctx => ctx.storage.getUrl(ready.panels[0]!.imageId as never))).toBeNull()
 
     // The strip_ready event reached the inbox, linking to the strip.
-    const inbox = await ada.query(fn<'query'>('notifications:listNotifications'), { paginationOpts: { numItems: 10, cursor: null } }) as { page: Array<{ type: string, link?: string }> }
+    const inbox = await ada.query(fn<'query'>('backend:listNotifications'), { paginationOpts: { numItems: 10, cursor: null } }) as { page: Array<{ type: string, link?: string }> }
     expect(inbox.page).toContainEqual(expect.objectContaining({ type: 'app.strip_ready', link: `/strips/${id}` }))
 
     // The ready email went to the author.
@@ -540,7 +540,7 @@ describe('templates/panels/backend', () => {
     expect(JSON.stringify(mail.find(message => message.subject === 'Your strip is ready')?.to)).toContain('delivered+ready@resend.dev')
 
     // A shared link reads the finished strip for anyone; an unknown token reads nothing.
-    const { url: link } = await ada.mutation(fn<'mutation'>('storage:enableShareLink'), { table: 'strips', id }) as { url: string }
+    const { url: link } = await ada.mutation(fn<'mutation'>('backend:enableShareLink'), { table: 'strips', id }) as { url: string }
     const token = link.split('/').pop()!
     expect(await t.query(fn<'query'>('strips:shared'), { token })).toMatchObject({ idea: 'A cat learns to surf', panels: [{ url: expect.any(String) }] })
     expect(await t.query(fn<'query'>('strips:shared'), { token: 'not-a-token' })).toBeNull()
@@ -589,11 +589,11 @@ describe('templates/panels/backend as the public demo', () => {
     expect(ready.jobId).toBeUndefined()
     // The panel is the app's file: the strip's query reads it for the
     // workspace, the package's own read gives it to nobody.
-    expect(await ada.query(fn<'query'>('storage:getFileUrl'), { storageId: imageId })).toBeNull()
+    expect(await ada.query(fn<'query'>('backend:getFileUrl'), { storageId: imageId })).toBeNull()
     // Nothing reached a model: the day's AI costs are empty.
     expect(await t.query(backend().costs.summary, { since: 0 })).toMatchObject({ usd: 0, runs: 0 })
     // The author still hears it is ready.
-    const inbox = await ada.query(fn<'query'>('notifications:listNotifications'), { paginationOpts: { numItems: 10, cursor: null } }) as { page: Array<{ type: string }> }
+    const inbox = await ada.query(fn<'query'>('backend:listNotifications'), { paginationOpts: { numItems: 10, cursor: null } }) as { page: Array<{ type: string }> }
     expect(inbox.page).toContainEqual(expect.objectContaining({ type: 'app.strip_ready' }))
     // An id that names no canned idea is refused on its field.
     expect(await refusal(ada.mutation(fn<'mutation'>('strips:create'), { ideaId: 'nope' }))).toMatchObject({ code: 'invalid_input', data: { field: 'ideaId' } })
@@ -631,10 +631,10 @@ describe('templates/panels/backend as the public demo', () => {
     const id = await ada.mutation(fn<'mutation'>('strips:create'), { ideaId: 'surfing-cat' }) as string
     await ada.mutation(fn<'mutation'>('strips:generate'), { id })
     expect(await strip(ada, id)).toMatchObject({ status: 'ready' })
-    expect(await refusal(ada.mutation(fn<'mutation'>('storage:enableShareLink'), { table: 'strips', id }))).toMatchObject({ code: 'forbidden', data: { reason: 'cannot_share' } })
+    expect(await refusal(ada.mutation(fn<'mutation'>('backend:enableShareLink'), { table: 'strips', id }))).toMatchObject({ code: 'forbidden', data: { reason: 'cannot_share' } })
     // Off the demo, the same strip shares.
     vi.stubEnv('BACKEND_ENVIRONMENT', '')
-    expect(await ada.mutation(fn<'mutation'>('storage:enableShareLink'), { table: 'strips', id })).toMatchObject({ url: expect.stringContaining(`${SITE}/s/`) })
+    expect(await ada.mutation(fn<'mutation'>('backend:enableShareLink'), { table: 'strips', id })).toMatchObject({ url: expect.stringContaining(`${SITE}/s/`) })
   })
 
   test('the nightly reset deletes strips older than a day with their files, and keeps the cache', async () => {
@@ -651,9 +651,9 @@ describe('templates/panels/backend as the public demo', () => {
     const ownImage = await storeImage(ada.workspaceId)
     await t.run(async ctx => ctx.db.patch(own as never, { status: 'queued', jobId: 'job_own' } as never))
     await t.mutation(internalFn<'mutation'>('strips:savePanel'), { stripId: own, jobId: 'job_own', imageId: ownImage, caption: 'Surf', index: 0, last: true })
-    const photoUrl = () => ada.query(fn<'query'>('storage:getFileUrl'), { storageId: photoId })
+    const photoUrl = () => ada.query(fn<'query'>('backend:getFileUrl'), { storageId: photoId })
     expect(await photoUrl()).toEqual(expect.any(String))
-    const readyNotifications = async () => (await ada.query(fn<'query'>('notifications:listNotifications'), { paginationOpts: { numItems: 10, cursor: null } }) as { page: Array<{ type: string }> }).page.filter(item => item.type === 'app.strip_ready')
+    const readyNotifications = async () => (await ada.query(fn<'query'>('backend:listNotifications'), { paginationOpts: { numItems: 10, cursor: null } }) as { page: Array<{ type: string }> }).page.filter(item => item.type === 'app.strip_ready')
     expect(await readyNotifications()).toHaveLength(2)
 
     // Off the demo the reset does nothing.
@@ -709,7 +709,7 @@ describe('templates/panels/backend as the public demo', () => {
     const cache = await t.run(async ctx => ctx.db.query('cannedStrips').collect())
     const imageId = cache[0]!.panels[0]!.imageId
     expect(await stored(imageId)).toBe(true)
-    expect(await root.query(fn<'query'>('storage:getFileUrl'), { storageId: imageId })).toBeNull()
+    expect(await root.query(fn<'query'>('backend:getFileUrl'), { storageId: imageId })).toBeNull()
     expect(await t.query(backend().account.exportData, { userId: root.userId })).toMatchObject({ files: [] })
     // Drawn already: a second seed queues nothing.
     expect(await root.mutation(fn<'mutation'>('demo:seed'), {})).toEqual({ queued: 0 })

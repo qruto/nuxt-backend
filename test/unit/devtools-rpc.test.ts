@@ -8,7 +8,7 @@ import type { DevtoolsBackendHealth, DevtoolsServerInfo } from '../../src/devtoo
 import { finding } from '../../src/findings'
 import { BACKEND_FILE_TEMPLATES } from '../../src/templates'
 import { readBackendHealth } from '../../src/devtools/health'
-import { PREVIEW_EXPORT, readEmailPreviews, sendEmailPreview } from '../../src/devtools/email-previews'
+import { readEmailPreviews, sendEmailPreview } from '../../src/devtools/email-previews'
 
 // The Convex CLI, which the email previews run: no test here reaches a deployment.
 const cli = vi.hoisted(() => ({ runConvex: vi.fn() }))
@@ -223,7 +223,7 @@ describe('the bundles', () => {
 describe('getHealth', () => {
   it('reads once a minute, shares one read in flight, and reads again on refresh or invalidate', async () => {
     let reads = 0
-    const health = vi.fn(async () => ({ readAt: clock, mounts: [], missingRoutes: [], maintenance: { status: 'ok', tasks: [] }, reads: ++reads }) as unknown as DevtoolsBackendHealth)
+    const health = vi.fn(async () => ({ readAt: clock, mounts: [], maintenance: { status: 'ok', tasks: [] }, reads: ++reads }) as unknown as DevtoolsBackendHealth)
     const rpc = createDevtoolsRpc({ rootDir, functionsDir: 'backend', buildInfo: () => ({}) as DevtoolsServerInfo, readBackendHealth: health, now: () => clock })
     const [first, second] = await Promise.all([rpc.functions.getHealth(), rpc.functions.getHealth()])
     expect(first).toBe(second)
@@ -240,12 +240,10 @@ describe('getHealth', () => {
     const { mkdirSync } = await import('node:fs')
     mkdirSync(join(rootDir, 'backend'))
     writeFileSync(join(rootDir, 'backend/convex.config.ts'), BACKEND_FILE_TEMPLATES['convex.config.ts']!.replace('app.use(shardedCounter)\n', '').replace('import shardedCounter from \'@convex-dev/sharded-counter/convex.config\'\n', ''))
-    writeFileSync(join(rootDir, 'backend/http.ts'), BACKEND_FILE_TEMPLATES['http.ts']!)
     const health = await readBackendHealth(rootDir, () => 7)
     expect(health.readAt).toBe(7)
     expect(health.mounts.find(mount => mount.name === 'shardedCounter')).toMatchObject({ mounted: false, scaffold: true })
     expect(health.mounts.find(mount => mount.name === 'backend')).toMatchObject({ mounted: true })
-    expect(health.missingRoutes).toEqual([])
     expect(health.maintenance).toMatchObject({ status: 'unavailable', reason: expect.stringContaining('No deployment') })
   })
 })
@@ -292,15 +290,5 @@ describe('the email previews', () => {
     cli.runConvex.mockResolvedValueOnce({ stdout: '"email_1"', stderr: '' })
     expect(await sendEmailPreview(rootDir, { key: 'otp-sign-in', locale: 'fr' })).toEqual({ status: 'sent', to: 'delivered@resend.dev', emailId: 'email_1' })
     expect(cli.runConvex).toHaveBeenLastCalledWith(rootDir, ['run', 'backend:sendEmailPreview', '{"key":"otp-sign-in","to":"delivered@resend.dev","locale":"fr"}'], expect.anything())
-  })
-
-  it('run email:previewEmails in an app on the scaffolded layout, and say which line to add when it does not export them', async () => {
-    const { mkdirSync } = await import('node:fs')
-    mkdirSync(join(rootDir, 'backend'))
-    writeFileSync(join(rootDir, 'backend/auth.ts'), 'export {}\n')
-    writeFileSync(join(rootDir, '.env.local'), 'CONVEX_DEPLOYMENT=dev:brave-fox-123\n')
-    cli.runConvex.mockRejectedValueOnce(Object.assign(new Error('convex run failed'), { stderrTail: 'Could not find public function for \'email:previewEmails\'' }))
-    expect(await readEmailPreviews(rootDir)).toMatchObject({ status: 'missing', reason: expect.stringContaining(PREVIEW_EXPORT) })
-    expect(cli.runConvex).toHaveBeenLastCalledWith(rootDir, ['run', 'email:previewEmails', '{}'], expect.anything())
   })
 })

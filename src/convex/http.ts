@@ -1,6 +1,7 @@
 import { httpActionGeneric, httpRouter, type HttpRouter } from 'convex/server'
 import { onEntityCreated, onEntityDeleting } from './auth/entities.js'
 import { DEFAULT_HEALTH_PATH } from './core/constants.js'
+import { DORMANT_ROUTES, isDormant } from './core/dormant.js'
 import { SIGNED_URL_PATH } from './data/files.js'
 import { UNSUBSCRIBE_ROUTE } from './email/preferences/index.js'
 import { healthRoute } from './core/health.js'
@@ -130,13 +131,19 @@ function missingParts(options: RegisterBackendRoutesOptions): string[] {
  * ```
  */
 export function registerBackendRoutes(http: HttpRouter, options: RegisterBackendRoutesOptions): void {
+  // `backend.billing` and `backend.ai` of an app without the key: their routes refuse with 503, as the managed router's do.
+  const parts: RegisterBackendRoutesOptions = {
+    ...options,
+    billing: isDormant(options.billing) ? DORMANT_ROUTES.billing : options.billing,
+    ai: isDormant(options.ai) ? DORMANT_ROUTES.ai : options.ai,
+  }
   // Checked before anything mounts, so a half-registered router never deploys.
-  const missing = missingParts(options)
+  const missing = missingParts(parts)
   if (missing.length > 0) {
     throw new Error(`[nuxt-backend] registerBackendRoutes is missing ${missing.join(', ')}. Every part is required: a route left out would answer 404 at its first call. If you passed it, an import cycle left it undefined while http.ts loaded.`)
   }
 
-  const { auth, billing, email, ai } = options
+  const { auth, billing, email, ai } = parts
   const registerAuthRoutes = auth.authComponent.registerRoutes as (http: HttpRouter, createAuth: unknown) => void
   registerAuthRoutes(http, auth.createAuth)
   // Each workspace (or account) the auth routes make starts on billing's free plan.

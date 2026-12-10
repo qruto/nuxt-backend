@@ -505,7 +505,7 @@ The composables bind to deployment functions by name, so the scaffolded `backend
 
 A name is only ever added to this contract in a minor release, and the scaffold ships it in the same release, so `doctor` never fails a project that keeps its scaffolded files current.
 
-The components the scaffolded `convex.config.ts` mounts and the route groups its `http.ts` passes to `registerBackendRoutes` follow the same rule: one is added in a minor release, with the scaffold, and `doctor` reports what an older project lacks (`convex-config`) while `doctor --fix` adds it. A scaffold component an app leaves out on purpose is named in a `// nuxt-backend-unmounted: <name>` comment in `convex.config.ts`, and that marker is part of this contract. An optional component (`@convex-dev/crons`, an optional peer dependency that `setupCrons` needs) is never mounted by the scaffold; `doctor` expects it only once a backend file calls for it. An upgrade fixture (`test/unit/upgrade-fixture.test.ts`, over a snapshot of the last published starter) runs that repair on the starter as an earlier release shipped it.
+The components the managed `convex.config.ts` mounts follow the same rule: one is added in a minor release, with the scaffold, and `doctor` reports what an older project lacks (`convex-config`) while `doctor --fix` adds it. A scaffold component an app leaves out on purpose is named in a `// nuxt-backend-unmounted: <name>` comment in `convex.config.ts`, and that marker is part of this contract. An optional component (`@convex-dev/crons`, an optional peer dependency that `setupCrons` needs) is never mounted by the scaffold; `doctor` expects it only once a backend file calls for it. An upgrade fixture (`test/unit/upgrade-fixture.test.ts`, over a snapshot of the last published starter) runs that repair on the starter as an earlier release shipped it.
 
 The backend component's maintenance is part of this surface by its windows: what it deletes and after how long, as [Limits and retention](https://nuxt-backend.dev/docs/reference/backend/limits) lists them. A minor release may shorten or lengthen a window and says so in the changelog; a patch release never does. The email record windows are the app's to set (`setupEmail({ retention })`), and a release never overrides a window an app set. A secret email (a sign-in code) leaving no record is part of the promise too: no release starts keeping one.
 
@@ -581,7 +581,6 @@ The backend component's maintenance is part of this surface by its windows: what
   - `api-overrides`
   - `backend-file`
   - `backend-site-url`
-  - `brand-file`
   - `bundle-duplicates`
   - `config-file`
   - `convex-codegen`
@@ -593,10 +592,8 @@ The backend component's maintenance is part of this surface by its windows: what
   - `env-defaults`
   - `env-example`
   - `function-contract`
-  - `labels-file`
   - `managed-files`
   - `name-collisions`
-  - `paths-file`
 - `email`:
   - `deployment-email-api-key`
   - `deployment-email-dev-inbox`

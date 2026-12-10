@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -8,6 +8,7 @@ import { main } from '../../src/cli/main'
 import { PRODUCTION_DEPLOY, type UpgradeReport } from '../../src/cli/upgrade'
 import { migrateData } from '../../src/cli/upgrade/data'
 import { REPLACED_FILES } from '../../src/cli/upgrade/layout'
+import { repairProjectFiles } from '../../src/cli/repair'
 import { backfillPools, POOL_BACKFILL } from '../../src/cli/upgrade/pools'
 import { ConvexCliError, runConvex } from '#hub/convex-cli'
 import { PACKAGE_MIGRATIONS, type PackageMigrationStatus } from '../../src/convex/core/package-migrations'
@@ -254,6 +255,45 @@ describe('a starter of the installed version', () => {
     expect(report.scaffold).toMatchObject({ written: [], changes: [] })
     expect(report.layout).toEqual({ moved: false, replaced: [], kept: [], delete: [] })
     expect(report.lock).toEqual({ added: [], removed: [], changed: [] })
+  })
+})
+
+describe('a Convex Auth app (examples/convex-auth)', () => {
+  beforeEach(() => {
+    dir = mkdtempSync(join(parent, 'convex-auth-'))
+    cpSync(join(__dirname, '../../examples/convex-auth'), dir, { recursive: true, filter: source => !/[/\\](?:node_modules|\.nuxt|\.output|\.env\.local)(?:[/\\]|$)/.test(source) })
+  })
+
+  it('is not taken for a 0.6 app: upgrade writes none of the package\'s files, moves nothing and locks nothing', async () => {
+    const before = snapshot()
+    const planned = await upgradeJson('--dry-run')
+    expect(planned.scaffold).toMatchObject({ written: [], changes: [] })
+    expect(planned.layout).toEqual({ moved: false, replaced: [], kept: [], delete: [] })
+    const report = await upgradeJson()
+    expect(report.scaffold).toMatchObject({ written: [], changes: [] })
+    expect(report.layout).toMatchObject({ moved: false, replaced: [] })
+    expect(snapshot()).toEqual(before)
+  })
+
+  it('doctor --fix repairs what applies, and writes no backend file', async () => {
+    const before = snapshot()
+    expect(await repairProjectFiles(dir)).toEqual({ written: [], changes: [] })
+    expect(snapshot()).toEqual(before)
+  })
+})
+
+describe('a Convex app with a functions.ts of its own', () => {
+  beforeEach(() => {
+    dir = mkdtempSync(join(parent, 'own-functions-'))
+    cpSync(join(__dirname, '../../templates/starter'), dir, { recursive: true, filter: source => !/[/\\](?:node_modules|\.nuxt|\.output|\.env\.local|backend)(?:[/\\]|$)/.test(source) })
+    mkdirSync(join(dir, 'backend'))
+    writeFileSync(join(dir, 'backend/functions.ts'), 'import { query } from \'./_generated/server\'\n\nexport const ping = query({ handler: async () => \'pong\' })\n')
+  })
+
+  it('gets the 0.7 files from doctor --fix, its own file kept', async () => {
+    const repair = await repairProjectFiles(dir)
+    expect(repair.written).toContain('backend/backend.ts')
+    expect(readFileSync(join(dir, 'backend/functions.ts'), 'utf-8')).toContain('export const ping')
   })
 })
 

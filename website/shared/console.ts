@@ -87,6 +87,7 @@ export const CONSOLE_DETENTS: ConsoleDetent[] = [
       { id: 'ai-moderation-images', status: 'pass', title: 'Image checks and the safety classifier', message: 'No backend file checks images with the safety classifier.' },
       { id: 'ai-moderation-providers', status: 'pass', title: 'Moderation providers', message: 'The backend names no moderation provider: its safety classifier checks content alone.' },
       { id: 'ai-components', status: 'pass', title: 'Chat and knowledge components', message: 'No backend file declares a chat or a knowledge store.' },
+      { id: 'ai-stream-route', status: 'pass', title: 'AI stream route', message: '/ai/stream is mounted (the unsigned probe was rejected, as expected).' },
     ],
   },
   {
