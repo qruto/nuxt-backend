@@ -14,7 +14,7 @@ import { commerceSuite, json, stubApi, type FakeEvent } from './commerce-suite'
 
 const fixture = vi.hoisted(() => ({
   billing: undefined as Billing | undefined,
-  ids: { 'pro': 'prod_pro_month', 'pro:year': 'prod_pro_year', 'credits100': 'prod_pack_100' },
+  ids: { 'pro': 'prod_pro_month', 'pro:year': 'prod_pro_year', 'basic:year': 'prod_basic_year', 'credits100': 'prod_pack_100' },
 }))
 
 vi.mock('#dist/billing', async () => {
@@ -105,8 +105,8 @@ commerceSuite({
       metadata: { entity_id: entityId },
       ...fields,
     }),
-    yearly(entityId) {
-      return this.subscription(entityId, { product: { id: fixture.ids['pro:year'], price: 12000, currency: 'USD', billing_type: 'recurring', billing_period: 'every-year' }, current_period_end_date: iso(Date.now() + 365 * DAY) })
+    yearly(entityId, plan = 'pro') {
+      return this.subscription(entityId, { product: { id: fixture.ids[`${plan}:year`], price: plan === 'pro' ? 12000 : 6000, currency: 'USD', billing_type: 'recurring', billing_period: 'every-year' }, current_period_end_date: iso(Date.now() + 365 * DAY) })
     },
     // A period ending later than the one held is the next: it starts where the last one ended.
     renewed: (subscription, periodEnd) => changed(subscription, { ...(periodEnd > Date.parse(String(subscription.current_period_end_date)) ? { current_period_start_date: subscription.current_period_end_date } : {}), current_period_end_date: iso(periodEnd) }),

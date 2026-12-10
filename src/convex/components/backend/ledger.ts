@@ -122,6 +122,28 @@ const vGrantCredits = {
    * grants nothing.
    */
   paidBy: v.optional(v.object({ subscriptionId: v.string(), since: v.number() })),
+  /**
+   * A yearly plan's month: the prefix of the key 0.6 granted the plan's
+   * calendar month under (`cycle:<entityId>:<plan>:`, then `YYYY-MM`). An
+   * open grant of 0.6 under it is the month's own: it takes the new key,
+   * balance and all, and nothing is granted again.
+   */
+  adopts: v.optional(v.string()),
+}
+
+/** 0.6's key of a plan's calendar month: `cycle:<entityId>:<plan>:<YYYY-MM>`. */
+const LEGACY_MONTH = /^\d{4}-\d{2}$/
+
+/** The latest open grant 0.6 made of the plan's month under `prefix`, on this meter: one per entity and plan. */
+async function legacyMonth(ctx: MutationCtx, userId: string, meterId: string, prefix: string): Promise<Doc<'billingCreditGrants'> | null> {
+  const grants = ctx.db.query('billingCreditGrants').withIndex('userId_meterId', q => q.eq('userId', userId).eq('meterId', meterId)).order('desc')
+  let read = 0
+  for await (const grant of grants) {
+    if (++read > PLAN_GRANTS_READ) break
+    if (grant.source !== 'plan' || !grant.externalId.startsWith(prefix)) continue
+    return grant.closed === undefined && LEGACY_MONTH.test(grant.externalId.slice(prefix.length)) ? grant : null
+  }
+  return null
 }
 
 /** The order a grant is paid by: a yearly plan's month's, read now; the order named; or none. */
@@ -130,18 +152,30 @@ async function payerOf(ctx: MutationCtx, paidBy: GrantCreditsArgs['paidBy'], ord
   return orderId === undefined ? null : { orderId, status: 'paid' as const }
 }
 
+/**
+ * Whether the grant under `externalId` was made already: `'made'` under
+ * that key, `'adopted'` when 0.6's grant of the month (`adopts`) takes the
+ * key now, `null` when it is still to make.
+ */
+async function grantMade(ctx: MutationCtx, { userId, meterId, externalId, paidBy, adopts }: Pick<GrantCreditsArgs, 'userId' | 'meterId' | 'externalId' | 'paidBy' | 'adopts'>): Promise<'made' | 'adopted' | null> {
+  if (await ctx.db.query('billingCreditGrants').withIndex('externalId', q => q.eq('externalId', externalId)).first()) return 'made'
+  const legacy = adopts ? await legacyMonth(ctx, userId, meterId, adopts) : null
+  if (!legacy) return null
+  await ctx.db.patch('billingCreditGrants', legacy._id, { externalId, ...(paidBy ? { subscriptionId: paidBy.subscriptionId } : {}) })
+  return 'adopted'
+}
+
 /** What {@link grantCreditsIn} takes: `grantCredits`'s arguments, and the subscription a plan's grant is for (the billing pipeline's), which its end lapses. */
 type GrantCreditsArgs = ObjectType<typeof vGrantCredits> & { subscriptionId?: string }
 
-/** {@link grantCredits} in the caller's transaction: the billing pipeline's `order.grant`. */
-export async function grantCreditsIn(ctx: MutationCtx, { userId, meterId, amount, externalId, source, rollover, cycleStart, cycleEnd, keep, orderId, paidBy, subscriptionId }: GrantCreditsArgs): Promise<{ granted: boolean, balance: number }> {
+/** {@link grantCredits} in the caller's transaction: the billing pipeline's `order.grant`. `adopted`: a grant 0.6 made of the month took the key instead. */
+export async function grantCreditsIn(ctx: MutationCtx, { userId, meterId, amount, externalId, source, rollover, cycleStart, cycleEnd, keep, orderId, paidBy, subscriptionId, adopts }: GrantCreditsArgs): Promise<{ granted: boolean, balance: number, adopted?: boolean }> {
   if (!Number.isFinite(amount) || amount <= 0) throw new Error(`[nuxt-backend] ledger.grantCredits: \`amount\` must be a finite number above zero (got ${amount}).`)
   const row = await entitlementRow(ctx, userId)
   const index = row.meters.findIndex(meter => meter.meterId === meterId)
   const meter = index === -1 ? { meterId, consumedUnits: 0, creditedUnits: 0, balance: 0 } : row.meters[index]!
-  if (await ctx.db.query('billingCreditGrants').withIndex('externalId', q => q.eq('externalId', externalId)).first()) {
-    return { granted: false, balance: meter.balance }
-  }
+  const made = await grantMade(ctx, { userId, meterId, externalId, paidBy, adopts })
+  if (made) return { granted: false, balance: meter.balance, ...(made === 'adopted' ? { adopted: true } : {}) }
   const paying = await payerOf(ctx, paidBy, orderId)
   if (paying && (paying.status === 'refunded' || paying.status === 'disputed')) return { granted: false, balance: meter.balance }
   const lapsed = source === 'plan' ? await lapsePlanGrants(ctx, userId, meter, keep) : 0
@@ -170,7 +204,7 @@ export async function grantCreditsIn(ctx: MutationCtx, { userId, meterId, amount
  */
 export const grantCredits = mutation({
   args: vGrantCredits,
-  returns: v.object({ granted: v.boolean(), balance: v.number() }),
+  returns: v.object({ granted: v.boolean(), balance: v.number(), adopted: v.optional(v.boolean()) }),
   handler: (ctx, args) => grantCreditsIn(ctx, args),
 })
 

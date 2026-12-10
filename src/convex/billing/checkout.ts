@@ -410,8 +410,9 @@ export function createCheckout(
     await requireNoHeldSubscription(ctx, userId, options)
     const profile = await profileOf(ctx, userId)
     const trial = product.kind !== 'plan' || options.trial === false ? undefined : trialDaysOf(options.trial ?? providerTrialOf(product.plan.trial))
+    // Refused before `trialAllowed` claims the owner's one trial: a provider that runs none leaves it unspent.
+    if (trial) requireCapability('trials', 'start a plan with a trial')
     const trialDays = trial && await trialAllowed(ctx, userId, profile, true) ? trial : undefined
-    if (trialDays) requireCapability('trials', 'start a plan with a trial')
     const openedBy = (await ctx.auth?.getUserIdentity())?.subject
     const customerId = await reads.customerId(ctx, userId)
     const returnId = crypto.randomUUID()

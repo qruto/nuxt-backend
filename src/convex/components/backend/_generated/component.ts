@@ -5591,6 +5591,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "mutation",
         "internal",
         {
+          adopts?: string;
           amount: number;
           cycleEnd?: number;
           cycleStart?: number;
@@ -5603,7 +5604,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           source: "plan" | "pack" | "grant";
           userId: string;
         },
-        { balance: number; granted: boolean },
+        { adopted?: boolean; balance: number; granted: boolean },
         Name
       >;
       grantedTo: FunctionReference<
@@ -6689,7 +6690,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "query",
         "internal",
         { before: number },
-        { oldestAt: number | null; pending: number },
+        { mirrored: boolean; oldestAt: number | null; pending: number },
         Name
       >;
       orderOf: FunctionReference<

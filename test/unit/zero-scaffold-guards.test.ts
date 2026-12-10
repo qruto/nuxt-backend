@@ -308,11 +308,18 @@ describe('meterMirrorFindings', () => {
   })
 
   it('passes with nothing waiting, and says nothing when the deployment cannot be read or answers no count', async () => {
-    drift({ pending: 0, oldestAt: null })
-    expect((await meterMirrorFindings(rootDir, { prod: false, now }))[0]).toMatchObject({ id: 'billing-meter-mirror', status: 'pass' })
+    drift({ pending: 0, oldestAt: null, mirrored: true })
+    expect((await meterMirrorFindings(rootDir, { prod: false, now }))[0]).toMatchObject({ id: 'billing-meter-mirror', status: 'pass', message: expect.stringMatching(/has every spend/) })
     drift({})
     expect(await meterMirrorFindings(rootDir, { prod: false, now })).toEqual([])
     vi.mocked(runConvex).mockRejectedValue(new Error('offline'))
     expect(await meterMirrorFindings(rootDir, { prod: false, now })).toEqual([])
+  })
+
+  it('says it does not apply where no spend goes to a provider meter, rather than that the meter has them all', async () => {
+    drift({ pending: 0, oldestAt: null, mirrored: false })
+    const [found] = await meterMirrorFindings(rootDir, { prod: false, now })
+    expect(found!.message).toMatch(/^Not applicable: /)
+    expect(found!.message).not.toMatch(/has every spend/)
   })
 })

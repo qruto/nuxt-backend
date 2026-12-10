@@ -35,7 +35,9 @@ function nextMonth(at: number): number {
  * stepped from the period's start, the last one cut at the period's end.
  * `null` outside the period: before it starts, or once it ended and its
  * renewal has not landed (the renewal's delivery starts the cycle again).
- * A year holds twelve, whatever day it started on.
+ * A year holds twelve, whatever day it started on: a tail shorter than a
+ * day past the last month (Dodo's `next_billing_date` lands seconds after
+ * the anniversary) is that month's, never a thirteenth.
  */
 export function monthOfPeriod(periodStart: number, periodEnd: number | null, at: number): { start: number, end: number } | null {
   if (at < periodStart || (periodEnd !== null && at >= periodEnd)) return null
@@ -44,12 +46,26 @@ export function monthOfPeriod(periodStart: number, periodEnd: number | null, at:
   let months = (to.getUTCFullYear() - from.getUTCFullYear()) * 12 + to.getUTCMonth() - from.getUTCMonth()
   while (months > 0 && addMonths(periodStart, months) > at) months--
   while (addMonths(periodStart, months + 1) <= at) months++
+  if (periodEnd === null) return { start: addMonths(periodStart, months), end: addMonths(periodStart, months + 1) }
+  // In the tail itself: the month before it.
+  if (months > 0 && periodEnd - addMonths(periodStart, months) < DAY_MS) months--
   const end = addMonths(periodStart, months + 1)
-  return { start: addMonths(periodStart, months), end: periodEnd === null ? end : Math.min(end, periodEnd) }
+  return { start: addMonths(periodStart, months), end: periodEnd - end < DAY_MS ? periodEnd : Math.min(end, periodEnd) }
 }
 
-/** One month the cycle grants: the plan's credits, the grant's key and the month's bounds, and for a subscription's month the order that pays for it. */
-type CycleMonth = NonNullable<ReturnType<typeof monthOfPlan>> & { externalId: string, start: number, end: number, paidBy?: { subscriptionId: string, since: number } }
+/**
+ * One month the cycle grants: the plan's credits, the grant's key and the
+ * month's bounds, and for a subscription's month the order that pays for
+ * it and the key 0.6 granted the same plan's month under (`adopts`).
+ */
+type CycleMonth = NonNullable<ReturnType<typeof monthOfPlan>> & { externalId: string, start: number, end: number, paidBy?: { subscriptionId: string, since: number }, adopts?: string }
+
+/** Whether a subscription grants its plan's credits at `now`: a paused one only until the period it paid for ends, when its features drop to the free plan's. */
+function grantsAt(subscription: { status: string, currentPeriodEnd?: string | null }, now: number): boolean {
+  if (subscription.status !== 'paused') return true
+  const periodEnd = subscription.currentPeriodEnd ? Date.parse(subscription.currentPeriodEnd) : Number.NaN
+  return !Number.isFinite(periodEnd) || periodEnd > now
+}
 
 /** A yearly plan whose credits renew monthly: the cycle grants its months, its order grants none. */
 export function monthlyCycleOf(product: CatalogProduct): boolean {
@@ -105,13 +121,13 @@ export function createLedgerCycle(context: BillingContext, adapter: BillingAdapt
   /**
    * The plan credits a month of the cycle grants the entity, one per plan
    * by its key: each live yearly plan's on a monthly meter cycle, or the
-   * free plan's while it holds no subscription. A past-due plan grants
-   * none until a charge recovers it. A yearly plan's month is paid for by
-   * its subscription's order of this period, which the grant reads as it
-   * lands.
+   * free plan's while it holds no subscription that grants (a paused one
+   * stops at its period's end). A past-due plan grants none until a charge
+   * recovers it. A yearly plan's month is paid for by its subscription's
+   * order of this period, which the grant reads as it lands.
    */
   const monthlyCredits = async (ctx: RunWriteCtx, entityId: string, now: number): Promise<CycleMonth[]> => {
-    const live = (await reads.subscriptions(ctx, entityId)).filter(subscription => subscription.endedAt == null && LIVE_STATUSES.has(subscription.status))
+    const live = (await reads.subscriptions(ctx, entityId)).filter(subscription => subscription.endedAt == null && LIVE_STATUSES.has(subscription.status) && grantsAt(subscription, now))
     if (live.length === 0) {
       const free = context.catalogIds?.free ? monthOfPlan(productOf(freePlan?.productId)) : null
       return free ? [{ ...free, externalId: `cycle:${entityId}:${free.key}:${monthOf(now)}`, start: Date.UTC(new Date(now).getUTCFullYear(), new Date(now).getUTCMonth(), 1), end: nextMonth(now) }] : []
@@ -121,15 +137,21 @@ export function createLedgerCycle(context: BillingContext, adapter: BillingAdapt
       const periodStart = Date.parse(subscription.currentPeriodStart)
       const periodEnd = subscription.currentPeriodEnd ? Date.parse(subscription.currentPeriodEnd) : null
       const window = month && Number.isFinite(periodStart) ? monthOfPeriod(periodStart, periodEnd !== null && Number.isFinite(periodEnd) ? periodEnd : null, now) : null
-      // Keyed by the subscription and the month's start: the same month whenever the cycle runs, and a new one only where the period moved.
-      return month && window ? [{ ...month, ...window, externalId: `cycle:${subscription.id}:${window.start}`, paidBy: { subscriptionId: subscription.id, since: periodStart - DAY_MS } }] : []
+      // Keyed by the subscription, the plan and the month's start: the same month whenever the cycle runs, a new one where the period moved,
+      // and one per plan of a period, so a plan change grants the new plan's month once (a price change keeps Stripe's period start).
+      return month && window
+        ? [{ ...month, ...window, externalId: `cycle:${subscription.id}:${month.key}:${window.start}`, paidBy: { subscriptionId: subscription.id, since: periodStart - DAY_MS }, adopts: `cycle:${entityId}:${month.key}:` }]
+        : []
     })
   }
 
   /**
    * One month of the cycle for one entity, once per month by its key: the
    * free plan's calendar month, or a yearly plan's month of its own period
-   * (`cycle:<subscriptionId>:<month start>`). The next month is scheduled
+   * (`cycle:<subscriptionId>:<plan>:<month start>`); 0.6's grant of the
+   * plan's month, keyed by the calendar month, is taken over under that key
+   * rather than granted again, and carries the chain on as a grant would.
+   * The next month is scheduled
    * before the grants, at the earliest month's end, so a run that stops
    * between them still has a successor; a run that grants nothing new (a
    * second chain for the same entity meets the same keys) takes its
@@ -159,8 +181,9 @@ export function createLedgerCycle(context: BillingContext, adapter: BillingAdapt
           // Each plan's month lapses the months before it, never another live plan's of this one.
           keep: months.map(each => each.externalId),
           ...(month.paidBy ? { paidBy: month.paidBy } : {}),
+          ...(month.adopts ? { adopts: month.adopts } : {}),
         })
-        granted ||= grant.granted
+        granted ||= grant.granted || grant.adopted === true
       }
       if (!granted) await scheduler.cancel(successor)
     }

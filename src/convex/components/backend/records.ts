@@ -237,10 +237,14 @@ export const markMirrored = mutation({
 /** How many spends past `before` the mirror has not sent (counted up to 1,000), and the oldest one's time: the drift `doctor` reports. */
 export const mirrorDrift = query({
   args: { before: v.number() },
-  returns: v.object({ pending: v.number(), oldestAt: v.union(v.number(), v.null()) }),
+  returns: v.object({ pending: v.number(), oldestAt: v.union(v.number(), v.null()), mirrored: v.boolean() }),
   handler: async (ctx, { before }) => {
     const rows = await ctx.db.query('billingUsage').withIndex('mirror_at', q => q.eq('mirror', 'pending').lt('at', before)).take(1000)
-    return { pending: rows.length, oldestAt: rows[0]?.at ?? null }
+    // Whether any spend here is mirrored at all: none on a provider without meters.
+    const mirrored = rows.length > 0
+      || (await ctx.db.query('billingUsage').withIndex('mirror_at', q => q.eq('mirror', 'pending')).first()) !== null
+      || (await ctx.db.query('billingUsage').withIndex('mirror_at', q => q.eq('mirror', 'sent')).first()) !== null
+    return { pending: rows.length, oldestAt: rows[0]?.at ?? null, mirrored }
   },
 })
 

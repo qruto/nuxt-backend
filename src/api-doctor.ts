@@ -215,7 +215,7 @@ const MIRROR_LAG_MS = 60 * 60 * 1000
  * the mirror catches up. Nothing when the deployment cannot be read.
  */
 export async function meterMirrorFindings(rootDir: string, { prod, now = Date.now() }: { prod: boolean, now?: number }): Promise<PreflightFinding[]> {
-  let drift: { pending: number, oldestAt: number | null }
+  let drift: { pending: number, oldestAt: number | null, mirrored?: boolean }
   try {
     const { stdout } = await runConvex(rootDir, ['run', ...deploymentFlags({ prod }), '--component', 'backend', 'records:mirrorDrift', JSON.stringify({ before: now - MIRROR_LAG_MS })])
     drift = JSON.parse(stdout) as typeof drift
@@ -224,6 +224,7 @@ export async function meterMirrorFindings(rootDir: string, { prod, now = Date.no
   catch {
     return []
   }
+  if (drift.mirrored === false) return [finding('billing-meter-mirror', 'pass', 'Not applicable: no spend here goes to a provider meter (Stripe, Dodo and Creem keep none, and nothing was spent on one yet), so the credit ledger is the only usage record.')]
   if (drift.pending === 0) return [finding('billing-meter-mirror', 'pass', 'The provider\'s meter has every spend the credit ledger recorded over an hour ago.')]
   const since = drift.oldestAt === null ? '' : ` (the oldest from ${new Date(drift.oldestAt).toISOString()})`
   const flag = prod ? ' --prod' : ''

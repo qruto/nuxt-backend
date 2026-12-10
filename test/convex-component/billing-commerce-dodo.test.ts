@@ -14,7 +14,7 @@ import { commerceSuite, json, stubApi, type FakeEvent } from './commerce-suite'
 const fixture = vi.hoisted(() => ({
   billing: undefined as Billing | undefined,
   heard: [] as BillingEvent[],
-  ids: { 'pro': 'pdt_pro_month', 'pro:year': 'pdt_pro_year', 'credits100': 'pdt_pack_100' },
+  ids: { 'pro': 'pdt_pro_month', 'pro:year': 'pdt_pro_year', 'basic:year': 'pdt_basic_year', 'credits100': 'pdt_pack_100' },
 }))
 
 // A paid order's steps, each made to throw once on the suite's word (commerce-suite.ts `tripwires`).
@@ -167,8 +167,8 @@ commerceSuite({
       metadata: { entity_id: entityId },
       ...fields,
     }),
-    yearly(entityId) {
-      return this.subscription(entityId, { product_id: fixture.ids['pro:year'], recurring_pre_tax_amount: 12000, next_billing_date: iso(Date.now() + 365 * DAY) })
+    yearly(entityId, plan = 'pro') {
+      return this.subscription(entityId, { product_id: fixture.ids[`${plan}:year`], recurring_pre_tax_amount: plan === 'pro' ? 12000 : 6000, next_billing_date: iso(Date.now() + 365 * DAY) })
     },
     // A period ending later than the one held is the next: it starts where the last one ended.
     renewed: (subscription, periodEnd) => ({ ...subscription, ...(periodEnd > Date.parse(String(subscription.next_billing_date)) ? { previous_billing_date: subscription.next_billing_date } : {}), next_billing_date: iso(periodEnd) }),

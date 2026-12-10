@@ -29,6 +29,7 @@ export const CATALOG: BillingCatalog = {
   plans: {
     free: { name: 'Free', prices: { month: 0 }, credits: { meter: 'credits', units: 30 } },
     pro: { name: 'Pro', prices: { month: 1200, year: 12000 }, meterCycle: 'month', credits: { meter: 'credits', units: 400 }, features: ['priority_queue'], quotas: { projects: 10 } },
+    basic: { name: 'Basic', prices: { year: 6000 }, meterCycle: 'month', credits: { meter: 'credits', units: 100 }, trial: { interval: 'day', count: 7 } },
   },
   packs: {
     credits100: { name: '100 credits', price: 500, credits: { meter: 'credits', units: 100 } },
@@ -54,8 +55,8 @@ export interface FakeEvent { type: string, object: Record<string, unknown> }
 /** What one provider's suite gives the shared flows. */
 export interface ProviderFixture {
   name: 'dodo' | 'creem'
-  /** The catalog keys' provider ids: `pro`, `pro:year` and `credits100`. */
-  ids: { 'pro': string, 'pro:year': string, 'credits100': string }
+  /** The catalog keys' provider ids: `pro`, `pro:year`, `basic:year` and `credits100`. */
+  ids: { 'pro': string, 'pro:year': string, 'basic:year': string, 'credits100': string }
   /** Stub `fetch` with the provider's API. */
   fake: () => FakeApi
   /** Hold an event's object where the fake API answers it, as the provider holds it once it sends the event. */
@@ -65,8 +66,8 @@ export interface ProviderFixture {
   events: {
     /** The entity's subscription to the monthly Pro price, as the API and the webhooks carry it. */
     subscription: (entityId: string, fields?: Record<string, unknown>) => Record<string, unknown>
-    /** The same, to the yearly Pro price. */
-    yearly: (entityId: string) => Record<string, unknown>
+    /** The same, to a yearly price: Pro's, or Basic's. */
+    yearly: (entityId: string, plan?: 'pro' | 'basic') => Record<string, unknown>
     /** The subscription renewed: its period now ends at `periodEnd` (epoch ms). */
     renewed: (subscription: Record<string, unknown>, periodEnd: number) => Record<string, unknown>
     created: (subscription: Record<string, unknown>) => FakeEvent
@@ -191,6 +192,12 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
     await t.action(internalFn('billing:runBillingEffects'), {})
   }
 
+  /** The subscription moved to another yearly plan, its period kept: only the fields that name the plan (and Creem's version) change. */
+  const onPlan = (subscription: Record<string, unknown>, plan: 'pro' | 'basic') => {
+    const named = events.yearly(String((subscription.metadata as Record<string, unknown>).entity_id), plan)
+    const fields = ['product_id', 'product', 'recurring_pre_tax_amount', 'updated_at'].filter(key => key in named)
+    return { ...subscription, ...Object.fromEntries(fields.map(key => [key, named[key]])) }
+  }
   /** Ada on the free plan. */
   const freeAda = async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
@@ -247,6 +254,14 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       expect(url).toMatch(/^https:\/\//)
       expect(fixture.checkoutOf(api.calls.find(call => call.path === 'checkouts')!)).toEqual({ productId: fixture.ids.pro, entityId: ada.workspaceId })
       expect(await refusal(ada.action(fn<'action'>('billing:generateCheckoutLink'), { productIds: [fixture.ids.pro, fixture.ids.credits100], origin: SITE, successUrl: `${SITE}/billing` }))).toMatchObject({ code: 'invalid_input', data: { field: 'productIds' } })
+    })
+
+    test.runIf(fixture.name === 'creem')('refuses a plan\'s trial it cannot run before the owner\'s one trial is held for it', async () => {
+      const ada = await freeAda()
+      expect(await refusal(ada.action(fn<'action'>('billing:generateCheckoutLink'), { productIds: [fixture.ids['basic:year']], origin: SITE, successUrl: `${SITE}/billing` }))).toMatchObject({ code: 'unavailable', data: { reason: 'provider_unsupported' } })
+      expect(api.calls.filter(call => call.path === 'checkouts')).toEqual([])
+      // The trial was never held for Ada's workspace: another of hers may still claim it.
+      expect(await t.mutation(components.backend.billing.claimTrial, { ownerUserId: ada.userId, entityId: 'workspace_other', holdMs: 60_000 })).toBe(true)
     })
 
     test('fills the plan from the subscription and its charge, once however often the charge arrives', async () => {
@@ -773,6 +788,16 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         await t.finishInProgressScheduledFunctions()
         await t.finishAllScheduledFunctions(() => vi.runOnlyPendingTimers())
         expect((await features(ada))?.plans).toEqual(['local:plan:free'])
+        // Its paid month lapsed with its features: the free plan's monthly credits run until it resumes.
+        expect(await credits(ada)).toBe(30)
+        // Resumed on a new, charged period: the plan's credits once, the free plan's lapsing, a redelivery granting nothing more.
+        const resumed = events.renewed({ ...subscription, status: 'active' }, Date.now() + 30 * 24 * 3600_000)
+        api.subscriptions[id] = resumed
+        expect((await deliver(events.updated(resumed))).status).toBe(200)
+        expect((await deliver(events.charge(resumed, 'order_plan_2'))).status).toBe(200)
+        expect((await deliver(events.charge(resumed, 'order_plan_2'))).status).toBe(200)
+        await runScheduledNow()
+        expect(await credits(ada)).toBe(400)
       }
       finally {
         vi.useRealTimers()
@@ -1000,6 +1025,88 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         vi.setSystemTime(Date.UTC(2028, 0, 31, 13))
         await cycle()
         expect(await credits(ada)).toBe(397)
+      }
+      finally {
+        vi.useRealTimers()
+      }
+    })
+
+    test('grants the new plan\'s month whole on a yearly plan change that keeps the period, and each plan\'s once a period', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'Date'], now: Date.UTC(2027, 0, 10, 12) })
+      try {
+        const ada = await freeAda()
+        const basic = events.yearly(ada.workspaceId!, 'basic')
+        const id = String(basic.id ?? basic.subscription_id)
+        const deliverAs = async (subscription: Record<string, unknown>) => {
+          api.subscriptions[id] = subscription
+          expect((await deliver(events.updated(subscription))).status).toBe(200)
+          await runScheduledNow()
+        }
+        api.subscriptions[id] = basic
+        expect((await deliver(events.created(basic))).status).toBe(200)
+        await runScheduledNow()
+        expect(await credits(ada)).toBe(100)
+        await spend(ada, 3)
+        // Basic → Pro on the same period (a price change keeps Stripe's period start): Basic's month lapses, Pro's lands whole.
+        await deliverAs(onPlan(basic, 'pro'))
+        expect(await credits(ada)).toBe(400)
+        await spend(ada, 3)
+        // Back to Basic in the same month: its month was granted once already, so flipping plans grants nothing more.
+        await deliverAs(onPlan(basic, 'basic'))
+        expect(await credits(ada)).toBe(397)
+      }
+      finally {
+        vi.useRealTimers()
+      }
+    })
+
+    test('takes over the month 0.6 granted a yearly plan by the calendar: no second grant for it, and the next month on time', async () => {
+      const now = Date.UTC(2027, 0, 10, 12)
+      vi.useFakeTimers({ toFake: ['setTimeout', 'Date'], now })
+      try {
+        const ada = await freeAda()
+        // 0.6's adapter granted the plan's calendar month under `cycle:<entity>:<plan>:<YYYY-MM>`, and 3 credits were spent of it.
+        await t.mutation(components.backend.ledger.grantCredits, { userId: ada.workspaceId!, meterId: 'credits', amount: 400, externalId: `cycle:${ada.workspaceId!}:pro:2027-01`, source: 'plan', rollover: false })
+        await spend(ada, 3)
+        expect(await credits(ada)).toBe(397)
+        // `billing resync` reads the subscription back: its cycle starts, and finds the month granted.
+        const subscription = events.yearly(ada.workspaceId!)
+        api.subscriptions[String(subscription.id ?? subscription.subscription_id)] = subscription
+        expect((await deliver(events.created(subscription))).status).toBe(200)
+        await runScheduledNow()
+        expect(await credits(ada)).toBe(397)
+        expect(await t.query(components.backend.ledger.grantedTo, { externalId: `cycle:${ada.workspaceId!}:pro:2027-01` })).toBeNull()
+        // The cycle that took it over still wakes at the month's end, for the period's next month.
+        const wakes = await t.run(ctx => ctx.db.system.query('_scheduled_functions').collect())
+        const next = wakes.filter(wake => wake.state.kind === 'pending' && (wake.args[0] as { entityId?: string }).entityId === ada.workspaceId!).map(wake => wake.scheduledTime)
+        // (The free plan's wake, on the 1st, finds nothing new: it is the period's month that renews, a month from its start.)
+        const wake = Math.max(...next)
+        expect(wake).toBeGreaterThan(now + 28 * 24 * 3600_000)
+        vi.setSystemTime(wake)
+        await t.action(internalFn('billing:startFreePlan'), { entityId: ada.workspaceId! })
+        expect(await credits(ada)).toBe(400)
+      }
+      finally {
+        vi.useRealTimers()
+      }
+    })
+
+    test('grants Basic\'s month whole on a change down from Pro that keeps the period, Pro\'s lapsing', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'Date'], now: Date.UTC(2027, 0, 10, 12) })
+      try {
+        const ada = await freeAda()
+        const pro = events.yearly(ada.workspaceId!, 'pro')
+        const id = String(pro.id ?? pro.subscription_id)
+        api.subscriptions[id] = pro
+        expect((await deliver(events.created(pro))).status).toBe(200)
+        await runScheduledNow()
+        expect(await credits(ada)).toBe(400)
+        await spend(ada, 3)
+        const basic = onPlan(pro, 'basic')
+        api.subscriptions[id] = basic
+        expect((await deliver(events.updated(basic))).status).toBe(200)
+        await runScheduledNow()
+        expect(await credits(ada)).toBe(100)
       }
       finally {
         vi.useRealTimers()

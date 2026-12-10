@@ -175,14 +175,16 @@ describe('the meter mirror\'s records', () => {
   })
 
   test('counts the spends left pending past a moment as the drift, with the oldest one\'s time', async () => {
-    expect(await t.query(records.mirrorDrift, { before: Date.now() + 1 })).toEqual({ pending: 0, oldestAt: null })
+    // Nothing spent through the mirror yet: it has nothing to report on.
+    expect(await t.query(records.mirrorDrift, { before: Date.now() + 1 })).toEqual({ pending: 0, oldestAt: null, mirrored: false })
+    await spend('s3')
+    expect(await t.query(records.mirrorDrift, { before: Date.now() + 1 })).toEqual({ pending: 0, oldestAt: null, mirrored: false })
     await spend('s1', { customerId: 'cus_1', runner })
     const at = (await t.query(records.unmirroredUsage, { limit: 1 }))[0]!.at
     await spend('s2', { customerId: 'cus_1', runner })
-    await spend('s3')
-    expect(await t.query(records.mirrorDrift, { before: Date.now() + 1 })).toEqual({ pending: 2, oldestAt: at })
-    expect(await t.query(records.mirrorDrift, { before: at })).toEqual({ pending: 0, oldestAt: null })
+    expect(await t.query(records.mirrorDrift, { before: Date.now() + 1 })).toEqual({ pending: 2, oldestAt: at, mirrored: true })
+    expect(await t.query(records.mirrorDrift, { before: at })).toEqual({ pending: 0, oldestAt: null, mirrored: true })
     await t.mutation(records.markMirrored, { externalIds: ['s1', 's2'] })
-    expect(await t.query(records.mirrorDrift, { before: Date.now() + 1 })).toEqual({ pending: 0, oldestAt: null })
+    expect(await t.query(records.mirrorDrift, { before: Date.now() + 1 })).toEqual({ pending: 0, oldestAt: null, mirrored: true })
   })
 })
