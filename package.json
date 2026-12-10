@@ -177,7 +177,7 @@
   },
   "scripts": {
     "prepare": "test -d .githooks && git config core.hooksPath .githooks || true",
-    "prepack": "pnpm run build",
+    "prepack": "pnpm run build && node scripts/build-convex-component.mjs --strip-maps",
     "build": "pnpm run build:nuxt-module && pnpm run build:convex-component && pnpm run build:devtools-client",
     "build:nuxt-module": "node --max-old-space-size=8192 node_modules/@nuxt/module-builder/dist/cli.mjs build && node scripts/normalize-module-ext.mjs",
     "build:devtools-client": "nuxt generate devtools-client-app",

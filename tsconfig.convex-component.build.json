@@ -8,12 +8,11 @@
     // (test/nuxt/public-surface.test.ts keeps the tag off anything an entry
     // re-exports, so runtime and types cannot diverge).
     "stripInternal": true,
-    // No maps in the published package. Declaration maps only served
-    // go-to-definition into sources an app does not edit; the JavaScript maps
-    // (about 2.4 MB) only pointed a stack trace from tsc's readable output
-    // back to the same code in TypeScript.
-    "declarationMap": false,
-    "sourceMap": false
+    // No declaration maps: they only served go-to-definition into sources an
+    // app does not edit. The JavaScript maps stay in local builds, where test
+    // coverage reads through them to src/convex; `prepack` strips them from
+    // the package (scripts/build-convex-component.mjs --strip-maps).
+    "declarationMap": false
   },
   "include": ["src/convex/**/*"],
   "exclude": ["src/convex/**/*.test.*", "./src/convex/test.ts"]
