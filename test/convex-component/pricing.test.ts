@@ -113,7 +113,7 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-const pricing = () => t.query(fn<'query'>('billing:getPricing'), {}) as Promise<Pricing>
+const pricing = () => t.query(fn<'query'>('backend:getPricing'), {}) as Promise<Pricing>
 
 /** Pay a checkout on its page, then let its events land. */
 async function pay(url: string): Promise<void> {
@@ -124,14 +124,14 @@ async function pay(url: string): Promise<void> {
 /** Ada, subscribed to `productId` through a paid checkout. */
 async function subscribed(productId: string) {
   const ada = await asUser(t, { email: 'ada@example.com' })
-  const { url } = await ada.action(fn<'action'>('billing:generateCheckoutLink'), { productIds: [productId], origin: SITE, successUrl: `${SITE}/pricing` }) as { url: string }
+  const { url } = await ada.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [productId], origin: SITE, successUrl: `${SITE}/pricing` }) as { url: string }
   await pay(url)
   return ada
 }
 
 type Caller = Awaited<ReturnType<typeof asUser>>
-const current = (caller: Caller) => caller.query(fn<'query'>('billing:getCurrentSubscription'), {}) as Promise<{ productId: string, pendingChange: { productId: string } | null } | null>
-const balance = async (caller: Caller) => (await caller.query(fn<'query'>('billing:getCredits'), {}) as { meters: Array<{ balance: number }> } | null)?.meters[0]?.balance
+const current = (caller: Caller) => caller.query(fn<'query'>('backend:getCurrentSubscription'), {}) as Promise<{ productId: string, pendingChange: { productId: string } | null } | null>
+const balance = async (caller: Caller) => (await caller.query(fn<'query'>('backend:getCredits'), {}) as { meters: Array<{ balance: number }> } | null)?.meters[0]?.balance
 
 describe('pricing on the fake provider, end to end', () => {
   test('is public, and reads every plan price, trial and credit grant off the live products', async () => {
@@ -160,11 +160,11 @@ describe('pricing on the fake provider, end to end', () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
     const { plans } = await pricing()
     const legacy = plans.find(plan => plan.key === 'legacy')!.prices.month!.productId
-    const refused = await ada.action(fn<'action'>('billing:generateCheckoutLink'), { productIds: [legacy], origin: SITE, successUrl: `${SITE}/pricing` })
+    const refused = await ada.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [legacy], origin: SITE, successUrl: `${SITE}/pricing` })
       .catch((error: unknown) => getBackendError(error))
     expect(refused).toMatchObject({ code: 'invalid_input', data: { field: 'productIds', reason: 'retired' } })
     const yearly = plans.find(plan => plan.key === 'pro')!.prices.year!.productId
-    const { url } = await ada.action(fn<'action'>('billing:generateCheckoutLink'), { productIds: [yearly], origin: SITE, successUrl: `${SITE}/pricing` }) as { url: string }
+    const { url } = await ada.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [yearly], origin: SITE, successUrl: `${SITE}/pricing` }) as { url: string }
     expect(url).toMatch(`${FAKE}/checkout/`)
   })
 
@@ -173,7 +173,7 @@ describe('pricing on the fake provider, end to end', () => {
     const ada = await subscribed(plans.find(plan => plan.key === 'pro')!.prices.month!.productId)
     const legacy = plans.find(plan => plan.key === 'legacy')!.prices.month!.productId
     const changes = Object.keys(fake.state.subscriptions).length
-    const refused = await ada.action(fn<'action'>('billing:updateSubscription'), { productId: legacy })
+    const refused = await ada.action(fn<'action'>('backend:updateSubscription'), { productId: legacy })
       .catch((error: unknown) => getBackendError(error))
     expect(refused).toMatchObject({ code: 'invalid_input', data: { field: 'productId', reason: 'retired' } })
     await fake.idle()
@@ -189,7 +189,7 @@ describe('pricing on the fake provider, end to end', () => {
     const orders = Object.keys(fake.state.orders).length
 
     // Asked to settle the difference now, it is scheduled all the same.
-    await ada.action(fn<'action'>('billing:updateSubscription'), { productId: month!.productId, proration: 'prorate' })
+    await ada.action(fn<'action'>('backend:updateSubscription'), { productId: month!.productId, proration: 'prorate' })
     await fake.idle()
 
     expect(await current(ada)).toMatchObject({ productId: year!.productId, pendingChange: { productId: month!.productId } })
@@ -198,7 +198,7 @@ describe('pricing on the fake provider, end to end', () => {
     expect(Object.keys(fake.state.orders)).toHaveLength(orders)
 
     // Undone, the year runs on.
-    await ada.action(fn<'action'>('billing:cancelPendingChange'), {})
+    await ada.action(fn<'action'>('backend:cancelPendingChange'), {})
     await fake.idle()
     expect(await current(ada)).toMatchObject({ productId: year!.productId, pendingChange: null })
   })

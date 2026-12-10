@@ -40,7 +40,7 @@ navigation:
 | <a id="hasprevious"></a> `hasPrevious` | `ComputedRef`\<`boolean`\> | Whether an earlier page exists. |
 | <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | Whether a load is in flight. |
 | <a id="isready"></a> `isReady` | `ComputedRef`\<`boolean`\> | `true` once the first read has landed without an error, telling "nothing yet" from "nothing". |
-| <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last load failed, `null` otherwise. Loads never reject. |
+| <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/server#backenderror) \| `null`\> | Why the last load failed, `null` otherwise. Loads never reject. |
 | <a id="refresh"></a> `refresh` | () => `Promise`\<`void`\> | Reload the current page. |
 | <a id="next"></a> `next` | () => `Promise`\<`void`\> | Load the next page (no-op at the end). |
 | <a id="previous"></a> `previous` | () => `Promise`\<`void`\> | Load the previous page (no-op on page 1). |

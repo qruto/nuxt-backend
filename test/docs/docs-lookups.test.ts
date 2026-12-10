@@ -88,8 +88,11 @@ describe('the registry-to-docs pins', () => {
 })
 
 describe('the hand-kept maps beside the generated rows', () => {
-  it('describes exactly the route options registerBackendRoutes takes', () => {
-    const options = [...read('src/convex/http.ts').matchAll(/^ {2}(\w+Path)\?: string$/gm)].map(([, name]) => name)
+  it('describes exactly the keys of defineBackend\'s `routes`', () => {
+    const server = read('src/convex/server.ts')
+    const body = server.slice(server.indexOf('export interface BackendRoutes {'), server.indexOf('\n}\n', server.indexOf('export interface BackendRoutes {')))
+    const options = [...body.matchAll(/^ {2}(\w+)\?: string$/gm)].map(([, name]) => name)
+    expect(options.length).toBeGreaterThan(0)
     expect(Object.keys(DEPLOYMENT_ROUTES).sort()).toEqual(options.sort())
   })
 

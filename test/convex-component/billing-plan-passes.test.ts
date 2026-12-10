@@ -12,6 +12,7 @@ import { getBackendError } from '#hub/errors'
 import { addMonths } from '../../src/convex/billing/passes'
 import { asUser, defineBackendTestApp, seedWorkspace } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
+import { registrationBackend, REGISTRATION_BACKEND } from '../helpers/registration-backend'
 
 // Plan passes from the package's sources, on the fake provider: the claims a
 // pass refuses or survives (a workspace that holds one, two at once, one on
@@ -40,7 +41,7 @@ const CATALOG: BillingCatalog = {
 }
 
 /**
- * What the scaffold's billing.ts built: the instances below, and every email
+ * What the scaffold's backend.ts built: the instances below, and every email
  * they were asked to send, as `sendTemplate` was called.
  */
 const built = vi.hoisted(() => ({
@@ -56,6 +57,9 @@ const built = vi.hoisted(() => ({
 // what it is asked to send.
 vi.mock('#dist/billing', async () => {
   const source = await import('nuxt-backend/billing')
+  // The sources schedule the package's functions by name, and defineBackend names the build's: every one is `backend:<name>`.
+  const { nameFunctionsUnderBackend } = await import('../../src/convex/core/function-names')
+  nameFunctionsUnderBackend()
   // Only `sendTemplate` is what billing calls; the rest of an email instance it never reads.
   const email = {
     sendTemplate: async (_ctx: unknown, name: string, data: Record<string, unknown>, options?: { senderId?: string, idempotencyKey?: string }) => {
@@ -102,9 +106,9 @@ vi.stubEnv('BILLING_WEBHOOK_SECRET', SECRET)
 vi.stubEnv('SITE_URL', SITE)
 vi.stubEnv('AUTH_SECRET', 'plan-passes-suite-secret-0123456789abcdefghijklm')
 
-/** The scaffold's billing.ts, loaded: the instances above are built once it is. */
+/** The scaffold's backend.ts, loaded: defineBackend builds the instances above. */
 const instances = async () => {
-  await import('../fixtures/registration/backend/billing')
+  await import(/* @vite-ignore */ REGISTRATION_BACKEND)
   return built.instances
 }
 
@@ -137,8 +141,8 @@ beforeAll(async () => {
   // The clock too: a pass is followed through months, and the fake provider reads the same clock.
   vi.useFakeTimers({ toFake: ['setTimeout', 'setInterval', 'Date'] })
   for (const level of ['log', 'info', 'warn', 'error'] as const) vi.spyOn(console, level).mockImplementation(() => {})
-  // Loaded once, before any function runs: every module of the scaffold then imports this one billing.
-  const { billing } = await import('../fixtures/registration/backend/billing') as { billing: unknown }
+  // Loaded once, before any function runs: defineBackend builds the one billing every packaged function reads.
+  const { billing } = await registrationBackend<{ billing: unknown }>()
   expect(billing).toBe(built.instances.billing)
 })
 
@@ -188,12 +192,12 @@ type Gift = { id: string, status: string, recipientEmail?: string }
 type Current = { id: string, productId: string, status: string, free?: true, pass?: { plan: string, endsAt: number, trial?: true } } | null
 
 const refusal = (promise: Promise<unknown>) => promise.then(() => null, (error: unknown) => getBackendError(error))
-const sentGifts = async (caller: Caller) => (await caller.query(fn<'query'>('billing:getSentGifts'), {}) as Gift[] | null) ?? []
-const received = async (caller: Caller) => (await caller.query(fn<'query'>('billing:getReceivedGifts'), {}) as Gift[] | null) ?? []
-const current = (caller: Caller) => caller.query(fn<'query'>('billing:getCurrentSubscription'), {}) as Promise<Current>
-const sweep = () => t.action(internalFn('billing:runGiftSweep'), { op: 'sweep' })
-const startFree = (entityId: string) => t.action(internalFn('billing:startFreePlan'), { entityId })
-const claim = (caller: Caller, giftId: string) => caller.action(fn<'action'>('billing:claimGift'), { giftId, workspaceId: caller.workspaceId })
+const sentGifts = async (caller: Caller) => (await caller.query(fn<'query'>('backend:getSentGifts'), {}) as Gift[] | null) ?? []
+const received = async (caller: Caller) => (await caller.query(fn<'query'>('backend:getReceivedGifts'), {}) as Gift[] | null) ?? []
+const current = (caller: Caller) => caller.query(fn<'query'>('backend:getCurrentSubscription'), {}) as Promise<Current>
+const sweep = () => t.action(internalFn('backend:runGiftSweep'), { op: 'sweep' })
+const startFree = (entityId: string) => t.action(internalFn('backend:startFreePlan'), { entityId })
+const claim = (caller: Caller, giftId: string) => caller.action(fn<'action'>('backend:claimGift'), { giftId, workspaceId: caller.workspaceId })
 /** Another claim's hold on a pass gift, into `entityId`, as a claim takes it from the component. */
 const reserve = (giftId: string, userId: string, entityId: string) => t.mutation(components.backend.gifts.reservePass, { giftId, userId, entityId, until: Date.now() + 60_000 })
 
@@ -224,7 +228,7 @@ async function drain(): Promise<void> {
 /** A purchaser who has paid for something already, as a gift needs. */
 async function purchaser(): Promise<Caller> {
   const ada = await asUser(t, { email: 'ada@example.com' })
-  const { url } = await ada.action(fn<'action'>('billing:generateCheckoutLink'), { productIds: [ids.products.credits500!], origin: SITE, successUrl: `${SITE}/billing` })
+  const { url } = await ada.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [ids.products.credits500!], origin: SITE, successUrl: `${SITE}/billing` })
   await pay(url)
   return ada
 }
@@ -232,7 +236,7 @@ async function purchaser(): Promise<Caller> {
 /** Buy a pass of Pro for `email` and pay for it: the new gift. */
 async function sendPass(ada: Caller, email: string, months = 1): Promise<Gift> {
   const before = new Set((await sentGifts(ada)).map(entry => entry.id))
-  const { url } = await ada.action(fn<'action'>('billing:giftCheckout'), { plan: 'pro', months, recipientEmail: email, origin: SITE, successUrl: `${SITE}/gifts` })
+  const { url } = await ada.action(fn<'action'>('backend:giftCheckout'), { plan: 'pro', months, recipientEmail: email, origin: SITE, successUrl: `${SITE}/gifts` })
   await pay(url)
   return (await sentGifts(ada)).find(entry => !before.has(entry.id))!
 }
@@ -490,7 +494,7 @@ describe('following a pass', { timeout: 30_000 }, () => {
     await claim(recipient, gift.id)
     await fake.idle()
 
-    const { url } = await recipient.action(fn<'action'>('billing:generateCheckoutLink'), { productIds: [ids.products.pro!], origin: SITE, successUrl: `${SITE}/billing` })
+    const { url } = await recipient.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [ids.products.pro!], origin: SITE, successUrl: `${SITE}/billing` })
     await pay(url)
 
     expect((await passEvents(recipient)).at(-1)).toEqual({ type: 'gift.pass_ended', data: { plan: 'pro', outcome: 'kept' } })

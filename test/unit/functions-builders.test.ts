@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createFunctions } from 'nuxt-backend/functions'
+import { createFunctions } from '#hub/functions'
 import { backendError, getBackendError } from '#hub/errors'
 
 const component = { backend: { adapter: { findOne: {} as never, updateOne: {} as never }, audit: { record: {} as never } } }

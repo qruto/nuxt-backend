@@ -6,8 +6,9 @@ import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { getBackendError } from '#hub/errors'
 import { EVENT_VALUE_MAX } from '../../src/convex/events/catalog'
-import { type AppealView, type ReportsConsole, type ReportsOptions, setupAdmin } from 'nuxt-backend/admin'
-import { setupAudit } from 'nuxt-backend/audit'
+import type { AppealView, ReportsConsole, ReportsOptions } from 'nuxt-backend/ai'
+import { setupAdmin } from '#hub/admin'
+import { setupAudit } from '#hub/audit'
 
 // The content duties past the paths reports.test.ts walks: the checks the
 // form and the tab make on what a person typed, which account may report,

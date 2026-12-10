@@ -5,8 +5,8 @@ import { v } from 'convex/values'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { getBackendError } from '#hub/errors'
-import { setupAccount } from 'nuxt-backend/account'
-import { setupAudit } from 'nuxt-backend/audit'
+import { setupAccount } from '#hub/account'
+import { setupAudit } from '#hub/audit'
 import { LAUNCH_NEWS_KIND } from '../../src/convex/auth/account/consent'
 
 // The consent ledger through `setupAccount({ consents, minimumAge })`: what

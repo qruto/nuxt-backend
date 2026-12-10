@@ -116,10 +116,10 @@ afterEach(async () => {
 type Caller = Awaited<ReturnType<typeof asUser>>
 type Current = { productId: string, free?: true, pass?: { plan: string, trial?: true } } | null
 
-const current = (caller: Caller) => caller.query(fn<'query'>('billing:getCurrentSubscription'), {}) as Promise<Current>
-const balance = async (caller: Caller) => (await caller.query(fn<'query'>('billing:getCredits'), {}) as { meters: Array<{ balance: number }> } | null)?.meters[0]?.balance
-const start = (entityId: string) => t.action(internalFn('billing:startFreePlan'), { entityId })
-const grantWelcome = (entityId: string) => t.action(internalFn('billing:startFreePlan'), { entityId, welcome: true })
+const current = (caller: Caller) => caller.query(fn<'query'>('backend:getCurrentSubscription'), {}) as Promise<Current>
+const balance = async (caller: Caller) => (await caller.query(fn<'query'>('backend:getCredits'), {}) as { meters: Array<{ balance: number }> } | null)?.meters[0]?.balance
+const start = (entityId: string) => t.action(internalFn('backend:startFreePlan'), { entityId })
+const grantWelcome = (entityId: string) => t.action(internalFn('backend:startFreePlan'), { entityId, welcome: true })
 const welcomeEvents = (entityId: string) => fake.state.events.filter(event => event.externalId === `welcome:${entityId}`)
 
 /** Run the queue for a while, short of the check five and a half minutes after a grant, then let the deliveries land. */
@@ -305,7 +305,7 @@ describe('welcome credits', () => {
     expect(welcomeEvents(ada.workspaceId!)).toHaveLength(1)
     expect(await balance(ada)).toBe(508)
     // A sync now reads the provider, which has not applied the grant yet: the cache keeps it.
-    await ada.action(fn<'action'>('billing:syncEntitlements'), {})
+    await ada.action(fn<'action'>('backend:syncEntitlements'), {})
     expect(await balance(ada)).toBe(508)
     // The provider catches up; the check, past the cache's window, reads it from there.
     fake.state.lagEvents = false
@@ -322,7 +322,7 @@ describe('welcome credits', () => {
 
 describe('the pricing', () => {
   test('shows the welcome credits on the free plan, with the meter\'s unit', async () => {
-    const pricing = await t.query(fn<'query'>('billing:getPricing'), {}) as Pricing
+    const pricing = await t.query(fn<'query'>('backend:getPricing'), {}) as Pricing
     const free = pricing.plans.find(plan => plan.key === 'free')!
     expect(free.welcome).toEqual({ meter: 'credits', unit: { one: 'credit', other: 'credits' }, units: 8 })
     expect(free.prices.month?.credits).toBeUndefined()
@@ -331,7 +331,7 @@ describe('the pricing', () => {
   })
 
   test('shows each gift length of a giftable plan at its live price, and what it saves', async () => {
-    const pricing = await t.query(fn<'query'>('billing:getPricing'), {}) as Pricing
+    const pricing = await t.query(fn<'query'>('backend:getPricing'), {}) as Pricing
     expect(pricing.plans.find(plan => plan.key === 'pro')!.gift).toEqual({
       lengths: [
         { months: 1, amount: 1200, currency: 'usd', monthly: 1200 },

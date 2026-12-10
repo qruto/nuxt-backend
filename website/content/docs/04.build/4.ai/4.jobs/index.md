@@ -33,7 +33,7 @@ The queue is built from Convex parts you could wire yourself, and the package ad
 
 ```ts [backend/jobs.ts]
 import { defineJobQueue } from 'nuxt-backend/ai'
-import { MINUTE } from 'nuxt-backend/rate-limit'
+import { MINUTE } from 'nuxt-backend/server'
 import { components } from './_generated/api'
 import { ai } from './ai'
 

@@ -1,8 +1,0 @@
-{
-  "entry": "./notifications",
-  "source": "src/convex/email/notifications/index.ts",
-  "kind": "convex",
-  "exports": [
-    "setupNotifications"
-  ]
-}

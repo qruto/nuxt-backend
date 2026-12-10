@@ -4,7 +4,7 @@ import { componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric
 import { v } from 'convex/values'
 import presenceTest from '@convex-dev/presence/test'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
-import { setupPresence } from 'nuxt-backend/presence'
+import { setupPresence } from '#hub/presence'
 
 // Who is here, behind the backend's sign-in: a heartbeat counts the signed-in
 // account, the room may refuse it, and the room lists its people by name.
@@ -119,6 +119,11 @@ describe('presence behind the sign-in', () => {
     expect(people.find(person => person.userId === grace.userId)).toMatchObject({ online: false, name: 'Grace' })
     // Someone who left still reads the room they were in.
     expect(await grace.query(refs.list, { roomToken: theirs.roomToken })).toHaveLength(2)
+  })
+
+  test('hands out its presence client as a plain object, which awaiting does not hold up', async () => {
+    expect((open.presence as unknown as { then?: unknown }).then).toBeUndefined()
+    await expect(Promise.resolve(open.presence)).resolves.toBe(open.presence)
   })
 
   test('takes a limit from 1 to 200 only', () => {

@@ -4,7 +4,7 @@ import { actionGeneric, componentsGeneric, defineSchema, type FunctionReference,
 import { v } from 'convex/values'
 import { defineBackendTestApp } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
-import { setupEmail } from 'nuxt-backend/email'
+import { setupEmail } from '#hub/email'
 import { lifecycleSettings } from '../../src/convex/email/lifecycle/index'
 import type { EmailSyncReport } from '../../src/convex/email/sync'
 

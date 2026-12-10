@@ -158,7 +158,7 @@ export interface SearchConfig<
  *
  * @example
  * ```ts
- * import { defineSearch } from 'nuxt-backend/search'
+ * import { defineSearch } from 'nuxt-backend/data'
  * import { query } from './_generated/server'
  *
  * export const searchMessages = defineSearch(query, {

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { priceTokens, setupAi, type AiComponents, type CreditsBalanceEvent } from 'nuxt-backend/ai'
+import { priceTokens, type CreditsBalanceEvent } from 'nuxt-backend/ai'
+import { setupAi, type AiComponents } from '#hub/ai'
 import type { Billing, SpendReservation } from 'nuxt-backend/billing'
 import { backendError } from '#hub/errors'
 

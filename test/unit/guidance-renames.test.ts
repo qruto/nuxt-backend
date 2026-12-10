@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { DRAFT_RENAMES, RENAMES, UPGRADE_PAGE, headingAnchor, sectionUrl } from '../../src/guidance/renames'
 
@@ -223,5 +224,24 @@ describe('the client field renames', () => {
     const text = sfc('const form = useContactForm()', '<label v-if="!form.signedIn.value" />')
     const hits = RENAMES.filter(entry => entry.match && /\bsignedIn\b/.test(entry.from) && new RegExp(entry.match).test(text))
     expect(hits.map(entry => entry.from)).toEqual(['useContactForm().signedIn'])
+  })
+
+  // A landed row that sends a helper to a key of defineBackend names a key
+  // that exists: the options are read off BackendOptions in the sources, and
+  // a nested key (`access: { waitlist }`) off the option type that key takes.
+  it.each(RENAMES.filter(entry => entry.to?.startsWith('defineBackend({ ')).map(entry => [entry.from, entry.to!] as const))('`%s` points at a key defineBackend takes: %s', (_from, to) => {
+    const block = (source: string, name: string) => {
+      const start = source.search(new RegExp(`^export interface ${name}\\b[^{]*\\{`, 'm'))
+      expect(start, name).toBeGreaterThanOrEqual(0)
+      return source.slice(start, source.indexOf('\n}', start))
+    }
+    const keysOf = (body: string) => new Map([...body.matchAll(/^ {2}(\w+)\??: ([\w<>.]+)/gm)].map(([, key, type]) => [key!, type!]))
+    const path = [...to.slice('defineBackend('.length).matchAll(/(\w+)/g)].map(([key]) => key)
+    const options = keysOf(block(readFileSync('src/convex/server.ts', 'utf8'), 'BackendOptions'))
+    expect([...options.keys()], to).toContain(path[0])
+    if (path.length > 1) {
+      const nested = keysOf(block(readFileSync('src/convex/core/options.ts', 'utf8'), options.get(path[0]!)!))
+      expect([...nested.keys()], to).toContain(path[1])
+    }
   })
 })

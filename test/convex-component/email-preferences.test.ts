@@ -6,7 +6,8 @@ import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { confirmationToken, DAY_MS, unsubscribeToken } from '../../src/convex/email/preferences/rules'
 import { getBackendError } from '#hub/errors'
-import { type EmailLinkView, type EmailTopicPreference, setupEmail } from 'nuxt-backend/email'
+import type { EmailLinkView, EmailTopicPreference } from 'nuxt-backend/email'
+import { setupEmail } from '#hub/email'
 
 // The preference center end to end: the app's setupEmail (topics, caps and
 // a postal address, as `backend/email.ts` declares them) over the mounted

@@ -154,7 +154,7 @@ export interface WaitlistApi {
   planWaitlistWave: RegisteredMutation<'public', { size: number | null, opensAt?: number | null }, Promise<null>>
 }
 
-/** The app's waitlist, from {@link setupWaitlist}. */
+/** The app's waitlist: `backend.access.waitlist`, from the `access.waitlist` key of `defineBackend`. */
 export interface Waitlist {
   /** The questions asked beside the address. */
   questions: WaitlistQuestions

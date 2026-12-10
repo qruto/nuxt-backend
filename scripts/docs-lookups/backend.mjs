@@ -147,29 +147,29 @@ export function componentTablesTable() {
 
 // --- HTTP routes -------------------------------------------------------------
 
-const HTTP = 'src/convex/http.ts'
+const SERVER = 'src/convex/server.ts'
 
-/** What each route option of `registerBackendRoutes` mounts: methods, who calls it, and what guards it. */
+/** What each key of `defineBackend`'s `routes` mounts: methods, who calls it, and what guards it. */
 export const DEPLOYMENT_ROUTES = {
-  billingPath: ['POST', 'The billing provider', 'A signed webhook: fail-closed without its secret (503), 1 MiB body cap (413), redelivery deduplicated'],
-  emailPath: ['POST', 'The email provider', 'A signed webhook: fail-closed without its secret (503), 1 MiB body cap (413), redelivery deduplicated'],
-  aiPath: ['POST, OPTIONS', 'The browser, through `useAiStream`', 'A session token; spends credits through the metered stream it starts'],
+  billing: ['POST', 'The billing provider', 'A signed webhook: fail-closed without its secret (503), 1 MiB body cap (413), redelivery deduplicated'],
+  email: ['POST', 'The email provider', 'A signed webhook: fail-closed without its secret (503), 1 MiB body cap (413), redelivery deduplicated'],
+  ai: ['POST, OPTIONS', 'The browser, through `useAiStream`', 'A session token; spends credits through the metered stream it starts'],
 }
 
-/** The deployment's routes: the auth routes, one row per route option of `registerBackendRoutes`, then the fixed ones. */
+/** The deployment's routes: the auth routes, one row per key of `routes` (`BackendRoutes`), then the fixed ones. */
 export function deploymentRoutesTable() {
-  const options = interfaceFields(HTTP, 'RegisterBackendRoutesOptions').filter(field => field.name.endsWith('Path'))
+  const options = interfaceFields(SERVER, 'BackendRoutes')
   const rows = options.map((field) => {
     const route = DEPLOYMENT_ROUTES[field.name]
-    if (!route) throw new Error(`registerBackendRoutes's ${field.name} has no row in DEPLOYMENT_ROUTES (scripts/docs-lookups/backend.mjs)`)
+    if (!route) throw new Error(`routes.${field.name} has no row in DEPLOYMENT_ROUTES (scripts/docs-lookups/backend.mjs)`)
     const fallback = field.doc.match(/Default `([^`]+)`/)?.[1]
-    return [code(fallback ?? field.name), route[0], route[1], route[2], code(field.name)]
+    return [code(fallback ?? field.name), route[0], route[1], route[2], code(`routes.${field.name}`)]
   })
   return table(['Route', 'Methods', 'Called by', 'Guarded by', 'Moved with'], [
-    [code(`${DEFAULT_AUTH_ROUTE}/*`), 'GET, POST', 'The app\'s auth proxy', 'Better Auth: sessions, codes and the route limits `setupAuth` sets', `${code('backend.authRoute')} in nuxt.config, through the paths file`],
+    [code(`${DEFAULT_AUTH_ROUTE}/*`), 'GET, POST', 'The app\'s auth proxy', 'Better Auth: sessions, codes and the route limits `auth` sets', `${code('backend.authRoute')} in nuxt.config, through the paths file`],
     ...rows,
     [code(UNSUBSCRIBE_ROUTE), 'GET, POST', 'A mail client\'s one-click unsubscribe (RFC 8058), from the `List-Unsubscribe` header of every email sent under a topic', 'A token signed under `AUTH_SECRET`: `GET` sends the reader to the unsubscribe page, `POST` unsubscribes at once; mounted with the email events route', 'fixed'],
-    [code('/storage/<id>'), 'GET', 'Whoever holds a URL `storage.signedUrl` minted', 'A signature under the app\'s secret that expires (an hour by default, seven days at most); mounted with `registerBackendRoutes(http, { storage })`', 'fixed'],
+    [code('/storage/<id>'), 'GET', 'Whoever holds a URL `storage.signedUrl` minted', 'A signature under the app\'s secret that expires (an hour by default, seven days at most); mounted with the `storage` key', 'fixed'],
     [code(DEFAULT_HEALTH_PATH), 'GET', `The app's ${code(HEALTH_ROUTE)}, or an uptime check`, 'Public: each capability\'s state only; the detail for a session of `adminRoles`, or on a deployment named `development`', 'fixed'],
   ])
 }

@@ -8,9 +8,10 @@ import backendTest, { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import { sweep } from '../../src/convex/components/backend/jobs'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { backendError, getBackendError } from '#hub/errors'
-import { defineJobQueue, type OnJobEnd, retryable, setupAi, vJobEnd } from 'nuxt-backend/ai'
+import { defineJobQueue, type OnJobEnd, retryable, vJobEnd } from 'nuxt-backend/ai'
+import { setupAi } from '#hub/ai'
 import type { Billing } from 'nuxt-backend/billing'
-import { setupRateLimiter } from 'nuxt-backend/rate-limit'
+import { setupRateLimiter } from '#hub/rate-limit'
 
 // defineJobQueue where it refuses and where a job goes wrong, the way
 // backend/jobs.ts and a strips module use it: a queue it cannot build, a job

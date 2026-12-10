@@ -4,7 +4,7 @@ import { lastLoginMethod } from 'better-auth/plugins'
 import { defaultLastLoginMethod } from '../../src/convex/auth/plugins'
 import { STORAGE_COOKIE } from '../../src/convex/auth/account/consent'
 import { LAST_SIGN_IN_COOKIE } from '#hub/constants'
-import { DEFAULT_LIMITS } from 'nuxt-backend/rate-limit'
+import { DEFAULT_LIMITS } from 'nuxt-backend/server'
 import { CLIENT_ADDRESS_HEADER, CLIENT_IP_HEADER, signClientAddress } from '../../src/convex/core/proof'
 import { authFlow, ORIGIN, SECRET } from '../helpers/auth-flow'
 

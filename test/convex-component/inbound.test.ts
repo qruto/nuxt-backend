@@ -10,11 +10,12 @@ import schema from '#hub/component-schema'
 import { api, internal } from '#hub/component-api'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { getBackendError } from '#hub/errors'
-import { type InboundMessage, setupEmail } from 'nuxt-backend/email'
+import type { InboundMessage } from 'nuxt-backend/email'
+import { setupEmail } from '#hub/email'
 import type { InboxConsole } from '../../src/convex/email/inbound/index'
 import { contactEmail, INBOUND_RETENTION_MS } from '../../src/convex/email/inbound/rules'
 import { deploymentAudience, signProof } from '../../src/convex/core/proof'
-import { setupRateLimiter } from 'nuxt-backend/rate-limit'
+import { setupRateLimiter } from '#hub/rate-limit'
 
 // The contact form and inbound mail over the mounted component: the form's
 // checks and what it stores, reply addresses, the receiving webhook's routing

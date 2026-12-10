@@ -10,11 +10,13 @@ import schema from '#hub/component-schema'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { ERASURE_BATCH } from '../../src/convex/components/backend/audit'
 import { AUDIT_EVENT_RETENTION_MS } from '../../src/convex/components/backend/maintenance'
-import { setupAuth } from 'nuxt-backend/auth'
+import { setupAuth } from '#hub/auth'
 import { defineSetUserRole } from '../../src/convex/core/authorization'
 import { getBackendError } from '#hub/errors'
-import { type AuditPage, type OnBackendEvent, setupAudit, vBackendEvent } from 'nuxt-backend/audit'
-import { setupEmail } from 'nuxt-backend/email'
+import { type AuditPage, vBackendEvent } from 'nuxt-backend/events'
+import type { OnBackendEvent } from 'nuxt-backend/server'
+import { setupAudit } from '#hub/audit'
+import { setupEmail } from '#hub/email'
 
 // The shared event path, end to end: the app's own audit instance (as
 // `backend/audit.ts` builds it) records into the mounted component, hands

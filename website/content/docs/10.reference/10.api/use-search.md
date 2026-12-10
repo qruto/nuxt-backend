@@ -44,7 +44,7 @@ navigation:
 | <a id="results"></a> `results` | `ComputedRef`\<`FunctionReturnType`\<`Query`\>\> | The matching documents: an empty array while loading, while the term is blank, and after a failed read. |
 | <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | True while a non-empty term is in flight and no result has arrived yet. |
 | <a id="isready"></a> `isReady` | `ComputedRef`\<`boolean`\> | `true` once the first read has landed without an error, telling "nothing yet" from "nothing". |
-| <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the search failed, or `null`. Clears once a later term reads. |
+| <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/server#backenderror) \| `null`\> | Why the search failed, or `null`. Clears once a later term reads. |
 | <a id="term"></a> `term` | `ComputedRef`\<`string`\> | The debounced term currently driving the query. |
 
 ## Functions

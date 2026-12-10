@@ -1,4 +1,4 @@
-import { backendError } from 'nuxt-backend/functions'
+import { backendError } from 'nuxt-backend/server'
 import { generateText, type LanguageModel } from 'ai'
 import { v } from 'convex/values'
 import { api, internal } from './_generated/api'

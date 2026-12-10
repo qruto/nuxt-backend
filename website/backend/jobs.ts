@@ -1,5 +1,5 @@
 import { defineJobQueue } from 'nuxt-backend/ai'
-import { MINUTE } from 'nuxt-backend/rate-limit'
+import { MINUTE } from 'nuxt-backend/server'
 import { components } from './_generated/api'
 import { backend } from './backend'
 

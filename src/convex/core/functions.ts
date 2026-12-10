@@ -24,7 +24,7 @@ export { SENSITIVE_ACTIONS } from './sensitive-actions.js'
 
 // Data that ages out, and the token helpers: a secret in a table is stored as its hash.
 export { defineRetention, scheduleRetention } from './retention.js'
-export type { RetentionArgs, RetentionOptions, RetentionResult, RetentionSchedule } from './retention.js'
+export type { RetentionOptions, RetentionResult, RetentionSchedule } from './retention.js'
 export { normalizeEmail, randomToken, sha256Hex } from './tokens.js'
 export type { SensitiveAction, SensitiveLimit } from './sensitive-actions.js'
 export type { AuthorizationComponents, AuthorizationCtx, AuthorizationUser as FunctionUser, AuthorizationWorkspace, CallerRule } from './authorization.js'
@@ -106,7 +106,7 @@ function checkingDeclaration<Builder>(builder: Builder, kind: 'query' | 'write')
   }) as unknown as Builder
 }
 
-/** A rate limiter compatible with `setupRateLimiter(...)` from `nuxt-backend/rate-limit`. */
+/** A rate limiter compatible with `setupRateLimiter(...)` from `nuxt-backend/server`. */
 export interface FunctionsRateLimiter {
   // A method signature, not a function-typed property: methods are compared
   // bivariantly, so `setupRateLimiter`'s limiter, whose names and options are
@@ -175,7 +175,7 @@ function reportingActions<Builder>(builder: Builder): Builder {
  *
  * ```ts
  * // backend/functions.ts
- * import { createFunctions } from 'nuxt-backend/functions'
+ * import { createFunctions } from 'nuxt-backend/server'
  * import { billing } from './billing'
  * import { rateLimiter } from './rateLimiter'
  * import { components } from './_generated/api'
@@ -207,7 +207,7 @@ function reportingActions<Builder>(builder: Builder): Builder {
  *
  * Every tier's action reports a crash of its handler, or an `unavailable`
  * refusal, to the monitoring service `MONITORING_DSN` names
- * (`nuxt-backend/monitoring`), then rethrows it. Pass your
+ * (`nuxt-backend/server`), then rethrows it. Pass your
  * trigger-wrapped `mutation` to keep aggregate triggers composing.
  *
  * A function declares `recentSignIn` beside `args` for a sign-in from the
@@ -450,7 +450,7 @@ function notHuman(detail: string) {
  *
  * @example
  * ```ts
- * import { verifyHuman } from 'nuxt-backend/functions'
+ * import { verifyHuman } from 'nuxt-backend/server'
  *
  * export const joinWaitlist = action({
  *   args: { email: v.string(), human: v.optional(v.union(v.string(), v.null())) },

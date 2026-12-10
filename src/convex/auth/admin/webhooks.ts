@@ -128,7 +128,7 @@ const REPLAYERS: Record<WebhookService, (deliveryId: string) => Promise<void>> =
  *
  * @example
  * ```ts [backend/webhooks.ts]
- * import { setupWebhooks } from 'nuxt-backend/admin'
+ * import { setupWebhooks } from 'nuxt-backend/auth'
  * import { components } from './_generated/api'
  *
  * export const webhooks = setupWebhooks(components)

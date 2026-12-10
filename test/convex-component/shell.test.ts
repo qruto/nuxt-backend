@@ -5,8 +5,9 @@ import { v } from 'convex/values'
 import { asUser, defineBackendTestApp, seedWorkspace } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { getBackendError } from '#hub/errors'
-import { setupAccount } from 'nuxt-backend/account'
-import { defineActivation, setupAudit } from 'nuxt-backend/audit'
+import { setupAccount } from '#hub/account'
+import { defineActivation } from 'nuxt-backend/events'
+import { setupAudit } from '#hub/audit'
 
 // The app shell's backend: the first run's mark on the account, and the
 // activation checklist, whose tasks tick off from the events the audit trail

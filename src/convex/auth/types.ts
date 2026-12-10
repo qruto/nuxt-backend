@@ -39,14 +39,14 @@ export type AuthEmail = Pick<Email, 'sendTemplate'> & Partial<Pick<Email, 'lifec
 /**
  * Where the auth layer records its events (sign-ins, passkeys, workspace
  * invitations and roles, impersonations): the app's
- * `setupAudit` instance, from `nuxt-backend/audit`.
+ * `setupAudit` instance, from `nuxt-backend/events`.
  */
 export type AuthAudit = Pick<Audit, 'recordBackendEvent'>
 
 /**
  * What erases an account once it is deleted, and says whose deletion would
  * leave a workspace without an owner: the app's `setupAccount` instance,
- * from `nuxt-backend/account`.
+ * from `nuxt-backend/auth`.
  */
 export type AuthAccount = Pick<Account, 'forget' | 'soleOwnerships'> & Partial<Pick<Account, 'gate' | 'scheduleDeletion' | 'keepPath'>>
 
@@ -70,7 +70,7 @@ export type AuthRateLimitName = 'emailOtp' | 'emailOtpGlobal' | 'signUpOtpGlobal
 
 /**
  * Guards auth-sensitive flows. Satisfied by `setupRateLimiter(...)` from
- * `nuxt-backend/rate-limit` (which seeds these named limits).
+ * `nuxt-backend/server` (which seeds these named limits).
  */
 export interface AuthRateLimiter {
   // A method signature, not a function-typed property: methods are compared
@@ -84,7 +84,7 @@ export interface AuthRateLimiter {
   ): Promise<{ ok: boolean, retryAfter?: number }>
 }
 
-/** The newly-created user passed to {@link AuthIntegrations.onUserCreated}. */
+/** The newly-created user passed to the `user:created` hook. */
 export interface AuthCreatedUser {
   id: string
   email: string
@@ -100,7 +100,7 @@ export interface AuthCreatedUser {
 export type OnUserCreated<DM extends GenericDataModel = GenericDataModel>
   = (ctx: GenericMutationCtx<DM> | GenericActionCtx<DM>, user: AuthCreatedUser) => Promise<void>
 
-/** The user just deleted, passed to {@link AuthIntegrations.onUserDeleted}. */
+/** The user just deleted, passed to the `user:deleted` hook. */
 export interface AuthDeletedUser {
   id: string
   email: string

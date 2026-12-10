@@ -12,10 +12,14 @@
     "SECOND",
     "backendError",
     "checkIn",
+    "checkingIn",
     "defineBackend",
+    "defineRetention",
     "getBackendError",
     "isReportable",
     "reportError",
+    "reportingErrors",
+    "scheduleRetention",
     "verifyHuman"
   ]
 }

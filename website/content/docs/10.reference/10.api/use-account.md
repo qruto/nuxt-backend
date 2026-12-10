@@ -12,6 +12,47 @@ navigation:
 
 ## Interfaces
 
+### AccountExport
+
+An export: its link, when it was made and when the link stops working (epoch ms), and the zip parts that bundle the account's files.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="url"></a> `url` | `string` | - |
+| <a id="createdat"></a> `createdAt` | `number` | - |
+| <a id="expiresat"></a> `expiresAt` | `number` | - |
+| <a id="parts"></a> `parts` | [`AccountExportPart`](/docs/reference/api/auth#accountexportpart)[] | The account's files as zip parts, behind links that stop working with the export's; empty without files. |
+
+***
+
+### AccountDeletion
+
+A deletion waiting out its grace period: when it was asked for, and when the account is erased unless it is kept (epoch ms).
+
+#### Properties
+
+| Property | Type |
+| ------ | ------ |
+| <a id="requestedat"></a> `requestedAt` | `number` |
+| <a id="deletesat"></a> `deletesAt` | `number` |
+
+***
+
+### AccountExportStatus
+
+The account's exports: the newest whose link still works, and how many more it may make today.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="latest"></a> `latest` | [`AccountExport`](#accountexport) \| `null` | The newest export whose link still works; `null` for none. |
+| <a id="remaining"></a> `remaining` | `number` | How many more exports the account may make in the day the limit counts (three a day). |
+
+***
+
 ### AccountApi
 
 The export functions re-exported from your `backend/account.ts`.
@@ -20,9 +61,9 @@ The export functions re-exported from your `backend/account.ts`.
 
 | Property | Type |
 | ------ | ------ |
-| <a id="exportaccountdata"></a> `exportAccountData?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, `Record`\<`string`, `never`\>, [`AccountExport`](/docs/reference/api/account#accountexport)\> |
-| <a id="getaccountexport"></a> `getAccountExport?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, `Record`\<`string`, `never`\>, \| [`AccountExportStatus`](/docs/reference/api/account#accountexportstatus) \| `null`\> |
-| <a id="getaccountdeletion"></a> `getAccountDeletion?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, `Record`\<`string`, `never`\>, \| [`AccountDeletion`](/docs/reference/api/account#accountdeletion) \| `null`\> |
+| <a id="exportaccountdata"></a> `exportAccountData?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, `Record`\<`string`, `never`\>, [`AccountExport`](#accountexport)\> |
+| <a id="getaccountexport"></a> `getAccountExport?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, `Record`\<`string`, `never`\>, [`AccountExportStatus`](#accountexportstatus) \| `null`\> |
+| <a id="getaccountdeletion"></a> `getAccountDeletion?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, `Record`\<`string`, `never`\>, [`AccountDeletion`](#accountdeletion) \| `null`\> |
 | <a id="cancelaccountdeletion"></a> `cancelAccountDeletion?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"public"`, \{ `token?`: `string`; \}, `boolean`\> |
 
 ***
@@ -57,16 +98,16 @@ The profile fields `updateProfile` saves.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="latestexport"></a> `latestExport` | `ComputedRef`\< \| [`AccountExport`](/docs/reference/api/account#accountexport) \| `null` \| `undefined`\> | The newest export whose link still works, live: it turns `null` when the link expires. `null` when there is none and when signed out; `undefined` while the session or the export is still being read. |
+| <a id="latestexport"></a> `latestExport` | `ComputedRef`\<[`AccountExport`](#accountexport) \| `null` \| `undefined`\> | The newest export whose link still works, live: it turns `null` when the link expires. `null` when there is none and when signed out; `undefined` while the session or the export is still being read. |
 | <a id="exportsleft"></a> `exportsLeft` | `ComputedRef`\<`number` \| `undefined`\> | How many more exports the account may make today (three a day); `0` when signed out, `undefined` while it is read. |
 | <a id="confirmation"></a> `confirmation` | `ComputedRef`\<`string`\> | What the person types to confirm a deletion: the account's own address, as `deleteAccount` checks it. `''` when signed out. |
 | <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` while the session or the export is still being read. |
 | <a id="isready"></a> `isReady` | `ComputedRef`\<`boolean`\> | `true` once the first read has landed without an error, telling "nothing yet" from "nothing". |
-| <a id="deletion"></a> `deletion` | `ComputedRef`\< \| [`AccountDeletion`](/docs/reference/api/account#accountdeletion) \| `null` \| `undefined`\> | The deletion waiting out its grace period, live: `{ requestedAt, deletesAt }` (epoch ms), or `null` when none is scheduled and when signed out; `undefined` while it is read. The account works as before until `deletesAt`; `cancelDeletion()` keeps it. |
+| <a id="deletion"></a> `deletion` | `ComputedRef`\<[`AccountDeletion`](#accountdeletion) \| `null` \| `undefined`\> | The deletion waiting out its grace period, live: `{ requestedAt, deletesAt }` (epoch ms), or `null` when none is scheduled and when signed out; `undefined` while it is read. The account works as before until `deletesAt`; `cancelDeletion()` keeps it. |
 | <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while `updateProfile`, `exportData`, `deleteAccount` or `cancelDeletion` runs. |
-| <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last action failed, else why the export could not be read, else `null`. Reads never reject. |
+| <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/server#backenderror) \| `null`\> | Why the last action failed, else why the export could not be read, else `null`. Reads never reject. |
 | <a id="updateprofile"></a> `updateProfile` | (`fields`) => `Promise`\<`void`\> | Save the account's profile: its name, its avatar and its language. Never the email address (`useEmailChange` moves the account, with a code from each address); a language tag that is not one is refused. Rejects on failure. |
-| <a id="exportdata"></a> `exportData` | () => `Promise`\<[`AccountExport`](/docs/reference/api/account#accountexport)\> | Export everything the app keeps of the account into one JSON file, behind a link that expires within the hour; resolves with it. At most three a day (`rate_limited`, limit `accountExport`), and never for an administrator acting as the account (`forbidden`, reason `impersonating`). Rejects on failure. |
+| <a id="exportdata"></a> `exportData` | () => `Promise`\<[`AccountExport`](#accountexport)\> | Export everything the app keeps of the account into one JSON file, behind a link that expires within the hour; resolves with it. At most three a day (`rate_limited`, limit `accountExport`), and never for an administrator acting as the account (`forbidden`, reason `impersonating`). Rejects on failure. |
 | <a id="deleteaccount"></a> `deleteAccount` | (`confirmation`) => `Promise`\<`void`\> | Schedule the account's deletion: `confirmation` is the address the person typed. The account works as before for the grace period, an email tells the person the date and carries a link that keeps the account, and `deletion` holds the date. Then the account is erased everywhere. It takes a recent sign-in (wrap it in `useReauthentication().withReauthentication`), and is refused to the only owner of a workspace others belong to (`forbidden`, reason `sole_owner`). Rejects on failure. |
 | <a id="canceldeletion"></a> `cancelDeletion` | () => `Promise`\<`boolean`\> | Keep the account: cancel its scheduled deletion. A second email confirms. Resolves with whether a deletion was cancelled. Rejects on failure. |
 
@@ -116,21 +157,3 @@ const typed = ref('')
   <button @click="withReauthentication(() => account.deleteAccount(typed))">Delete my account</button>
 </template>
 ```
-
-## References
-
-### AccountDeletion
-
-Re-exports [AccountDeletion](/docs/reference/api/account#accountdeletion)
-
-***
-
-### AccountExport
-
-Re-exports [AccountExport](/docs/reference/api/account#accountexport)
-
-***
-
-### AccountExportStatus
-
-Re-exports [AccountExportStatus](/docs/reference/api/account#accountexportstatus)

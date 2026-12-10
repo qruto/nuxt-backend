@@ -3,7 +3,7 @@ import { RECENT_SIGN_IN_SECONDS, REAUTHENTICATE_HEADER } from '#hub/constants'
 import { sessionClaims } from '../../src/convex/auth/better-auth-options'
 import { assertReauthentication, disabledRoutes, reauthenticatedWorkspace, revokeSuperseded } from '../../src/convex/auth/guards'
 import { getBackendError } from '#hub/errors'
-import { DEFAULT_LIMITS } from 'nuxt-backend/rate-limit'
+import { DEFAULT_LIMITS } from 'nuxt-backend/server'
 import { SENSITIVE_ACTIONS, type SensitiveAction } from '../../src/convex/core/sensitive-actions'
 import { authFlow, memoryLimiter, ORIGIN } from '../helpers/auth-flow'
 

@@ -5,8 +5,9 @@ import { v } from 'convex/values'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { getBackendError } from '#hub/errors'
-import { type AppealView, type ReportsConsole, setupAdmin } from 'nuxt-backend/admin'
-import { setupStorage } from 'nuxt-backend/storage'
+import type { AppealView, ReportsConsole } from 'nuxt-backend/ai'
+import { setupAdmin } from '#hub/admin'
+import { setupStorage } from '#hub/storage'
 import { REPORTS_CONSOLE_ROWS } from '../../src/convex/components/backend/reports'
 
 // Content duties the way backend/admin.ts turns them on: a signed-in

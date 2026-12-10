@@ -15,6 +15,9 @@ export * from 'nuxt-backend/api'
 // among them. This app's changes from the starter are marked CUSTOMIZATION.
 export const backend = defineBackend({
   ...config,
+  // CUSTOMIZATION: the provider webhooks at paths of your own. Point the
+  // provider dashboards at them.
+  routes: { billing: '/hooks/billing', email: '/hooks/email' },
   hooks: {
     // CUSTOMIZATION: the onboarding workflow below, once an account exists.
     // The packaged welcome email has already gone out.

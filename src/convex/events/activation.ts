@@ -88,7 +88,7 @@ function taskProblem(task: unknown, index: number): string | null {
  *
  * @example
  * ```ts [backend/activation.ts]
- * import { defineActivation } from 'nuxt-backend/audit'
+ * import { defineActivation } from 'nuxt-backend/events'
  *
  * export const activation = defineActivation([
  *   { key: 'photo', label: 'Upload a photo of yourself', done: 'app.photo_uploaded', to: '/studio/photos' },

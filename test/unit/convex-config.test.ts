@@ -108,11 +108,9 @@ describe('convex-config of an app\'s own', () => {
     expect(reported.message).toContain('rateLimiter is needed by a backend file')
   })
 
+  // The one helper still public that reads mounts off `components`; the rest are defineBackend's own since 0.7.0.
   it.each([
-    ['setupAi', 'nuxt-backend/ai', 'persistentTextStreaming'],
     ['setupBilling', 'nuxt-backend/billing', 'polar'],
-    ['setupRateLimiter', 'nuxt-backend/rate-limit', 'rateLimiter'],
-    ['setupWorkflows', 'nuxt-backend/workflows', 'workflow'],
   ])('fails when a backend file calls %s without the mount it reads', async (helper, from, mount) => {
     write('convex.config.ts', withoutMount(CONFIG, mount))
     write('http.ts', HTTP)
@@ -290,6 +288,18 @@ describe('convex-config of an app\'s own', () => {
     write('http.ts', HTTP)
     expect(await fixConvexConfig(root)).toEqual(['backend/convex.config.ts: left the forwarded EMAIL_TEST_MODE as it is — written another way than NAME: app.env.NAME; delete it by hand'])
     expect(read('convex.config.ts')).toContain(stale)
+  })
+
+  it('expects the presence component once a backend file imports setupPresence from nuxt-backend/data, and mounts it', async () => {
+    mkdirSync(join(root, 'node_modules/@convex-dev/presence'), { recursive: true })
+    writeFileSync(join(root, 'node_modules/@convex-dev/presence/package.json'), '{ "name": "@convex-dev/presence", "version": "0.3.0" }\n')
+    write('convex.config.ts', CONFIG)
+    write('http.ts', HTTP)
+    expect(await convexConfigFinding(root)).toMatchObject({ status: 'pass' })
+    write('rooms.ts', 'import { setupPresence } from \'nuxt-backend/data\'\nimport { components } from \'./_generated/api\'\nexport const rooms = setupPresence(components)\n')
+    expect(await convexConfigFinding(root)).toMatchObject({ status: 'fail', message: expect.stringContaining('does not mount presence') })
+    expect(await fixConvexConfig(root)).toEqual(['backend/convex.config.ts: mounted presence'])
+    expect(read('convex.config.ts')).toContain('app.use(presence)')
   })
 
   it('lists the app\'s own mounts beside the scaffold\'s', async () => {

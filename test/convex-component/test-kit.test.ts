@@ -4,10 +4,10 @@ import { actionGeneric, componentsGeneric, defineSchema, type FunctionReference,
 import { v } from 'convex/values'
 import workflow from '@convex-dev/workflow/test'
 import { asUser, defineBackendTestApp, drain, fileExists, seedBilling, seedCredits, seedWorkspace, stubBillingProvider, stubStorageFetch, TEST_PNG, TEST_STORAGE_URL, TEST_UNSAFE_CODE, upload } from 'nuxt-backend/test'
-import { setupAi } from 'nuxt-backend/ai'
-import { setupStorage } from 'nuxt-backend/storage'
+import { setupAi } from '#hub/ai'
+import { setupStorage } from '#hub/storage'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
-import { setupEmail } from 'nuxt-backend/email'
+import { setupEmail } from '#hub/email'
 import { createAuthorization } from '../../src/convex/core/authorization'
 import { setupBilling } from 'nuxt-backend/billing'
 

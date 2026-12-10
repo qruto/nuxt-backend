@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { backendHealth, deploymentLayerContext, readHealthHints } from '../../src/convex/core/health'
-import { registerBackendRoutes } from 'nuxt-backend/http'
+import { registerBackendRoutes } from '#hub/routes'
 import { BACKEND_ENV } from '../../src/env-registry'
 import { CAPABILITY_NAMES } from '../../src/capabilities'
 

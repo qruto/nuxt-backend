@@ -10,7 +10,7 @@ import { getBackendError } from '#hub/errors'
 import { setupBilling } from 'nuxt-backend/billing'
 import type { BillingCatalogIds } from '#hub/billing-records'
 import type { RevenueReport } from '../../src/convex/billing/types/revenue'
-import { setupEmail } from 'nuxt-backend/email'
+import { setupEmail } from '#hub/email'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 
 // The window the Revenue view reads, as an administrator asks for it: whole

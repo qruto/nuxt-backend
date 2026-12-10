@@ -342,6 +342,14 @@ interface Reachable {
   internal: boolean
 }
 
+/** A module's exports, walked once: the entries re-export a domain's names one by one from the same module. */
+const exportsByFile = new Map<string, Reachable[]>()
+function exportsOf(file: string): Reachable[] {
+  let found = exportsByFile.get(file)
+  if (!found) exportsByFile.set(file, found = reachableExports(file))
+  return found
+}
+
 /**
  * Every export of `file` (values and types) resolved to its declaration, so an
  * `@internal` tag on a declaration re-exported through any hop is found.
@@ -358,7 +366,7 @@ function reachableExports(file: string, seen = new Set<string>()): Reachable[] {
       return
     }
     const target = resolveRelative(file, request)
-    const origin = reachableExports(target, new Set()).find(candidate => candidate.name === importName)
+    const origin = exportsOf(target).find(candidate => candidate.name === importName)
     result.push({ name, origin: origin?.origin ?? target, internal: origin?.internal ?? false })
   }
 
@@ -548,7 +556,18 @@ const REGISTRY: Registry = SNAPSHOTS['.']!.registry!
 const NEXT_REGISTRY: Registry | undefined = NEXT['.']?.registry
 
 /** The experimental tier, by the names STABILITY.md lists. */
-const EXPERIMENTAL = ['./ai', './monitoring', './presence', 'useRoomPresence', 'useAiStream', 'useJob', 'useAdminInbox', 'useChat', 'useWorkflowStatus', 'useSandboxInbox', 'defineBackendTestApp', 'asUser', 'seedWorkspace', 'upload', 'drain', 'stubStorageFetch', 'seedBilling', 'seedCredits', 'TEST_PNG', 'TEST_STORAGE_URL', 'TEST_UNSAFE', 'TEST_UNSAFE_CODE', 'TEST_FAINT', 'TEST_KNOWN_ABUSE', 'fileExists', 'stubBillingProvider', 'StubBillingProviderOptions', 'TestBillingProvider', 'TestUsageEvent', 'DrainOptions', 'ComponentTestKit', 'BackendTestAppOptions', 'BackendTestApp', 'TestFile', 'TestUploadOptions', 'StubStorageFetchOptions', 'TestTimers', 'TestBilling', './test-utils', 'EmailPreview', 'forceColorScheme', 'CatalogQuota', 'QuotaUsage', 'PricedPlanGift', 'PricedGiftLength', 'useGiftForm', 'DIGITAL_CONTENT_CONSENT_TEXT', 'DIGITAL_CONTENT_CONSENT_VERSION', 'BILLING_CAPABILITIES', 'ProviderHttpError', 'ProviderUnsupportedError', 'billingProviderName', 'consentFromMetadata', 'consentMetadata', 'recordDigitalContentConsent', 'CommerceConfig']
+const EXPERIMENTAL = ['./ai', 'useRoomPresence', 'useAiStream', 'useJob', 'useAdminInbox', 'useChat', 'useWorkflowStatus', 'useSandboxInbox', 'defineBackendTestApp', 'asUser', 'seedWorkspace', 'upload', 'drain', 'stubStorageFetch', 'seedBilling', 'seedCredits', 'TEST_PNG', 'TEST_STORAGE_URL', 'TEST_UNSAFE', 'TEST_UNSAFE_CODE', 'TEST_FAINT', 'TEST_KNOWN_ABUSE', 'fileExists', 'stubBillingProvider', 'StubBillingProviderOptions', 'TestBillingProvider', 'TestUsageEvent', 'DrainOptions', 'ComponentTestKit', 'BackendTestAppOptions', 'BackendTestApp', 'TestFile', 'TestUploadOptions', 'StubStorageFetchOptions', 'TestTimers', 'TestBilling', './test-utils', 'EmailPreview', 'forceColorScheme', 'CatalogQuota', 'QuotaUsage', 'PricedPlanGift', 'PricedGiftLength', 'useGiftForm', 'DIGITAL_CONTENT_CONSENT_TEXT', 'DIGITAL_CONTENT_CONSENT_VERSION', 'BILLING_CAPABILITIES', 'ProviderHttpError', 'ProviderUnsupportedError', 'billingProviderName', 'consentFromMetadata', 'consentMetadata', 'recordDigitalContentConsent', 'CommerceConfig']
+
+/**
+ * Experimental modules behind a stable import path, tagged on the module:
+ * the file, and the name STABILITY.md lists it by. 0.7.0 folded their own
+ * paths, `nuxt-backend/monitoring` and `nuxt-backend/presence`, into
+ * `nuxt-backend/server` and `nuxt-backend/data`.
+ */
+const EXPERIMENTAL_MODULES: Record<string, string> = {
+  'src/convex/core/monitoring/index.ts': 'reportError',
+  'src/convex/data/presence.ts': 'setupPresence',
+}
 
 /**
  * The experimental members of a stable type, by where the source tags them
@@ -694,7 +713,7 @@ describe('the surface as documented', () => {
     for (const name of EXPERIMENTAL) {
       if (!mentioned(name.startsWith('./') ? `nuxt-backend/${name.slice('./'.length)}` : name)) missing.push(`experimental ${name}`)
     }
-    for (const name of Object.values(EXPERIMENTAL_MEMBERS)) {
+    for (const name of [...Object.values(EXPERIMENTAL_MEMBERS), ...Object.values(EXPERIMENTAL_MODULES)]) {
       if (!mentioned(name)) missing.push(`experimental ${name}`)
     }
     // Surface 2's content layer: every dotted key of `appConfig.backend`.
@@ -730,7 +749,7 @@ describe('the surface as documented', () => {
           : relative(root, file)
       })
     })
-    const expected = [...EXPERIMENTAL.map(name => (name.startsWith('./') ? ENTRIES[name]!.source : name)), ...Object.keys(EXPERIMENTAL_MEMBERS)]
+    const expected = [...EXPERIMENTAL.map(name => (name.startsWith('./') ? ENTRIES[name]!.source : name)), ...Object.keys(EXPERIMENTAL_MEMBERS), ...Object.keys(EXPERIMENTAL_MODULES)]
     expect(tagged.sort()).toEqual(expected.sort())
   })
 

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { registerBackendRoutes } from 'nuxt-backend/http'
+import { registerBackendRoutes } from '#hub/routes'
 
 function makeHttp() {
   return { route: vi.fn() } as never

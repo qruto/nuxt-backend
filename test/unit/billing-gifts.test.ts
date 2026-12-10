@@ -17,7 +17,7 @@ import { ordersList } from '@polar-sh/sdk/funcs/ordersList.js'
 import { refundsCreate } from '@polar-sh/sdk/funcs/refundsCreate.js'
 import { type Billing, setupBilling } from 'nuxt-backend/billing'
 import { giftSenderName } from '../../src/convex/billing/gifts'
-import { setupEmail } from 'nuxt-backend/email'
+import { setupEmail } from '#hub/email'
 import { backendError } from '#hub/errors'
 
 // Credit-pack gifts as the provider runs them: the purchaser buys the pack's

@@ -7,12 +7,11 @@ import type { Email } from '../../email/index.js'
 import { createReports, type ReportsApi, type ReportsOptions } from '../../ai/reports/index.js'
 import { type BackendPaths, resolveBackendPaths } from '../../core/paths.js'
 
-export { setupWebhooks } from './webhooks.js'
-export type { SetupWebhooksOptions, WebhookDeliveryRow, WebhookOutcome, WebhookReplay, Webhooks, WebhooksApi, WebhooksComponents } from './webhooks.js'
+export type { WebhookDeliveryRow, WebhookOutcome, WebhookReplay } from './webhooks.js'
 export type { WebhookService } from '../../core/webhook-guard.js'
 export type { FunnelBreakdownRow, FunnelCohort, FunnelDimension, FunnelReport, FunnelStep, PersonStep } from '../../events/funnel.js'
 
-export type { AppealView, DescribedSubject, NoticeInput, ReportAppeal, ReportedSubject, ReportNotice, ReportReason, ReportsApi, ReportsConsole, ReportsOptions, ReportSubject } from '../../ai/reports/index.js'
+export type { AppealView, DescribedSubject, ReportAppeal, ReportedSubject, ReportNotice, ReportReason, ReportsApi, ReportsConsole, ReportsOptions, ReportSubject } from '../../ai/reports/index.js'
 
 /**
  * How long an administrator's visit of an account lasts at most, in
@@ -181,7 +180,7 @@ export interface AdminApi {
   getFunnel: RegisteredQuery<'public', { weeks: number, until?: number }, Promise<FunnelReport>>
 }
 
-/** The admin console's server half, from {@link setupAdmin}. */
+/** The admin console's server half: `backend.admin`, from the `admin` key of `defineBackend`. */
 export interface Admin {
   /** The public reads `backend/admin.ts` re-exports. */
   api: AdminApi
@@ -317,7 +316,7 @@ function boundedPage(options: PaginationArgs): PaginationArgs {
  *
  * @example
  * ```ts [backend/admin.ts]
- * import { setupAdmin } from 'nuxt-backend/admin'
+ * import { setupAdmin } from 'nuxt-backend/auth'
  * import { components } from './_generated/api'
  *
  * const admin = setupAdmin(components)

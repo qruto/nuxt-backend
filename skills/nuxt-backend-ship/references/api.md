@@ -33,42 +33,12 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 
 | Export | What it is |
 |---|---|
-| `registerBackendRoutes()` | Mount every route the backend serves on the app's HTTP router: the auth routes, the billing and email webhooks, the metered AI stream, and the health. |
 | `default` | The router of an app `defineBackend` wires: the auth routes, the billing and email webhooks, the AI stream, the file route and the health, mounted from the instance in `backend/backend.ts`. |
-
-Types: `RegisterBackendRoutesOptions`.
-
-### `nuxt-backend/rate-limit`
-
-| Export | What it is |
-|---|---|
-| `DEFAULT_LIMITS` | The package's default rate limits — `emailOtp`, `emailOtpGlobal`, `emailOtpAttempt`, `emailChange`, `billingSync`, `ai`, `aiBudget`, `aiGlobal`, `admin`, `invitation`, `invitationGlobal`, `workspaceCreate`, `accountDelete`, `passkeySignIn`, `passkeySignInGlobal`, `signUpOtpGlobal`, `inviteCheck`, `inviteCheckGlobal`, `waitlistJoin`, `waitlistJoinGlobal`, `contact`, `contactGlobal`, `inboundMail`, `inboundMailGlobal`, `report`, `reportGlobal`, `write` and `upload` — guarding the flows the package itself drives. |
-| `setupRateLimiter()` | Configure the Rate Limiter component, pre-seeded with `DEFAULT_LIMITS`. |
-| `DAY` | Re-exported from `@convex-dev/rate-limiter`. |
-| `HOUR` | Re-exported from `@convex-dev/rate-limiter`. |
-| `MINUTE` | Re-exported from `@convex-dev/rate-limiter`. |
-| `SECOND` | Re-exported from `@convex-dev/rate-limiter`. |
-
-Types: `RateLimiterComponents`, `RateLimitConfig`.
-
-### `nuxt-backend/monitoring`
-
-| Export | What it is |
-|---|---|
-| `isReportable()` | Whether a failure is worth a report: a crash or an app's own error (no catalog code), or a service that cannot serve the call (`unavailable`). |
-| `MONITORING_TAGS` | The tags an event about a backend call carries. |
-| `reportError()` | Report an error to the monitoring service, from an action. |
-| `checkIn()` | Check a scheduled job in to its monitor, from an action: the job named `send weekly digest` checks in to `send-weekly-digest`. |
-| `reportingErrors()` | An action handler that reports what it throws (`reportError`), then rethrows it: the caller still sees the failure. |
-| `checkingIn()` | An action handler that checks its job in each time it runs: `ok` with how long the run took, or `error` (with the error reported, then rethrown) when it throws. |
-
-Types: `BackendCronSchedule`, `CheckInStatus`, `CronInterval`, `ReportErrorOptions`, `CheckInOptions`.
 
 ### `nuxt-backend/flags`
 
 | Export | What it is |
 |---|---|
-| `setupFlags()` | Feature flags, evaluated inside your own queries and mutations, and the package's kill switches. |
 | `BACKEND_FLAGS` | The package's own flags, which the package itself honors: three kill switches and the maintenance banner. |
 | `defineFlags()` | Declare the app's flags: each key with its default and what it turns on. |
 | `FLAG_TARGETS_MAX` | The most ids (or plan keys) one target list of an override names. |
@@ -76,7 +46,7 @@ Types: `BackendCronSchedule`, `CheckInStatus`, `CronInterval`, `ReportErrorOptio
 | `MAINTENANCE_MESSAGE_MAX` | The longest maintenance message, in characters. |
 | `ROLLOUT_BUCKETS` | How finely a rollout is cut: a subject's bucket is one of this many, so a rollout takes hundredths of a percent. |
 
-Types: `FlagValues`, `ExperimentVariantResult`, `ExperimentResult`, `AdminFlag`, `FlagsApi`, `FlagCtx`, `FlagWriteCtx`, `Flags`, `SetupFlagsOptions`, `FlagsComponents`, `ExperimentVerdict`, `RateInterval`, `BackendFlag`, `FlagDefinition`, `FlagDefinitions`, `FlagOverride`, `FlagRolloutSubject`, `FlagSubject`, `PausableService`.
+Types: `AdminFlag`, `BackendFlag`, `ExperimentResult`, `ExperimentVariantResult`, `ExperimentVerdict`, `FlagCtx`, `FlagDefinition`, `FlagDefinitions`, `FlagOverride`, `FlagRolloutSubject`, `Flags`, `FlagsApi`, `FlagSubject`, `FlagValues`, `FlagWriteCtx`, `RateInterval`.
 
 ### `nuxt-backend/test`
 

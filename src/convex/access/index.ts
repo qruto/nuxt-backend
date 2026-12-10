@@ -234,7 +234,7 @@ export interface MemberTickets {
   api: MemberTicketsApi
 }
 
-/** The app's launch access, from {@link setupAccess}. */
+/** The app's launch access: `backend.access`, from the `access` key of `defineBackend`. */
 export interface Access {
   /** The phases the app goes through, in order. */
   phases: readonly AccessPhase[]
@@ -368,7 +368,7 @@ export interface SetupAccessOptions {
    *
    * @example
    * ```ts
-   * import { DAY } from 'nuxt-backend/rate-limit'
+   * import { DAY } from 'nuxt-backend/server'
    *
    * waitlist: { boost: { perFriend: 7 * DAY, cap: null, welcome: 7 * DAY, notify: true }, place: { rank: false } }
    * ```
@@ -910,7 +910,7 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
 }
 
 export { setupWaitlist } from './waitlist/index.js'
-export type { SetupWaitlistOptions, Waitlist, WaitlistApi, WaitlistCaps, WaitlistConsole, WaitlistEntryRow, WaitlistPlace, WaitlistStatusView, WaitlistWaveStanding } from './waitlist/index.js'
+export type { Waitlist, WaitlistApi, WaitlistCaps, WaitlistConsole, WaitlistEntryRow, WaitlistPlace, WaitlistStatusView, WaitlistWaveStanding } from './waitlist/index.js'
 export type { WaitlistBoostOptions, WaitlistBoostRule, WaitlistOptions, WaitlistQuestions, WaitlistRule, WaitlistStatus } from './waitlist/rules.js'
 export { ACCESS_PHASES } from './tickets.js'
 export type { AccessPhase, AccessTicket, InviteKind, InviteStatus } from './tickets.js'

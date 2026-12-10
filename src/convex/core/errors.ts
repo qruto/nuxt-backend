@@ -277,7 +277,7 @@ export function translateBackendError(error: Pick<BackendError, 'code' | 'data' 
  *
  * @example
  * ```ts
- * import { backendError } from 'nuxt-backend/functions'
+ * import { backendError } from 'nuxt-backend/server'
  *
  * if (project.ownerId !== ctx.user.id) throw backendError('forbidden', { reason: 'not_owner' })
  * if (!name.trim()) throw backendError('invalid_input', { field: 'name' }, 'A project needs a name.')

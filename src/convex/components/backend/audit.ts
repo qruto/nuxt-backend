@@ -15,7 +15,7 @@ import { countEvent } from './funnel.js'
 
 /**
  * The audit trail: the component's half of the shared event path. `record`
- * writes one row per event (`recordBackendEvent` in nuxt-backend/audit, and
+ * writes one row per event (`recordBackendEvent` in nuxt-backend/events, and
  * the auth layer's own write points), logs one line naming only the event's
  * type and id, and hands the event to the app's `onEvent` action when the
  * app has one. `list` reads a page of it for one reader: an account's own
@@ -175,7 +175,7 @@ interface IndexRange {
 /**
  * A page of activity, newest first, for one reader: an account's own (the
  * rows about it), a workspace's (the rows inside it), or every row. The app
- * decides who may read which (nuxt-backend/audit checks the caller first);
+ * decides who may read which (nuxt-backend/events checks the caller first);
  * this only shapes what it returns: names of accounts and workspaces, never
  * an address, and an administrator who acted on an account is unnamed in
  * that account's own activity. A page's cursor is the place of its last

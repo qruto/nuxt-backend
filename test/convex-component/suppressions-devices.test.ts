@@ -5,8 +5,8 @@ import { v } from 'convex/values'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { getBackendError } from '#hub/errors'
-import { setupAudit } from 'nuxt-backend/audit'
-import { setupEmail } from 'nuxt-backend/email'
+import { setupAudit } from '#hub/audit'
+import { setupEmail } from '#hub/email'
 import { followSuppressionEvent, type Suppression, type SuppressionsPage } from '../../src/convex/email/suppressions'
 import { setupWebhooks } from '../../src/convex/auth/admin/webhooks'
 import { RECENT_SIGN_IN_SECONDS } from '#hub/constants'
@@ -45,7 +45,7 @@ const testApp = defineBackendTestApp(defineSchema({}), {
   './email.js': () => Promise.resolve({ ...email.api }),
   './audit.js': () => Promise.resolve(audit.api),
   './auth.js': async () => {
-    const { setupAuth } = await import('nuxt-backend/auth')
+    const { setupAuth } = await import('#hub/auth')
     const { listSignInAlerts } = setupAuth(components as never, queryGeneric as never, { email } as never)
     return { listSignInAlerts }
   },

@@ -13,6 +13,7 @@ import type { Pricing } from '#hub/billing-records'
 import type { Billing } from '../../src/convex/billing/types/surface'
 import { asUser, defineBackendTestApp, seedWorkspace } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
+import { registrationBackend } from '../helpers/registration-backend'
 
 // The free plan as a real subscription, and prices in two currencies, end to
 // end on the fake provider through the scaffold an app gets: a new
@@ -70,7 +71,7 @@ const testApp = defineBackendTestApp(defineSchema({}), {
   // A workspace the app made itself, queued for the free plan as registerBackendRoutes queues each new one.
   [`${SCAFFOLD}workspaces.ts`]: async () => {
     // The fixture runs the build; its `billing` is typed as the sources' `Billing`, as every `nuxt-backend/*` import is here.
-    const { billing } = await import('../fixtures/registration/backend/billing') as unknown as { billing: Billing }
+    const { billing } = await registrationBackend<{ billing: Billing }>()
     return {
       created: mutationGeneric({ args: { entityId: v.string(), kind: v.optional(v.union(v.literal('workspace'), v.literal('user'))) }, handler: async (ctx, { entityId, kind }) => {
         await billing.entityCreated(ctx, { kind: kind ?? 'workspace', id: entityId })
@@ -142,9 +143,9 @@ afterEach(async () => {
 type Caller = Awaited<ReturnType<typeof asUser>>
 type Current = { id: string, productId: string, productKey?: string, status: string, free?: true, trialEnd?: string | null } | null
 
-const current = (caller: Caller) => caller.query(fn<'query'>('billing:getCurrentSubscription'), {}) as Promise<Current>
-const balance = async (caller: Caller) => (await caller.query(fn<'query'>('billing:getCredits'), {}) as { meters: Array<{ balance: number }> } | null)?.meters[0]?.balance
-const start = (entityId: string) => t.action(internalFn('billing:startFreePlan'), { entityId })
+const current = (caller: Caller) => caller.query(fn<'query'>('backend:getCurrentSubscription'), {}) as Promise<Current>
+const balance = async (caller: Caller) => (await caller.query(fn<'query'>('backend:getCredits'), {}) as { meters: Array<{ balance: number }> } | null)?.meters[0]?.balance
+const start = (entityId: string) => t.action(internalFn('backend:startFreePlan'), { entityId })
 const refusal = (promise: Promise<unknown>) => promise.then(() => null, (error: unknown) => getBackendError(error))
 
 /** Run the queue (the workpool and the scheduler) until nothing is left, then let the deliveries land. */
@@ -188,7 +189,7 @@ describe('the free plan, end to end', () => {
     expect(await start(ada.workspaceId!)).toBe('subscribed')
     expect(Object.values(fake.state.subscriptions)).toHaveLength(1)
     // No order: the provider makes none for it, and the history lists none.
-    expect(await ada.action(fn<'action'>('billing:getOrders'), {})).toMatchObject({ items: [] })
+    expect(await ada.action(fn<'action'>('backend:getOrders'), {})).toMatchObject({ items: [] })
   })
 
   test('is queued through the workpool as a workspace is created, and only for the kind billing bills', async () => {
@@ -212,7 +213,7 @@ describe('the free plan, end to end', () => {
     const ada = await onFree()
     const free = (await current(ada))!
     const pro = Object.values(fake.state.products).find(product => product.metadata.key === 'pro')!.id
-    const { url } = await ada.action(fn<'action'>('billing:generateCheckoutLink'), { productIds: [pro], origin: SITE, successUrl: `${SITE}/pricing` }) as { url: string }
+    const { url } = await ada.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [pro], origin: SITE, successUrl: `${SITE}/pricing` }) as { url: string }
     const checkout = Object.values(fake.state.checkouts).at(-1)!
     expect(checkout.subscriptionId).toBe(free.id)
     await pay(url)
@@ -227,10 +228,10 @@ describe('the free plan, end to end', () => {
   test('is never checked out, changed, cancelled or paused', async () => {
     const ada = await onFree()
     const free = (await current(ada))!
-    expect(await refusal(ada.action(fn<'action'>('billing:generateCheckoutLink'), { productIds: [free.productId], origin: SITE, successUrl: `${SITE}/pricing` })))
+    expect(await refusal(ada.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [free.productId], origin: SITE, successUrl: `${SITE}/pricing` })))
       .toMatchObject({ code: 'invalid_input', data: { field: 'productIds', reason: 'free_plan' } })
     for (const [name, args] of [['cancelSubscription', {}], ['pauseSubscription', {}], ['updateSubscription', { productId: free.productId }]] as const) {
-      const refused = await refusal(ada.action(fn<'action'>(`billing:${name}`), args))
+      const refused = await refusal(ada.action(fn<'action'>(`backend:${name}`), args))
       expect(refused, name).toMatchObject({ code: 'invalid_input', data: { reason: 'free_plan' } })
       // No sentence of its own: the `errors.invalid_input_free_plan` label speaks, in the app's words.
       expect(refused!.data, name).not.toHaveProperty('message')
@@ -241,9 +242,9 @@ describe('the free plan, end to end', () => {
   test('comes back when a paid plan ends, through the queue', async () => {
     const ada = await onFree()
     const pro = Object.values(fake.state.products).find(product => product.metadata.key === 'pro')!.id
-    const { url } = await ada.action(fn<'action'>('billing:generateCheckoutLink'), { productIds: [pro], origin: SITE, successUrl: `${SITE}/pricing` }) as { url: string }
+    const { url } = await ada.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [pro], origin: SITE, successUrl: `${SITE}/pricing` }) as { url: string }
     await pay(url)
-    await ada.action(fn<'action'>('billing:cancelSubscription'), { atPeriodEnd: false })
+    await ada.action(fn<'action'>('backend:cancelSubscription'), { atPeriodEnd: false })
     await fake.idle()
     await drain()
     const back = (await current(ada))!
@@ -254,7 +255,7 @@ describe('the free plan, end to end', () => {
   test('comes back when a paid plan\'s revoke lands before the update that ends it', async () => {
     const ada = await onFree()
     const pro = Object.values(fake.state.products).find(product => product.metadata.key === 'pro')!.id
-    const { url } = await ada.action(fn<'action'>('billing:generateCheckoutLink'), { productIds: [pro], origin: SITE, successUrl: `${SITE}/pricing` }) as { url: string }
+    const { url } = await ada.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [pro], origin: SITE, successUrl: `${SITE}/pricing` }) as { url: string }
     await pay(url)
     const paid = (await current(ada))!
     // The provider ends it, and its revoke arrives first: the synced table still reads it live.
@@ -286,7 +287,7 @@ describe('the free plan, end to end', () => {
   test('is queued for every workspace by the backfill, a page at a time', async () => {
     const workspaces = [await seedWorkspace(t), await seedWorkspace(t)]
     const owners = await Promise.all(workspaces.map((workspace, index) => asUser(t, { email: `owner-${index}@example.com`, workspace, workspaceRole: 'owner' })))
-    await t.action(internalFn('billing:startFreePlan'), {})
+    await t.action(internalFn('backend:startFreePlan'), {})
     await drain()
     for (const owner of owners) expect(await current(owner), owner.email).toMatchObject({ productKey: 'free' })
     expect(Object.values(fake.state.subscriptions)).toHaveLength(2)
@@ -302,7 +303,7 @@ describe('the free plan, end to end', () => {
     expect(await billingEvents()).toEqual([])
     expect(await inbox()).toEqual([])
     const pro = Object.values(fake.state.products).find(product => product.metadata.key === 'pro')!.id
-    const { url } = await ada.action(fn<'action'>('billing:generateCheckoutLink'), { productIds: [pro], origin: SITE, successUrl: `${SITE}/pricing` }) as { url: string }
+    const { url } = await ada.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [pro], origin: SITE, successUrl: `${SITE}/pricing` }) as { url: string }
     await pay(url)
     const recorded = await billingEvents()
     expect(recorded).toEqual(expect.arrayContaining([
@@ -323,7 +324,7 @@ describe('the free plan, end to end', () => {
     // The free plan bills nothing: no reason to keep the workspace.
     expect(await refusal()).toBeNull()
     const pro = Object.values(fake.state.products).find(product => product.metadata.key === 'pro')!.id
-    const { url } = await ada.action(fn<'action'>('billing:generateCheckoutLink'), { productIds: [pro], origin: SITE, successUrl: `${SITE}/pricing` }) as { url: string }
+    const { url } = await ada.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [pro], origin: SITE, successUrl: `${SITE}/pricing` }) as { url: string }
     await pay(url)
     expect(await refusal()).toBe('paid_subscription')
     const [paid] = Object.values(fake.state.subscriptions)
@@ -343,7 +344,7 @@ describe('the free plan, end to end', () => {
     }
     const plan = await t.mutation(components.backend.account.forget, { userId: ada.userId })
     expect(plan.deleted).toEqual([ada.workspaceId])
-    await t.action(makeFunctionReference<'action'>('account:eraseAccountData') as unknown as FunctionReference<'action', 'internal'>, { userId: ada.userId, deleted: plan.deleted, left: plan.left, ...(plan.email ? { email: plan.email } : {}) })
+    await t.action(makeFunctionReference<'action'>('backend:eraseAccountData') as unknown as FunctionReference<'action', 'internal'>, { userId: ada.userId, deleted: plan.deleted, left: plan.left, ...(plan.email ? { email: plan.email } : {}) })
     await drain()
     // Deleted and anonymized at the provider, its plan ended with it, and none started again.
     const customer = Object.values(fake.state.customers)[0]!
@@ -358,7 +359,7 @@ describe('the free plan, end to end', () => {
     const customer = Object.values(fake.state.customers)[0]!
     customer.externalId = null
     const plan = await t.mutation(components.backend.account.forget, { userId: ada.userId })
-    await t.action(internalFn('account:eraseAccountData'), { userId: ada.userId, deleted: plan.deleted, left: plan.left })
+    await t.action(internalFn('backend:eraseAccountData'), { userId: ada.userId, deleted: plan.deleted, left: plan.left })
     await drain()
     expect(customer).toMatchObject({ name: null, deletedAt: expect.any(Number) })
     expect(Object.values(fake.state.subscriptions).map(subscription => subscription.status)).toEqual(['canceled'])
@@ -367,7 +368,7 @@ describe('the free plan, end to end', () => {
   test('records nothing more of a workspace an account\'s erasure deleted, whatever the provider sends after', async () => {
     const ada = await onFree()
     const pro = Object.values(fake.state.products).find(product => product.metadata.key === 'pro')!.id
-    const { url } = await ada.action(fn<'action'>('billing:generateCheckoutLink'), { productIds: [pro], origin: SITE, successUrl: `${SITE}/pricing` }) as { url: string }
+    const { url } = await ada.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [pro], origin: SITE, successUrl: `${SITE}/pricing` }) as { url: string }
     await pay(url)
     const trail = async () => (await t.query(components.backend.audit.list, { view: { kind: 'all', viewerId: 'reader' }, paginationOpts: { numItems: 100, cursor: null } }))
       .page.filter(entry => entry.type.startsWith('billing.'))
@@ -377,7 +378,7 @@ describe('the free plan, end to end', () => {
     await drain()
     expect(await trail()).toEqual([])
     // Then its customer goes at the provider, which revokes the paid plan: those deliveries name the erased workspace, and record nothing.
-    await t.action(makeFunctionReference<'action'>('account:eraseAccountData') as unknown as FunctionReference<'action', 'internal'>, { userId: ada.userId, deleted: plan.deleted, left: plan.left })
+    await t.action(makeFunctionReference<'action'>('backend:eraseAccountData') as unknown as FunctionReference<'action', 'internal'>, { userId: ada.userId, deleted: plan.deleted, left: plan.left })
     await drain()
     expect(Object.values(fake.state.subscriptions).some(subscription => subscription.productId === pro && subscription.status === 'canceled')).toBe(true)
     expect(await trail()).toEqual([])
@@ -394,7 +395,7 @@ describe('the free plan, end to end', () => {
 })
 
 describe('prices in the visitor\'s currency, end to end', () => {
-  const pricing = (currency?: string) => t.query(fn<'query'>('billing:getPricing'), currency ? { currency } : {}) as Promise<Pricing>
+  const pricing = (currency?: string) => t.query(fn<'query'>('backend:getPricing'), currency ? { currency } : {}) as Promise<Pricing>
 
   test('reads every price in the currency asked for, the catalog\'s own for one it does not price', async () => {
     const euros = await pricing('EUR')
@@ -411,9 +412,9 @@ describe('prices in the visitor\'s currency, end to end', () => {
   test('checks out in the currency asked for, and refuses one the catalog does not price', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
     const pack = (await pricing()).packs[0]!.productId
-    await ada.action(fn<'action'>('billing:generateCheckoutLink'), { productIds: [pack], origin: SITE, successUrl: `${SITE}/pricing`, currency: 'EUR' })
+    await ada.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [pack], origin: SITE, successUrl: `${SITE}/pricing`, currency: 'EUR' })
     expect(Object.values(fake.state.checkouts).at(-1)).toMatchObject({ currency: 'eur' })
-    expect(await refusal(ada.action(fn<'action'>('billing:generateCheckoutLink'), { productIds: [pack], origin: SITE, successUrl: `${SITE}/pricing`, currency: 'gbp' })))
+    expect(await refusal(ada.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [pack], origin: SITE, successUrl: `${SITE}/pricing`, currency: 'gbp' })))
       .toMatchObject({ code: 'invalid_input', data: { field: 'currency' } })
   })
 })

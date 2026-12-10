@@ -3,7 +3,7 @@ title: Measure growth
 description: "First-party, cookie-free growth funnels in the admin console, from waitlist to paid, broken down by invite, campaign, referral, promotion and the how-did-you-hear answer, with cohort retention counted next to your data."
 kind: how-to
 capability: analytics
-api: /docs/reference/api/admin
+api: /docs/reference/api/auth
 source: src/convex/components/backend/funnel.ts
 navigation:
   title: Funnel
@@ -43,7 +43,7 @@ A workspace's billing step counts for its owner. A person's steps all count in t
 Activation is the moment a person first got value from your app, which only you can name. In Panels it is the first published strip. Name it in `setupAudit`:
 
 ```ts [backend/audit.ts]
-import { setupAudit } from 'nuxt-backend/audit'
+import { setupAudit } from 'nuxt-backend/events'
 import { components } from './_generated/api'
 
 export const audit = setupAudit(components, {

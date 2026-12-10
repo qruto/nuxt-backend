@@ -243,7 +243,7 @@ export interface SetupStorageOptions {
   rateLimiter?: { limit: (ctx: never, name: 'upload', options: { key: string }) => Promise<{ ok: boolean, retryAfter?: number }> }
 }
 
-/** The app's storage, from {@link setupStorage}. */
+/** The app's storage: `backend.storage`, from the `storage` key of `defineBackend`. */
 export interface Storage<DM extends GenericDataModel = GenericDataModel> {
   /**
    * Check bytes a person uploaded, strip an image's metadata, and keep them
@@ -449,7 +449,7 @@ function checkedOptions(options: SetupStorageOptions) {
  *
  * @example
  * ```ts [backend/storage.ts]
- * import { setupStorage } from 'nuxt-backend/storage'
+ * import { setupStorage } from 'nuxt-backend/data'
  * import { components } from './_generated/api'
  * import type { DataModel } from './_generated/dataModel'
  *

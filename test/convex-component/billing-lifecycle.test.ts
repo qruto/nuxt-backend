@@ -193,9 +193,9 @@ describe('the reverse trial', () => {
   })
 
   type Current = { productId: string, free?: true, pass?: { plan: string, endsAt: number, trial?: true } } | null
-  const current = (caller: Awaited<ReturnType<typeof asUser>>) => caller.query(fn<'query'>('billing:getCurrentSubscription'), {}) as Promise<Current>
-  const startFree = (entityId: string) => t.action(internalFn('billing:startFreePlan'), { entityId })
-  const sweep = () => t.action(internalFn('billing:runGiftSweep'), { op: 'sweep' })
+  const current = (caller: Awaited<ReturnType<typeof asUser>>) => caller.query(fn<'query'>('backend:getCurrentSubscription'), {}) as Promise<Current>
+  const startFree = (entityId: string) => t.action(internalFn('backend:startFreePlan'), { entityId })
+  const sweep = () => t.action(internalFn('backend:runGiftSweep'), { op: 'sweep' })
   const drain = async () => {
     await t.finishAllScheduledFunctions(() => vi.runAllTimers())
     await fake.idle()

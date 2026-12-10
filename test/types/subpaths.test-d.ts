@@ -6,28 +6,36 @@ import type { WorkflowManager } from '@convex-dev/workflow'
 import { describe, expectTypeOf, test } from 'vitest'
 import type pkg from '../../package.json'
 import backendModule, { type ModuleOptions } from 'nuxt-backend'
-import { setupAuth, type SetupAuthOptions } from 'nuxt-backend/auth'
-import packagedRouter, { registerBackendRoutes } from 'nuxt-backend/http'
-import { type Backend, defineBackend, type PackagedApi } from 'nuxt-backend/server'
+import { setupAuth, type SetupAuthOptions } from '#hub/auth'
+import packagedRouter from 'nuxt-backend/http'
+import { registerBackendRoutes } from '#hub/routes'
+import { type Account, type Admin, type Audit, type Backend, defineBackend, type Notifications, type PackagedApi, type Storage } from 'nuxt-backend/server'
 import type * as packagedApi from 'nuxt-backend/api'
-import { createFunctions, defineRetention, normalizeEmail, randomToken, RECENT_SIGN_IN_SECONDS, type RetentionResult, scheduleRetention, SENSITIVE_ACTIONS, sha256Hex } from 'nuxt-backend/functions'
+import { createFunctions, normalizeEmail, randomToken, type RetentionResult, sha256Hex } from '#hub/functions'
+import { defineRetention, scheduleRetention, DEFAULT_LIMITS, MINUTE, checkIn, MONITORING_TAGS, reportError, reportingErrors } from 'nuxt-backend/server'
+import { RECENT_SIGN_IN_SECONDS, SENSITIVE_ACTIONS } from 'nuxt-backend/auth'
 import { type BackendEnvironment, backendEnv, backendEnvironment, env, forwardEnv, type ForwardedEnv, stage } from 'nuxt-backend/app'
 import { ALL_BILLING_EVENTS, type BillingAccessRule, type BillingEntity, type BillingEntityCtx, defineBillingCatalog, type SetupBillingConfig, setupBilling } from 'nuxt-backend/billing'
-import type { ALL_EMAIL_EVENTS, EmailWebhookEventType } from 'nuxt-backend/email'
-import { setupEmail } from 'nuxt-backend/email'
-import { setupPresence } from 'nuxt-backend/presence'
-import { DEFAULT_LIMITS, MINUTE, setupRateLimiter } from 'nuxt-backend/rate-limit'
-import { defineSearch, search } from 'nuxt-backend/search'
-import { defineEmailSequence, setupWorkflows } from 'nuxt-backend/workflows'
-import { type Audit, type AuditPage, BACKEND_EVENTS, setupAudit, vBackendEvent } from 'nuxt-backend/audit'
-import { type Access, ACCESS_PHASES, type AccessPhase, setupAccess, setupWaitlist, type Waitlist } from 'nuxt-backend/access'
-import { type Account, ACCOUNT_DATA_SOURCES, type AccountDeletion, type AccountErasurePlan, type AccountExport, type AccountExportStatus, setupAccount } from 'nuxt-backend/account'
-import { type Admin, type AdminUserDetail, type AdminUserPage, type AdminWorkspaceDetail, type AdminWorkspacePage, setupAdmin } from 'nuxt-backend/admin'
-import { type AdminFlag, BACKEND_FLAGS, defineFlags, type FlagValues, type Flags, setupFlags } from 'nuxt-backend/flags'
-import { setupStorage, type Storage, type StoredFile } from 'nuxt-backend/storage'
-import { type Notifications, type NotificationsPage, type NotifyOptions, setupNotifications, type UnreadCount } from 'nuxt-backend/notifications'
-import { type AiRateLimiter, type ImageStoreContext, priceTokens, setupAi, type MeteredContext, type ModelStatus, type ReportedCost, type StepResult } from 'nuxt-backend/ai'
-import { checkIn, MONITORING_TAGS, reportError, reportingErrors } from 'nuxt-backend/monitoring'
+import type { ALL_EMAIL_EVENTS, EmailWebhookEventType, NotificationsPage, NotifyOptions, UnreadCount } from 'nuxt-backend/email'
+import { setupEmail } from '#hub/email'
+import { setupPresence } from '#hub/presence'
+import { setupRateLimiter } from '#hub/rate-limit'
+import { defineSearch, search, defineEmailSequence } from 'nuxt-backend/data'
+import { setupWorkflows } from '#hub/workflows'
+import { type AuditPage, BACKEND_EVENTS, vBackendEvent } from 'nuxt-backend/events'
+import { setupAudit } from '#hub/audit'
+import { type Access, ACCESS_PHASES, type AccessPhase, type Waitlist } from 'nuxt-backend/access'
+import { setupAccess, setupWaitlist } from '#hub/access'
+import { ACCOUNT_DATA_SOURCES, type AdminUserDetail, type AdminUserPage, type AdminWorkspaceDetail, type AdminWorkspacePage, type AccountDeletion, type AccountExport, type AccountExportStatus } from 'nuxt-backend/auth'
+import { type AccountErasurePlan, setupAccount } from '#hub/account'
+import { setupAdmin } from '#hub/admin'
+import { type AdminFlag, BACKEND_FLAGS, defineFlags, type FlagValues, type Flags } from 'nuxt-backend/flags'
+import { setupFlags } from '#hub/flags'
+import { setupStorage } from '#hub/storage'
+import type { StoredFile } from 'nuxt-backend/data'
+import { setupNotifications } from '#hub/notifications'
+import { type AiRateLimiter, setupAi } from '#hub/ai'
+import { type ImageStoreContext, priceTokens, type MeteredContext, type ModelStatus, type ReportedCost, type StepResult } from 'nuxt-backend/ai'
 import backendComponent from 'nuxt-backend/convex.config'
 import authConfig, { defineAuthConfig, defineBackendAuthConfig } from 'nuxt-backend/auth.config'
 import backendTest, { asUser, type BackendTestApp, defineBackendTestApp, drain, register, seedBilling, seedCredits, seedWorkspace, stubStorageFetch, upload } from 'nuxt-backend/test'
@@ -61,23 +69,14 @@ type Tested
     | './server'
     | './api'
     | './http'
-    | './functions'
     | './app'
     | './billing'
     | './email'
-    | './presence'
-    | './rate-limit'
-    | './search'
-    | './workflows'
-    | './audit'
+    | './data'
+    | './events'
     | './access'
-    | './account'
-    | './admin'
     | './flags'
     | './ai'
-    | './storage'
-    | './notifications'
-    | './monitoring'
     | './convex.config'
     | './auth.config'
     | './test'
@@ -145,7 +144,7 @@ describe('integrations', () => {
     expectTypeOf<Parameters<typeof registerBackendRoutes>[1]['auth']>().not.toHaveProperty('mcp')
   })
 
-  test('nuxt-backend/functions', () => {
+  test('functions, internal since 0.7', () => {
     // Every tier a scaffolded `functions.ts` exports, from one call, and the
     // internal mutation that makes the first administrator.
     for (const tier of ['authed', 'workspace', 'admin', 'withRole', 'withFeature', 'setUserRole'] as const) expectTypeOf(createFunctions).returns.toHaveProperty(tier)
@@ -191,7 +190,7 @@ describe('integrations', () => {
     expectTypeOf<EmailWebhookEventType>().toExtend<(typeof ALL_EMAIL_EVENTS)[number]>()
   })
 
-  test('nuxt-backend/presence', () => {
+  test('presence, internal since 0.7', () => {
     // The three functions backend/presence.ts exports, and the component's own client.
     expectTypeOf(setupPresence).returns.toHaveProperty('heartbeat')
     expectTypeOf(setupPresence).returns.toHaveProperty('list')
@@ -199,7 +198,7 @@ describe('integrations', () => {
     expectTypeOf(setupPresence).returns.toHaveProperty('presence')
   })
 
-  test('nuxt-backend/rate-limit', () => {
+  test('rate-limit, internal since 0.7', () => {
     // The defaults keep their literal kinds, so `limit(ctx, 'emailOtp')` knows
     // it is a bucket; custom limits widen the set, not the defaults.
     expectTypeOf(DEFAULT_LIMITS.emailOtp.kind).toEqualTypeOf<'token bucket'>()
@@ -210,17 +209,17 @@ describe('integrations', () => {
     expectTypeOf(MINUTE).toBeNumber()
   })
 
-  test('nuxt-backend/search', () => {
+  test('nuxt-backend/data', () => {
     expectTypeOf(defineSearch).toBeFunction()
     expectTypeOf(search).toBeFunction()
   })
 
-  test('nuxt-backend/workflows', () => {
+  test('workflows, internal since 0.7', () => {
     expectTypeOf(setupWorkflows).returns.toEqualTypeOf<WorkflowManager>()
     expectTypeOf(defineEmailSequence).toBeFunction()
   })
 
-  test('nuxt-backend/audit', () => {
+  test('nuxt-backend/events', () => {
     const components = null as unknown as Parameters<typeof setupAudit>[0]
     const audit = setupAudit(components)
     expectTypeOf(audit).toEqualTypeOf<Audit>()
@@ -269,7 +268,7 @@ describe('integrations', () => {
     setupWaitlist(components, { questions: {} })
   })
 
-  test('nuxt-backend/account', () => {
+  test('account, internal since 0.7', () => {
     const components = null as unknown as Parameters<typeof setupAccount>[0]
     const account = setupAccount(components)
     expectTypeOf(account).toEqualTypeOf<Account>()
@@ -298,7 +297,7 @@ describe('integrations', () => {
     setupAccount(components, { graceMs: '7 days' })
   })
 
-  test('nuxt-backend/notifications', () => {
+  test('notifications, internal since 0.7', () => {
     const components = null as unknown as Parameters<typeof setupNotifications>[0]
     const notifications = setupNotifications(components, { notify: { 'app.strip_ready': { channels: ['app'], link: event => `/strips/${event.targetId}` } } })
     expectTypeOf(notifications).toEqualTypeOf<Notifications>()
@@ -313,7 +312,7 @@ describe('integrations', () => {
     setupNotifications(components, { notify: { 'app.strip_ready': { channels: ['sms'] } } })
   })
 
-  test('nuxt-backend/admin', () => {
+  test('admin, internal since 0.7', () => {
     const components = null as unknown as Parameters<typeof setupAdmin>[0]
     const admin = setupAdmin(components, { adminRoles: ['admin', 'support'] })
     expectTypeOf(admin).toEqualTypeOf<Admin>()
@@ -344,7 +343,7 @@ describe('integrations', () => {
     })
   })
 
-  test('nuxt-backend/functions retention and token helpers', () => {
+  test('nuxt-backend/server retention, and the token helpers kept internal', () => {
     const _schema = defineSchema({
       strips: defineTable({ status: v.string(), photoId: v.string(), updatedAt: v.number() }).index('by_status_and_updatedAt', ['status', 'updatedAt']),
       todos: defineTable({ done: v.boolean() }),
@@ -386,7 +385,7 @@ describe('integrations', () => {
     expectTypeOf(normalizeEmail('A@b.c')).toBeString()
   })
 
-  test('nuxt-backend/storage', () => {
+  test('storage, internal since 0.7', () => {
     const _schema = defineSchema({ strips: defineTable({ authorId: v.string(), coverId: v.optional(v.string()) }) })
     type DM = DataModelFromSchemaDefinition<typeof _schema>
     const components = null as unknown as Parameters<typeof setupStorage>[0]
@@ -439,7 +438,7 @@ describe('integrations', () => {
     expectTypeOf<Awaited<ReturnType<ImageStoreContext['storeImage']>>>().toEqualTypeOf<GenericId<'_storage'>>()
   })
 
-  test('nuxt-backend/monitoring', () => {
+  test('monitoring, internal since 0.7', () => {
     // A report never rejects: it resolves whether it was sent.
     expectTypeOf(reportError).returns.resolves.toBeBoolean()
     expectTypeOf(checkIn).parameter(1).toExtend<{ schedule?: { cron: string } | { every: { hours?: number } } } | undefined>()

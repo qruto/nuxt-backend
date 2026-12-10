@@ -6,11 +6,12 @@ import { generateText } from 'ai'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { backendError, getBackendError } from '#hub/errors'
-import { defineJobQueue, setupAi } from 'nuxt-backend/ai'
+import { defineJobQueue } from 'nuxt-backend/ai'
+import { setupAi } from '#hub/ai'
 import type { Billing } from 'nuxt-backend/billing'
 import { BILLING_METERS } from '../../src/convex/billing/context'
 import { windowStartOf } from '../../src/convex/ai/jobs-policy'
-import { setupRateLimiter } from 'nuxt-backend/rate-limit'
+import { setupRateLimiter } from '#hub/rate-limit'
 
 // defineJobQueue end to end, the way backend/jobs.ts and a strips module use
 // it: a strip job holds its credits while it waits, is charged when it

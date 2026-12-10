@@ -45,6 +45,41 @@ agent files and skills.
 | `listByName` | `listByName` | reshaped | the workflow component 0.5 pages with Convex's own pagination: a cursor kept from before the upgrade is no longer valid, and a query that paginates anything else cannot call it |
 | `listSteps` | `listSteps` | reshaped | the workflow component 0.5 pages with Convex's own pagination: a cursor kept from before the upgrade is no longer valid, and a query that paginates anything else cannot call it |
 
+## [One file, `backend.ts`, wires the backend](https://nuxt-backend.dev/docs/ship/releases/upgrade#one-file-backendts-wires-the-backend)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `setupRateLimiter` | `defineBackend({ limits })` | removed | one shared limiter: your own limits merge into `DEFAULT_LIMITS` through the `limits` option, and `backend.rateLimiter` checks them |
+| `setupEmail` | `defineBackend({ email })` | removed | the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'` |
+| `setupAccess` | `defineBackend({ access })` | removed | the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'` |
+| `setupWaitlist` | `defineBackend({ access: { waitlist } })` | removed | the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'` |
+| `setupFlags` | `defineBackend({ flags })` | removed | the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'` |
+| `setupWorkflows` | `backend.workflows` | removed | the workflow manager is `backend.workflows`: `backend.workflows.start(ctx, ref, args)` |
+| `setupAi` | `defineBackend({ ai })` | removed | the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'` |
+| `setupStorage` | `defineBackend({ storage })` | removed | the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'` |
+| `setupNotifications` | `defineBackend({ notifications })` | removed | the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'` |
+| `setupAuth` | `defineBackend({ auth })` | removed | the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'` |
+| `setupAudit` | `defineBackend({ events })` | removed | the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'` |
+| `setupAccount` | `defineBackend({ account })` | removed | the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'` |
+| `setupAdmin` | `defineBackend({ admin })` | removed | the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'` |
+| `setupWebhooks` | — | removed | the webhook delivery log needs no setup: `listAdminWebhooks` and `replayWebhook` arrive through the star |
+
+## [Nineteen import paths, one per domain](https://nuxt-backend.dev/docs/ship/releases/upgrade#nineteen-import-paths-one-per-domain)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `registerBackendRoutes` | `nuxt-backend/http` | removed | the managed `http.ts` re-exports the package's router, `export { default } from 'nuxt-backend/http'`; custom route paths are the `routes` option |
+| `nuxt-backend/http` | `nuxt-backend/http` | reshaped | exports the router as its default, for the managed `http.ts`; `registerBackendRoutes` is gone |
+| `nuxt-backend/rate-limit` | `nuxt-backend/server` | renamed |  |
+| `nuxt-backend/monitoring` | `nuxt-backend/server` | renamed |  |
+| `nuxt-backend/presence` | `nuxt-backend/data` | renamed |  |
+| `nuxt-backend/search` | `nuxt-backend/data` | renamed |  |
+| `nuxt-backend/flags` | `nuxt-backend/access` | renamed | these names only: `PausableService` |
+| `nuxt-backend/storage` | `nuxt-backend/data` | renamed |  |
+| `nuxt-backend/notifications` | `nuxt-backend/email` | renamed |  |
+| `nuxt-backend/audit` | `nuxt-backend/events` | renamed |  |
+| `nuxt-backend/account` | `nuxt-backend/auth` | renamed |  |
+
 ## [Composables take their subject first, and billing reads one query](https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query)
 
 | Was | Now | Change | Note |

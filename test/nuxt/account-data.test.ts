@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h, nextTick, ref, toValue, type MaybeRefOrGetter } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { ConvexError } from 'convex/values'
-import type { AccountDeletion, AccountExportStatus } from 'nuxt-backend/account'
+import type { AccountDeletion, AccountExportStatus } from 'nuxt-backend/auth'
 
 // useAccount and <AccountData> over a stand-in for `backend/account.ts`:
 // the export status and the scheduled deletion as live reads, the export as

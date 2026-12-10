@@ -3,7 +3,7 @@ import { computed, defineComponent, h, nextTick, ref, toValue, type Component, t
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { clearNuxtState, useNuxtApp } from '#imports'
 import { ConvexError } from 'convex/values'
-import type { ConsentsView, ConsentTerms } from 'nuxt-backend/account'
+import type { ConsentsView, ConsentTerms } from 'nuxt-backend/auth'
 
 // The consent ledger on the page: useConsents over a stand-in for
 // `backend/account.ts`, <ConsentPrompt> as a dialog that holds the page

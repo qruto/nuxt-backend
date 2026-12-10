@@ -339,7 +339,7 @@ const IDS_MAX = 200
  *
  * @example
  * ```ts [backend/notifications.ts]
- * import { setupNotifications } from 'nuxt-backend/notifications'
+ * import { setupNotifications } from 'nuxt-backend/email'
  * import { components } from './_generated/api'
  *
  * export const notifications = setupNotifications(components, {

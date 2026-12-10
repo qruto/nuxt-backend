@@ -1,9 +1,0 @@
-{
-  "entry": "./account",
-  "source": "src/convex/auth/account/index.ts",
-  "kind": "convex",
-  "exports": [
-    "ACCOUNT_DATA_SOURCES",
-    "setupAccount"
-  ]
-}

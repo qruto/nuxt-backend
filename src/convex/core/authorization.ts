@@ -12,7 +12,7 @@ export type { CallerRule } from './policy.js'
 /**
  * Authorization over the bundled Better Auth setup: app-wide role checks
  * (admin plugin) and workspace membership checks. Internal: `createFunctions`
- * (`nuxt-backend/functions`) builds its tiers on it, and the tiers are the
+ * (`nuxt-backend/server`) builds its tiers on it, and the tiers are the
  * public way in. A role is a name, so there are no permission statements.
  *
  * The app-wide role and ban are read from the token's claims — `role`,

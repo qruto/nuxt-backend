@@ -5,8 +5,9 @@ import { v } from 'convex/values'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { getBackendError } from '#hub/errors'
-import { type AdminUserPage, setupAdmin } from 'nuxt-backend/admin'
-import { createFunctions } from 'nuxt-backend/functions'
+import type { AdminUserPage } from 'nuxt-backend/auth'
+import { setupAdmin } from '#hub/admin'
+import { createFunctions } from '#hub/functions'
 
 // A sandbox deployment is a public demo whose dev inbox anyone may read: an
 // administrator there must be passkey-only and signed in to this session with

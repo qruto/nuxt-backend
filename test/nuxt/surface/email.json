@@ -1,6 +1,6 @@
 {
   "entry": "./email",
-  "source": "src/convex/email/index.ts",
+  "source": "src/convex/entries/email.ts",
   "kind": "convex",
   "exports": [
     "ALL_EMAIL_EVENTS",
@@ -10,7 +10,6 @@
     "html",
     "linkBlocks",
     "plainName",
-    "setupEmail",
     "trustedHtml"
   ]
 }

@@ -52,10 +52,10 @@ Because billing kinds stay in the app, `npx nuxt-backend doctor` warns when the 
 
 ## Set it up
 
-`setupNotifications(components, options?)` from `nuxt-backend/notifications` holds the capability in your backend. The scaffolded `backend/notifications.ts` creates it with the email instance, which words and sends the email and push channels, and re-exports the reads and writes the inbox, the profile's channels and web push call:
+`setupNotifications(components, options?)` from `nuxt-backend/email` holds the capability in your backend. The scaffolded `backend/notifications.ts` creates it with the email instance, which words and sends the email and push channels, and re-exports the reads and writes the inbox, the profile's channels and web push call:
 
 ```ts [backend/notifications.ts]
-import { setupNotifications } from 'nuxt-backend/notifications'
+import { setupNotifications } from 'nuxt-backend/email'
 import { components } from './_generated/api'
 import { email } from './email'
 import { paths } from './paths.generated'

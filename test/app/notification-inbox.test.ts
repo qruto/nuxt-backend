@@ -6,7 +6,7 @@ import { flushPromises } from '@vue/test-utils'
 import { createBackendMock } from 'nuxt-backend/test-utils'
 import { backendError } from '#hub/errors'
 import NotificationInbox from '../../src/runtime/email/components/NotificationInbox.vue'
-import type { NotificationEntry } from 'nuxt-backend/notifications'
+import type { NotificationEntry } from 'nuxt-backend/email'
 import { registerComponents } from '../helpers/register-components'
 
 await registerComponents('NotificationInbox')

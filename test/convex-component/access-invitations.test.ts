@@ -4,9 +4,10 @@ import { componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { getBackendError } from '#hub/errors'
-import { setupAudit } from 'nuxt-backend/audit'
-import { setupEmail } from 'nuxt-backend/email'
-import { type AdmitResult, setupAccess } from 'nuxt-backend/access'
+import { setupAudit } from '#hub/audit'
+import { setupEmail } from '#hub/email'
+import type { AdmitResult } from 'nuxt-backend/access'
+import { setupAccess } from '#hub/access'
 
 // "Email them" on the Access tab: an invitation by address, emailed. The
 // email goes from an action of its own, by the invitations' ids, in the

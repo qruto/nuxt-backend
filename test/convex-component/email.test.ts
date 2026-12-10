@@ -8,7 +8,8 @@ import component from 'nuxt-backend/test'
 import schema from '#hub/component-schema'
 import { api, components, internal } from '#hub/component-api'
 import { getBackendError } from '#hub/errors'
-import { setupEmail, type EmailComponents, type EmailWebhookEvent } from 'nuxt-backend/email'
+import { setupEmail, type EmailComponents } from '#hub/email'
+import type { EmailWebhookEvent } from 'nuxt-backend/email'
 import { WEBHOOK_BODY_LIMIT } from '../../src/convex/core/webhook-guard'
 
 // The backend component runs as the root app (see billing.test.ts) with the

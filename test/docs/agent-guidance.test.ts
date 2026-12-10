@@ -119,7 +119,7 @@ describe('the public-surface manifest', () => {
   })
 
   it('names what the setup functions return beside what they export', () => {
-    expect(manifest.entrypoints['nuxt-backend/auth']!.values).toContain('setupAuth')
+    expect(manifest.entrypoints['nuxt-backend/server']!.values).toContain('defineBackend')
     expect(manifest.functions.auth).toContain('getAuthUser')
     expect(manifest.aliases).toEqual(expect.arrayContaining(['#backend/api', '#backend/dataModel', '#backend/server']))
   })
@@ -148,11 +148,33 @@ describe('the rename map', () => {
     expect(order).toEqual([...sections.keys()].filter(heading => order.includes(heading)))
   })
 
+  /**
+   * Whether a section names `name`: in its text, or by a code span that
+   * stands for a family of names (`setup<Domain>` names `setupAuth`), or,
+   * for an import path, by the path's subpath in a code span (`audit`).
+   */
+  const names = (text: string, name: string) => text.includes(name)
+    || [...text.matchAll(/`([^`]*<[A-Z]\w*>[^`]*)`/g)].some(([, span]) => new RegExp(`^${span!.split(/<[A-Z]\w*>/).map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[A-Z]\\w*')}$`).test(name))
+    || (name.startsWith('nuxt-backend/') && text.includes(`\`${name.slice('nuxt-backend/'.length)}\``))
+  /** What replaces a name, read as public: the name, or the root of the expression it is (`defineBackend` of `defineBackend({ auth })`, `backend` of `backend.functions`), a public name or one the section names. */
+  const replaces = (text: string, to: string) => {
+    const root = /^[\w$]+/.exec(to)?.[0]
+    return names(text, to) || known.has(bareName(to)) || (root !== undefined && (known.has(root) || new RegExp(`\\b${root}\\b`).test(text)))
+  }
+
+  it('reads a family of names and an import path by the spans that stand for them', () => {
+    expect(names('Move each `setup<Domain>` call', 'setupAuth')).toBe(true)
+    expect(names('Move each `setup<Domain>` call', 'SetupAuthOptions')).toBe(false)
+    expect(names('Move each `setup<Domain>` call', 'setupauth')).toBe(false)
+    expect(names('a path that moved whole: `audit`', 'nuxt-backend/audit')).toBe(true)
+    expect(names('a path that moved whole: `audit`', 'nuxt-backend/account')).toBe(false)
+  })
+
   it.each(RENAMES.map(entry => [entry.from, entry] as const))('`%s` is named in its section, beside what replaces it', (_from, entry) => {
     const text = sections.get(entry.section)
     expect(text, `the Upgrade page has no "## ${entry.section}"`).toBeDefined()
-    expect(text).toContain(entry.from)
-    if (entry.to !== null) expect(text!.includes(entry.to) || known.has(bareName(entry.to)), `${entry.to} is neither in the section nor a public name`).toBe(true)
+    expect(names(text!, entry.from), `"## ${entry.section}" does not name ${entry.from}`).toBe(true)
+    if (entry.to !== null) expect(replaces(text!, entry.to), `${entry.to} is neither in the section nor a public name`).toBe(true)
   })
 
   // Every API-shaped name a Gone column lists that the package no longer has:

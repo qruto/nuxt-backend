@@ -3,7 +3,7 @@ import { computed, defineComponent, h, nextTick, reactive, ref, toValue, type Ma
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { useNuxtApp } from '#imports'
-import type { AdminUser, AdminUserDetail, AdminUserPage, AdminWorkspaceDetail, AdminWorkspacePage } from 'nuxt-backend/admin'
+import type { AdminUser, AdminUserDetail, AdminUserPage, AdminWorkspaceDetail, AdminWorkspacePage } from 'nuxt-backend/auth'
 import { ConvexError } from 'convex/values'
 import { withoutComments } from '../helpers/html'
 import type { AdminFlag } from 'nuxt-backend/flags'

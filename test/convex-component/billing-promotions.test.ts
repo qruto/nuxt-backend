@@ -11,6 +11,7 @@ import type { Billing } from '../../src/convex/billing/types/surface'
 import type { Pricing } from '#hub/billing-records'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
+import { registrationBackend } from '../helpers/registration-backend'
 
 // Promotions end to end on the fake provider: the catalog's discounts
 // synced by `billing sync`, then applied by key at checkout (a client names
@@ -77,7 +78,7 @@ const testApp = defineBackendTestApp(defineSchema({}), {
   // applies, and a discount put on a subscription.
   [`${SCAFFOLD}promotions.ts`]: async () => {
     // The fixture runs the build; its `billing` is typed as the sources' `Billing`, as every `nuxt-backend/*` import is here.
-    const { billing } = await import('../fixtures/registration/backend/billing') as unknown as { billing: Billing }
+    const { billing } = await registrationBackend<{ billing: Billing }>()
     const urls = { origin: SITE, successUrl: `${SITE}/billing` }
     return {
       founderCheckout: actionGeneric({ args: { productId: v.string() }, handler: (ctx, { productId }) => billing.checkout(ctx, { productIds: [productId], ...urls, discount: 'founder' }) }),
@@ -90,7 +91,7 @@ const testApp = defineBackendTestApp(defineSchema({}), {
   // Another billing setup with the cohort hook: every Pro checkout gets founder pricing.
   [`${SCAFFOLD}cohort.ts`]: async () => {
     const { setupBilling } = await import('nuxt-backend/billing')
-    const { email } = await import('../fixtures/registration/backend/email') as { email: Parameters<typeof setupBilling>[1]['email'] }
+    const { email } = await registrationBackend<{ email: Parameters<typeof setupBilling>[1]['email'] }>()
     const { catalog } = await import('../fixtures/registration/backend/billing.generated') as { catalog: Parameters<typeof setupBilling>[1]['catalog'] }
     const cohort = setupBilling(componentsGeneric() as never, {
       email,
@@ -160,7 +161,7 @@ describe('promotions at checkout, on the fake provider', () => {
 
   test('a client checks out with a public promotion by its key: applied up front, and taken off the order', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
-    const { url } = await ada.action(fn<'action'>('billing:generateCheckoutLink'), checkout(ids.products.pro!, { discount: 'launch', utm: { source: 'newsletter', campaign: 'launch' } }))
+    const { url } = await ada.action(fn<'action'>('backend:generateCheckoutLink'), checkout(ids.products.pro!, { discount: 'launch', utm: { source: 'newsletter', campaign: 'launch' } }))
     expect(checkoutAt(url)).toMatchObject({ discountId: ids.discounts!.launch!.id, allowDiscountCodes: true })
     await pay(url)
     const order = Object.values(fake.state.orders)[0]!
@@ -169,7 +170,7 @@ describe('promotions at checkout, on the fake provider', () => {
 
   test('a client may name only a public promotion, for a product it applies to, and one discount at a time', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
-    const link = (extra: Record<string, unknown>, productId = ids.products.pro!) => refusal(ada.action(fn<'action'>('billing:generateCheckoutLink'), checkout(productId, extra)))
+    const link = (extra: Record<string, unknown>, productId = ids.products.pro!) => refusal(ada.action(fn<'action'>('backend:generateCheckoutLink'), checkout(productId, extra)))
     // The server's own, and a key that is no discount, are refused alike.
     expect(await link({ discount: 'founder' })).toMatchObject({ code: 'invalid_input', data: { field: 'discount' } })
     expect(await link({ discount: 'nope' })).toMatchObject({ code: 'invalid_input', data: { field: 'discount' } })
@@ -182,8 +183,8 @@ describe('promotions at checkout, on the fake provider', () => {
   test('a promotion the provider no longer redeems is refused by name, so the page can sell without it', async () => {
     fake.state.discounts[ids.discounts!.launch!.id]!.endsAt = Date.now() - 1000
     const ada = await asUser(t, { email: 'ada@example.com' })
-    expect(await refusal(ada.action(fn<'action'>('billing:generateCheckoutLink'), checkout(ids.products.pro!, { discount: 'launch' })))).toMatchObject({ code: 'invalid_input', data: { field: 'discount' } })
-    const { url } = await ada.action(fn<'action'>('billing:generateCheckoutLink'), checkout(ids.products.pro!))
+    expect(await refusal(ada.action(fn<'action'>('backend:generateCheckoutLink'), checkout(ids.products.pro!, { discount: 'launch' })))).toMatchObject({ code: 'invalid_input', data: { field: 'discount' } })
+    const { url } = await ada.action(fn<'action'>('backend:generateCheckoutLink'), checkout(ids.products.pro!))
     expect(checkoutAt(url).discountId).toBeNull()
   })
 
@@ -226,7 +227,7 @@ describe('the checkoutDiscount hook, on the fake provider', () => {
 describe('applyDiscount, on the fake provider', () => {
   async function subscribed(): Promise<{ ada: Caller, entityId: string, subscriptionId: string }> {
     const ada = await asUser(t, { email: 'ada@example.com' })
-    const { url } = await ada.action(fn<'action'>('billing:generateCheckoutLink'), checkout(ids.products.pro!))
+    const { url } = await ada.action(fn<'action'>('backend:generateCheckoutLink'), checkout(ids.products.pro!))
     await pay(url)
     const subscription = Object.values(fake.state.subscriptions)[0]!
     const entityId = fake.state.customers[subscription.customerId]!.externalId!
@@ -254,9 +255,9 @@ describe('applyDiscount, on the fake provider', () => {
 
 describe('getPricing with a promotion', () => {
   test('shows a public promotion\'s terms, by its key or its code, and its offer on the prices it applies to', async () => {
-    await t.action(makeFunctionReference<'action'>('billing:syncProducts'), {})
+    await t.action(makeFunctionReference<'action'>('backend:syncProducts'), {})
     await fake.idle()
-    const read = (discount?: string) => t.query(fn<'query'>('billing:getPricing'), discount ? { discount } : {}) as Promise<Pricing>
+    const read = (discount?: string) => t.query(fn<'query'>('backend:getPricing'), discount ? { discount } : {}) as Promise<Pricing>
     const pricing = await read('launch')
     expect(pricing.promotion).toEqual({ key: 'launch', name: 'Launch offer', percentOff: 20, duration: 'repeating', months: 3, endsAt: ENDS })
     const pro = pricing.plans.find(plan => plan.key === 'pro')!

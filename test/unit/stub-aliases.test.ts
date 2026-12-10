@@ -38,7 +38,7 @@ describe('the dev stub\'s aliases', () => {
     expect(Object.keys(await jiti.import(`${pkg.name}/app`) as object)).toContain('backendEnv')
     // `auth` and `auth.config` are two exports with one prefix: each keeps its own file.
     expect(jiti.esmResolve(`${pkg.name}/auth.config`)).toBe(pathToFileURL(join(root, 'src/convex/auth.config.ts')).href)
-    expect(jiti.esmResolve(`${pkg.name}/auth`)).toBe(pathToFileURL(join(root, 'src/convex/auth/index.ts')).href)
+    expect(jiti.esmResolve(`${pkg.name}/auth`)).toBe(pathToFileURL(join(root, 'src/convex/entries/auth.ts')).href)
   })
 
   it('are what build.config.ts hands the stub', () => {

@@ -127,7 +127,7 @@ From your own server code, apply any discount of the catalog, after you decide t
 
 ```ts [backend/partners.ts]
 import { v } from 'convex/values'
-import { backendError } from 'nuxt-backend/functions'
+import { backendError } from 'nuxt-backend/server'
 import { action } from './_generated/server'
 import { billing } from './billing'
 

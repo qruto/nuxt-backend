@@ -45,6 +45,9 @@ vi.mock('../../src/convex/billing/gifts', async (original) => {
 
 vi.mock('#dist/billing', async () => {
   const source = await import('nuxt-backend/billing')
+  // The sources schedule the package's functions by name, and defineBackend names the build's: every one is `backend:<name>`.
+  const { nameFunctionsUnderBackend } = await import('../../src/convex/core/function-names')
+  nameFunctionsUnderBackend()
   const { CATALOG, trip } = await import('./commerce-suite')
   const setupBilling: typeof source.setupBilling = (components, config) => {
     // The app's `billing:event` hook, as `defineBackend({ hooks })` hands it to billing.

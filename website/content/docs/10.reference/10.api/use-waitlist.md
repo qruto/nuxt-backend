@@ -218,7 +218,7 @@ The attributes and handlers custom markup spreads on its elements.
 | <a id="back"></a> `back` | () => `void` | Back from `verify` to `join`; a step on its way is dropped. |
 | <a id="clearerror"></a> `clearError` | () => `void` | Forget the last failure, where a form clears it as the person types. |
 | <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while a step's call runs. |
-| <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last step failed, or `null`. Read-only: `clearError()` or `back()` clears it. |
+| <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/server#backenderror) \| `null`\> | Why the last step failed, or `null`. Read-only: `clearError()` or `back()` clears it. |
 | <a id="retryafter"></a> `retryAfter` | `ComputedRef`\<`number` \| `null`\> | Seconds until a rate-limited step can be retried; `null` for any other failure. |
 | <a id="bind"></a> `bind` | [`WaitlistBindings`](#waitlistbindings) | The attributes and handlers for markup of your own. |
 

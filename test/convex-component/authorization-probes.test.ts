@@ -7,33 +7,73 @@ import { asUser, defineBackendTestApp, type TestUser, type TestUserOptions } fro
 import { RECENT_SIGN_IN_SECONDS } from '#hub/constants'
 import { type BackendErrorCode, getBackendError } from '#hub/errors'
 import { setupBilling } from 'nuxt-backend/billing'
-import { setupEmail } from 'nuxt-backend/email'
+import { setupEmail } from '#hub/email'
+import type { Backend } from 'nuxt-backend/server'
 import { confirmationToken, unsubscribeToken } from '../../src/convex/email/preferences/rules'
 import { catalog } from '../fixtures/registration/backend/billing.generated'
 import { SENSITIVE_ACTIONS, type SensitiveAction } from '../../src/convex/core/sensitive-actions'
 import { sha256Hex } from '../../src/convex/core/tokens'
+import { billingPolicies } from './authorization-policies/billing'
 import { CALLERS, type InputRule, OPT_IN_POLICIES, type Policy, POLICIES, type Probe, refusingRule } from './authorization-policies'
 import { GAPS } from './authorization-gaps'
+import { registrationBackend } from '../helpers/registration-backend'
 
 // Every public function of the scaffold an app gets, called the way an
 // attacker would: signed out, as someone else, as someone who no longer
 // belongs, through an impersonation, and with inputs
 // only the server may choose. Each must refuse exactly what its policy
 // (authorization-policies/) refuses, bar the known gaps of the ratchet
-// (authorization-gaps.ts). The scaffold runs as is: test/helpers/
-// scaffold-backend.ts resolves its imports, so there is no codegen and no
-// deployment.
+// (authorization-gaps.ts). The scaffold runs as an app runs it: its
+// backend.ts is one defineBackend call, every packaged function deployed
+// as `backend:<name>`, and test/helpers/scaffold-backend.ts resolves its
+// imports, so there is no codegen and no deployment. Every option that
+// builds more functions is on here (AI, referrals, content reports, the
+// contact form, launch phases, a shareable table), so every packaged public
+// function answers from what builds it rather than refusing `unavailable`.
 
 const SCAFFOLD = '../fixtures/registration/backend/'
+/** The catalog key of the credit pack a gift buys. */
+const PACK = 'credits500'
 // The deployment config is no module of functions, and its component
-// imports are for the Convex bundler only. backend.ts is the module's to read
-// (test/module/registration.test.ts): this registry is 0.6's files.
-const scaffold = import.meta.glob(['../fixtures/registration/backend/*.ts', '!**/convex.config.ts', '!**/auth.config.ts', '!**/backend.ts', '!**/config.generated.ts'])
-const testApp = defineBackendTestApp(defineSchema({}), {
+// imports are for the Convex bundler only.
+const scaffold = import.meta.glob(['../fixtures/registration/backend/*.ts', '!**/convex.config.ts', '!**/auth.config.ts'])
+/** The scaffold's backend, as backend.ts built it. */
+const scaffoldBackend = async () => await registrationBackend<Backend>()
+const PNG = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='), char => char.charCodeAt(0))
+/** The app's own modules beside backend.ts: a metered action, and what the seed writes as the app would. */
+const own = {
+  // The app's metered action: spends the workspace's credits.
+  [`${SCAFFOLD}ai.ts`]: async () => ({
+    transform: (await scaffoldBackend()).ai.meteredAction({ meter: 'credits', args: { prompt: v.string() }, handler: async (_ctx, { prompt }) => ({ echo: prompt.toUpperCase() }) }),
+  }),
+  // A strip, a file, a waitlist entry past its code.
+  [`${SCAFFOLD}probe.ts`]: async () => {
+    const { storage, access } = await scaffoldBackend()
+    return {
+      seedStrip: internalMutationGeneric({
+        args: { authorId: v.string() },
+        handler: async (ctx, { authorId }) => ctx.db.insert('strips' as never, { title: 'Probe', authorId } as never),
+      }),
+      seedFile: internalMutationGeneric({
+        args: { userId: v.string() },
+        handler: async (ctx, { userId }) => (await storage.store(ctx as never, PNG.slice().buffer as ArrayBuffer, { userId })).storageId,
+      }),
+      seedEntry: internalMutationGeneric({
+        args: { email: v.string(), join: v.string() },
+        handler: async (ctx, input) => (await access.gate.waitlist!(ctx as never, input)).token,
+      }),
+    }
+  },
+}
+const schema = defineSchema({
+  strips: defineTable({ title: v.string(), authorId: v.string(), hidden: v.optional(v.boolean()) }),
+})
+const testApp = defineBackendTestApp(schema, {
   ...scaffold,
+  ...own,
   // convex-test finds the functions' root by its `_generated` directory.
   [`${SCAFFOLD}_generated/api.js`]: () => Promise.resolve({}),
-})
+}) as unknown as () => TestConvex<ReturnType<typeof defineSchema>>
 type App = ReturnType<typeof testApp>
 type Kind = 'query' | 'mutation' | 'action'
 const SITE = 'http://localhost:3000'
@@ -52,7 +92,40 @@ vi.mock('../fixtures/registration/backend/billing.generated', () => ({
   } },
 }))
 
-// billing.ts reads the provider token when it loads. With none, a write
+// The options an app turns on beside the generated config, each of which
+// builds functions of its own: AI, a referral program, content reports, the
+// contact form, and launch phases with invitations.
+vi.mock('../fixtures/registration/backend/config.generated', async (original) => {
+  const { config } = await original<{ config: object }>()
+  return {
+    config: {
+      ...config,
+      ai: {},
+      referrals: { rewards: { referrer: { pack: 'credits500' } } },
+      access: { phases: ['early-access', 'invite-only', 'public'] },
+      email: { contact: {} },
+      admin: {
+        reports: {
+          describe: async (ctx: { db: { get: (id: string) => Promise<unknown> } }, { table, id }: { table: string, id: string }) => {
+            if (table !== 'strips') return null
+            const strip = await ctx.db.get(id) as { title: string, authorId: string } | null
+            return strip && { title: strip.title, authorId: strip.authorId }
+          },
+          hide: async (ctx: { db: { patch: (id: string, value: object) => Promise<void> } }, { id }: { id: string }) => ctx.db.patch(id, { hidden: true }),
+        },
+      },
+    },
+  }
+})
+
+// A table whose rows its author shares by a link, as an app declares it beside defineBackend.
+vi.mock('../fixtures/registration/backend/backend', async (original) => {
+  const app = await original<{ backend: Backend }>()
+  app.backend.storage.shareable('strips' as never, { path: '/s', canShare: (ctx, strip) => (strip as { authorId: string }).authorId === ctx.user.id })
+  return app
+})
+
+// Billing reads the provider token when backend.ts loads. With none, a write
 // fails on the missing token before it reaches its gate, and every probe of
 // it would look refused.
 vi.stubEnv('BILLING_ACCESS_TOKEN', 'probe-token')
@@ -85,10 +158,10 @@ afterAll(() => {
   vi.restoreAllMocks()
 })
 
-/** The scaffold's public functions, `module:export` → kind, read from each module's exports. */
+/** The app's public functions, `module:export` → kind, read from each module's exports: every packaged one is `backend:<name>`. */
 async function readPublicFunctions(): Promise<Map<string, Kind>> {
   const found = new Map<string, Kind>()
-  for (const [path, load] of Object.entries(scaffold)) {
+  for (const [path, load] of Object.entries({ ...scaffold, ...own })) {
     const module = path.slice(SCAFFOLD.length, -'.ts'.length)
     for (const [name, value] of Object.entries(await load() as Record<string, unknown>)) {
       // A registered function is a function carrying its kind and visibility as flags.
@@ -112,8 +185,6 @@ const FOREIGN = 'https://attacker.example/landing'
 const PRODUCT = 'prod_probe'
 // The plan a plan change switches to: the subscription is already on PRODUCT.
 const OTHER_PLAN = 'prod_probe_team'
-/** The catalog key of the credit pack a gift buys. */
-const PACK = 'credits500'
 const OFF_CATALOG = 'prod_off_catalog'
 const CUSTOMER = 'cus_probe'
 
@@ -294,119 +365,119 @@ function landing(input: InputRule | undefined) {
 
 /** The arguments each function is called with; `{}` when it takes none. */
 const ARGS: Record<string, (owned: Owned, input?: InputRule) => Record<string, unknown>> = {
-  'admin:listUsers': () => ({ paginationOpts: { numItems: 10, cursor: null } }),
-  'ai:listModerationFlags': () => ({ paginationOpts: { numItems: 10, cursor: null } }),
-  'ai:getModerationStatement': owned => ({ flagId: owned.optIn!.flagId }),
-  'admin:getUser': owned => ({ userId: owned.userId }),
-  'admin:listWorkspaces': () => ({ paginationOpts: { numItems: 10, cursor: null } }),
-  'admin:getWorkspace': owned => ({ workspaceId: owned.workspaceId }),
+  'backend:listUsers': () => ({ paginationOpts: { numItems: 10, cursor: null } }),
+  'backend:listModerationFlags': () => ({ paginationOpts: { numItems: 10, cursor: null } }),
+  'backend:getModerationStatement': owned => ({ flagId: owned.optIn!.flagId }),
+  'backend:getUser': owned => ({ userId: owned.userId }),
+  'backend:listWorkspaces': () => ({ paginationOpts: { numItems: 10, cursor: null } }),
+  'backend:getWorkspace': owned => ({ workspaceId: owned.workspaceId }),
   // A kill switch the scaffold always has, back to its default.
-  'flags:setFlag': () => ({ key: 'pause_ai', override: null }),
-  'flags:exposeExperiment': () => ({ key: 'pause_ai' }),
-  'admin:getFunnel': () => ({ weeks: 4 }),
-  'audit:recordSource': () => ({ answer: 'friend' }),
-  'audit:listActivity': () => ({ paginationOpts: { numItems: 10, cursor: null } }),
-  'audit:listWorkspaceActivity': () => ({ paginationOpts: { numItems: 10, cursor: null } }),
-  'audit:listAllActivity': () => ({ paginationOpts: { numItems: 10, cursor: null } }),
-  'notifications:listNotifications': () => ({ paginationOpts: { numItems: 10, cursor: null } }),
-  'notifications:markNotificationsRead': () => ({ all: true }),
-  'notifications:setNotificationChannel': () => ({ type: 'auth.passkey_added', channel: 'email', enabled: true }),
+  'backend:setFlag': () => ({ key: 'pause_ai', override: null }),
+  'backend:exposeExperiment': () => ({ key: 'pause_ai' }),
+  'backend:getFunnel': () => ({ weeks: 4 }),
+  'backend:recordSource': () => ({ answer: 'friend' }),
+  'backend:listActivity': () => ({ paginationOpts: { numItems: 10, cursor: null } }),
+  'backend:listWorkspaceActivity': () => ({ paginationOpts: { numItems: 10, cursor: null } }),
+  'backend:listAllActivity': () => ({ paginationOpts: { numItems: 10, cursor: null } }),
+  'backend:listNotifications': () => ({ paginationOpts: { numItems: 10, cursor: null } }),
+  'backend:markNotificationsRead': () => ({ all: true }),
+  'backend:setNotificationChannel': () => ({ type: 'auth.passkey_added', channel: 'email', enabled: true }),
   // Without the scaffold's key pair, a subscription is refused past every gate (`unavailable`).
-  'notifications:subscribePush': () => ({ endpoint: 'https://fcm.googleapis.com/fcm/send/probe', p256dh: 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4', auth: 'BTBZMqHH6r4Tts7J_aSIgg' }),
-  'notifications:unsubscribePush': () => ({ endpoint: 'https://fcm.googleapis.com/fcm/send/probe' }),
+  'backend:subscribePush': () => ({ endpoint: 'https://fcm.googleapis.com/fcm/send/probe', p256dh: 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4', auth: 'BTBZMqHH6r4Tts7J_aSIgg' }),
+  'backend:unsubscribePush': () => ({ endpoint: 'https://fcm.googleapis.com/fcm/send/probe' }),
   'ai:transform': () => ({ prompt: 'probe' }),
-  'ai:getCosts': () => ({ since: 0 }),
+  'backend:getCosts': () => ({ since: 0 }),
   // The scaffold declares no consents: a kind it doesn't know is refused past every gate.
-  'account:grantConsent': () => ({ kind: 'terms' }),
-  'account:withdrawConsent': () => ({ kind: 'gallery' }),
-  'account:chooseStorage': () => ({ purposes: [] }),
+  'backend:grantConsent': () => ({ kind: 'terms' }),
+  'backend:withdrawConsent': () => ({ kind: 'gallery' }),
+  'backend:chooseStorage': () => ({ purposes: [] }),
   // A link's token that names no deletion: the call answers `false`, nobody's account is touched.
-  'account:cancelAccountDeletion': () => ({ token: 'probe-token' }),
-  'auth:updateProfile': () => ({ name: 'Probe' }),
-  'auth:revokeSession': owned => ({ sessionId: owned.sessionId }),
+  'backend:cancelAccountDeletion': () => ({ token: 'probe-token' }),
+  'backend:updateProfile': () => ({ name: 'Probe' }),
+  'backend:revokeSession': owned => ({ sessionId: owned.sessionId }),
   // The credit pack: the principal already holds a plan, and a second plan
   // is refused for that, past every gate.
-  'billing:generateCheckoutLink': (_, input) => ({
+  'backend:generateCheckoutLink': (_, input) => ({
     productIds: [input === 'catalog' ? OFF_CATALOG : 'prod_probe_pack'],
     ...landing(input),
     ...(input === 'trial' ? { trialInterval: 'year', trialIntervalCount: 5 } : {}),
     ...(input === 'discount' ? { discount: 'founder' } : {}),
   }),
-  'billing:generateCustomerPortalUrl': (_, input) => ({ returnUrl: input === 'redirect' ? FOREIGN : `${SITE}/billing` }),
+  'backend:generateCustomerPortalUrl': (_, input) => ({ returnUrl: input === 'redirect' ? FOREIGN : `${SITE}/billing` }),
   // A plan's catalog key is off the gift catalog too: gifts are packs only.
-  'billing:giftCheckout': (_, input) => ({ pack: input === 'catalog' ? 'pro' : PACK, ...landing(input), recipientEmail: 'friend@example.com' }),
-  'billing:claimGift': owned => ({ giftId: owned.giftId }),
-  'billing:resendGift': owned => ({ giftId: owned.sentGiftId }),
-  'billing:changeGiftRecipient': owned => ({ giftId: owned.sentGiftId, recipientEmail: 'another@example.com' }),
-  'billing:rescheduleGift': owned => ({ giftId: owned.sentGiftId, deliverAt: Date.now() + 5 * 86_400_000 }),
-  'billing:cancelGift': owned => ({ giftId: owned.sentGiftId }),
-  'billing:updateSubscription': (owned, input) => ({ subscriptionId: owned.subscriptionId, productId: input === 'catalog' ? OFF_CATALOG : OTHER_PLAN }),
+  'backend:giftCheckout': (_, input) => ({ pack: input === 'catalog' ? 'pro' : PACK, ...landing(input), recipientEmail: 'friend@example.com' }),
+  'backend:claimGift': owned => ({ giftId: owned.giftId }),
+  'backend:resendGift': owned => ({ giftId: owned.sentGiftId }),
+  'backend:changeGiftRecipient': owned => ({ giftId: owned.sentGiftId, recipientEmail: 'another@example.com' }),
+  'backend:rescheduleGift': owned => ({ giftId: owned.sentGiftId, deliverAt: Date.now() + 5 * 86_400_000 }),
+  'backend:cancelGift': owned => ({ giftId: owned.sentGiftId }),
+  'backend:updateSubscription': (owned, input) => ({ subscriptionId: owned.subscriptionId, productId: input === 'catalog' ? OFF_CATALOG : OTHER_PLAN }),
   // At once: the seeded subscription is already set to end, which refuses a second period-end cancel.
-  'billing:cancelSubscription': owned => ({ subscriptionId: owned.subscriptionId, atPeriodEnd: false }),
-  'billing:acceptSaveOffer': () => ({ offerId: 'offer_probe' }),
-  'billing:withdraw': owned => ({ subscriptionId: owned.subscriptionId }),
-  'billing:uncancelSubscription': owned => ({ subscriptionId: owned.subscriptionId }),
-  'billing:cancelPendingChange': owned => ({ subscriptionId: owned.subscriptionId }),
-  'billing:pauseSubscription': owned => ({ subscriptionId: owned.subscriptionId }),
-  'billing:resumeSubscription': owned => ({ subscriptionId: owned.subscriptionId }),
-  'billing:getInvoiceUrl': owned => ({ orderId: owned.orderId }),
-  'billing:refundOrder': owned => ({ orderId: owned.orderId, reason: 'customer_request' }),
-  'billing:getRevenue': () => ({ since: Date.now() - 7 * 24 * 60 * 60 * 1000 }),
-  'email:getEmailStatus': owned => ({ emailId: owned.emailId }),
+  'backend:cancelSubscription': owned => ({ subscriptionId: owned.subscriptionId, atPeriodEnd: false }),
+  'backend:acceptSaveOffer': () => ({ offerId: 'offer_probe' }),
+  'backend:withdraw': owned => ({ subscriptionId: owned.subscriptionId }),
+  'backend:uncancelSubscription': owned => ({ subscriptionId: owned.subscriptionId }),
+  'backend:cancelPendingChange': owned => ({ subscriptionId: owned.subscriptionId }),
+  'backend:pauseSubscription': owned => ({ subscriptionId: owned.subscriptionId }),
+  'backend:resumeSubscription': owned => ({ subscriptionId: owned.subscriptionId }),
+  'backend:getInvoiceUrl': owned => ({ orderId: owned.orderId }),
+  'backend:refundOrder': owned => ({ orderId: owned.orderId, reason: 'customer_request' }),
+  'backend:getRevenue': () => ({ since: Date.now() - 7 * 24 * 60 * 60 * 1000 }),
+  'backend:getEmailStatus': owned => ({ emailId: owned.emailId }),
   // The scaffold declares no topics: one it doesn't know is refused past every gate.
-  'email:setEmailTopic': () => ({ topic: 'probe', subscribed: false }),
-  'email:recordTimeZone': () => ({ timeZone: 'Europe/Dublin' }),
-  'email:getEmailLink': () => ({ token: LINK_TOKEN }),
-  'email:unsubscribeByLink': () => ({ token: LINK_TOKEN }),
-  'email:confirmEmailTopic': () => ({ confirm: CONFIRM_TOKEN }),
-  'email:dismissAnnouncement': () => ({ id: 'announcement_probe' }),
+  'backend:setEmailTopic': () => ({ topic: 'probe', subscribed: false }),
+  'backend:recordTimeZone': () => ({ timeZone: 'Europe/Dublin' }),
+  'backend:getEmailLink': () => ({ token: LINK_TOKEN }),
+  'backend:unsubscribeByLink': () => ({ token: LINK_TOKEN }),
+  'backend:confirmEmailTopic': () => ({ confirm: CONFIRM_TOKEN }),
+  'backend:dismissAnnouncement': () => ({ id: 'announcement_probe' }),
   // A notice that names no announcement, or one past its own checks: nothing is published or sent.
-  'email:publishAnnouncement': () => ({ message: '', expiresAt: 0 }),
-  'email:endAnnouncement': () => ({ id: 'announcement_probe' }),
-  'email:previewAnnouncement': () => ({ id: 'announcement_probe' }),
-  'email:sendAnnouncement': () => ({ id: 'announcement_probe' }),
-  'email:cancelAnnouncement': () => ({ id: 'announcement_probe' }),
-  'email:getSuppressions': () => ({ paginationOpts: { numItems: 10, cursor: null } }),
+  'backend:publishAnnouncement': () => ({ message: '', expiresAt: 0 }),
+  'backend:endAnnouncement': () => ({ id: 'announcement_probe' }),
+  'backend:previewAnnouncement': () => ({ id: 'announcement_probe' }),
+  'backend:sendAnnouncement': () => ({ id: 'announcement_probe' }),
+  'backend:cancelAnnouncement': () => ({ id: 'announcement_probe' }),
+  'backend:getSuppressions': () => ({ paginationOpts: { numItems: 10, cursor: null } }),
   // An address nobody suppressed: past every gate, nothing is lifted and no provider is called.
-  'email:liftSuppression': () => ({ email: 'probe@example.com' }),
-  'webhooks:getWebhookDeliveries': () => ({ limit: 10 }),
+  'backend:liftSuppression': () => ({ email: 'probe@example.com' }),
+  'backend:getWebhookDeliveries': () => ({ limit: 10 }),
   // A delivery the log does not hold: past every gate, refused on its id, and no provider is called.
-  'webhooks:replayWebhookDelivery': () => ({ service: 'email', deliveryId: 'msg_probe' }),
+  'backend:replayWebhookDelivery': () => ({ service: 'email', deliveryId: 'msg_probe' }),
 
   // The opt-in setups, on the principal's seeded things (seedOptIn).
-  'admin:reportContent': owned => ({ subject: { table: 'strips', id: owned.optIn!.stripId }, reason: 'abuse' }),
-  'admin:sendNotice': () => ({ url: `${SITE}/strips/probe`, reason: 'illegal', details: 'Probe.', name: 'Probe', email: 'notifier@example.com', goodFaith: true }),
-  'admin:getAppeal': owned => ({ token: owned.optIn!.appealToken }),
-  'admin:appealDecision': owned => ({ token: owned.optIn!.appealToken, text: 'Probe.' }),
-  'admin:decideReport': owned => ({ subject: { table: 'strips', id: owned.optIn!.stripId }, action: 'dismiss', reason: 'Probe.' }),
-  'admin:flagCrime': owned => ({ subject: { table: 'strips', id: owned.optIn!.stripId } }),
-  'admin:decideAppeal': owned => ({ appealId: owned.optIn!.appealId, outcome: 'uphold', reason: 'Probe.' }),
-  'access:checkInvite': () => ({ code: 'probe-code' }),
-  'access:setAccessPhase': () => ({ phase: 'public' }),
-  'access:createInvite': () => ({ kind: 'code', label: 'Probe', maxUses: 1 }),
+  'backend:reportContent': owned => ({ subject: { table: 'strips', id: owned.optIn!.stripId }, reason: 'abuse' }),
+  'backend:sendNotice': () => ({ url: `${SITE}/strips/probe`, reason: 'illegal', details: 'Probe.', name: 'Probe', email: 'notifier@example.com', goodFaith: true }),
+  'backend:getAppeal': owned => ({ token: owned.optIn!.appealToken }),
+  'backend:appealDecision': owned => ({ token: owned.optIn!.appealToken, text: 'Probe.' }),
+  'backend:decideReport': owned => ({ subject: { table: 'strips', id: owned.optIn!.stripId }, action: 'dismiss', reason: 'Probe.' }),
+  'backend:flagCrime': owned => ({ subject: { table: 'strips', id: owned.optIn!.stripId } }),
+  'backend:decideAppeal': owned => ({ appealId: owned.optIn!.appealId, outcome: 'uphold', reason: 'Probe.' }),
+  'backend:checkInvite': () => ({ code: 'probe-code' }),
+  'backend:setAccessPhase': () => ({ phase: 'public' }),
+  'backend:createInvite': () => ({ kind: 'code', label: 'Probe', maxUses: 1 }),
   // An id nothing has: past every gate, nothing is revoked.
-  'access:revokeInvite': () => ({ id: 'invite_probe' }),
-  'access:admitEmails': () => ({ emails: ['admitted@example.com'] }),
-  'waitlist:joinWaitlist': () => ({ email: 'joiner@example.com' }),
-  'waitlist:waitlistStatus': owned => ({ token: owned.optIn!.waitlistToken }),
-  'waitlist:leaveWaitlist': owned => ({ token: owned.optIn!.waitlistToken }),
-  'waitlist:admitWaitlist': () => ({ ids: [] }),
-  'waitlist:declineWaitlist': () => ({ ids: [] }),
+  'backend:revokeInvite': () => ({ id: 'invite_probe' }),
+  'backend:admitEmails': () => ({ emails: ['admitted@example.com'] }),
+  'backend:joinWaitlist': () => ({ email: 'joiner@example.com' }),
+  'backend:waitlistStatus': owned => ({ token: owned.optIn!.waitlistToken }),
+  'backend:leaveWaitlist': owned => ({ token: owned.optIn!.waitlistToken }),
+  'backend:admitWaitlist': () => ({ ids: [] }),
+  'backend:declineWaitlist': () => ({ ids: [] }),
   // An id nothing has: past every gate, nothing is noted.
-  'waitlist:noteWaitlist': () => ({ id: 'entry_probe', note: 'Probe.' }),
+  'backend:noteWaitlist': () => ({ id: 'entry_probe', note: 'Probe.' }),
   // Clearing a plan nobody made: past every gate, nothing changes.
-  'waitlist:planWaitlistWave': () => ({ size: null }),
-  'files:getFileUrl': owned => ({ storageId: owned.optIn!.storageId }),
-  'files:getShareLink': owned => ({ table: 'strips', id: owned.optIn!.stripId }),
-  'files:enableShareLink': owned => ({ table: 'strips', id: owned.optIn!.stripId }),
-  'files:revokeShareLink': owned => ({ table: 'strips', id: owned.optIn!.stripId }),
-  'referrals:claimReferral': () => ({ code: 'NOPE' }),
-  'referrals:previewReferral': owned => ({ code: owned.optIn!.referralCode }),
-  'referrals:setReferralSharing': () => ({ share: false }),
-  'referrals:resolveReferral': () => ({ id: 'referral_probe', resolution: 'void' }),
-  'email:submitContactMessage': () => ({ name: 'Probe', email: 'sender@example.com', message: 'A probe of the contact form.' }),
-  'email:getSandboxInbox': () => ({ address: 'delivered@resend.dev' }),
-  'email:replyToInbox': () => ({ kind: 'contact', id: 'contact_probe', text: 'Probe.' }),
+  'backend:planWaitlistWave': () => ({ size: null }),
+  'backend:getFileUrl': owned => ({ storageId: owned.optIn!.storageId }),
+  'backend:getShareLink': owned => ({ table: 'strips', id: owned.optIn!.stripId }),
+  'backend:enableShareLink': owned => ({ table: 'strips', id: owned.optIn!.stripId }),
+  'backend:revokeShareLink': owned => ({ table: 'strips', id: owned.optIn!.stripId }),
+  'backend:claimReferral': () => ({ code: 'NOPE' }),
+  'backend:previewReferral': owned => ({ code: owned.optIn!.referralCode }),
+  'backend:setReferralSharing': () => ({ share: false }),
+  'backend:resolveReferral': () => ({ id: 'referral_probe', resolution: 'void' }),
+  'backend:submitContactMessage': () => ({ name: 'Probe', email: 'sender@example.com', message: 'A probe of the contact form.' }),
+  'backend:getSandboxInbox': () => ({ address: 'delivered@resend.dev' }),
+  'backend:replyToInbox': () => ({ kind: 'contact', id: 'contact_probe', text: 'Probe.' }),
 }
 
 /** The codes that refuse a caller: who they are, not what they sent. */
@@ -477,6 +548,8 @@ interface Outcome {
   through: boolean
   /** A rate limit answered: the probe never reached the gate it tests, so the run proves nothing. */
   rateLimited: boolean
+  /** The function refused as one the app's options never built: the probe reached no gate. */
+  unconfigured?: boolean
   /** What came back, for the failure message. */
   detail: string
 }
@@ -494,30 +567,31 @@ interface Outcome {
  */
 /** The input fields whose refusal means the call passed its gate, for a function that cannot succeed on the scaffold as it is. */
 const PAST_THE_GATE: Record<string, string[]> = {
-  'account:grantConsent': ['kind'],
-  'account:withdrawConsent': ['kind'],
+  'backend:grantConsent': ['kind'],
+  'backend:withdrawConsent': ['kind'],
   // No offer was made, and no purchase is inside its withdrawal period, on the scaffold.
-  'billing:acceptSaveOffer': ['offer'],
-  'billing:withdraw': ['subscriptionId'],
+  'backend:acceptSaveOffer': ['offer'],
+  'backend:withdraw': ['subscriptionId'],
   // The scaffold declares no topics, and the probes' notice is past its own checks or names no broadcast.
-  'email:setEmailTopic': ['topic'],
-  'email:publishAnnouncement': ['message'],
-  'email:previewAnnouncement': ['id'],
+  'backend:setEmailTopic': ['topic'],
+  'backend:publishAnnouncement': ['message'],
+  'backend:previewAnnouncement': ['id'],
   // The scaffold's log holds no delivery to replay.
-  'webhooks:replayWebhookDelivery': ['deliveryId'],
+  'backend:replayWebhookDelivery': ['deliveryId'],
   // The opt-in app has no support inbox to reply from.
-  'email:replyToInbox': ['id'],
+  'backend:replyToInbox': ['id'],
   // The id names no entry: past every gate, nothing is noted.
-  'waitlist:noteWaitlist': ['id'],
+  'backend:noteWaitlist': ['id'],
 }
 
 /** Actions that answer a refused caller `null`, as a query does. */
-const NULL_REFUSES = new Set(['waitlist:getWaitlistCaps'])
+const NULL_REFUSES = new Set(['backend:getWaitlistCaps'])
 
-async function attempt(caller: Caller, kind: Kind, path: string, args: Record<string, unknown>, probe: Probe | 'principal', rule: string | null): Promise<Outcome> {
+/** Call `path` (its registry key) as `calledAs`, where an app mounts it under another module. */
+async function attempt(caller: Caller, kind: Kind, path: string, args: Record<string, unknown>, probe: Probe | 'principal', rule: string | null, calledAs = path): Promise<Outcome> {
   try {
     const run = caller[kind] as (ref: FunctionReference<Kind>, args: Record<string, unknown>) => Promise<unknown>
-    const result = await run(makeFunctionReference<typeof kind>(path), args)
+    const result = await run(makeFunctionReference<typeof kind>(calledAs), args)
     if ((kind === 'query' || NULL_REFUSES.has(path)) && result === null) return { through: false, rateLimited: false, detail: 'null' }
     return { through: true, rateLimited: false, detail: `returned ${JSON.stringify(result)?.slice(0, 120)}` }
   }
@@ -527,7 +601,7 @@ async function attempt(caller: Caller, kind: Kind, path: string, args: Record<st
     const code = refusal ? ` (${refusal.code}${refusal.code === 'invalid_input' ? ` ${refusal.data.field}` : ''}${refusal.code === 'forbidden' ? ` ${refusal.data.reason}` : ''})` : ''
     // A refusal of the kind itself is past every gate: the scaffold declares no consents to agree to.
     const pastGate = probe === 'principal' && refusal?.code === 'invalid_input' && (PAST_THE_GATE[path] ?? []).includes(refusal.data.field ?? '')
-    return { through: pastGate || !refuses(probe, error, rule), rateLimited: refusal?.code === 'rate_limited', detail: `threw "${message.slice(0, 200)}"${code}` }
+    return { through: pastGate || !refuses(probe, error, rule), rateLimited: refusal?.code === 'rate_limited', unconfigured: refusal?.code === 'unavailable' && refusal.data.reason === 'unconfigured', detail: `threw "${message.slice(0, 200)}"${code}` }
   }
 }
 
@@ -542,14 +616,22 @@ describe('the authorization policy registry', () => {
   test('gives every public function of the scaffold a policy, and no other', async () => {
     const exported = [...(await publicFunctions()).keys()].sort()
     // The enumeration itself: a scaffold without these would mean the glob read nothing.
-    expect(exported).toEqual(expect.arrayContaining(['auth:getAuthUser', 'billing:generateCheckoutLink', 'flags:setFlag']))
-    expect(exported, 'a public function without a policy, or a policy without its function').toEqual(Object.keys(POLICIES).sort())
+    expect(exported).toEqual(expect.arrayContaining(['backend:getAuthUser', 'backend:generateCheckoutLink', 'backend:setFlag', 'backend:reportContent', 'backend:joinWaitlist', 'ai:transform']))
+    expect(Object.keys(POLICIES).filter(path => Object.hasOwn(OPT_IN_POLICIES, path)), 'a function in both registries').toEqual([])
+    expect(exported, 'a public function without a policy, or a policy without its function').toEqual(Object.keys({ ...POLICIES, ...OPT_IN_POLICIES }).sort())
   }, 30_000)
 
   test('gives every public mutation and action a row of the sensitive-action table, which its policy agrees with', async () => {
-    const writes = [...(await publicFunctions())].filter(([, kind]) => kind !== 'query').map(([path]) => path)
-    expect(writes.filter(path => !Object.hasOwn(SENSITIVE_ACTIONS, path)), 'a public write without a row').toEqual([])
-    for (const [path, row] of Object.entries(SENSITIVE_ACTIONS).filter(([key]) => !key.startsWith('/')) as Array<[string, SensitiveAction]>) {
+    const functions = await publicFunctions()
+    // The table names a function by its domain (`billing:checkout`); the app deploys each packaged one as `backend:<name>`.
+    const rows = Object.entries(SENSITIVE_ACTIONS).filter(([key]) => !key.startsWith('/')).map(([key, row]) => {
+      const name = key.slice(key.indexOf(':') + 1)
+      return [functions.has(`backend:${name}`) ? `backend:${name}` : key, row] as [string, SensitiveAction]
+    })
+    // The table holds the scaffold's writes; those of the setups beyond it (OPT_IN_POLICIES) keep their gates without a row.
+    const writes = [...functions].filter(([path, kind]) => kind !== 'query' && Object.hasOwn(POLICIES, path)).map(([path]) => path)
+    expect(writes.filter(path => !rows.some(([row]) => row === path)), 'a public write without a row').toEqual([])
+    for (const [path, row] of rows) {
       const policy = POLICIES[path]
       expect(policy, `${path} has a row, and no policy`).toBeDefined()
       expect(writes, `${path} is a row, and no public write of the scaffold`).toContain(path)
@@ -590,6 +672,7 @@ function probeFunction(path: string, policy: Policy, surface: Surface) {
     const rule = probe === 'principal' ? null : refusingRule(policy, probe)
     const outcome = await attempt(caller, kind!, path, ARGS[path]?.(owned, input) ?? {}, probe, rule)
     expect(outcome.rateLimited, `a rate limit answered, so the gate was never tested: ${outcome.detail}`).toBe(false)
+    expect(outcome.unconfigured, `no option of the app builds it, so the gate was never tested: ${outcome.detail}`).toBeFalsy()
     return outcome
   }
 
@@ -618,12 +701,12 @@ probeEach(POLICIES, SCAFFOLD_SURFACE, '%s')
 
 // --- The opt-in setups -------------------------------------------------------
 
-// Every public function a setup's `api` holds that the scaffold does not
-// export: an app that turns on reports, a launch phase, the waitlist,
-// files, referrals or the contact form re-exports them. This app
-// re-exports every setup's whole `api`, the scaffold's own instances where
-// it has them, and each function beyond the scaffold's gets a policy of
-// OPT_IN_POLICIES and the same probes.
+// Every public function beyond what the scaffold exported before
+// defineBackend: content reports, launch phases and invitations, the
+// waitlist, files and share links, referrals, the contact form and the
+// support inbox. The same app builds them (its options above turn each on),
+// and each gets a policy of OPT_IN_POLICIES and the same probes, with the
+// principal's world seeded with what they act on.
 
 /** What the opt-in functions act on: the principal's own, where they have an owner. */
 interface OptInOwned {
@@ -643,112 +726,8 @@ interface OptInOwned {
   flagId: string
 }
 
-const PNG = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='), char => char.charCodeAt(0))
 const APPEAL_TOKEN = 'probe-appeal-token-hidden-0001'
 const APPEALED_TOKEN = 'probe-appeal-token-appealed-0002'
-
-/** The setups, once: their functions and the seed below share each instance. */
-const optInSetups = (() => {
-  let setups: Promise<Awaited<ReturnType<typeof createOptInSetups>>> | undefined
-  return () => setups ??= createOptInSetups()
-})()
-
-async function createOptInSetups() {
-  type Scaffold = Record<string, { api: Record<string, unknown> }>
-  const [{ setupAdmin }, { setupAccess, setupWaitlist }, { setupStorage }, { setupReferrals }] = await Promise.all([
-    import('#dist/admin'),
-    import('#dist/access'),
-    import('#dist/storage'),
-    import('#dist/billing'),
-  ])
-  const own = {
-    ...await import('../fixtures/registration/backend/account'),
-    ...await import('../fixtures/registration/backend/ai'),
-    ...await import('../fixtures/registration/backend/audit'),
-    ...await import('../fixtures/registration/backend/billing'),
-    ...await import('../fixtures/registration/backend/email'),
-    ...await import('../fixtures/registration/backend/flags'),
-    ...await import('../fixtures/registration/backend/notifications'),
-    ...await import('../fixtures/registration/backend/webhooks'),
-  } as unknown as Scaffold
-  const app = componentsGeneric() as never
-  const admin = setupAdmin(app, {
-    email: own.email as never,
-    reports: {
-      describe: async (ctx, { table, id }) => {
-        if (table !== 'strips') return null
-        const strip = await ctx.db.get(id) as { title: string, authorId: string } | null
-        return strip && { title: strip.title, authorId: strip.authorId }
-      },
-      hide: async (ctx, { id }) => ctx.db.patch(id, { hidden: true } as never),
-    },
-  })
-  const access = setupAccess(app, { phases: ['early-access', 'invite-only', 'public'], audit: own.audit as never })
-  const waitlist = setupWaitlist(app, { access, email: own.email as never })
-  const storage = setupStorage(app)
-  storage.shareable('strips' as never, { path: '/s', canShare: (ctx, strip) => (strip as { authorId: string }).authorId === ctx.user.id })
-  const referrals = setupReferrals(app, { billing: own.billing as never, rewards: { referrer: { pack: PACK } } })
-  // What the seed writes as the app would: a strip, a file, a waitlist entry past its code.
-  const probe = {
-    seedStrip: internalMutationGeneric({
-      args: { authorId: v.string() },
-      handler: async (ctx, { authorId }) => ctx.db.insert('strips' as never, { title: 'Probe', authorId } as never),
-    }),
-    seedFile: internalMutationGeneric({
-      args: { userId: v.string() },
-      handler: async (ctx, { userId }) => (await storage.store(ctx as never, PNG.slice().buffer as ArrayBuffer, { userId })).storageId,
-    }),
-    seedEntry: internalMutationGeneric({
-      args: { email: v.string(), join: v.string() },
-      handler: async (ctx, input) => (await access.gate.waitlist!(ctx as never, input)).token,
-    }),
-  }
-  const modules: Record<string, object> = {
-    account: own.account!.api,
-    admin: admin.api,
-    access: access.api,
-    ai: own.ai!.api,
-    audit: own.audit!.api,
-    billing: own.billing!.api,
-    email: own.email!.api,
-    files: storage.api,
-    flags: own.flags!.api,
-    notifications: own.notifications!.api,
-    referrals: referrals.api,
-    waitlist: waitlist.api,
-    webhooks: own.webhooks!.api,
-    probe,
-  }
-  return { modules }
-}
-
-const optInSchema = defineSchema({
-  strips: defineTable({ title: v.string(), authorId: v.string(), hidden: v.optional(v.boolean()) }),
-})
-const optInApp = defineBackendTestApp(optInSchema, {
-  './_generated/api.js': () => Promise.resolve({}),
-  ...Object.fromEntries(['account', 'admin', 'access', 'ai', 'audit', 'billing', 'email', 'files', 'flags', 'notifications', 'referrals', 'waitlist', 'webhooks', 'probe']
-    .map(name => [`./${name}.js`, async () => (await optInSetups()).modules[name]])),
-}) as unknown as () => App
-
-/** The opt-in app's public functions beyond the scaffold's, `module:export` → kind. */
-const optInFunctions = (() => {
-  let found: Promise<Map<string, Kind>> | undefined
-  return () => found ??= (async () => {
-    const { modules } = await optInSetups()
-    const scaffold = await publicFunctions()
-    const map = new Map<string, Kind>()
-    for (const [module, api] of Object.entries(modules)) {
-      for (const [name, value] of Object.entries(api as Record<string, unknown>)) {
-        const fn = value as { isPublic?: boolean, isQuery?: boolean, isMutation?: boolean, isAction?: boolean }
-        const path = `${module}:${name}`
-        if (typeof value !== 'function' || !fn.isPublic || scaffold.has(path)) continue
-        map.set(path, fn.isQuery ? 'query' : fn.isMutation ? 'mutation' : 'action')
-      }
-    }
-    return map
-  })()
-})()
 
 const internalRef = (path: string) => makeFunctionReference<'mutation'>(path) as unknown as FunctionReference<'mutation', 'internal'>
 
@@ -773,15 +752,7 @@ async function seedOptIn(t: App, principal: TestUser, owned: Owned): Promise<Own
   return { ...owned, optIn: { stripId: stripId!, storageId, appealToken: APPEAL_TOKEN, appealId: rows.appeals[0]!.id, waitlistToken, referralCode, flagId: flags.page[0]!.id } }
 }
 
-const OPT_IN_SURFACE: Surface = { app: optInApp, functions: optInFunctions, seed: seedOptIn }
-
-describe('the opt-in policy registry', () => {
-  test('gives every public function of a setup beyond the scaffold\'s a policy, and no other', async () => {
-    const found = [...(await optInFunctions()).keys()].sort()
-    expect(found, 'the enumeration read nothing').toEqual(expect.arrayContaining(['admin:reportContent', 'waitlist:joinWaitlist']))
-    expect(found, 'a public function without a policy, or a policy without its function').toEqual(Object.keys(OPT_IN_POLICIES).sort())
-  }, 30_000)
-})
+const OPT_IN_SURFACE: Surface = { ...SCAFFOLD_SURFACE, seed: seedOptIn }
 
 probeEach(OPT_IN_POLICIES, OPT_IN_SURFACE, '%s (opt-in)')
 
@@ -851,7 +822,9 @@ const userBillingApp = defineBackendTestApp(defineSchema({}), {
 const USER_PROBES = ['anonymous', 'otherManager', 'impersonated', 'banned'] as const
 type UserProbe = (typeof USER_PROBES)[number]
 /** The member and manager rows: an admin function's gate is no different with `billTo: 'user'`. */
-const USER_BILLING = Object.entries(POLICIES).filter(([path, policy]) => path.startsWith('billing:') && ['authed', 'member', 'manage'].includes(policy.access))
+const USER_BILLING = Object.entries(billingPolicies).filter(([, policy]) => ['authed', 'member', 'manage'].includes(policy.access))
+/** The app here mounts billing's functions as `billing:<name>`, where the scaffold deploys them as `backend:<name>`. */
+const onBillingModule = (path: string) => `billing:${path.slice(path.indexOf(':') + 1)}`
 
 describe.each(USER_BILLING)('%s with billTo: \'user\'', (path, policy) => {
   const call = async (probe: UserProbe | 'principal') => {
@@ -870,7 +843,7 @@ describe.each(USER_BILLING)('%s with billTo: \'user\'', (path, policy) => {
     const caller = probe === 'anonymous' ? t : other ?? principal
     const rule = probe === 'principal' ? null : probe === 'banned' ? 'banned' : refusingRule(policy, probe)
     // A banned caller is no probe of the registry: it is refused by its own rule.
-    return { rule, outcome: await attempt(caller, kind, path, ARGS[path]?.(owned) ?? {}, probe === 'banned' ? 'otherUser' : probe, rule) }
+    return { rule, outcome: await attempt(caller, kind, path, ARGS[path]?.(owned) ?? {}, probe === 'banned' ? 'otherUser' : probe, rule, onBillingModule(path)) }
   }
 
   test('lets its principal through', async () => {
@@ -915,7 +888,7 @@ describe('a gift\'s workspace', () => {
     const caller = kind === 'member'
       ? await asUser(t, { workspace: principal.workspaceId, workspaceRole: 'member' })
       : await formerMember(t as unknown as App, principal, undefined)
-    const refusal = await caller.action(makeFunctionReference<'action'>('billing:giftCheckout'), ARGS['billing:giftCheckout']!({} as Owned)).catch((error: unknown) => getBackendError(error))
+    const refusal = await caller.action(makeFunctionReference<'action'>('billing:giftCheckout'), ARGS['backend:giftCheckout']!({} as Owned)).catch((error: unknown) => getBackendError(error))
     expect(refusal).toMatchObject({ code: 'forbidden', data: { reason } })
   })
 
@@ -925,7 +898,7 @@ describe('a gift\'s workspace', () => {
     const principal = await asUser(t)
     await seedOwned(t, principal)
     const caller = await formerMember(t, principal, undefined)
-    const refusal = await caller.action(makeFunctionReference<'action'>('billing:giftCheckout'), ARGS['billing:giftCheckout']!({} as Owned)).catch((error: unknown) => getBackendError(error))
+    const refusal = await caller.action(makeFunctionReference<'action'>('backend:giftCheckout'), ARGS['backend:giftCheckout']!({} as Owned)).catch((error: unknown) => getBackendError(error))
     expect(refusal).toMatchObject({ code: 'forbidden', data: { reason: 'not_member' } })
   })
 })

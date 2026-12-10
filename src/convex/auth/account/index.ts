@@ -283,7 +283,7 @@ const vExport = v.object({ url: v.string(), createdAt: v.number(), expiresAt: v.
 const vDeletion = v.object({ requestedAt: v.number(), deletesAt: v.number() })
 const vExportStatus = v.object({ latest: v.union(vExport, v.null()), remaining: v.number() })
 
-/** Export and complete erasure for one app, from {@link setupAccount}. */
+/** Export and complete erasure for one app: `backend.account`, from the `account` key of `defineBackend`. */
 export interface Account {
   /** The functions `backend/account.ts` re-exports, behind `useAccount` and `<AccountData>`. */
   api: {
@@ -549,7 +549,7 @@ interface ExportedFile {
  *
  * @example
  * ```ts [backend/account.ts]
- * import { setupAccount } from 'nuxt-backend/account'
+ * import { setupAccount } from 'nuxt-backend/auth'
  * import { components } from './_generated/api'
  * import { audit } from './audit'
  * import { billing } from './billing'

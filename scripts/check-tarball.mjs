@@ -270,8 +270,6 @@ try {
   const optionalPeerHomes = {
     './eslint': ['eslint', '@convex-dev/eslint-plugin'],
     './test': ['convex-test'],
-    // Who is here: setupPresence builds on Convex's presence component, which the app installs and mounts.
-    './presence': ['@convex-dev/presence'],
   }
   // Runtime directories that exist for an optional peer: the module
   // registers the files in them only once the peer resolves (the
@@ -296,6 +294,10 @@ try {
     // aliases `botid/*` to src/runtime/protection/botid-absent when the app has not installed it, and
     // wires no bot check then, so the absence never reaches a consumer as ERR_MODULE_NOT_FOUND.
     ['botid', /(?:\bfrom|\bimport)\s*['"]botid(?:\/[^'"]*)?['"]/],
+    // Convex's presence component, loaded on the first call of what `setupPresence` returns
+    // (src/convex/data/presence.ts): `nuxt-backend/data` loads without it, and a call without it
+    // refuses with the install line.
+    ['@convex-dev/presence', /(?:\bfrom|\bimport)\s*['"]@convex-dev\/presence(?:\/[^'"]*)?['"]/],
     // The HEIC decoder, loaded by preparePhoto the first time a browser can't open a HEIC itself. The
     // module aliases `heic-to` to src/runtime/data/utils/heic-absent when the app has not installed it
     // (src/nuxt/photos.ts), so its absence refuses the photo as unreadable, never ERR_MODULE_NOT_FOUND.

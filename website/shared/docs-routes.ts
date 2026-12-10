@@ -84,11 +84,7 @@ const REFERENCE_SLUGS: Record<string, string> = {
   'convex/integrations/ai': 'ai',
   'convex/integrations/billing': 'billing',
   'convex/integrations/email': 'email',
-  'convex/integrations/functions': 'functions',
   'convex/integrations/http': 'http',
-  'convex/integrations/rate-limit': 'rate-limit',
-  'convex/integrations/search': 'search',
-  'convex/integrations/workflows': 'workflows',
   'runtime/vue/composables/use-ai-stream': 'use-ai-stream',
   'runtime/vue/composables/use-auth': 'use-auth',
   'runtime/vue/composables/use-backend-config': 'use-backend-config',
@@ -135,13 +131,33 @@ const RETIRED_REFERENCE_SLUGS: Record<string, string> = {
  */
 const REMOVED_REFERENCE_SLUGS: Record<string, [slug: string, to: string]> = {
   'convex/integrations/aggregate': ['aggregate', '/docs/build/data/read-write/aggregates'],
-  'convex/integrations/authorization': ['authorization', '/docs/reference/api/functions'],
+  'convex/integrations/authorization': ['authorization', '/docs/reference/api/server'],
   'convex/integrations/cache': ['cache', '/docs/build/data/jobs/action-cache'],
   'convex/integrations/counter': ['counter', '/docs/build/data/read-write/aggregates#counts-with-many-writers'],
+  // 0.7.0 folded these import paths into nuxt-backend/server and nuxt-backend/data.
+  'convex/integrations/functions': ['functions', '/docs/reference/api/server'],
+  'convex/integrations/rate-limit': ['rate-limit', '/docs/reference/api/server'],
+  'convex/integrations/search': ['search', '/docs/reference/api/data'],
+  'convex/integrations/workflows': ['workflows', '/docs/reference/api/data'],
   'convex/integrations/crons': ['crons', '/docs/build/data/jobs/scheduled'],
   'convex/integrations/migrations': ['migrations', '/docs/build/data/jobs/migrations'],
   'convex/integrations/workpool': ['workpool', '/docs/build/data/jobs/workpool'],
   'runtime/vue/composables/use-aggregate': ['use-aggregate', '/docs/build/data/read-write/aggregates'],
+}
+
+/** The reference pages of the import paths 0.7.0 folded into another, by the page that has their names now. */
+const FOLDED_REFERENCE_SLUGS: Record<string, string> = {
+  'functions': 'server',
+  'rate-limit': 'server',
+  'monitoring': 'server',
+  'audit': 'events',
+  'account': 'auth',
+  'admin': 'auth',
+  'presence': 'data',
+  'search': 'data',
+  'storage': 'data',
+  'workflows': 'data',
+  'notifications': 'email',
 }
 
 const COMPONENT_PAGE = '/docs/reference/backend/component'
@@ -459,6 +475,8 @@ export const DOCS_REDIRECTS: DocsRedirect[] = [
   // It named the administrator's composables `useAdmin<Noun>`, and their pages with them.
   { from: `${REFERENCE_ROUTE}/use-admin`, to: `${REFERENCE_ROUTE}/use-admin-directory` },
   { from: `${REFERENCE_ROUTE}/use-waitlist-admin`, to: `${REFERENCE_ROUTE}/use-admin-waitlist` },
+  // 0.7.0 folded eleven import paths into the nineteen, and their pages with them.
+  ...Object.entries(FOLDED_REFERENCE_SLUGS).map(([slug, to]) => ({ from: `${REFERENCE_ROUTE}/${slug}`, to: `${REFERENCE_ROUTE}/${to}` })),
   ...Object.entries(REFERENCE_SLUGS).flatMap(([source, slug]) => [
     { from: `${OLD_REFERENCE}/${source}`, to: `${REFERENCE_ROUTE}/${slug}` },
     ...(source === slug ? [] : [{ from: `${OLD_REFERENCE}/${slug}`, to: `${REFERENCE_ROUTE}/${slug}` }]),

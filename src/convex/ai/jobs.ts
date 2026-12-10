@@ -714,7 +714,7 @@ const errorText = (error: unknown): string => (error instanceof Error ? `${error
  * ```ts
  * // backend/jobs.ts
  * import { defineJobQueue } from 'nuxt-backend/ai'
- * import { MINUTE } from 'nuxt-backend/rate-limit'
+ * import { MINUTE } from 'nuxt-backend/server'
  * import { components } from './_generated/api'
  * import { ai } from './ai'
  *

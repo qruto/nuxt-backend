@@ -9,10 +9,10 @@ import { type CustomerRecord, newId, stableId } from '../fixtures/polar-fake/sta
 import type { BillingCatalog } from '#hub/catalog'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { getBackendError } from '#hub/errors'
-import { setupAccount } from 'nuxt-backend/account'
+import { setupAccount } from '#hub/account'
 import { type AccountBillingRecord, setupBilling } from 'nuxt-backend/billing'
 import type { BillingCatalogIds } from '#hub/billing-records'
-import { setupEmail } from 'nuxt-backend/email'
+import { setupEmail } from '#hub/email'
 import { asUser, defineBackendTestApp, seedWorkspace } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
 

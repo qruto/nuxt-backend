@@ -12,24 +12,7 @@ navigation:
 
 **`Experimental`**
 
-The rails for selling metered AI features — `nuxt-backend/ai`: wrap any
-Convex action so it is rate-limited, prepaid-credit-metered (reserve → run →
-settle — a failed run consumes nothing), and optionally token-streamed to
-the browser with the text persisted server-side (reload mid-stream and it
-continues).
-
-Models are named as `provider/model` ids and called through the AI SDK (an
-optional peer: install `ai` to call one), each call charged at the cost
-the gateway reports. An id goes through the gateways `setupAi({ gateway })`
-names, in order: by default the Convex AI Gateway first, on Convex Cloud
-with a paid plan (install `@convex-dev/ai-sdk-provider`), then the Vercel
-AI Gateway with `AI_GATEWAY_API_KEY`. When none answers, a call is refused,
-saying why.
-
-Composes the billing spend reservation (`setupBilling`), the rate limiter,
-and the upstream persistent-text-streaming component — usage recording IS
-the provider event, so per-customer usage shows up in the provider's own
-portal and dashboard with no extra tables here.
+Models, credits, jobs, moderation and reports: the names of `nuxt-backend/ai`. The domain is wired by `defineBackend({ ai })` (`nuxt-backend/server`).
 
 Experimental: the metering model (reserve/settle over provider meter
 events) is the newest part of the package and may change shape in a minor
@@ -126,125 +109,6 @@ The functions `ai.chat` returns: export each from the chat's module, by these na
 
 ***
 
-### AiRateLimiter
-
-**`Experimental`**
-
-The rate limiter shape `setupAi` consumes — satisfied by a
-`setupRateLimiter(...)` instance, which seeds the `ai` and `aiBudget` limits
-by default. Typed against the literal default names (the limiter's
-conditional rest-tuple signature only resolves for known names — the same
-pattern as `BillingRateLimiter`); custom `limit:` names pass through a cast
-at the call site.
-
-#### Methods
-
-##### limit()
-
-```ts
-limit(
-   ctx, 
-   name, 
-   options?
-): Promise<{
-  ok: boolean;
-  retryAfter?: number;
-}>;
-```
-
-**`Experimental`**
-
-###### Parameters
-
-| Parameter | Type |
-| ------ | ------ |
-| `ctx` | `RunWriteCtx` & \{ `auth?`: `Auth`; \} |
-| `name` | `"ai"` \| `"aiBudget"` \| `"aiGlobal"` |
-| `options?` | \{ `key?`: `string`; `throws?`: `boolean`; `count?`: `number`; `config?`: [`RateLimitConfig`](/docs/reference/api/rate-limit#ratelimitconfig); \} |
-| `options.key?` | `string` |
-| `options.throws?` | `boolean` |
-| `options.count?` | `number` |
-| `options.config?` | [`RateLimitConfig`](/docs/reference/api/rate-limit#ratelimitconfig) |
-
-###### Returns
-
-`Promise`\<\{
-  `ok`: `boolean`;
-  `retryAfter?`: `number`;
-\}\>
-
-##### credit()?
-
-```ts
-credit?(
-   ctx, 
-   name, 
-   options?
-): Promise<void>;
-```
-
-**`Experimental`**
-
-Give tokens back to a limit, up to its capacity: how a budget gets back
-what a run did not spend. A limiter of your own without it keeps
-everything a run counted.
-
-###### Parameters
-
-| Parameter | Type |
-| ------ | ------ |
-| `ctx` | `RunWriteCtx` & \{ `auth?`: `Auth`; \} |
-| `name` | `"aiBudget"` |
-| `options?` | \{ `key?`: `string`; `count?`: `number`; `config?`: [`RateLimitConfig`](/docs/reference/api/rate-limit#ratelimitconfig); \} |
-| `options.key?` | `string` |
-| `options.count?` | `number` |
-| `options.config?` | [`RateLimitConfig`](/docs/reference/api/rate-limit#ratelimitconfig) |
-
-###### Returns
-
-`Promise`\<`void`\>
-
-***
-
-### AiComponents
-
-**`Experimental`**
-
-The component handles `setupAi` reads from your generated `components` object.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="backend"></a> `backend` | \{ `ai`: \{ `createRequest`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; `name`: `string`; `entityId`: `string`; `userId`: `string`; `args`: `string`; `meterId?`: `string`; `cost`: `number`; `externalId`: `string`; \}, `null`\>; `getByStream`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `streamId`: `string`; \}, \| \{ `streamId`: `string`; `name`: `string`; `entityId`: `string`; `userId`: `string`; `args`: `string`; `meterId?`: `string`; `cost`: `number`; `externalId`: `string`; `status`: `"reserved"` \| `"released"` \| `"streaming"` \| `"settled"`; `createdAt`: `number`; \} \| `null`\>; `claimRequest`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; \}, `boolean`\>; `markSettled`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; \}, `null`\>; `markReleased`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; \}, `null`\>; \}; `billing`: \{ `finalize`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `finalAmount?`: `number`; \}, \{ `settled`: `boolean`; `released`: `number`; `balance`: `number`; `balanceBefore`: `number`; `releaseJobId?`: `string`; \}\>; `debit`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `meterId`: `string`; `amount`: `number`; `externalId`: `string`; `allowOverage?`: `boolean`; \}, \{ `ok`: `boolean`; `balance`: `number`; `reason?`: `"no-row"` \| `"no-meter"` \| `"insufficient"`; \}\>; `settle`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `finalAmount?`: `number`; \}, `null`\>; `release`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; \}, `null`\>; `attachReleaseJob`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `jobId`: `string`; \}, `null`\>; \}; `costs`: \{ `record`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId?`: `string`; `owner`: `string`; `usage`: \{ `usd?`: `number`; `input`: `number`; `output`: `number`; `cached`: `number`; \}; `spendLimitUsd?`: `number`; \}, `null`\>; `summary`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `since`: `number`; \}, [`AiCosts`](#aicosts)\>; \}; `adapter`: \{ `findOne`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`\>; \}; \} | **`Experimental`** |
-| `backend.ai` | \{ `createRequest`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; `name`: `string`; `entityId`: `string`; `userId`: `string`; `args`: `string`; `meterId?`: `string`; `cost`: `number`; `externalId`: `string`; \}, `null`\>; `getByStream`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `streamId`: `string`; \}, \| \{ `streamId`: `string`; `name`: `string`; `entityId`: `string`; `userId`: `string`; `args`: `string`; `meterId?`: `string`; `cost`: `number`; `externalId`: `string`; `status`: `"reserved"` \| `"released"` \| `"streaming"` \| `"settled"`; `createdAt`: `number`; \} \| `null`\>; `claimRequest`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; \}, `boolean`\>; `markSettled`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; \}, `null`\>; `markReleased`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; \}, `null`\>; \} | - |
-| `backend.ai.createRequest` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; `name`: `string`; `entityId`: `string`; `userId`: `string`; `args`: `string`; `meterId?`: `string`; `cost`: `number`; `externalId`: `string`; \}, `null`\> | - |
-| `backend.ai.getByStream` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `streamId`: `string`; \}, \| \{ `streamId`: `string`; `name`: `string`; `entityId`: `string`; `userId`: `string`; `args`: `string`; `meterId?`: `string`; `cost`: `number`; `externalId`: `string`; `status`: `"reserved"` \| `"released"` \| `"streaming"` \| `"settled"`; `createdAt`: `number`; \} \| `null`\> | - |
-| `backend.ai.claimRequest` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; \}, `boolean`\> | - |
-| `backend.ai.markSettled` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; \}, `null`\> | - |
-| `backend.ai.markReleased` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; \}, `null`\> | - |
-| `backend.billing` | \{ `finalize`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `finalAmount?`: `number`; \}, \{ `settled`: `boolean`; `released`: `number`; `balance`: `number`; `balanceBefore`: `number`; `releaseJobId?`: `string`; \}\>; `debit`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `meterId`: `string`; `amount`: `number`; `externalId`: `string`; `allowOverage?`: `boolean`; \}, \{ `ok`: `boolean`; `balance`: `number`; `reason?`: `"no-row"` \| `"no-meter"` \| `"insufficient"`; \}\>; `settle`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `finalAmount?`: `number`; \}, `null`\>; `release`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; \}, `null`\>; `attachReleaseJob`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `jobId`: `string`; \}, `null`\>; \} | The entitlement cache's reservation protocol. `setupAi` closes its own spends here rather than through `settleSpend`: only `finalize` can drop a reservation *and* hand back the unspent remainder atomically, and it reports the balance the low-balance hooks read. |
-| `backend.billing.finalize` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `finalAmount?`: `number`; \}, \{ `settled`: `boolean`; `released`: `number`; `balance`: `number`; `balanceBefore`: `number`; `releaseJobId?`: `string`; \}\> | - |
-| `backend.billing.debit` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `meterId`: `string`; `amount`: `number`; `externalId`: `string`; `allowOverage?`: `boolean`; \}, \{ `ok`: `boolean`; `balance`: `number`; `reason?`: `"no-row"` \| `"no-meter"` \| `"insufficient"`; \}\> | Take a spend the provider has from the balance again, once its reservation lapsed. |
-| `backend.billing.settle` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `finalAmount?`: `number`; \}, `null`\> | - |
-| `backend.billing.release` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; \}, `null`\> | - |
-| `backend.billing.attachReleaseJob` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `jobId`: `string`; \}, `null`\> | - |
-| `backend.costs` | \{ `record`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId?`: `string`; `owner`: `string`; `usage`: \{ `usd?`: `number`; `input`: `number`; `output`: `number`; `cached`: `number`; \}; `spendLimitUsd?`: `number`; \}, `null`\>; `summary`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `since`: `number`; \}, [`AiCosts`](#aicosts)\>; \} | What AI cost per person per day: each run's usage goes in, the Costs tab's summary comes out. |
-| `backend.costs.record` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId?`: `string`; `owner`: `string`; `usage`: \{ `usd?`: `number`; `input`: `number`; `output`: `number`; `cached`: `number`; \}; `spendLimitUsd?`: `number`; \}, `null`\> | - |
-| `backend.costs.summary` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `since`: `number`; \}, [`AiCosts`](#aicosts)\> | - |
-| `backend.adapter` | \{ `findOne`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`\>; \} | The auth tables, where `getCosts` reads whether its caller is an administrator now. |
-| `backend.adapter.findOne` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`\> | - |
-| <a id="persistenttextstreaming"></a> `persistentTextStreaming` | \{ `lib`: \{ `createStream`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ \}, `string`, `string` \| `undefined`\>; `addChunk`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; `text`: `string`; `final`: `boolean`; \}, `null`, `string` \| `undefined`\>; `setStreamStatus`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `status`: `string`; `streamId`: `string`; \}, `null`, `string` \| `undefined`\>; `getStreamStatus`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `streamId`: `string`; \}, `string`, `string` \| `undefined`\>; `getStreamText`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `streamId`: `string`; \}, \{ `text`: `string`; `status`: `string`; \}, `string` \| `undefined`\>; `deleteStream`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; \}, `null`, `string` \| `undefined`\>; \}; \} | **`Experimental`** |
-| `persistentTextStreaming.lib` | \{ `createStream`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ \}, `string`, `string` \| `undefined`\>; `addChunk`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; `text`: `string`; `final`: `boolean`; \}, `null`, `string` \| `undefined`\>; `setStreamStatus`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `status`: `string`; `streamId`: `string`; \}, `null`, `string` \| `undefined`\>; `getStreamStatus`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `streamId`: `string`; \}, `string`, `string` \| `undefined`\>; `getStreamText`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `streamId`: `string`; \}, \{ `text`: `string`; `status`: `string`; \}, `string` \| `undefined`\>; `deleteStream`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; \}, `null`, `string` \| `undefined`\>; \} | - |
-| `persistentTextStreaming.lib.createStream` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ \}, `string`, `string` \| `undefined`\> | - |
-| `persistentTextStreaming.lib.addChunk` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; `text`: `string`; `final`: `boolean`; \}, `null`, `string` \| `undefined`\> | - |
-| `persistentTextStreaming.lib.setStreamStatus` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `status`: `string`; `streamId`: `string`; \}, `null`, `string` \| `undefined`\> | - |
-| `persistentTextStreaming.lib.getStreamStatus` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `streamId`: `string`; \}, `string`, `string` \| `undefined`\> | - |
-| `persistentTextStreaming.lib.getStreamText` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `streamId`: `string`; \}, \{ `text`: `string`; `status`: `string`; \}, `string` \| `undefined`\> | - |
-| `persistentTextStreaming.lib.deleteStream` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `streamId`: `string`; \}, `null`, `string` \| `undefined`\> | - |
-
-***
-
 ### AiBudget
 
 **`Experimental`**
@@ -270,8 +134,8 @@ window, up to `units`.
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="units"></a> `units` | `number` | **`Experimental`** Credits an entity may spend per window. |
-| <a id="period"></a> `period` | `number` | **`Experimental`** Window length in ms — `HOUR` / `DAY` from `nuxt-backend/rate-limit`. |
-| <a id="limit-2"></a> `limit?` | `string` | **`Experimental`** The named limit the window is recorded under. Default `'aiBudget'` (see `DEFAULT_LIMITS`); name your own to keep separate budgets per feature. |
+| <a id="period"></a> `period` | `number` | **`Experimental`** Window length in ms — `HOUR` / `DAY` from `nuxt-backend/server`. |
+| <a id="limit-1"></a> `limit?` | `string` | **`Experimental`** The named limit the window is recorded under. Default `'aiBudget'` (see `DEFAULT_LIMITS`); name your own to keep separate budgets per feature. |
 
 ***
 
@@ -354,32 +218,6 @@ reports it: the state its app layer reads.
 | <a id="model-1"></a> `model` | `string` \| `null` | **`Experimental`** The model's id (`openai/gpt-5-mini`, or a model object's own); `null` when none is configured. |
 | <a id="state"></a> `state` | `"missing"` \| `"live"` | **`Experimental`** - `live`: calls reach the model: through the Convex AI Gateway on Convex Cloud (a free plan refuses it when called, unless the order goes on to the Vercel AI Gateway and `AI_GATEWAY_API_KEY` is set), through the Vercel AI Gateway with `AI_GATEWAY_API_KEY`, or with a model object's own provider key; - `missing`: no gateway in `setupAi({ gateway })`'s order can serve this deployment, or no model is configured: calls are refused `unavailable` (reason `not_configured`). |
 | <a id="route"></a> `route` | `"provider"` \| `"convex-gateway"` \| `"vercel-gateway"` \| `null` | **`Experimental`** Where calls go first: `convex-gateway` (the Convex AI Gateway, where the deployment can have it; the next gateway in the order answers when it refuses), `vercel-gateway` (`AI_GATEWAY_API_KEY`), `provider` (a model object's own key), or `null` when calls are refused. |
-
-***
-
-### SetupAiConfig
-
-**`Experimental`**
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="billing"></a> `billing` | [`Billing`](/docs/reference/api/billing#billing-1) | **`Experimental`** The `setupBilling(...)` instance — supplies entity resolution + the credit spend. |
-| <a id="model-2"></a> `model?` | `LanguageModel` | **`Experimental`** The model `ctx.model()` calls when an action names none: a `provider/model` id or a model object. See [AiModel](#aimodel). |
-| <a id="ratelimiter"></a> `rateLimiter?` | [`AiRateLimiter`](#airatelimiter) | **`Experimental`** Your `setupRateLimiter(...)` instance. Metered actions/streams check their named limit (default `'ai'`) per billing entity before reserving. Omit to leave them unthrottled. |
-| <a id="cors"></a> `cors?` | \{ `origin?`: `string`; \} | **`Experimental`** CORS origin for the stream endpoint. Defaults to the `SITE_URL` env var. |
-| `cors.origin?` | `string` | - |
-| <a id="budget"></a> `budget?` | [`AiBudget`](#aibudget) | **`Experimental`** A per-entity credit budget on top of the call-rate limit. Requires `rateLimiter` (it is enforced through it). |
-| <a id="credits"></a> `credits?` | [`AiCreditsConfig`](#aicreditsconfig) | **`Experimental`** Low-balance reactions fired after a spend settles. |
-| <a id="streamtimeout"></a> `streamTimeout?` | `number` \| `false` | **`Experimental`** How long a started stream may hold its reservation before it is released automatically (ms). Default 5 minutes; `false` disables the timer. |
-| <a id="guest"></a> `guest?` | [`AiGuestConfig`](#aiguestconfig) | **`Experimental`** What happens to a visitor's guest jobs (`defineJobQueue({ guest })`) once they sign up. See [AiGuestConfig](#aiguestconfig). |
-| <a id="gateway"></a> `gateway?` | [`AiGateway`](#aigateway) \| readonly [`AiGateway`](#aigateway)[] | **`Experimental`** The gateways a `provider/model` id goes through, in order ([AiGateway](#aigateway)): one name for that gateway alone, a list for an order. Default `['convex', 'vercel']`. The next gateway answers only when one cannot serve this deployment: the Convex AI Gateway on a free plan (`AiGatewayDisabled`), an anonymous local or a self-hosted deployment, or without `@convex-dev/ai-sdk-provider`; the Vercel AI Gateway without `AI_GATEWAY_API_KEY`. A spent limit or a provider's refusal refuses the call: it is never routed around. With no gateway left, the call is refused `unavailable` (reason `not_configured`). |
-| <a id="inferenceregion"></a> `inferenceRegion?` | `"eu"` | **`Experimental`** Pin every model call to providers' endpoints in one region. `'eu'` sends every `provider/model` id through the Vercel AI Gateway with `AI_GATEWAY_API_KEY` (the Convex AI Gateway documents no inference region, so it is never tried: a `gateway` order without `'vercel'` is refused), and adds the gateway's `providerOptions.gateway.inferenceRegion: { scope: 'zone', geoRegion: 'eu' }` to every call through `ctx.model()`. A model no provider serves in the region is refused by the gateway, and the run's reservation released. A call that reports running elsewhere logs `ai.region_mismatch`. The pin covers inference only: the deployment's data stays in its Convex region. |
-| <a id="routes"></a> `routes?` | `Readonly`\<`Record`\<`string`, [`AiGateway`](#aigateway) \| readonly [`AiGateway`](#aigateway)[]\>\> | **`Experimental`** A gateway order for some models, over `gateway` ([ModelRoutes](#modelroutes)): keyed by `provider/model` id or a pattern ending in `*`, each a gateway or an order. Applies to language, embedding and image models alike. A route to `'convex'` alone never reads `AI_GATEWAY_API_KEY` for those models. With `inferenceRegion`, a route that leaves out `'vercel'` is refused, like such a `gateway`. **Example** `setupAi(components, { billing, routes: { 'google/*': 'vercel', 'openai/gpt-image-2': 'vercel' } })` |
-| <a id="provenance"></a> `provenance?` | [`ProvenanceConfig`](#provenanceconfig) | **`Experimental`** Content credentials on what a model made (EU AI Act Art. 50): every image stored through `ctx.storeImage` gets a C2PA manifest signed with `PROVENANCE_PRIVATE_KEY` and the IPTC `trainedAlgorithmicMedia` digital source type, and a provenance record of the models, the time and its inputs' ids; job results carry `provenance`. `true` for the defaults, `{ name }` for the generator name each manifest shows. |
-| <a id="moderation"></a> `moderation?` | [`ModerationConfig`](#moderationconfig) | **`Experimental`** The safety classifier `ai.moderate`, `ai.requireSafe` and every `moderate` option check content with: a model call through the gateway, on the app's bill, never on the person's credits. Its cost is recorded like any run's, so `spendLimit` counts it. Default `{ model: 'meta-llama/llama-guard-4-12b' }`. |
-| <a id="spendlimit"></a> `spendLimit?` | [`AiSpendLimit`](#aispendlimit) | **`Experimental`** The daily ceiling on what AI costs the whole app ([AiSpendLimit](#aispendlimit)). A `sandbox` deployment, a public demo, refuses every metered call, stream, job and chat reply without one (`not_ready`, reason `no_budget`): anyone may sign up there, and the model calls are real. |
 
 ***
 
@@ -516,7 +354,7 @@ What a metered handler gets beside the action context.
 | Property | Type | Description | Inherited from |
 | ------ | ------ | ------ | ------ |
 | <a id="usage"></a> `usage` | [`MeteredUsage`](#meteredusage) | **`Experimental`** Who is charged, and the cost reserved. | - |
-| <a id="model-3"></a> `model` | (`model?`) => `LanguageModelV4` | **`Experimental`** The model to call: the call's own (`model` on the action, else on `setupAi`), or another by id or object. Every call made through what it returns counts toward the run's cost: a [ReportedCost](#reportedcost) settles from what those calls report. **Example** `const { text } = await generateText({ model: ctx.model(), prompt })` | - |
+| <a id="model-2"></a> `model` | (`model?`) => `LanguageModelV4` | **`Experimental`** The model to call: the call's own (`model` on the action, else on `setupAi`), or another by id or object. Every call made through what it returns counts toward the run's cost: a [ReportedCost](#reportedcost) settles from what those calls report. **Example** `const { text } = await generateText({ model: ctx.model(), prompt })` | - |
 | <a id="storeimage"></a> `storeImage` | (`file`, `options?`) => `Promise`\<`Id`\<`"_storage"`\>\> | **`Experimental`** Store an image a model made, with its content credentials: the IPTC source type in its XMP, a C2PA manifest signed with `PROVENANCE_PRIVATE_KEY`, and a provenance record of the models, the time and `inputs`. The image is kept in the `backend` component's storage as the job's owner's (the run's billing entity in a metered action), like an upload `storage.claim` kept: counted in the quota, listed in the owner's export and deleted with it. Resolves with its id there, typed as a storage id: read its URL through `storage.fileUrl`, `storage.signedUrl` or `getFileUrl`, never `ctx.storage.getUrl`, and delete it with `storage.release`. | [`ImageStoreContext`](#imagestorecontext).[`storeImage`](#storeimage-2) |
 
 ***
@@ -538,10 +376,10 @@ What a metered handler gets beside the action context.
 | ------ | ------ | ------ |
 | <a id="meter-3"></a> `meter` | `string` \| `false` | **`Experimental`** The configured credit meter to charge (`setupBilling({ credits })` / catalog key) — or `false` for a rate-limit-only action. |
 | <a id="cost-2"></a> `cost?` | [`MeteredCost`](#meteredcost)\<`Args`, `Result`\> | **`Experimental`** Credits per call. Default `1`. See [MeteredCost](#meteredcost). |
-| <a id="limit-3"></a> `limit?` | `string` \| `false` | **`Experimental`** Named rate limit (checked per billing entity via the configured `rateLimiter`). Default `'ai'`; `false` disables the check. |
+| <a id="limit-2"></a> `limit?` | `string` \| `false` | **`Experimental`** Named rate limit (checked per billing entity via the configured `rateLimiter`). Default `'ai'`; `false` disables the check. |
 | <a id="allowoverage-1"></a> `allowOverage?` | `boolean` | **`Experimental`** Let this spend take the balance negative instead of refusing it — for a pay-as-you-go meter with no credit benefit behind it, where every unit is overage the provider invoices at the end of the cycle. |
 | <a id="charge"></a> `charge?` | `"success"` \| `"start"` | **`Experimental`** When to charge: `'success'` (default) settles after the handler returns — a failed run consumes nothing; `'start'` settles before running, for work that is irrevocably consumed upstream the moment it starts. A finalized or reported cost needs the run, so it only applies to `'success'`: under `'start'` the estimate settles. |
-| <a id="model-4"></a> `model?` | `LanguageModel` | **`Experimental`** The model `ctx.model()` calls, over `setupAi`'s. Naming one also refuses the call before anything is counted when this deployment cannot reach it. |
+| <a id="model-3"></a> `model?` | `LanguageModel` | **`Experimental`** The model `ctx.model()` calls, over `setupAi`'s. Naming one also refuses the call before anything is counted when this deployment cannot reach it. |
 | <a id="moderate-1"></a> `moderate?` | (`args`) => [`ModerationInput`](#moderationinput) & `Pick`\<[`ModerationSubject`](#moderationsubject), `"subject"` \| `"stage"`\> | **`Experimental`** What to check with the safety classifier before the reservation: the args' text and images (file storage ids). A flagged call is refused `invalid_input` with reason `content_blocked`, and nothing is reserved, counted against the budget or charged. Its flag names the caller and the entity that pays, at stage `prompt`; add `subject`, your id of what was checked, and `stage` to name them in your words. |
 | <a id="args"></a> `args` | `Args` | **`Experimental`** |
 | <a id="handler"></a> `handler` | (`ctx`, `args`) => `Promise`\<`Result`\> | **`Experimental`** |
@@ -566,9 +404,9 @@ What a metered handler gets beside the action context.
 | <a id="name-1"></a> `name` | `string` | **`Experimental`** Registry key — unique per app; the HTTP dispatcher routes by it. |
 | <a id="meter-4"></a> `meter` | `string` \| `false` | **`Experimental`** The configured credit meter to charge, or `false` for limit-only. |
 | <a id="cost-3"></a> `cost?` | [`MeteredCost`](#meteredcost)\<`Args`, `Result`\> | **`Experimental`** Credits per stream. Default `1`. A [FinalizedCost](#finalizedcost) prices what the handler *returns* — return the model's token usage from it; a [ReportedCost](#reportedcost) settles from what the model calls through `ctx.model()` reported once the stream ends. |
-| <a id="limit-4"></a> `limit?` | `string` \| `false` | **`Experimental`** Named rate limit. Default `'ai'`; `false` disables. |
+| <a id="limit-3"></a> `limit?` | `string` \| `false` | **`Experimental`** Named rate limit. Default `'ai'`; `false` disables. |
 | <a id="allowoverage-2"></a> `allowOverage?` | `boolean` | **`Experimental`** Let this spend take the balance negative (pay-as-you-go meters). |
-| <a id="model-5"></a> `model?` | `LanguageModel` | **`Experimental`** The model `ctx.model()` calls, over `setupAi`'s; refused at `start` when unreachable. |
+| <a id="model-4"></a> `model?` | `LanguageModel` | **`Experimental`** The model `ctx.model()` calls, over `setupAi`'s; refused at `start` when unreachable. |
 | <a id="moderate-2"></a> `moderate?` | (`args`) => [`ModerationInput`](#moderationinput) & `Pick`\<[`ModerationSubject`](#moderationsubject), `"subject"` \| `"stage"`\> | **`Experimental`** What to check with the safety classifier before the reservation: the args' text and images (file storage ids). A flagged call is refused `invalid_input` with reason `content_blocked`, and nothing is reserved, counted against the budget or charged. Its flag names the caller and the entity that pays, at stage `prompt`; add `subject`, your id of what was checked, and `stage` to name them in your words. |
 | <a id="args-1"></a> `args` | `Args` | **`Experimental`** |
 | <a id="handler-1"></a> `handler` | (`ctx`, `args`, `stream`) => `Promise`\<`Result`\> | **`Experimental`** Produce the stream: `append(text)` pushes a chunk to the client AND persists it. Credits settle when the handler finishes; an error or disconnect releases them — an interrupted stream never charges. |
@@ -666,24 +504,9 @@ One tier of the queue, as `defineJobQueue({ tiers })` declares it.
 | <a id="headstart"></a> `headStart?` | `number` | **`Experimental`** How far up the line its jobs score, in ms. Default `0`. |
 | <a id="perowner"></a> `perOwner?` | `number` | **`Experimental`** Running jobs one owner of this tier may have. Default: the queue's `perOwner`. |
 | <a id="dedicated"></a> `dedicated?` | `number` | **`Experimental`** Slots of `concurrency` kept for this tier and the tiers listed above it. Default `0`. |
-| <a id="budget-1"></a> `budget?` | \{ `units`: `number`; `period`: `number`; \} | **`Experimental`** Credits of jobs one owner may queue per window. Default none. |
+| <a id="budget"></a> `budget?` | \{ `units`: `number`; `period`: `number`; \} | **`Experimental`** Credits of jobs one owner may queue per window. Default none. |
 | `budget.units` | `number` | - |
 | `budget.period` | `number` | - |
-
-***
-
-### JobQueueComponents
-
-**`Experimental`**
-
-The components `defineJobQueue` reads from your generated `components` object.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="backend-1"></a> `backend` | `object` | **`Experimental`** The `backend` component: the queue's rows live there. |
-| <a id="workflow"></a> `workflow?` | `WorkflowComponent` | **`Experimental`** The Workflow component the jobs run on, as the scaffold mounts it. |
 
 ***
 
@@ -731,8 +554,8 @@ Where a model's limit starts, and the range it adapts within, in calls a minute.
 | <a id="tiers"></a> `tiers?` | `Record`\<`string`, [`JobTier`](#jobtier)\> | **`Experimental`** What each plan gets in the line, best first. See [JobTier](#jobtier). |
 | <a id="models"></a> `models?` | `Record`\<`string`, [`JobModelLimit`](#jobmodellimit)\> | **`Experimental`** Where each model's limit starts. A model not listed starts at 6 calls a minute, between 1 and 30. |
 | <a id="stallafter"></a> `stallAfter?` | `number` | **`Experimental`** How long a running job may go without a sign of life before it fails and is refunded, in ms. Default 5 minutes. |
-| <a id="workflow-1"></a> `workflow?` | `WorkflowComponent` | **`Experimental`** The Workflow component the jobs run on. Default `components.workflow`. |
-| <a id="guest-1"></a> `guest?` | [`GuestJobs`](#guestjobs) | **`Experimental`** Let a signed-out visitor start jobs of the kinds defined with `guest: true`, after `verifyHuman` in the same mutation: free, under the `aiGlobal` limit, at the guest rank, and claimed by the account that signs up in their browser. Needs setupAi's `rateLimiter`. |
+| <a id="workflow"></a> `workflow?` | `WorkflowComponent` | **`Experimental`** The Workflow component the jobs run on. Default `components.workflow`. |
+| <a id="guest"></a> `guest?` | [`GuestJobs`](#guestjobs) | **`Experimental`** Let a signed-out visitor start jobs of the kinds defined with `guest: true`, after `verifyHuman` in the same mutation: free, under the `aiGlobal` limit, at the guest rank, and claimed by the account that signs up in their browser. Needs setupAi's `rateLimiter`. |
 | <a id="onjobend-1"></a> `onJobEnd?` | [`OnJobEnd`](#onjobend) | **`Experimental`** Hear of every job's end: done, failed, stalled, or canceled while it waited or ran, with its id, kind, args, error, run (`retries`) and `endedAt`. Your internal mutation or action, by its reference, taking `vJobEnd`: settle what your own rows say about the job (fail its document, tell its owner) without a sweep of your own. Credits are the queue's: it lets the hold go and schedules the refund as the job ends, or, while a charge is still on its way, once that charge lands. Never settle credits here. **Guarantee** - Runs: as its own function, scheduled by the transaction that ended the job, once it commits - Delivery: once per run of a job, whichever way it ended, except a job erased with its owner's account, which ends unheard; a mutation runs exactly once, an action at most once - Order: after the job's row reads its end; a retried job's runs are heard in turn, `retries` counting up; ends of different jobs run in no set order - When it throws: the failure is the hook's own, in the deployment's logs; the job's end and the queue's handling of its credits stand - Idempotency: an administrator's retry runs a failed job again, and it ends again: compare `retries` with the run you last recorded, and let a later run's end win |
 | <a id="onowedcharge-1"></a> `onOwedCharge?` | [`OnOwedCharge`](#onowedcharge) | **`Experimental`** Hear how a charge the queue owed ended: a kind charged by output whose `job.charge` the provider refused for a passing reason ends `done` with `owed` on its `onJobEnd`, and the queue tries the charge again in the background. This hears it `charged` once it lands, or `given_up` after its last try, or at once when the provider refuses it in a way no try changes (a revoked access token), with the job's id, kind, args, run and the credits it owed. Your internal mutation or action, by its reference, taking `vOwedCharge`: settle what your rows say about the charge. Never move credits here. **Guarantee** - Runs: as its own function, scheduled by the transaction that recorded how the charge ended, once it commits - Delivery: once per owed charge that ends, `charged` or `given_up`; an administrator's retry of a given-up charge owes it again, and it ends again - Order: after `onJobEnd` was scheduled for the run that owed it, unless the charge landed or was given up while the job still ran, when it may run first; owed charges of different jobs end in no set order - When it throws: the failure is the hook's own, in the deployment's logs; the charge's outcome stands - Idempotency: a retried charge that lands after it gave up is heard `charged` after `given_up`: let the later one win |
 
@@ -789,7 +612,7 @@ A kind of job: `jobs.define`.
 | <a id="meter-5"></a> `meter` | `string` \| `false` | **`Experimental`** The credit meter its price is held from and charged to, or `false` for a free job. |
 | <a id="cost-4"></a> `cost?` | `number` \| ((`args`) => `number`) | **`Experimental`** Its price in credits: a number, or read from the args once when it joins. Default `1`. With `charge: 'output'`, the most it may cost: what is held while it waits and runs. |
 | <a id="charge-2"></a> `charge?` | `"output"` \| `"start"` | **`Experimental`** When its credits are charged: `'start'` (the default), the whole `cost` as its first step; or `'output'`, what the handler passes to `job.charge(n)` once it knows what it made, the hold taken again as its first step. An `'output'` job that ends without `job.charge`, or fails, or is canceled before it, costs nothing. |
-| <a id="guest-2"></a> `guest?` | `boolean` | **`Experimental`** A signed-out visitor may start it too (`defineJobQueue({ guest })`): free for them, the app pays. A member who starts it pays as for any other kind. |
+| <a id="guest-1"></a> `guest?` | `boolean` | **`Experimental`** A signed-out visitor may start it too (`defineJobQueue({ guest })`): free for them, the app pays. A member who starts it pays as for any other kind. |
 | <a id="moderate-4"></a> `moderate?` | (`args`) => [`ModerationInput`](#moderationinput) & `Pick`\<[`ModerationSubject`](#moderationsubject), `"subject"` \| `"stage"`\> | **`Experimental`** What to check with the safety classifier (`setupAi({ moderation })`), from the args: as the job's first step, before the charge. A job the policy blocks fails with `invalid_input`, reason `content_blocked`, and its hold is released; one flagged in a category the policy lets through runs, recorded. Its flag names the job and its starter; add `subject` and `stage` to name them in your words. |
 | <a id="args-4"></a> `args` | `Args` | **`Experimental`** |
 | <a id="handler-2"></a> `handler` | (`job`, `args`) => `Promise`\<`Result`\> | **`Experimental`** The steps, in order. Runs as a durable workflow: read data and call models in steps, never here. |
@@ -810,7 +633,7 @@ What a step's handler gets beside the action context.
 
 | Property | Type | Description | Inherited from |
 | ------ | ------ | ------ | ------ |
-| <a id="model-6"></a> `model` | (`model?`) => `LanguageModelV4` | **`Experimental`** The model to call: the step's own, or another by id or object. | - |
+| <a id="model-5"></a> `model` | (`model?`) => `LanguageModelV4` | **`Experimental`** The model to call: the step's own, or another by id or object. | - |
 | <a id="image"></a> `image` | (`model?`) => `ImageModelV4` | **`Experimental`** The image model to call with the AI SDK's `generateImage`: the step's own, or another by id or object. Through the same route as `ctx.model()` (`setupAi({ routes })` included), and metered the same way: its cost counts in the job's cost report, the Costs tab and `spendLimit`, and `ctx.storeImage` names it in the image's provenance. | - |
 | <a id="signal"></a> `signal` | `AbortSignal` | **`Experimental`** Aborted when the step's `timeout` runs out: every `ctx.model()` and `ctx.image()` call gets it unless it brings its own. | - |
 | <a id="callsettings"></a> `callSettings` | \{ `maxRetries`: `0`; `abortSignal`: `AbortSignal`; \} | **`Experimental`** Settings to spread into `generateText`, `streamText` or `generateImage`: no retries of the AI SDK's own (the queue retries the step, under the model's limit), and the step's `signal`. | - |
@@ -855,7 +678,7 @@ A step of a job: `jobs.step`.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="model-7"></a> `model?` | `LanguageModel` | **`Experimental`** The model its calls go to, a language or an image model's id: the step takes a turn from this model's limit before it runs, and `ctx.model()` or `ctx.image()` calls it when named no other. |
+| <a id="model-6"></a> `model?` | `LanguageModel` | **`Experimental`** The model its calls go to, a language or an image model's id: the step takes a turn from this model's limit before it runs, and `ctx.model()` or `ctx.image()` calls it when named no other. |
 | <a id="timeout"></a> `timeout?` | `number` | **`Experimental`** How long its model calls may run, in ms, before they are aborted and the attempt is tried again as a timeout. Default 3 minutes, or 80% of `stallAfter` when that is less; it must be shorter than `stallAfter`. |
 | <a id="args-5"></a> `args` | `Args` | **`Experimental`** |
 | <a id="handler-3"></a> `handler` | (`ctx`, `args`) => `Promise`\<`Result`\> | **`Experimental`** |
@@ -872,7 +695,7 @@ A charge a job still owes ([JobView.owed](/docs/reference/api/use-job#owed)).
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="credits-2"></a> `credits` | `number` | **`Experimental`** |
+| <a id="credits-1"></a> `credits` | `number` | **`Experimental`** |
 | <a id="givenup"></a> `givenUp` | `boolean` | **`Experimental`** |
 
 ***
@@ -903,7 +726,7 @@ A job as `jobs.get` reads it for your own functions: `getJob`'s view, with who o
 | <a id="joinedat"></a> `joinedAt` | `number` | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`joinedAt`](/docs/reference/api/use-job#joinedat) |
 | <a id="startedat"></a> `startedAt?` | `number` | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`startedAt`](/docs/reference/api/use-job#startedat) |
 | <a id="endedat-1"></a> `endedAt?` | `number` | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`endedAt`](/docs/reference/api/use-job#endedat) |
-| <a id="provenance-1"></a> `provenance?` | [`JobProvenance`](/docs/reference/api/use-job#jobprovenance) | **`Experimental`** What made its result, once it is `done` and `setupAi({ provenance })` is on: the models its steps called, when it finished, and the ids of the inputs its `ctx.storeImage` calls named. | [`JobView`](/docs/reference/api/use-job#jobview).[`provenance`](/docs/reference/api/use-job#provenance) |
+| <a id="provenance"></a> `provenance?` | [`JobProvenance`](/docs/reference/api/use-job#jobprovenance) | **`Experimental`** What made its result, once it is `done` and `setupAi({ provenance })` is on: the models its steps called, when it finished, and the ids of the inputs its `ctx.storeImage` calls named. | [`JobView`](/docs/reference/api/use-job#jobview).[`provenance`](/docs/reference/api/use-job#provenance) |
 | <a id="charged-1"></a> `charged` | `number` | **`Experimental`** The credits it was charged so far: its `cost` once charged at start, what `job.charge` charged for a kind charged by output, `0` before a charge. A failed or canceled job's refund may still be on its way. | [`JobView`](/docs/reference/api/use-job#jobview).[`charged`](/docs/reference/api/use-job#charged) |
 | <a id="free-1"></a> `free` | `boolean` | **`Experimental`** Put in line `{ free: true }`: it holds, charges and counts nothing. | [`JobView`](/docs/reference/api/use-job#jobview).[`free`](/docs/reference/api/use-job#free) |
 | <a id="owed-1"></a> `owed?` | [`JobOwed`](#jobowed) | **`Experimental`** A charge it still owes, for a kind charged by output whose `job.charge` the provider refused: the credits, and whether the queue gave up trying (`givenUp`, after its last try or at once for a refusal no try changes) or still tries. `charged` reads `0` until it lands. Absent when nothing is owed. | [`JobView`](/docs/reference/api/use-job#jobview).[`owed`](/docs/reference/api/use-job#owed) |
@@ -943,7 +766,7 @@ A job as the admin console lists it.
 | <a id="userid-5"></a> `userId?` | `string` | **`Experimental`** |
 | <a id="tier"></a> `tier?` | `string` | **`Experimental`** |
 | <a id="status-4"></a> `status` | `"failed"` \| `"canceled"` \| `"running"` \| `"queued"` \| `"done"` | **`Experimental`** |
-| <a id="guest-3"></a> `guest` | `boolean` | **`Experimental`** A job a signed-out visitor started: `owner` is `guest:<visitor>` until a sign-up claims it. |
+| <a id="guest-2"></a> `guest` | `boolean` | **`Experimental`** A job a signed-out visitor started: `owner` is `guest:<visitor>` until a sign-up claims it. |
 | <a id="attempts"></a> `attempts` | `number` | **`Experimental`** |
 | <a id="retries-2"></a> `retries` | `number` | **`Experimental`** |
 | <a id="cost-5"></a> `cost` | `number` | **`Experimental`** |
@@ -975,7 +798,7 @@ What `setQueue` takes. Each tier field takes `null` to go back to `backend/jobs.
 | `tier.perOwner?` | `number` \| `null` | - |
 | `tier.dedicated?` | `number` \| `null` | - |
 | `tier.budget?` | \| \{ `units`: `number`; \} \| `null` | - |
-| <a id="model-8"></a> `model?` | \{ `id`: `string`; `perMinute?`: `number`; `min?`: `number`; `max?`: `number`; \} | **`Experimental`** |
+| <a id="model-7"></a> `model?` | \{ `id`: `string`; `perMinute?`: `number`; `min?`: `number`; `max?`: `number`; \} | **`Experimental`** |
 | `model.id` | `string` | - |
 | `model.perMinute?` | `number` | - |
 | `model.min?` | `number` | - |
@@ -1085,13 +908,13 @@ What `ai.knowledge` takes.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="model-9"></a> `model` | [`AiEmbeddingModel`](#aiembeddingmodel) | **`Experimental`** The embedding model: a `provider/model` id from the gateway's model list, or an AI SDK embedding model of your own. |
+| <a id="model-8"></a> `model` | [`AiEmbeddingModel`](#aiembeddingmodel) | **`Experimental`** The embedding model: a `provider/model` id from the gateway's model list, or an AI SDK embedding model of your own. |
 | <a id="dimension"></a> `dimension` | `number` | **`Experimental`** The length of the model's vectors: `1536` for `openai/text-embedding-3-small`. |
 | <a id="meter-6"></a> `meter` | `string` \| `false` | **`Experimental`** The credit meter adding and searching are charged to; `false` makes both free. |
 | <a id="cost-6"></a> `cost?` | \{ `add?`: [`KnowledgeAddCost`](#knowledgeaddcost); `search?`: `number`; \} | **`Experimental`** What adding and searching cost, in credits. Default `{ add: 1, search: 1 }`. |
 | `cost.add?` | [`KnowledgeAddCost`](#knowledgeaddcost) | - |
 | `cost.search?` | `number` | - |
-| <a id="limit-5"></a> `limit?` | `string` \| `false` | **`Experimental`** The named rate limit adding and searching count against. Default `'ai'`; `false` disables it. |
+| <a id="limit-4"></a> `limit?` | `string` \| `false` | **`Experimental`** The named rate limit adding and searching count against. Default `'ai'`; `false` disables it. |
 
 ***
 
@@ -1324,7 +1147,7 @@ A flagged check as the Moderation tab lists it (`listModerationFlags`).
 | <a id="categories-1"></a> `categories` | `string`[] | **`Experimental`** | - |
 | <a id="blocked-1"></a> `blocked` | `boolean` | **`Experimental`** | - |
 | <a id="escalate-1"></a> `escalate` | `boolean` | **`Experimental`** | - |
-| <a id="model-10"></a> `model` | `string` | **`Experimental`** The classifier that flagged it. | - |
+| <a id="model-9"></a> `model` | `string` | **`Experimental`** The classifier that flagged it. | - |
 | <a id="codes-2"></a> `codes?` | `string`[] | **`Experimental`** | - |
 | <a id="providers-1"></a> `providers?` | `string`[] | **`Experimental`** | - |
 | <a id="scores-2"></a> `scores?` | `Record`\<`string`, [`CategoryScore`](#categoryscore)\> | **`Experimental`** | - |
@@ -1388,7 +1211,7 @@ How long flags are kept, and whether at all (`moderation.log`).
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="model-11"></a> `model?` | `LanguageModel` | **`Experimental`** The classifier, a `provider/model` id or a model object, always used when named. By default, the one the gateway that answers serves: `meta-llama/llama-guard-4-12b` through the Convex AI Gateway, which reads images too; `openai/gpt-oss-safeguard-20b` through the Vercel AI Gateway (a pinned `inferenceRegion`, a Vercel-first order with the key, or the Convex one unable to serve the deployment), which reads text only: a check with images is then refused as unchecked. |
+| <a id="model-10"></a> `model?` | `LanguageModel` | **`Experimental`** The classifier, a `provider/model` id or a model object, always used when named. By default, the one the gateway that answers serves: `meta-llama/llama-guard-4-12b` through the Convex AI Gateway, which reads images too; `openai/gpt-oss-safeguard-20b` through the Vercel AI Gateway (a pinned `inferenceRegion`, a Vercel-first order with the key, or the Convex one unable to serve the deployment), which reads text only: a check with images is then refused as unchecked. |
 | <a id="text-5"></a> `text?` | `LanguageModel` | **`Experimental`** The text classifier: `model`'s name beside the providers. Name one or the other. |
 | <a id="images-2"></a> `images?` | readonly [`ModerationProvider`](#moderationprovider)[] | **`Experimental`** Providers that check images in place of the text classifier, each with the app's own account: `azureContentSafety({ region })`. Any one that flags blocks. A check with images and no provider here goes to the classifier, which must read images. |
 | <a id="secondopinion"></a> `secondOpinion?` | [`ModerationProvider`](#moderationprovider) | **`Experimental`** A provider asked only when a score sits just under its threshold (a gray band of 0.15): `openaiModeration()`. It can raise a score, never lower one. |
@@ -1429,7 +1252,7 @@ A model call's token counts, as the SDKs report them.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="model-12"></a> `model` | `string` | **`Experimental`** The model id — the key looked up in the price table. |
+| <a id="model-11"></a> `model` | `string` | **`Experimental`** The model id — the key looked up in the price table. |
 | <a id="input-2"></a> `input` | `number` | **`Experimental`** Input (prompt) tokens billed at the full rate. |
 | <a id="output-2"></a> `output` | `number` | **`Experimental`** Output (completion) tokens. |
 | <a id="cachedinput-1"></a> `cachedInput?` | `number` | **`Experimental`** Cache-read input tokens, when the model reports them separately. |
@@ -1448,7 +1271,7 @@ What `ctx.storeImage` records beside the image.
 | ------ | ------ | ------ |
 | <a id="inputs"></a> `inputs?` | `string`[] | **`Experimental`** Ids of your own rows and files the image was made from: recorded, never read. |
 | <a id="sourcetype"></a> `sourceType?` | `"generated"` \| `"composite"` | **`Experimental`** The IPTC digital source type: `generated` (`trainedAlgorithmicMedia`, the default) for an image a model made, `composite` (`compositeWithTrainedAlgorithmicMedia`) for a photo a model edited in part. |
-| <a id="model-13"></a> `model?` | `string` | **`Experimental`** The model the manifest names as the image's generator. Default: the image model this run called last (`ctx.image()`), else the last model it called, so a caption or a vision check after the image never signs it. |
+| <a id="model-12"></a> `model?` | `string` | **`Experimental`** The model the manifest names as the image's generator. Default: the image model this run called last (`ctx.image()`), else the last model it called, so a caption or a vision check after the image never signs it. |
 
 ***
 
@@ -1460,14 +1283,158 @@ What `ctx.storeImage` records beside the image.
 
 #### Extended by
 
-- [`MeteredContext`](#meteredcontext)
 - [`JobStepContext`](#jobstepcontext)
+- [`MeteredContext`](#meteredcontext)
 
 #### Properties
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="storeimage-2"></a> `storeImage` | (`file`, `options?`) => `Promise`\<`Id`\<`"_storage"`\>\> | **`Experimental`** Store an image a model made, with its content credentials: the IPTC source type in its XMP, a C2PA manifest signed with `PROVENANCE_PRIVATE_KEY`, and a provenance record of the models, the time and `inputs`. The image is kept in the `backend` component's storage as the job's owner's (the run's billing entity in a metered action), like an upload `storage.claim` kept: counted in the quota, listed in the owner's export and deleted with it. Resolves with its id there, typed as a storage id: read its URL through `storage.fileUrl`, `storage.signedUrl` or `getFileUrl`, never `ctx.storage.getUrl`, and delete it with `storage.release`. |
+
+***
+
+### DescribedSubject
+
+**`Experimental`**
+
+What `reports.describe` says of a reported thing.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="title-2"></a> `title` | `string` | **`Experimental`** Its name in the Reports tab and in the author's emails. |
+| <a id="url"></a> `url?` | `string` | **`Experimental`** Where it is shown in the app, for the tab's link. |
+| <a id="authorid"></a> `authorId?` | `string` | **`Experimental`** Whose it is: the account that gets the statement of reasons when it is hidden. |
+| <a id="files"></a> `files?` | `string`[] | **`Experimental`** The ids of the files it shows (`setupStorage` uploads). When it is hidden on an intimate-image removal request, every identical copy of them is removed too, and the same bytes are never kept again. |
+
+***
+
+### ReportsOptions
+
+**`Experimental`**
+
+`setupAdmin({ reports })`: how the Reports tab shows and acts on the app's content.
+
+#### Type Parameters
+
+| Type Parameter | Default type |
+| ------ | ------ |
+| <a id="type-parameter-dm-1"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="describe"></a> `describe` | (`ctx`, `subject`) => \| [`DescribedSubject`](#describedsubject) \| `Promise`\<[`DescribedSubject`](#describedsubject) \| `null`\> \| `null` | **`Experimental`** What a reported thing is, read in a query or a mutation: its title, where it is, whose it is and its files; `null` for one that is not there or may not be reported. The id comes from the person who reports, checked only as an id of `table`: answer `null` for a table you do not let people report. |
+| <a id="hide"></a> `hide` | (`ctx`, `subject`) => `unknown` | **`Experimental`** Hide it from everyone, in the decision's mutation. |
+| <a id="restore"></a> `restore?` | (`ctx`, `subject`) => `unknown` | **`Experimental`** Show it again, when an appeal reverses a decision that hid it and nothing reported or hid it again since. Without it, reversing records the outcome and tells the author, and showing the content again is yours. |
+| <a id="locate"></a> `locate?` | (`ctx`, `url`) => \| `Promise`\< \| \{ `table`: `string`; `id`: `string`; \} \| `null`\> \| \{ `table`: `string`; `id`: `string`; \} \| `null` | **`Experimental`** The thing a notice's link points at, for a notice sent without one (the form opened from your footer, a link pasted in): the Reports tab files it under that thing once `describe` knows it. `null` for a link that names none. |
+
+***
+
+### ReportNotice
+
+**`Experimental`**
+
+One notice as the Reports tab shows it: the notifier's details, never a one-click reporter's.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="id-11"></a> `id` | `string` | **`Experimental`** |
+| <a id="reason"></a> `reason` | [`ReportReason`](#reportreason) | **`Experimental`** |
+| <a id="details"></a> `details` | `string` \| `null` | **`Experimental`** |
+| <a id="url-1"></a> `url` | `string` \| `null` | **`Experimental`** |
+| <a id="notifier"></a> `notifier` | \| \{ `name`: `string` \| `null`; `email`: `string` \| `null`; \} \| `null` | **`Experimental`** Who sent it: a notice's name and address, for the outcome email. |
+| <a id="signature"></a> `signature` | `string` \| `null` | **`Experimental`** The typed name that signs an intimate-image removal request. |
+| <a id="crime"></a> `crime` | \| \{ `at`: `number`; `by`: `string`; `note?`: `string`; \} \| `null` | **`Experimental`** The Art. 18 flag, on a notice the app could not place. |
+| <a id="createdat-1"></a> `createdAt` | `number` | **`Experimental`** |
+| <a id="deadline"></a> `deadline` | `number` \| `null` | **`Experimental`** When an intimate-image removal request the app could not place must be decided by (48 hours after it came), epoch ms; `null` for any other notice, and for one filed under its thing, which carries the deadline. |
+
+***
+
+### ReportedSubject
+
+**`Experimental`**
+
+One reported thing, as the Reports tab lists it.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="subject-3"></a> `subject` | \{ `table`: `string`; `id`: `string`; \} | **`Experimental`** |
+| `subject.table` | `string` | - |
+| `subject.id` | `string` | - |
+| <a id="described"></a> `described` | [`DescribedSubject`](#describedsubject) \| `null` | **`Experimental`** What `describe` says of it; `null` once it is gone. |
+| <a id="author"></a> `author` | \| \{ `id`: `string`; `email`: `string` \| `null`; \} \| `null` | **`Experimental`** Its author, as `describe` names them, with their address for the Users tab's search; `null` without one. |
+| <a id="open"></a> `open` | `number` | **`Experimental`** Open reports and notices. |
+| <a id="reasons"></a> `reasons` | `Partial`\<`Record`\<[`ReportReason`](#reportreason), `number`\>\> | **`Experimental`** How many give each reason. |
+| <a id="notices"></a> `notices` | [`ReportNotice`](#reportnotice)[] | **`Experimental`** |
+| <a id="deadline-1"></a> `deadline` | `number` \| `null` | **`Experimental`** When an open intimate-image removal request must be decided by (48 hours after it came), epoch ms; `null` without one. |
+| <a id="crime-1"></a> `crime` | \| \{ `at`: `number`; `by`: `string`; `note?`: `string`; \} \| `null` | **`Experimental`** Flagged as a suspected crime that threatens life or safety (DSA Art. 18). |
+| <a id="updatedat-1"></a> `updatedAt` | `number` | **`Experimental`** |
+
+***
+
+### ReportAppeal
+
+**`Experimental`**
+
+An open appeal, as the Reports tab lists it.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="id-12"></a> `id` | `string` | **`Experimental`** |
+| <a id="text-6"></a> `text` | `string` | **`Experimental`** |
+| <a id="createdat-2"></a> `createdAt` | `number` | **`Experimental`** |
+| <a id="decision-1"></a> `decision` | \{ `action`: `"hidden"` \| `"dismissed"`; `reason`: `string`; `at`: `number`; \} | **`Experimental`** |
+| `decision.action` | `"hidden"` \| `"dismissed"` | - |
+| `decision.reason` | `string` | - |
+| `decision.at` | `number` | - |
+| <a id="subject-4"></a> `subject` | \| \{ `table`: `string`; `id`: `string`; \} \| `null` | **`Experimental`** |
+| <a id="described-1"></a> `described` | [`DescribedSubject`](#describedsubject) \| `null` | **`Experimental`** |
+
+***
+
+### ReportsConsole
+
+**`Experimental`**
+
+Everything the Reports tab shows.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="subjects"></a> `subjects` | [`ReportedSubject`](#reportedsubject)[] | **`Experimental`** Intimate-image removal requests first, by their deadline, then the most reported. |
+| <a id="notices-1"></a> `notices` | [`ReportNotice`](#reportnotice)[] | **`Experimental`** Open notices the app could not place on a thing of its own: intimate-image removal requests first, by their deadline, then the newest. |
+| <a id="appeals"></a> `appeals` | [`ReportAppeal`](#reportappeal)[] | **`Experimental`** |
+
+***
+
+### AppealView
+
+**`Experimental`**
+
+A decision as its appeal page reads it.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="title-3"></a> `title` | `string` \| `null` | **`Experimental`** What was decided on, as `describe` names it; `null` once it is gone. |
+| <a id="action"></a> `action` | `"hidden"` \| `"dismissed"` | **`Experimental`** |
+| <a id="reason-1"></a> `reason` | `string` | **`Experimental`** |
+| <a id="ground"></a> `ground` | `"terms"` \| `"illegal"` | **`Experimental`** |
+| <a id="at-3"></a> `at` | `number` | **`Experimental`** When it was decided, epoch ms. |
+| <a id="until"></a> `until` | `number` | **`Experimental`** Until when it may be appealed, epoch ms. |
+| <a id="appeal"></a> `appeal` | \| \{ `status`: `"open"` \| `"upheld"` \| `"reversed"`; `createdAt`: `number`; `reason`: `string` \| `null`; \} \| `null` | **`Experimental`** The appeal sent, with its outcome once decided; `null` before one. |
 
 ## Type Aliases
 
@@ -1728,7 +1695,7 @@ An owed charge's end as `onOwedCharge` receives it ([vOwedCharge](#vowedcharge))
 | <a id="args-3"></a> `args` | `unknown` |
 | <a id="retries-1"></a> `retries` | `number` |
 | <a id="status-2"></a> `status` | `"charged"` \| `"given_up"` |
-| <a id="credits-1"></a> `credits` | `number` |
+| <a id="credits"></a> `credits` | `number` |
 | <a id="at"></a> `at` | `number` |
 
 ***
@@ -1899,6 +1866,58 @@ type GeneratedImage =
 
 A generated image, as `ctx.storeImage` takes it: the AI SDK's generated file, a `Blob`, or its bytes.
 
+***
+
+### ReportSubject
+
+```ts
+type ReportSubject<DM> = { [T in TableNamesInDataModel<DM>]: { table: T; id: GenericId<T> } }[TableNamesInDataModel<DM>];
+```
+
+**`Experimental`**
+
+A reported thing of the app's: the table it is in and its row id, an id of
+that table. With the app's `DataModel` (`setupAdmin<DataModel>`), checking
+`table` narrows `id` to that table's.
+
+#### Type Parameters
+
+| Type Parameter | Default type |
+| ------ | ------ |
+| <a id="type-parameter-dm"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
+
+***
+
+### ReportReason
+
+```ts
+type ReportReason = 
+  | "abuse"
+  | "sexual"
+  | "violence"
+  | "spam"
+  | "intimate"
+  | "child_abuse"
+  | "illegal"
+  | "other";
+```
+
+**`Experimental`**
+
+Why someone reports content: the one-click reasons, and the notice form's legal ones.
+
+***
+
+### AiOptions
+
+```ts
+type AiOptions = Omit<SetupAiConfig, "billing" | "rateLimiter">;
+```
+
+**`Experimental`**
+
+AI, the `ai` key of `defineBackend`. Needs `billing` beside it.
+
 ## Variables
 
 ### vJobEnd
@@ -2049,7 +2068,7 @@ it fails, and each job's cost reported to the billing provider.
 
 | Parameter | Type |
 | ------ | ------ |
-| `components` | [`JobQueueComponents`](#jobqueuecomponents) |
+| `components` | `JobQueueComponents` |
 | `options` | [`DefineJobQueueOptions`](#definejobqueueoptions) |
 
 #### Returns
@@ -2061,7 +2080,7 @@ it fails, and each job's cost reported to the billing provider.
 ```ts
 // backend/jobs.ts
 import { defineJobQueue } from 'nuxt-backend/ai'
-import { MINUTE } from 'nuxt-backend/rate-limit'
+import { MINUTE } from 'nuxt-backend/server'
 import { components } from './_generated/api'
 import { ai } from './ai'
 
@@ -2202,55 +2221,17 @@ priceTokens({ model: 'fast-1', input: 12_000, output: 800 }, prices) // → 0.04
 when the model is missing from the table — a silent 0 would be a
 revenue leak, and an unpriced model is a deployment mistake worth surfacing.
 
-***
-
-### setupAi()
-
-```ts
-function setupAi(components, config): Ai;
-```
-
-**`Experimental`**
-
-Configure the AI rails over billing + rate limiting + streaming.
-
-#### Parameters
-
-| Parameter | Type |
-| ------ | ------ |
-| `components` | [`AiComponents`](#aicomponents) |
-| `config` | [`SetupAiConfig`](#setupaiconfig) |
-
-#### Returns
-
-[`Ai`](#ai)
-
-#### Example
-
-```ts
-// backend/ai.ts
-import { setupAi } from 'nuxt-backend/ai'
-import { components } from './_generated/api'
-import { billing } from './billing'
-import { rateLimiter } from './rateLimiter'
-
-export const ai = setupAi(components, { billing, rateLimiter, model: 'openai/gpt-5-mini' })
-export const generate = ai.meteredAction({ ... })
-export const { start: startEcho, body: echoBody } = ai.stream({ name: 'echo', ... })
-export const { getCosts } = ai.api
-```
-
 ## References
-
-### JobProvenance
-
-Re-exports [JobProvenance](/docs/reference/api/use-job#jobprovenance)
-
-***
 
 ### JobProgress
 
 Re-exports [JobProgress](/docs/reference/api/use-job#jobprogress)
+
+***
+
+### JobProvenance
+
+Re-exports [JobProvenance](/docs/reference/api/use-job#jobprovenance)
 
 ***
 

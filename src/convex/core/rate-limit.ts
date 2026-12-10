@@ -23,7 +23,7 @@ export interface RateLimiterComponents {
  * guarding the flows the package itself drives.
  * Keyed per email/entity/caller at the call site (e.g. `limit(ctx,
  * 'emailOtp', { key: hash })`); the `*Global` ones are unkeyed. Extend or
- * override any of them by passing your own limits to {@link setupRateLimiter}.
+ * override any of them under the `limits` key of `defineBackend`.
  *
  * Deliberately small: `emailOtp` throttles code *sends* and
  * `emailOtpAttempt` code *checks*, per address (Better Auth's own
@@ -306,7 +306,7 @@ export const DEFAULT_LIMITS = {
  *
  * @example
  * ```ts
- * import { setupRateLimiter } from 'nuxt-backend/rate-limit'
+ * import { setupRateLimiter } from 'nuxt-backend/server'
  * import { components } from './_generated/api'
  * import { MINUTE } from '@convex-dev/rate-limiter'
  *
@@ -331,4 +331,3 @@ export function setupRateLimiter<
 }
 
 export type { RateLimitConfig }
-export { DAY, HOUR, MINUTE, SECOND } from '@convex-dev/rate-limiter'

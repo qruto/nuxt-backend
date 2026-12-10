@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { UNDER_AGE_SECONDS } from '../../src/convex/auth/account/consent'
-import type { AccountGate } from 'nuxt-backend/account'
+import type { AccountGate } from '#hub/account'
 import { authFlow, wrong } from '../helpers/auth-flow'
 
 // The minimum age and the sign-up record on real Better Auth routes, through

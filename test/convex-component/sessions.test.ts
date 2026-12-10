@@ -3,8 +3,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from 'vit
 import { componentsGeneric, defineSchema, makeFunctionReference, queryGeneric } from 'convex/server'
 import { defineBackendTestApp } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
-import { setupAuth } from 'nuxt-backend/auth'
-import { setupEmail } from 'nuxt-backend/email'
+import { setupAuth } from '#hub/auth'
+import { setupEmail } from '#hub/email'
 import { getBackendError } from '#hub/errors'
 
 // The device-session functions, end to end: the app's `listSessions` and

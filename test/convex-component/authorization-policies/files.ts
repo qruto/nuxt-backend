@@ -5,9 +5,9 @@ export const filesOptInPolicies: Record<string, Policy> = {
   // files.ts (setupStorage): uploads are a signed-in account's; a file's URL
   // and a row's share link answer only whoever `canShare` lets share the row.
   // An administrator's visit may upload and share as the person: support work.
-  'files:generateUploadUrl': { access: 'authed' },
-  'files:getFileUrl': { access: 'authed', owned: true },
-  'files:getShareLink': { access: 'authed', owned: true },
-  'files:enableShareLink': { access: 'authed', owned: true },
-  'files:revokeShareLink': { access: 'authed', owned: true },
+  'backend:generateUploadUrl': { access: 'authed' },
+  'backend:getFileUrl': { access: 'authed', owned: true },
+  'backend:getShareLink': { access: 'authed', owned: true },
+  'backend:enableShareLink': { access: 'authed', owned: true },
+  'backend:revokeShareLink': { access: 'authed', owned: true },
 }
