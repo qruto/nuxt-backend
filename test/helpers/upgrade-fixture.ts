@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -103,6 +103,42 @@ export function customizeStarter(dir: string): void {
   const modules = '  modules: [\'nuxt-backend\'],\n'
   if (!source.includes(modules)) throw new Error(`The ${UPGRADE_BASE} starter's nuxt.config.ts has no ${JSON.stringify(modules)}: update customizeStarter in test/helpers/upgrade-fixture.ts.`)
   writeFileSync(config, source.replace(modules, `${modules}  backend: { pages: { login: '${CUSTOM.login}' } },\n`))
+}
+
+/** A rename map entry, as the core skill's `references/renames.json` ships it. */
+interface ShippedRename { release?: string, from: string, to: string | null, scope?: string[], match?: string, auto?: boolean }
+
+/** Whether release `a` is later than `b`, both `major.minor.patch`. */
+function laterThan(a: string, b: string): boolean {
+  const [x, y] = [a, b].map(version => version.split('.').map(Number))
+  const at = x!.findIndex((part, index) => part !== y![index])
+  return at !== -1 && x![at]! > y![at]!
+}
+
+/**
+ * Make the rename map's mechanical edits in an app, as an upgrade past
+ * {@link UPGRADE_BASE} makes them: each entry marked `auto` of a later
+ * release, read from the shipped `renames.json` (so the map `pnpm generate`
+ * wrote is the one proven), replaces each use its `match` finds in its
+ * `scope` files with `to`. A match that spells the old name in more (an
+ * import path in its quotes) keeps the rest. Answers the files it changed.
+ */
+export function applyAutoRenames(dir: string): string[] {
+  const shipped = JSON.parse(readFileSync(fileURLToPath(new URL('../../skills/nuxt-backend/references/renames.json', import.meta.url)), 'utf-8')) as { renames: ShippedRename[] }
+  const changed = new Set<string>()
+  for (const entry of shipped.renames) {
+    if (!entry.auto || entry.to === null || !entry.match || !entry.scope || !entry.release || !laterThan(entry.release, UPGRADE_BASE)) continue
+    const { from, to } = entry
+    const pattern = new RegExp(entry.match, 'g')
+    for (const file of globSync(entry.scope, { cwd: dir, exclude: path => /(?:^|\/)(?:node_modules|\.nuxt|\.output|_generated)$/.test(path) })) {
+      const source = readFileSync(join(dir, file), 'utf-8')
+      const next = source.replace(pattern, found => (found.includes(from) ? found.split(from).join(to) : to))
+      if (next === source) continue
+      writeFileSync(join(dir, file), next)
+      changed.add(file)
+    }
+  }
+  return [...changed].sort()
 }
 
 /** Remove a fixture directory. */
