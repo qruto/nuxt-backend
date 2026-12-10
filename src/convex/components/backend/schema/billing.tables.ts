@@ -489,11 +489,12 @@ export const billingTables = {
     /**
      * The meter mirror, where the provider has `meters` and the entity a
      * customer there: `pending` until `usage.ingest` took the spend, then
-     * `sent`. Absent for a spend nothing mirrors. One way: the provider's
-     * meter never writes the ledger, and `doctor` reports a spend left
-     * pending as drift.
+     * `sent`, or `refused` when the provider refused it for good, alone.
+     * Absent for a spend nothing mirrors. One way: the provider's meter
+     * never writes the ledger, and `doctor` reports a spend pending or
+     * refused as drift.
      */
-    mirror: v.optional(v.union(v.literal('pending'), v.literal('sent'))),
+    mirror: v.optional(v.union(v.literal('pending'), v.literal('sent'), v.literal('refused'))),
     /** The provider's customer the mirror reports the spend under. */
     customerId: v.optional(v.string()),
   })

@@ -11,15 +11,23 @@ import type { RunWriteCtx } from './types/base.js'
 // it after, under the entity's customer at the provider, through
 // `usage.ingest`, which dedupes by the spend's own id. The outbox runner
 // sends what is pending, a batch at a time; a refusal the provider may
-// lift is tried again later, one it will not leaves the spends pending,
-// which `doctor` reports as drift. Nothing ever writes the ledger from the
-// provider's meter.
+// lift is tried again later. A batch it refuses for good is split in
+// halves until the spends it refuses are found, each alone: those are set
+// aside (`refused`), which `doctor` reports as drift, and the rest are
+// sent, so one bad spend never holds back every spend after it. Nothing
+// ever writes the ledger from the provider's meter.
 
 /** How many spends one ingest sends. */
 export const MIRROR_BATCH = 100
 
 /** When a mirror the provider could not take now is tried again. */
 export const MIRROR_RETRY_MS = 10 * 60_000
+
+/** The provider's ingest of usage. */
+type Ingest = NonNullable<NonNullable<ReturnType<NonNullable<BillingContext['adapter']>['client']>['usage']>['ingest']>
+
+/** A pending spend, as the mirror sends it. */
+interface Unmirrored { externalId: string, customerId: string, name: string, amount: number, at: number }
 
 /** One spend as the ledger settled it, before the mirror. */
 export interface SettledSpend { userId: string, meterId: string, name: string, amount: number, externalId: string }
@@ -48,25 +56,47 @@ export function createLedgerMirror({ adapter, components }: BillingContext) {
   }
 
   /**
+   * Send spends to the provider's meter, and mark each one it took. A send
+   * it refuses for good is split in halves, each sent on its own, down to
+   * the single spends it refuses, which are marked refused. Answers how
+   * many those were; throws a refusal the provider may lift, having marked
+   * what it took before it.
+   */
+  const send = async (ctx: RunWriteCtx, ingestion: Ingest, rows: Unmirrored[]): Promise<number> => {
+    try {
+      await ingestion(rows.map(row => ({ id: row.externalId, customerId: row.customerId, meter: row.name, units: row.amount, at: row.at })))
+    }
+    catch (error) {
+      if (!(error instanceof ProviderHttpError) || error.retryable) throw error
+      if (rows.length === 1) {
+        await ctx.runMutation(records.markMirrored, { externalIds: [rows[0]!.externalId], refused: true })
+        return 1
+      }
+      const half = Math.ceil(rows.length / 2)
+      return await send(ctx, ingestion, rows.slice(0, half)) + await send(ctx, ingestion, rows.slice(half))
+    }
+    await ctx.runMutation(records.markMirrored, { externalIds: rows.map(row => row.externalId) })
+    return 0
+  }
+
+  /**
    * Send one batch of pending spends to the provider's meter. Answers when
    * the runner is to run again for the mirror: at once after a full batch,
-   * later after a refusal the provider may lift, `null` when nothing waits
-   * or nothing will change by waiting.
+   * later after a refusal the provider may lift, `null` when nothing waits.
    */
   const mirrorBatch = async (ctx: RunWriteCtx): Promise<number | null> => {
-    const send = ingest()
-    if (!send) return null
+    const ingestion = ingest()
+    if (!ingestion) return null
     const rows = await ctx.runQuery(records.unmirroredUsage, { limit: MIRROR_BATCH })
     if (rows.length === 0) return null
     try {
-      await send(rows.map(row => ({ id: row.externalId, customerId: row.customerId, meter: row.name, units: row.amount, at: row.at })))
+      const refused = await send(ctx, ingestion, rows)
+      if (refused > 0) logBackend('error', 'billing.meter_mirror_failed', `The provider's meter refused ${refused} spends of the credit ledger for good: they are set aside, and \`nuxt-backend doctor\` reports the drift. The rest were sent. The ledger is the record, so every balance stands.`)
     }
     catch (error) {
-      const retryable = !(error instanceof ProviderHttpError) || error.retryable
-      logBackend('error', 'billing.meter_mirror_failed', `The provider's meter did not take ${rows.length} spends of the credit ledger${retryable ? ': they are sent again in 10 minutes' : ', and refused them for good: they stay pending, and `nuxt-backend doctor` reports the drift'}. The ledger is the record, so every balance stands.`, error)
-      return retryable ? Date.now() + MIRROR_RETRY_MS : null
+      logBackend('error', 'billing.meter_mirror_failed', 'The provider\'s meter did not take spends of the credit ledger for now: they are sent again in 10 minutes. The ledger is the record, so every balance stands.', error)
+      return Date.now() + MIRROR_RETRY_MS
     }
-    await ctx.runMutation(records.markMirrored, { externalIds: rows.map(row => row.externalId) })
     return rows.length === MIRROR_BATCH ? Date.now() : null
   }
 

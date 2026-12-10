@@ -282,30 +282,32 @@ export const unmirroredUsage = query({
   },
 })
 
-/** Mark spends the provider's meter took. */
+/** Mark spends the provider's meter took, or with `refused` the ones it refused for good: set aside, out of the mirror's way. */
 export const markMirrored = mutation({
-  args: { externalIds: v.array(v.string()) },
+  args: { externalIds: v.array(v.string()), refused: v.optional(v.boolean()) },
   returns: v.null(),
-  handler: async (ctx, { externalIds }) => {
+  handler: async (ctx, { externalIds, refused }) => {
     for (const externalId of externalIds) {
       const row = await ctx.db.query('billingUsage').withIndex('externalId', q => q.eq('externalId', externalId)).first()
-      if (row?.mirror === 'pending') await ctx.db.patch('billingUsage', row._id, { mirror: 'sent' })
+      if (row?.mirror === 'pending') await ctx.db.patch('billingUsage', row._id, { mirror: refused ? 'refused' : 'sent' })
     }
     return null
   },
 })
 
-/** How many spends past `before` the mirror has not sent (counted up to 1,000), and the oldest one's time: the drift `doctor` reports. */
+/** How many spends past `before` the mirror has not sent, pending or refused (counted up to 1,000 each), and the oldest one's time: the drift `doctor` reports. */
 export const mirrorDrift = query({
   args: { before: v.number() },
   returns: v.object({ pending: v.number(), oldestAt: v.union(v.number(), v.null()), mirrored: v.boolean() }),
   handler: async (ctx, { before }) => {
-    const rows = await ctx.db.query('billingUsage').withIndex('mirror_at', q => q.eq('mirror', 'pending').lt('at', before)).take(1000)
+    const unsent = async (mirror: 'pending' | 'refused') => ctx.db.query('billingUsage').withIndex('mirror_at', q => q.eq('mirror', mirror).lt('at', before)).take(1000)
+    const rows = [...await unsent('pending'), ...await unsent('refused')]
     // Whether any spend here is mirrored at all: none on a provider without meters.
     const mirrored = rows.length > 0
       || (await ctx.db.query('billingUsage').withIndex('mirror_at', q => q.eq('mirror', 'pending')).first()) !== null
       || (await ctx.db.query('billingUsage').withIndex('mirror_at', q => q.eq('mirror', 'sent')).first()) !== null
-    return { pending: rows.length, oldestAt: rows[0]?.at ?? null, mirrored }
+    const oldestAt = rows.length === 0 ? null : Math.min(...rows.map(row => row.at))
+    return { pending: rows.length, oldestAt, mirrored }
   },
 })
 

@@ -6769,7 +6769,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       markMirrored: FunctionReference<
         "mutation",
         "internal",
-        { externalIds: Array<string> },
+        { externalIds: Array<string>; refused?: boolean },
         null,
         Name
       >;
