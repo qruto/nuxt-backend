@@ -49,7 +49,7 @@ Per-call options for [UseGiftsReturn.send](#send).
 | Property | Type | Description | Inherited from |
 | ------ | ------ | ------ | ------ |
 | <a id="message"></a> `message?` | `string` | A plain-text note of at most 500 characters, no links, shown to the recipient inside the app. | [`GiftOptions`](/docs/reference/api/use-billing#giftoptions).[`message`](/docs/reference/api/use-billing#message-3) |
-| <a id="metadata"></a> `metadata?` | `Record`\<`string`, `string`\> | - | [`GiftOptions`](/docs/reference/api/use-billing#giftoptions).[`metadata`](/docs/reference/api/use-billing#metadata-4) |
+| <a id="metadata"></a> `metadata?` | `Record`\<`string`, `string`\> | - | [`GiftOptions`](/docs/reference/api/use-billing#giftoptions).[`metadata`](/docs/reference/api/use-billing#metadata-3) |
 | <a id="successurl-1"></a> `successUrl?` | `string` | Where the purchaser returns after paying. Defaults to the current URL. | [`GiftOptions`](/docs/reference/api/use-billing#giftoptions).[`successUrl`](/docs/reference/api/use-billing#successurl-3) |
 | <a id="redirect-1"></a> `redirect?` | `boolean` | Open in the same tab instead of a new one (redirect checkout). | [`GiftOptions`](/docs/reference/api/use-billing#giftoptions).[`redirect`](/docs/reference/api/use-billing#redirect-1) |
 | <a id="currency"></a> `currency?` | `string` | The currency to pay in, lower-case ISO 4217: one the catalog prices the pack in (`usePricing().currencies`); one it does not is refused as `invalid_input` (`currency`). Omit for the catalog's own. | [`GiftOptions`](/docs/reference/api/use-billing#giftoptions).[`currency`](/docs/reference/api/use-billing#currency-3) |

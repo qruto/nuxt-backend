@@ -15,12 +15,12 @@ const loaded = new Map<string, LabelTree>(Object.entries({ ...EVERY_GROUP, error
 const warned = new Set<string>()
 
 /**
- * Register one group's English labels: what the module's transform adds to a
- * module that names the group. The first registration stands.
+ * Set where one group's English labels are read from: what the module's
+ * transform adds to a module that names the group. The first source stands.
  *
  * @internal
  */
-export function registerLabels<G extends LabelGroup>(group: G, labels: BackendLabels[G]): void {
+export function setLabelSource<G extends LabelGroup>(group: G, labels: BackendLabels[G]): void {
   if (!loaded.has(group)) loaded.set(group, labels as LabelTree)
 }
 

@@ -1,9 +1,8 @@
 import { ref, type Ref } from 'vue'
 import { tryUseNuxtApp, useCookie, useState } from '#imports'
-import { LAST_SIGN_IN_COOKIE } from '../../../convex/core/constants.js'
+import { LAST_SIGN_IN_COOKIE, type SignInMethod } from '../../../convex/core/constants.js'
 import { parseStorage, STORAGE_COOKIE, STORAGE_COOKIE_MAX_AGE, storageFromCookieHeader, type StoragePurpose } from '../../../convex/auth/account/consent.js'
 import { authRoute } from '../../core/utils/auth-route'
-import type { SignInMethod } from './auth-session'
 
 // What this browser chose for optional storage (the consent manager): a
 // first-party cookie the page and the auth route both read. The server

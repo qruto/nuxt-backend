@@ -9,7 +9,7 @@ import { diagnostics } from '../../core/utils/diagnostics'
 import { absentQuery, useLiveQuery } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { addMonths, type MeterUnit } from '../../../convex/billing/catalog.js'
-import type { QuotaUsage } from '../../../convex/billing/types/records.js'
+import type { EntitlementBenefit, EntitlementMeter, QuotaUsage } from '../../../convex/billing/types/records.js'
 import type { CancelFlowState, CancelOutcome, SaveOffer, WithdrawalPeriod } from '../../../convex/billing/types/lifecycle.js'
 import { openUrl } from '../../core/utils/open-url'
 import { toDate } from '../../core/utils/format'
@@ -202,77 +202,6 @@ function trialRunsAt(trial: ProductTrial | null, start: Date | null, now: number
 type EmptyArgs = Record<string, never>
 type Query<Result> = FunctionReference<'query', 'public', EmptyArgs, Result>
 
-/**
- * What a granted benefit gives, in the package's own words rather than the
- * provider's benefit types: a license key, file downloads, a role in a
- * community server, access to a code repository, a shared chat channel, a
- * perk you deliver yourself (`custom`), prepaid credits, a feature of the
- * catalog, or `other` for a type newer than the package.
- */
-export type BenefitKind
-  = | 'license_key'
-    | 'download'
-    | 'community'
-    | 'repository'
-    | 'shared_channel'
-    | 'custom'
-    | 'credits'
-    | 'feature'
-    | 'other'
-
-/** A granted benefit — the unit of feature-gating (`useFeatures().has()`). */
-export interface EntitlementBenefit {
-  /** The grant's id. */
-  id: string
-  benefitId: string
-  /** The provider's own benefit type; `kind` says the same in neutral words. */
-  type: string
-  /** What the benefit gives (see {@link BenefitKind}). */
-  kind?: BenefitKind
-  /** The benefit's name, as the provider lists it to the customer. Absent until the benefit was read once. */
-  name?: string
-  /** When it was granted (epoch ms). */
-  grantedAt?: number
-  /** A license key's display key: masked but for its last characters. The whole key is in the billing portal. */
-  licenseKey?: string
-  /** How many files a download benefit grants; the files are in the billing portal. */
-  files?: number
-  /** The repository a repository benefit opens, as `owner/name`. */
-  repository?: string
-  /**
-   * The benefit's live provider metadata (not the grant-time snapshot). Set a
-   * stable `key` here (e.g. `{ key: 'premium' }`) to gate on it:
-   * `useFeatures().has('premium')` and `billing.requireFeature` match the
-   * `key`, else the benefit id, and no other value.
-   */
-  metadata?: Record<string, string | number | boolean>
-}
-
-/** A prepaid credit-meter balance (`useCredits()`). */
-export interface EntitlementMeter {
-  meterId: string
-  /** The configured friendly name (`setupBilling({ credits })` / catalog key). */
-  name?: string
-  /** What the meter counts, when the catalog names its unit (`meters.<key>.unit`). */
-  unit?: MeterUnit
-  consumedUnits: number
-  creditedUnits: number
-  balance: number
-  /**
-   * The granting subscription's current period (epoch ms), when it has one — a
-   * meter has no period of its own in the provider's model, and one bought as
-   * a one-time credit pack has no cycle at all.
-   */
-  cycleStart?: number
-  cycleEnd?: number
-  /**
-   * Whether unspent credited units carry into the next cycle. Only known on
-   * the syncs that re-read the granting benefit, so `undefined` means "not
-   * said", never "no".
-   */
-  rollover?: boolean
-}
-
 /** Feature-gating state for the current user, as returned by `getFeatures`. */
 export interface Features {
   /** Active product ids the user is subscribed to. */
@@ -288,7 +217,8 @@ export interface Features {
 
 /** Prepaid credit balances for the current user, as returned by `getCredits`. */
 export interface Credits {
-  meters: EntitlementMeter[]
+  /** Each meter's balance, with the friendly name the catalog gives it (`meters.<key>`) when it has one. */
+  meters: Array<EntitlementMeter & { name?: string }>
 }
 
 /** Pre-filled customer details for a checkout session (all still editable). */

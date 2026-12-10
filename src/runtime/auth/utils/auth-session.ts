@@ -6,6 +6,7 @@ import { signInMethod, useLastSignInState } from './last-sign-in'
 import { markLocalSignOut, sessionKey } from './local-sign-out'
 import { useActionState } from '../../core/utils/action-state'
 import type { BackendError } from '../../core/utils/backend-error'
+import type { SignInMethod } from '../../../convex/core/constants.js'
 import { backendError } from '../../../convex/core/errors.js'
 import { appRole, hasAnyRole } from './roles'
 import { credentialIdOf, signalUnknownCredential, signalUserDetails } from './passkey-signals'
@@ -21,9 +22,6 @@ function inLanguage(locale: string | undefined): [] | [{ headers: Record<string,
 
 /** Which code `sendOtp` asks for. `'forget-password'` answers 400 unless the app turned on `emailAndPassword`. */
 export type OtpType = 'sign-in' | 'email-verification' | 'forget-password'
-
-/** How a person signs in: with a passkey, or with a code from their inbox. */
-export type SignInMethod = 'passkey' | 'email-otp'
 
 /** How `signInWithPasskey` asks for a passkey. */
 export interface SignInWithPasskeyOptions {

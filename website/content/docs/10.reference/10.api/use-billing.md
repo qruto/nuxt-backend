@@ -109,47 +109,6 @@ charge to the next invoice or schedule the switch for the period's end.
 
 ***
 
-### EntitlementBenefit
-
-A granted benefit — the unit of feature-gating (`useFeatures().has()`).
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="id"></a> `id` | `string` | The grant's id. |
-| <a id="benefitid"></a> `benefitId` | `string` | - |
-| <a id="type"></a> `type` | `string` | The provider's own benefit type; `kind` says the same in neutral words. |
-| <a id="kind"></a> `kind?` | [`BenefitKind`](#benefitkind) | What the benefit gives (see [BenefitKind](#benefitkind)). |
-| <a id="name"></a> `name?` | `string` | The benefit's name, as the provider lists it to the customer. Absent until the benefit was read once. |
-| <a id="grantedat"></a> `grantedAt?` | `number` | When it was granted (epoch ms). |
-| <a id="licensekey"></a> `licenseKey?` | `string` | A license key's display key: masked but for its last characters. The whole key is in the billing portal. |
-| <a id="files"></a> `files?` | `number` | How many files a download benefit grants; the files are in the billing portal. |
-| <a id="repository"></a> `repository?` | `string` | The repository a repository benefit opens, as `owner/name`. |
-| <a id="metadata"></a> `metadata?` | `Record`\<`string`, `string` \| `number` \| `boolean`\> | The benefit's live provider metadata (not the grant-time snapshot). Set a stable `key` here (e.g. `{ key: 'premium' }`) to gate on it: `useFeatures().has('premium')` and `billing.requireFeature` match the `key`, else the benefit id, and no other value. |
-
-***
-
-### EntitlementMeter
-
-A prepaid credit-meter balance (`useCredits()`).
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="meterid"></a> `meterId` | `string` | - |
-| <a id="name-1"></a> `name?` | `string` | The configured friendly name (`setupBilling({ credits })` / catalog key). |
-| <a id="unit"></a> `unit?` | [`MeterUnit`](/docs/reference/api/billing#meterunit) | What the meter counts, when the catalog names its unit (`meters.<key>.unit`). |
-| <a id="consumedunits"></a> `consumedUnits` | `number` | - |
-| <a id="creditedunits"></a> `creditedUnits` | `number` | - |
-| <a id="balance"></a> `balance` | `number` | - |
-| <a id="cyclestart"></a> `cycleStart?` | `number` | The granting subscription's current period (epoch ms), when it has one — a meter has no period of its own in the provider's model, and one bought as a one-time credit pack has no cycle at all. |
-| <a id="cycleend"></a> `cycleEnd?` | `number` | - |
-| <a id="rollover"></a> `rollover?` | `boolean` | Whether unspent credited units carry into the next cycle. Only known on the syncs that re-read the granting benefit, so `undefined` means "not said", never "no". |
-
-***
-
 ### Features
 
 Feature-gating state for the current user, as returned by `getFeatures`.
@@ -159,7 +118,7 @@ Feature-gating state for the current user, as returned by `getFeatures`.
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="plans"></a> `plans` | `string`[] | Active product ids the user is subscribed to. |
-| <a id="benefits"></a> `benefits` | [`EntitlementBenefit`](#entitlementbenefit)[] | Granted benefits. |
+| <a id="benefits"></a> `benefits` | [`EntitlementBenefit`](/docs/reference/api/billing#entitlementbenefit)[] | Granted benefits. |
 | <a id="quotas"></a> `quotas?` | `Record`\<`string`, [`QuotaUsage`](/docs/reference/api/use-features#quotausage)\> | Every quota the catalog declares or a grant names, by key. Absent from a backend older than plan quotas. Experimental. |
 
 ***
@@ -170,9 +129,9 @@ Prepaid credit balances for the current user, as returned by `getCredits`.
 
 #### Properties
 
-| Property | Type |
-| ------ | ------ |
-| <a id="meters"></a> `meters` | [`EntitlementMeter`](#entitlementmeter)[] |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="meters"></a> `meters` | ([`EntitlementMeter`](/docs/reference/api/billing#entitlementmeter) & \{ `name?`: `string`; \})[] | Each meter's balance, with the friendly name the catalog gives it (`meters.<key>`) when it has one. |
 
 ***
 
@@ -184,7 +143,7 @@ Pre-filled customer details for a checkout session (all still editable).
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="name-2"></a> `name?` | `string` | - |
+| <a id="name"></a> `name?` | `string` | - |
 | <a id="email"></a> `email?` | `string` | - |
 | <a id="billingname"></a> `billingName?` | `string` | The name that should appear on the invoice, when it differs from `name`. |
 | <a id="billingaddress"></a> `billingAddress?` | \{ `country`: `string`; `line1?`: `string`; `line2?`: `string`; `postalCode?`: `string`; `city?`: `string`; `state?`: `string`; \} | - |
@@ -271,7 +230,7 @@ billing id.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="id-1"></a> `id` | `string` | - |
+| <a id="id"></a> `id` | `string` | - |
 | <a id="purchasername"></a> `purchaserName?` | `string` | The sender's name, at most 40 characters with no links. |
 | <a id="pack-1"></a> `pack?` | `string` | The credit pack's catalog key. |
 | <a id="plan-3"></a> `plan?` | `string` | For a plan pass, the plan's catalog key and how many months it lasts. |
@@ -311,7 +270,7 @@ goes to, and where it stands. Never a billing id.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="id-2"></a> `id` | `string` | - |
+| <a id="id-1"></a> `id` | `string` | - |
 | <a id="item"></a> `item` | `string` | The gift's catalog key: the pack's, or the plan's for a pass. |
 | <a id="plan-5"></a> `plan?` | `string` | For a plan pass, the plan and its length in months. |
 | <a id="months-3"></a> `months?` | `number` | - |
@@ -338,7 +297,7 @@ see `billing.checkout`.
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="subscriptionid-2"></a> `subscriptionId?` | `string` | - |
-| <a id="metadata-3"></a> `metadata?` | `Record`\<`string`, `string`\> | Your own keys: the server refuses the ones the package reads back. |
+| <a id="metadata-2"></a> `metadata?` | `Record`\<`string`, `string`\> | Your own keys: the server refuses the ones the package reads back. |
 | <a id="locale-1"></a> `locale?` | `string` | - |
 | <a id="currency-2"></a> `currency?` | `string` | The currency to pay in, lower-case ISO 4217: one the catalog prices the product in (`usePricing().currencies`); the server refuses any other as `invalid_input` (`currency`). Omit for the catalog's own. |
 | <a id="successurl-2"></a> `successUrl?` | `string` | Where checkout returns the customer afterwards, on the site's own origin. Defaults to the current URL. |
@@ -540,7 +499,7 @@ Per-call options for `useGifts().send`.
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="message-3"></a> `message?` | `string` | A plain-text note of at most 500 characters, no links, shown to the recipient inside the app. |
-| <a id="metadata-4"></a> `metadata?` | `Record`\<`string`, `string`\> | - |
+| <a id="metadata-3"></a> `metadata?` | `Record`\<`string`, `string`\> | - |
 | <a id="successurl-3"></a> `successUrl?` | `string` | Where the purchaser returns after paying. Defaults to the current URL. |
 | <a id="redirect-1"></a> `redirect?` | `boolean` | Open in the same tab instead of a new one (redirect checkout). |
 | <a id="currency-3"></a> `currency?` | `string` | The currency to pay in, lower-case ISO 4217: one the catalog prices the pack in (`usePricing().currencies`); one it does not is refused as `invalid_input` (`currency`). Omit for the catalog's own. |
@@ -859,29 +818,6 @@ A billing interval a plan is priced at, as a plan change reads it.
 
 ***
 
-### BenefitKind
-
-```ts
-type BenefitKind = 
-  | "license_key"
-  | "download"
-  | "community"
-  | "repository"
-  | "shared_channel"
-  | "custom"
-  | "credits"
-  | "feature"
-  | "other";
-```
-
-What a granted benefit gives, in the package's own words rather than the
-provider's benefit types: a license key, file downloads, a role in a
-community server, access to a code repository, a shared chat channel, a
-perk you deliver yourself (`custom`), prepaid credits, a feature of the
-catalog, or `other` for a type newer than the package.
-
-***
-
 ### CheckoutArgs
 
 ```ts
@@ -916,7 +852,7 @@ product's own, and a discount by id is the server's to apply.
 | <a id="origin"></a> `origin` | `string` | - |
 | <a id="successurl"></a> `successUrl` | `string` | - |
 | <a id="subscriptionid-1"></a> `subscriptionId?` | `string` | - |
-| <a id="metadata-1"></a> `metadata?` | `Record`\<`string`, `string`\> | - |
+| <a id="metadata"></a> `metadata?` | `Record`\<`string`, `string`\> | - |
 | <a id="locale"></a> `locale?` | `string` | - |
 | <a id="currency"></a> `currency?` | `string` | The currency to pay in, one the catalog prices (`usePricing().currencies`). |
 | <a id="prefill"></a> `prefill?` | [`CheckoutPrefill`](#checkoutprefill) | - |
@@ -1009,7 +945,7 @@ its key and a length in months.
 | <a id="deliverat"></a> `deliverAt?` | `number` | When the notice goes out and the recipient may claim it, epoch milliseconds, up to a year ahead. |
 | <a id="origin-1"></a> `origin` | `string` | - |
 | <a id="successurl-1"></a> `successUrl` | `string` | - |
-| <a id="metadata-2"></a> `metadata?` | `Record`\<`string`, `string`\> | - |
+| <a id="metadata-1"></a> `metadata?` | `Record`\<`string`, `string`\> | - |
 | <a id="currency-1"></a> `currency?` | `string` | The currency to pay in, one the pack's gift is priced in. |
 
 ***

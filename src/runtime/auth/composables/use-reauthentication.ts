@@ -1,13 +1,13 @@
 import { computed, getCurrentInstance, inject, nextTick, onBeforeUnmount, ref, watch, type ComputedRef, type Ref } from 'vue'
 import { tryUseNuxtApp } from '#imports'
 import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
-import { REAUTHENTICATE_HEADER } from '../../../convex/core/constants.js'
+import { REAUTHENTICATE_HEADER, type SignInMethod } from '../../../convex/core/constants.js'
 import { backendError } from '../../../convex/core/errors.js'
 import { unwrapAuth } from '../utils/auth-result'
 import { stepRunner } from '../utils/auth-steps'
 import { type BackendError, getBackendError } from '../../core/utils/backend-error'
 import { useLastSignInState } from '../utils/last-sign-in'
-import { type SignInMethod, useAuthSession } from '../utils/auth-session'
+import { useAuthSession } from '../utils/auth-session'
 
 /** Where a re-authentication is: choosing a passkey or a code, then entering the code. */
 export type ReauthenticationStep = 'choose' | 'verify-code'

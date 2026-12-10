@@ -148,7 +148,7 @@ French locales), and `locale` follows it.
 
 | Type Parameter |
 | ------ |
-| <a id="type-parameter-g-2"></a> `G` *extends* \| `"credits"` \| `"waitlist"` \| `"quota"` \| `"email"` \| `"auth"` \| `"admin"` \| `"profile"` \| `"security"` \| `"account"` \| `"reauthenticate"` \| `"invitation"` \| `"contact"` \| `"upgrade"` \| `"pricing"` \| `"pastDue"` \| `"settings"` \| `"history"` \| `"usage"` \| `"announcement"` \| `"access"` \| `"consent"` \| `"report"` \| `"ai"` \| `"gift"` \| `"referral"` \| `"audit"` \| `"source"` \| `"activation"` \| `"maintenance"` \| `"impersonation"` \| `"deletion"` \| `"cancelFlow"` \| `"withdrawal"` \| `"notifications"` \| `"preferences"` \| `"legal"` \| `"connection"` \| `"upload"` \| `"shell"` \| `"onboarding"` \| `"feedback"` \| `"errors"` |
+| <a id="type-parameter-g-2"></a> `G` *extends* \| `"waitlist"` \| `"quota"` \| `"email"` \| `"auth"` \| `"admin"` \| `"profile"` \| `"security"` \| `"account"` \| `"reauthenticate"` \| `"invitation"` \| `"credits"` \| `"contact"` \| `"upgrade"` \| `"pricing"` \| `"pastDue"` \| `"settings"` \| `"history"` \| `"usage"` \| `"announcement"` \| `"access"` \| `"consent"` \| `"report"` \| `"ai"` \| `"gift"` \| `"referral"` \| `"audit"` \| `"source"` \| `"activation"` \| `"maintenance"` \| `"impersonation"` \| `"deletion"` \| `"cancelFlow"` \| `"withdrawal"` \| `"notifications"` \| `"preferences"` \| `"legal"` \| `"connection"` \| `"upload"` \| `"shell"` \| `"onboarding"` \| `"feedback"` \| `"errors"` |
 
 #### Parameters
 

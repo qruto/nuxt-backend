@@ -1,6 +1,7 @@
 import { computed, nextTick, ref, type ComputedRef, type Ref } from 'vue'
 import { formatDate } from '../../core/utils/format'
-import type { CancellationReason, EntitlementBenefit, UseBillingReturn } from '../composables/use-billing'
+import type { EntitlementBenefit } from '../../../convex/billing/types/records.js'
+import type { CancellationReason, UseBillingReturn } from '../composables/use-billing'
 import { PLAN_STATES, type BillingSectionAction, type PlanState, type UseBillingSectionReturn } from '../composables/use-billing-section'
 import type { UseFeaturesReturn } from '../composables/use-features'
 import type { UseLabelsReturn } from '../../core/composables/use-labels'

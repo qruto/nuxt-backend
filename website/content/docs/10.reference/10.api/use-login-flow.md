@@ -32,7 +32,7 @@ navigation:
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="step"></a> `step` | `Ref`\<[`LoginStep`](#loginstep)\> | - |
-| <a id="lastmethod"></a> `lastMethod` | `ComputedRef`\<[`SignInMethod`](#signinmethod) \| `null`\> | How this browser last signed in — `'passkey'` or `'email-otp'` — or `null`: the one place to read it, for a "Last used" mark on that method's button. |
+| <a id="lastmethod"></a> `lastMethod` | `ComputedRef`\<`"passkey"` \| `"email-otp"` \| `null`\> | How this browser last signed in — `'passkey'` or `'email-otp'` — or `null`: the one place to read it, for a "Last used" mark on that method's button. |
 | <a id="webauthnsupported"></a> `webAuthnSupported` | `Readonly`\<`Ref`\<`boolean` \| `null`\>\> | Whether this browser can run a passkey ceremony at all (WebAuthn): `null` until the flow's component has mounted, so the server render and the first client render agree, then `true` or `false`. An in-app browser or a plain-http origin has none, and a passkey offered there only ends in an error: hide the passkey button where it reads `false` (`v-if="webAuthnSupported !== false"`), as `<AuthForm>` does. |
 | <a id="email"></a> `email` | `Ref`\<`string`\> | - |
 | <a id="otp"></a> `otp` | `Ref`\<`string`\> | - |
@@ -96,15 +96,16 @@ type LoginStep =
   | "two-factor";
 ```
 
-***
+The passwordless login state machine:
+`choose` → `signInWithPasskey` (returning users with a passkey on-device)
+`choose` → `request-code` → `verify-code` → `passkey-offer` (OTP, then save a passkey)
+`request-code` → `undeliverable` → `request-code` (an address the email provider stopped delivering to: no code was sent; the same for new and existing accounts)
+`choose` → `recover` → `passkey-offer` (a passkey-only account's recovery code, then a passkey it must save)
+`verify-code` → `waitlisted` / `invite-code` → `passkey-offer` (a new address while the app is closed, without a ticket)
+`verify-code` → `age` → `passkey-offer` (a new address, when the app sets a minimum age)
 
-### SignInMethod
-
-```ts
-type SignInMethod = "passkey" | "email-otp";
-```
-
-How a person signs in: with a passkey, or with a code from their inbox.
+New accounts are always created through the OTP flow (which verifies email
+ownership); a passkey is added afterwards from the authenticated session.
 
 ## Functions
 
