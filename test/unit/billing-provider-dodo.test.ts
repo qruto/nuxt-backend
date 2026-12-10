@@ -712,6 +712,10 @@ describe('dodo, on the wire', () => {
     await adapter.createCheckout(checkout)
     expect(sentBody(sent[3]!)).toMatchObject({ subscription_data: { trial_period_days: 0 } })
     expect(sentBody(sent[2]!)).not.toHaveProperty('discount_codes')
+    // The buyer's own code field is on unless the checkout keeps codes off, as a gift's does; codes passed apply either way.
+    expect(sentBody(sent[3]!)).not.toHaveProperty('feature_flags')
+    await adapter.createCheckout({ ...checkout, allowDiscountCodes: false })
+    expect(sentBody(sent[4]!)).toMatchObject({ feature_flags: { allow_discount_code: false } })
     // A discount that answers no code cannot be sent: no checkout is opened without it.
     const codeless = dodo(route => route === 'GET discounts/:id' ? { discount_id: 'dsc_1', code: null } : session)
     expect(await rejection(codeless.adapter.createCheckout({ ...checkout, discountId: 'dsc_1' }))).toBeInstanceOf(ProviderAnswerError)

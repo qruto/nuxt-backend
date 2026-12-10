@@ -385,7 +385,7 @@ runtime, the CLI's doctor and the docs read it from.
 | <a id="invoices"></a> `invoices` | `"none"` \| `"link"` \| `"pdf"` | `link`: a hosted page (Polar, Stripe). `pdf`: the bytes, which the package proxies (Dodo). `none`: Creem emails each receipt and has no endpoint. |
 | <a id="redirect"></a> `redirect` | `"plain"` \| `"signed"` | `signed`: the provider signs the query it appends to the success URL (Creem), and `finishCheckout` verifies it. `plain`: nothing to verify; the checkout is read back by id. |
 | <a id="trials"></a> `trials` | `boolean` | Whether a plan can start with a trial: its days sent with the checkout (`trialDays`), only for an owner whose one trial is unused. |
-| <a id="discounts-1"></a> `discounts` | `boolean` | Whether a discount code can be passed to, or typed at, the checkout. |
+| <a id="discounts-1"></a> `discounts` | `"none"` \| `"catalog"` \| `"codes"` | `'codes'` where a buyer's code can be passed to, or typed at, the checkout; `'catalog'` where, beside that, `billing sync` makes the catalog's discounts at the provider, so a checkout and a subscription can apply one by its key; `'none'` for neither. |
 | <a id="meters-1"></a> `meters` | `boolean` | Whether the provider keeps usage meters the credit ledger can mirror its spends to (`usage.ingest`). |
 | <a id="catalog"></a> `catalog` | `boolean` | Whether `catalog.upsert` and `catalog.archive` are implemented, so `billing sync` writes the catalog instead of checking it. |
 | <a id="currencies"></a> `currencies` | `boolean` | Whether one product can be priced in several currencies and the checkout can pick one. |

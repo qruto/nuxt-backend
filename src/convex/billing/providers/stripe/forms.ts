@@ -30,6 +30,8 @@ export function stripeCheckoutForm(input: CheckoutInput, discount: Raw | undefin
     locale: input.locale,
     metadata,
     discounts: discount ? [discount] : undefined,
+    // Stripe takes a discount or a code field, never both: a checkout that carries one shows no field.
+    allow_promotion_codes: !discount && input.allowDiscountCodes !== false ? true : undefined,
     ...(subscription ? { subscription_data: { metadata, trial_period_days: input.trialDays || undefined } } : { payment_intent_data: { metadata } }),
   }
 }

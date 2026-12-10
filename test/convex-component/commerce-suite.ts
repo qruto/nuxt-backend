@@ -257,6 +257,9 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       expect(url).toMatch(/^https:\/\//)
       expect(fixture.checkoutOf(api.calls.find(call => call.path === 'checkouts')!)).toEqual({ productId: fixture.ids.pro, entityId: ada.workspaceId })
       expect(await refusal(ada.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [fixture.ids.pro, fixture.ids.credits100], origin: SITE, successUrl: `${SITE}/billing` }))).toMatchObject({ code: 'invalid_input', data: { field: 'productIds' } })
+      // A discount of the catalog is the providers' whose capability says `'catalog'`; a code goes to any that takes codes.
+      expect(BILLING_CAPABILITIES[fixture.name].discounts).toBe('codes')
+      expect(await refusal(ada.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [fixture.ids.pro], origin: SITE, successUrl: `${SITE}/billing`, discount: 'launch' }))).toMatchObject({ code: 'unavailable', data: { reason: 'provider_unsupported' } })
     })
 
     test.runIf(fixture.name === 'creem')('puts the owner\'s one trial on the checkout, held for it, and none on the next', async () => {
@@ -588,6 +591,8 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       const gift = await refusal(ada.action(fn<'action'>('backend:giftCheckout'), { pack: 'credits100', recipientEmail: 'delivered+gift@resend.dev', origin: SITE, successUrl: `${SITE}/gifts` }))
       if (fixture.name === 'creem') expect(gift).toMatchObject({ code: 'unavailable', data: { reason: 'provider_unsupported' } })
       else expect(gift).toBeNull()
+      // Dodo's page drops the buyer's code field for it: a gift is bought at its price.
+      if (fixture.name === 'dodo') expect(api.calls.filter(call => call.path === 'checkouts').at(-1)?.body.feature_flags).toEqual({ allow_discount_code: false })
     })
 
     if (fixture.name !== 'creem') {

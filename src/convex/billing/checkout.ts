@@ -3,7 +3,7 @@ import { checkoutsCreate } from '@polar-sh/sdk/funcs/checkoutsCreate.js'
 import { actionGeneric, type Auth, type GenericActionCtx, type GenericDataModel } from 'convex/server'
 import { v } from 'convex/values'
 import { providerTrialOf, trialDaysOf } from './catalog.js'
-import { adapterCall, catalogProductOf, polarOnly, pricesManyCurrencies } from './adapter.js'
+import { adapterCall, catalogProductOf, pricesManyCurrencies } from './adapter.js'
 import { BILLING_ACCESS, type BillingContext } from './context.js'
 import type { BillingCustomers } from './customers.js'
 import { type CatalogDiscounts, type KeyedDiscount, refusedDiscount } from './discounts.js'
@@ -401,6 +401,22 @@ export function createCheckout(
   }
 
   /**
+   * The checkout's discount code, trimmed, after refusing more than one
+   * discount, and on an adapter, any the provider's capability does not
+   * take: asked before a discount is looked up.
+   */
+  const requireOneDiscount = (options: ServerCheckoutOptions): string | undefined => {
+    const discountCode = discountCodeOf(options.discountCode)
+    if ([options.discount, discountCode, options.discountId].filter(Boolean).length > 1) throw backendError('invalid_input', { field: 'discount' }, ONE_DISCOUNT)
+    if (adapter && (options.discount !== undefined || options.discountId)) requireCatalogDiscounts()
+    if (adapter && discountCode) requireCapability('discounts', 'take a discount code at checkout')
+    return discountCode
+  }
+
+  /** Refuse a discount of the catalog where the provider's capability does not take one (`discounts: 'catalog'`). */
+  const requireCatalogDiscounts = (): void => requireCapability('discounts', 'apply a discount of the catalog at checkout', ['catalog'])
+
+  /**
    * A checkout where the backend keeps the records (adapter.ts): one catalog product,
    * at the provider's hosted checkout, for the entity's own customer there
    * once it has one. The entity's id rides in the metadata, which every
@@ -412,7 +428,6 @@ export function createCheckout(
   const adapterCheckout = async (ctx: RunWriteCtx & { auth?: Auth }, entity: BillingEntity, options: ServerCheckoutOptions, discountCode: string | undefined): Promise<{ url: string }> => {
     const mode = adapter!
     const { userId } = entity
-    if (options.discount !== undefined || options.discountId) throw polarOnly(mode.name, 'a discount of the catalog at checkout')
     // One provider product per catalog product, priced in one currency there: a second one can't be picked here.
     if (options.currency && pricesManyCurrencies(mode.catalog)) requireCapability('currencies', 'choose the currency at checkout')
     if (options.subscriptionId) throw backendError('invalid_input', { field: 'subscriptionId' }, '[nuxt-backend] Billing: a checkout starts a subscription — switch a plan with updateSubscription (useBilling().changePlan).')
@@ -438,6 +453,7 @@ export function createCheckout(
       ...(discountCode ? { discountCode } : {}),
       ...(options.locale ? { locale: options.locale } : {}),
       ...(trialDays ? { trialDays } : {}),
+      ...(options.allowDiscountCodes === false ? { allowDiscountCodes: false } : {}),
       metadata: checkoutMetadata(options, openedBy),
       idempotencyKey: returnId,
     }))
@@ -496,8 +512,7 @@ export function createCheckout(
       throw backendError('invalid_input', { field: 'customerIpAddress' }, '[nuxt-backend] Billing: `customerIpAddress` is no IP address.')
     }
     const currency = await requireCurrency(ctx, options.currency, options.productIds)
-    const discountCode = discountCodeOf(options.discountCode)
-    if ([options.discount, discountCode, options.discountId].filter(Boolean).length > 1) throw backendError('invalid_input', { field: 'discount' }, ONE_DISCOUNT)
+    const discountCode = requireOneDiscount(options)
     const named = options.discount === undefined ? undefined : discounts.requireDiscount(options.discount, options.productIds, { client: false })
     // Checked here, before anything reaches the provider.
     trialPayload(options.trial)
@@ -585,7 +600,10 @@ export function createCheckout(
         throw backendError('invalid_input', { field }, `[nuxt-backend] generateCheckoutLink: \`${field}\` is refused from a client — ${SERVER_ONLY[field]}.`)
       }
       // A client names only a public promotion: one with a code, which anyone may type anyway.
-      if (options.discount !== undefined) discounts.requireDiscount(options.discount, options.productIds, { client: true })
+      if (options.discount !== undefined) {
+        if (adapter) requireCatalogDiscounts()
+        discounts.requireDiscount(options.discount, options.productIds, { client: true })
+      }
       return checkout(ctx, options)
     },
   })
