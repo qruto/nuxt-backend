@@ -102,9 +102,10 @@ const bind = jobs.step({
 })
 
 /**
- * A comic charged as soon as its pages are drawn, then bound for about two
- * and a half hours, ten rounds of a busy binder, and never bound: its owed
- * charge's tries give up while it still runs, and it fails after.
+ * A comic charged as soon as its pages are drawn, then bound for a quarter
+ * of an hour, four tries of a busy binder, and never bound: its owed
+ * charge's next try, a minute on, lands or gives up while it still runs,
+ * and it fails after.
  */
 const longPrint = jobs.define({
   meter: 'credits',
@@ -113,9 +114,7 @@ const longPrint = jobs.define({
   args: { comicId: v.string(), pages: v.number() },
   handler: async (job, { comicId, pages }) => {
     await job.charge(pages, { metadata: { comicId } })
-    for (let round = 0; round < 10; round++) {
-      await job.run(makeFunctionReference<'action'>('comics:bind') as unknown as FunctionReference<'action', 'internal'>, { comicId }).catch(() => null)
-    }
+    await job.run(makeFunctionReference<'action'>('comics:bind') as unknown as FunctionReference<'action', 'internal'>, { comicId }).catch(() => null)
     throw new Error('The comic could not be bound.')
   },
 })
@@ -265,13 +264,11 @@ describe('a charge the provider refuses for now', () => {
     expect(kinds).not.toContain('job.retried')
   })
 
-  // Every clock in it is fake: what it costs is CPU, about 690 scheduled
-  // functions for two and a half hours of a job's life (eight tries of its
-  // charge, a minute doubling, under forty tries of a busy step, each wait
-  // capped at five minutes). That count is fixed, so the drains are held to
-  // it (`maxSteps`): a change that schedules more fails here by name, not
-  // as a timeout. The time it may take is a full suite's, not one file's.
-  test('given up while the job still ran, is dropped as the job fails: its retry runs the job again, never charges and refunds it', { timeout: 60_000 }, async () => {
+  // Given up by its next try, which the provider refuses for good: the same
+  // end as eight tries refused for now, which would keep the job binding
+  // for two hours of fake time, some 700 timers, and outrun the test's
+  // timeout on a loaded machine (A3b2b: it failed under the full suite).
+  test('given up while the job still ran, is dropped as the job fails: its retry runs the job again, never charges and refunds it', async () => {
     const t = testApp()
     const ada = await asUser(t)
     await seedBilling(t, ada.workspaceId!, { customer: true, credits: { [METER_ID]: 10 } })
@@ -280,10 +277,14 @@ describe('a charge the provider refuses for now', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
 
     const jobId = await ada.mutation(ref.start, { kind: 'longPrint', comicId: 'comic-8', pages: 3 })
-    // Its charge's tries give up about two hours in, while it still binds.
-    await drain(t, vi, { maxSteps: 650, until: async () => (await rows(t, 'owedCharges')).length > 0 })
+    await drain(t, vi, { until: async () => (await row(t, jobId))?.chargeOwed === 'pending' })
+    // Then refused for good: the next try gives it up, a minute in, while the job still binds.
+    provider.restore()
+    provider = stubBillingProvider({ status: 422 })
+    provider.refuse('charges')
+    await drain(t, vi, { until: async () => (await rows(t, 'owedCharges')).length > 0 })
     expect(await job(t, jobId)).toMatchObject({ status: 'running', owed: { credits: 3, givenUp: true } })
-    await drain(t, vi, { maxSteps: 150 })
+    await drain(t, vi)
 
     // Failed: it made nothing it is charged for, so it owes nothing, and only Retry is offered.
     expect(await job(t, jobId)).toMatchObject({ status: 'failed', charged: 0 })
