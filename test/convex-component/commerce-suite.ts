@@ -264,6 +264,11 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
     return ada
   }
   /** Ada subscribed to Pro, its first charge paid. */
+  /** A subscription left at its first payment, with no period yet: Dodo `pending`, else `incomplete`. */
+  const unpaidSubscription = (ada: { workspaceId?: string | null }) => fixture.name === 'dodo'
+    ? { ...events.subscription(ada.workspaceId!), subscription_id: 'sub_unpaid', status: 'pending', next_billing_date: null }
+    : { ...events.subscription(ada.workspaceId!), id: 'sub_unpaid', status: 'incomplete', current_period_start_date: null, current_period_end_date: null }
+
   const subscribedAda = async () => {
     const ada = await freeAda()
     const subscription = events.subscription(ada.workspaceId!)
@@ -471,6 +476,21 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       finally {
         vi.stubGlobal('fetch', answer)
       }
+    })
+
+    // A3b2b review: the reuse applied the plan another tab paid for, then opened a second plan checkout, as nothing was held when it checked.
+    test('refuses a second plan checkout once a reuse finds the first one paid: the plan it applied is held', async () => {
+      const ada = await freeAda()
+      const subscribe = () => ada.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [fixture.ids.pro], origin: SITE, successUrl: `${SITE}/billing` })
+      await subscribe()
+      // Tab 1 paid for Pro at the provider; its webhook is not here yet. Tab 2 clicks Subscribe Pro.
+      const subscription = events.subscription(ada.workspaceId!)
+      fixture.hold(events.created(subscription), api)
+      fixture.hold(events.charge(subscription, 'order_plan_tab'), api)
+      fixture.paidCheckout(api, 'order_plan_tab')
+      await expect(subscribe()).rejects.toThrow(/already holds a subscription/)
+      expect(opened()).toHaveLength(1)
+      expect(await current(ada)).toMatchObject({ productId: fixture.ids.pro, status: 'active' })
     })
 
     // A3b2a re-review: the filled-in product went to any order the checkout's read named, an older charge of a plan changed since among them.
@@ -1602,31 +1622,44 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         expect(kept()).toEqual([])
       }
       else {
-        // A3b2a re-review: a subscription left at its payment, with no period yet and one the provider will not cancel, blocked the erasure for good.
-        const unpaid = fixture.name === 'dodo'
-          ? { ...events.subscription(ada.workspaceId!), subscription_id: 'sub_unpaid', status: 'pending', next_billing_date: null }
-          : { ...events.subscription(ada.workspaceId!), id: 'sub_unpaid', status: 'incomplete', current_period_start_date: null, current_period_end_date: null }
-        api.subscriptions.sub_unpaid = unpaid
-        // A3b2a review: the erasure forgot the person and left the provider billing them.
-        const answer = globalThis.fetch
-        vi.stubGlobal('fetch', async (input: string | URL, init: RequestInit = {}) => (init.method ?? 'GET') === 'GET' ? answer(input, init) : new Response('{}', { status: 400 }))
-        await expect(forget()).rejects.toThrow()
-        expect(await customerOf()).toBe(customerId)
-        vi.stubGlobal('fetch', async (input: string | URL, init: RequestInit = {}) => (init.method ?? 'GET') !== 'GET' && String(input).includes('sub_unpaid') ? new Response('{}', { status: 400 }) : answer(input, init))
-        try {
-          await forget()
-        }
-        finally {
-          vi.stubGlobal('fetch', answer)
-        }
-        expect(api.calls.slice(before).filter(fixture.lifecycle.cancelNow)).toHaveLength(1)
-        expect(api.calls.slice(before).filter(call => call.method !== 'GET' && call.path.includes('sub_unpaid'))).toEqual([])
-        // The log says where the customer stays and why, what it left by reason, and names no one.
+        api.subscriptions.sub_unpaid = unpaidSubscription(ada)
+        await forget()
+        const cancelled = api.calls.slice(before).filter(fixture.lifecycle.cancelNow)
+        // A3b2b review: an `incomplete` one was skipped, though it can still settle with no buyer step and bill an erased person.
+        expect(cancelled.filter(call => call.path.includes('sub_unpaid'))).toHaveLength(1)
+        expect(cancelled).toHaveLength(2)
+        // The log says where the customer stays and why, and names no one.
         expect(kept()).toEqual([expect.stringContaining(`left its customer there: ${fixture.name} has no API to delete a customer`)])
-        expect(kept()[0]).toContain('left 1 subscription(s) there that never charged')
-        expect(kept().join()).not.toContain('sub_unpaid')
+        expect(kept()[0]).not.toContain('never charged')
         expect(kept().join()).not.toContain(String(customerId))
       }
+      expect(await customerOf()).toBeNull()
+    })
+
+    test.runIf(!BILLING_CAPABILITIES[fixture.name].erasure)('leaves a subscription that never charged when the provider refuses to cancel it, logged by count and reason; a refused cancellation of one that has charged stops the erasure before anything is forgotten', async () => {
+      const { ada } = await subscribedAda()
+      const customerOf = () => t.run(ctx => ctx.runQuery(components.backend.records.customerOf, { entityId: ada.workspaceId!, provider: fixture.name }))
+      const customerId = await customerOf()
+      const actionCtx = { runQuery: (ref: FunctionReference<'query'>, args: Record<string, unknown>) => t.query(ref, args), runMutation: (ref: FunctionReference<'mutation'>, args: Record<string, unknown>) => t.mutation(ref, args), runAction: (ref: FunctionReference<'action'>, args: Record<string, unknown>) => t.action(ref, args) }
+      const forget = () => built.billing!.forgetAccount(actionCtx as never, { userId: ada.userId, deleted: [ada.workspaceId!], left: [] })
+      const kept = () => vi.mocked(console.info).mock.calls.filter(call => String(call[0]).includes('billing.customer_kept')).map(call => String(call[0]))
+      api.subscriptions.sub_unpaid = unpaidSubscription(ada)
+      const answer = globalThis.fetch
+      const refusing = (refused: (url: string) => boolean) => vi.stubGlobal('fetch', async (input: string | URL, init: RequestInit = {}) => (init.method ?? 'GET') !== 'GET' && refused(String(input)) ? new Response('{}', { status: 400 }) : answer(input, init))
+      try {
+        // A3b2a review: the erasure forgot the person and left the provider billing them.
+        refusing(url => !url.includes('sub_unpaid'))
+        await expect(forget()).rejects.toThrow()
+        expect(await customerOf()).toBe(customerId)
+        // A3b2b review: a refusal of one that never charged is all that may leave a subscription behind.
+        refusing(url => url.includes('sub_unpaid'))
+        await forget()
+      }
+      finally {
+        vi.stubGlobal('fetch', answer)
+      }
+      expect(kept()).toEqual([expect.stringContaining(`It left 1 subscription(s) there that never charged and whose cancellation ${fixture.name} refused (HTTP 400).`)])
+      expect(kept().join()).not.toContain('sub_unpaid')
       expect(await customerOf()).toBeNull()
     })
 

@@ -268,6 +268,9 @@ describe('a charge the provider refuses for now', () => {
   // end as eight tries refused for now, which would keep the job binding
   // for two hours of fake time, some 700 timers, and outrun the test's
   // timeout on a loaded machine (A3b2b: it failed under the full suite).
+  // Each drain is capped (`maxSteps`, well over the some 100 timers it
+  // takes): a change that schedules on and on fails here by name, not by
+  // the timeout.
   test('given up while the job still ran, is dropped as the job fails: its retry runs the job again, never charges and refunds it', async () => {
     const t = testApp()
     const ada = await asUser(t)
@@ -277,14 +280,14 @@ describe('a charge the provider refuses for now', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
 
     const jobId = await ada.mutation(ref.start, { kind: 'longPrint', comicId: 'comic-8', pages: 3 })
-    await drain(t, vi, { until: async () => (await row(t, jobId))?.chargeOwed === 'pending' })
+    await drain(t, vi, { maxSteps: 400, until: async () => (await row(t, jobId))?.chargeOwed === 'pending' })
     // Then refused for good: the next try gives it up, a minute in, while the job still binds.
     provider.restore()
     provider = stubBillingProvider({ status: 422 })
     provider.refuse('charges')
-    await drain(t, vi, { until: async () => (await rows(t, 'owedCharges')).length > 0 })
+    await drain(t, vi, { maxSteps: 400, until: async () => (await rows(t, 'owedCharges')).length > 0 })
     expect(await job(t, jobId)).toMatchObject({ status: 'running', owed: { credits: 3, givenUp: true } })
-    await drain(t, vi)
+    await drain(t, vi, { maxSteps: 400 })
 
     // Failed: it made nothing it is charged for, so it owes nothing, and only Retry is offered.
     expect(await job(t, jobId)).toMatchObject({ status: 'failed', charged: 0 })

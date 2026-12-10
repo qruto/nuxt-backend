@@ -450,7 +450,8 @@ export function createCheckout(
     const openedBy = (await ctx.auth?.getUserIdentity())?.subject
     const input = checkoutInputOf(entity, options, { productId, product, customerId: await reads.customerId(ctx, userId), discountCode, trialDays, openedBy })
     const returnId = crypto.randomUUID()
-    const held = await heldCheckout(ctx, { entityId: userId, productId, key: returnId, openedBy }, { ...input, successUrl: options.successUrl })
+    // A plan paid meanwhile (another tab's, its delivery not here yet) is held once the reuse applies it: no second plan checkout opens.
+    const held = await heldCheckout(ctx, { entityId: userId, productId, key: returnId, openedBy }, { ...input, successUrl: options.successUrl }, () => requireNoHeldSubscription(ctx, userId, options))
     if (held) return held
     try {
       // A plan or pack checkout comes back with an id, which the client's checkout-return plugin reads to refresh the entitlements once.
@@ -484,12 +485,13 @@ export function createCheckout(
    * terms, handed out again rather than a second one opened (a second
    * click, a second tab, a page come back to), once the provider says it
    * is still open. One paid already has its order applied and is completed,
-   * one expired is marked so (quietly: the buyer is here), and the next
-   * held one is asked about, or a new one's place held. `rate_limited`
+   * and `paid` checks again what may be sold (a plan's is held now), one
+   * expired is marked so (quietly: the buyer is here), and the next held
+   * one is asked about, or a new one's place held. `rate_limited`
    * while the same one is still being opened; else `null`, the new one's
    * place held by an `opening` row.
    */
-  const heldCheckout = async (ctx: RunWriteCtx, checkout: { entityId: string, productId: string, key: string, openedBy: string | undefined }, terms: Record<string, unknown>): Promise<{ url: string } | null> => {
+  const heldCheckout = async (ctx: RunWriteCtx, checkout: { entityId: string, productId: string, key: string, openedBy: string | undefined }, terms: Record<string, unknown>, paid: () => Promise<void>): Promise<{ url: string } | null> => {
     const { openedBy, ...row } = checkout
     const fingerprint = await sha256Hex(JSON.stringify(terms))
     const open = () => ctx.runMutation(components.backend.records.openCheckout, { provider: adapter!.name, ...row, fingerprint, ...(openedBy ? { openedBy } : {}) })
@@ -501,6 +503,7 @@ export function createCheckout(
       const { key, checkoutId, createdAt } = held
       const status = await adapterCall('checkout read', () => askCheckout(ctx, { key, checkoutId, createdAt, entityId: row.entityId, productId: row.productId }, { type: 'checkout.reused', quiet: true }))
       if (status === 'open') return { url: held.url }
+      if (status === 'completed') await paid()
     }
     // Each one asked was paid or expired, and another still held: a burst of clicks; the next one finds them settled.
     throw backendError('rate_limited', { limit: 'checkout', retryAfter: 1000 }, '[nuxt-backend] Billing: this checkout is being opened already — try again in a moment.')

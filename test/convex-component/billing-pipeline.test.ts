@@ -7,6 +7,7 @@ import component from 'nuxt-backend/test'
 import schema from '#hub/component-schema'
 import { api } from '#hub/component-api'
 import { activityOf, type EffectOutbox, runEffects } from '../../src/convex/billing/pipeline/effects'
+import { hookEventOf } from '../../src/convex/billing/ledger-events'
 import type { Order, Refund, Subscription } from '../../src/convex/billing/providers/records'
 import { readUnreadableDeliveries, type RunComponentQuery } from '../../src/convex/billing/pipeline/unreadable'
 
@@ -355,6 +356,19 @@ describe('applyDelivery: the ledger, in the same transaction', () => {
     expect(await balance()).toBe(150)
     expect(await t.run(async ctx => (await ctx.db.query('billingOrders').collect()).find(row => row.orderId === 'ord_pack'))).toMatchObject({ productId: 'prod_pack', checkoutId: 'chk_pack', announced: true })
     expect((await effects()).filter(id => id === 'order:polar:ord_pack:paid')).toHaveLength(1)
+    // A3b2b review: the app's hook heard of the payment with no product, and never with it.
+    expect((await effects()).filter(id => id === 'order:polar:ord_pack:named')).toHaveLength(1)
+  })
+
+  // A3b2b review: the app's hook heard of a payment announced before its product was read with none, and never with it.
+  test('the app\'s hook hears of an order announced with no product once with it: from its `order.named` effect, or from `order.paid` where no read named one', () => {
+    const order = { orderId: 'ord_pack', customerId: 'cus_1', entityId: entity, productId: 'prod_pack', subscriptionId: null, checkoutId: null, reason: 'purchase' as const, amount: 500, taxAmount: null, currency: 'usd', periodStart: null, periodEnd: null, paidAt: T0, metadata: {}, providerUpdatedAt: T0 }
+    const effect = (kind: string, productId: string | null) => ({ effectId: `order:polar:ord_pack:${kind}`, kind: `order.${kind}`, provider: 'polar' as const, entityId: entity, orderId: 'ord_pack', data: { productId }, attempts: 0, createdAt: T0, done: [] })
+    const records = (productId: string | null) => ({ order: { ...order, productId } }) as never
+    expect(hookEventOf(effect('paid', null), records('prod_pack'))).toBeNull()
+    expect(hookEventOf(effect('named', 'prod_pack'), records('prod_pack'))).toMatchObject({ type: 'order.paid', change: 'order.named', order: { productId: 'prod_pack' } })
+    expect(hookEventOf(effect('paid', null), records(null))).toMatchObject({ type: 'order.paid', order: { productId: null } })
+    expect(hookEventOf(effect('paid', 'prod_pack'), records('prod_pack'))).toMatchObject({ type: 'order.paid', order: { productId: 'prod_pack' } })
   })
 
   test('the end of a paid plan lapses what is left of its credits', async () => {

@@ -69,14 +69,17 @@ function refundOfRecord(row: NonNullable<EffectRecords['refund']>): Refund {
  * The `billing:event` hook's event for an effect, with its object as the
  * records hold it: `subscription.updated` for every change of a
  * subscription, `order.refunded` for a refund and its failure,
- * `order.disputed` for a dispute opened, won or lost. `null` when the
- * object is gone (an erasure since).
+ * `order.disputed` for a dispute opened, won or lost. A payment announced
+ * before its product was read is heard of once its product is (`order.named`),
+ * unless it ran first. `null` when the object is gone (an erasure since).
  */
 export function hookEventOf(effect: PendingEffect, records: EffectRecords): BillingEvent | null {
   const about = { id: effect.effectId, change: effect.kind, provider: effect.provider, entityId: effect.entityId }
   if (effect.kind.startsWith('subscription.')) return records.subscription ? { type: 'subscription.updated', subscription: subscriptionOfRecord(records.subscription), ...about } : null
   const order = records.order && orderOfRecord(records.order)
-  if (effect.kind === 'order.paid') return order ? { type: 'order.paid', order, ...about } : null
+  // A payment announced with no product, which a read has named since: its `order.named` effect is the one the app hears.
+  if (effect.kind === 'order.paid') return order && (order.productId === null || effect.data.productId != null) ? { type: 'order.paid', order, ...about } : null
+  if (effect.kind === 'order.named') return order ? { type: 'order.paid', order, ...about } : null
   if (!records.refund) return null
   return { type: effect.kind.startsWith('order.dispute') ? 'order.disputed' : 'order.refunded', refund: refundOfRecord(records.refund), order, ...about }
 }
