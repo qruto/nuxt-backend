@@ -1,0 +1,269 @@
+import { createFunctionHandle, internalActionGeneric, makeFunctionReference } from 'convex/server'
+import { v } from 'convex/values'
+import { RUN_BILLING_EFFECTS_FUNCTION } from '../core/constants.js'
+import { logBackend } from '../core/log.js'
+import { parseSecretList } from '../core/webhook-guard.js'
+import type { BillingAdapter } from './adapter.js'
+import type { BillingContext } from './context.js'
+import type { BillingCustomers } from './customers.js'
+import type { BillingEntitlements } from './entitlements.js'
+import type { BillingFreePlan, QueueCtx } from './free-plan.js'
+import type { BillingGifts } from './gifts.js'
+import { createLedgerCycle, deliveryCatalogOf } from './ledger-cycle.js'
+import type { BillingLifecycleOps } from './lifecycle.js'
+import { activityOf, type EffectHandler, type PendingEffect, runEffects } from './pipeline/effects.js'
+import { handleBillingDelivery } from './pipeline/route.js'
+import type { Order, Refund, Subscription } from './providers/records.js'
+import type { RewardOrders } from './referral-orders.js'
+import type { SyncedSubscription } from './subscriptions.js'
+import type { RunWriteCtx } from './types/base.js'
+import type { BillingEvent, BillingEventHook } from './types/setup.js'
+
+// Where the backend keeps the records (Stripe, Dodo, Creem), what follows a
+// verified delivery: `/billing/events` runs the billing pipeline, whose
+// mutation writes the records, moves the credit ledger and puts what each
+// change owes the rest of the app into the outbox; the runner here works
+// the outbox down: the entitlement cache, the activity trail (and the
+// notifications it sends), the app's `billing:event` hook, the lifecycle
+// emails, the referral program and the gifts. Each effect names the change,
+// never the delivery, so a handler that keys what it sends by it sends once
+// however often the effect runs.
+
+/** A record as the component returns it, before it is shaped for the hook. */
+type EffectRecords = Awaited<ReturnType<typeof readEffectRecords>>
+
+/** What an effect names, as the records hold it now. */
+function readEffectRecords(ctx: RunWriteCtx, ref: BillingContext['components']['backend']['records']['effectRecords'], effect: PendingEffect) {
+  return ctx.runQuery(ref, {
+    provider: effect.provider,
+    ...(effect.subscriptionId === undefined ? {} : { subscriptionId: effect.subscriptionId }),
+    ...(effect.orderId === undefined ? {} : { orderId: effect.orderId }),
+    ...(effect.refundId === undefined ? {} : { refundId: effect.refundId }),
+  })
+}
+
+/** A trial's end and length in days, as the activity trail's entry of a new subscription carries them: none without a trial. */
+function trialOf(subscription: EffectRecords['subscription']): { trialEndsAt?: number, trialDays?: number } {
+  if (subscription?.trialEnd == null || subscription.trialEnd <= subscription.currentPeriodStart) return {}
+  return { trialEndsAt: subscription.trialEnd, trialDays: Math.round((subscription.trialEnd - subscription.currentPeriodStart) / 86_400_000) }
+}
+
+/** A stored subscription in the provider interface's shape. */
+function subscriptionOfRecord(row: NonNullable<EffectRecords['subscription']>): Subscription {
+  return { id: row.subscriptionId, customerId: row.customerId, entityId: row.entityId, productId: row.productId, status: row.status, cancelAtPeriodEnd: row.cancelAtPeriodEnd, currentPeriodStart: row.currentPeriodStart, currentPeriodEnd: row.currentPeriodEnd, trialEnd: row.trialEnd, endedAt: row.endedAt, amount: row.amount, currency: row.currency, pendingChange: row.pendingChange, resumesAt: row.resumesAt, updatedAt: row.providerUpdatedAt }
+}
+
+/** A stored order in the provider interface's shape. */
+function orderOfRecord(row: NonNullable<EffectRecords['order']>): Order {
+  return { id: row.orderId, customerId: row.customerId, entityId: row.entityId, productId: row.productId, subscriptionId: row.subscriptionId, checkoutId: row.checkoutId, reason: row.reason, amount: row.amount, taxAmount: row.taxAmount, currency: row.currency, periodStart: row.periodStart, periodEnd: row.periodEnd, paidAt: row.paidAt, metadata: row.metadata, updatedAt: row.providerUpdatedAt }
+}
+
+/** A stored refund or dispute in the provider interface's shape. */
+function refundOfRecord(row: NonNullable<EffectRecords['refund']>): Refund {
+  return { id: row.refundId, kind: row.kind, orderId: row.orderId, status: row.status, amount: row.amount, currency: row.currency, reason: row.reason, createdAt: row.createdAt, updatedAt: row.providerUpdatedAt }
+}
+
+/**
+ * The `billing:event` hook's event for an effect, with its object as the
+ * records hold it: `subscription.updated` for every change of a
+ * subscription, `order.refunded` for a refund and its failure,
+ * `order.disputed` for a dispute opened, won or lost. `null` when the
+ * object is gone (an erasure since).
+ */
+export function hookEventOf(effect: PendingEffect, records: EffectRecords): BillingEvent | null {
+  const about = { change: effect.kind, provider: effect.provider, entityId: effect.entityId }
+  if (effect.kind.startsWith('subscription.')) return records.subscription ? { type: 'subscription.updated', subscription: subscriptionOfRecord(records.subscription), ...about } : null
+  const order = records.order && orderOfRecord(records.order)
+  if (effect.kind === 'order.paid') return order ? { type: 'order.paid', order, ...about } : null
+  if (!records.refund) return null
+  return { type: effect.kind.startsWith('order.dispute') ? 'order.disputed' : 'order.refunded', refund: refundOfRecord(records.refund), order, ...about }
+}
+
+/** What the runner needs of the other billing modules. */
+export interface LedgerEventKit {
+  entitlements: Pick<BillingEntitlements, 'refreshEntitlements'>
+  customers: Pick<BillingCustomers, 'recordTrial'>
+  freePlan: BillingFreePlan
+  gifts: Pick<BillingGifts, 'ledgerOrderPaid' | 'ledgerOrderReversed' | 'ledgerRefundFailed'>
+  lifecycle: Pick<BillingLifecycleOps, 'confirmConsent' | 'remindRenewal' | 'softOptIn'>
+  referralOrders: RewardOrders
+  hook: BillingEventHook | undefined
+}
+
+/** The outbox's runner, the route the provider delivers to, and the credit cycle, for one billing setup whose records the backend keeps. */
+export function createLedgerEvents(context: BillingContext, adapter: BillingAdapter, kit: LedgerEventKit) {
+  const { components, recordEvent, reads, webhookLog, accessToken, freePlan } = context
+  const { pipeline, records, ledger } = components.backend
+  const runnerReference = makeFunctionReference<'action', Record<string, never>>(RUN_BILLING_EFFECTS_FUNCTION)
+  const catalog = deliveryCatalogOf(adapter, freePlan?.productId)
+  const cycle = createLedgerCycle(context, adapter, kit.entitlements.refreshEntitlements)
+
+  const recordsOf = (ctx: RunWriteCtx, effect: PendingEffect) => readEffectRecords(ctx, records.effectRecords, effect)
+
+  /** The subscription an effect names, as the public reads show it. */
+  const subscriptionOf = async (ctx: RunWriteCtx, effect: PendingEffect): Promise<SyncedSubscription | null> =>
+    (await reads.subscriptions(ctx, effect.entityId)).find(subscription => subscription.id === effect.subscriptionId) as SyncedSubscription | undefined ?? null
+
+  /** The recurring interval of a catalog product, as an entry's data carries it (none for a pack). */
+  const intervalOf = (productId: string | undefined) => {
+    const interval = adapter.products.find(product => product.id === productId)?.recurringInterval
+    return interval ? { interval } : {}
+  }
+
+  /**
+   * The activity trail's entry of each type, from the effect and its records:
+   * `null` for none (an order of nothing, a record that is gone).
+   */
+  const ACTIVITY_ENTRIES: Record<string, (effect: PendingEffect, records: EffectRecords, productId: string) => { targetId: string, data: Record<string, unknown> } | null> = {
+    'billing.order_paid': (_effect, { subscription, order }) => order && order.amount > 0
+      ? { targetId: order.orderId, data: { amount: order.amount, currency: order.currency, ...intervalOf(subscription?.productId) } }
+      : null,
+    'billing.order_refunded': (_effect, { order, refund }) => order && refund
+      ? { targetId: order.orderId, data: { amount: order.refundedAmount, currency: order.currency } }
+      : null,
+    // A trial runs from its first period's start, which the provider dates: the row itself may be stored later.
+    'billing.subscription_created': (effect, { subscription }, productId) => ({ targetId: effect.subscriptionId ?? '', data: { productId, ...intervalOf(productId), ...trialOf(subscription) } }),
+    'billing.subscription_updated': (effect, _records, productId) => ({ targetId: effect.subscriptionId ?? '', data: { productId, status: String(effect.data.status ?? 'unknown') } }),
+    'billing.subscription_revoked': (effect, _records, productId) => ({ targetId: effect.subscriptionId ?? '', data: { productId } }),
+  }
+
+  /** The activity trail's entry for an effect (which sends its notifications), as Polar's deliveries record theirs. */
+  const recordActivity = async (ctx: RunWriteCtx, effect: PendingEffect): Promise<void> => {
+    const type = activityOf(effect.kind)
+    if (!type) return
+    const records = await recordsOf(ctx, effect)
+    if (records.subscription?.free) return
+    const productId = String(effect.data.productId ?? records.subscription?.productId ?? 'unknown')
+    // Any other type (a subscription that ended) names the plan alone.
+    const entry = (ACTIVITY_ENTRIES[type] ?? ACTIVITY_ENTRIES['billing.subscription_revoked']!)(effect, records, productId)
+    // Each builder writes its type's own fields: the cast names one type for the call.
+    if (entry) await recordEvent(ctx, effect.entityId, { type: type as 'billing.subscription_revoked', actor: null, targetId: entry.targetId, data: entry.data as { productId: string } })
+  }
+
+  /** The plan as the records now hold it: the cache written again, a trial noted, the yearly plan's monthly cycle started, the free plan back once a paid one ended. */
+  const followSubscription = async (ctx: RunWriteCtx, effect: PendingEffect): Promise<void> => {
+    await kit.entitlements.refreshEntitlements(ctx, effect.entityId)
+    if (effect.kind === 'subscription.created' && effect.data.status === 'trialing') await kit.customers.recordTrial(ctx, effect.entityId)
+    if (effect.kind === 'subscription.ended') {
+      await kit.freePlan.restartAfterRevoke(ctx as QueueCtx, effect.entityId, { id: effect.subscriptionId ?? '', customerDeleted: false })
+      return
+    }
+    if (['subscription.created', 'subscription.activated', 'subscription.renewed', 'subscription.plan_changed', 'subscription.recovered', 'subscription.resumed'].includes(effect.kind) && typeof effect.data.productId === 'string') {
+      await cycle.startCycle(ctx as QueueCtx, effect.entityId, effect.data.productId)
+    }
+  }
+
+  /** The annual renewal reminder, on a subscription's start and each renewal. */
+  const remindRenewal = async (ctx: RunWriteCtx, effect: PendingEffect): Promise<void> => {
+    const subscription = await subscriptionOf(ctx, effect)
+    if (subscription) await kit.lifecycle.remindRenewal(ctx, effect.entityId, subscription)
+  }
+
+  /** A paid order: its checkout's consent proof confirmed, the soft opt-in's topics joined, a referral's hold started, a gift fulfilled. */
+  const followOrderPaid = async (ctx: RunWriteCtx, effect: PendingEffect): Promise<void> => {
+    const { order } = await recordsOf(ctx, effect)
+    if (!order) return
+    await kit.lifecycle.confirmConsent(ctx, { subscriptionId: order.subscriptionId, checkoutId: order.checkoutId, at: order.paidAt })
+    await kit.lifecycle.softOptIn(ctx, { checkoutId: order.checkoutId, billingReason: order.reason, totalAmount: order.amount, metadata: order.metadata })
+    await kit.referralOrders(ctx, 'order.paid', { id: order.orderId, totalAmount: order.amount, status: order.status, metadata: order.metadata }, async () => order.entityId)
+    if (order.metadata.giftId === undefined) return
+    // A gift's order the pipeline granted to nobody: the gift's, or the payer's when it bought no gift.
+    await kit.gifts.ledgerOrderPaid(ctx, order, async () => {
+      for (const credit of catalog.credits.filter(entry => entry.productId === order.productId && entry.source === 'pack')) {
+        await ctx.runMutation(ledger.grantCredits, { userId: order.entityId, meterId: credit.meterId, amount: credit.units, externalId: `order:${order.provider}:${order.orderId}:${credit.meterId}`, source: 'pack', rollover: credit.rollover, orderId: order.orderId })
+      }
+    })
+  }
+
+  /** A refund or a dispute: the referral it holds voided, the gift it bought void before its claim. */
+  const followReversal = async (ctx: RunWriteCtx, effect: PendingEffect): Promise<void> => {
+    if (!effect.orderId) return
+    if (effect.kind === 'order.refunded') await kit.referralOrders(ctx, 'order.refunded', { id: effect.orderId, metadata: {} }, async () => effect.entityId)
+    await kit.gifts.ledgerOrderReversed(ctx, effect.orderId)
+  }
+
+  /**
+   * A refund that failed after it went through (Stripe's card refund the
+   * customer's bank returned): the pipeline counted the order paid again and
+   * gave back what the refund took; the gift it voided, if any, stays void.
+   * Said once, for an administrator to refund outside the provider.
+   */
+  const noteRefundFailed = async (ctx: RunWriteCtx, effect: PendingEffect): Promise<void> => {
+    if (!effect.orderId) return
+    await kit.gifts.ledgerRefundFailed(ctx, { orderId: effect.orderId })
+    const { order } = await recordsOf(ctx, effect)
+    const status = order?.status === 'paid' ? 'paid' : 'partly refunded'
+    logBackend('error', 'billing.refund_failed', `A refund of order ${effect.orderId} failed at ${effect.provider} after it went through (the customer's bank returned it): the order counts as ${status} again, and the credits it took are back where the ledger still had them. Refund the customer outside ${effect.provider} if you still mean to.`)
+  }
+
+  /** The app's own `billing:event` hook, last: it reads the records as the package left them. */
+  const callHook = async (ctx: RunWriteCtx, effect: PendingEffect): Promise<void> => {
+    if (!kit.hook) return
+    const event = hookEventOf(effect, await recordsOf(ctx, effect))
+    if (event) await kit.hook(ctx, event)
+  }
+
+  /** Every handler of the outbox, by effect kind; `'*'` runs for each. */
+  const handlersOf = (ctx: RunWriteCtx): Record<string, EffectHandler[]> => {
+    const bind = (handler: (ctx: RunWriteCtx, effect: PendingEffect) => Promise<void>): EffectHandler => effect => handler(ctx, effect)
+    const subscription = [bind(followSubscription)]
+    return {
+      'subscription.created': [...subscription, bind(remindRenewal)],
+      'subscription.renewed': [...subscription, bind(remindRenewal)],
+      ...Object.fromEntries(['activated', 'plan_changed', 'past_due', 'recovered', 'paused', 'resumed', 'canceled', 'uncanceled', 'change_scheduled', 'change_canceled', 'ended'].map(kind => [`subscription.${kind}`, subscription])),
+      'order.paid': [bind(followOrderPaid)],
+      'order.refunded': [bind(followReversal)],
+      'order.disputed': [bind(followReversal)],
+      'order.dispute_lost': [bind(followReversal)],
+      'order.refund_failed': [bind(noteRefundFailed)],
+      '*': [bind(recordActivity), bind(callHook)],
+    }
+  }
+
+  /** The outbox runner (`billing:runBillingEffects`): one batch, then itself again while effects are due. */
+  const runBillingEffects = internalActionGeneric({
+    args: {},
+    returns: v.null(),
+    handler: async (ctx) => {
+      const run = await runEffects({
+        lease: limit => ctx.runMutation(pipeline.leaseEffects, { limit }),
+        settle: (effectId, leaseUntil, error) => ctx.runMutation(pipeline.settleEffect, { effectId, leaseUntil, ...(error === undefined ? {} : { error }) }),
+        nextAt: () => ctx.runQuery(pipeline.nextEffectAt, {}),
+        schedule: async (at) => {
+          await ctx.scheduler.runAt(Math.max(at, Date.now()), runnerReference, {})
+        },
+      }, handlersOf(ctx))
+      if (run.failed > 0) logBackend('error', 'billing.effect_failed', `${run.failed} billing effects ran out of attempts; \`nuxt-backend doctor\` lists them.`)
+      return null
+    },
+  })
+
+  /** The runner's handle, for the pipeline's mutation to schedule; `undefined` when the app does not export it, logged. */
+  let handle: Promise<string | undefined> | undefined
+  const runnerHandle = () => handle ??= createFunctionHandle(runnerReference).catch((error: unknown) => {
+    handle = undefined
+    logBackend('error', 'billing.effect_failed', `The billing effects runner (\`${RUN_BILLING_EFFECTS_FUNCTION}\`) is not exported: deliveries are kept, and what they owe waits until it is.`, error)
+    return undefined
+  })
+
+  /**
+   * `/billing/events`: the provider's verifier, its reads back and the
+   * pipeline's mutation. Without the API key nothing can be read back, so
+   * a delivery is answered 503 and the provider sends it again.
+   */
+  const webhookHandler = async (ctx: RunWriteCtx, request: Request): Promise<Response> => {
+    if (!accessToken) return new Response('Billing is not configured', { status: 503 })
+    const runEffectsHandle = await runnerHandle()
+    return handleBillingDelivery(request, {
+      provider: adapter.client(),
+      secrets: parseSecretList(context.webhookSecret),
+      catalog,
+      apply: args => ctx.runMutation(pipeline.applyDelivery, { ...args, ...(runEffectsHandle ? { runEffects: runEffectsHandle } : {}) }),
+      refuse: async (outcome, deliveryId, note) => {
+        await ctx.runMutation(webhookLog.record, { service: 'billing', deliveryId, outcome, ...(note === undefined ? {} : { note }) })
+      },
+    })
+  }
+
+  return { runBillingEffects, webhookHandler, cycle: cycle.cycle }
+}

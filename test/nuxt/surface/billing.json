@@ -10,15 +10,11 @@
     "ProviderHttpError",
     "ProviderUnsupportedError",
     "billingProviderName",
-    "commerceProviderFromEnv",
     "consentFromMetadata",
     "consentMetadata",
-    "createCommerceProvider",
-    "createCommerceWebhookHandler",
     "defineBillingCatalog",
     "recordDigitalContentConsent",
     "setupBilling",
-    "setupReferrals",
-    "webhookSecretsFromEnv"
+    "setupReferrals"
   ]
 }

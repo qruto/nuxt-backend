@@ -39,6 +39,7 @@ export const REQUIRED_FUNCTION_EXPORTS = {
     'rescheduleGift',
     'cancelGift',
     'runGiftSweep',
+    'runBillingEffects',
     'updateSubscription',
     'cancelSubscription',
     'getCancelFlow',

@@ -3,7 +3,7 @@ import { v } from 'convex/values'
 import { type CatalogInterval, featureKeyOf, grantedQuotas, type MeterUnit, planQuotasKey, quotaLimit } from './catalog.js'
 import type { BillingContext } from './context.js'
 import { type CatalogDiscounts, type KeyedDiscount, offerOf, promotionOf } from './discounts.js'
-import type { ProviderCtx, RunQueryCtx } from './types/base.js'
+import type { RunQueryCtx } from './types/base.js'
 import type { CatalogPassIds, PricedCredits, PricedGiftLength, PricedPack, PricedPlan, PricedPlanPrice, PricedTrial, Pricing } from './types/records.js'
 
 // The catalog as a pricing page shows it: one public query over the products
@@ -370,7 +370,7 @@ function catalogCurrencies(rows: ProductRow[], sources: PricingSources): string[
 }
 
 /** The `getPricing` query of one `setupBilling` call, and the read behind it. */
-export function createPricing({ provider, cache, products, retiredProductIds, catalogIds, creditMeters, meterNameById, launch }: BillingContext, { promotionNamed }: Pick<CatalogDiscounts, 'promotionNamed'>) {
+export function createPricing({ reads, cache, products, retiredProductIds, catalogIds, creditMeters, meterNameById, launch }: BillingContext, { promotionNamed }: Pick<CatalogDiscounts, 'promotionNamed'>) {
   /**
    * The pricing as the products table holds it now: what `getPricing`
    * answers, and where a refusal finds the plans to offer. Each catalog
@@ -382,7 +382,7 @@ export function createPricing({ provider, cache, products, retiredProductIds, ca
    */
   const readPricing = async (ctx: RunQueryCtx, currency?: string, discount?: string): Promise<Pricing> => {
     const promotion = discount ? promotionNamed(discount) : undefined
-    const rows = await provider.listProducts(ctx as unknown as ProviderCtx, { includeArchived: true }) as ProductRow[]
+    const rows = await reads.products(ctx, { includeArchived: true }) as ProductRow[]
     const catalog = new Set(Object.values(products ?? {}))
     const benefitIds = [...new Set(rows.filter(row => catalog.has(row.id)).flatMap(row => (row.benefits ?? []).flatMap(benefit => benefit.id ? [benefit.id] : [])))]
     const snapshots = benefitIds.length > 0 ? await ctx.runQuery(cache.getBenefitMetadata, { benefitIds }) : []

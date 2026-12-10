@@ -120,8 +120,8 @@ export const ACCOUNT_DATA_SOURCES = {
   billing: {
     capability: 'billing',
     where: 'component',
-    tables: ['billingEntitlements', 'billingSubscriptionChanges', 'billingDiscountAttempts', 'billingQuotaKeys', 'billingTrials', 'billingDeletions', 'billingSaveOffers', 'billingCommerceCustomers', 'billingCommerceOrders', 'billingCreditGrants', 'billingCustomers', 'billingSubscriptions', 'billingOrders', 'billingReversals', 'billingCheckouts', 'billingEffects'],
-    holds: 'The cached plans, features and credit balances of the account\'s billing entities, their scheduled plan changes and quota keys, the save offers the cancel flow made them, and the trial the account used. On Stripe, Dodo or Creem also their customer ids at the provider, their paid orders (amounts, tax, currency and refunds, never a card) and the credit grants those orders made.',
+    tables: ['billingEntitlements', 'billingSubscriptionChanges', 'billingDiscountAttempts', 'billingQuotaKeys', 'billingTrials', 'billingDeletions', 'billingSaveOffers', 'billingCreditGrants', 'billingUsage', 'billingCustomers', 'billingSubscriptions', 'billingOrders', 'billingReversals', 'billingCheckouts', 'billingEffects'],
+    holds: 'The cached plans, features and credit balances of the account\'s billing entities, their scheduled plan changes and quota keys, the save offers the cancel flow made them, and the trial the account used. On Stripe, Dodo or Creem also their customer ids at the provider, their subscriptions, paid orders and refunds (amounts, tax, currency, never a card), the credit grants those orders made and the credits they spent.',
     keyedBy: ['account', 'entity'],
     erasure: 'deleted',
     erasureNote: 'The cache of every billing entity deleted with the account is removed, and so is the record of its trial. Each entity is marked as deleting first, so no free plan starts for it again.',
@@ -510,7 +510,6 @@ export const NO_PERSONAL_DATA: Readonly<Record<string, string>> = {
   monitoringAlerts: 'Which alert fired for which day or month.',
   billingGiftSweep: 'The handle the gift sweep wakes the app by.',
   referralSweep: 'The handle the referral sweep wakes the app by.',
-  billingCommerceReversals: 'A refund or a dispute held for an order not recorded yet: the provider\'s order and refund ids, an amount and whether the refund failed, naming no one until the order lands.',
   billingLifecycleMarks: 'What the billing lifecycle did once and when, by subscription or checkout id: an annual reminder, an abandoned checkout\'s hand-off.',
   quotaCounters: 'The quota keys storage counts files and bytes under, the same for every account.',
   urlClock: 'When the signed URL clock last ticked: one time for the whole app.',

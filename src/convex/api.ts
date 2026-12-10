@@ -258,6 +258,8 @@ export const revokeInvite: PackagedApi['revokeInvite'] = /* @__PURE__ */ forward
 export const revokeSession: PackagedApi['revokeSession'] = /* @__PURE__ */ forward('auth', 'revokeSession', 'mutation', 'public')
 /** `backend:revokeShareLink`: a public mutation of storage. */
 export const revokeShareLink: PackagedApi['revokeShareLink'] = /* @__PURE__ */ forward('storage', 'revokeShareLink', 'mutation', 'public')
+/** `backend:runBillingEffects`: an internal action of billing, with the `billing` key. */
+export const runBillingEffects: PackagedApi['runBillingEffects'] = /* @__PURE__ */ forward('billing', 'runBillingEffects', 'action', 'internal', 'billing')
 /** `backend:runGiftSweep`: an internal action of billing, with the `billing` key. */
 export const runGiftSweep: PackagedApi['runGiftSweep'] = /* @__PURE__ */ forward('billing', 'runGiftSweep', 'action', 'internal', 'billing')
 /** `backend:runReferralSweep`: an internal action of referrals, with the `referrals` key. */

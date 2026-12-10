@@ -505,22 +505,6 @@ describe('scheduled subscription changes (component)', () => {
     expect(await read('sub_1', 'sub_2')).toMatchObject([{ subscriptionId: 'sub_2' }])
   })
 
-  test('judges a subscription\'s next state against the one noted before any delivery saved it', async () => {
-    const active = { status: 'active', ending: false, ended: false }
-    const note = (subscriptionId: string, state: typeof active | null) => t.mutation(api.billing.noteSubscriptionState, { subscriptionId, userId: 'org-1', state })
-    const swap = (subscriptionId: string, state: typeof active) => t.mutation(api.billing.swapSubscriptionState, { subscriptionId, userId: 'org-1', state })
-    // The first delivery of a new subscription notes none; one that read the row it saved notes nothing over that, so its start is still news.
-    await note('sub_1', null)
-    await note('sub_1', active)
-    expect(await swap('sub_1', active)).toBeNull()
-    expect(await swap('sub_1', { ...active, status: 'past_due' })).toStrictEqual(active)
-    // A plan change recorded before states were noted keeps it, and the first note fills the state in.
-    await t.mutation(api.billing.recordSubscriptionChange, { ...change(100, 'prod_team'), subscriptionId: 'sub_2' })
-    await note('sub_2', active)
-    expect(await swap('sub_2', active)).toStrictEqual(active)
-    expect(await read('sub_2')).toMatchObject([{ pendingChange: { productId: 'prod_team' }, modifiedAt: 100 }])
-  })
-
   test('finds a subscription past the hundredth one an entity ever held', async () => {
     for (let index = 0; index < 120; index++) {
       await t.mutation(api.billing.recordSubscriptionChange, { ...change(100, null), subscriptionId: `sub_old_${index}` })

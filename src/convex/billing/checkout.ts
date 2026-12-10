@@ -3,14 +3,14 @@ import { checkoutsCreate } from '@polar-sh/sdk/funcs/checkoutsCreate.js'
 import { actionGeneric, type Auth, type GenericActionCtx, type GenericDataModel } from 'convex/server'
 import { v } from 'convex/values'
 import { providerTrialOf } from './catalog.js'
-import { catalogProductOf, commerceCall, polarOnly, pricesManyCurrencies } from './commerce.js'
+import { adapterCall, catalogProductOf, polarOnly, pricesManyCurrencies } from './adapter.js'
 import { BILLING_ACCESS, type BillingContext } from './context.js'
 import type { BillingCustomers } from './customers.js'
 import { type CatalogDiscounts, type KeyedDiscount, refusedDiscount } from './discounts.js'
 import type { BillingFreePlan } from './free-plan.js'
 import type { BillingLifecycleOps } from './lifecycle.js'
 import { campaignMetadata, discountCodeOf, EMAIL_OPT_OUT_METADATA, type PurchaseRules, trialPayload } from './purchase.js'
-import type { CheckoutCreateInput, ProviderCtx, RunWriteCtx } from './types/base.js'
+import type { CheckoutCreateInput, RunWriteCtx } from './types/base.js'
 import type { CheckoutTrial, ServerCheckoutOptions } from './types/options.js'
 import type { BillingEntity } from './types/setup.js'
 import { backendError } from '../core/errors.js'
@@ -117,7 +117,7 @@ function checkoutMetadata(options: ServerCheckoutOptions, openedBy: string | und
 
 /** The checkout link: the entity's own provider customer, then a checkout session by its external id. */
 export function createCheckout(
-  { components, config, provider, commerce, cache, catalogIds, requireEntity, requireLaunched, unwrapProvider, throttle, recordEvent }: BillingContext,
+  { components, config, provider, adapter, reads, billTo, cache, catalogIds, requireEntity, requireLaunched, unwrapProvider, throttle, recordEvent }: BillingContext,
   { requireTrustedUrl, requireCatalogProducts, requireClientMetadata, requireCurrency }: PurchaseRules,
   { ensureCustomer, profileOf, trialAllowed }: BillingCustomers,
   { freeSubscriptionOf, isFreeProduct }: Pick<BillingFreePlan, 'freeSubscriptionOf' | 'isFreeProduct'>,
@@ -184,7 +184,7 @@ export function createCheckout(
   const offersTrial = async (ctx: RunWriteCtx, options: ServerCheckoutOptions): Promise<boolean> => {
     if (options.trial !== undefined) return options.trial !== false
     for (const productId of options.productIds) {
-      const product = await provider.getProduct(ctx as unknown as ProviderCtx, { productId })
+      const product = await reads.product(ctx, productId)
       if (product?.trialInterval) return true
     }
     return false
@@ -195,7 +195,7 @@ export function createCheckout(
    * be the entity's own: the same refusal as the lifecycle operations.
    */
   const requireOwnSubscription = async (ctx: RunWriteCtx, userId: string, subscriptionId: string): Promise<void> => {
-    const all = await provider.listAllUserSubscriptions(ctx as unknown as ProviderCtx, { userId })
+    const all = await reads.subscriptions(ctx, userId)
     if (all.some(subscription => subscription.id === subscriptionId)) return
     throw backendError('forbidden', { reason: 'not_owner' }, `[nuxt-backend] Subscription ${subscriptionId} is not on this billing account.`)
   }
@@ -203,7 +203,7 @@ export function createCheckout(
   /** Whether a checkout sells a plan: one of its products is recurring. */
   const sellsPlan = async (ctx: RunWriteCtx, options: ServerCheckoutOptions): Promise<boolean> => {
     for (const productId of options.productIds) {
-      if ((await provider.getProduct(ctx as unknown as ProviderCtx, { productId }))?.isRecurring) return true
+      if ((await reads.product(ctx, productId))?.isRecurring) return true
     }
     return false
   }
@@ -243,7 +243,7 @@ export function createCheckout(
   const requireNoHeldSubscription = async (ctx: RunWriteCtx, userId: string, options: ServerCheckoutOptions): Promise<void> => {
     if (config.multipleSubscriptions || options.subscriptionId) return
     if (!await sellsPlan(ctx, options)) return
-    const all = await provider.listAllUserSubscriptions(ctx as unknown as ProviderCtx, { userId })
+    const all = await reads.subscriptions(ctx, userId)
     const held = all.filter(subscription => subscription.endedAt == null && HELD_SUBSCRIPTION_STATUSES.has(subscription.status))
     let paid = false
     for (const subscription of held) paid ||= !await isFreeProduct(ctx, subscription.productId)
@@ -389,7 +389,7 @@ export function createCheckout(
   }
 
   /**
-   * A checkout on an adapter provider (commerce.ts): one catalog product,
+   * A checkout where the backend keeps the records (adapter.ts): one catalog product,
    * at the provider's hosted checkout, for the entity's own customer there
    * once it has one. The entity's id rides in the metadata, which every
    * delivery of the order and the subscription carries back. A plan change
@@ -397,8 +397,8 @@ export function createCheckout(
    * or id, and a currency other than the product's own, are Polar's for
    * now, and a code is the provider's to check.
    */
-  const commerceCheckout = async (ctx: RunWriteCtx & { auth?: Auth }, entity: BillingEntity, options: ServerCheckoutOptions, discountCode: string | undefined): Promise<{ url: string }> => {
-    const mode = commerce!
+  const adapterCheckout = async (ctx: RunWriteCtx & { auth?: Auth }, entity: BillingEntity, options: ServerCheckoutOptions, discountCode: string | undefined): Promise<{ url: string }> => {
+    const mode = adapter!
     const { userId } = entity
     if (options.discount !== undefined || options.discountId) throw polarOnly(mode.name, 'a discount of the catalog at checkout')
     // One provider product per catalog product, priced in one currency there: a second one can't be picked here.
@@ -412,17 +412,13 @@ export function createCheckout(
     const trial = product.kind !== 'plan' || options.trial === false ? undefined : trialDaysOf(options.trial ?? providerTrialOf(product.plan.trial))
     const trialDays = trial && await trialAllowed(ctx, userId, profile, true) ? trial : undefined
     const openedBy = (await ctx.auth?.getUserIdentity())?.subject
-    const providerCustomerId = await ctx.runQuery(mode.refs.customerOf, { entityId: userId, provider: mode.name })
+    const customerId = await reads.customerId(ctx, userId)
     const returnId = crypto.randomUUID()
-    const session = await commerceCall('checkout', () => mode.client().createCheckout({
+    const session = await adapterCall('checkout', () => mode.client().createCheckout({
       productId,
       kind: product.kind === 'plan' ? 'subscription' : 'one_time',
-      customer: {
-        entityId: userId,
-        ...(options.prefill?.email || entity.email ? { email: options.prefill?.email || entity.email } : {}),
-        ...(options.prefill?.name ? { name: options.prefill.name } : {}),
-        ...(providerCustomerId ? { providerCustomerId } : {}),
-      },
+      entity: { id: userId, kind: billTo === 'user' ? 'user' : 'workspace', email: options.prefill?.email || entity.email || '' },
+      ...(customerId ? { customerId } : {}),
       // A plan or pack checkout comes back with an id, which the client's checkout-return plugin reads to refresh the entitlements once.
       successUrl: withCheckoutReturn(options.successUrl, returnId),
       ...(discountCode ? { discountCode } : {}),
@@ -431,6 +427,7 @@ export function createCheckout(
       metadata: checkoutMetadata(options, openedBy),
       idempotencyKey: returnId,
     }))
+    await ctx.runMutation(components.backend.records.recordCheckout, { provider: mode.name, entityId: userId, productId, key: returnId, checkoutId: session.id, url: session.url, expiresAt: session.expiresAt, ...(openedBy ? { openedBy } : {}) })
     return { url: session.url }
   }
 
@@ -492,8 +489,8 @@ export function createCheckout(
     trialPayload(options.trial)
     await throttle(ctx, userId, 'checkouts')
     const { discount: _key, ...checked } = { ...options, currency }
-    if (commerce) {
-      const opened = await commerceCheckout(ctx, entity, { ...checked, discount: options.discount }, discountCode)
+    if (adapter) {
+      const opened = await adapterCheckout(ctx, entity, { ...checked, discount: options.discount }, discountCode)
       const productId = options.productIds[0]
       if (productId) await recordEvent(ctx, userId, { type: 'billing.checkout_started', data: { productId } })
       return opened

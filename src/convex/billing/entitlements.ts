@@ -1,6 +1,6 @@
 import { benefitsGet } from '@polar-sh/sdk/funcs/benefitsGet.js'
 import { customersGetStateExternal } from '@polar-sh/sdk/funcs/customersGetStateExternal.js'
-import { createCommerceEntitlements } from './commerce-entitlements.js'
+import { createLedgerEntitlements } from './ledger-entitlements.js'
 import { type BillingContext, isProviderNotFound } from './context.js'
 import type { RunWriteCtx } from './types/base.js'
 import type { BenefitKind, EntitlementBenefit } from './types/records.js'
@@ -64,8 +64,8 @@ function grantDetails(grant: StateGrant): Pick<EntitlementBenefit, 'licenseKey' 
 
 /** The entitlement cache: read live from the provider, written to the component, forgotten on erasure. */
 export function createEntitlements(context: BillingContext) {
-  // Adapter mode keeps no provider customer state: the app's records are the state.
-  if (context.commerce) return createCommerceEntitlements(context)
+  // Where the backend keeps the records, they are the state: no provider holds a customer state.
+  if (context.adapter) return createLedgerEntitlements(context, context.adapter)
   const { provider, cache, unwrapProvider } = context
   /**
    * An entity's customer state, by the entity's id, the customer's external

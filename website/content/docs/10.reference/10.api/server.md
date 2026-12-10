@@ -57,6 +57,7 @@ hook may return anything: what it returns is awaited and dropped.
 | ------ | ------ | ------ |
 | <a id="usercreated"></a> `user:created?` | (`ctx`, `user`) => `unknown` | After an account is created, after its welcome email. It can run twice: key what it starts on `user.id`. |
 | <a id="userdeleted"></a> `user:deleted?` | (`ctx`, `user`) => `unknown` | After an account is deleted. Make what it erases safe to run again. |
+| <a id="billingevent"></a> `billing:event?` | (`ctx`, `event`) => `unknown` | After a change of the billing records on Stripe, Dodo or Creem, once the package acted on it: a subscription's change, an order paid, refunded or disputed. It runs from the outbox, so a throw runs it again later; key what it starts on `event.change` and the object's id. |
 
 ***
 
@@ -126,7 +127,7 @@ dependencies the package now hands over itself.
 | <a id="access"></a> `access?` | [`BackendAccessOptions`](#backendaccessoptions) | Launch phases, invites, the waitlist. Without it the app is open: the one phase `public`. | - |
 | <a id="flags"></a> `flags?` | [`FlagDefinitions`](/docs/reference/api/flags#flagdefinitions) | The app's flags, by key. Checked when `backend.ts` is evaluated: a key or a definition that cannot work fails the push, naming the flag. | - |
 | <a id="storage"></a> `storage?` | `Omit`\<[`SetupStorageOptions`](/docs/reference/api/storage#setupstorageoptions), `"billing"` \| `"rateLimiter"`\> | Files: accepted types, sizes, quotas. | - |
-| <a id="billing"></a> `billing?` | `Omit`\<[`SetupBillingConfig`](/docs/reference/api/billing#setupbillingconfig), `"email"` \| `"audit"` \| `"paths"`\> | Billing. Optional: without it billing is not built, and its functions and its webhook answer `unavailable`. | - |
+| <a id="billing"></a> `billing?` | `Omit`\<[`SetupBillingConfig`](/docs/reference/api/billing#setupbillingconfig), `"email"` \| `"audit"` \| `"paths"` \| `"hooks"`\> | Billing. Optional: without it billing is not built, and its functions and its webhook answer `unavailable`. | - |
 | <a id="ai"></a> `ai?` | `Omit`\<[`SetupAiConfig`](/docs/reference/api/ai#setupaiconfig), `"billing"` \| `"rateLimiter"`\> | AI. Optional, and needs `billing` beside it: without it, AI's functions and its stream answer `unavailable`. | - |
 | <a id="referrals"></a> `referrals?` | `Omit`\<[`SetupReferralsOptions`](/docs/reference/api/billing#setupreferralsoptions), `"billing"`\> | Referrals. Optional, and needs `billing` beside it: without it, the referral functions answer `unavailable`. | - |
 | <a id="builders"></a> `builders?` | [`BackendBuilders`](#backendbuilders) | Only query, mutation and action builders of your own. | - |

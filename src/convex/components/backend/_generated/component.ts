@@ -3874,17 +3874,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         null,
         Name
       >;
-      noteSubscriptionState: FunctionReference<
-        "mutation",
-        "internal",
-        {
-          state: null | { ended: boolean; ending: boolean; status: string };
-          subscriptionId: string;
-          userId: string;
-        },
-        null,
-        Name
-      >;
       quotaKeys: FunctionReference<
         "query",
         "internal",
@@ -3953,17 +3942,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         }>,
         Name
       >;
-      swapSubscriptionState: FunctionReference<
-        "mutation",
-        "internal",
-        {
-          state: { ended: boolean; ending: boolean; status: string };
-          subscriptionId: string;
-          userId: string;
-        },
-        null | { ended: boolean; ending: boolean; status: string },
-        Name
-      >;
       upsert: FunctionReference<
         "mutation",
         "internal",
@@ -4012,268 +3990,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         { customerId: string },
         string | null,
-        Name
-      >;
-    };
-    commerce: {
-      customerOf: FunctionReference<
-        "query",
-        "internal",
-        { entityId: string; provider: string },
-        string | null,
-        Name
-      >;
-      disputeOrder: FunctionReference<
-        "mutation",
-        "internal",
-        { orderId: string },
-        {
-          amount: number;
-          createdAt: number;
-          currency: string;
-          entityId: string;
-          orderId: string;
-          productId?: string;
-          provider: string;
-          refundedAmount: number;
-          status: "paid" | "refunded" | "partially_refunded" | "disputed";
-          subscriptionId?: string;
-          taxAmount?: number;
-        } | null,
-        Name
-      >;
-      entityOfCustomer: FunctionReference<
-        "query",
-        "internal",
-        { customerId: string; provider: string },
-        string | null,
-        Name
-      >;
-      failRefund: FunctionReference<
-        "mutation",
-        "internal",
-        { amount?: number; orderId: string; refundId: string },
-        {
-          order: {
-            amount: number;
-            createdAt: number;
-            currency: string;
-            entityId: string;
-            orderId: string;
-            productId?: string;
-            provider: string;
-            refundedAmount: number;
-            status: "paid" | "refunded" | "partially_refunded" | "disputed";
-            subscriptionId?: string;
-            taxAmount?: number;
-          };
-          restored: number;
-          undone: boolean;
-        } | null,
-        Name
-      >;
-      forgetEntity: FunctionReference<
-        "mutation",
-        "internal",
-        { entityId: string },
-        null,
-        Name
-      >;
-      getOrder: FunctionReference<
-        "query",
-        "internal",
-        { orderId: string },
-        {
-          amount: number;
-          createdAt: number;
-          currency: string;
-          entityId: string;
-          orderId: string;
-          productId?: string;
-          provider: string;
-          refundedAmount: number;
-          status: "paid" | "refunded" | "partially_refunded" | "disputed";
-          subscriptionId?: string;
-          taxAmount?: number;
-        } | null,
-        Name
-      >;
-      grantCredits: FunctionReference<
-        "mutation",
-        "internal",
-        {
-          amount: number;
-          cycleEnd?: number;
-          cycleStart?: number;
-          externalId: string;
-          keep?: Array<string>;
-          meterId: string;
-          orderId?: string;
-          paidBy?: { since: number; subscriptionId: string };
-          rollover: boolean;
-          source: "plan" | "pack" | "grant";
-          userId: string;
-        },
-        { balance: number; granted: boolean },
-        Name
-      >;
-      grantedTo: FunctionReference<
-        "query",
-        "internal",
-        { externalId: string },
-        string | null,
-        Name
-      >;
-      holdReversal: FunctionReference<
-        "mutation",
-        "internal",
-        {
-          amount?: number;
-          kind: "refund" | "dispute";
-          orderId: string;
-          refundId?: string;
-        },
-        boolean,
-        Name
-      >;
-      lapseSubscriptionGrants: FunctionReference<
-        "mutation",
-        "internal",
-        { subscriptionId: string; userId: string },
-        number,
-        Name
-      >;
-      linkCustomer: FunctionReference<
-        "mutation",
-        "internal",
-        { customerId: string; entityId: string; provider: string },
-        null,
-        Name
-      >;
-      linkGrants: FunctionReference<
-        "mutation",
-        "internal",
-        {
-          externalIds: Array<string>;
-          from?: number;
-          orderId: string;
-          until?: number;
-          userId: string;
-        },
-        null,
-        Name
-      >;
-      listOrders: FunctionReference<
-        "query",
-        "internal",
-        {
-          entityId: string;
-          paginationOpts: {
-            cursor: string | null;
-            endCursor?: string | null;
-            id?: number;
-            maximumBytesRead?: number;
-            maximumRowsRead?: number;
-            numItems: number;
-          };
-        },
-        {
-          continueCursor: string;
-          isDone: boolean;
-          page: Array<{
-            amount: number;
-            createdAt: number;
-            currency: string;
-            entityId: string;
-            orderId: string;
-            productId?: string;
-            provider: string;
-            refundedAmount: number;
-            status: "paid" | "refunded" | "partially_refunded" | "disputed";
-            subscriptionId?: string;
-            taxAmount?: number;
-          }>;
-        },
-        Name
-      >;
-      recordOrder: FunctionReference<
-        "mutation",
-        "internal",
-        {
-          amount: number;
-          currency: string;
-          entityId: string;
-          orderId: string;
-          productId?: string;
-          provider: string;
-          subscriptionId?: string;
-          taxAmount?: number;
-        },
-        boolean,
-        Name
-      >;
-      refundAttempt: FunctionReference<
-        "mutation",
-        "internal",
-        { orderId: string; refused?: number },
-        number,
-        Name
-      >;
-      refundOrder: FunctionReference<
-        "mutation",
-        "internal",
-        { amount?: number; orderId: string; refundId: string },
-        {
-          counted: boolean;
-          order: {
-            amount: number;
-            createdAt: number;
-            currency: string;
-            entityId: string;
-            orderId: string;
-            productId?: string;
-            provider: string;
-            refundedAmount: number;
-            status: "paid" | "refunded" | "partially_refunded" | "disputed";
-            subscriptionId?: string;
-            taxAmount?: number;
-          };
-        } | null,
-        Name
-      >;
-      revokeGrant: FunctionReference<
-        "mutation",
-        "internal",
-        { externalId: string; userId: string },
-        number,
-        Name
-      >;
-      revokeOrderGrants: FunctionReference<
-        "mutation",
-        "internal",
-        { orderId: string; userId: string },
-        number,
-        Name
-      >;
-      setPlanState: FunctionReference<
-        "mutation",
-        "internal",
-        {
-          activeProductIds: Array<string>;
-          benefits: Array<{
-            benefitId: string;
-            files?: number;
-            grantedAt?: number;
-            id: string;
-            licenseKey?: string;
-            metadata?: Record<string, string | number | boolean>;
-            repository?: string;
-            type: string;
-          }>;
-          customerId?: string;
-          userId: string;
-        },
-        null,
         Name
       >;
     };
@@ -5182,6 +4898,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           billingOrderId?: string;
           currency?: string;
           giftId: string;
+          provider?: "polar" | "stripe" | "dodo" | "creem";
         },
         null,
         Name
@@ -5859,6 +5576,69 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         { visitor: string },
         number,
+        Name
+      >;
+    };
+    ledger: {
+      forgetEntity: FunctionReference<
+        "mutation",
+        "internal",
+        { entityId: string },
+        null,
+        Name
+      >;
+      grantCredits: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          amount: number;
+          cycleEnd?: number;
+          cycleStart?: number;
+          externalId: string;
+          keep?: Array<string>;
+          meterId: string;
+          orderId?: string;
+          paidBy?: { since: number; subscriptionId: string };
+          rollover: boolean;
+          source: "plan" | "pack" | "grant";
+          userId: string;
+        },
+        { balance: number; granted: boolean },
+        Name
+      >;
+      grantedTo: FunctionReference<
+        "query",
+        "internal",
+        { externalId: string },
+        string | null,
+        Name
+      >;
+      revokeGrant: FunctionReference<
+        "mutation",
+        "internal",
+        { externalId: string; userId: string },
+        number,
+        Name
+      >;
+      setPlanState: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          activeProductIds: Array<string>;
+          benefits: Array<{
+            benefitId: string;
+            files?: number;
+            grantedAt?: number;
+            id: string;
+            licenseKey?: string;
+            metadata?: Record<string, string | number | boolean>;
+            repository?: string;
+            type: string;
+          }>;
+          customerId?: string;
+          userId: string;
+        },
+        null,
         Name
       >;
     };
@@ -6765,6 +6545,298 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         { endpoint: string; userId: string },
         boolean,
+        Name
+      >;
+    };
+    records: {
+      customerOf: FunctionReference<
+        "query",
+        "internal",
+        { entityId: string; provider: "polar" | "stripe" | "dodo" | "creem" },
+        null | string,
+        Name
+      >;
+      effectRecords: FunctionReference<
+        "query",
+        "internal",
+        {
+          orderId?: string;
+          provider: "polar" | "stripe" | "dodo" | "creem";
+          refundId?: string;
+          subscriptionId?: string;
+        },
+        {
+          order: null | {
+            amount: number;
+            checkoutId: null | string;
+            currency: string;
+            customerId: string;
+            entityId: string;
+            metadata: Record<string, string>;
+            orderId: string;
+            paidAt: number;
+            periodEnd: null | number;
+            periodStart: null | number;
+            productId: null | string;
+            provider: "polar" | "stripe" | "dodo" | "creem";
+            providerUpdatedAt: number;
+            reason:
+              | "purchase"
+              | "subscription_create"
+              | "subscription_cycle"
+              | "subscription_update";
+            refundedAmount: number;
+            refundsRefused?: number;
+            status: "paid" | "refunded" | "partially_refunded" | "disputed";
+            subscriptionId: null | string;
+            taxAmount: null | number;
+          };
+          refund: null | {
+            amount: number;
+            counted: number;
+            createdAt: number;
+            currency: string;
+            entityId: null | string;
+            kind: "refund" | "dispute";
+            orderId: null | string;
+            provider: "polar" | "stripe" | "dodo" | "creem";
+            providerUpdatedAt: number;
+            reason: null | string;
+            refundId: string;
+            requestedBy?: string;
+            status: "pending" | "succeeded" | "failed";
+          };
+          subscription: null | {
+            activated: boolean;
+            amount: null | number;
+            cancelAtPeriodEnd: boolean;
+            createdAt: number;
+            currency: null | string;
+            currentPeriodEnd: null | number;
+            currentPeriodStart: number;
+            customerId: string;
+            endedAt: null | number;
+            entityId: string;
+            free: boolean;
+            pendingChange: null | { appliesAt: number; productId: string };
+            productId: string;
+            provider: "polar" | "stripe" | "dodo" | "creem";
+            providerUpdatedAt: number;
+            resumesAt: null | number;
+            status:
+              | "incomplete"
+              | "trialing"
+              | "active"
+              | "past_due"
+              | "paused"
+              | "ended";
+            subscriptionId: string;
+            trialEnd: null | number;
+          };
+        },
+        Name
+      >;
+      orderOf: FunctionReference<
+        "query",
+        "internal",
+        { orderId: string; provider: "polar" | "stripe" | "dodo" | "creem" },
+        null | {
+          amount: number;
+          checkoutId: null | string;
+          currency: string;
+          customerId: string;
+          entityId: string;
+          metadata: Record<string, string>;
+          orderId: string;
+          paidAt: number;
+          periodEnd: null | number;
+          periodStart: null | number;
+          productId: null | string;
+          provider: "polar" | "stripe" | "dodo" | "creem";
+          providerUpdatedAt: number;
+          reason:
+            | "purchase"
+            | "subscription_create"
+            | "subscription_cycle"
+            | "subscription_update";
+          refundedAmount: number;
+          refundsRefused?: number;
+          status: "paid" | "refunded" | "partially_refunded" | "disputed";
+          subscriptionId: null | string;
+          taxAmount: null | number;
+        },
+        Name
+      >;
+      ordersOf: FunctionReference<
+        "query",
+        "internal",
+        {
+          entityId: string;
+          paginationOpts: {
+            cursor: string | null;
+            endCursor?: string | null;
+            id?: number;
+            maximumBytesRead?: number;
+            maximumRowsRead?: number;
+            numItems: number;
+          };
+        },
+        {
+          continueCursor: string;
+          isDone: boolean;
+          page: Array<{
+            amount: number;
+            checkoutId: null | string;
+            currency: string;
+            customerId: string;
+            entityId: string;
+            metadata: Record<string, string>;
+            orderId: string;
+            paidAt: number;
+            periodEnd: null | number;
+            periodStart: null | number;
+            productId: null | string;
+            provider: "polar" | "stripe" | "dodo" | "creem";
+            providerUpdatedAt: number;
+            reason:
+              | "purchase"
+              | "subscription_create"
+              | "subscription_cycle"
+              | "subscription_update";
+            refundedAmount: number;
+            refundsRefused?: number;
+            status: "paid" | "refunded" | "partially_refunded" | "disputed";
+            subscriptionId: null | string;
+            taxAmount: null | number;
+          }>;
+        },
+        Name
+      >;
+      recordCheckout: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          checkoutId: string;
+          entityId: string;
+          expiresAt: null | number;
+          key: string;
+          openedBy?: string;
+          productId: string;
+          provider: "polar" | "stripe" | "dodo" | "creem";
+          url: string;
+        },
+        null,
+        Name
+      >;
+      recordUsage: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          amount: number;
+          externalId: string;
+          meterId: string;
+          name: string;
+          userId: string;
+        },
+        null,
+        Name
+      >;
+      refundRefused: FunctionReference<
+        "mutation",
+        "internal",
+        { orderId: string; provider: "polar" | "stripe" | "dodo" | "creem" },
+        number,
+        Name
+      >;
+      revenueRows: FunctionReference<
+        "query",
+        "internal",
+        { meterIds: Array<string>; since: number; until: number },
+        {
+          checkouts: Array<{ completed: boolean; createdAt: number }>;
+          orders: Array<{
+            amount: number;
+            currency: string;
+            paidAt: number;
+            reason: string;
+            refundedAmount: number;
+            taxAmount: null | number;
+          }>;
+          subscriptions: Array<{
+            amount: null | number;
+            createdAt: number;
+            currency: null | string;
+            endedAt: null | number;
+            free: boolean;
+            productId: string;
+            status: string;
+          }>;
+          truncated: Array<string>;
+          usage: Array<{ amount: number; at: number; meterId: string }>;
+        },
+        Name
+      >;
+      subscriptionsOf: FunctionReference<
+        "query",
+        "internal",
+        { entityId: string },
+        Array<{
+          activated: boolean;
+          amount: null | number;
+          cancelAtPeriodEnd: boolean;
+          createdAt: number;
+          currency: null | string;
+          currentPeriodEnd: null | number;
+          currentPeriodStart: number;
+          customerId: string;
+          endedAt: null | number;
+          entityId: string;
+          free: boolean;
+          pendingChange: null | { appliesAt: number; productId: string };
+          productId: string;
+          provider: "polar" | "stripe" | "dodo" | "creem";
+          providerUpdatedAt: number;
+          resumesAt: null | number;
+          status:
+            | "incomplete"
+            | "trialing"
+            | "active"
+            | "past_due"
+            | "paused"
+            | "ended";
+          subscriptionId: string;
+          trialEnd: null | number;
+        }>,
+        Name
+      >;
+      usageOf: FunctionReference<
+        "query",
+        "internal",
+        {
+          meterId?: string;
+          paginationOpts: {
+            cursor: string | null;
+            endCursor?: string | null;
+            id?: number;
+            maximumBytesRead?: number;
+            maximumRowsRead?: number;
+            numItems: number;
+          };
+          since?: number;
+          until?: number;
+          userId: string;
+        },
+        {
+          continueCursor: string;
+          isDone: boolean;
+          page: Array<{
+            amount: number;
+            at: number;
+            externalId: string;
+            meterId: string;
+            name: string;
+          }>;
+        },
         Name
       >;
     };

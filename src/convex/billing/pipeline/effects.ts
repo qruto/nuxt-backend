@@ -73,10 +73,13 @@ async function attempt(effect: PendingEffect, handlers: EffectHandler[]): Promis
   }
 }
 
-/** The activity trail's event for an effect: the 0.6 names, where the trail has one. */
+/**
+ * The activity trail's event for an effect: the 0.6 names, where the trail
+ * has one. A plan change is `subscription_updated`: `billing.plan_changed`
+ * is the billing manager's own call, recorded where it is made.
+ */
 const ACTIVITY: Record<string, BackendEventType> = {
   'subscription.created': 'billing.subscription_created',
-  'subscription.plan_changed': 'billing.plan_changed',
   'subscription.past_due': 'billing.subscription_past_due',
   'subscription.canceled': 'billing.subscription_canceled',
   'subscription.ended': 'billing.subscription_revoked',

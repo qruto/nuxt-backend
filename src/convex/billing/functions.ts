@@ -12,7 +12,6 @@ import type { BillingRevenue } from './revenue.js'
 import { REVENUE_INTERVALS } from './types/revenue.js'
 import { logBackend } from '../core/log.js'
 import type { BillingSubscriptions } from './subscriptions.js'
-import type { ProviderCtx } from './types/base.js'
 import type { CurrentSubscriptions } from './types/options.js'
 
 /** A running plan pass, as a subscription row carries it: the plan, the months it was gifted for, and when it ends. */
@@ -41,7 +40,7 @@ const LIVE_SUBSCRIPTION_STATUSES = new Set(['active', 'trialing', 'past_due', 'p
 
 /** The registered queries and actions `setupBilling` hands the app in `billing.api`. */
 export function createBillingFunctions(
-  { components, config, products, creditMeters, meterNameById, provider, commerce, cache, allowedEntity, requireEntity, throttle, requireAdmin, requireProviderAccess, syncProducts: syncProductsTable }: BillingContext,
+  { components, config, products, creditMeters, meterNameById, adapter, reads, cache, allowedEntity, requireEntity, throttle, requireAdmin, requireProviderAccess, syncProducts: syncProductsTable }: BillingContext,
   { refreshEntitlements }: BillingEntitlements,
   { withChanges, updateSubscription, uncancelSubscription, cancelPendingChange, pauseSubscription, resumeSubscription }: BillingSubscriptions,
   { getOrders, getInvoiceUrl, getUsageHistory, refundOrder }: BillingHistory,
@@ -89,7 +88,7 @@ export function createBillingFunctions(
       // Every row carries `pendingChange` and `resumesAt` from the side
       // table: the synced subscriptions table has neither.
       if (!config.multipleSubscriptions) {
-        const current = await provider.getCurrentSubscription(ctx as unknown as ProviderCtx, { userId })
+        const current = await reads.current(ctx, userId)
         return current ? (await markFree(ctx, await withChanges(ctx, [current]), userId))[0]! : null
       }
       // Array-first: with add-ons there is no single "the" subscription, and
@@ -97,7 +96,7 @@ export function createBillingFunctions(
       // throw here. `paused` counts as live — the provider's pause events are
       // not confirmed on this deployment, so a paused plan must not silently
       // read as the free plan.
-      const all = await provider.listAllUserSubscriptions(ctx as unknown as ProviderCtx, { userId })
+      const all = await reads.subscriptions(ctx, userId)
       const now = new Date().toISOString()
       const live = all.filter(subscription =>
         subscription.endedAt == null
@@ -114,9 +113,7 @@ export function createBillingFunctions(
       // does: `<PricingTable>` and feature copy read `product` / `productKey`,
       // so the two branches must return the same shape.
       const enriched = await Promise.all((await markFree(ctx, await withChanges(ctx, live), userId)).map(async (subscription) => {
-        const product = await provider.getProduct(ctx as unknown as ProviderCtx, {
-          productId: subscription.productId,
-        })
+        const product = await reads.product(ctx, subscription.productId)
         const productKey = products
           ? Object.keys(products).find(key => products[key] === subscription.productId)
           : undefined
@@ -137,7 +134,7 @@ export function createBillingFunctions(
     handler: async (ctx) => {
       const userId = await resolveUserId(ctx)
       if (!userId) return null
-      return markFree(ctx, await withChanges(ctx, await provider.listAllUserSubscriptions(ctx as unknown as ProviderCtx, { userId })), userId)
+      return markFree(ctx, await withChanges(ctx, await reads.subscriptions(ctx, userId)), userId)
     },
   })
 
@@ -211,15 +208,15 @@ export function createBillingFunctions(
     handler: async (ctx) => {
       if (!(await allowedEntity(ctx, BILLING_ACCESS.read))) return null
       // `saveOffers`: the cancel flow has an offer for some reason, so the billing section opens `<CancelFlow>`.
-      // `softOptIn`: a paid checkout joins topics with `softOptIn`, so a checkout shows the notice and its box. Polar's sale delivery joins them; an adapter provider's does not.
+      // `softOptIn`: a paid checkout joins topics with `softOptIn`, so a checkout shows the notice and its box. The paid order joins them on every provider.
       // `pause`: the provider pauses a plan until a date, so the billing section offers its pause. Polar does; Stripe pauses nothing, Dodo and Creem only until resumed.
-      // `usageHistory`: `getUsageHistory` answers, so `<UsageHistory>` shows. Polar's events API keeps it; on Stripe, Dodo and Creem it refuses.
+      // `usageHistory`: `getUsageHistory` answers, so `<UsageHistory>` shows: Polar's events API keeps it, the records keep it everywhere else.
       return {
         canManage: (await allowedEntity(ctx, BILLING_ACCESS.portal)) !== null,
         saveOffers: Object.values(config.lifecycle?.saveOffers ?? {}).some(Boolean),
-        softOptIn: !commerce && Object.values(config.email.preferences?.topics ?? {}).some(topic => topic.softOptIn === true),
-        pause: !commerce,
-        usageHistory: !commerce,
+        softOptIn: Object.values(config.email.preferences?.topics ?? {}).some(topic => topic.softOptIn === true),
+        pause: !adapter,
+        usageHistory: true,
       }
     },
   })
@@ -263,8 +260,8 @@ export function createBillingFunctions(
       // can't loop this to burn the access token's quota / trip provider limits.
       await throttle(ctx, userId, 'entitlement syncs')
       // A gift the return cannot settle is the webhook's to settle: the refresh goes ahead.
-      // Gifts are Polar's: an adapter provider's checkout settles none.
-      if (checkoutId && !commerce) {
+      // A gift's checkout return settles it on Polar; where the backend keeps the records the paid order's delivery does.
+      if (checkoutId && !adapter) {
         await settleCheckout(ctx, checkoutId.slice(0, 200)).catch((error: unknown) => {
           logBackend('warn', 'billing.gift_settle_failed', 'A return from a gift checkout could not settle the gift; its order.paid webhook still does.', error)
         })

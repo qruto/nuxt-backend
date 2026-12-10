@@ -6,7 +6,7 @@ import { type DeliveryStore, type DeliveryWrites, planDelivery } from '../../bil
 import type { BillingProviderName } from '../../billing/providers/types.js'
 import type { Doc } from './_generated/dataModel.js'
 import { type MutationCtx, mutation, query, type QueryCtx } from './_generated/server.js'
-import { grantCreditsIn, lapsePlanGrants, restore, revoke } from './commerce.js'
+import { grantCreditsIn, lapsePlanGrants, restore, revoke } from './ledger.js'
 import { vBillingProvider } from './schema.js'
 import { claimOf, logDelivery } from './webhooks.js'
 
@@ -140,7 +140,7 @@ function tableStore(ctx: { db: QueryCtx['db'] }, provider: BillingProviderName, 
   return {
     claimed: async deliveryId => await claimOf(ctx, 'billing', deliveryId) !== null,
     subscription: async id => rowOf<SubscriptionRow>(await subscription(id), ['createdAt', 'wakeAt']),
-    order: async id => rowOf<OrderRow>(await order(id), []),
+    order: async id => rowOf<OrderRow>(await order(id), ['refundsRefused']),
     refund: async id => rowOf<RefundRow>(await refund(id), ['requestedBy']),
     heldRefunds: async (orderId) => {
       const held = await ctx.db.query('billingReversals').withIndex('provider_orderId', q => q.eq('provider', provider).eq('orderId', orderId)).collect()
@@ -165,11 +165,18 @@ async function writeRows(ctx: MutationCtx, provider: BillingProviderName, writes
   for (const row of writes.orders) {
     const stored = await ctx.db.query('billingOrders').withIndex('provider_orderId', q => q.eq('provider', provider).eq('orderId', row.orderId)).unique()
     await (stored ? ctx.db.patch('billingOrders', stored._id, row) : ctx.db.insert('billingOrders', row))
+    if (!stored && row.checkoutId !== null) await completeCheckout(ctx, provider, row.checkoutId, row.orderId, now)
   }
   for (const row of writes.refunds) {
     const stored = await ctx.db.query('billingReversals').withIndex('provider_refundId', q => q.eq('provider', provider).eq('refundId', row.refundId)).unique()
     await (stored ? ctx.db.patch('billingReversals', stored._id, row) : ctx.db.insert('billingReversals', row))
   }
+}
+
+/** The checkout an order was paid through, completed: what the revenue view counts as converted. */
+async function completeCheckout(ctx: MutationCtx, provider: BillingProviderName, checkoutId: string, orderId: string, now: number): Promise<void> {
+  const checkout = await ctx.db.query('billingCheckouts').withIndex('provider_checkoutId', q => q.eq('provider', provider).eq('checkoutId', checkoutId)).first()
+  if (checkout && checkout.status !== 'completed') await ctx.db.patch('billingCheckouts', checkout._id, { status: 'completed', completedAt: now, orderId })
 }
 
 /** A subscription's row, with the time it next changes on its own (`wakeAt`) and, on first sight, `createdAt`. */
@@ -179,6 +186,8 @@ async function writeSubscription(ctx: MutationCtx, provider: BillingProviderName
   if (stored) await ctx.db.patch('billingSubscriptions', stored._id, { ...row, wakeAt })
   else await ctx.db.insert('billingSubscriptions', { ...row, createdAt: now, ...(wakeAt === undefined ? {} : { wakeAt }) })
 }
+
+const DAY_MS = 86_400_000
 
 /** The grants an order paid for, of its entity. */
 function orderGrants(ctx: MutationCtx, entityId: string, orderId: string) {
@@ -217,9 +226,27 @@ async function moveLedger(ctx: MutationCtx, provider: BillingProviderName, catal
 /** Grant what the catalog says a paid order's product buys: a plan's credits for the subscription's period, a pack's for good. */
 async function grantOrder(ctx: MutationCtx, provider: BillingProviderName, catalog: Catalog, entityId: string, move: Extract<LedgerMove, { kind: 'order.grant' }>): Promise<void> {
   const period = move.periodStart === null ? {} : { cycleStart: move.periodStart, ...(move.periodEnd === null ? {} : { cycleEnd: move.periodEnd }) }
-  for (const credit of catalog.credits.filter(entry => entry.productId === move.productId && entry.units > 0)) {
+  // A gift's purchase grants its pack to nobody until the gift is claimed; one that bought no gift is granted by the gift's handler (billing/ledger-gifts.ts).
+  const order = await ctx.db.query('billingOrders').withIndex('provider_orderId', q => q.eq('provider', provider).eq('orderId', move.orderId)).unique()
+  const gift = order?.metadata.giftId !== undefined
+  for (const credit of catalog.credits.filter(entry => entry.productId === move.productId && entry.units > 0 && !(gift && entry.source === 'pack'))) {
     const forSubscription = credit.source === 'plan' && move.subscriptionId ? { subscriptionId: move.subscriptionId } : {}
     await grantCreditsIn(ctx, { userId: entityId, meterId: credit.meterId, amount: credit.units, externalId: grantKey(provider, move.orderId, credit.meterId), source: credit.source, rollover: credit.rollover, orderId: move.orderId, ...forSubscription, ...period })
+  }
+  if (move.subscriptionId !== null && move.periodStart !== null) await payMonths(ctx, entityId, move.subscriptionId, move.orderId, move.periodStart, move.periodEnd)
+}
+
+/**
+ * Name an order that lands after the months it pays for as their payer: a
+ * yearly plan's months the cycle granted in its period before the order
+ * was recorded, so a refund or a dispute of it takes them back. A day's
+ * slack before the period, as the cycle reads it.
+ */
+async function payMonths(ctx: MutationCtx, entityId: string, subscriptionId: string, orderId: string, periodStart: number, periodEnd: number | null): Promise<void> {
+  const unpaid = await ctx.db.query('billingCreditGrants').withIndex('userId_orderId', q => q.eq('userId', entityId).eq('orderId', undefined)).collect()
+  for (const grant of unpaid) {
+    const inPeriod = grant.at >= periodStart - DAY_MS && (periodEnd === null || grant.at < periodEnd)
+    if (grant.source === 'plan' && grant.subscriptionId === subscriptionId && grant.closed === undefined && inPeriod) await ctx.db.patch('billingCreditGrants', grant._id, { orderId })
   }
 }
 

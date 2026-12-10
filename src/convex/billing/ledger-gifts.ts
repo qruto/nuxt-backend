@@ -1,22 +1,32 @@
 import { backendError } from '../core/errors.js'
 import { logBackend } from '../core/log.js'
 import { withCheckoutReturn } from './checkout.js'
-import { commerceCall, type CommerceMode, polarOnly, pricesManyCurrencies } from './commerce.js'
+import { adapterCall, type BillingAdapter, polarOnly, pricesManyCurrencies } from './adapter.js'
 import type { BillingContext } from './context.js'
-import type { NeutralOrder } from './providers/types.js'
 import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
 import type { GiftRecord } from './types/records.js'
 
-// Gifts on an adapter provider (Stripe Managed Payments, Dodo, Creem): a
+// Gifts where the backend keeps the records (Stripe Managed Payments, Dodo, Creem): a
 // credit pack, never a plan pass. The purchaser buys the pack itself, on
 // their own billing entity, with the gift's id in the checkout's metadata
 // and codes kept off the page: the receipt is theirs, and the order is
-// recorded on their entity, but its credits are not granted to them. The
+// recorded on their entity, but its credits are not granted to them (the
+// pipeline skips a gift's order; this grants it when it bought none). The
 // recipient's claim needs no checkout: the backend component's ledger
 // grants the pack's credits to the entity they claim into, once, under the
 // gift's own key, as many as the pack held when it was bought. A refund or
 // a dispute of the purchase before the claim voids the gift; one after it
 // leaves the credits with the recipient, as on Polar.
+
+/** A paid order as the gift checks read it: the records' row. */
+export interface GiftOrder {
+  orderId: string
+  entityId: string
+  productId: string | null
+  amount: number
+  currency: string
+  metadata: Record<string, string>
+}
 
 /** A gift purchase's paid order, as the shared checks read it. */
 export interface GiftPaidOrder {
@@ -26,7 +36,7 @@ export interface GiftPaidOrder {
 }
 
 /** What the rest of the gift flow hands the adapter's half. */
-export interface CommerceGiftKit {
+export interface LedgerGiftKit {
   deliver: (ctx: RunWriteCtx, gift: GiftRecord) => Promise<void>
   recordGift: (ctx: RunWriteCtx, entityId: string | undefined, event: Parameters<BillingContext['recordEvent']>[2]) => Promise<void>
   recordClaimed: (ctx: RunWriteCtx, gift: GiftRecord, entityId: string, userId: string | undefined) => Promise<void>
@@ -36,10 +46,10 @@ export interface CommerceGiftKit {
 /** What the purchaser reads when they have not paid for anything yet. */
 const NO_EARLIER_ORDER = 'Gifts open after your first purchase. Buy a plan or a credit pack first, then send one.'
 
-/** The adapter's half of gifts, for one `setupBilling` call in adapter mode. */
-export function createCommerceGifts(context: BillingContext, mode: CommerceMode, kit: CommerceGiftKit) {
-  const gifts = context.components.backend.gifts
-  const { refs, name } = mode
+/** The half of gifts where the backend keeps the records, for one `setupBilling` call. */
+export function createLedgerGifts(context: BillingContext, adapter: BillingAdapter, kit: LedgerGiftKit) {
+  const { gifts, records, ledger } = context.components.backend
+  const { name } = adapter
 
   /**
    * Refuse what a gift is only on Polar: a plan pass, a currency picked at
@@ -49,7 +59,7 @@ export function createCommerceGifts(context: BillingContext, mode: CommerceMode,
   const requireSupported = (args: { plan?: string, currency?: string }): void => {
     if (name === 'creem') throw polarOnly(name, 'a gift')
     if (args.plan !== undefined) throw polarOnly(name, 'a plan as a gift')
-    if (args.currency !== undefined && pricesManyCurrencies(mode.config.definition)) throw polarOnly(name, 'choosing the currency at checkout')
+    if (args.currency !== undefined && pricesManyCurrencies(adapter.config.definition)) throw polarOnly(name, 'choosing the currency at checkout')
   }
 
   /**
@@ -59,31 +69,33 @@ export function createCommerceGifts(context: BillingContext, mode: CommerceMode,
    */
   const requireEarlierOrder = async (ctx: RunQueryCtx, entityIds: readonly string[]): Promise<void> => {
     for (const entityId of entityIds) {
-      const { page } = await ctx.runQuery(refs.listOrders, { entityId, paginationOpts: { numItems: 10, cursor: null } })
+      const { page } = await ctx.runQuery(records.ordersOf, { entityId, paginationOpts: { numItems: 10, cursor: null } })
       if (page.some(order => (order.status === 'paid' || order.status === 'partially_refunded') && order.amount > 0)) return
     }
     throw backendError('forbidden', { reason: 'gift_refused', message: NO_EARLIER_ORDER }, NO_EARLIER_ORDER)
   }
 
   /** The purchaser's checkout of the pack, for their own entity, the gift in its metadata and no code on the page. */
-  const openCheckout = async (ctx: RunQueryCtx, input: { giftId: string, productId: string, entityId: string, email?: string, successUrl: string, metadata?: Record<string, string> }): Promise<{ url: string }> => {
-    const providerCustomerId = await ctx.runQuery(refs.customerOf, { entityId: input.entityId, provider: name })
-    const session = await commerceCall('gift checkout', () => mode.client().createCheckout({
+  const openCheckout = async (ctx: RunWriteCtx, input: { giftId: string, productId: string, entityId: string, email?: string, successUrl: string, metadata?: Record<string, string> }): Promise<{ url: string }> => {
+    const customerId = await ctx.runQuery(records.customerOf, { entityId: input.entityId, provider: name })
+    const key = `gift:${input.giftId}`
+    // A gift is bought at its price: no code is passed, and none is taken where the provider lets the checkout say so.
+    const session = await adapterCall('gift checkout', () => adapter.client().createCheckout({
       productId: input.productId,
       kind: 'one_time',
-      customer: { entityId: input.entityId, ...(input.email ? { email: input.email } : {}), ...(providerCustomerId ? { providerCustomerId } : {}) },
+      entity: { id: input.entityId, kind: context.billTo === 'user' ? 'user' : 'workspace', email: input.email ?? '' },
+      ...(customerId ? { customerId } : {}),
       successUrl: withCheckoutReturn(input.successUrl, input.giftId),
-      // A gift is bought at its price: a code on it would turn a discount into credits for someone else.
-      allowDiscountCodes: false,
       metadata: { ...input.metadata, giftId: input.giftId },
-      idempotencyKey: `gift:${input.giftId}`,
+      idempotencyKey: key,
     }))
+    await ctx.runMutation(records.recordCheckout, { provider: name, entityId: input.entityId, productId: input.productId, key, checkoutId: session.id, url: session.url, expiresAt: session.expiresAt })
     return { url: session.url }
   }
 
   /** A pack's credits as the catalog has them now: what a gift bought today holds. */
   const packCredits = (packKey: string | undefined): NonNullable<GiftRecord['packCredits']> | undefined => {
-    const pack = packKey ? mode.config.definition.packs?.[packKey] : undefined
+    const pack = packKey ? adapter.config.definition.packs?.[packKey] : undefined
     return pack ? { meter: pack.credits.meter, units: pack.credits.units, rollover: pack.credits.rollover ?? true } : undefined
   }
 
@@ -101,7 +113,7 @@ export function createCommerceGifts(context: BillingContext, mode: CommerceMode,
     // A cancellation after a failed refund is a new attempt: under the same key Stripe would answer the failed one again.
     const idempotencyKey = `gift:${gift.id}:refund${gift.refundFailedAt === undefined ? '' : `:${gift.refundFailedAt}`}`
     try {
-      const made = await commerceCall('gift refund', () => mode.client().refundOrder({ orderId, reason: reason === 'cancel' ? 'Gift cancelled by its sender' : 'Gift over its limit', idempotencyKey }))
+      const made = await adapterCall('gift refund', () => adapter.client().refundOrder({ orderId, reason: reason === 'cancel' ? 'Gift cancelled by its sender' : 'Gift over its limit', idempotencyKey }))
       if (made.status === 'failed') {
         throw backendError('unavailable', { service: 'billing', reason: 'refund_refused' }, `[nuxt-backend] ${name} declined the gift refund: it failed at once, so nothing was refunded and the gift stays as it was. Its refund on the payment in the ${name} dashboard says why: settle that and cancel again, or refund the purchaser outside ${name}.`)
       }
@@ -143,9 +155,9 @@ export function createCommerceGifts(context: BillingContext, mode: CommerceMode,
       throw backendError('forbidden', { reason: 'gift_refunded' }, '[nuxt-backend] claimGift: this gift is being cancelled by its sender, so it can\'t be received.')
     }
     const externalId = `gift:${gift.id}`
-    const { granted } = await ctx.runMutation(refs.grantCredits, { userId: entityId, meterId: credits.meter, amount: credits.units, externalId, source: 'pack', rollover: credits.rollover })
+    const { granted } = await ctx.runMutation(ledger.grantCredits, { userId: entityId, meterId: credits.meter, amount: credits.units, externalId, source: 'pack', rollover: credits.rollover })
     // A claim racing this one into another workspace granted first: the gift records where the credits went.
-    const credited = granted ? entityId : (await ctx.runQuery(refs.grantedTo, { externalId }) ?? entityId)
+    const credited = granted ? entityId : (await ctx.runQuery(ledger.grantedTo, { externalId }) ?? entityId)
     await ctx.runMutation(gifts.markClaimed, { giftId: gift.id, userId: recipient.userId, entityId: credited })
     await kit.recordClaimed(ctx, gift, credited, recipient.userId)
     return { url: null }
@@ -157,47 +169,47 @@ export function createCommerceGifts(context: BillingContext, mode: CommerceMode,
   }
 
   /**
-   * A paid order on the adapter's webhook: whether it bought a gift, so its
-   * pack is not granted to the purchaser. A gift's own purchase (its pack,
+   * A paid order the pipeline recorded, which names a gift: the pipeline
+   * granted its pack to nobody. A gift's own purchase (its pack,
    * on the purchaser's entity, at a price above zero) is checked against
    * the caps, marked paid and delivered; a refund or a dispute that came
    * before it voids it instead. An order that names a gift it did not buy,
    * or a second one for a gift paid already, grants its pack to whoever
-   * paid, as any pack's order does; a gift voided before it was paid (over
-   * its cap, or refunded first) grants nothing on a redelivery. `ledger` is
-   * the order as recorded.
+   * paid, under the key the pipeline grants a pack's order by; a gift
+   * voided before it was paid (over its cap, or refunded first) grants
+   * nothing on a run again. `status` is the order's as recorded now.
    */
-  const orderPaid = async (ctx: RunWriteCtx, order: NeutralOrder, ledger: { status: string } | null): Promise<boolean> => {
+  const orderPaid = async (ctx: RunWriteCtx, order: GiftOrder & { status: string }, grantToPayer: () => Promise<void>): Promise<void> => {
     const giftId = order.metadata.giftId
-    if (!giftId) return false
+    if (!giftId) return
     const gift = await ctx.runQuery(gifts.get, { giftId })
     if (!gift || !isPurchase(gift, order)) {
       logBackend('warn', 'billing.gift_unverified', 'A paid order named a gift it did not buy (another product, customer or order), so its pack went to whoever paid.')
-      return false
+      await grantToPayer()
+      return
     }
-    const current = gift.status === 'pending' ? await payPending(ctx, gift, order, ledger) : gift
-    if (current?.status === 'paid' && current.billingOrderId === order.id) await kit.deliver(ctx, current)
-    return true
+    const current = gift.status === 'pending' ? await payPending(ctx, gift, order) : gift
+    if (current?.status === 'paid' && current.billingOrderId === order.orderId) await kit.deliver(ctx, current)
   }
 
   /** Whether `order` is the gift's own purchase: its pack, on the purchaser's entity, above zero, and no other order paid it. */
-  const isPurchase = (gift: GiftRecord, order: NeutralOrder): boolean =>
+  const isPurchase = (gift: GiftRecord, order: GiftOrder): boolean =>
     order.productId === gift.giftProductId && order.entityId === gift.purchaserEntityId && order.amount > 0
-    && (gift.billingOrderId === undefined || gift.billingOrderId === order.id)
+    && (gift.billingOrderId === undefined || gift.billingOrderId === order.orderId)
 
   /**
    * A pending gift's purchase landing: void when the order was reversed
    * first, refunded when over its cap, else paid. `markPaid` itself ends it
-   * refunded when the order was reversed after `ledger` was read. Returns
-   * the gift as it now stands, `null` once it is settled here.
+   * refunded when the order is no longer paid in the records by then.
+   * Returns the gift as it now stands, `null` once it is settled here.
    */
-  const payPending = async (ctx: RunWriteCtx, gift: GiftRecord, order: NeutralOrder, ledger: { status: string } | null): Promise<GiftRecord | null> => {
-    if (ledger && ledger.status !== 'paid') {
+  const payPending = async (ctx: RunWriteCtx, gift: GiftRecord, order: GiftOrder & { status: string }): Promise<GiftRecord | null> => {
+    if (order.status !== 'paid') {
       await voidGift(ctx, gift)
       return null
     }
-    if (await kit.overCap(ctx, gift, { id: order.id, netAmount: order.amount, currency: order.currency })) return null
-    await ctx.runMutation(gifts.markPaid, { giftId: gift.id, billingOrderId: order.id, amount: order.amount, currency: order.currency })
+    if (await kit.overCap(ctx, gift, { id: order.orderId, netAmount: order.amount, currency: order.currency })) return null
+    await ctx.runMutation(gifts.markPaid, { giftId: gift.id, billingOrderId: order.orderId, provider: name, amount: order.amount, currency: order.currency })
     const current = await ctx.runQuery(gifts.get, { giftId: gift.id })
     if (current?.status === 'refunded') await kit.recordGift(ctx, gift.purchaserEntityId, { type: 'gift.refunded', actor: null, targetId: gift.id })
     else if (current?.status === 'paid') await kit.recordGift(ctx, gift.purchaserEntityId, { type: 'gift.purchased', actor: null, targetId: gift.id, data: { amount: order.amount, currency: order.currency } })
@@ -222,4 +234,4 @@ export function createCommerceGifts(context: BillingContext, mode: CommerceMode,
   return { requireSupported, requireEarlierOrder, openCheckout, packCredits, refund, refundFailed, claim, orderPaid, orderReversed }
 }
 
-export type CommerceGifts = ReturnType<typeof createCommerceGifts>
+export type LedgerGifts = ReturnType<typeof createLedgerGifts>

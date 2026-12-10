@@ -8,6 +8,7 @@ import schema from '#hub/component-schema'
 import { api } from '#hub/component-api'
 import { activityOf, type EffectOutbox, runEffects } from '../../src/convex/billing/pipeline/effects'
 import type { Order, Refund, Subscription } from '../../src/convex/billing/providers/records'
+import { readUnreadableDeliveries, type RunComponentQuery } from '../../src/convex/billing/pipeline/unreadable'
 
 // The one mutation of the billing pipeline (components/backend/pipeline.ts)
 // through convex-test: the claim, the order of states, the two-phase read,
@@ -268,6 +269,25 @@ describe('applyDelivery: what could not be read (rule 18)', () => {
     })
     expect((await limited.query(api.pipeline.unreadableDeliveries, { since: 0, limit: 10 })).map(row => row.deliveryId)).toEqual(['wh_3', 'wh_2', 'wh_1'])
     expect((await limited.query(api.pipeline.unreadableDeliveries, { since: T0 + 2 })).map(row => row.deliveryId)).toEqual(['wh_3', 'wh_2'])
+  })
+
+  test('the doctor\'s data: the last 30 days\' unreadable deliveries, counted, the latest first, each object they named once', async () => {
+    const now = T0 + 40 * DAY
+    await t.run(async (ctx) => {
+      await ctx.db.insert('webhookDeliveries', { service: 'billing', deliveryId: 'wh_old', outcome: 'unreadable', note: 'order.paid ord_old', receivedAt: now - 31 * DAY })
+      await ctx.db.insert('webhookDeliveries', { service: 'billing', deliveryId: 'wh_a', type: 'subscription.updated', outcome: 'unreadable', note: 'subscription.updated sub_9', receivedAt: now - 2 * DAY })
+      await ctx.db.insert('webhookDeliveries', { service: 'billing', deliveryId: 'wh_b', outcome: 'unreadable', note: 'subscription.updated sub_9, order.paid ord_2', receivedAt: now - DAY })
+    })
+    const run: RunComponentQuery = (_path, args) => t.query(api.pipeline.unreadableDeliveries, args)
+    expect(await readUnreadableDeliveries(run, now)).toEqual({
+      count: 2,
+      since: now - 30 * DAY,
+      latestAt: now - DAY,
+      deliveries: [expect.objectContaining({ deliveryId: 'wh_b' }), expect.objectContaining({ deliveryId: 'wh_a', type: 'subscription.updated' })],
+      objects: ['subscription.updated sub_9', 'order.paid ord_2'],
+    })
+    // None in the window: the finding passes.
+    expect(await readUnreadableDeliveries(run, now + 30 * DAY)).toBeNull()
   })
 })
 

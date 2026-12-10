@@ -5,7 +5,8 @@ import { type BillingLaunch, billingLaunch } from './launch.js'
 import { BILLING_MANAGER_ROLES, RECENT_SIGN_IN_SECONDS } from '../core/constants.js'
 import { type AdapterFindOne, type CallerRule, callerRefusal, createAccessReads, hasAnyRole, refuseCaller, refuseStaleSignIn, sandboxAdminRefusal } from '../core/policy.js'
 import { createBillingActivity, type RecordBillingEvent } from './activity.js'
-import { catalogProductRows, type CommerceMode, commerceModeOf, refusingPolarClient, serveCatalogProducts } from './commerce.js'
+import { adapterOf, type BillingAdapter, polarOnly } from './adapter.js'
+import { type BillingReads, createBillingReads } from './reads.js'
 import { syncProviderProducts } from './provider-events.js'
 import { markPassing } from './provider-failure.js'
 import { markRateLimited } from './rate-limit.js'
@@ -159,14 +160,18 @@ export interface BillingContext {
   memberRole: (ctx: RunQueryCtx, userId: string, workspaceId: string) => Promise<string | null>
   /** The account as the user table holds it now (role, ban), read once per call; `null` once it is deleted. */
   account: (ctx: RunQueryCtx, userId: string) => Promise<{ role: string, banned: boolean } | null>
+  /** Polar's component client. Where the backend keeps the records it holds no token: read through `reads`, and refuse a Polar-only feature with `polarOnly`. */
   provider: Polar
   /**
-   * Adapter mode (`BILLING_PROVIDER` stripe, dodo or creem): the adapter,
-   * the component's records and the ids in force; `null` on Polar. In
-   * adapter mode `provider` reads the component's tables only: its SDK
-   * client refuses every call.
+   * The provider whose records the backend keeps (`BILLING_PROVIDER`
+   * stripe, dodo or creem): its adapter, the catalog's products and the ids
+   * in force; `null` on Polar.
    */
-  commerce: CommerceMode | null
+  adapter: BillingAdapter | null
+  /** The entity's subscriptions, products and customer, on every provider. */
+  reads: BillingReads
+  /** Refuse what only Polar offers, where another provider sells: `unavailable`, reason `provider_unsupported`. */
+  polarOnly: (what: string) => void
   cache: BillingComponents['backend']['billing']
   providerLib: ProviderLibRefs['lib']
   webhookLog: BillingComponents['backend']['webhooks']
@@ -213,11 +218,11 @@ export function createBillingContext(components: BillingComponents, config: Setu
   const webhookSecret = config.webhookSecret ?? readEnv('BILLING_WEBHOOK_SECRET')
   // A provider on the neutral adapters keeps nothing of the catalog: its
   // definition and the provider's ids stand in for billing sync's map.
-  const commerce = commerceModeOf(components, config, readEnv('BILLING_PROVIDER'), environment, accessToken)
+  const adapter = adapterOf(config, readEnv('BILLING_PROVIDER'), environment, accessToken)
 
   // The generated catalog (billing.generated.ts) supplies the environment's
   // product ids and named credit meters; explicit config wins over it.
-  const catalogIds = commerce ? commerce.ids : config.catalog?.[environment]
+  const catalogIds = adapter ? adapter.ids : config.catalog?.[environment]
   const products = config.products ?? catalogIds?.products
   const retiredProductIds = new Set((catalogIds?.retired ?? []).flatMap(key => Object.values(catalogIds?.plans?.[key] ?? {})))
   const freePlan = freePlanIds(catalogIds)
@@ -358,13 +363,10 @@ export function createBillingContext(components: BillingComponents, config: Setu
   const provider = new Polar(components.polar, {
     products,
     getUserInfo: ctx => requireEntity(ctx, BILLING_ACCESS.provider),
-    organizationToken: accessToken,
+    // Another provider's key is never Polar's: on Stripe, Dodo or Creem its client holds none.
+    organizationToken: adapter ? '' : accessToken,
     server: environment,
   })
-  if (commerce) {
-    provider.polar = refusingPolarClient(commerce.name)
-    serveCatalogProducts(provider, catalogProductRows(commerce.config.definition, commerce.ids))
-  }
   const cache = components.backend.billing
   const providerLib = (components.polar as unknown as ProviderLibRefs).lib
   const webhookLog = components.backend.webhooks
@@ -516,7 +518,11 @@ export function createBillingContext(components: BillingComponents, config: Setu
     memberRole: (ctx, userId, workspaceId) => reads.memberRole(ctx, userId, workspaceId),
     account: (ctx, userId) => reads.account(ctx, userId),
     provider,
-    commerce,
+    adapter,
+    reads: createBillingReads(provider, adapter, components, products),
+    polarOnly: (what) => {
+      if (adapter) throw polarOnly(adapter.name, what)
+    },
     cache,
     providerLib,
     webhookLog,
@@ -524,10 +530,9 @@ export function createBillingContext(components: BillingComponents, config: Setu
     launch,
     requireLaunched,
     unwrapProvider,
-    syncProducts: commerce
-      ? async (ctx) => {
-        for (const product of catalogProductRows(commerce.config.definition, commerce.ids)) await ctx.runMutation(providerLib.updateProduct, { product })
-      }
+    // The catalog in code is the products where the backend keeps the records: nothing to load.
+    syncProducts: adapter
+      ? async () => {}
       : ctx => syncProviderProducts(ctx, async page => unwrapProvider(await productsList(provider.polar, { page, limit: 100 }), 'product sync'), providerLib.updateProduct),
     throttle,
     customerOwner,

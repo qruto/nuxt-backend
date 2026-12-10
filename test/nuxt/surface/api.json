@@ -130,6 +130,7 @@
     "revokeSession",
     "revokeShareLink",
     "runGiftSweep",
+    "runBillingEffects",
     "runReferralSweep",
     "sendAnnouncement",
     "sendEmailPreview",
