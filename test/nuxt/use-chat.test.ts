@@ -104,11 +104,13 @@ describe('useChat', () => {
     open.value = 't2'
     await flushPromises()
     expect(result.threadId.value).toBe('t2')
-    expect(result.canLoadMore.value).toBe(true)
+    expect(result.hasMore.value).toBe(true)
+    expect(result.isLoadingMore.value).toBe(false)
     const watched = vi.spyOn(client, 'watchQuery')
     result.loadMore()
     await flushPromises()
     expect(watched).toHaveBeenCalledWith(api.messages, firstPage('t2', 40), expect.anything())
+    expect(result.isLoadingMore.value).toBe(true)
   })
 
   it('removes a thread, closing it when it was open', async () => {

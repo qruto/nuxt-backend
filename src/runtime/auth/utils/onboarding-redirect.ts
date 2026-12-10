@@ -2,7 +2,7 @@ import { computed, effectScope, watch } from 'vue'
 import type { RouteLocationNormalizedLoaded, Router } from 'vue-router'
 import type { NuxtApp } from '#app'
 import { useAuth } from '../composables/use-auth'
-import { useBackendPagePath } from '../../core/composables/use-backend-page-path'
+import { usePagePath } from '../../core/composables/use-page-path'
 import { useOnboarding } from '../composables/use-onboarding'
 import { useLiveQuery } from '../../core/utils/live-query'
 import { useApiNamespace } from '../../core/utils/namespace'
@@ -54,9 +54,9 @@ export function watchOnboarding({ nuxtApp, router }: WatchOnboarding): () => voi
     void nuxtApp.vueApp.runWithContext(() => nuxtApp.runWithContext(() => {
       const { isSignedIn, impersonating, user } = useAuth()
       const onboarding = useOnboarding()
-      const welcome = useBackendPagePath('welcome')
-      const login = useBackendPagePath('login')
-      const alone = [welcome, useBackendPagePath('acceptInvitation'), login, useBackendPagePath('invite'), useBackendPagePath('waitlist'), useBackendPagePath('keepAccount')]
+      const welcome = usePagePath('welcome')
+      const login = usePagePath('login')
+      const alone = [welcome, usePagePath('acceptInvitation'), login, usePagePath('invite'), usePagePath('waitlist'), usePagePath('keepAccount')]
       const account = useApiNamespace<ConsentsApi>('account')
       const consents = useLiveQuery(account?.getConsents, () => (isSignedIn.value ? {} : 'skip'))
 

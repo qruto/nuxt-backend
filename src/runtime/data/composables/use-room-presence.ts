@@ -24,8 +24,12 @@ export interface UseRoomPresenceReturn {
   members: ComputedRef<RoomMember[] | undefined>
   /** The others online now, for a face pile or "3 people here". */
   others: ComputedRef<RoomMember[]>
-  /** `true` once the room has answered. */
-  ready: ComputedRef<boolean>
+  /**
+   * `true` once the room has answered. Ready at once, with nobody listed, where
+   * nothing is sent: signed out once the session is known, no room named, or
+   * no `backend/presence.ts`.
+   */
+  isReady: ComputedRef<boolean>
 }
 
 /**
@@ -77,10 +81,12 @@ export function useRoomPresence(roomId: MaybeRefOrGetter<string>, options: UseRo
   onScopeDispose(stop)
 
   const members = computed(() => state.value?.value)
+  // Whether the room is joined for the current inputs, as the watch above decides.
+  const joins = () => Boolean(auth.user.value?.id && toValue(roomId) && api.heartbeat)
   const self = computed(() => auth.user.value?.id)
   return {
     members,
     others: computed(() => (members.value ?? []).filter(person => person.online && person.userId !== self.value)),
-    ready: computed(() => members.value !== undefined),
+    isReady: computed(() => (joins() ? members.value !== undefined : !auth.isLoading.value)),
   }
 }

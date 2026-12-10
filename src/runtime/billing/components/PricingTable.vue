@@ -4,7 +4,7 @@ import { useRoute } from '#imports'
 import { formatDate, formatMoney, formatPercent, formatUnitPrice } from '../../core/utils/format'
 import { useBackendConfig } from '../../core/composables/use-backend-config'
 import { asWritten } from '../../core/utils/as-written'
-import { useBackendPagePath } from '../../core/composables/use-backend-page-path'
+import { usePagePath } from '../../core/composables/use-page-path'
 import { useBilling } from '../composables/use-billing'
 import { useCampaign } from '../composables/use-campaign'
 import { useCredits } from '../composables/use-credits'
@@ -153,7 +153,7 @@ const config = useBackendConfig()
 const labels = useLabels('pricing', () => props.labels)
 const { t, locale } = labels
 const unit = useMeterUnit()
-const login = useBackendPagePath('login')
+const login = usePagePath('login')
 const uid = useId()
 
 const pending: Ref<string | null> = ref(null)

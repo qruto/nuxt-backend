@@ -1,7 +1,7 @@
 import { computed, type ComputedRef } from 'vue'
 import { resolveAuthRedirect } from 'nuxt-convex-module/better-auth/client'
 import { useRoute, useRuntimeConfig } from '#imports'
-import { DEFAULT_PAGE_PATHS, useBackendPagePath } from '../../core/composables/use-backend-page-path'
+import { DEFAULT_PAGE_PATHS, usePagePath } from '../../core/composables/use-page-path'
 
 /** A path as the router matches it: no query or hash, no trailing slash, any case. */
 function comparable(path: string): string {
@@ -50,7 +50,7 @@ export function useReturnPath(): ComputedRef<string> {
   const backend = useRuntimeConfig().public.backend as { redirects?: { afterSignIn?: string }, pages?: { login?: string | false } } | undefined
   const after = backend?.redirects?.afterSignIn ?? '/'
   // The sign-in page where the page guard sends a person, and in the active locale.
-  const login = useBackendPagePath('login')
+  const login = usePagePath('login')
   const loginPath = backend?.pages?.login || DEFAULT_PAGE_PATHS.login
   return computed(() => returnPathFrom(route.query.redirect, after, [loginPath, login.value ?? loginPath]))
 }

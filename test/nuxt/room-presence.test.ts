@@ -7,12 +7,14 @@ import { enableAutoUnmount, mount } from '@vue/test-utils'
 // signed-in account, and stops (leaving the room) when either goes.
 
 const userId = ref<string | null>('u_ada')
+const sessionLoading = ref(false)
 interface Started { roomId: MaybeRefOrGetter<string>, userId: string, interval: unknown, stopped: boolean }
 const started: Started[] = []
 const rooms = new Map<string, Array<{ userId: string, online: boolean, lastDisconnected: number, name?: string }>>()
 
 vi.mock('#hub/auth-session', () => ({ useAuthSession: () => ({
   user: computed(() => (userId.value ? { id: userId.value } : null)),
+  isLoading: computed(() => sessionLoading.value),
 }),
 }))
 vi.mock('nuxt-convex-module/presence/client', async () => {
@@ -48,6 +50,7 @@ enableAutoUnmount(afterEach)
 
 beforeEach(() => {
   userId.value = 'u_ada'
+  sessionLoading.value = false
   started.length = 0
   rooms.clear()
 })
@@ -63,7 +66,7 @@ describe('useRoomPresence', () => {
     expect(started).toHaveLength(1)
     expect(started[0]).toMatchObject({ userId: 'u_ada', interval: 5_000 })
     expect(toValue(started[0]!.roomId)).toBe('doc:1')
-    expect(result().ready.value).toBe(true)
+    expect(result().isReady.value).toBe(true)
     expect(result().members.value).toHaveLength(3)
     expect(result().others.value.map(person => person.userId)).toEqual(['u_grace'])
     expect(wrapper.text()).toBe('Grace')
@@ -74,7 +77,8 @@ describe('useRoomPresence', () => {
     const { result } = host('doc:1')
     expect(started).toHaveLength(0)
     expect(result().members.value).toBeUndefined()
-    expect(result().ready.value).toBe(false)
+    // Signed out, nothing is sent: ready, with nobody listed.
+    expect(result().isReady.value).toBe(true)
     userId.value = 'u_ada'
     await nextTick()
     expect(started).toHaveLength(1)
@@ -82,6 +86,15 @@ describe('useRoomPresence', () => {
     await nextTick()
     expect(started[0]!.stopped).toBe(true)
     expect(result().members.value).toBeUndefined()
+  })
+
+  it('is not ready while the session is still read', () => {
+    userId.value = null
+    sessionLoading.value = true
+    const { result } = host('doc:1')
+    expect(result().isReady.value).toBe(false)
+    sessionLoading.value = false
+    expect(result().isReady.value).toBe(true)
   })
 
   it('joins again as the new account when the account changes', async () => {

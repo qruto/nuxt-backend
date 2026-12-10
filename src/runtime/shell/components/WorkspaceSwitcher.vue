@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { usePopoverDisclosure } from '../composables/use-app-shell'
-import { useBackendPagePath } from '../../core/composables/use-backend-page-path'
+import { usePagePath } from '../../core/composables/use-page-path'
 import type { WorkspaceSwitcherProps } from '../../parts'
 
 /**
@@ -16,7 +16,7 @@ defineOptions({ name: 'WorkspaceSwitcher' })
 const props = defineProps<WorkspaceSwitcherProps>()
 const switcher = props.shell.switcher!
 const { t } = switcher.labels
-const settings = useBackendPagePath('settings')
+const settings = usePagePath('settings')
 
 const panel = ref<HTMLElement | null>(null)
 const menu = usePopoverDisclosure(() => void switcher.load())

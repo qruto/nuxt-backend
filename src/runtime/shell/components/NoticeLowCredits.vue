@@ -4,7 +4,7 @@ import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
 import { backendAppConfigDefaults } from '../../config'
 import { busyAttributes } from '../../core/a11y'
 import { useBackendConfig } from '../../core/composables/use-backend-config'
-import { useBackendPagePath } from '../../core/composables/use-backend-page-path'
+import { usePagePath } from '../../core/composables/use-page-path'
 import { useBilling } from '../../billing/composables/use-billing'
 import { useCredits } from '../../billing/composables/use-credits'
 import { useLabels } from '../../core/composables/use-labels'
@@ -70,7 +70,7 @@ const config = useBackendConfig()
 const labels = useLabels('credits')
 const { t, rich } = labels
 const unit = useMeterUnit()
-const pricingPath = useBackendPagePath('pricing')
+const pricingPath = usePagePath('pricing')
 const dismissed = ref(false)
 const pending: Ref<boolean> = ref(false)
 // Why the last top-up failed, worded when it renders.

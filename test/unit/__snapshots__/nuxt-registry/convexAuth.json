@@ -1123,8 +1123,8 @@
   },
   {
     "addImports": {
-      "name": "useBackendPagePath",
-      "from": "<src>/runtime/core/composables/use-backend-page-path"
+      "name": "usePagePath",
+      "from": "<src>/runtime/core/composables/use-page-path"
     }
   },
   {

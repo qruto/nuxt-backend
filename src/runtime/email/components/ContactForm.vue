@@ -77,14 +77,14 @@ const { t, errorMessage } = form.labels
         v-bind="form"
       >
         <label
-          v-if="!form.signedIn.value"
+          v-if="!form.isSignedIn.value"
           data-contact="label-name"
         >
           {{ t('name') }}
           <input v-bind="form.bind.nameInput">
         </label>
         <label
-          v-if="!form.signedIn.value"
+          v-if="!form.isSignedIn.value"
           data-contact="label-email"
         >
           {{ t('email') }}

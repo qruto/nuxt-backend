@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { registryText } from '../../scripts/pages-registry.mjs'
-import { DEFAULT_PAGE_PATHS } from '../../src/runtime/core/composables/use-backend-page-path'
+import { DEFAULT_PAGE_PATHS } from '../../src/runtime/core/composables/use-page-path'
 import { BACKEND_PAGE_DEFS, collectExistingPagePaths, normalizePagePath, pagePathShape, pageRouteRules, privatePagePaths, resolvePagePath, resolvedBackendPages } from '../../src/pages'
 
 describe('resolvePagePath', () => {
@@ -122,7 +122,7 @@ describe('the page registry', () => {
     }
   })
 
-  it('gives the runtime the same default paths (useBackendPagePath, without published ones)', () => {
+  it('gives the runtime the same default paths (usePagePath, without published ones)', () => {
     expect(DEFAULT_PAGE_PATHS).toEqual(Object.fromEntries(BACKEND_PAGE_DEFS.map(def => [def.key, def.defaultPath])))
   })
 })

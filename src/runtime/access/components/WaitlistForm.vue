@@ -75,7 +75,7 @@ const steps: UseWaitlistReturn = {
     if (waitlist.isPending.value) return null
     const place = await waitlist.verify()
     if (place) emit('joined', place)
-    else if (waitlist.signedIn.value) emit('signed-in')
+    else if (waitlist.isSignedIn.value) emit('signed-in')
     else if (waitlist.error.value) emit('error', errorMessage(waitlist.error.value))
     return place
   },

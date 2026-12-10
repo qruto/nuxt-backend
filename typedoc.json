@@ -44,7 +44,7 @@
     "src/runtime/access/composables/use-waitlist-admin.ts",
     "src/runtime/core/composables/use-backend-config.ts",
     "src/runtime/core/composables/use-labels.ts",
-    "src/runtime/core/composables/use-backend-page-path.ts",
+    "src/runtime/core/composables/use-page-path.ts",
     "src/runtime/protection/composables/use-human-check.ts",
     "src/convex/auth/index.ts",
     "src/convex/app.ts",

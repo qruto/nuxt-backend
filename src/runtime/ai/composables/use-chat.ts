@@ -39,7 +39,9 @@ export interface UseChatReturn {
   /** Load older messages of a long thread. */
   loadMore: () => void
   /** Whether older messages are left to load. */
-  canLoadMore: ComputedRef<boolean>
+  hasMore: ComputedRef<boolean>
+  /** `true` while older messages load. */
+  isLoadingMore: ComputedRef<boolean>
   /** Where the last message stands. */
   status: ComputedRef<'idle' | 'sending' | 'streaming' | 'error'>
   /** Why the last message failed, as a catalog error whose message is safe to show; `null` otherwise. */
@@ -125,7 +127,8 @@ export function useChat(chat: ChatApiRefs, options: UseChatOptions = {}): UseCha
     loadMore: () => {
       if (read.data.value && !read.data.value.isDone) size.value += PAGE
     },
-    canLoadMore: computed(() => read.data.value?.isDone === false),
+    hasMore: computed(() => read.data.value?.isDone === false),
+    isLoadingMore: computed(() => size.value > PAGE && read.isLoading.value),
     status: computed(() => {
       if (sending.value) return 'sending'
       if (error.value) return 'error'

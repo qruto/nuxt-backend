@@ -3,7 +3,7 @@ import { navigateTo } from '#imports'
 import { useAuthSession } from '../../auth/utils/auth-session'
 import { useHydrated } from '../../core/utils/hydrated'
 import { workspaceSlug } from '../../auth/utils/slug'
-import { useBackendPagePath } from '../../core/composables/use-backend-page-path'
+import { usePagePath } from '../../core/composables/use-page-path'
 import { type LabelGroupOverrides, useLabels, type UseLabelsReturn, valueLabel } from '../../core/composables/use-labels'
 import { useWorkspace, type Workspace } from '../../auth/composables/use-workspace'
 
@@ -320,12 +320,12 @@ export function useAppShell(options: UseAppShellOptions = {}): UseAppShellReturn
   const hydrated = useHydrated()
   const labels = useLabels('shell', () => toValue(options.labels))
   const { t } = labels
-  const login = useBackendPagePath('login')
+  const login = usePagePath('login')
   const pages = {
-    profile: useBackendPagePath('profile'),
-    security: useBackendPagePath('security'),
-    settings: useBackendPagePath('settings'),
-    admin: useBackendPagePath('admin'),
+    profile: usePagePath('profile'),
+    security: usePagePath('security'),
+    settings: usePagePath('settings'),
+    admin: usePagePath('admin'),
   }
 
   const user = computed(() => auth.user.value as { name?: string | null, email?: string | null, image?: string | null } | null)

@@ -44,11 +44,11 @@ export const DEFAULT_PAGE_PATHS = {
  *
  * @example
  * ```ts
- * const pricing = useBackendPagePath('pricing')
+ * const pricing = usePagePath('pricing')
  * // <NuxtLink :to="pricing">Plans</NuxtLink>
  * ```
  */
-export function useBackendPagePath(page: MaybeRefOrGetter<BackendPageKey>): ComputedRef<string | null> {
+export function usePagePath(page: MaybeRefOrGetter<BackendPageKey>): ComputedRef<string | null> {
   const pages = (useRuntimeConfig().public.backend as { pages?: Partial<Record<BackendPageKey, string | false>> } | undefined)?.pages
   const localePath = (tryUseNuxtApp() as { $localePath?: (path: string) => string } | null)?.$localePath
   return computed(() => {

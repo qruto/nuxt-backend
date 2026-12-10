@@ -2,7 +2,7 @@
 import { computed, h, onMounted, ref, shallowRef, useId } from 'vue'
 import { clearError, navigateTo, useError, useRoute, useRuntimeConfig } from '#imports'
 import { busyAttributes } from '../../core/a11y'
-import { useBackendPagePath } from '../../core/composables/use-backend-page-path'
+import { usePagePath } from '../../core/composables/use-page-path'
 import { useLabels, type BackendLabels, type LabelOverrides } from '../../core/composables/use-labels'
 import { ACCESS_DENIED_REASONS, type AccessDeniedReason } from '../../auth/utils/access-rules'
 import { useAuthSession } from '../../auth/utils/auth-session'
@@ -64,8 +64,8 @@ if (import.meta.dev && props.reason !== undefined && !(ACCESS_DENIED_REASONS as 
 const auth = useAuthSession()
 const labels = useLabels('access', () => props.labels)
 const { t, rich } = labels
-const loginPath = useBackendPagePath('login')
-const settingsPath = useBackendPagePath('settings')
+const loginPath = usePagePath('login')
+const settingsPath = usePagePath('settings')
 const afterSignIn = (useRuntimeConfig().public.backend as { redirects?: { afterSignIn?: string } } | undefined)?.redirects?.afterSignIn ?? '/'
 const route = useRoute()
 const shownError = useError()

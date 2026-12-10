@@ -459,7 +459,7 @@ const waitlistFlow = {
   place: computed(() => world.waitlistPlace.value),
   shareLink: computed(() => (world.waitlistPlace.value?.shareCode ? `/?ref=${world.waitlistPlace.value.shareCode}` : null)),
   isLoading: computed(() => false),
-  signedIn: ref(false),
+  isSignedIn: ref(false),
   // The step a press starts: the flow is busy until it settles, which it never does here.
   join: vi.fn(() => {
     world.waitlistPending.value = true
@@ -660,7 +660,7 @@ const notifications = {
   isLoading: computed(() => world.authLoading.value || world.notificationsLoading.value),
   isPending: computed(() => world.notificationsPending.value),
   isLoadingMore: computed(() => false),
-  canLoadMore: computed(() => world.notifications.value.length > 1),
+  hasMore: computed(() => world.notifications.value.length > 1),
   error: computed(() => world.notificationsError.value),
   markRead: vi.fn(() => {
     world.notificationsPending.value = true

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Comment, computed, inject, useSlots, type VNode } from 'vue'
 import { useHead } from '#imports'
-import type { BackendPageKey } from '../../core/composables/use-backend-page-path'
+import type { BackendPageKey } from '../../core/composables/use-page-path'
 import { useLabels } from '../../core/composables/use-labels'
 import { useFrameNotices } from '../utils/frame-notices'
 import { NOINDEX_META } from '../../auth/utils/page-rules'

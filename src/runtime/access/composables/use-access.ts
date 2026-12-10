@@ -14,7 +14,7 @@ import { awaitable, useLiveQuery } from '../../core/utils/live-query'
 import { combineState } from '../../core/utils/state'
 import { useApiNamespace, useBackendNamespace } from '../../core/utils/namespace'
 import { usePageOrigin } from '../../core/utils/page-origin'
-import { useBackendPagePath } from '../../core/composables/use-backend-page-path'
+import { usePagePath } from '../../core/composables/use-page-path'
 
 export type { AccessConsole, AccessPhaseState, AdmitResult, MemberTicket } from '../../../convex/access/index'
 export type { AccessPhase, InviteKind, InviteStatus } from '../../../convex/access/tickets'
@@ -166,8 +166,8 @@ export interface UseInviteReturn {
 export function useInvite(options: UseInviteOptions = {}): UseInviteReturn {
   const api = useBackendNamespace<AccessApiRefs>('access', 'useInvite', options.api)
   const route = useRoute()
-  const loginPath = useBackendPagePath('login')
-  const landing = useBackendPagePath('referral')
+  const loginPath = usePagePath('login')
+  const landing = usePagePath('referral')
   // A referral is only carried back to a page that can claim it: the referral page, over the app's claim.
   const claims = Boolean(landing.value && useApiNamespace<{ claimReferral?: unknown }>('referrals')?.claimReferral)
   const runCheck = api.checkInvite ? useMutation(api.checkInvite) : null
@@ -402,7 +402,7 @@ export function useMemberTicket(options: UseMemberTicketOptions = {}): UseMember
   const { isPending, run } = actions
   // What `issue` answered, until the live read catches up with it.
   const issued = ref<MemberTicket | null>(null)
-  const invitePath = useBackendPagePath('invite')
+  const invitePath = usePagePath('invite')
   const origin = usePageOrigin()
   const ticket = computed<MemberTicket | null | undefined>(() => {
     if (authLoading.value) return undefined

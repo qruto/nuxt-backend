@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useRoute } from '#imports'
 import EmailUnsubscribe from '../email/components/EmailUnsubscribe.vue'
 import PageFrame from '../shell/components/PageFrame.vue'
-import { useBackendPagePath } from '../core/composables/use-backend-page-path'
+import { usePagePath } from '../core/composables/use-page-path'
 import { useLabels } from '../core/composables/use-labels'
 
 /**
@@ -20,7 +20,7 @@ const route = useRoute()
 const { t } = useLabels('preferences')
 const text = (value: unknown) => (typeof value === 'string' && value ? value : undefined)
 const link = computed(() => ({ token: text(route.query.token), confirm: text(route.query.confirm) }))
-const profile = useBackendPagePath('profile')
+const profile = usePagePath('profile')
 </script>
 
 <template>

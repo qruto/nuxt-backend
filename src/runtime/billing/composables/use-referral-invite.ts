@@ -8,7 +8,7 @@ import { failureOf } from '../../core/utils/backend-error'
 import { awaitable, useLiveQuery } from '../../core/utils/live-query'
 import { useApiNamespace, useBackendNamespace } from '../../core/utils/namespace'
 import { type AccessApiRefs, useAccessPhase } from '../../access/composables/use-access'
-import { useBackendPagePath } from '../../core/composables/use-backend-page-path'
+import { usePagePath } from '../../core/composables/use-page-path'
 import type { ReferralsApiRefs } from './use-referrals'
 
 /**
@@ -103,9 +103,9 @@ export function useReferralInvite(options: UseReferralInviteOptions = {}): UseRe
   const api = useBackendNamespace<ReferralsApiRefs>('referrals', 'useReferralInvite', options.api)
   const auth = inject(ConvexAuthStateKey, null)
   const signedIn = computed(() => auth != null && auth.isAuthenticated.value)
-  const loginPath = useBackendPagePath('login')
-  const landing = useBackendPagePath('referral')
-  const invitePath = useBackendPagePath('invite')
+  const loginPath = usePagePath('login')
+  const landing = usePagePath('referral')
+  const invitePath = usePagePath('invite')
   // An app without backend/access.ts is open, and lacks no file: its phase reads as public, with no warning.
   const access = useAccessPhase({ api: useApiNamespace<AccessApiRefs>('access') ?? {} })
   const { phase, isLoading: phaseLoading } = access

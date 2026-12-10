@@ -9,7 +9,7 @@ import { useActiveLocale } from '../../core/utils/active-locale'
 import { type BackendError, failureOf, isTransient } from '../../core/utils/backend-error'
 import { defineBindings } from '../../core/utils/bindings'
 import { useBackendNamespace } from '../../core/utils/namespace'
-import { useBackendPagePath } from '../../core/composables/use-backend-page-path'
+import { usePagePath } from '../../core/composables/use-page-path'
 import { useHumanCheck } from '../../protection/composables/use-human-check'
 import { type LabelGroupOverrides, useLabels, type UseLabelsReturn } from '../../core/composables/use-labels'
 
@@ -74,7 +74,7 @@ export interface UseReportFormReturn {
   /** `true` while the report is on its way. */
   isPending: ComputedRef<boolean>
   /** Whether a person is signed in. A quick report needs one; signed out, `noticePath` is where to go. */
-  signedIn: ComputedRef<boolean>
+  isSignedIn: ComputedRef<boolean>
   /** `true` while the session is still being read: render a quick report once it is `false`, and a press before then waits for it. */
   isLoading: ComputedRef<boolean>
   /** The reasons offered, in order. */
@@ -219,7 +219,7 @@ export function useReportForm(subject?: MaybeRefOrGetter<ReportFormSubject | nul
   const flag = mode === 'quick' && api.reportContent ? useMutation(api.reportContent) : null
   const human = useHumanCheck()
   const activeLocale = useActiveLocale()
-  const reportPage = useBackendPagePath('report')
+  const reportPage = usePagePath('report')
   const route = useRoute()
   const id = useId() ?? `report-${Math.random().toString(36).slice(2)}`
   const idOf = (part: string) => `${id}-${part}`
@@ -250,7 +250,7 @@ export function useReportForm(subject?: MaybeRefOrGetter<ReportFormSubject | nul
   const error = ref<BackendError | null>(null)
   const anonymous = ref(false)
 
-  const signedIn = computed(() => auth?.isAuthenticated.value === true)
+  const isSignedIn = computed(() => auth?.isAuthenticated.value === true)
   /** The session is still being read: a quick report waits for it. */
   const sessionLoading = computed(() => auth?.isLoading.value === true)
   const reasons = computed<readonly ReportReason[]>(() => {
@@ -358,7 +358,7 @@ export function useReportForm(subject?: MaybeRefOrGetter<ReportFormSubject | nul
       phase.value = 'pending'
       await sessionRead()
     }
-    if (mode === 'quick' && !signedIn.value) return fail(failureOf(backendError('unauthenticated', {}, '[nuxt-backend] Sign in to report content, or use the report form.')))
+    if (mode === 'quick' && !isSignedIn.value) return fail(failureOf(backendError('unauthenticated', {}, '[nuxt-backend] Sign in to report content, or use the report form.')))
     if (mode === 'quick' && !thing) return fail(failureOf(backendError('invalid_input', { field: 'subject' }, '[nuxt-backend] A quick report names the thing: pass it as `{ table, id }`.')))
     if (problem() === false) return false
     const run = mode === 'quick' ? flag : notify
@@ -466,7 +466,7 @@ export function useReportForm(subject?: MaybeRefOrGetter<ReportFormSubject | nul
     mode,
     state: computed(() => phase.value),
     isPending: computed(() => phase.value === 'pending'),
-    signedIn,
+    isSignedIn,
     isLoading: sessionLoading,
     reasons,
     reason,

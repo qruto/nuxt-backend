@@ -5,7 +5,7 @@ import type { AccountDataRecord } from '../../../convex/auth/account/data'
 import { HEALTH_ROUTE } from '../../../convex/core/constants'
 import { BROWSER_STORAGE, browserStorageInUse, capabilityInUse, dataMap, type DataMapGroup, isMerchantName, LEGAL_PAGE_KEYS, type LegalDetails, type LegalPageKey, MERCHANTS, SUBPROCESSORS, subprocessorsInUse } from '../../../convex/auth/account/legal'
 import { useBackendConfig } from '../../core/composables/use-backend-config'
-import { useBackendPagePath } from '../../core/composables/use-backend-page-path'
+import { usePagePath } from '../../core/composables/use-page-path'
 import { type LabelGroupOverrides, useLabels } from '../../core/composables/use-labels'
 import { displayName } from '../../core/utils/format'
 import { useLiveQuery } from '../../core/utils/live-query'
@@ -155,13 +155,13 @@ export function useLegalDocument(page: LegalPageKey, health: Ref<Health | null |
   const ai = computed(() => inUse('ai'))
 
   const paths = {
-    privacy: useBackendPagePath('privacy'),
-    terms: useBackendPagePath('terms'),
-    subprocessors: useBackendPagePath('subprocessors'),
-    accessibility: useBackendPagePath('accessibility'),
-    security: useBackendPagePath('security'),
-    profile: useBackendPagePath('profile'),
-    report: useBackendPagePath('report'),
+    privacy: usePagePath('privacy'),
+    terms: usePagePath('terms'),
+    subprocessors: usePagePath('subprocessors'),
+    accessibility: usePagePath('accessibility'),
+    security: usePagePath('security'),
+    profile: usePagePath('profile'),
+    report: usePagePath('report'),
   }
   /** The other legal pages the app serves, for the links under each. */
   const links = computed<LegalLink[]>(() => LEGAL_PAGE_KEYS.filter(key => key !== page).flatMap((key) => {

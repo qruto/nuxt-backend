@@ -85,17 +85,17 @@ describe('the session', () => {
       },
     }), { global: { provide: { [ConvexAuthStateKey as symbol]: { isLoading: computed(() => !token.value), isAuthenticated: computed(() => token.value), isRefreshing: computed(() => false) } } } })
     expect(auth.isSignedIn.value).toBe(true)
-    expect(auth.isReady.value).toBe(false)
+    expect(auth.isAuthenticated.value).toBe(false)
     token.value = true
-    expect(auth.isReady.value).toBe(true)
+    expect(auth.isAuthenticated.value).toBe(true)
     // Signed out, nothing is ready, whatever the connection still holds.
     backend.signOut()
     await nextTick()
-    expect(auth.isReady.value).toBe(false)
+    expect(auth.isAuthenticated.value).toBe(false)
     // On the mock's own connection, ready as soon as signed in.
     backend.signIn({ name: 'Grace' })
     await nextTick()
-    expect(inSetup(() => usePublicAuth()).isReady.value).toBe(true)
+    expect(inSetup(() => usePublicAuth()).isAuthenticated.value).toBe(true)
   })
 
   it('records how the account signed in, as Better Auth does, and the form reads it', async () => {

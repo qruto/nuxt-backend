@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { reloadNuxtApp } from '#imports'
 import { busyAttributes } from '../../core/a11y'
-import { useBackendPagePath } from '../../core/composables/use-backend-page-path'
+import { usePagePath } from '../../core/composables/use-page-path'
 import { useLabels } from '../../core/composables/use-labels'
 import { useAuthSession } from '../../auth/utils/auth-session'
 import { useHydrated } from '../../core/utils/hydrated'
@@ -34,7 +34,7 @@ const emit = defineEmits({
 
 const auth = useAuthSession()
 const { t, errorMessage, locale } = useLabels('impersonation')
-const adminPath = useBackendPagePath('admin')
+const adminPath = usePagePath('admin')
 const shown = useShownFirst('impersonation')
 // The end is a time of day in the browser's own zone, which the server does
 // not know: it shows once the notice is in the browser.

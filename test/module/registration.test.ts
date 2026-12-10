@@ -109,7 +109,7 @@ const COMPOSABLE_NAMES = [
   'formatMoney',
   'useBackendConfig',
   'useLabels',
-  'useBackendPagePath',
+  'usePagePath',
   'useReturnPath',
   'useEmailStatus',
   'useExperiment',

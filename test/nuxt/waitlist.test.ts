@@ -233,7 +233,7 @@ describe('useWaitlist', () => {
     waitlist.email.value = 'ada@example.com'
     waitlist.step.value = 'verify'
     expect(await waitlist.verify()).toBeNull()
-    expect(waitlist.signedIn.value).toBe(true)
+    expect(waitlist.isSignedIn.value).toBe(true)
     expect(sessionRefetch).toHaveBeenCalled()
   })
 

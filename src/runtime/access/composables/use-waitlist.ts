@@ -126,7 +126,7 @@ export interface UseWaitlistReturn {
   /** `true` once `leave` took the person off the list, until a code checks or a status link is read again. */
   left: Readonly<Ref<boolean>>
   /** `true` once the code signed the person in instead: they hold a ticket, or the app is no longer in early access. */
-  signedIn: Ref<boolean>
+  isSignedIn: Ref<boolean>
   /**
    * Ask for a code: the answers are checked and kept, the bot check passes,
    * and a code goes to the address → `verify`. Never rejects: a failure is
@@ -239,7 +239,7 @@ export function useWaitlist(options: UseWaitlistOptions = {}): UseWaitlistReturn
   // The key the join answered: the code check carries it, so only this browser's join applies.
   let joinKey: string | undefined
   const ref_ = ref<string | null>(options.ref === undefined ? referralFromAddress(route) : options.ref)
-  const signedIn = ref(false)
+  const isSignedIn = ref(false)
   const { isPending: pending, error, retryAfter, run, clearError, refuse, restart } = stepState()
 
   // The person's own standing: what the code's check showed, then the live
@@ -314,7 +314,7 @@ export function useWaitlist(options: UseWaitlistOptions = {}): UseWaitlistReturn
         return
       }
       // A ticket, or an app that opened: the code signed the person in.
-      signedIn.value = true
+      isSignedIn.value = true
       await current(auth.session.value.refetch())
     })
     return result
@@ -370,7 +370,7 @@ export function useWaitlist(options: UseWaitlistOptions = {}): UseWaitlistReturn
     isReady: live.isReady,
     linkChecked,
     left,
-    signedIn,
+    isSignedIn,
     join,
     verify,
     status,

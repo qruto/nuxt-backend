@@ -26,7 +26,7 @@
 import { computed, inject, onMounted, ref, watch } from 'vue'
 import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
 import { useAccessPhase } from '../composables/use-access'
-import { useBackendPagePath } from '../../core/composables/use-backend-page-path'
+import { usePagePath } from '../../core/composables/use-page-path'
 import { useLabels } from '../../core/composables/use-labels'
 import { useReturnPath } from '../../auth/composables/use-return-path'
 import { keptStatusToken, useWaitlist, type WaitlistPlace } from '../composables/use-waitlist'
@@ -36,8 +36,8 @@ import { keptStatusToken, useWaitlist, type WaitlistPlace } from '../composables
 const waitlist = useWaitlist({ ref: null, statusLink: true })
 const { phase, isLoading: phaseLoading } = useAccessPhase()
 const { t } = useLabels('waitlist')
-const loginPath = useBackendPagePath('login')
-const invitePath = useBackendPagePath('invite')
+const loginPath = usePagePath('login')
+const invitePath = usePagePath('invite')
 const home = useReturnPath()
 const auth = inject(ConvexAuthStateKey, null)
 const signedIn = computed(() => auth != null && auth.isAuthenticated.value)
