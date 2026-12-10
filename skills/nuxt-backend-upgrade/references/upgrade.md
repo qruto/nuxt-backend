@@ -79,3 +79,5 @@ agent files and skills.
 | `useSandboxInbox({ address, ...options })` | `useSandboxInbox(address, options)` | reshaped | the subject is positional: the address leaves the options and comes first |
 | `useWorkflowStatus(query, { workflowId })` | `useWorkflowStatus(query, workflowId)` | reshaped | the subject is positional: the id leaves its object and follows the query |
 | `useUploadField({ claim, ...options })` | `useUploadField(claim, options)` | reshaped | the subject is positional: the claim leaves the options and comes first |
+| `useFlag(key, options)` | `useFlag(key, options)` | reshaped | returns one `ComputedRef<boolean>` where 0.6 returned `{ isEnabled, isLoading, error }`: read the ref itself |
+| `listError` | `error` | removed | `useSessions()` returns one `error`, the latest failure: a read that fails after an action did takes it over |

@@ -515,7 +515,6 @@ const sessions = {
   isLoading: world.sessionsLoading,
   isPending: computed(() => false),
   error: world.sessionsError,
-  listError: world.sessionsError,
   revoke: vi.fn(never),
   revokeOthers: vi.fn(never),
 }

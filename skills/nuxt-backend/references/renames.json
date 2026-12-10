@@ -576,6 +576,42 @@
       ],
       "match": "\\buseUploadField\\(\\s*\\{",
       "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "composable",
+      "from": "useFlag(key, options)",
+      "to": "useFlag(key, options)",
+      "change": "reshaped",
+      "section": "Composables take their subject first, and billing reads one query",
+      "note": "returns one `ComputedRef<boolean>` where 0.6 returned `{ isEnabled, isLoading, error }`: read the ref itself",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\buseFlag\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "composable",
+      "from": "listError",
+      "to": "error",
+      "change": "removed",
+      "section": "Composables take their subject first, and billing reads one query",
+      "note": "`useSessions()` returns one `error`, the latest failure: a read that fails after an action did takes it over",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\blistError\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
     }
   ]
 }

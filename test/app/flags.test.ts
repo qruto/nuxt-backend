@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
-import { defineComponent, h, nextTick } from 'vue'
+import { defineComponent, h, isRef, nextTick } from 'vue'
 import { clearNuxtData } from '#app'
 import type { FlagValues } from 'nuxt-backend/flags'
 import { createBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
@@ -30,8 +30,8 @@ const values = (flags: Record<string, boolean>, maintenance: FlagValues['mainten
 const Page = defineComponent({
   props: { flag: { type: String, required: true } },
   setup(props) {
-    const { isEnabled, isLoading } = useFlag(() => props.flag)
-    return () => h('p', { 'data-loading': isLoading.value || undefined }, isEnabled.value ? 'New editor' : 'Classic editor')
+    const isNewEditor = useFlag(() => props.flag)
+    return () => h('p', isNewEditor.value ? 'New editor' : 'Classic editor')
   },
 })
 
@@ -67,6 +67,20 @@ describe('useFlag, on the backend mock', () => {
     backend.state.queries['flags:getFlags'] = values({ newEditor: true })
     await flushPromises()
     expect(page.text()).toBe('New editor')
+  })
+
+  it('returns one ref, never a promise to wait on', async () => {
+    let flag!: ReturnType<typeof useFlag>
+    await mountSuspended(defineComponent({
+      setup() {
+        flag = useFlag('newEditor')
+        return () => h('p')
+      },
+    }))
+    expect(isRef(flag)).toBe(true)
+    expect('then' in flag).toBe(false)
+    await flushPromises()
+    expect(flag.value).toBe(true)
   })
 })
 

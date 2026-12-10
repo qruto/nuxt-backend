@@ -133,6 +133,14 @@ describe('the client field renames', () => {
       finds: ['const field = useUploadField({ claim: id => attach({ id }) })'],
       skips: ['const field = useUploadField(id => attach({ id }), { accept: \'image/*\' })'],
     },
+    'listError': {
+      finds: ['const { sessions, listError } = useSessions()', 'sessions.listError.value'],
+      skips: ['const { sessions, error } = useSessions()', 'const listErrors = []'],
+    },
+    'useFlag(key, options)': {
+      finds: ['const { isEnabled } = useFlag(\'beta\')', 'useFlag(key, { server: false })'],
+      skips: ['const flags = useAdminFlags()'],
+    },
     'useAdmin()': {
       finds: ['const admin = useAdmin({ search })', 'const { users, ban } = useAdmin()'],
       skips: ['const flags = useAdminFlags()', 'const admin = useAdminDirectory({ search })', 'const role = isAdmin(user)'],

@@ -56,19 +56,6 @@ The functions re-exported from your `backend/flags.ts`.
 
 ***
 
-### UseFlagReturn
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="isenabled"></a> `isEnabled` | `ComputedRef`\<`boolean`\> | Whether the flag is on for the signed-in person (or the visitor), live. `false` until it is read, and for a flag the app does not declare. |
-| <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` until the flags are first read. |
-| <a id="isready"></a> `isReady` | `ComputedRef`\<`boolean`\> | `true` once the first read has landed without an error, telling "nothing yet" from "nothing". |
-| <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the flags could not be read, else `null`. The read never throws. |
-
-***
-
 ### UseAdminFlagsOptions
 
 #### Properties
@@ -86,10 +73,10 @@ The functions re-exported from your `backend/flags.ts`.
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="flags"></a> `flags` | `ComputedRef`\<[`AdminFlag`](/docs/reference/api/flags#adminflag)[] \| `undefined`\> | Every flag with its default and override, the package's own first, live: `[]` for a caller who is no administrator, `undefined` while it is read. |
-| <a id="isloading-1"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` while the list is first read. |
-| <a id="isready-1"></a> `isReady` | `ComputedRef`\<`boolean`\> | `true` once the first read has landed without an error, telling "nothing yet" from "nothing". |
+| <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` while the list is first read. |
+| <a id="isready"></a> `isReady` | `ComputedRef`\<`boolean`\> | `true` once the first read has landed without an error, telling "nothing yet" from "nothing". |
 | <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while a change is saved. |
-| <a id="error-1"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last change failed, else why the list could not be read (`forbidden` for a caller who is no administrator), else `null`. Reads never reject. |
+| <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last change failed, else why the list could not be read (`forbidden` for a caller who is no administrator), else `null`. Reads never reject. |
 | <a id="setflag-1"></a> `setFlag` | (`key`, `override`) => `Promise`\<`void`\> | Store a flag's override: on or off for everyone, its targets and its rollout; `null` removes it, so the flag holds its default. Takes a recent sign-in (`useReauthentication().withReauthentication` asks for one). Rejects on failure. |
 
 ## Functions
@@ -97,13 +84,18 @@ The functions re-exported from your `backend/flags.ts`.
 ### useFlag()
 
 ```ts
-function useFlag(key, options?): UseFlagReturn;
+function useFlag(key, options?): ComputedRef<boolean>;
 ```
 
 Whether a feature flag is on for whoever is looking: their account,
 their active workspace and their plan, as `backend/flags.ts` declares
 the flag and the admin console overrides it. One of the package's own
 reads too: `useFlag('pause_checkout')` is on while checkout is paused.
+
+Returns one ref, live: `true` while the flag is on for the signed-in
+person (or the visitor), `false` until the flags are read, after a failed
+read, and for a flag the app does not declare. It is not awaitable: a
+flag that is not read yet reads off.
 
 Rendered on the server: the flags ride in the page's payload, so the
 HTML already shows the flag as it is, and the read then stays live. Every
@@ -119,16 +111,16 @@ the server decides with `flags.requireFlag`.
 
 #### Returns
 
-[`UseFlagReturn`](#useflagreturn)
+`ComputedRef`\<`boolean`\>
 
 #### Example
 
 ```vue
 <script setup lang="ts">
-const { isEnabled } = useFlag('newEditor')
+const isNewEditor = useFlag('newEditor')
 </script>
 <template>
-  <NewEditor v-if="isEnabled" />
+  <NewEditor v-if="isNewEditor" />
   <ClassicEditor v-else />
 </template>
 ```

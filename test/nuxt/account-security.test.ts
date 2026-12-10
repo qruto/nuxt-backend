@@ -290,7 +290,6 @@ describe('useSessions', () => {
     expect(sessions.sessions.value).toBeUndefined()
     expect(sessions.isLoading.value).toBe(true)
     expect(sessions.error.value).toBeNull()
-    expect(sessions.listError.value).toBeNull()
     authLoading.value = false
     await nextTick()
     expect(sessions.sessions.value?.map(session => session.id)).toEqual(['s-current', 's-other'])
@@ -324,10 +323,19 @@ describe('useSessions', () => {
     revokeSessionMutation.mockRejectedValueOnce(new ConvexError({ code: 'rate_limited', retryAfter: 1000 }))
     await sessions.revoke('s-other').catch(() => {})
     expect(sessions.error.value?.code).toBe('rate_limited')
-    // The read's own failure stays apart, for a list that says why it is empty.
-    expect(sessions.listError.value?.code).toBe('unauthenticated')
     await sessions.revoke('s-other')
     expect(sessions.error.value?.code).toBe('unauthenticated')
+  })
+
+  it('says why the list is gone once its read fails after an action did, never the older failure', async () => {
+    const sessions = withSessions()
+    revokeSessionMutation.mockRejectedValueOnce(new ConvexError({ code: 'rate_limited', retryAfter: 1000 }))
+    await sessions.revoke('s-other').catch(() => {})
+    expect(sessions.error.value?.code).toBe('rate_limited')
+    sessionRows.value = new ConvexError({ code: 'unavailable', service: 'backend', reason: 'unexpected' })
+    await nextTick()
+    expect(sessions.sessions.value).toBeUndefined()
+    expect(sessions.error.value?.code).toBe('unavailable')
   })
 
   it('says what to export when revokeSession is missing', async () => {
