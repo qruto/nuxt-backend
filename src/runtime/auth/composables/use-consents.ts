@@ -8,6 +8,7 @@ import type { ConsentsView, ConsentTerms } from '../../../convex/auth/account/in
 import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
 import { useLiveQuery } from '../../core/utils/live-query'
+import { combineState } from '../../core/utils/state'
 import { useApiNamespace } from '../../core/utils/namespace'
 import { useLastSignInState } from '../utils/last-sign-in'
 import { allowedBy, useStorageChoice, writeStorageChoice } from '../utils/storage-choice'
@@ -89,6 +90,10 @@ export interface UseConsentsReturn {
   grant: (kind: string, options?: { age?: number }) => Promise<void>
   /** Withdraw an opt-in. A required kind can't be withdrawn (`invalid_input` on `kind`, reason `required`). Rejects on failure. */
   withdraw: (kind: string) => Promise<void>
+  /** `true` while the consents or the terms are read. */
+  isLoading: ComputedRef<boolean>
+  /** `true` once both have been read. */
+  isReady: ComputedRef<boolean>
   /** `true` while a grant, a withdrawal or a choice of storage runs. */
   isPending: ComputedRef<boolean>
   /** Why the last action failed, else why the consents could not be read, else `null`. */
@@ -175,6 +180,7 @@ export function useConsents(options: UseConsentsOptions = {}): UseConsentsReturn
   const failure = actions.error
 
   const view = computed(() => (signedOut.value ? null : read.data.value ?? null))
+  const reading = combineState({ reads: [read, termsRead], session: { isLoading: computed(() => state != null && state.isLoading.value) } })
 
   const titleOf = (kind: string, title?: string): string => {
     if (title) return title
@@ -268,6 +274,8 @@ export function useConsents(options: UseConsentsOptions = {}): UseConsentsReturn
       if (!withdrawCall) throw new Error('[nuxt-backend] Withdrawing a consent needs `withdrawConsent` re-exported from setupAccount() in backend/account.ts, or pass `{ api }` to useConsents().')
       await withdrawCall({ kind })
     }),
+    isLoading: reading.isLoading,
+    isReady: reading.isReady,
     isPending,
     error: computed(() => (signedOut.value ? null : failure.value ?? read.error.value)),
     storage,

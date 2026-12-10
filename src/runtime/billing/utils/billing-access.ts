@@ -34,7 +34,7 @@ export function useCanManage(getBillingAccess: BillingAccessQuery | undefined): 
  * until the server says otherwise, as `canManage` is: Stripe pauses
  * nothing, Dodo and Creem pause only until resumed.
  */
-export function useBillingAccess(getBillingAccess: BillingAccessQuery | undefined): { canManage: ComputedRef<boolean>, saveOffers: ComputedRef<boolean>, softOptIn: ComputedRef<boolean>, capabilities: ComputedRef<BillingCapabilities | null>, pause: ComputedRef<boolean> } {
+export function useBillingAccess(getBillingAccess: BillingAccessQuery | undefined): { canManage: ComputedRef<boolean>, saveOffers: ComputedRef<boolean>, softOptIn: ComputedRef<boolean>, capabilities: ComputedRef<BillingCapabilities | null>, pause: ComputedRef<boolean>, isLoading: ComputedRef<boolean>, isReady: ComputedRef<boolean> } {
   const auth = inject(ConvexAuthStateKey, null)
   const signedOut = computed(() => auth != null && !auth.isAuthenticated.value)
   const read = getBillingAccess ? useLiveQuery(getBillingAccess, () => (signedOut.value ? 'skip' as const : {})) : null
@@ -51,5 +51,8 @@ export function useBillingAccess(getBillingAccess: BillingAccessQuery | undefine
       const pause = read?.data.value?.capabilities?.pause
       return pause === undefined || pause === 'until-date'
     }),
+    // A backend without the query: nothing to read, ready at once.
+    isLoading: computed(() => read?.isLoading.value ?? false),
+    isReady: computed(() => read?.isReady.value ?? true),
   }
 }

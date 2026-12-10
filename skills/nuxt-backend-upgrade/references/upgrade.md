@@ -152,6 +152,8 @@ agent files and skills.
 | `@error` | `@error` | reshaped | a component's `error` event carries the `BackendError`, `{ code, data, message }`, where it carried the sentence (or, on `<BillingCheckoutLink>` and `<BillingPortalLink>`, the raw thrown value): its `message` is the catalog's English sentence, so show the form's own words with the labels' `errorMessage` |
 | `<Gate> #placeholder` | `<Gate> #loading` | renamed | the slot for while the checks load |
 | `<AccessDenied> #title, #message, #actions` | `<AccessDenied> #header, #default, #footer` | renamed | the heading, why, and the ways on |
+| `<SecuritySettings> #twoFactor` | `<SecuritySettings> #two-factor` | renamed | the authenticator app, kebab-case like every other slot |
+| `<SecuritySettings :sections> 'twoFactor'` | `<SecuritySettings :sections> 'two-factor'` | renamed | the section has its slot's name. It lists every `'twoFactor'` string in a file that renders `<SecuritySettings>` or names `SecuritySection`, wherever the list is built; a list built in another file needs a search of your own |
 | `useWaitlistFormView()` | `injectWaitlistFormContext` | renamed |  |
 | `provideWaitlistFormView(context)` | `provideWaitlistFormContext` | renamed | the same argument |
 | `useAuthFormView(part)` | `injectAuthFormContext` | renamed | the same argument |

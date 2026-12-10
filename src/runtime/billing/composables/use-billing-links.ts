@@ -3,7 +3,7 @@ import { useAction } from 'nuxt-convex-module/client'
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { openUrl } from '../../core/utils/open-url'
-import { useBillingAccess, useCanManage } from '../utils/billing-access'
+import { useBillingAccess } from '../utils/billing-access'
 import { createCheckout, notConfigured } from './billing-provider'
 import type { BillingApi, CheckoutOptions } from './use-billing'
 
@@ -53,6 +53,10 @@ export interface UseBillingCheckoutLinkReturn {
   softOptIn: ComputedRef<boolean>
   /** The opt-out box's value, sent with the checkout while `softOptIn` is on. */
   emailOptOut: Ref<boolean>
+  /** `true` while the person's billing access is read. */
+  isLoading: ComputedRef<boolean>
+  /** `true` once it has been read: `canManage` and `softOptIn` are the server's. */
+  isReady: ComputedRef<boolean>
   /** Whether the session is being created. */
   isPending: Readonly<Ref<boolean>>
   /** Why the last session could not be created, or `null`. */
@@ -74,13 +78,13 @@ export interface UseBillingCheckoutLinkReturn {
 export function useBillingCheckoutLink(productIds: MaybeRefOrGetter<string | string[]>, options: UseBillingCheckoutLinkOptions = {}): UseBillingCheckoutLinkReturn {
   const billing = useBackendNamespace<BillingApi>('billing', 'useBillingCheckoutLink', options.api)
   const checkout = createCheckout(billing)
-  const { canManage, softOptIn } = useBillingAccess(billing.getBillingAccess)
+  const { canManage, softOptIn, isLoading, isReady } = useBillingAccess(billing.getBillingAccess)
   const emailOptOut = ref(false)
   const session = useSessionOpener(() => checkout(toValue(productIds), {
     ...toValue(options.checkout),
     ...(softOptIn.value ? { emailOptOut: emailOptOut.value } : {}),
   }), options.onError)
-  return { canManage, softOptIn, emailOptOut, ...session }
+  return { canManage, softOptIn, emailOptOut, isLoading, isReady, ...session }
 }
 
 export interface UseBillingPortalLinkOptions {
@@ -97,6 +101,10 @@ export interface UseBillingPortalLinkOptions {
 export interface UseBillingPortalLinkReturn {
   /** Whether the person manages the active workspace's billing: anyone else gets no link. */
   canManage: ComputedRef<boolean>
+  /** `true` while the person's billing access is read. */
+  isLoading: ComputedRef<boolean>
+  /** `true` once it has been read: `canManage` is the server's. */
+  isReady: ComputedRef<boolean>
   /** Whether the portal is being opened. */
   isPending: Readonly<Ref<boolean>>
   /** Why the portal could not be opened, or `null`. */
@@ -117,7 +125,7 @@ export interface UseBillingPortalLinkReturn {
 export function useBillingPortalLink(options: UseBillingPortalLinkOptions = {}): UseBillingPortalLinkReturn {
   const billing = useBackendNamespace<BillingApi>('billing', 'useBillingPortalLink', options.api)
   const runPortal = billing.generateCustomerPortalUrl ? useAction(billing.generateCustomerPortalUrl) : null
-  const canManage = useCanManage(billing.getBillingAccess)
+  const { canManage, isLoading, isReady } = useBillingAccess(billing.getBillingAccess)
   const session = useSessionOpener(async () => {
     if (!runPortal) notConfigured('portal')
     const here = typeof window === 'undefined' ? undefined : window.location.href
@@ -126,5 +134,5 @@ export function useBillingPortalLink(options: UseBillingPortalLinkOptions = {}):
     const { url } = await runPortal({ returnUrl })
     openUrl(url, { redirect: toValue(options.redirect) })
   }, options.onError)
-  return { canManage, ...session }
+  return { canManage, isLoading, isReady, ...session }
 }

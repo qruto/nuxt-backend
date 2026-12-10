@@ -47,7 +47,7 @@ export interface AccountDataContext {
   /** What the person typed to confirm a deletion. */
   typed: Ref<string>
   /** The deletion was asked for with the wrong address: the field says so. */
-  mismatched: Ref<boolean>
+  mismatched: Readonly<Ref<boolean>>
   /** The download link, which takes focus once an export is ready. */
   link: Ref<HTMLAnchorElement | null>
 }

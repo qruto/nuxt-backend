@@ -39,6 +39,10 @@ export interface UseAccessDeniedReturn {
   settingsPath: ComputedRef<string | null>
   /** The signed-in person's email, or `null`. */
   email: ComputedRef<string | null>
+  /** `true` while the session is read. */
+  isLoading: ComputedRef<boolean>
+  /** `true` once it has been: `email` is the signed-in person's. */
+  isReady: ComputedRef<boolean>
   /** Whether signing out is on its way. */
   isPending: Readonly<Ref<boolean>>
   /** Why signing out failed; `null` otherwise. */
@@ -121,6 +125,8 @@ export function useAccessDenied(options: UseAccessDeniedOptions = {}): UseAccess
     home,
     settingsPath,
     email,
+    isLoading: computed(() => auth.isLoading.value),
+    isReady: computed(() => !auth.isLoading.value),
     isPending: readonly(isPending),
     error: computed(() => (failure.value === null ? null : failureOf(failure.value))),
     errorText: computed(() => (failure.value === null ? null : labels.errorMessage(failure.value, labels.t('switchAccountFailed')))),

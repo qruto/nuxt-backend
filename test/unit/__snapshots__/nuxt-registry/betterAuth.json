@@ -1231,6 +1231,66 @@
   },
   {
     "addImports": {
+      "name": "useAuthForm",
+      "from": "<src>/runtime/auth/composables/use-auth-form"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useReauthenticateDialog",
+      "from": "<src>/runtime/auth/composables/use-reauthenticate-dialog"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useConsentPrompt",
+      "from": "<src>/runtime/auth/composables/use-consent-prompt"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useOnboardingFlow",
+      "from": "<src>/runtime/auth/composables/use-onboarding-flow"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useAccountData",
+      "from": "<src>/runtime/auth/composables/use-account-data"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useAcceptInvitation",
+      "from": "<src>/runtime/auth/composables/use-accept-invitation"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useProfileSettings",
+      "from": "<src>/runtime/auth/composables/use-profile-settings"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useSecuritySettings",
+      "from": "<src>/runtime/auth/composables/use-security-settings"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useAdminUsers",
+      "from": "<src>/runtime/auth/composables/use-admin-lists"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useAdminWorkspaces",
+      "from": "<src>/runtime/auth/composables/use-admin-lists"
+    }
+  },
+  {
+    "addImports": {
       "name": "useEmailStatus",
       "from": "<src>/runtime/email/composables/use-email-status"
     }

@@ -1,18 +1,10 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { busyAttributes } from '../../../core/a11y'
-import { useLabels, type BackendLabels, type LabelOverrides } from '../../../core/composables/use-labels'
-import { type Passkey, usePasskeys } from '../../composables/use-passkeys'
-import { useReauthentication } from '../../composables/use-reauthentication'
-import { parseUserAgent, type SessionInfo, useSessions } from '../../composables/use-sessions'
-import { useTwoFactor } from '../../composables/use-two-factor'
-import { useAuthSession } from '../../utils/auth-session'
-import { useConfirmation } from '../../../core/utils/confirmation'
+import type { BackendLabels, LabelOverrides } from '../../../core/composables/use-labels'
+import { useSecuritySettings } from '../../composables/use-security-settings'
 import { focusedIn, focusStranded, returnFocus } from '../../../core/utils/focus-return'
-import { DATE_AND_TIME, formatDate } from '../../../core/utils/format'
-import { useSettingsMessage } from '../../utils/settings-message'
 import ConfirmDialog from '../../../core/components/ConfirmDialog.vue'
-import { useSignInAlertsState } from './security-alerts'
 import { provideSecuritySettingsContext, type SecuritySection, type SecuritySettingsSlots, type SecuritySlotContext } from './security-settings'
 import { type BackendError, failureOf } from '../../../core/utils/backend-error'
 
@@ -21,8 +13,10 @@ import { type BackendError, failureOf } from '../../../core/utils/backend-error'
  * rename / remove), active device sessions (revoke one / revoke others),
  * the latest sign-ins from a new device (each signs its session out while
  * it lasts), and signing this browser out. The account's export and its deletion are
- * `<AccountData>`'s, which the security page renders beside it. Built
- * entirely on `useAuth`, `usePasskeys` and `useSessions`.
+ * `<AccountData>`'s, which the security page renders beside it. The logic
+ * is `useSecuritySettings`, so markup of your own can do the same, beside a
+ * `<ReauthenticateDialog>` of its own for the actions that ask for a recent
+ * sign-in.
  *
  * Markup on `data-security` hooks, built from parts (`SecurityPasskeys`,
  * `SecurityTwoFactor`, `SecuritySessions`); replace any region via its slot — each slot receives
@@ -42,7 +36,7 @@ const props = withDefaults(defineProps<{
   confirm?: (message: string) => boolean | Promise<boolean>
   /** Copy for this component, over `appConfig.backend.labels.security` and the translations. */
   labels?: LabelOverrides<BackendLabels['security']>
-}>(), { sections: () => ['passkeys', 'twoFactor', 'sessions', 'alerts', 'danger'], confirm: undefined, labels: undefined })
+}>(), { sections: () => ['passkeys', 'two-factor', 'sessions', 'alerts', 'danger'], confirm: undefined, labels: undefined })
 
 const emit = defineEmits({
   'passkey-added': () => true,
@@ -56,45 +50,16 @@ const emit = defineEmits({
 })
 const slots = defineSlots<SecuritySettingsSlots>()
 
-const auth = useAuthSession()
-const passkeys = usePasskeys()
-const sessions = useSessions()
-const twoFactor = useTwoFactor()
-const alerts = useSignInAlertsState()
-// A recent sign-in, asked for when an action needs one and the session's is older.
-const { withReauthentication } = useReauthentication()
-const labels = useLabels('security', () => props.labels)
-const { t, errorMessage, locale } = labels
-const date = (value: string | number | Date) => formatDate(value, DATE_AND_TIME, locale.value)
-const { note, message } = useSettingsMessage()
-
-/**
- * The actions on their way, by key (`passkey:add`, `session:<id>`, …),
- * oldest first. Each refuses a second press of its own while it runs,
- * however many others started since.
- */
-const running = ref<string[]>([])
-const busy = (key: string) => running.value.includes(key)
-/** Asked before a destructive action: the app's `confirm`, else the component's own dialog. */
-const confirmation = useConfirmation(() => props.confirm)
-/** The actions waiting on the person's confirmation: a second press does not ask again. */
-const confirming = new Set<string>()
+const security = useSecuritySettings({
+  // A getter, so the prop the app passes later is the one asked.
+  get confirm() {
+    return props.confirm
+  },
+  labels: () => props.labels,
+})
+const { passkeys, twoFactor, sessions, alerts, confirmation, message, busy } = security
+const { t } = security.labels
 const root = ref<HTMLElement | null>(null)
-/** Passkey id whose name is being edited inline. */
-const editing = ref<string | null>(null)
-const editName = ref('')
-
-/** Ask before a destructive action, once: `false` while it runs or the question is already open. */
-async function confirmed(key: string, text: string): Promise<boolean> {
-  if (busy(key) || confirming.has(key)) return false
-  confirming.add(key)
-  try {
-    return await confirmation.ask(text)
-  }
-  finally {
-    confirming.delete(key)
-  }
-}
 
 /**
  * After an action, the button pressed may be gone (a revoked session, a
@@ -111,144 +76,67 @@ async function settleFocus(pressed: HTMLElement, section: HTMLElement | null): P
 }
 
 /**
- * Run one action. A second press of a busy button does nothing: the button
- * stays focusable (`aria-disabled`) rather than `disabled`, which would
- * drop focus to the page.
+ * Run one of the composable's actions for the parts: its event once it
+ * happened, `error` when it failed (the message says why), then focus
+ * settles. A second press of a busy button does nothing: the button stays
+ * focusable (`aria-disabled`) rather than `disabled`, which would drop
+ * focus to the page.
  */
-async function run(key: string, action: () => Promise<unknown>, okText?: () => string) {
-  if (busy(key)) return
+async function act(action: () => Promise<boolean>, done?: () => void): Promise<void> {
   // Asked before the action: its outcome may take the button, and its row, away.
   const pressed = focusedIn(root.value)
   const section = pressed?.closest<HTMLElement>('section') ?? null
-  note.value = null
-  running.value = [...running.value, key]
   try {
-    await action()
-    if (okText) note.value = { ok: true, text: okText }
+    if (await action()) done?.()
   }
-  catch (e) {
-    // The sentence the composable's `error` holds for the same failure.
-    note.value = { ok: false, text: () => errorMessage(e) }
-    emit('error', failureOf(e))
-  }
-  finally {
-    running.value = running.value.filter(other => other !== key)
+  catch (cause) {
+    emit('error', failureOf(cause))
   }
   if (pressed) await settleFocus(pressed, section)
 }
 
-const passkeyName = (row: Passkey) => row.name || t('unnamedPasskey')
-const signOut = () => run('sign-out', async () => {
-  await auth.signOut()
-  emit('signed-out')
-})
+const signOut = () => act(security.signOut, () => emit('signed-out'))
 
 const context = computed<SecuritySlotContext>(() => ({
-  user: auth.user.value,
+  user: security.user.value,
   passkeys,
   twoFactor,
   sessions,
   alerts,
   message: message.value,
-  isPending: running.value.length > 0,
-  pendingAction: running.value.at(-1) ?? null,
+  isPending: security.isPending.value,
+  pendingAction: security.pendingAction.value,
   signOut,
 }))
 
-// Passkey-only: the recovery code a switch answered, shown until the page goes.
-const recoveryCode = ref<string | null>(null)
-// The authenticator app: the first code typed, and the backup codes a setup answered, shown until the page goes.
-const twoFactorCode = ref('')
-const backupCodes = ref<string[] | null>(null)
-// Codes belong to the account that asked for them: another account, or signing out, drops them.
-const accountId = () => (auth.user.value as { id?: string } | null | undefined)?.id ?? null
-watch(accountId, () => {
-  backupCodes.value = null
-  twoFactorCode.value = ''
-})
-/** Keep an answer only while the account that asked for it is still the signed-in one. */
-async function forSameAccount<T>(action: () => Promise<T>): Promise<T | undefined> {
-  const askedFor = accountId()
-  const answer = await action()
-  return accountId() === askedFor ? answer : undefined
-}
-
 provideSecuritySettingsContext({
-  labels,
+  labels: security.labels,
   context,
   slots,
   busy,
-  date,
-  editing,
-  editName,
-  passkeyName,
-  addPasskey: () => run('passkey:add', async () => {
-    await withReauthentication(() => passkeys.add())
-    emit('passkey-added')
-  }, () => t('passkeyAdded')),
-  removePasskey: async (row) => {
-    const key = `passkey:remove:${row.id}`
-    if (!(await confirmed(key, t('removeConfirm', { name: passkeyName(row) })))) return
-    await run(key, async () => {
-      await withReauthentication(() => passkeys.remove(row.id))
-      emit('passkey-removed', row.id)
-    })
-  },
-  recoveryCode,
-  setPasskeyOnly: on => run('passkey-only', async () => {
-    const answer = await withReauthentication(() => passkeys.setPasskeyOnly(on))
-    recoveryCode.value = answer.recoveryCode
-  }),
-  twoFactorCode,
-  backupCodes,
-  startTwoFactor: () => run('two-factor:start', async () => {
-    const setup = await forSameAccount(() => withReauthentication(() => twoFactor.start()))
-    if (!setup) return
-    twoFactorCode.value = ''
-    backupCodes.value = setup.backupCodes
-  }),
-  confirmTwoFactor: () => run('two-factor:confirm', async () => {
-    await twoFactor.confirm(twoFactorCode.value)
-    twoFactorCode.value = ''
-    emit('two-factor-enabled')
-  }, () => t('twoFactorEnabled')),
-  disableTwoFactor: async () => {
-    const key = 'two-factor:disable'
-    if (!(await confirmed(key, t('twoFactorDisableConfirm')))) return
-    await run(key, async () => {
-      await withReauthentication(() => twoFactor.disable())
-      backupCodes.value = null
-      emit('two-factor-disabled')
-    }, () => t('twoFactorDisabled'))
-  },
-  regenerateBackupCodes: () => run('two-factor:backup-codes', async () => {
-    const codes = await forSameAccount(() => withReauthentication(() => twoFactor.regenerateBackupCodes()))
-    if (codes) backupCodes.value = codes
-  }),
-  saveRename: row => run(`passkey:rename:${row.id}`, async () => {
-    const name = editName.value.trim()
-    if (name && name !== row.name) await passkeys.rename(row.id, name)
-    editing.value = null
-  }),
+  date: security.date,
+  editing: security.editing,
+  editName: security.editName,
+  passkeyName: security.passkeyName,
+  addPasskey: () => act(security.addPasskey, () => emit('passkey-added')),
+  removePasskey: row => act(() => security.removePasskey(row), () => emit('passkey-removed', row.id)),
+  recoveryCode: security.recoveryCode,
+  setPasskeyOnly: on => act(() => security.setPasskeyOnly(on)),
+  twoFactorCode: security.twoFactorCode,
+  backupCodes: security.backupCodes,
+  startTwoFactor: () => act(security.startTwoFactor),
+  confirmTwoFactor: () => act(security.confirmTwoFactor, () => emit('two-factor-enabled')),
+  disableTwoFactor: () => act(security.disableTwoFactor, () => emit('two-factor-disabled')),
+  regenerateBackupCodes: () => act(security.regenerateBackupCodes),
+  saveRename: row => act(() => security.saveRename(row)),
   // Renaming swaps the name for a field: focus it, since the person asked for it.
   startRename: (row) => {
-    editing.value = row.id
-    editName.value = row.name ?? ''
+    security.startRename(row)
     void nextTick(() => root.value?.querySelector<HTMLElement>('[data-security="input-passkey-name"]')?.focus())
   },
-  revokeSession: (row: SessionInfo) => run(`session:${row.id}`, async () => {
-    await sessions.revoke(row.id)
-    emit('session-revoked', row.id)
-  }),
-  revokeOthers: () => run('sessions:others', async () => {
-    await sessions.revokeOthers()
-    emit('sessions-revoked')
-  }, () => t('othersRevoked')),
-  deviceName: (userAgent) => {
-    const { browser, os } = parseUserAgent(userAgent)
-    if (os) return t('device', { browser: browser ?? t('browser'), os })
-    return browser ?? t('unknownDevice')
-  },
+  revokeSession: row => act(() => security.revokeSession(row), () => emit('session-revoked', row.id)),
+  revokeOthers: () => act(security.revokeOthers, () => emit('sessions-revoked')),
+  deviceName: security.deviceName,
 })
 </script>
 
@@ -257,7 +145,7 @@ provideSecuritySettingsContext({
     ref="root"
     data-backend
     data-security="root"
-    :aria-busy="running.length > 0 ? 'true' : undefined"
+    :aria-busy="security.isPending.value ? 'true' : undefined"
   >
     <template
       v-for="section in sections"
@@ -271,8 +159,8 @@ provideSecuritySettingsContext({
         <SecurityPasskeys :passkeys="passkeys" />
       </slot>
       <slot
-        v-else-if="section === 'twoFactor'"
-        name="twoFactor"
+        v-else-if="section === 'two-factor'"
+        name="two-factor"
         v-bind="context"
       >
         <SecurityTwoFactor :two-factor="twoFactor" />

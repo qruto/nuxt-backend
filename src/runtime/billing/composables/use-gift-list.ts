@@ -61,6 +61,10 @@ export interface UseGiftListOptions {
 /** What the gifts page's markup binds to. */
 export interface UseGiftListReturn {
   state: ComputedRef<GiftListState>
+  /** `true` while the gifts are read. */
+  isLoading: ComputedRef<boolean>
+  /** `true` once they have been read. */
+  isReady: ComputedRef<boolean>
   received: ComputedRef<ReceivedGiftView[]>
   sent: ComputedRef<SentGiftView[]>
   /** The workspaces a received gift can go into: the ones the person manages. Empty when there is nothing to choose. */
@@ -213,6 +217,8 @@ export function useGiftList(options: UseGiftListOptions = {}): UseGiftListReturn
 
   return {
     state,
+    isLoading: gifts.isLoading,
+    isReady: gifts.isReady,
     received,
     sent,
     workspaces,

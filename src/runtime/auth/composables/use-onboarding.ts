@@ -91,7 +91,7 @@ function plainStep(step: string): string {
  * The first run at `/welcome` without its markup: the steps in order, where
  * the person is, moving between them, and the stamp that ends it. Needs
  * `getOnboarding` and `completeOnboarding` re-exported from `account.api` in
- * `backend/account.ts`. `<OnboardingFlow>` is this with the package's steps.
+ * `backend/account.ts`. `useOnboardingFlow` is this with the package's steps, which `<OnboardingFlow>` renders.
  *
  * @example
  * ```vue

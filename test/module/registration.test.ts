@@ -153,6 +153,16 @@ const COMPOSABLE_NAMES = [
   'useCancelFlow',
   'useWithdrawalButton',
   'useHowDidYouHear',
+  'useProfileSettings',
+  'useSecuritySettings',
+  'useAdminUsers',
+  'useAdminWorkspaces',
+  'useAuthForm',
+  'useReauthenticateDialog',
+  'useConsentPrompt',
+  'useOnboardingFlow',
+  'useAccountData',
+  'useAcceptInvitation',
 ]
 
 /** In the registry's order: its page files sorted by name. */

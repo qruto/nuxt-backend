@@ -348,6 +348,28 @@ describe('<AdminUsers>', () => {
     expect(document.activeElement).toBe(drawer.find('[data-admin="close"]').element)
   })
 
+  it('gives focus back to the control focused when a new userId opened the drawer', async () => {
+    answers.set(key('admin:getUser', { userId: 'zed' }), detail(account('zed', { email: 'zed@example.com' })))
+    const wrapper = render(AdminUsers)
+    await flushPromises()
+    // The control that changed the page's ?user=, outside the list.
+    const link = document.createElement('button')
+    document.body.append(link)
+    try {
+      link.focus()
+      await wrapper.setProps({ userId: 'zed' })
+      await flushPromises()
+      const drawer = wrapper.find('[data-admin="drawer"]')
+      expect(document.activeElement).toBe(drawer.find('[data-admin="close"]').element)
+      await drawer.trigger('cancel')
+      await flushPromises()
+      expect(document.activeElement).toBe(link)
+    }
+    finally {
+      link.remove()
+    }
+  })
+
   it('keeps the tab and the linked account when a search shows nothing and a visit is refused for its account', async () => {
     answers.set(key('admin:getUser', { userId: 'zed' }), detail(account('zed')))
     answers.set(key('admin:listUsers', firstPage()), page([]))
@@ -420,6 +442,11 @@ describe('<AdminUsers>', () => {
   it('impersonates an account and reloads the app as it, at the landing', async () => {
     answers.set(key('admin:getUser', { userId: 'ada' }), detail(account('ada')))
     const wrapper = render(AdminUsers, { landing: '/dashboard' })
+    // What the app heard by the time the reload began: the event comes first.
+    let heard: unknown
+    reload.mockImplementationOnce(() => {
+      heard = wrapper.emitted('impersonated')
+    })
     await wrapper.find('[data-admin="view"]').trigger('click')
     await flushPromises()
     const impersonate = wrapper.find('[data-admin="impersonate"]')
@@ -428,6 +455,7 @@ describe('<AdminUsers>', () => {
     await flushPromises()
     expect(client.admin.impersonateUser).toHaveBeenCalledWith({ userId: 'ada' })
     expect(reload).toHaveBeenCalledWith({ path: '/dashboard', force: true })
+    expect(heard).toEqual([['ada']])
   })
 
   it('offers no impersonation of an administrator, and nothing but reading on the caller\'s own account', async () => {
@@ -462,6 +490,10 @@ describe('<AdminWorkspaces>', () => {
       truncated: true,
     } satisfies AdminWorkspaceDetail)
     const wrapper = render(AdminWorkspaces)
+    let heard: unknown
+    reload.mockImplementationOnce(() => {
+      heard = wrapper.emitted('impersonated')
+    })
     expect(wrapper.find('[data-admin="read-only-note"]').exists()).toBe(true)
     await wrapper.find('[data-admin="view"]').trigger('click')
     await flushPromises()
@@ -475,6 +507,7 @@ describe('<AdminWorkspaces>', () => {
     expect(client.admin.impersonateUser).toHaveBeenCalledWith({ userId: 'grace' })
     expect(client.organization.setActive).toHaveBeenCalledWith({ organizationId: 'w1' })
     expect(reload).toHaveBeenCalledWith({ path: '/', force: true })
+    expect(heard).toEqual([['grace', 'w1']])
   })
 })
 

@@ -1305,6 +1305,42 @@
     },
     {
       "release": "0.7.0",
+      "kind": "component",
+      "from": "<SecuritySettings> #twoFactor",
+      "to": "<SecuritySettings> #two-factor",
+      "change": "renamed",
+      "section": "Components say what happened, and `error` carries the failure",
+      "note": "the authenticator app, kebab-case like every other slot",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "<(?:SecuritySettings|security-settings)(?:\\s(?:[^>\"']|\"[^\"]*\"|'[^']*')*)?(?<!/)>(?:(?!</(?:SecuritySettings|security-settings)>)[\\s\\S])*?(?:#|v-slot:)twoFactor\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "component",
+      "from": "<SecuritySettings :sections> 'twoFactor'",
+      "to": "<SecuritySettings :sections> 'two-factor'",
+      "change": "renamed",
+      "section": "Components say what happened, and `error` carries the failure",
+      "note": "the section has its slot's name. It lists every `'twoFactor'` string in a file that renders `<SecuritySettings>` or names `SecuritySection`, wherever the list is built; a list built in another file needs a search of your own",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "(?:<(?:SecuritySettings|security-settings)\\b|\\bSecuritySection\\b)[\\s\\S]*?['\"`]twoFactor['\"`]|['\"`]twoFactor['\"`](?=[\\s\\S]*(?:<(?:SecuritySettings|security-settings)\\b|\\bSecuritySection\\b))",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
       "kind": "export",
       "from": "useWaitlistFormView()",
       "to": "injectWaitlistFormContext",

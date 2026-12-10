@@ -21,6 +21,10 @@ export interface UseWithdrawalButtonReturn {
   period: ComputedRef<WithdrawalPeriod | null | undefined>
   /** Whether the confirm step is open. */
   confirming: Ref<boolean>
+  /** `true` while the period is read. */
+  isLoading: ComputedRef<boolean>
+  /** `true` once it has been read. */
+  isReady: ComputedRef<boolean>
   /** `true` while the withdrawal is on its way. */
   isPending: ComputedRef<boolean>
   /** When the withdrawal was received, epoch ms, once it was. */
@@ -70,6 +74,8 @@ export function useWithdrawalButton(options: UseWithdrawalButtonOptions = {}): U
   return {
     period,
     confirming,
+    isLoading: withdrawal.isLoading,
+    isReady: withdrawal.isReady,
     isPending: withdrawal.isPending,
     withdrawnAt: withdrawal.withdrawnAt,
     error: computed(() => (failure.value !== null ? failureOf(failure.value) : withdrawal.error.value)),

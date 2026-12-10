@@ -80,6 +80,6 @@ export function provideProfileSettingsContext(view: ProfileSettingsContext): voi
 /** @internal */
 export function injectProfileSettingsContext(part: string): ProfileSettingsContext {
   const view = inject(PROFILE_SETTINGS_CONTEXT, null)
-  if (!view) throw new Error(`[nuxt-backend] <${part}> renders inside <ProfileSettings>. To build a profile of your own, use useAccount() and useEmailChange().`)
+  if (!view) throw new Error(`[nuxt-backend] <${part}> renders inside <ProfileSettings>. To build a profile of your own, use useProfileSettings().`)
   return view
 }

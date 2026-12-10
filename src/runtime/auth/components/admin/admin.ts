@@ -1,11 +1,14 @@
-import { inject, nextTick, provide, ref, watch, type ComputedRef, type InjectionKey, type Ref } from 'vue'
-import { useDebounceFn } from '@vueuse/core'
+import { computed, inject, nextTick, provide, ref, watch, type ComputedRef, type InjectionKey, type Ref } from 'vue'
 import type { AdminUser, AdminWorkspace, UseAdminDirectoryReturn } from '../../composables/use-admin-directory'
 import type { UseLabelsReturn } from '../../../core/composables/use-labels'
 import { focusedIn, returnFocus } from '../../../core/utils/focus-return'
-import { type SettingsMessage, useSettingsMessage } from '../../utils/settings-message'
+import { usePageTurns } from '../../../core/utils/page-turns'
+import type { AdminListState } from '../../utils/admin-list'
+import type { SettingsMessage } from '../../utils/settings-message'
 import type { PageTurns } from '../../../core/utils/page-turns'
 import { type BackendError, failureOf } from '../../../core/utils/backend-error'
+
+export { BAN_DURATIONS } from '../../utils/admin-list'
 
 /** One account in `<AdminUsers>`' list, as `AdminUserDrawer` receives it. */
 export type AdminUserRow = AdminUser
@@ -84,7 +87,7 @@ export interface AdminListContext<Context, Slots> {
   pages: PageTurns
   /** The drawer: the native dialog, the action running in it, its message, and how to close it. */
   dialog: Ref<HTMLDialogElement | null>
-  running: Ref<string | null>
+  running: Readonly<Ref<string | null>>
   message: ComputedRef<SettingsMessage | null>
   close: () => Promise<void>
   /** A date in the reader's words. */
@@ -131,7 +134,7 @@ export function provideAdminUsersContext(view: AdminUsersContext): AdminUsersCon
 /** @internal */
 export function injectAdminUsersContext(part: string): AdminUsersContext {
   const view = inject(ADMIN_USERS_CONTEXT, null)
-  if (!view) throw new Error(`[nuxt-backend] <${part}> renders inside <AdminUsers>. To build one of your own, use useAdminDirectory().`)
+  if (!view) throw new Error(`[nuxt-backend] <${part}> renders inside <AdminUsers>. To build one of your own, use useAdminUsers().`)
   return view
 }
 
@@ -144,7 +147,7 @@ export function provideAdminWorkspacesContext(view: AdminWorkspacesContext): Adm
 /** @internal */
 export function injectAdminWorkspacesContext(part: string): AdminWorkspacesContext {
   const view = inject(ADMIN_WORKSPACES_CONTEXT, null)
-  if (!view) throw new Error(`[nuxt-backend] <${part}> renders inside <AdminWorkspaces>. To build one of your own, use useAdminDirectory({ list: 'workspaces' }).`)
+  if (!view) throw new Error(`[nuxt-backend] <${part}> renders inside <AdminWorkspaces>. To build one of your own, use useAdminWorkspaces().`)
   return view
 }
 
@@ -152,51 +155,49 @@ export function injectAdminWorkspacesContext(part: string): AdminWorkspacesConte
 export const methodKey = (method: string): string => method.replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase())
 
 /**
- * How long a ban lasts, by the drawer's choice, in seconds; `forever` sends
- * no length, so the ban lasts until lifted, or as long as the app's
- * `admin.defaultBanExpiresIn` says when it sets one.
- */
-export const BAN_DURATIONS = { day: 86_400, week: 604_800, month: 2_592_000, forever: 0 } as const
-
-/** What {@link useAdminList} needs from its component. */
-export interface AdminListOptions {
-  labels: UseLabelsReturn<'admin'>
-  /** Tell the component's \`error\` listener why an action failed. */
-  onError: (error: BackendError) => void
-}
-
-/**
- * The state both admin lists share: the search, debounced as the person
- * types, the row open in the drawer, and the drawer's actions, one at a
- * time, each saying how it went in the drawer's message and keeping focus
- * in the drawer.
+ * What both lists hand their slots, and their pager: the page in view, its
+ * read and why it failed, in words, and how to open a row.
  *
  * @internal
  */
-export function useAdminList(options: AdminListOptions) {
-  const query = ref('')
-  const search = ref('')
-  const apply = useDebounceFn((value: string) => {
-    search.value = value
-  }, 300)
-  const selected = ref<string | null>(null)
+export function useAdminSlotContext<Row>(list: { admin: UseAdminDirectoryReturn, items: ComputedRef<Row[]>, labels: UseLabelsReturn<'admin'> }, view: (id: string) => void) {
+  const { admin, items, labels } = list
+  const context = computed(() => ({
+    admin,
+    items: items.value,
+    isLoading: admin.isLoading.value,
+    error: admin.error.value ? labels.errorMessage(admin.error.value) : null,
+    view,
+  }))
+  return { context, pages: usePageTurns(admin, 'admin') }
+}
+
+/**
+ * The drawer over an admin list's state: the native dialog, opened once its
+ * markup is there and closed with focus back on the control that opened
+ * it, and the drawer's actions, which settle (`onError` hears a failure)
+ * and keep focus in the drawer.
+ *
+ * @internal
+ */
+export function useAdminDrawer(list: Pick<AdminListState, 'selected' | 'open' | 'close'>, onError: (error: BackendError) => void) {
   const dialog = ref<HTMLDialogElement | null>(null)
   let opener: HTMLElement | null = null
-  const { note, message } = useSettingsMessage()
-  const running = ref<string | null>(null)
 
-  /** Open one row in the drawer, remembering the control that opened it. */
-  function open(id: string): void {
+  // The control focused when the drawer opens, whatever opened it (a row's
+  // button, or a `userId` the page names), is where focus goes back.
+  watch(list.selected, (now, before) => {
+    if (!now || before) return
     const active = typeof document === 'undefined' ? null : document.activeElement
     opener = active instanceof HTMLElement && active !== document.body ? active : null
-    note.value = null
-    selected.value = id
-  }
+  }, { flush: 'sync' })
+  /** Open one row in the drawer. */
+  const open = (id: string): void => list.open(id)
   /** Close the drawer and give focus back to the control that opened it. */
   async function close(): Promise<void> {
-    if (!selected.value) return
+    if (!list.selected.value) return
     dialog.value?.close?.()
-    selected.value = null
+    list.close()
     const back = opener
     opener = null
     await nextTick()
@@ -204,7 +205,7 @@ export function useAdminList(options: AdminListOptions) {
   }
   // Open the native dialog once its markup is there, on its close button:
   // a row opened from a link (`?user=`) shows once its account is read.
-  watch([selected, dialog], async ([now]) => {
+  watch([list.selected, dialog], async ([now]) => {
     if (!now) return
     await nextTick()
     const element = dialog.value
@@ -214,42 +215,23 @@ export function useAdminList(options: AdminListOptions) {
     element.querySelector<HTMLElement>('[data-admin="close"]')?.focus()
   })
 
-  /** Run one drawer action: one at a time, its outcome in the drawer's message, focus kept in the drawer. */
-  async function act(key: string, action: () => Promise<void>, ok?: () => string): Promise<boolean> {
-    if (running.value) return false
+  /** Run one of the list's actions from the drawer: `true` once it happened, focus kept in the drawer. */
+  async function act(action: () => Promise<boolean>, done?: () => void): Promise<boolean> {
     const pressed = focusedIn(dialog.value)
-    note.value = null
-    running.value = key
     try {
-      await action()
-      if (ok) note.value = { ok: true, text: ok }
-      return true
+      const happened = await action()
+      if (happened) done?.()
+      return happened
     }
     catch (cause) {
-      note.value = { ok: false, text: () => options.labels.errorMessage(cause) }
-      options.onError(failureOf(cause))
+      onError(failureOf(cause))
       return false
     }
     finally {
-      running.value = null
       await nextTick()
       if (pressed && !pressed.isConnected) returnFocus(dialog.value?.querySelector<HTMLElement>('[data-admin="message"]') ?? dialog.value)
     }
   }
 
-  return {
-    query,
-    search,
-    selected,
-    dialog,
-    running,
-    message,
-    open,
-    close,
-    act,
-    typed: (value: string) => void apply(value),
-    submit: () => {
-      search.value = query.value
-    },
-  }
+  return { dialog, open, close, act }
 }

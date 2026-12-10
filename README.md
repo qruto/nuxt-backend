@@ -117,9 +117,11 @@ Listing `nuxt-backend` in `modules` registers everything below — nothing needs
 
 <!-- generated:readme-composables (pnpm docs:lookups, from src/nuxt/registry/) -->
 
+- `useAcceptInvitation` — `<AcceptInvitation>` without its markup: the invitation the link names, read in the browser, and the answers to it, one at a time
 - `useAccessDenied` — `<AccessDenied>` without its markup: why the page was refused, where the person asked to go, and the ways on (home, another workspace, another account)
 - `useAccessPhase` — the app's launch phase, so a page offers what a visitor can do now: join the waitlist in early access, bring an invite code while invite only, sign up once public
 - `useAccount` — the account itself: its profile, its export and its deletion
+- `useAccountData` — `<AccountData>` without its markup: the account's export and its deletion, with the typed confirmation, one action at a time, and what each did in words
 - `useActivation` — the activation checklist without its markup: the first tasks `defineActivation` declares, which of them are done, the progress, and dismissing it
 - `useAdminAccess` — the admin console's Access tab, as data: the launch phase and its change, the invite codes and access links, the member tickets, and the invitations by address, through `backend/access.ts`
 - `useAdminAnnouncements` — the admin console's Announcements tab, as data: every announcement with its notice and its broadcast, and the changes an administrator makes, through `backend/email.ts`
@@ -127,13 +129,16 @@ Listing `nuxt-backend` in `modules` registers everything below — nothing needs
 - `useAdminFlags` — the admin console's Flags tab, as data: every flag with its default and its override, and the change an administrator makes, through `listFlags` and `setFlag` of `backend/flags.ts`
 - `useAdminInbox` — the admin console's Inbox tab, as data: what people sent through the contact form and by email (reply addresses, workspace addresses, the support inbox), newest first, and the replies an administrator sends to the support inbox's threads, through `backend/email.ts` (experimental)
 - `useAdminReferrals` — the admin console's Referrals tab, as data: the program's totals, the top referrers, the flagged queue and one referrer's history, through `backend/referrals.ts`, and the decision an administrator makes on a flagged referral
+- `useAdminUsers` — `<AdminUsers>` without its markup: every account a page at a time, the search, the account open in the drawer, and what an administrator does to it (its role, a ban, its sessions, acting as it), one at a time, behind a recent sign-in where it needs one
 - `useAdminWaitlist` — the admin console's Waitlist tab, as data: the waiting people (the oldest first, narrowed by a filter) with a count per status, and the changes an administrator makes, through `backend/waitlist.ts`
+- `useAdminWorkspaces` — `<AdminWorkspaces>` without its markup: every workspace a page at a time, the search, the workspace open in the drawer with its members, and acting inside it as one of them
 - `useAiLabel` — the AI-generated label without its markup: its words, and with a provenance record the details it opens — the models, the date and a link to check the content credentials — as state and bindings
 - `useAiStream` — drive a metered, persisted AI text stream (an `ai.stream(...)` definition from `nuxt-backend/ai`) (experimental)
 - `useAnnouncements` — the announcements an administrator published that the signed-in person has not dismissed, live: what `<BackendNotices>`' `announcement` notice shows
 - `useAppShell` — the app shell without its markup: who is signed in, the links of the account menu, signing out, and the workspace switcher
 - `useAuditLog` — the activity trail, a page at a time: the signed-in account's own (sign-ins, passkeys, email and session changes, workspaces joined, an administrator's actions on it), the active workspace's for its owners and admins, or every event for administrators
 - `useAuth` — who is signed in: the session, the app-wide role, whether an administrator is visiting, and signing out
+- `useAuthForm` — `<AuthForm>` without its markup: `useLoginFlow` as the form runs it, opening on the way this browser last signed in, with saved passkeys in the email field's autofill, and past the passkey offer in a browser that cannot run one; with the form's heading and words
 - `useBackendConfig` — `appConfig.backend` with the package defaults merged in — the shipped components read content (plan catalog, labels, brand) through this, so a partial user config is always safe to read
 - `useBackendNotices` — `<BackendNotices>` without its markup: whether this notice region is the one the page shows, and the order its notices come in
 - `useBilling` — reactive billing state plus the full subscription lifecycle — checkout, portal, plan change and undoing a scheduled one, cancel (with its save offer) and uncancel, pause/resume — linked to your auth user
@@ -144,6 +149,7 @@ Listing `nuxt-backend` in `modules` registers everything below — nothing needs
 - `useCancelFlow` — the headless cancel flow `<CancelFlow>` renders: one optional question, then at most one offer, then the end, with "Cancel my plan" on every screen
 - `useChat` — a chat with a model, live: the person's threads, the open thread's messages with the reply streaming into them, and sending (experimental)
 - `useConnectionStatus` — `<ConnectionStatus>` without its markup: the live connection's state for a person
+- `useConsentPrompt` — `<ConsentPrompt>` without its markup: the consents a person has not given at their current version, the age when it was never answered, and the optional storage question after them, answered one at a time
 - `useConsents` — what a signed-in person agreed to, and the consent manager for optional storage
 - `useContactForm` — the contact form without its markup: a name and an address for a visitor, the message alone for a signed-in account (so the same form on a page behind sign-in is a feedback form), the bot check, a honeypot, and the deployment's refusals
 - `useCredits` — reactive prepaid-credit balance for the current user, plus a `topUp()` checkout and a `refresh()` re-sync
@@ -174,12 +180,15 @@ Listing `nuxt-backend` in `modules` registers everything below — nothing needs
 - `useNotificationInbox` — `<NotificationInbox>` without its markup: the notifications, where the inbox is, the button's name with the unread count in it, and the bindings for a button and a list that open on the browser's own popover
 - `useNotifications` — the signed-in account's in-app notifications, live: newest first, paged with `loadMore`, with the unread count and the actions that mark them read
 - `useOnboarding` — the first run at `/welcome` without its markup: the steps in order, where the person is, moving between them, and the stamp that ends it
+- `useOnboardingFlow` — `<OnboardingFlow>` without its markup: `useOnboarding` with the package's steps, where the `plan` step stays only while the catalog sells a plan
 - `useOrders` — the signed-in customer's billing history — past charges straight from the provider's orders API, plus the per-order invoice link
 - `usePagePath` — where a ready-made page lives, for a link to it: the path the module mounted it at (the `pages` module option, else its default), in the active locale when the app uses `@nuxtjs/i18n` (through its `localePath`, so `/pricing` reads `/fr/pricing` under a prefix strategy)
 - `usePasskeys` — passkey management over the auth client — list, register, rename, remove
 - `usePlanChange` — a subscriber's switch to another plan or billing period, without its markup: the prices it can move to, in the subscription's own currency, and one confirmation that says what the switch does before it does it — the price, when it happens (a yearly price left for a monthly one waits for the paid year's end) and how the period's difference is settled, or, in a trial, what becomes of it — then the switch itself, settling that difference at once (`proration: 'invoice'`), so the words stay true whatever the organization's default
 - `usePricing` — the app's plans and credit packs as a pricing page shows them — every plan with its monthly and yearly price, what a year saves, its trial and the credits it grants per cycle; every pack with its price per credit and which is the best value — read through the scaffolded `getPricing`, in the visitor's currency where the catalog prices it
+- `useProfileSettings` — `<ProfileSettings>` without its markup: the name, the address change a step at a time, the email topics and the language, with one message for what the last action did
 - `usePushSubscription` — web push on this device, for the signed-in person: whether the browser can take it, whether this device is subscribed, the permission, and the actions that subscribe and unsubscribe it
+- `useReauthenticateDialog` — `<ReauthenticateDialog>` without its markup: `useReauthentication` as the dialog runs it, open only in the one dialog whose turn it is, with whether this browser can use a passkey and the dialog's words
 - `useReauthentication` — asking the person to confirm it is them before a sensitive action: the client half of `requireRecentSignIn` and of the routes that take a recent sign-in
 - `useReferralInvite` — the state of the page a referral link (`/r/<code>`) opens, headless: what the link offers, the sign-in that returns to the page, and the claim
 - `useReferrals` — a person's referral code, link and rewards: the data behind `<ReferralCard>`, for a page of your own
@@ -189,6 +198,7 @@ Listing `nuxt-backend` in `modules` registers everything below — nothing needs
 - `useRoomPresence` — who is here: keep the signed-in person in a room (a page, a document, `workspace:<id>`) while the page is open and visible, and list who else is there, live (experimental)
 - `useSandboxInbox` — the mail a test address (a value, ref or getter; reading pauses while it is `null`, `undefined` or blank) received within the last hour, refreshed while the page is open — so a demo, a preview deployment or an e2e run can finish an email-code sign-in without a real mailbox (experimental)
 - `useSearch` — reactive, debounced full-text search
+- `useSecuritySettings` — `<SecuritySettings>` without its markup: passkeys, the authenticator app, sessions and sign-in alerts, each action behind a recent sign-in where it needs one and a confirmation where it destroys something, one message for what the last action did
 - `useSessions` — device-session management: list, revoke one, revoke the rest
 - `useShareLink` — one row's share link: whether it has a live one and since when, read live, and the actions that turn it on (or mint a new one) and off, through `getShareLink`, `enableShareLink` and `revokeShareLink` of `backend/storage.ts`
 - `useSignInAlerts` — what an account shows around its sign-ins, without the markup: the latest sign-ins from a device it had not used before, and with its recovery code (the ones the person is also emailed about), each with its device and time, and a button that signs that session out while it is still signed in and is not this browser's
