@@ -8,10 +8,12 @@
     // (test/nuxt/public-surface.test.ts keeps the tag off anything an entry
     // re-exports, so runtime and types cannot diverge).
     "stripInternal": true,
-    // No declaration maps in the published package: 323 files and about
-    // 700 kB of the tarball that only serve go-to-definition into sources an
-    // app does not edit. The JavaScript source maps stay, for stack traces.
-    "declarationMap": false
+    // No maps in the published package. Declaration maps only served
+    // go-to-definition into sources an app does not edit; the JavaScript maps
+    // (about 2.4 MB) only pointed a stack trace from tsc's readable output
+    // back to the same code in TypeScript.
+    "declarationMap": false,
+    "sourceMap": false
   },
   "include": ["src/convex/**/*"],
   "exclude": ["src/convex/**/*.test.*", "./src/convex/test.ts"]
