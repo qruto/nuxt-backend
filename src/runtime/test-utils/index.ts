@@ -5,7 +5,8 @@
  * page test; {@link resetBackendMock}, which forgets it;
  * {@link backendMockProvides}, what a plain `mount()` provides it with;
  * {@link backendTestAliases}, the Vitest aliases that point them at it, so a
- * test needs no `vi.mock`; and {@link renderEmail}, which renders an email
+ * test needs no `vi.mock`; {@link unawaited}, a composable's return without
+ * the wait for its server read; and {@link renderEmail}, which renders an email
  * the package sends as your `setupEmail` options would. Your Convex functions
  * are tested with `nuxt-backend/test` instead.
  *
@@ -30,3 +31,4 @@ export {
   type BackendMockUser,
   type BackendMockWorkspace,
 } from './mock.js'
+export { unawaited } from './unawaited.js'

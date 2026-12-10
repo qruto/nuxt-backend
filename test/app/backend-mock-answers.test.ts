@@ -210,20 +210,36 @@ describe('the mock\'s one-shot queries', () => {
     await expect(askOnce().answer).resolves.toEqual({ phase: 'public' })
   })
 
-  it('leaves nothing waiting on a mock the next one replaced, nor on a reset one', async () => {
+  it('leaves nothing waiting on a mock the next one replaced, nor on a reset one: what waited fails, and no later answer reaches it', async () => {
     const first = createBackendMock()
     const asked = askOnce()
-    // The next test's mock answers it, and the old one is answered too late: neither reaches it.
+    // The next test's mock replaces it: the question fails at once, and
+    // neither the new mock's answer nor the old one's, too late, reaches it.
     createBackendMock({ queries: { 'access:getAccessPhase': { phase: 'public' } } })
+    await expect(asked.answer).rejects.toThrow('reset before the query access:getAccessPhase answered')
     first.state.queries['access:getAccessPhase'] = { phase: 'public' }
     await flushPromises()
-    expect(asked.settled).toBe(false)
+    await expect(asked.answer).rejects.toThrow('reset before')
 
     const second = createBackendMock()
     const again = askOnce()
     resetBackendMock()
+    await expect(again.answer).rejects.toThrow('reset before the query access:getAccessPhase answered')
     second.state.queries['access:getAccessPhase'] = { phase: 'public' }
     await flushPromises()
-    expect(again.settled).toBe(false)
+    await expect(again.answer).rejects.toThrow('reset before')
+  })
+
+  it('throws its own copy of a failure on each call, so the error hook hears each one', async () => {
+    const backend = createBackendMock()
+    const offline = new Error('offline')
+    backend.fail(PHASE, offline)
+    const one = askOnce().answer.catch((error: unknown) => error)
+    const two = askOnce().answer.catch((error: unknown) => error)
+    const [first, second] = await Promise.all([one, two])
+    expect(first).toBeInstanceOf(Error)
+    expect((first as Error).message).toBe('offline')
+    expect(first).not.toBe(second)
+    expect(first).not.toBe(offline)
   })
 })

@@ -4,11 +4,10 @@ import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { clearNuxtData } from '#app'
 import { backendError } from '#hub/errors'
-import { createBackendMock, resetBackendMock } from 'nuxt-backend/test-utils'
+import { createBackendMock, resetBackendMock, unawaited } from 'nuxt-backend/test-utils'
 import { useAccessAdmin, useAccessPhase, useInvite, useMemberTicket } from '../../src/runtime/access/composables/use-access'
 import { forgetInvite, keepInvite, keptInvite } from '../../src/runtime/access/utils/kept-invite'
 import { diagnostics } from '../../src/runtime/core/utils/diagnostics'
-import { kept } from '../helpers/kept'
 
 // The launch-access composables over the backend mock: the phase a page
 // offers its sign-up by, an invite check with nothing to check and with no
@@ -39,7 +38,7 @@ async function inPage<T>(composable: () => T): Promise<T> {
       return () => h('div')
     },
   }))
-  return typeof result === 'object' && result !== null && 'then' in result ? kept(result) : result
+  return typeof result === 'object' && result !== null && 'then' in result ? unawaited(result) : result
 }
 
 describe('useAccessPhase', () => {

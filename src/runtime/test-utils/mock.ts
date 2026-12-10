@@ -341,17 +341,35 @@ export function readQuery(name: string, args: unknown, mock: BackendMock = activ
   }
 }
 
-/** Stops each one-shot query still waiting for its answer: a reset, or the next mock, leaves none behind. */
+/**
+ * Settles each one-shot query still waiting for its answer: a reset, or the
+ * next mock, leaves none behind. Each fails, so what awaits it (a server
+ * read's `await usePricing()`) ends rather than waiting for good.
+ */
 const waiting = new Set<() => void>()
 registry.reset.add(() => {
-  for (const stop of waiting) stop()
+  for (const settle of [...waiting]) settle()
 })
+
+/**
+ * `error` as a new object each time a call fails with it: one failure per
+ * call, as a deployment's are, so the app's `backend:error` hook, which
+ * hears each error once, hears each failed call.
+ */
+function thrown(error: unknown): unknown {
+  if (typeof error !== 'object' || error === null) return error
+  // Each field writable on the copy, whatever froze the original: a component's state may wrap it.
+  const fields = Object.fromEntries(Object.entries(Object.getOwnPropertyDescriptors(error)).map(([key, field]) => [key, 'value' in field ? { ...field, writable: true, configurable: true } : { ...field, configurable: true }]))
+  // An error stays a real one (Vue's state leaves errors unwrapped), of the same class.
+  const copy = error instanceof Error ? Object.setPrototypeOf(new Error(error.message), Object.getPrototypeOf(error)) as object : Object.create(Object.getPrototypeOf(error) as object | null) as object
+  return Object.defineProperties(copy, fields)
+}
 
 /**
  * A one-shot query's answer from `mock`, as a live read of it has it. One
  * still loading (no entry yet, or a function that answers `undefined`)
  * waits, as a deployment that has not answered yet does: it settles once
- * the test answers or fails it, and never once a reset or the next mock
+ * the test answers or fails it, and fails once a reset or the next mock
  * replaced `mock`.
  */
 function answerOnce(mock: BackendMock, name: string, args: unknown): Promise<unknown> {
@@ -359,18 +377,23 @@ function answerOnce(mock: BackendMock, name: string, args: unknown): Promise<unk
     // Detached: the read lasts until it settles, whichever component asked.
     const scope = effectScope(true)
     let settled = false
+    // A reset fails what still waits: the mock it asked is gone.
+    const abandon = () => {
+      stop()
+      reject(new Error(`[nuxt-backend/test-utils] The mock was reset before the query ${name} answered.`))
+    }
     const stop = () => {
       scope.stop()
-      waiting.delete(stop)
+      waiting.delete(abandon)
     }
     scope.run(() => watch(() => readQuery(name, args, mock), (read) => {
       if (read.status === 'pending') return
       settled = true
       stop()
-      if (read.status === 'error') reject(read.error)
+      if (read.status === 'error') reject(thrown(read.error))
       else resolve(read.data)
     }, { immediate: true, flush: 'sync' }))
-    if (!settled) waiting.add(stop)
+    if (!settled) waiting.add(abandon)
   })
 }
 
@@ -386,7 +409,7 @@ export async function callFunction(kind: 'query' | 'mutation' | 'action', name: 
   mock.calls.push({ kind, name, args })
   if (kind === 'query') return await answerOnce(mock, name, args)
   const own = internalsOf(mock)
-  if (own.failures.has(name)) throw own.failures.get(name)
+  if (own.failures.has(name)) throw thrown(own.failures.get(name))
   const stub = own.stubs.get(name)
   if (stub) return await (stub as (args: unknown) => unknown)(args)
   if (!own.warned.has(name)) {

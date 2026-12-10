@@ -5,9 +5,8 @@ import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { clearNuxtData, useState } from '#app'
 import { backendError } from '#hub/errors'
 import type { PricedPack, PricedPlan, Pricing } from '#hub/billing-records'
-import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
+import { createBackendMock, resetBackendMock, type BackendMock, unawaited } from 'nuxt-backend/test-utils'
 import { usePricing, type UsePricingOptions, type UsePricingReturn } from '../../src/runtime/billing/composables/use-pricing'
-import { kept } from '../helpers/kept'
 
 // Where the provider's page opens: nowhere, here.
 vi.mock('../../src/runtime/core/utils/open-url', () => ({ openUrl: vi.fn() }))
@@ -66,7 +65,7 @@ async function read(options: UsePricingOptions = {}, route = '/pricing'): Promis
     },
   }), { route })
   await flushPromises()
-  return kept(pricing)
+  return unawaited(pricing)
 }
 
 /** The checkouts started, as the deployment received them, with what each carried. */

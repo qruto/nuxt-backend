@@ -5,11 +5,10 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { clearNuxtData, useNuxtApp, useRouter, useState } from '#app'
 import { backendError } from '#hub/errors'
 import type { PricedPack, PricedPlan, Pricing } from '#hub/billing-records'
-import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
+import { createBackendMock, resetBackendMock, type BackendMock, unawaited } from 'nuxt-backend/test-utils'
 import { usePricing, type UsePricingOptions, type UsePricingReturn } from '../../src/runtime/billing/composables/use-pricing'
 import { usePageClock } from '../../src/runtime/billing/utils/pricing-bindings'
 import { diagnostics } from '../../src/runtime/core/utils/diagnostics'
-import { kept } from '../helpers/kept'
 
 // Where the provider's page opens: nowhere, here.
 vi.mock('../../src/runtime/core/utils/open-url', () => ({ openUrl: vi.fn() }))
@@ -65,7 +64,7 @@ async function read(options: UsePricingOptions = {}, route = '/pricing'): Promis
     },
   }), { route })
   await flushPromises()
-  return kept(pricing)
+  return unawaited(pricing)
 }
 
 /** Press a plan's button, as `v-bind="bind.planAction(plan)"` wires it. */
@@ -76,6 +75,23 @@ async function press(pricing: UsePricingReturn, key: string): Promise<void> {
 }
 
 describe('usePricing', () => {
+  it('is not ready for another currency until its prices land, the last ones shown meanwhile', async () => {
+    const usd: Pricing = { ...PRICING, currencies: ['usd', 'eur'] }
+    const eur: Pricing = { ...PRICING, currency: 'eur', currencies: ['usd', 'eur'] }
+    const backend = backendWith(undefined, usd)
+    backend.state.queries['billing:getPricing'] = (args: { currency?: string }) => (args.currency === 'eur' ? undefined : usd)
+    const pricing = await read()
+    expect([pricing.isLoading.value, pricing.isReady.value, pricing.currency.value]).toEqual([false, true, 'usd'])
+
+    pricing.setCurrency('EUR')
+    await flushPromises()
+    expect([pricing.isLoading.value, pricing.isReady.value, pricing.currency.value]).toEqual([true, false, 'usd'])
+
+    backend.state.queries['billing:getPricing'] = (args: { currency?: string }) => (args.currency === 'eur' ? eur : usd)
+    await flushPromises()
+    expect([pricing.isLoading.value, pricing.isReady.value, pricing.currency.value]).toEqual([false, true, 'eur'])
+  })
+
   it('says whether billing sells on the deployment yet, and reads an older backend as launched', async () => {
     backendWith(undefined, { ...PRICING, launched: false })
     expect((await read()).launched.value).toBe(false)
