@@ -1,12 +1,12 @@
-import { millis, num, str, stringMetadata } from '../http.js'
+import { loggableId, millis, num, str, stringMetadata } from '../http.js'
 import type { ProviderProduct } from '../provider.js'
 import type { BillingEvent, Order, OrderReason, Refund, Subscription, SubscriptionStatus } from '../records.js'
 
 // Polar's payloads read into the package's records. The same readers serve
 // a webhook's `data` and an API answer: Polar sends one shape for both.
 // Every reader answers `null` for a payload it cannot read whole, so a
-// webhook reads as `ignored` and an API call fails, and nothing half-read
-// is ever stored.
+// webhook reads as `unreadable` and an API call fails (a listing too, on
+// the object it could not read), and nothing half-read is ever stored.
 
 type Raw = Record<string, unknown>
 
@@ -51,8 +51,8 @@ export function polarSubscription(value: unknown): Subscription | null {
   const productId = str(data.product_id)
   const status = typeof data.status === 'string' ? POLAR_STATUSES[data.status] : undefined
   const currentPeriodStart = millis(data.current_period_start)
-  if (!id || !customerId || !productId || !status || currentPeriodStart === null) return null
   const updatedAt = versionOf(data)
+  if (!id || !customerId || !productId || !status || currentPeriodStart === null || updatedAt === null) return null
   const ended = status === 'ended'
   return {
     id,
@@ -75,7 +75,12 @@ export function polarSubscription(value: unknown): Subscription | null {
 
 const REASONS: ReadonlySet<string> = new Set<OrderReason>(['purchase', 'subscription_create', 'subscription_cycle', 'subscription_update'])
 
-/** The period an order's items pay for: their earliest start and latest end, `null` for a one-time purchase. */
+/**
+ * What an order's lines span: their earliest start and latest end, `null`
+ * for a one-time purchase. A fact of the order, for its history: a plan
+ * change's lines start on the day of the change, so this is never the
+ * period a plan's grant is keyed by (the subscription's own, apply.ts).
+ */
 function periodOf(items: unknown): { periodStart: number | null, periodEnd: number | null } {
   const lines = Array.isArray(items) ? items.map(raw) : []
   const starts = lines.flatMap(line => millis(line?.start_timestamp) ?? [])
@@ -83,8 +88,12 @@ function periodOf(items: unknown): { periodStart: number | null, periodEnd: numb
   return { periodStart: starts.length ? Math.min(...starts) : null, periodEnd: ends.length ? Math.max(...ends) : null }
 }
 
+/** Whether an order is paid: one that is not (`pending`, `draft`, `void`) is nothing the package keeps. */
+export const polarOrderPaid = (value: unknown): boolean => raw(value)?.paid === true
+
 /**
- * A paid order; `null` for one not paid yet (`pending`, `draft`, `void`).
+ * A paid order; `null` for one not paid yet, and for one that cannot be
+ * read whole ({@link polarOrderPaid} tells the two apart).
  * `paidAt` is the order's `created_at`: Polar has no time of payment, and
  * the one time that never moves keeps a later read of the order the same.
  */
@@ -96,8 +105,9 @@ export function polarOrder(value: unknown): Order | null {
   const amount = num(data.total_amount)
   const currency = str(data.currency)
   const paidAt = millis(data.created_at)
+  const updatedAt = versionOf(data)
   const reason = typeof data.billing_reason === 'string' && REASONS.has(data.billing_reason) ? data.billing_reason as OrderReason : null
-  if (!id || !customerId || amount === null || !currency || paidAt === null || !reason) return null
+  if (!id || !customerId || amount === null || !currency || paidAt === null || updatedAt === null || !reason) return null
   return {
     id,
     customerId,
@@ -112,7 +122,7 @@ export function polarOrder(value: unknown): Order | null {
     ...periodOf(data.items),
     paidAt,
     metadata: stringMetadata(data.metadata),
-    updatedAt: versionOf(data),
+    updatedAt,
   }
 }
 
@@ -148,7 +158,8 @@ export function polarRefund(value: unknown): Refund | null {
     currency: currency.toLowerCase(),
     reason: str(dispute ? dispute.reason : data.reason)?.toLowerCase() ?? null,
     createdAt,
-    updatedAt: millis(data.modified_at) ?? createdAt,
+    // A dispute moves on its own object: the later of the two times is the state's.
+    updatedAt: Math.max(millis(data.modified_at) ?? createdAt, millis(dispute?.modified_at) ?? 0),
   }
 }
 
@@ -175,13 +186,15 @@ export function polarProduct(value: unknown): ProviderProduct | null {
 }
 
 /** A billing event before it is named: each member of the union without the provider's name for it. */
-type Reading = BillingEvent extends infer Event ? Event extends { type: 'ignored' } ? never : Omit<Event, 'providerType' | 'refetch'> : never
+type Reading = BillingEvent extends infer Event ? Event extends { type: 'ignored' | 'unreadable' } ? never : Omit<Event, 'providerType' | 'refetch'> : never
 
 type Read = (data: unknown) => Reading | null
 
+// The version of every event is its object's own `modified_at` (or
+// `created_at`): the readers refuse an object without one.
 const subscription: Read = (data) => {
   const read = polarSubscription(data)
-  return read ? { type: 'subscription.updated', subscription: read } : null
+  return read ? { type: 'subscription.updated', subscription: read, version: read.updatedAt } : null
 }
 
 // An order event carries its subscription too, but without the customer
@@ -189,13 +202,21 @@ const subscription: Read = (data) => {
 // back. The subscription's own events say what it is.
 const order: Read = (data) => {
   const read = polarOrder(data)
-  return read ? { type: 'order.paid', order: read } : null
+  return read ? { type: 'order.paid', order: read, version: read.updatedAt } : null
+}
+
+// The order's facts, and no news of its payment: `order.updated` is sent
+// before `order.paid` for the same charge (recorded on the sandbox), and
+// again for any later touch of an old order.
+const orderFacts: Read = (data) => {
+  const read = polarOrder(data)
+  return read ? { type: 'order.paid', order: read, version: read.updatedAt, history: true } : null
 }
 
 const refund: Read = (data) => {
   const read = polarRefund(data)
   if (!read) return null
-  return read.kind === 'dispute' ? { type: 'order.disputed', refund: read } : { type: 'order.refunded', refund: read }
+  return read.kind === 'dispute' ? { type: 'order.disputed', refund: read, version: read.updatedAt } : { type: 'order.refunded', refund: read, version: read.updatedAt }
 }
 
 const READERS: Readonly<Record<string, Read>> = {
@@ -209,10 +230,10 @@ const READERS: Readonly<Record<string, Read>> = {
   'subscription.resumed': subscription,
   'subscription.revoked': subscription,
   'order.paid': order,
-  // The order's facts again, or corrected; `null` (ignored) while it is not paid.
-  'order.updated': order,
+  // The order's facts, or corrected; `null` (ignored) while it is not paid.
+  'order.updated': orderFacts,
   // The refund itself is `refund.created`'s: this one makes sure the order is known first.
-  'order.refunded': order,
+  'order.refunded': orderFacts,
   'refund.created': refund,
   'refund.updated': refund,
   'customer.deleted': (data) => {
@@ -230,12 +251,17 @@ export const POLAR_WEBHOOK_EVENTS: readonly string[] = Object.keys(READERS)
 
 /**
  * A verified webhook body's event, `{ type, timestamp, data }`, in the
- * package's words. One the adapter does not read, or cannot read whole, is
- * `ignored` under Polar's own name for it.
+ * package's words, under Polar's own name for it. One the adapter does
+ * not read is `ignored`, as is an order's event while the order is not
+ * paid; one it reads and cannot read whole is `unreadable`, with the
+ * object's id.
  */
 export function polarEvent(payload: unknown): BillingEvent {
   const envelope = raw(payload)
   const providerType = str(envelope?.type) ?? 'unknown'
-  const read = Object.hasOwn(READERS, providerType) ? READERS[providerType]!(envelope?.data) : null
-  return read ? { ...read, providerType } : { type: 'ignored', providerType }
+  if (!Object.hasOwn(READERS, providerType)) return { type: 'ignored', providerType }
+  const read = READERS[providerType]!(envelope?.data)
+  if (read) return { ...read, providerType }
+  const unpaid = providerType.startsWith('order.') && !polarOrderPaid(envelope?.data)
+  return unpaid ? { type: 'ignored', providerType } : { type: 'unreadable', objectId: loggableId(raw(envelope?.data)?.id) ?? null, providerType }
 }

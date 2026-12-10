@@ -93,15 +93,16 @@ export interface Subscription {
   resumesAt: number | null
   /**
    * The provider's own time of the last change to this object, when the
-   * object carries one: Polar `modified_at` (`null` on an object never
-   * modified: the adapter falls back to `created_at`), Creem `updated_at`.
-   * `null` on Dodo and Stripe, whose objects carry none: the delivery's
-   * {@link BillingDelivery.sentAt} or the read's start orders them instead.
+   * object carries one: Polar `modified_at` (`created_at` on an object
+   * never modified), Creem `updated_at`. `null` on Dodo and Stripe, whose
+   * objects carry none. It is what a read of the object is ordered by
+   * (else when the read started); a delivery is ordered by its event's
+   * {@link BillingEvent} `version`, which the adapter sets.
    */
   updatedAt: number | null
 }
 
-/** Why an order was charged. Every paid one grants (the only grant there is): a renewal's credits are the plan's cycle, a plan change's the new plan's in full. */
+/** Why an order was charged. Every paid one grants (the only grant there is): a renewal's credits are the plan's cycle, a plan change's the new plan's in full, in place of what the period had. */
 export type OrderReason = 'purchase' | 'subscription_create' | 'subscription_cycle' | 'subscription_update'
 
 /** A paid charge: a one-time purchase, or one invoice of a subscription. */
@@ -120,9 +121,9 @@ export interface Order {
   amount: number
   taxAmount: number | null
   currency: string
-  /** The period a subscription's charge pays for, where the provider says; the plan's grant is keyed by its start. */
+  /** What the order's own lines span, where the provider says: a fact of the order, for its history. Never the key of the plan's grant, which is the subscription's current period start: a plan change's lines start on the day of the change. */
   periodStart: number | null
-  /** When that period ends: when the credits the charge granted expire. */
+  /** The end of that span. */
   periodEnd: number | null
   paidAt: number
   /** The checkout's own metadata, strings only: the gift, the referral and who opened it ride here. */
@@ -172,29 +173,54 @@ export type Invoice = { state: 'ready', url: string, kind: 'link' | 'pdf' } | { 
  *   from the stored row, never from the event's name.
  * - `order.paid`: with its `subscription` where the delivery holds it whole
  *   (Creem's `subscription.paid`), which the pipeline applies first.
+ *   `history` marks an order that is paid and is not news: the provider's
+ *   "order updated" (Polar sends one before the payment's own event, and
+ *   for any later touch of an old order). It is recorded and announces
+ *   nothing; the payment's own event grants.
  * - `order.refunded` and `order.disputed`: a {@link Refund} in any status.
  * - `customer.deleted`: the provider deleted the customer (Polar, Stripe).
  * - `checkout.expired`: an open checkout ended unpaid (Polar, Stripe).
  * - `ignored`: verified, and nothing the package keeps. `type` is the
  *   provider's own name, for the delivery log.
+ * - `unreadable`: verified, an event the package keeps, and an object the
+ *   adapter could not read whole (a status it has no word for, a field
+ *   missing). Never `ignored`: nothing is applied, and the delivery log
+ *   holds it as a failure under the object's id, where a state dropped
+ *   in silence would look like no change.
+ *
+ * `version` is the one thing a state is ordered by: the provider's own
+ * time for the object's state, set by the adapter: Polar `modified_at`,
+ * Creem `updated_at`. Never the signed time of the attempt
+ * ({@link BillingDelivery.sentAt}), which a retry moves. `null` only with
+ * `refetch`.
+ *
+ * Dodo has no such time. Its envelope's `timestamp` is when the event
+ * occurred, and its docs say a delivery carries "the latest payload state
+ * at delivery time" (docs.dodopayments.com/developer-resources/webhooks,
+ * read 2026-12-10): a retry keeps the event's time and may carry a later
+ * state, so the time does not version the state it arrives with. Dodo is
+ * `refetch`, like Stripe, unless a retry recorded on its sandbox shows the
+ * payload is the event's own snapshot (checked with Dodo's adapter).
  *
  * `refetch` names what the pipeline must read from the API before it
  * applies the event: set by an adapter whose provider cannot order its
- * events (Stripe, always) or whose payload is partial.
+ * events (Stripe, always) or whose payload is partial. The read is
+ * ordered by the object's own time, else by when the read started.
  */
 export type BillingEvent = (
-  | { type: 'subscription.updated', subscription: Subscription }
-  | { type: 'order.paid', order: Order, subscription?: Subscription }
-  | { type: 'order.refunded', refund: Refund }
-  | { type: 'order.disputed', refund: Refund }
+  | { type: 'subscription.updated', subscription: Subscription, version: number | null }
+  | { type: 'order.paid', order: Order, subscription?: Subscription, version: number | null, history?: true }
+  | { type: 'order.refunded', refund: Refund, version: number | null }
+  | { type: 'order.disputed', refund: Refund, version: number | null }
   | { type: 'customer.deleted', customerId: string }
   | { type: 'checkout.expired', checkoutId: string }
   | { type: 'ignored' }
+  | { type: 'unreadable', objectId: string | null }
 ) & {
   /** The provider's own event name (`customer.subscription.updated`, `subscription.on_hold`, …). */
   providerType: string
   /** The object the pipeline reads again before applying, when the event cannot be trusted to be the newest. */
-  refetch?: { kind: 'subscription' | 'order', id: string }
+  refetch?: { kind: 'subscription' | 'order' | 'refund', id: string }
 }
 
 /**
@@ -210,11 +236,13 @@ export type BillingEvent = (
  *   one on Creem, where only the transition-keyed effects stop a second run.
  * - `sentAt`: the signed timestamp (`webhook-timestamp`, Stripe's `t=`),
  *   or the body's `created_at` on Creem's own scheme, which signs no time.
- * - `ordering`: `timestamp` when the events can be ordered by a time the
- *   provider vouches for (Polar `modified_at`, Creem `updated_at`, Dodo the
- *   envelope's `timestamp`); `refetch` when they cannot (Stripe says never
- *   to order by `created`), so each named object is read again and ordered
- *   by when that read started.
+ *   It says the delivery is fresh, and nothing else: a retry is sent, and
+ *   signed, later, so no state is ever ordered by it.
+ * - `ordering`: `timestamp` when each event carries a `version` the
+ *   provider vouches for (Polar `modified_at`, Creem `updated_at`);
+ *   `refetch` when they cannot be ordered (Stripe says never to order by
+ *   `created`; Dodo's event time does not version its payload), so each
+ *   named object is read again and ordered by when that read started.
  */
 export interface BillingDelivery {
   provider: BillingProviderName

@@ -96,7 +96,7 @@ export interface RefundInput {
   /** In the minor unit; the whole order without one. Refused where `capabilities.refunds` is `full`. */
   amount?: number
   reason?: string
-  /** Stripe and Dodo dedupe by it; on Polar and Creem the `billingReversals` row written first is the guard. */
+  /** Stripe and Dodo dedupe by it; on Polar and Creem the `billingReversals` row written first is the guard, and a refund that got no answer is never sent again: the provider's delivery says whether it was made. */
   idempotencyKey: string
 }
 
@@ -145,9 +145,20 @@ export interface BillingProviderOptions {
 /**
  * The calls every billing provider answers. Every method is one or a few
  * HTTP requests; none reads or writes the app's own records. A failed
- * request throws `ProviderHttpError` (its `retryable` says whether the same
- * request may pass later); a call the provider's API lacks throws
- * `ProviderUnsupportedError`.
+ * request throws `ProviderHttpError`; a call the provider's API lacks
+ * throws `ProviderUnsupportedError`.
+ *
+ * `retryable` says the same request may pass later, never that it is safe
+ * to repeat: a write that timed out may have been carried out. A read is
+ * repeated freely; a write is repeated only under an idempotency key the
+ * provider honors (Stripe, Dodo), and otherwise reconciled from the
+ * provider's delivery.
+ *
+ * An answer the adapter cannot use throws `ProviderAnswerError`: a body
+ * that is not JSON, an object it cannot read whole (a listing fails on
+ * that object, named, and never leaves it out), a URL that is not a plain
+ * `https:` one. Every URL an adapter returns (a checkout, a portal, an
+ * invoice) passed that check.
  */
 export interface BillingProvider {
   /** Which of the four. */
@@ -195,9 +206,9 @@ export interface BillingProvider {
 
   /** A subscription as the provider holds it now: what the pipeline refetches. On Stripe the adapter reads its schedule with it, so `pendingChange` is whole. */
   getSubscription: (subscriptionId: string) => Promise<Subscription>
-  /** Every subscription of a customer, ended ones included: what `billing resync` rebuilds `billingSubscriptions` from. */
+  /** Every subscription of a customer, ended ones included: what `billing resync` rebuilds `billingSubscriptions` from. One the adapter cannot read fails the page: a resync never reads it as absent. */
   listSubscriptions: (customerId: string, cursor?: string) => Promise<ProviderPage<Subscription>>
-  /** An order as the provider holds it now: refetched for a delivery that names one the app has not recorded (a refund before its order). */
+  /** A paid order as the provider holds it now: refetched when a delivery's state of one cannot be ordered against the stored one. */
   getOrder: (orderId: string) => Promise<Order>
   /** Every paid order of a customer: what `billing resync` rebuilds `billingOrders` from. Creem lists transactions, not orders: its adapter maps them. */
   listOrders: (customerId: string, cursor?: string) => Promise<ProviderPage<Order>>
@@ -222,6 +233,8 @@ export interface BillingProvider {
 
   /** Refund an order, in full or (where `capabilities.refunds` is `partial`) in part. The answer may still be `pending`: the delivery settles it. */
   refundOrder: (input: RefundInput) => Promise<Refund>
+  /** A refund or a dispute as the provider holds it now: what the pipeline refetches when a delivery's state of one cannot be ordered against the stored one. Polar reads it from `GET /v1/refunds/?id=`. */
+  getRefund: (refundId: string) => Promise<Refund>
   /** Where the order's invoice is. Polar generates one on the first ask and answers `pending` until it is ready. */
   getInvoice: (orderId: string) => Promise<Invoice>
 

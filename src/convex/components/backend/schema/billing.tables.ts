@@ -279,11 +279,16 @@ export const billingSubscriptionFields = {
   pendingChange: vPendingPlanChange,
   /** When a paused subscription resumes: what `billingSubscriptionChanges.resumesAt` held. */
   resumesAt: v.union(v.null(), v.number()),
+  /** The subscription is of the catalog's free product now: no paid plan, while the provider's subscription runs on and can become one again. */
+  free: v.boolean(),
+  /** It was `active` at least once: a trial's first charge has been paid. */
+  activated: v.boolean(),
   /**
    * The version of this state: the provider's own time for it (Polar
-   * `modified_at`, Creem `updated_at`, Dodo the delivery's `timestamp`),
-   * or when the read that returned it started (Stripe, and any refetch). A
-   * state with an older one is never applied.
+   * `modified_at`, Creem `updated_at`), or when the read that returned it
+   * started (Stripe, Dodo, and a refetch of an object with no time of its
+   * own). Never when a delivery was sent. A state with an older one is
+   * never applied.
    */
   providerUpdatedAt: v.number(),
 }
@@ -305,9 +310,8 @@ export const billingOrderFields = {
   amount: v.number(),
   taxAmount: v.union(v.null(), v.number()),
   currency: v.string(),
-  /** The start of the period a subscription's charge pays for: the key of the plan's credit grant. */
+  /** What the order's own lines span, where the provider says: its history's, never the key of the plan's credit grant. */
   periodStart: v.union(v.null(), v.number()),
-  /** The end of that period: when the credits the charge granted expire. */
   periodEnd: v.union(v.null(), v.number()),
   paidAt: v.number(),
   /** The checkout's metadata, strings only: the gift, the referral and who opened it. */
@@ -626,6 +630,9 @@ export const billingTables = {
     ...billingOrderFields,
     status: vCommerceOrderStatus,
     refundedAmount: v.number(),
+    // Whether `order.paid` and the grant went out for it: `false` for an
+    // order recorded as history (a resync, a provider's "order updated").
+    announced: v.boolean(),
   })
     .index('provider_orderId', ['provider', 'orderId'])
     .index('entityId_paidAt', ['entityId', 'paidAt'])

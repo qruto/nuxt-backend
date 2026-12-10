@@ -1,10 +1,10 @@
 import { BILLING_CAPABILITIES } from '../capabilities.js'
-import { ENTITY_METADATA_KEY, millis, num, providerClient, str } from '../http.js'
+import { ENTITY_METADATA_KEY, loggableId, millis, num, pathSegment, providerClient, providerUrl, str } from '../http.js'
 import type { ProviderCall } from '../http.js'
 import type { BillingProvider, BillingProviderOptions, ProviderPage, ProviderProduct } from '../provider.js'
 import type { Order, Refund, Subscription } from '../records.js'
-import { ProviderHttpError, ProviderUnsupportedError } from '../types.js'
-import { polarEvent, polarOrder, polarProduct, polarRefund, polarSubscription } from './read.js'
+import { ProviderAnswerError, ProviderHttpError, ProviderUnsupportedError } from '../types.js'
+import { polarEvent, polarOrder, polarOrderPaid, polarProduct, polarRefund, polarSubscription } from './read.js'
 import { verifyPolarSignature } from './webhook.js'
 
 export { POLAR_WEBHOOK_EVENTS } from './read.js'
@@ -28,7 +28,9 @@ export { POLAR_WEBHOOK_EVENTS } from './read.js'
 //   (`external_customer_id`) and carried by every subscription and order.
 // - A handler has ten seconds; an endpoint is disabled after ten
 //   deliveries fail in a row.
-// - No idempotency key on any create.
+// - No idempotency key on any create: a write that got no answer is not
+//   sent again (`retryable` says a request may pass later, never that it is
+//   safe to repeat), and the delivery says what happened.
 
 const BASE_URLS = { sandbox: 'https://sandbox-api.polar.sh/v1/', production: 'https://api.polar.sh/v1/' } as const
 
@@ -36,33 +38,50 @@ const BASE_URLS = { sandbox: 'https://sandbox-api.polar.sh/v1/', production: 'ht
 const TIMEOUT_MS = 10_000
 
 type Raw = Record<string, unknown>
-type Page = { items?: unknown[], pagination?: { max_page?: number } }
+type Page = { items?: unknown, pagination?: { max_page?: number } } | undefined
 
 /** The record a reader made of an answer, or the failure of an answer it could not read. */
 function readAs<T>(operation: string, read: T | null): T {
-  if (read === null) throw unreadable(operation)
+  if (read === null) throw new ProviderAnswerError('polar', operation)
   return read
 }
-
-const unreadable = (operation: string): Error => new Error(`[nuxt-backend] polar answered ${operation} with a body the adapter cannot read.`)
 
 /** Whether a failure is the provider saying the thing is not there. */
 const notFound = (error: unknown): boolean => error instanceof ProviderHttpError && error.statusCode === 404
 
-/** One page of a Polar list, read item by item; the cursor is the page number. */
-async function pageOf<T>(call: ProviderCall, operation: string, path: string, query: Record<string, string>, cursor: string | undefined, read: (item: unknown) => T | null): Promise<ProviderPage<T>> {
+/** How a list is read: each item by `read`, after `keep` left out the ones the package does not keep. */
+interface Listing<T> {
+  operation: string
+  path: string
+  query?: Record<string, string>
+  read: (item: unknown) => T | null
+  keep?: (item: unknown) => boolean
+}
+
+/**
+ * One page of a Polar list; the cursor is the page number. An item the
+ * reader cannot read (a status the package has no word for, a field
+ * missing) fails the whole listing, naming the object: a resync must never
+ * take "could not read" for "is not there".
+ */
+async function pageOf<T>(call: ProviderCall, { operation, path, query, read, keep = () => true }: Listing<T>, cursor?: string): Promise<ProviderPage<T>> {
   const page = Number(cursor ?? 1)
   const answer = await call<Page>(operation, { method: 'GET', path, query: { ...query, limit: 100, page } })
-  const items = (answer.items ?? []).flatMap(item => read(item) ?? [])
+  if (!Array.isArray(answer?.items)) throw new ProviderAnswerError('polar', operation)
+  const items = answer.items.filter(keep).map((item: unknown) => {
+    const record = read(item)
+    if (record === null) throw new ProviderAnswerError('polar', operation, 200, loggableId((item as Raw | null)?.id))
+    return record
+  })
   return { items, next: page < (answer.pagination?.max_page ?? 1) ? String(page + 1) : null }
 }
 
 /** Every page of a Polar list. */
-async function everyPage<T>(call: ProviderCall, operation: string, path: string, read: (item: unknown) => T | null): Promise<T[]> {
+async function everyPage<T>(call: ProviderCall, listing: Listing<T>): Promise<T[]> {
   const all: T[] = []
   let cursor: string | undefined
   do {
-    const page = await pageOf(call, operation, path, {}, cursor, read)
+    const page = await pageOf(call, listing, cursor)
     all.push(...page.items)
     cursor = page.next ?? undefined
   } while (cursor)
@@ -86,7 +105,7 @@ function productBody(product: Omit<ProviderProduct, 'id' | 'archived'>): Raw {
 /** The Polar adapter. */
 export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, timeoutMs = TIMEOUT_MS }: BillingProviderOptions): BillingProvider {
   const call = providerClient('polar', BASE_URLS[environment], { authorization: `Bearer ${apiKey}` }, fetchImpl, { timeoutMs })
-  const id = encodeURIComponent
+  const id = pathSegment
   const patchSubscription = async (operation: string, subscriptionId: string, body: Raw): Promise<Subscription> =>
     readAs(operation, polarSubscription(await call(operation, { method: 'PATCH', path: `subscriptions/${id(subscriptionId)}`, body })))
   const getOrder = async (orderId: string): Promise<Raw> => await call<Raw>('order read', { method: 'GET', path: `orders/${id(orderId)}` }) ?? {}
@@ -147,7 +166,7 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
           metadata: { ...input.metadata, [ENTITY_METADATA_KEY]: input.entity.id },
         },
       })
-      const checkout = { id: readAs('checkout', str(created?.id)), url: readAs('checkout', str(created?.url)), expiresAt: millis(created?.expires_at) }
+      const checkout = { id: readAs('checkout', str(created?.id)), url: providerUrl('polar', 'checkout', created?.url), expiresAt: millis(created?.expires_at) }
       const secret = str(created?.client_secret)
       // A code is applied as the buyer would type it: Polar checks it, and a refusal fails the call.
       if (input.discountCode && secret) await call('checkout discount', { method: 'PATCH', path: `checkouts/client/${id(secret)}`, body: { discount_code: input.discountCode } })
@@ -159,22 +178,22 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
       if (status !== 'succeeded') return { status: status === 'expired' || status === 'failed' ? 'expired' : 'open', orderId: null, subscriptionId: null }
       // A checkout does not name its order: the order names its checkout.
       const orders = await call<Page>('checkout order', { method: 'GET', path: 'orders/', query: { checkout_id: checkoutId, limit: 1 } })
-      const order = orders.items?.[0] as Raw | undefined
-      return { status: 'completed', orderId: str(order?.id), subscriptionId: str(order?.subscription_id) ?? str(checkout.subscription_id) }
+      const order = (Array.isArray(orders?.items) ? orders.items[0] : undefined) as Raw | undefined
+      return { status: 'completed', orderId: str(order?.id), subscriptionId: str(order?.subscription_id) ?? str(checkout?.subscription_id) }
     },
     createPortal: async (customerId, options) => {
       const session = await call<Raw>('portal session', { method: 'POST', path: 'customer-sessions/', body: { customer_id: customerId, return_url: options?.returnUrl } })
-      return { url: readAs('portal session', str(session?.customer_portal_url)) }
+      return { url: providerUrl('polar', 'portal session', session?.customer_portal_url) }
     },
     verifyRedirect: async () => {
       throw new ProviderUnsupportedError('polar', 'verify a checkout redirect', 'Polar signs nothing on the success URL: read the checkout back by its id.')
     },
     customers,
     getSubscription: async subscriptionId => readAs('subscription read', polarSubscription(await call('subscription read', { method: 'GET', path: `subscriptions/${id(subscriptionId)}` }))),
-    listSubscriptions: (customerId, cursor) => pageOf(call, 'subscription list', 'subscriptions/', { customer_id: customerId }, cursor, polarSubscription),
+    listSubscriptions: (customerId, cursor) => pageOf(call, { operation: 'subscription list', path: 'subscriptions/', query: { customer_id: customerId }, read: polarSubscription }, cursor),
     getOrder: async orderId => readAs('order read', polarOrder(await getOrder(orderId))),
-    // `polarOrder` reads only paid ones: a pending or void order of the list is left out.
-    listOrders: (customerId, cursor) => pageOf<Order>(call, 'order list', 'orders/', { customer_id: customerId }, cursor, polarOrder),
+    // Paid ones only: a pending or void order of the list is nothing the package keeps.
+    listOrders: (customerId, cursor) => pageOf<Order>(call, { operation: 'order list', path: 'orders/', query: { customer_id: customerId }, read: polarOrder, keep: polarOrderPaid }, cursor),
     changePlan: ({ subscriptionId, productId, proration }) => patchSubscription('plan change', subscriptionId, { product_id: productId, proration_behavior: proration === 'immediately' ? 'invoice' : 'next_period' }),
     cancelPlanChange: subscriptionId => patchSubscription('plan change cancellation', subscriptionId, { pending_update: null }),
     cancelSubscription: (subscriptionId, options) => patchSubscription('cancellation', subscriptionId, {
@@ -200,6 +219,13 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
       const refund = await call('refund', { method: 'POST', path: 'refunds/', body: { order_id: orderId, amount: part, reason: known ? reason : reason ? 'other' : 'customer_request', comment: known ? undefined : reason, revoke_benefits: false } })
       return readAs<Refund>('refund', polarRefund(refund))
     },
+    // Polar reads one refund through the list, by its id.
+    getRefund: async (refundId) => {
+      const { items } = await pageOf(call, { operation: 'refund read', path: 'refunds/', query: { id: refundId }, read: polarRefund })
+      const refund = items.find(item => item.id === refundId)
+      if (!refund) throw new ProviderHttpError('polar', 'refund read', 404)
+      return refund
+    },
     getInvoice: async (orderId) => {
       const order = await getOrder(orderId)
       if (order.is_invoice_generated !== true) {
@@ -208,10 +234,10 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
         return { state: 'pending' }
       }
       const invoice = await call<Raw>('invoice read', { method: 'GET', path: `orders/${id(orderId)}/invoice` })
-      return { state: 'ready', url: readAs('invoice read', str(invoice?.url)), kind: 'link' }
+      return { state: 'ready', url: providerUrl('polar', 'invoice read', invoice?.url), kind: 'link' }
     },
     catalog: {
-      list: () => everyPage(call, 'product list', 'products/', polarProduct),
+      list: () => everyPage(call, { operation: 'product list', path: 'products/', read: polarProduct }),
       upsert: async ({ id: productId, ...product }) => {
         const answer = productId
           ? await call('product update', { method: 'PATCH', path: `products/${id(productId)}`, body: productBody(product) })
@@ -224,7 +250,7 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
     },
     webhooks: {
       ensure: async (url, events) => {
-        const endpoints = await everyPage(call, 'webhook endpoint list', 'webhooks/endpoints', item => item as Raw)
+        const endpoints = await everyPage(call, { operation: 'webhook endpoint list', path: 'webhooks/endpoints', read: item => item as Raw | null })
         const existing = endpoints.find(endpoint => endpoint.url === url)
         const endpoint = existing
           ? await call<Raw>('webhook endpoint update', { method: 'PATCH', path: `webhooks/endpoints/${id(String(existing.id))}`, body: { events, enabled: true } })
@@ -233,10 +259,14 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
       },
     },
     discounts: {
-      list: () => everyPage(call, 'discount list', 'discounts/', (item) => {
-        const discount = item as Raw | null
-        const discountId = str(discount?.id)
-        return discountId ? { id: discountId, code: str(discount?.code), key: str((discount?.metadata as Raw | undefined)?.key) } : null
+      list: () => everyPage(call, {
+        operation: 'discount list',
+        path: 'discounts/',
+        read: (item) => {
+          const discount = item as Raw | null
+          const discountId = str(discount?.id)
+          return discountId ? { id: discountId, code: str(discount?.code), key: str((discount?.metadata as Raw | undefined)?.key) } : null
+        },
       }),
       upsert: async ({ id: discountId, key, code, percent, amount, currency, months, productIds }) => {
         const body = {

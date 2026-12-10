@@ -34,15 +34,24 @@ function base64Bytes(text: string): Uint8Array | null {
 const materialOf = (secret: string): string => secret.replace(/^(?:whsec_|polar_whs_)/, '')
 
 /**
+ * How many bytes of key a secret's text can hold, at most: six bits a
+ * character, what base64 carries, padding aside. Sixteen characters of
+ * text are twelve bytes of key, not sixteen.
+ */
+const textKeyBytes = (text: string): number => Math.floor(text.replace(/=+$/, '').length * 3 / 4)
+
+/**
  * The keys `secret` may have signed with: the Standard Webhooks reading
  * (the base64 after `whsec_`) and the secret's own UTF-8 bytes. A reading
- * whose key material is under {@link MIN_KEY_BYTES} bytes yields no key.
+ * whose key material is under {@link MIN_KEY_BYTES} bytes yields no key:
+ * the decoded bytes for the first, and for the second the bytes its text
+ * after the prefix can hold, never its count of characters.
  */
 export function polarWebhookKeys(secret: string): Uint8Array[] {
   const keys: Uint8Array[] = []
   const decoded = base64Bytes(secret.startsWith(STANDARD_PREFIX) ? secret.slice(STANDARD_PREFIX.length) : secret)
   if (decoded && decoded.length >= MIN_KEY_BYTES) keys.push(decoded)
-  if (encoder.encode(materialOf(secret)).length >= MIN_KEY_BYTES) keys.push(encoder.encode(secret))
+  if (textKeyBytes(materialOf(secret)) >= MIN_KEY_BYTES) keys.push(encoder.encode(secret))
   return keys
 }
 
