@@ -55,6 +55,7 @@ export const LOG_CODES = {
   'webhook.log_write_failed': 'A webhook delivery was handled but its row in the delivery log could not be written.',
   'webhook.rejected': 'A webhook route refused a delivery before running anything: over the size cap (413), a bad signature (403) or no secret on the backend component (503). Once per isolate for each route and outcome.',
   'billing.provider_failed': 'The billing provider refused a request; the caller sees "Billing is temporarily unavailable".',
+  'billing.customer_kept': 'An account\'s erasure left its customer at Dodo or Creem, which have no API to delete one and keep it for their books; the line names the customer.',
   'billing.revenue_metrics_missing': 'The billing provider failed on some revenue metrics or a meter\'s usage: the Revenue view shows the rest, those empty.',
   'billing.trusted_origin_invalid': 'A setupBilling trustedOrigins entry is no http(s) origin, so it trusts nothing.',
   'billing.gift_unverified': 'A paid order named a gift it did not buy or claim (another product, customer, price or discount), so the gift was left as it was.',

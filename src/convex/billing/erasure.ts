@@ -3,6 +3,7 @@ import { customersDeleteExternal } from '@polar-sh/sdk/funcs/customersDeleteExte
 import { customersMembersDeleteExternal } from '@polar-sh/sdk/funcs/customersMembersDeleteExternal.js'
 import { ordersList } from '@polar-sh/sdk/funcs/ordersList.js'
 import { logBackend } from '../core/log.js'
+import { adapterCall, type BillingAdapter } from './adapter.js'
 import { type BillingContext, isProviderNotFound } from './context.js'
 import type { BillingCustomers } from './customers.js'
 import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
@@ -46,17 +47,33 @@ export function createBillingErasure(
   }
 
   /**
+   * Delete an entity's customer at an adapter provider that can (Stripe;
+   * one already gone is fine). Dodo and Creem have no call for it, and keep
+   * the customer for their books as merchants of record: the log says so,
+   * naming the customer, for an operator to delete in the dashboard if the
+   * person asks. An entity no checkout made a customer of asks nothing.
+   */
+  const deleteAdapterCustomer = async (ctx: RunWriteCtx, billing: BillingAdapter, entityId: string): Promise<void> => {
+    const customerId = await ctx.runQuery(components.backend.records.customerOf, { entityId, provider: billing.name })
+    if (!customerId) return
+    if (billing.capabilities.erasure) return adapterCall('customer erasure', () => billing.client().customers.delete(customerId))
+    logBackend('info', 'billing.customer_kept', `An account's erasure left customer ${customerId} at ${billing.name}: ${billing.name} has no API to delete a customer, and keeps it for its books. Delete it in the ${billing.name} dashboard if the person asks.`)
+  }
+
+  /**
    * The provider customer of every entity that goes with the account,
-   * deleted and anonymized at the provider (which keeps its orders for its
-   * books), then its quota counts and cache; the account's member of each
+   * deleted at the provider (Polar anonymizes it, and keeps its orders for
+   * its books; Dodo and Creem have no call for it, see
+   * {@link deleteAdapterCustomer}), then its quota counts and cache; the account's member of each
    * workspace's team customer that stays, removed. A customer or a member
    * already gone is fine, so it is safe to run again. Without an access
    * token there is nothing at the provider to erase.
    */
   const forgetAccount: AccountBillingErasure = async (ctx, erasure) => {
     for (const entityId of entitiesOf(erasure)) {
-      // Stripe, Dodo and Creem, the merchants of record, keep their customer for their books: none has an erasure call.
-      if (accessToken && !adapter) await deleteCustomer(ctx, entityId)
+      // Read before the cache that holds an adapter's customer id goes.
+      if (adapter) await deleteAdapterCustomer(ctx, adapter, entityId)
+      else if (accessToken) await deleteCustomer(ctx, entityId)
       await forgetEntity(ctx, entityId)
     }
     if (billTo !== 'workspace' || !accessToken || adapter) return

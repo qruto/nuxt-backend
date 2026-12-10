@@ -1309,6 +1309,26 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       })
     }
 
+    test(BILLING_CAPABILITIES[fixture.name].erasure ? 'deletes the entity\'s customer at the provider with the account\'s erasure' : 'keeps the entity\'s customer at the provider, which cannot delete one, with the account\'s erasure, and logs which', async () => {
+      const { ada } = await subscribedAda()
+      const customerOf = () => t.run(ctx => ctx.runQuery(components.backend.records.customerOf, { entityId: ada.workspaceId!, provider: fixture.name }))
+      const customerId = await customerOf()
+      expect(customerId).toEqual(expect.any(String))
+      const before = api.calls.length
+      await t.run(async ctx => built.billing!.forgetAccount(ctx as never, { userId: ada.userId, deleted: [ada.workspaceId!], left: [] }))
+      const kept = vi.mocked(console.info).mock.calls.filter(call => String(call[0]).includes('billing.customer_kept'))
+      if (BILLING_CAPABILITIES[fixture.name].erasure) {
+        expect(api.calls.slice(before).map(call => `${call.method} ${call.path}`)).toEqual([`DELETE customers/${customerId}`])
+        expect(kept).toEqual([])
+      }
+      else {
+        // No call at the provider: what the app held goes, and the log names the customer left there.
+        expect(api.calls.slice(before)).toEqual([])
+        expect(kept.map(call => String(call[0]))).toEqual([expect.stringContaining(`customer ${customerId} at ${fixture.name}`)])
+      }
+      expect(await customerOf()).toBeNull()
+    })
+
     test('forgets the entity\'s spends with its billing, so its usage history reads empty after', async () => {
       const ada = await freeAda()
       await spend(ada, 2)
