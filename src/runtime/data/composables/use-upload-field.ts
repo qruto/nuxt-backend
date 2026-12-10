@@ -2,6 +2,7 @@ import { computed, ref, toValue, useId, type ComputedRef, type MaybeRefOrGetter,
 import { type GenerateUploadUrl, type UploadQueueItem, useUploadQueue } from 'nuxt-convex-module/client'
 import { type BackendError, failureOf, isTransient } from '../../core/utils/backend-error'
 import { defineBindings } from '../../core/utils/bindings'
+import { warnSubjectFirst } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { type LabelGroupOverrides, useLabels, type UseLabelsReturn } from '../../core/composables/use-labels'
 
@@ -14,9 +15,10 @@ import { type LabelGroupOverrides, useLabels, type UseLabelsReturn } from '../..
  */
 export type UploadFieldState = 'ready' | 'uploading' | 'claiming' | 'done' | 'refused' | 'error'
 
+/** Your mutation that keeps the file (it calls `storage.claim`). A refusal it throws is the field's. */
+export type UploadClaim = (storageId: string) => Promise<unknown>
+
 export interface UseUploadFieldOptions {
-  /** Your mutation that keeps the file (it calls `storage.claim`). A refusal it throws is the field's. */
-  claim: (storageId: string) => Promise<unknown>
   /**
    * Turn the picked file into what is sent, before an upload URL is asked
    * for: shrink a photo, re-encode it, strip its metadata. Runs once per
@@ -94,7 +96,8 @@ export interface UseUploadFieldReturn {
  * The upload field without its markup: pick a file (by the button or by
  * dropping it), run your `prepare` on it, upload it with the base module's
  * `useUploadQueue` through the upload URL `setupStorage` mints, then hand
- * the storage id to your `claim`, where the deployment checks it. A refusal
+ * the storage id to your `claim`, the first argument, where the deployment
+ * checks it. A refusal
  * (the claim's or `prepare`'s) ends in `refused`, for another file; a
  * failure on the way ends in `error`, which `retry` resumes. State, actions
  * and bindings, so markup of your own stays accessible; `<UploadField>` is
@@ -104,7 +107,7 @@ export interface UseUploadFieldReturn {
  * ```vue
  * <script setup lang="ts">
  * const attach = useMutation(api.strips.attachFile)
- * const field = useUploadField({ claim: fileId => attach({ id: props.stripId, fileId }) })
+ * const field = useUploadField(fileId => attach({ id: props.stripId, fileId }))
  * </script>
  * <template>
  *   <div v-bind="field.bind.root">
@@ -115,7 +118,8 @@ export interface UseUploadFieldReturn {
  * </template>
  * ```
  */
-export function useUploadField(options: UseUploadFieldOptions): UseUploadFieldReturn {
+export function useUploadField(claim: UploadClaim, options: UseUploadFieldOptions = {}): UseUploadFieldReturn {
+  warnSubjectFirst('useUploadField', claim, 'claim', 'useUploadField(claim, options)')
   const labels = useLabels('upload', () => toValue(options.labels))
   const generateUploadUrl = options.generateUploadUrl
     ?? useBackendNamespace<{ generateUploadUrl?: GenerateUploadUrl }>('storage', 'UploadField').generateUploadUrl
@@ -147,7 +151,7 @@ export function useUploadField(options: UseUploadFieldOptions): UseUploadFieldRe
         concurrency: 1,
         ...(options.prepare ? { prepare: (picked: Blob, _item: UploadQueueItem, signal: AbortSignal) => options.prepare!(picked as File, signal) } : {}),
         after: async (stored) => {
-          await options.claim(stored)
+          await claim(stored)
         },
         isRefusal: cause => !isTransient(failureOf(cause)),
         onItemSuccess: (stored, item) => {

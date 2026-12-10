@@ -386,10 +386,7 @@ function checked(options: PreparePhotoOptions): Required<Omit<PreparePhotoOption
  * ```vue
  * <script setup lang="ts">
  * const attach = useAction(api.strips.attachPhoto)
- * const field = useUploadField({
- *   prepare: preparePhoto,
- *   claim: photoId => attach({ id: props.stripId, photoId }),
- * })
+ * const field = useUploadField(photoId => attach({ id: props.stripId, photoId }), { prepare: preparePhoto })
  * // Or with options, in the base module's queue:
  * const queue = useUploadQueue(api.storage.generateUploadUrl, {
  *   prepare: (file, _item, signal) => preparePhoto(file, { longEdge: 1536, signal }),

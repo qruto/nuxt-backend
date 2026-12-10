@@ -54,7 +54,7 @@ branding and language, delivery and the dev inbox.
 
 ## Delivery tracking
 
-`useEmailStatus({ emailId })` follows a message from `queued` to `delivered`, `bounced` or
+`useEmailStatus(emailId)` follows a message from `queued` to `delivered`, `bounced` or
 `failed` (`isFailed` for a bounce). It needs the provider's webhook pointed at `/email/events` and
 `EMAIL_WEBHOOK_SECRET` on the deployment; without the secret the route refuses every event.
 
@@ -71,7 +71,7 @@ On a dev deployment in test mode with `EMAIL_API_KEY` set, mail to a test addres
 last hour; the package keeps no copy. To sign in without a mailbox, request a code for
 `delivered+agent@resend.dev`, then read it with
 `npx nuxt-backend inbox delivered+agent@resend.dev --json` (the `code` field), or in the app with
-`useSandboxInbox({ address })`. Dev deployments only: production refuses it.
+`useSandboxInbox(address)`. Dev deployments only: production refuses it.
 
 ## Mail sent to the app
 

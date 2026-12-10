@@ -1158,7 +1158,7 @@ describe('useSandboxInbox', () => {
       message({ subject: 'Your code', text: 'Your code: 482915' }),
       message({ subject: 'Older', text: 'Your code: 111111' }),
     ])
-    const { result } = await mountWithConvex(client, () => useSandboxInbox({ address, api: inboxApi }))
+    const { result } = await mountWithConvex(client, () => useSandboxInbox(address, { api: inboxApi }))
     await settle()
     expect(read).toHaveBeenCalledWith(expect.anything(), { address })
     expect(result.messages.value).toHaveLength(2)
@@ -1172,7 +1172,7 @@ describe('useSandboxInbox', () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
     try {
       const read = vi.spyOn(client, 'action').mockResolvedValueOnce([]).mockResolvedValue([message({ text: 'Code 482915' })])
-      const { result } = await mountWithConvex(client, () => useSandboxInbox({ address, api: inboxApi }))
+      const { result } = await mountWithConvex(client, () => useSandboxInbox(address, { api: inboxApi }))
       await settle()
       expect(result.messages.value).toEqual([])
       expect(result.code.value).toBeUndefined()
@@ -1197,7 +1197,7 @@ describe('useSandboxInbox', () => {
       answer = resolve
     })
     const read = vi.spyOn(client, 'action').mockImplementation(((_ref: unknown, args: { address: string }) => args.address === address ? Promise.resolve([message({ text: 'Code 482915' })]) : waiting()) as never)
-    const { result } = await mountWithConvex(client, () => useSandboxInbox({ address: current, api: inboxApi }))
+    const { result } = await mountWithConvex(client, () => useSandboxInbox(current, { api: inboxApi }))
     expect(result.messages.value).toBeUndefined()
     expect(read).not.toHaveBeenCalled()
     current.value = address
@@ -1214,16 +1214,17 @@ describe('useSandboxInbox', () => {
     expect(result.messages.value).toEqual([])
   })
 
-  it('warns in development when handed the address bare, the call shape before options', async () => {
+  it('warns in development when handed the address inside an object, the 0.6 call shape', async () => {
     const warned = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    await mountWithConvex(client, () => useSandboxInbox(ref(address) as never))
-    expect(warned).toHaveBeenCalledWith(expect.stringContaining('useSandboxInbox() takes an options object, such as useSandboxInbox({ address })'))
+    const { result } = await mountWithConvex(client, () => useSandboxInbox({ address, api: inboxApi } as never))
+    expect(warned).toHaveBeenCalledWith(expect.stringContaining('useSandboxInbox() takes its subject first, as useSandboxInbox(address, options)'))
+    expect(result.messages.value).toBeUndefined()
   })
 
   it('puts a failed read in error, as unavailable when it carries no code', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     vi.spyOn(client, 'action').mockRejectedValue(new Error('[CONVEX A(email:getSandboxInbox)] Server Error'))
-    const { result } = await mountWithConvex(client, () => useSandboxInbox({ address, api: inboxApi }))
+    const { result } = await mountWithConvex(client, () => useSandboxInbox(address, { api: inboxApi }))
     await settle()
     expect(result.messages.value).toBeUndefined()
     expect(result.isLoading.value).toBe(false)
@@ -1233,7 +1234,7 @@ describe('useSandboxInbox', () => {
 
   it('finds the code in the subject or the HTML when the text has none', async () => {
     vi.spyOn(client, 'action').mockResolvedValue([message({ html: '<p>Code: <b>905521</b></p>' })])
-    const { result } = await mountWithConvex(client, () => useSandboxInbox({ address: 'delivered+html@resend.dev', api: inboxApi }))
+    const { result } = await mountWithConvex(client, () => useSandboxInbox('delivered+html@resend.dev', { api: inboxApi }))
     await settle()
     expect(result.code.value).toBe('905521')
   })
@@ -1241,14 +1242,14 @@ describe('useSandboxInbox', () => {
   it('skips style and script bodies in the HTML', async () => {
     const html = '<style>.body{color:#123456}</style><script>const t = 654321</script><p>Code: 905521</p>'
     vi.spyOn(client, 'action').mockResolvedValue([message({ html })])
-    const { result } = await mountWithConvex(client, () => useSandboxInbox({ address: 'delivered+css@resend.dev', api: inboxApi }))
+    const { result } = await mountWithConvex(client, () => useSandboxInbox('delivered+css@resend.dev', { api: inboxApi }))
     await settle()
     expect(result.code.value).toBe('905521')
   })
 
   it('pauses while the address is empty', async () => {
     const read = vi.spyOn(client, 'action').mockResolvedValue([])
-    const { result } = await mountWithConvex(client, () => useSandboxInbox({ address: '  ', api: inboxApi }))
+    const { result } = await mountWithConvex(client, () => useSandboxInbox('  ', { api: inboxApi }))
     await settle()
     expect(read).not.toHaveBeenCalled()
     expect(result.messages.value).toBeUndefined()
@@ -1256,7 +1257,7 @@ describe('useSandboxInbox', () => {
   })
 
   it('degrades gracefully when getSandboxInbox is not exported', async () => {
-    const { result } = await mountWithConvex(client, () => useSandboxInbox({ address, api: {} as SandboxInboxApi }))
+    const { result } = await mountWithConvex(client, () => useSandboxInbox(address, { api: {} as SandboxInboxApi }))
     expect(result.messages.value).toBeUndefined()
     expect(result.code.value).toBeUndefined()
     expect(result.isLoading.value).toBe(false)
@@ -1269,7 +1270,7 @@ describe('useEmailStatus', () => {
 
   it('tracks delivery status for an email id', async () => {
     seed(store => store.setQuery(emailStatusRef, { emailId: 'em_1' }, delivered))
-    const { result } = await mountWithConvex(client, () => useEmailStatus({ emailId: 'em_1', api: emailApi }))
+    const { result } = await mountWithConvex(client, () => useEmailStatus('em_1', { api: emailApi }))
     expect(result.status.value).toBe('delivered')
     expect(result.isDelivered.value).toBe(true)
     expect(result.isFailed.value).toBe(false)
@@ -1279,7 +1280,7 @@ describe('useEmailStatus', () => {
   it('says isFailed for a bounce, a complaint or a failed send', async () => {
     for (const [emailId, flag] of [['em_b', 'bounced'], ['em_c', 'complained'], ['em_f', 'failed']] as const) {
       seed(store => store.setQuery(emailStatusRef, { emailId }, { ...delivered, status: flag, [flag]: true }))
-      const { result } = await mountWithConvex(client, () => useEmailStatus({ emailId, api: emailApi }))
+      const { result } = await mountWithConvex(client, () => useEmailStatus(emailId, { api: emailApi }))
       expect(result.isFailed.value, flag).toBe(true)
       expect(result.isDelivered.value, flag).toBe(false)
     }
@@ -1287,32 +1288,32 @@ describe('useEmailStatus', () => {
 
   it('keeps a read failure in error, apart from a failed delivery', async () => {
     failQuery(emailStatusRef, new ConvexError({ code: 'forbidden', reason: 'not_owner' }))
-    const { result } = await mountWithConvex(client, () => useEmailStatus({ emailId: 'em_1', api: emailApi }))
+    const { result } = await mountWithConvex(client, () => useEmailStatus('em_1', { api: emailApi }))
     expect(result.error.value).toMatchObject({ code: 'forbidden', data: { reason: 'not_owner' } })
     expect(result.isFailed.value).toBe(false)
     expect(result.isLoading.value).toBe(false)
   })
 
   it('pauses while the id is blank or whitespace', async () => {
-    const { result } = await mountWithConvex(client, () => useEmailStatus({ emailId: '   ', api: emailApi }))
+    const { result } = await mountWithConvex(client, () => useEmailStatus('   ', { api: emailApi }))
     expect(result.data.value).toBeUndefined()
     expect(result.isLoading.value).toBe(false)
   })
 
-  it('warns in development when handed the id bare', async () => {
+  it('warns in development when handed the id inside an object, the 0.6 call shape', async () => {
     const warned = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    await mountWithConvex(client, () => useEmailStatus('em_1' as never))
-    expect(warned).toHaveBeenCalledWith(expect.stringContaining('useEmailStatus() takes an options object'))
+    await mountWithConvex(client, () => useEmailStatus({ emailId: 'em_1' } as never))
+    expect(warned).toHaveBeenCalledWith(expect.stringContaining('useEmailStatus() takes its subject first, as useEmailStatus(emailId, options)'))
   })
 
   it('pauses while the id is undefined', async () => {
-    const { result } = await mountWithConvex(client, () => useEmailStatus({ emailId: undefined, api: emailApi }))
+    const { result } = await mountWithConvex(client, () => useEmailStatus(undefined, { api: emailApi }))
     expect(result.data.value).toBeUndefined()
     expect(result.isLoading.value).toBe(false)
   })
 
   it('degrades gracefully when getEmailStatus is not configured', async () => {
-    const { result } = await mountWithConvex(client, () => useEmailStatus({ emailId: 'em_1', api: {} as EmailApi }))
+    const { result } = await mountWithConvex(client, () => useEmailStatus('em_1', { api: {} as EmailApi }))
     expect(result.data.value).toBeUndefined()
     expect(result.status.value).toBeUndefined()
     expect(result.isLoading.value).toBe(false)
@@ -1325,7 +1326,7 @@ describe('useEmailStatus', () => {
 describe('useSearch', () => {
   it('returns matches for a non-empty term', async () => {
     seed(store => store.setQuery(searchRef, { query: 'hello' }, [{ _id: '1', text: 'hello world' }]))
-    const { result } = await mountWithConvex(client, () => useSearch(searchRef, { term: ref('hello') }))
+    const { result } = await mountWithConvex(client, () => useSearch(searchRef, ref('hello')))
     expect(result.results.value).toStrictEqual([{ _id: '1', text: 'hello world' }])
     expect(result.isLoading.value).toBe(false)
     expect(result.error.value).toBeNull()
@@ -1333,7 +1334,7 @@ describe('useSearch', () => {
 
   it('skips the query for a whitespace-only, null or undefined term', async () => {
     for (const term of ['   ', null, undefined]) {
-      const { result } = await mountWithConvex(client, () => useSearch(searchRef, { term }))
+      const { result } = await mountWithConvex(client, () => useSearch(searchRef, term))
       expect(result.results.value, String(term)).toStrictEqual([])
       expect(result.isLoading.value, String(term)).toBe(false)
     }
@@ -1342,7 +1343,7 @@ describe('useSearch', () => {
   it('reads the debounce from a ref on each change', async () => {
     const term = ref('')
     const debounce = ref(500)
-    const { result } = await mountWithConvex(client, () => useSearch(searchRef, { term, debounce }))
+    const { result } = await mountWithConvex(client, () => useSearch(searchRef, term, { debounce }))
     vi.useFakeTimers()
     try {
       debounce.value = 50
@@ -1357,29 +1358,29 @@ describe('useSearch', () => {
     }
   })
 
-  it('warns in development when handed the term bare', async () => {
+  it('warns in development when handed the term inside an object, the 0.6 call shape', async () => {
     const warned = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    await mountWithConvex(client, () => useSearch(searchRef, ref('hello') as never))
-    expect(warned).toHaveBeenCalledWith(expect.stringContaining('useSearch() takes an options object'))
+    await mountWithConvex(client, () => useSearch(searchRef, { term: ref('hello') } as never))
+    expect(warned).toHaveBeenCalledWith(expect.stringContaining('useSearch() takes its subject first, as useSearch(query, term, options)'))
   })
 
   it('takes the term as a getter', async () => {
     seed(store => store.setQuery(searchRef, { query: 'getter' }, [{ _id: '2', text: 'from a getter' }]))
     const source = ref({ term: 'getter' })
-    const { result } = await mountWithConvex(client, () => useSearch(searchRef, { term: () => source.value.term }))
+    const { result } = await mountWithConvex(client, () => useSearch(searchRef, () => source.value.term))
     expect(result.results.value).toStrictEqual([{ _id: '2', text: 'from a getter' }])
   })
 
   it('puts a refused search in error and keeps results an empty list', async () => {
     failQuery(searchRef, new ConvexError({ code: 'rate_limited', retryAfter: 2000 }))
-    const { result } = await mountWithConvex(client, () => useSearch(searchRef, { term: 'hello' }))
+    const { result } = await mountWithConvex(client, () => useSearch(searchRef, 'hello'))
     expect(result.results.value).toStrictEqual([])
     expect(result.isLoading.value).toBe(false)
     expect(result.error.value).toMatchObject({ code: 'rate_limited', data: { retryAfter: 2000 } })
   })
 
   it('skips the query (empty results) for a blank term', async () => {
-    const { result } = await mountWithConvex(client, () => useSearch(searchRef, { term: ref('') }))
+    const { result } = await mountWithConvex(client, () => useSearch(searchRef, ref('')))
     expect(result.results.value).toStrictEqual([])
     expect(result.isLoading.value).toBe(false)
   })
@@ -1388,14 +1389,14 @@ describe('useSearch', () => {
     seed(store => store.setQuery(searchRef, { limit: 5, query: 'hello' }, [{ _id: '1', text: 'hi' }]))
     const { result } = await mountWithConvex(
       client,
-      () => useSearch(searchRef, { term: ref('hello'), args: { limit: 5 } }),
+      () => useSearch(searchRef, ref('hello'), { args: { limit: 5 } }),
     )
     expect(result.results.value).toStrictEqual([{ _id: '1', text: 'hi' }])
   })
 
   it('debounces term changes before querying', async () => {
     const term = ref('')
-    const { result } = await mountWithConvex(client, () => useSearch(searchRef, { term, debounce: 200 }))
+    const { result } = await mountWithConvex(client, () => useSearch(searchRef, term, { debounce: 200 }))
     vi.useFakeTimers()
     try {
       seed(store => store.setQuery(searchRef, { query: 'world' }, [{ _id: '9', text: 'world' }]))
@@ -1415,7 +1416,7 @@ describe('useSearch', () => {
 
   it('clears a pending debounce timer on unmount', async () => {
     const term = ref('')
-    const { wrapper } = await mountWithConvex(client, () => useSearch(searchRef, { term, debounce: 200 }))
+    const { wrapper } = await mountWithConvex(client, () => useSearch(searchRef, term, { debounce: 200 }))
     vi.useFakeTimers()
     try {
       term.value = 'pending'
@@ -1433,7 +1434,7 @@ describe('useSearch', () => {
 describe('useWorkflowStatus', () => {
   it('tracks status for a workflow id', async () => {
     seed(store => store.setQuery(workflowRef, { workflowId: 'wf_1' }, { type: 'completed' }))
-    const { result } = await mountWithConvex(client, () => useWorkflowStatus(workflowRef, { workflowId: ref('wf_1') }))
+    const { result } = await mountWithConvex(client, () => useWorkflowStatus(workflowRef, ref('wf_1')))
     expect(result.data.value).toStrictEqual({ type: 'completed' })
     expect(result.isLoading.value).toBe(false)
     expect(result.error.value).toBeNull()
@@ -1441,7 +1442,7 @@ describe('useWorkflowStatus', () => {
 
   it('pauses while the id is null, and loads once it is set', async () => {
     const workflowId = ref<string | null>(null)
-    const { result } = await mountWithConvex(client, () => useWorkflowStatus(workflowRef, { workflowId }))
+    const { result } = await mountWithConvex(client, () => useWorkflowStatus(workflowRef, workflowId))
     expect(result.data.value).toBeUndefined()
     expect(result.isLoading.value).toBe(false)
     workflowId.value = 'wf_unknown'
@@ -1453,7 +1454,7 @@ describe('useWorkflowStatus', () => {
     seed(store => store.setQuery(workflowRef, { workflowId: 'wf_ok' }, { type: 'inProgress' }))
     failQuery(workflowRef, new ConvexError({ code: 'invalid_input', field: 'workflowId' }), args => args.workflowId === 'wf_bad')
     const workflowId = ref('wf_bad')
-    const { result } = await mountWithConvex(client, () => useWorkflowStatus(workflowRef, { workflowId }))
+    const { result } = await mountWithConvex(client, () => useWorkflowStatus(workflowRef, workflowId))
     expect(result.error.value?.code).toBe('invalid_input')
     workflowId.value = 'wf_ok'
     await nextTick()
@@ -1461,15 +1462,15 @@ describe('useWorkflowStatus', () => {
     expect(result.data.value).toStrictEqual({ type: 'inProgress' })
   })
 
-  it('warns in development when handed the id bare', async () => {
+  it('warns in development when handed the id inside an object, the 0.6 call shape', async () => {
     const warned = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    await mountWithConvex(client, () => useWorkflowStatus(workflowRef, ref('wf_1') as never))
-    expect(warned).toHaveBeenCalledWith(expect.stringContaining('useWorkflowStatus() takes an options object'))
+    await mountWithConvex(client, () => useWorkflowStatus(workflowRef, { workflowId: ref('wf_1') } as never))
+    expect(warned).toHaveBeenCalledWith(expect.stringContaining('useWorkflowStatus() takes its subject first, as useWorkflowStatus(query, workflowId)'))
   })
 
   it('puts a failed read in error instead of throwing', async () => {
     failQuery(workflowRef, new ConvexError({ code: 'invalid_input', field: 'workflowId' }))
-    const { result } = await mountWithConvex(client, () => useWorkflowStatus(workflowRef, { workflowId: 'wf_1' }))
+    const { result } = await mountWithConvex(client, () => useWorkflowStatus(workflowRef, 'wf_1'))
     expect(result.error.value).toMatchObject({ code: 'invalid_input', data: { field: 'workflowId' } })
     expect(result.data.value).toBeUndefined()
   })

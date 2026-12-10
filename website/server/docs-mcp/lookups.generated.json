@@ -1309,7 +1309,7 @@
     "useUploadField": {
       "tab": "Data",
       "tier": "stable",
-      "summary": "The upload field without its markup: pick a file (by the button or by dropping it), run your `prepare` on it, upload it with the base module's `useUploadQueue` through the upload URL `setupStorage` mints, then hand the storage id to your `claim`, where the deployment checks it.",
+      "summary": "The upload field without its markup: pick a file (by the button or by dropping it), run your `prepare` on it, upload it with the base module's `useUploadQueue` through the upload URL `setupStorage` mints, then hand the storage id to your `claim`, the first argument, where the deployment checks it.",
       "url": "/docs/reference/nuxt/composables"
     },
     "preparePhoto": {
@@ -1468,14 +1468,14 @@
     "useEmailStatus": {
       "tab": "Email",
       "tier": "stable",
-      "summary": "Reactive delivery status for a sent email.",
+      "summary": "Reactive delivery status for a sent email, by the id `send` returned (a value, ref or getter; tracking pauses while it is `null`, `undefined` or blank).",
       "api": "/docs/reference/api/use-email-status",
       "url": "/docs/reference/nuxt/composables"
     },
     "useSandboxInbox": {
       "tab": "Email",
       "tier": "experimental",
-      "summary": "The mail a test address received within the last hour, refreshed while the page is open — so a demo, a preview deployment or an e2e run can finish an email-code sign-in without a real mailbox.",
+      "summary": "The mail a test address (a value, ref or getter; reading pauses while it is `null`, `undefined` or blank) received within the last hour, refreshed while the page is open — so a demo, a preview deployment or an e2e run can finish an email-code sign-in without a real mailbox.",
       "api": "/docs/reference/api/use-sandbox-inbox",
       "url": "/docs/reference/nuxt/composables"
     },

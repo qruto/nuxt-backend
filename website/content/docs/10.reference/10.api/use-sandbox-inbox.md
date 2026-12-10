@@ -46,7 +46,6 @@ The `email` function group re-exported from your `backend/email.ts`.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="address"></a> `address` | `MaybeRefOrGetter`\<`string` \| `null` \| `undefined`\> | The test address to read (a value, ref or getter). Reading pauses while it is `undefined` or blank. |
 | <a id="api"></a> `api?` | [`SandboxInboxApi`](#sandboxinboxapi) | Override the injected `api.email` namespace (or the `getSandboxInbox` ref). |
 
 ***
@@ -69,13 +68,14 @@ The `email` function group re-exported from your `backend/email.ts`.
 ### useSandboxInbox()
 
 ```ts
-function useSandboxInbox(options): UseSandboxInboxReturn;
+function useSandboxInbox(address, options?): UseSandboxInboxReturn;
 ```
 
 **`Experimental`**
 
-The mail a test address received within the last hour, refreshed while the
-page is open — so a demo, a preview deployment or an e2e run can finish an
+The mail a test address (a value, ref or getter; reading pauses while it
+is `null`, `undefined` or blank) received within the last hour, refreshed
+while the page is open — so a demo, a preview deployment or an e2e run can finish an
 email-code sign-in without a real mailbox. Only the provider's test
 addresses (`delivered+label@resend.dev`) have an inbox, and only while
 email runs in test mode. The backend reads the mail back from the email
@@ -90,7 +90,8 @@ read shows in `error`.
 
 | Parameter | Type |
 | ------ | ------ |
-| `options` | [`UseSandboxInboxOptions`](#usesandboxinboxoptions) |
+| `address` | `MaybeRefOrGetter`\<`string` \| `null` \| `undefined`\> |
+| `options?` | [`UseSandboxInboxOptions`](#usesandboxinboxoptions) |
 
 #### Returns
 
@@ -101,7 +102,7 @@ read shows in `error`.
 ```vue
 <script setup lang="ts">
 const address = ref('delivered+demo-4f2a@resend.dev')
-const inbox = useSandboxInbox({ address })
+const inbox = useSandboxInbox(address)
 </script>
 <template>
   <p v-if="inbox.code.value">Your code: {{ inbox.code.value }}</p>

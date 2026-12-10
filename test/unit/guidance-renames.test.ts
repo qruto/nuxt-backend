@@ -121,6 +121,18 @@ describe('the client field renames', () => {
       finds: [sfc('const inbox = useNotifications({ limit: 10 })', '<button v-if="inbox.canLoadMore.value" />')],
       skips: ['useInfiniteScroll(list, more, { canLoadMore: () => inbox.hasMore.value })'],
     },
+    'useSearch(query, { term, ...options })': {
+      finds: ['const { results } = useSearch(api.messages.search, { term, debounce: 200 })', 'useSearch(api.search, {\n  term,\n})'],
+      skips: ['const { results } = useSearch(api.messages.search, term, { debounce: 200 })', 'const { results } = useSearch(api.messages.search, term)'],
+    },
+    'useWorkflowStatus(query, { workflowId })': {
+      finds: ['const status = useWorkflowStatus(api.workflows.status, { workflowId })'],
+      skips: ['const status = useWorkflowStatus(api.workflows.status, workflowId)'],
+    },
+    'useUploadField({ claim, ...options })': {
+      finds: ['const field = useUploadField({ claim: id => attach({ id }) })'],
+      skips: ['const field = useUploadField(id => attach({ id }), { accept: \'image/*\' })'],
+    },
     'useAdmin()': {
       finds: ['const admin = useAdmin({ search })', 'const { users, ban } = useAdmin()'],
       skips: ['const flags = useAdminFlags()', 'const admin = useAdminDirectory({ search })', 'const role = isAdmin(user)'],

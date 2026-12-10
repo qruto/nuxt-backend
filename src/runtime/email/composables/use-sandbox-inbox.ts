@@ -3,7 +3,7 @@ import { useAction } from 'nuxt-convex-module/client'
 import type { FunctionReference } from 'convex/server'
 import { computed, type ComputedRef, type MaybeRefOrGetter, ref, shallowRef, toValue, watch } from 'vue'
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
-import { warnCallShape } from '../../core/utils/live-query'
+import { warnSubjectFirst } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { findCode } from '../utils/sandbox-code'
 
@@ -24,8 +24,6 @@ export interface SandboxInboxApi {
 }
 
 export interface UseSandboxInboxOptions {
-  /** The test address to read (a value, ref or getter). Reading pauses while it is `undefined` or blank. */
-  address: MaybeRefOrGetter<string | null | undefined>
   /** Override the injected `api.email` namespace (or the `getSandboxInbox` ref). */
   api?: SandboxInboxApi
 }
@@ -49,8 +47,9 @@ export interface UseSandboxInboxReturn {
 const POLL_MS = 10_000
 
 /**
- * The mail a test address received within the last hour, refreshed while the
- * page is open — so a demo, a preview deployment or an e2e run can finish an
+ * The mail a test address (a value, ref or getter; reading pauses while it
+ * is `null`, `undefined` or blank) received within the last hour, refreshed
+ * while the page is open — so a demo, a preview deployment or an e2e run can finish an
  * email-code sign-in without a real mailbox. Only the provider's test
  * addresses (`delivered+label@resend.dev`) have an inbox, and only while
  * email runs in test mode. The backend reads the mail back from the email
@@ -67,17 +66,20 @@ const POLL_MS = 10_000
  * ```vue
  * <script setup lang="ts">
  * const address = ref('delivered+demo-4f2a@resend.dev')
- * const inbox = useSandboxInbox({ address })
+ * const inbox = useSandboxInbox(address)
  * </script>
  * <template>
  *   <p v-if="inbox.code.value">Your code: {{ inbox.code.value }}</p>
  * </template>
  * ```
  */
-export function useSandboxInbox(options: UseSandboxInboxOptions): UseSandboxInboxReturn {
-  warnCallShape('useSandboxInbox', options, 'useSandboxInbox({ address })')
-  const email = useBackendNamespace<SandboxInboxApi>('email', 'useSandboxInbox', options?.api)
-  const current = computed(() => toValue(options?.address)?.trim() || undefined)
+export function useSandboxInbox(address: MaybeRefOrGetter<string | null | undefined>, options: UseSandboxInboxOptions = {}): UseSandboxInboxReturn {
+  warnSubjectFirst('useSandboxInbox', address, 'address', 'useSandboxInbox(address, options)')
+  const email = useBackendNamespace<SandboxInboxApi>('email', 'useSandboxInbox', options.api)
+  const current = computed(() => {
+    const value = toValue(address)
+    return (typeof value === 'string' ? value.trim() : '') || undefined
+  })
   const read = email.getSandboxInbox ? useAction(email.getSandboxInbox) : null
 
   const messages = shallowRef<SandboxMessage[] | undefined>()

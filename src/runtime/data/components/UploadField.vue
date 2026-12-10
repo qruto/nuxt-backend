@@ -43,8 +43,7 @@ const emit = defineEmits({
 
 defineSlots<UploadFieldSlots>()
 
-const field = useUploadField({
-  claim: storageId => props.claim(storageId),
+const field = useUploadField(storageId => props.claim(storageId), {
   ...(props.prepare ? { prepare: (file: File, signal: AbortSignal) => props.prepare!(file, signal) } : {}),
   accept: () => props.accept,
   labels: () => props.labels,

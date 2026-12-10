@@ -1,7 +1,7 @@
 import type { FunctionReference } from 'convex/server'
 import { computed, type ComputedRef, type MaybeRefOrGetter, toValue } from 'vue'
 import type { BackendError } from '../../core/utils/backend-error'
-import { useLiveQuery, warnCallShape } from '../../core/utils/live-query'
+import { useLiveQuery, warnSubjectFirst } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
 
 /** Email delivery status (mirrors the component `status` query). */
@@ -22,8 +22,6 @@ export interface EmailApi {
 }
 
 export interface UseEmailStatusOptions {
-  /** The email to track (a value, ref or getter), as `send` returned it. Tracking pauses while it is `null`, `undefined` or blank. */
-  emailId: MaybeRefOrGetter<string | null | undefined>
   /** Override the injected `api.email` namespace (or the `getEmailStatus` ref). */
   api?: EmailApi
 }
@@ -46,7 +44,9 @@ export interface UseEmailStatusReturn {
 }
 
 /**
- * Reactive delivery status for a sent email. Updates live as delivery webhooks
+ * Reactive delivery status for a sent email, by the id `send` returned (a
+ * value, ref or getter; tracking pauses while it is `null`, `undefined` or
+ * blank). Updates live as delivery webhooks
  * advance the status (queued → sent → delivered/bounced). Reads through the
  * auto-provided `api.email` namespace; pass `{ api }` to override. It never
  * throws: a failed read shows in `error`.
@@ -55,7 +55,7 @@ export interface UseEmailStatusReturn {
  * ```vue
  * <script setup lang="ts">
  * const emailId = ref<string>()
- * const delivery = useEmailStatus({ emailId })
+ * const delivery = useEmailStatus(emailId)
  * </script>
  * <template>
  *   <p v-if="delivery.isFailed.value">Not delivered: {{ delivery.status.value }}</p>
@@ -63,12 +63,13 @@ export interface UseEmailStatusReturn {
  * </template>
  * ```
  */
-export function useEmailStatus(options: UseEmailStatusOptions): UseEmailStatusReturn {
-  warnCallShape('useEmailStatus', options, 'useEmailStatus({ emailId })')
-  const email = useBackendNamespace<EmailApi>('email', 'useEmailStatus', options?.api)
+export function useEmailStatus(emailId: MaybeRefOrGetter<string | null | undefined>, options: UseEmailStatusOptions = {}): UseEmailStatusReturn {
+  warnSubjectFirst('useEmailStatus', emailId, 'emailId', 'useEmailStatus(emailId, options)')
+  const email = useBackendNamespace<EmailApi>('email', 'useEmailStatus', options.api)
 
   const read = useLiveQuery(email.getEmailStatus, computed(() => {
-    const id = toValue(options?.emailId)?.trim()
+    const value = toValue(emailId)
+    const id = typeof value === 'string' ? value.trim() : undefined
     return id ? { emailId: id } : 'skip'
   }))
   const data = read.data
