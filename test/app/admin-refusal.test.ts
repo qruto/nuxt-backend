@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { defineComponent, h, nextTick } from 'vue'
+import { defineComponent, h, nextTick, type ComputedRef } from 'vue'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { makeFunctionReference } from 'convex/server'
 import { createBackendMock, resetBackendMock } from 'nuxt-backend/test-utils'
 import { useAdminQuery } from '../../src/runtime/core/utils/admin-query'
-import { isRefusal } from '../../src/runtime/core/utils/backend-error'
+import { type BackendError, isRefusal } from '../../src/runtime/core/utils/backend-error'
 import { useAdminAccess } from '../../src/runtime/access/composables/use-access'
 import { useAdminWaitlist } from '../../src/runtime/access/composables/use-admin-waitlist'
 import { useAdminFlags } from '../../src/runtime/flags/composables/use-flags'
@@ -74,22 +74,24 @@ describe('isRefusal', () => {
 })
 
 describe('an administrator\'s composable for someone who is no administrator', () => {
+  /** What each case reads: the refusal, the readiness and what the composable shows. */
+  const view = <R extends { error: ComputedRef<BackendError | null>, isReady: ComputedRef<boolean> }>(result: R, shown: (result: R) => unknown) => ({ error: result.error, isReady: result.isReady, shown: () => shown(result) })
   const cases = [
-    { name: 'useAdminAccess', query: 'access:getAccessConsole', run: () => useAdminAccess(), shown: (r: ReturnType<typeof useAdminAccess>) => r.console.value, empty: null },
-    { name: 'useAdminWaitlist', query: 'waitlist:getWaitlistConsole', run: () => useAdminWaitlist(), shown: (r: ReturnType<typeof useAdminWaitlist>) => r.console.value, empty: null },
-    { name: 'useAdminFlags', query: 'flags:listFlags', run: () => useAdminFlags(), shown: (r: ReturnType<typeof useAdminFlags>) => r.flags.value, empty: [] },
-    { name: 'useAdminReferrals', query: 'referrals:getReferralConsole', run: () => useAdminReferrals(), shown: (r: ReturnType<typeof useAdminReferrals>) => r.console.value, empty: null },
-    { name: 'useAdminAnnouncements', query: 'email:getAnnouncementsConsole', run: () => useAdminAnnouncements(), shown: (r: ReturnType<typeof useAdminAnnouncements>) => r.console.value, empty: null },
-    { name: 'useAdminInbox', query: 'email:getInboxConsole', run: () => useAdminInbox(), shown: (r: ReturnType<typeof useAdminInbox>) => r.console.value, empty: null },
-    { name: 'useAdminSuppressions', query: 'email:getSuppressions', run: () => useAdminSuppressions(), shown: (r: ReturnType<typeof useAdminSuppressions>) => r.suppressions.value, empty: null },
-    { name: 'useWebhookLog', query: 'webhooks:getWebhookDeliveries', run: () => useWebhookLog(), shown: (r: ReturnType<typeof useWebhookLog>) => r.deliveries.value, empty: null },
+    { name: 'useAdminAccess', query: 'access:getAccessConsole', run: () => view(useAdminAccess(), r => r.console.value), empty: null },
+    { name: 'useAdminWaitlist', query: 'waitlist:getWaitlistConsole', run: () => view(useAdminWaitlist(), r => r.console.value), empty: null },
+    { name: 'useAdminFlags', query: 'flags:listFlags', run: () => view(useAdminFlags(), r => r.flags.value), empty: [] },
+    { name: 'useAdminReferrals', query: 'referrals:getReferralConsole', run: () => view(useAdminReferrals(), r => r.console.value), empty: null },
+    { name: 'useAdminAnnouncements', query: 'email:getAnnouncementsConsole', run: () => view(useAdminAnnouncements(), r => r.console.value), empty: null },
+    { name: 'useAdminInbox', query: 'email:getInboxConsole', run: () => view(useAdminInbox(), r => r.console.value), empty: null },
+    { name: 'useAdminSuppressions', query: 'email:getSuppressions', run: () => view(useAdminSuppressions(), r => r.suppressions.value), empty: null },
+    { name: 'useWebhookLog', query: 'webhooks:getWebhookDeliveries', run: () => view(useWebhookLog(), r => r.deliveries.value), empty: null },
   ] as const
 
-  for (const { name, query, run, shown, empty } of cases) {
+  for (const { name, query, run, empty } of cases) {
     it(`${name}: shows nothing, with forbidden in error, and is not ready; a visitor signed out sees no error`, async () => {
       const backend = createBackendMock({ user: {}, queries: { [query]: null } })
       const result = await inPage(run)
-      expect(shown(result as never)).toEqual(empty)
+      expect(result.shown()).toEqual(empty)
       expect(result.error.value).toMatchObject(FORBIDDEN)
       expect(result.isReady.value).toBe(false)
 
