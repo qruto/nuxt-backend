@@ -5,7 +5,7 @@ import { useOrders } from '../composables/use-orders'
 import { usePageTurns } from '../../core/utils/page-turns'
 import { VNodes } from '../../core/utils/vnodes'
 import PagedList from '../../core/components/PagedList.vue'
-import { type BillingHistorySlotContext, type BillingHistorySlots, provideBillingHistoryView } from './billing-history'
+import { type BillingHistorySlotContext, type BillingHistorySlots, provideBillingHistoryContext } from './billing-history'
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
 
 /**
@@ -76,7 +76,7 @@ const context = computed<BillingHistorySlotContext>(() => ({
   pending: pending.value,
   invoice,
 }))
-provideBillingHistoryView({ labels, context, invoices: () => props.invoices, partId: (key, part) => `${uid}-${key}-${part}` })
+provideBillingHistoryContext({ labels, context, invoices: () => props.invoices, partId: (key, part) => `${uid}-${key}-${part}` })
 
 const pages = usePageTurns(orders, 'history')
 // Busy while a page loads and while an invoice is being fetched.

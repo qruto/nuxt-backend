@@ -59,7 +59,7 @@ export interface AuthFormSlots {
 }
 
 /** What `<AuthForm>` hands its packaged parts beside the `flow` prop: its words, its title and what it knows of the browser. */
-export interface AuthFormView {
+export interface AuthFormContext {
   /** The form's labels: its `labels` prop over the app's. */
   labels: UseLabelsReturn<'auth'>
   /** The heading, `''` for none. */
@@ -76,11 +76,11 @@ export interface AuthFormView {
   errorText: ComputedRef<string | null>
 }
 
-const AUTH_FORM_VIEW: InjectionKey<AuthFormView> = Symbol('nuxt-backend:auth-form')
+const AUTH_FORM_CONTEXT: InjectionKey<AuthFormContext> = Symbol('nuxt-backend:auth-form')
 
 /** @internal */
-export function provideAuthFormView(view: AuthFormView): void {
-  provide(AUTH_FORM_VIEW, view)
+export function provideAuthFormContext(view: AuthFormContext): void {
+  provide(AUTH_FORM_CONTEXT, view)
 }
 
 /**
@@ -88,8 +88,8 @@ export function provideAuthFormView(view: AuthFormView): void {
  *
  * @internal
  */
-export function useAuthFormView(part: string): AuthFormView {
-  const view = inject(AUTH_FORM_VIEW, null)
+export function injectAuthFormContext(part: string): AuthFormContext {
+  const view = inject(AUTH_FORM_CONTEXT, null)
   if (!view) throw new Error(`[nuxt-backend] <${part}> renders inside <AuthForm>, which gives it the login flow. To build a sign-in form of your own, use useLoginFlow() and its bindings.`)
   return view
 }
@@ -102,7 +102,7 @@ export function useAuthFormView(part: string): AuthFormView {
  *
  * @internal
  */
-export function fieldState(flow: UseLoginFlowReturn, view: Pick<AuthFormView, 'errorId' | 'errorText'>, field: string): Record<string, string | undefined> {
+export function fieldState(flow: UseLoginFlowReturn, view: Pick<AuthFormContext, 'errorId' | 'errorText'>, field: string): Record<string, string | undefined> {
   const error = flow.error.value
   const refused = error?.code === 'invalid_input' && (error.data as { field?: unknown }).field === field
   return {

@@ -10,7 +10,7 @@ import { useConfirmation } from '../../../core/utils/confirmation'
 import { usePageTurns } from '../../../core/utils/page-turns'
 import ConfirmDialog from '../../../core/components/ConfirmDialog.vue'
 import AdminListTail from './AdminListTail.vue'
-import { type AdminUsersSlotContext, type AdminUsersSlots, BAN_DURATIONS, provideAdminUsersView, useAdminList } from './admin'
+import { type AdminUsersSlotContext, type AdminUsersSlots, BAN_DURATIONS, provideAdminUsersContext, useAdminList } from './admin'
 import type { BackendError } from '../../../core/utils/backend-error'
 
 /**
@@ -104,7 +104,7 @@ const context = computed<AdminUsersSlotContext>(() => ({
 }))
 const pages = usePageTurns(admin, 'admin')
 
-const view = provideAdminUsersView({
+const view = provideAdminUsersContext({
   ...list,
   labels,
   context,

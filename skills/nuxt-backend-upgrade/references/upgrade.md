@@ -98,3 +98,27 @@ agent files and skills.
 | `@error` | `@error` | reshaped | a component's `error` event carries the `BackendError`, `{ code, data, message }`, where it carried the sentence (or, on `<BillingCheckoutLink>` and `<BillingPortalLink>`, the raw thrown value): its `message` is the catalog's English sentence, so show the form's own words with the labels' `errorMessage` |
 | `<Gate> #placeholder` | `<Gate> #loading` | renamed | the slot for while the checks load |
 | `<AccessDenied> #title, #message, #actions` | `<AccessDenied> #header, #default, #footer` | renamed | the heading, why, and the ways on |
+| `useWaitlistFormView(part)` | `injectWaitlistFormContext(part)` | renamed |  |
+| `provideWaitlistFormView(context)` | `provideWaitlistFormContext(context)` | renamed |  |
+| `useAuthFormView(part)` | `injectAuthFormContext(part)` | renamed |  |
+| `provideAuthFormView(context)` | `provideAuthFormContext(context)` | renamed |  |
+| `useReauthenticateView(part)` | `injectReauthenticateDialogContext(part)` | renamed |  |
+| `provideReauthenticateView(context)` | `provideReauthenticateDialogContext(context)` | renamed |  |
+| `useAccountDataView(part)` | `injectAccountDataContext(part)` | renamed |  |
+| `provideAccountDataView(context)` | `provideAccountDataContext(context)` | renamed |  |
+| `useProfileView(part)` | `injectProfileSettingsContext(part)` | renamed |  |
+| `provideProfileView(context)` | `provideProfileSettingsContext(context)` | renamed |  |
+| `useSecurityView(part)` | `injectSecuritySettingsContext(part)` | renamed |  |
+| `provideSecurityView(context)` | `provideSecuritySettingsContext(context)` | renamed |  |
+| `useAdminUsersView(part)` | `injectAdminUsersContext(part)` | renamed |  |
+| `provideAdminUsersView(context)` | `provideAdminUsersContext(context)` | renamed |  |
+| `useAdminWorkspacesView(part)` | `injectAdminWorkspacesContext(part)` | renamed |  |
+| `provideAdminWorkspacesView(context)` | `provideAdminWorkspacesContext(context)` | renamed |  |
+| `useWorkspaceSettingsView(part)` | `injectWorkspaceSettingsContext(part)` | renamed |  |
+| `provideWorkspaceSettingsView(context)` | `provideWorkspaceSettingsContext(context)` | renamed |  |
+| `useBillingHistoryView(part)` | `injectBillingHistoryContext(part)` | renamed |  |
+| `provideBillingHistoryView(context)` | `provideBillingHistoryContext(context)` | renamed |  |
+| `usePricingView(part)` | `injectPricingTableContext(part)` | renamed |  |
+| `providePricingView(context)` | `providePricingTableContext(context)` | renamed |  |
+| `useContactPoints(labels, except)` | `useLegalContactPoints(labels, except)` | renamed |  |
+| `useModerationTools(labels)` | `useLegalModeration(labels)` | renamed |  |

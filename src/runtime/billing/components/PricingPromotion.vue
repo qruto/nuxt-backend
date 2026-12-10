@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { usePricingView } from './pricing-table'
+import { injectPricingTableContext } from './pricing-table'
 
 /**
  * A price's promotion, in words: its name, its terms and the regular price
@@ -9,7 +9,7 @@ import { usePricingView } from './pricing-table'
  */
 defineOptions({ name: 'PricingPromotion' })
 defineProps<{ hook: 'plan-promotion' | 'pack-promotion', text: string }>()
-const view = usePricingView('PricingPromotion')
+const view = injectPricingTableContext('PricingPromotion')
 </script>
 
 <template>

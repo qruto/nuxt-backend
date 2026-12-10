@@ -9,7 +9,7 @@ import CancelConfirmGroup from './CancelConfirmGroup.vue'
 import { IN_PORTAL, type PlanState } from './workspace-billing'
 import WorkspaceBillingPause from './WorkspaceBillingPause.vue'
 import WorkspaceBillingSwitch from './WorkspaceBillingSwitch.vue'
-import { useWorkspaceSettingsView } from '../../auth/components/workspaces/workspace-settings'
+import { injectWorkspaceSettingsContext } from '../../auth/components/workspaces/workspace-settings'
 
 /**
  * `<WorkspaceSettings>`'s plan: its name and state (a trial's end, a failed
@@ -22,7 +22,7 @@ import { useWorkspaceSettingsView } from '../../auth/components/workspaces/works
  */
 defineOptions({ name: 'WorkspaceBilling' })
 const props = defineProps<WorkspaceBillingProps>()
-const view = useWorkspaceSettingsView('WorkspaceBilling')
+const view = injectWorkspaceSettingsContext('WorkspaceBilling')
 const { labels, section } = view
 const { t } = labels
 const { stateLine } = section

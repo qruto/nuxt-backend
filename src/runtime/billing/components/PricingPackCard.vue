@@ -3,13 +3,13 @@ import { computed } from 'vue'
 import { busyAttributes } from '../../core/a11y'
 import type { PricingPackCardProps } from '../../parts'
 import { useMeterUnit } from '../utils/meter-unit'
-import { usePricingView } from './pricing-table'
+import { injectPricingTableContext } from './pricing-table'
 import PricingPromotion from './PricingPromotion.vue'
 
 /** One credit pack of `<PricingTable>`: its credits, price and price per credit, its promotion, and the button that buys it. */
 defineOptions({ name: 'PricingPackCard' })
 const props = defineProps<PricingPackCardProps>()
-const view = usePricingView('PricingPackCard')
+const view = injectPricingTableContext('PricingPackCard')
 const { t } = view.labels
 const nameId = computed(() => view.nameId('pack', props.pack.key))
 const busy = computed(() => props.pricing.pending.value === props.pack.key)

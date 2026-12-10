@@ -5,7 +5,7 @@ import type { BackendLabels, LabelKey } from '../../core/composables/use-labels'
 import type { PricingPlanCardProps } from '../../parts'
 import { useMeterUnit } from '../utils/meter-unit'
 import { VNodes } from '../../core/utils/vnodes'
-import { usePricingView } from './pricing-table'
+import { injectPricingTableContext } from './pricing-table'
 import PricingPromotion from './PricingPromotion.vue'
 
 /**
@@ -16,7 +16,7 @@ import PricingPromotion from './PricingPromotion.vue'
  */
 defineOptions({ name: 'PricingPlanCard' })
 const props = defineProps<PricingPlanCardProps>()
-const view = usePricingView('PricingPlanCard')
+const view = injectPricingTableContext('PricingPlanCard')
 const { t } = view.labels
 const nameId = computed(() => view.nameId('plan', props.plan.key))
 const action = computed(() => view.planAction(props.plan))

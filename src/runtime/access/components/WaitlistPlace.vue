@@ -4,7 +4,7 @@ import { usePagePath } from '../../core/composables/use-page-path'
 import { useLabels } from '../../core/composables/use-labels'
 import { formatDate, formatNumber } from '../../core/utils/format'
 import type { WaitlistPlaceProps } from '../../parts'
-import { useWaitlistFormView } from './waitlist-form'
+import { injectWaitlistFormContext } from './waitlist-form'
 
 /**
  * A person's place on the waitlist: "You're #48 of 1,204", or, where the
@@ -17,7 +17,7 @@ import { useWaitlistFormView } from './waitlist-form'
  */
 defineOptions({ name: 'WaitlistPlace' })
 const props = defineProps<WaitlistPlaceProps>()
-const view = useWaitlistFormView()
+const view = injectWaitlistFormContext()
 
 const { t, errorMessage, locale } = useLabels('waitlist', view.labels)
 const loginPath = usePagePath('login')

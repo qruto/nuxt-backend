@@ -5,7 +5,7 @@ import type { AdminWorkspaceMember } from '../../composables/use-admin-directory
 import { valueLabel } from '../../../core/composables/use-labels'
 import type { AdminWorkspaceDrawerProps } from '../../../parts'
 import AdminDrawerFrame from './AdminDrawerFrame.vue'
-import { useAdminWorkspacesView } from './admin'
+import { injectAdminWorkspacesContext } from './admin'
 
 /**
  * One workspace, read-only, in a native modal dialog named by the
@@ -15,7 +15,7 @@ import { useAdminWorkspacesView } from './admin'
  */
 defineOptions({ name: 'AdminWorkspaceDrawer' })
 const props = defineProps<AdminWorkspaceDrawerProps>()
-const view = useAdminWorkspacesView('AdminWorkspaceDrawer')
+const view = injectAdminWorkspacesContext('AdminWorkspaceDrawer')
 const { labels } = view
 const { t } = labels
 const detail = computed(() => props.admin.workspace.value)

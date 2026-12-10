@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { AuthFormTwoFactorProps } from '../../parts'
-import { fieldState, useAuthFormView } from './auth-form'
+import { fieldState, injectAuthFormContext } from './auth-form'
 
 /**
  * `<AuthForm>`'s second step after a sign-in code, for an account with an
@@ -9,7 +9,7 @@ import { fieldState, useAuthFormView } from './auth-form'
  */
 defineOptions({ name: 'AuthFormTwoFactor' })
 defineProps<AuthFormTwoFactorProps>()
-const view = useAuthFormView('AuthFormTwoFactor')
+const view = injectAuthFormContext('AuthFormTwoFactor')
 const { t } = view.labels
 </script>
 

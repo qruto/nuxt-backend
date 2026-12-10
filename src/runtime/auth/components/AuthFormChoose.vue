@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { AuthFormChooseProps } from '../../parts'
-import { useAuthFormView } from './auth-form'
+import { injectAuthFormContext } from './auth-form'
 
 /**
  * `<AuthForm>`'s first step: the passkey button (`AuthFormPasskey`) and
@@ -10,7 +10,7 @@ import { useAuthFormView } from './auth-form'
  */
 defineOptions({ name: 'AuthFormChoose' })
 const props = defineProps<AuthFormChooseProps>()
-const view = useAuthFormView('AuthFormChoose')
+const view = injectAuthFormContext('AuthFormChoose')
 const { t } = view.labels
 const lastUsed = () => props.flow.lastMethod.value === 'email-otp'
 </script>

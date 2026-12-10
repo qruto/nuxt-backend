@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import type { ProfileLanguageSectionProps } from '../../../parts'
-import { useProfileView } from './profile-settings'
+import { injectProfileSettingsContext } from './profile-settings'
 
 /** `<ProfileSettings>`'s language picker: the app's languages, the one the account's emails are written in selected. Only where there are two or more. */
 defineOptions({ name: 'ProfileLanguageSection' })
 defineProps<ProfileLanguageSectionProps>()
-const view = useProfileView('ProfileLanguageSection')
+const view = injectProfileSettingsContext('ProfileLanguageSection')
 const { t } = view.labels
 const hintId = `${view.id}-language-hint`
 const select = (event: Event) => void view.context.value.selectLanguage((event.target as HTMLSelectElement).value)

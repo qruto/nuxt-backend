@@ -40,7 +40,7 @@ export interface AccountDataSlots {
 }
 
 /** What `<AccountData>` hands its packaged parts beside their props. */
-export interface AccountDataView {
+export interface AccountDataContext {
   labels: UseLabelsReturn<'account'>
   context: ComputedRef<AccountDataSlotContext>
   id: string
@@ -52,16 +52,16 @@ export interface AccountDataView {
   link: Ref<HTMLAnchorElement | null>
 }
 
-const ACCOUNT_DATA_VIEW: InjectionKey<AccountDataView> = Symbol('nuxt-backend:account-data')
+const ACCOUNT_DATA_CONTEXT: InjectionKey<AccountDataContext> = Symbol('nuxt-backend:account-data')
 
 /** @internal */
-export function provideAccountDataView(view: AccountDataView): void {
-  provide(ACCOUNT_DATA_VIEW, view)
+export function provideAccountDataContext(view: AccountDataContext): void {
+  provide(ACCOUNT_DATA_CONTEXT, view)
 }
 
 /** @internal */
-export function useAccountDataView(part: string): AccountDataView {
-  const view = inject(ACCOUNT_DATA_VIEW, null)
+export function injectAccountDataContext(part: string): AccountDataContext {
+  const view = inject(ACCOUNT_DATA_CONTEXT, null)
   if (!view) throw new Error(`[nuxt-backend] <${part}> renders inside <AccountData>. To build one of your own, use useAccount().`)
   return view
 }

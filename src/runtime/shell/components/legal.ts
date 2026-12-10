@@ -330,7 +330,7 @@ export interface LegalContactPoint {
  *
  * @internal
  */
-export function useContactPoints(overrides: () => LabelGroupOverrides<'legal'> | undefined, except: () => ReadonlyArray<LegalContactPoint['key']> = () => []) {
+export function useLegalContactPoints(overrides: () => LabelGroupOverrides<'legal'> | undefined, except: () => ReadonlyArray<LegalContactPoint['key']> = () => []) {
   const config = useBackendConfig()
   const labels = useLabels('legal', overrides)
   const points = computed<LegalContactPoint[]>(() => {
@@ -357,7 +357,7 @@ export function useContactPoints(overrides: () => LabelGroupOverrides<'legal'> |
  *
  * @internal
  */
-export function useModerationTools(overrides: () => LabelGroupOverrides<'legal'> | undefined) {
+export function useLegalModeration(overrides: () => LabelGroupOverrides<'legal'> | undefined) {
   const config = useBackendConfig()
   const labels = useLabels('legal', overrides)
   const tools = computed(() => (config.legal?.moderation ?? []).filter(tool => tool.name?.trim() && tool.checks?.trim()).map((tool, index) => ({ key: `tool:${index}`, name: tool.name.trim(), checks: tool.checks.trim(), decides: tool.decides === true })))

@@ -7,7 +7,7 @@ import { useLabels, type BackendLabels, type LabelOverrides } from '../../../cor
 import { useReauthentication } from '../../composables/use-reauthentication'
 import { usePageTurns } from '../../../core/utils/page-turns'
 import AdminListTail from './AdminListTail.vue'
-import { type AdminWorkspacesSlotContext, type AdminWorkspacesSlots, provideAdminWorkspacesView, useAdminList } from './admin'
+import { type AdminWorkspacesSlotContext, type AdminWorkspacesSlots, provideAdminWorkspacesContext, useAdminList } from './admin'
 import type { BackendError } from '../../../core/utils/backend-error'
 
 /**
@@ -74,7 +74,7 @@ const context = computed<AdminWorkspacesSlotContext>(() => ({
 }))
 const pages = usePageTurns(admin, 'admin')
 
-const view = provideAdminWorkspacesView({
+const view = provideAdminWorkspacesContext({
   ...list,
   labels,
   context,

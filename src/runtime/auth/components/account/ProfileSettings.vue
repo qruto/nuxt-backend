@@ -10,7 +10,7 @@ import { useAppLanguages } from '../../../core/utils/active-locale'
 import { useAuthSession } from '../../utils/auth-session'
 import { defaultValidateEmail } from '../../utils/auth-steps'
 import { useSettingsMessage } from '../../utils/settings-message'
-import { provideProfileView, type ProfileSettingsSlots, type ProfileSlotContext } from './profile-settings'
+import { provideProfileSettingsContext, type ProfileSettingsSlots, type ProfileSlotContext } from './profile-settings'
 import { type BackendError, failureOf } from '../../../core/utils/backend-error'
 
 /**
@@ -182,7 +182,7 @@ const context = computed<ProfileSlotContext>(() => ({
   selectLanguage,
 }))
 
-provideProfileView({
+provideProfileSettingsContext({
   labels,
   context,
   mounted,

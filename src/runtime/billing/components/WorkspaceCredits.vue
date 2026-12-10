@@ -2,12 +2,12 @@
 import { busyAttributes } from '../../core/a11y'
 import type { WorkspaceCreditsProps } from '../../parts'
 import { useMeterUnit } from '../utils/meter-unit'
-import { useWorkspaceSettingsView } from '../../auth/components/workspaces/workspace-settings'
+import { injectWorkspaceSettingsContext } from '../../auth/components/workspaces/workspace-settings'
 
 /** `<WorkspaceSettings>`'s credits: the balance, what was credited and used, a top-up per pack for a billing manager, and a refresh. */
 defineOptions({ name: 'WorkspaceCredits' })
 const props = defineProps<WorkspaceCreditsProps>()
-const view = useWorkspaceSettingsView('WorkspaceCredits')
+const view = injectWorkspaceSettingsContext('WorkspaceCredits')
 const { t } = view.labels
 const unit = useMeterUnit()
 const meterUnit = () => props.credits.unit.value

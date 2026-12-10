@@ -68,7 +68,7 @@ export interface WorkspaceSettingsSlots {
 }
 
 /** What `<WorkspaceSettings>` hands its packaged parts beside their props. */
-export interface WorkspaceSettingsView {
+export interface WorkspaceSettingsContext {
   labels: UseLabelsReturn<'settings'>
   context: ComputedRef<WorkspaceSettingsSlotContext>
   /** The component's slots a packaged part renders through when the app fills them. */
@@ -85,16 +85,16 @@ export interface WorkspaceSettingsView {
   productName: (productId: string) => string | undefined
 }
 
-const SETTINGS_VIEW: InjectionKey<WorkspaceSettingsView> = Symbol('nuxt-backend:workspace-settings')
+const WORKSPACE_SETTINGS_CONTEXT: InjectionKey<WorkspaceSettingsContext> = Symbol('nuxt-backend:workspace-settings')
 
 /** @internal */
-export function provideWorkspaceSettingsView(view: WorkspaceSettingsView): void {
-  provide(SETTINGS_VIEW, view)
+export function provideWorkspaceSettingsContext(view: WorkspaceSettingsContext): void {
+  provide(WORKSPACE_SETTINGS_CONTEXT, view)
 }
 
 /** @internal */
-export function useWorkspaceSettingsView(part: string): WorkspaceSettingsView {
-  const view = inject(SETTINGS_VIEW, null)
+export function injectWorkspaceSettingsContext(part: string): WorkspaceSettingsContext {
+  const view = inject(WORKSPACE_SETTINGS_CONTEXT, null)
   if (!view) throw new Error(`[nuxt-backend] <${part}> renders inside <WorkspaceSettings>. To build one of your own, use useWorkspace(), useBilling() and useCredits().`)
   return view
 }

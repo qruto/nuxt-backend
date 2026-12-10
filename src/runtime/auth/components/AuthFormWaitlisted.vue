@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { busyAttributes } from '../../core/a11y'
 import type { AuthFormWaitlistedProps } from '../../parts'
-import { useAuthFormView } from './auth-form'
+import { injectAuthFormContext } from './auth-form'
 
 /**
  * `<AuthForm>`'s step for a new address while the app is in early access,
@@ -12,7 +12,7 @@ import { useAuthFormView } from './auth-form'
  */
 defineOptions({ name: 'AuthFormWaitlisted' })
 const props = defineProps<AuthFormWaitlistedProps>()
-const view = useAuthFormView('AuthFormWaitlisted')
+const view = injectAuthFormContext('AuthFormWaitlisted')
 const { t } = view.labels
 
 /** The note: the place where the waitlist shows rank, else that the address is on the list. */

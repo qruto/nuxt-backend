@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import type { AuthFormCodeProps } from '../../parts'
-import { useAuthFormView } from './auth-form'
+import { injectAuthFormContext } from './auth-form'
 
 /** `<AuthForm>`'s code step: the note that says where the code went, the code field and the button that verifies it. */
 defineOptions({ name: 'AuthFormCode' })
 defineProps<AuthFormCodeProps>()
-const view = useAuthFormView('AuthFormCode')
+const view = injectAuthFormContext('AuthFormCode')
 const { t } = view.labels
 </script>
 

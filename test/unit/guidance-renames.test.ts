@@ -185,6 +185,10 @@ describe('the client field renames', () => {
       finds: ['<AccessDenied>\n  <template #title>Owners only</template>\n</AccessDenied>', '<AccessDenied reason="workspace">\n  <template v-slot:actions>…</template>\n</AccessDenied>'],
       skips: ['<AccessDenied>\n  <template #header>Owners only</template>\n</AccessDenied>', '<AccessDenied />\n<UCard><template #title>Hi</template></UCard>'],
     },
+    'useAuthFormView(part)': {
+      finds: ['import { useAuthFormView } from \'#backend/runtime/auth/components/auth-form\'', 'const view = useAuthFormView(\'AuthFormCode\')'],
+      skips: ['const view = injectAuthFormContext(\'AuthFormCode\')', 'const view = useAuthFormViewer()'],
+    },
     'useAdmin()': {
       finds: ['const admin = useAdmin({ search })', 'const { users, ban } = useAdmin()'],
       skips: ['const flags = useAdminFlags()', 'const admin = useAdminDirectory({ search })', 'const role = isAdmin(user)'],

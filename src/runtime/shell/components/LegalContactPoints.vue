@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { LabelGroupOverrides } from '../../core/composables/use-labels'
-import { useContactPoints } from './legal'
+import { useLegalContactPoints } from './legal'
 
 /**
  * The single points of contact the EU Digital Services Act asks every host
@@ -28,7 +28,7 @@ const props = defineProps<{
   except?: ReadonlyArray<'authorities' | 'users'>
 }>()
 
-const contacts = useContactPoints(() => props.labels, () => props.except ?? [])
+const contacts = useLegalContactPoints(() => props.labels, () => props.except ?? [])
 const { t } = contacts
 </script>
 

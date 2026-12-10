@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { busyAttributes } from '../../../core/a11y'
 import type { ProfileNameSectionProps } from '../../../parts'
-import { useProfileView } from './profile-settings'
+import { injectProfileSettingsContext } from './profile-settings'
 
 /** `<ProfileSettings>`'s display-name form. */
 defineOptions({ name: 'ProfileNameSection' })
 defineProps<ProfileNameSectionProps>()
-const view = useProfileView('ProfileNameSection')
+const view = injectProfileSettingsContext('ProfileNameSection')
 const { t } = view.labels
 const name = view.context.value.name
 </script>

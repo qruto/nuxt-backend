@@ -7,7 +7,7 @@ import { valueLabel } from '../../../core/composables/use-labels'
 import { parseUserAgent } from '../../composables/use-sessions'
 import type { AdminUserDrawerProps } from '../../../parts'
 import AdminDrawerFrame from './AdminDrawerFrame.vue'
-import { BAN_DURATIONS, methodKey, useAdminUsersView } from './admin'
+import { BAN_DURATIONS, methodKey, injectAdminUsersContext } from './admin'
 
 /**
  * One account in full, in a native modal dialog named by the account: its
@@ -17,7 +17,7 @@ import { BAN_DURATIONS, methodKey, useAdminUsersView } from './admin'
  */
 defineOptions({ name: 'AdminUserDrawer' })
 const props = defineProps<AdminUserDrawerProps>()
-const view = useAdminUsersView('AdminUserDrawer')
+const view = injectAdminUsersContext('AdminUserDrawer')
 const { labels } = view
 const { t, locale } = labels
 const { role, banReason, banFor } = view

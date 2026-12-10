@@ -45,7 +45,7 @@ export interface SecuritySettingsSlots {
 }
 
 /** What `<SecuritySettings>` hands its packaged parts beside their props. */
-export interface SecurityView {
+export interface SecuritySettingsContext {
   labels: UseLabelsReturn<'security'>
   context: ComputedRef<SecuritySlotContext>
   /** The component's row slots, which a packaged part renders a row through when the app fills one. */
@@ -85,16 +85,16 @@ export interface SecurityView {
   deviceName: (userAgent?: string | null) => string
 }
 
-const SECURITY_VIEW: InjectionKey<SecurityView> = Symbol('nuxt-backend:security')
+const SECURITY_SETTINGS_CONTEXT: InjectionKey<SecuritySettingsContext> = Symbol('nuxt-backend:security')
 
 /** @internal */
-export function provideSecurityView(view: SecurityView): void {
-  provide(SECURITY_VIEW, view)
+export function provideSecuritySettingsContext(view: SecuritySettingsContext): void {
+  provide(SECURITY_SETTINGS_CONTEXT, view)
 }
 
 /** @internal */
-export function useSecurityView(part: string): SecurityView {
-  const view = inject(SECURITY_VIEW, null)
+export function injectSecuritySettingsContext(part: string): SecuritySettingsContext {
+  const view = inject(SECURITY_SETTINGS_CONTEXT, null)
   if (!view) throw new Error(`[nuxt-backend] <${part}> renders inside <SecuritySettings>. To build one of your own, use usePasskeys() and useSessions().`)
   return view
 }

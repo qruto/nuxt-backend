@@ -92,7 +92,7 @@ export interface AdminListView<Context, Slots> {
 }
 
 /** What `<AdminUsers>` hands its packaged parts. */
-export interface AdminUsersView extends AdminListView<AdminUsersSlotContext, AdminUsersSlots> {
+export interface AdminUsersContext extends AdminListView<AdminUsersSlotContext, AdminUsersSlots> {
   /** The roles the drawer offers, an account's own included. */
   roles: () => string[]
   /** The role chosen in the drawer, the ban's reason and length. */
@@ -115,35 +115,35 @@ export interface AdminUsersView extends AdminListView<AdminUsersSlotContext, Adm
 }
 
 /** What `<AdminWorkspaces>` hands its packaged parts. */
-export interface AdminWorkspacesView extends AdminListView<AdminWorkspacesSlotContext, AdminWorkspacesSlots> {
+export interface AdminWorkspacesContext extends AdminListView<AdminWorkspacesSlotContext, AdminWorkspacesSlots> {
   impersonate: (userId: string, workspaceId: string) => Promise<void>
 }
 
-const ADMIN_USERS_VIEW: InjectionKey<AdminUsersView> = Symbol('nuxt-backend:admin-users')
-const ADMIN_WORKSPACES_VIEW: InjectionKey<AdminWorkspacesView> = Symbol('nuxt-backend:admin-workspaces')
+const ADMIN_USERS_CONTEXT: InjectionKey<AdminUsersContext> = Symbol('nuxt-backend:admin-users')
+const ADMIN_WORKSPACES_CONTEXT: InjectionKey<AdminWorkspacesContext> = Symbol('nuxt-backend:admin-workspaces')
 
 /** @internal */
-export function provideAdminUsersView(view: AdminUsersView): AdminUsersView {
-  provide(ADMIN_USERS_VIEW, view)
+export function provideAdminUsersContext(view: AdminUsersContext): AdminUsersContext {
+  provide(ADMIN_USERS_CONTEXT, view)
   return view
 }
 
 /** @internal */
-export function useAdminUsersView(part: string): AdminUsersView {
-  const view = inject(ADMIN_USERS_VIEW, null)
+export function injectAdminUsersContext(part: string): AdminUsersContext {
+  const view = inject(ADMIN_USERS_CONTEXT, null)
   if (!view) throw new Error(`[nuxt-backend] <${part}> renders inside <AdminUsers>. To build one of your own, use useAdminDirectory().`)
   return view
 }
 
 /** @internal */
-export function provideAdminWorkspacesView(view: AdminWorkspacesView): AdminWorkspacesView {
-  provide(ADMIN_WORKSPACES_VIEW, view)
+export function provideAdminWorkspacesContext(view: AdminWorkspacesContext): AdminWorkspacesContext {
+  provide(ADMIN_WORKSPACES_CONTEXT, view)
   return view
 }
 
 /** @internal */
-export function useAdminWorkspacesView(part: string): AdminWorkspacesView {
-  const view = inject(ADMIN_WORKSPACES_VIEW, null)
+export function injectAdminWorkspacesContext(part: string): AdminWorkspacesContext {
+  const view = inject(ADMIN_WORKSPACES_CONTEXT, null)
   if (!view) throw new Error(`[nuxt-backend] <${part}> renders inside <AdminWorkspaces>. To build one of your own, use useAdminDirectory({ list: 'workspaces' }).`)
   return view
 }

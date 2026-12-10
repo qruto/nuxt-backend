@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import type { AuthFormInviteCodeProps } from '../../parts'
-import { fieldState, useAuthFormView } from './auth-form'
+import { fieldState, injectAuthFormContext } from './auth-form'
 
 /** `<AuthForm>`'s invite code step, for a new address while the app is invite only: the code that lets it sign up. */
 defineOptions({ name: 'AuthFormInviteCode' })
 defineProps<AuthFormInviteCodeProps>()
-const view = useAuthFormView('AuthFormInviteCode')
+const view = injectAuthFormContext('AuthFormInviteCode')
 const { t } = view.labels
 </script>
 

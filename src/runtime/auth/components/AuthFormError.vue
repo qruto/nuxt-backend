@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import type { AuthFormErrorProps } from '../../parts'
-import { useAuthFormView } from './auth-form'
+import { injectAuthFormContext } from './auth-form'
 
 /** Why `<AuthForm>`'s last step failed: an alert, which a refused field is described by. */
 defineOptions({ name: 'AuthFormError' })
 defineProps<AuthFormErrorProps>()
-const view = useAuthFormView('AuthFormError')
+const view = injectAuthFormContext('AuthFormError')
 </script>
 
 <template>

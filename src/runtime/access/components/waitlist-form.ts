@@ -19,21 +19,21 @@ export interface WaitlistFormSlots {
  *
  * @internal
  */
-export interface WaitlistFormView {
+export interface WaitlistFormContext {
   /** The form's `labels` prop. */
   labels: () => LabelGroupOverrides<'waitlist'> | undefined
   /** The text of each of your questions, by key. */
   questionLabels: () => Record<string, string> | undefined
 }
 
-const WAITLIST_FORM_VIEW: InjectionKey<WaitlistFormView> = Symbol('nuxt-backend:waitlist-form')
+const WAITLIST_FORM_CONTEXT: InjectionKey<WaitlistFormContext> = Symbol('nuxt-backend:waitlist-form')
 
 /** A part outside `<WaitlistForm>`: the app's words. */
-const STANDALONE: WaitlistFormView = { labels: () => undefined, questionLabels: () => undefined }
+const STANDALONE: WaitlistFormContext = { labels: () => undefined, questionLabels: () => undefined }
 
 /** @internal */
-export function provideWaitlistFormView(view: WaitlistFormView): void {
-  provide(WAITLIST_FORM_VIEW, view)
+export function provideWaitlistFormContext(view: WaitlistFormContext): void {
+  provide(WAITLIST_FORM_CONTEXT, view)
 }
 
 /**
@@ -42,6 +42,6 @@ export function provideWaitlistFormView(view: WaitlistFormView): void {
  *
  * @internal
  */
-export function useWaitlistFormView(): WaitlistFormView {
-  return inject(WAITLIST_FORM_VIEW, STANDALONE)
+export function injectWaitlistFormContext(): WaitlistFormContext {
+  return inject(WAITLIST_FORM_CONTEXT, STANDALONE)
 }

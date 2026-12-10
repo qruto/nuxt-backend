@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import type { BackendLabels, LabelKey } from '../../core/composables/use-labels'
 import type { PricingPeriodSwitchProps } from '../../parts'
-import { usePricingView } from './pricing-table'
+import { injectPricingTableContext } from './pricing-table'
 
 /**
  * `<PricingTable>`'s monthly / yearly switch: a radio group, so the arrow
@@ -11,7 +11,7 @@ import { usePricingView } from './pricing-table'
  */
 defineOptions({ name: 'PricingPeriodSwitch' })
 const props = defineProps<PricingPeriodSwitchProps>()
-const view = usePricingView('PricingPeriodSwitch')
+const view = injectPricingTableContext('PricingPeriodSwitch')
 const { t } = view.labels
 const best = computed(() => {
   const savings = view.context.value.plans.flatMap(plan => plan.offer.prices.year?.savings ?? [])

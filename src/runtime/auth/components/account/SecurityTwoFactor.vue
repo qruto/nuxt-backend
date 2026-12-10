@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { busyAttributes } from '../../../core/a11y'
 import type { SecurityTwoFactorProps } from '../../../parts'
-import { useSecurityView } from './security-settings'
+import { injectSecuritySettingsContext } from './security-settings'
 
 /**
  * `<SecuritySettings>`'s authenticator app: the button that sets one up,
@@ -11,7 +11,7 @@ import { useSecurityView } from './security-settings'
  */
 defineOptions({ name: 'SecurityTwoFactor' })
 defineProps<SecurityTwoFactorProps>()
-const view = useSecurityView('SecurityTwoFactor')
+const view = injectSecuritySettingsContext('SecurityTwoFactor')
 const { t } = view.labels
 const { twoFactorCode } = view
 </script>

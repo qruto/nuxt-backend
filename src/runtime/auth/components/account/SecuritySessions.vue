@@ -3,12 +3,12 @@ import { computed } from 'vue'
 import { busyAttributes } from '../../../core/a11y'
 import type { SecuritySessionsProps } from '../../../parts'
 import { VNodes } from '../../../core/utils/vnodes'
-import { useSecurityView } from './security-settings'
+import { injectSecuritySettingsContext } from './security-settings'
 
 /** `<SecuritySettings>`'s signed-in devices: each with its sign-out, this one marked, and the button that signs out every other. */
 defineOptions({ name: 'SecuritySessions' })
 const props = defineProps<SecuritySessionsProps>()
-const view = useSecurityView('SecuritySessions')
+const view = injectSecuritySettingsContext('SecuritySessions')
 const { t, errorMessage } = view.labels
 
 const list = computed(() => props.sessions.sessions.value ?? [])

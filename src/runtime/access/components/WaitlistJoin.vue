@@ -2,12 +2,12 @@
 import { computed } from 'vue'
 import { useWaitlistStep } from '../composables/use-waitlist-step'
 import type { WaitlistJoinProps } from '../../parts'
-import { useWaitlistFormView } from './waitlist-form'
+import { injectWaitlistFormContext } from './waitlist-form'
 
 /** `<WaitlistForm>`'s first step: the address, your questions, the launch-news box (unticked), the friend the visitor came through (with a way to drop it), and the honest words about admission. */
 defineOptions({ name: 'WaitlistJoin' })
 const props = defineProps<WaitlistJoinProps>()
-const view = useWaitlistFormView()
+const view = injectWaitlistFormContext()
 
 const { t, id, errorText, busy } = useWaitlistStep(props.waitlist, view.labels)
 const describedBy = computed(() => (errorText.value ? `${id}-error` : undefined))

@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { displayName } from '../../core/utils/format'
 import type { PricingCurrencySelectProps } from '../../parts'
-import { usePricingView } from './pricing-table'
+import { injectPricingTableContext } from './pricing-table'
 
 /**
  * `<PricingTable>`'s currency switch: a select of every currency the
@@ -11,7 +11,7 @@ import { usePricingView } from './pricing-table'
  */
 defineOptions({ name: 'PricingCurrencySelect' })
 const props = defineProps<PricingCurrencySelectProps>()
-const view = usePricingView('PricingCurrencySelect')
+const view = injectPricingTableContext('PricingCurrencySelect')
 const { t, locale } = view.labels
 
 /** A currency's name in the reader's language, with its code (`Euro (EUR)`); the code alone where `Intl` has no name for it. */

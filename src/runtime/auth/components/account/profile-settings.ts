@@ -51,7 +51,7 @@ export interface ProfileSettingsSlots {
 }
 
 /** What `<ProfileSettings>` hands its packaged parts beside their props. */
-export interface ProfileView {
+export interface ProfileSettingsContext {
   labels: UseLabelsReturn<'profile'>
   /** Everything a slot receives. */
   context: ComputedRef<ProfileSlotContext>
@@ -70,16 +70,16 @@ export interface ProfileView {
   fieldState: (field: string, describedBy: string) => Record<string, string | undefined>
 }
 
-const PROFILE_VIEW: InjectionKey<ProfileView> = Symbol('nuxt-backend:profile')
+const PROFILE_SETTINGS_CONTEXT: InjectionKey<ProfileSettingsContext> = Symbol('nuxt-backend:profile')
 
 /** @internal */
-export function provideProfileView(view: ProfileView): void {
-  provide(PROFILE_VIEW, view)
+export function provideProfileSettingsContext(view: ProfileSettingsContext): void {
+  provide(PROFILE_SETTINGS_CONTEXT, view)
 }
 
 /** @internal */
-export function useProfileView(part: string): ProfileView {
-  const view = inject(PROFILE_VIEW, null)
+export function injectProfileSettingsContext(part: string): ProfileSettingsContext {
+  const view = inject(PROFILE_SETTINGS_CONTEXT, null)
   if (!view) throw new Error(`[nuxt-backend] <${part}> renders inside <ProfileSettings>. To build a profile of your own, use useAccount() and useEmailChange().`)
   return view
 }

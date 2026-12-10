@@ -4,7 +4,7 @@ import { valueLabel } from '../../../core/composables/use-labels'
 import type { Passkey } from '../../composables/use-passkeys'
 import type { SecurityPasskeysProps } from '../../../parts'
 import { VNodes } from '../../../core/utils/vnodes'
-import { useSecurityView } from './security-settings'
+import { injectSecuritySettingsContext } from './security-settings'
 
 /**
  * `<SecuritySettings>`'s passkeys: the list, with rename and remove on each,
@@ -14,7 +14,7 @@ import { useSecurityView } from './security-settings'
  */
 defineOptions({ name: 'SecurityPasskeys' })
 defineProps<SecurityPasskeysProps>()
-const view = useSecurityView('SecurityPasskeys')
+const view = injectSecuritySettingsContext('SecurityPasskeys')
 const { t } = view.labels
 const { editName } = view
 

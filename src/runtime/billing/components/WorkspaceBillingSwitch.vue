@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import PlanChangeConfirmGroup from './PlanChangeConfirmGroup.vue'
 import { closesOnEscape } from '../utils/confirm-group'
-import { useWorkspaceSettingsView } from '../../auth/components/workspaces/workspace-settings'
+import { injectWorkspaceSettingsContext } from '../../auth/components/workspaces/workspace-settings'
 
 /**
  * The plan section's switch, while it is open: a select of every price on
@@ -12,7 +12,7 @@ import { useWorkspaceSettingsView } from '../../auth/components/workspaces/works
  * @internal
  */
 defineOptions({ name: 'WorkspaceBillingSwitch' })
-const view = useWorkspaceSettingsView('WorkspaceBillingSwitch')
+const view = injectWorkspaceSettingsContext('WorkspaceBillingSwitch')
 const { section } = view
 const { t } = view.labels
 const escape = closesOnEscape(() => section.closeSwitch())
