@@ -21,6 +21,7 @@ import PricingTable from '../../src/runtime/billing/components/PricingTable.vue'
 // What Nuxt auto-imports: the base module's own files, by path, no alias in between.
 import { useQuery as autoImportedUseQuery } from '../../node_modules/nuxt-convex-module/dist/runtime/vue/composables/use-query.js'
 import authMiddleware from '../../node_modules/nuxt-convex-module/dist/runtime/better-auth/nuxt/middleware.js'
+import { expectOpenedInNewTab, stubNewTab } from '../helpers/new-tab'
 import { registerComponents } from '../helpers/register-components'
 
 await registerComponents('PricingTable')
@@ -315,7 +316,10 @@ describe('queries, mutations and actions', () => {
     expect(warn.mock.calls.filter(([message]) => String(message).includes('no stub for the action billing:updateSubscription'))).toHaveLength(1)
 
     backend.stub('billing:generateCustomerPortalUrl', () => ({ url: 'https://billing.example/portal' }))
+    const open = stubNewTab()
     await expect(billing.portal({ redirect: false })).resolves.toBe('https://billing.example/portal')
+    expectOpenedInNewTab(open, 'https://billing.example/portal')
+    open.mockRestore()
 
     backend.fail('billing:updateSubscription', new ConvexError({ code: 'forbidden', reason: 'billing_managed_by_owner' }))
     await expect(billing.changePlan('prod_pro')).rejects.toThrow()

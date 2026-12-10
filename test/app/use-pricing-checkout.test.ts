@@ -9,7 +9,7 @@ import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-back
 import { usePricing, type UsePricingOptions, type UsePricingReturn } from '../../src/runtime/billing/composables/use-pricing'
 
 // Where the provider's page opens: nowhere, here.
-vi.mock('../../src/runtime/billing/utils/open-url', () => ({ openProviderUrl: vi.fn() }))
+vi.mock('../../src/runtime/core/utils/open-url', () => ({ openUrl: vi.fn() }))
 
 // usePricing's checkout and structured data over the backend mock, for a
 // pricing page of an app's own: a checkout carries the address's campaign

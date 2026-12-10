@@ -54,6 +54,24 @@
       "match": "\\bformatBillingAmount\\b",
       "auto": true,
       "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "composable",
+      "from": "useBackendConfig()",
+      "to": "useBackendConfig()",
+      "change": "reshaped",
+      "section": "Composables take their subject first, and billing reads one query",
+      "note": "read-only all the way down, with every section the defaults name (`billing.contact` and `monitoring` were missing): a section cannot be replaced, so change the config with `updateAppConfig`, and read a section where you use it, in a `computed` or a template, to follow it",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\buseBackendConfig\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
     }
   ]
 }

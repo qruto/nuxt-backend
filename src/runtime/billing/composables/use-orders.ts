@@ -3,7 +3,7 @@ import { useAction, ConvexAuthStateKey } from 'nuxt-convex-module/client'
 import { useActionState } from '../../core/utils/action-state'
 import type { BackendError } from '../../core/utils/backend-error'
 import { useBackendNamespace } from '../../core/utils/namespace'
-import { openProviderUrl } from '../utils/open-url'
+import { openUrl } from '../../core/utils/open-url'
 import { useReaderKey } from '../../core/utils/reader'
 import { type BillingApi, type BillingOrder, createProviderPager } from './use-billing'
 import { notConfigured } from './billing-provider'
@@ -129,7 +129,7 @@ export function useOrders(options: UseOrdersOptions = {}): UseOrdersReturn {
       const url = result?.url ?? null
       // Invoices are a deliberate click, so opening is the default; `open:
       // false` hands the URL back for a download link or a custom viewer.
-      if (url && (opts.open ?? true)) openProviderUrl(url, opts.redirect)
+      if (url && (opts.open ?? true)) openUrl(url, { redirect: opts.redirect })
       return url
     }),
   }

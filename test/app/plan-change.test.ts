@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { enableAutoUnmount, flushPromises, type VueWrapper } from '@vue/test-utils'
@@ -6,6 +6,7 @@ import { clearNuxtData, useState } from '#app'
 import type { PricedPlan, Pricing } from '#hub/billing-records'
 import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
 import { useBilling, type UseBillingReturn } from '../../src/runtime/billing/composables/use-billing'
+import { stubNewTab } from '../helpers/new-tab'
 import { registerComponents } from '../helpers/register-components'
 
 await registerComponents('PricingTable', 'WorkspaceSettings', 'CancelFlow')
@@ -22,6 +23,9 @@ const { default: WorkspaceSettings } = await import('../../src/runtime/auth/comp
 // organization's default, plus the section's pause of one to three months.
 
 enableAutoUnmount(afterEach)
+// A checkout opens in a new tab: a blank one of the test's own, so nothing loads.
+beforeEach(() => void stubNewTab())
+afterEach(() => void vi.restoreAllMocks())
 afterEach(() => resetBackendMock())
 
 const PRODUCTS = {

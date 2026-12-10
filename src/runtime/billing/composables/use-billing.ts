@@ -11,7 +11,7 @@ import { useBackendNamespace } from '../../core/utils/namespace'
 import { addMonths, type MeterUnit } from '../../../convex/billing/catalog.js'
 import type { QuotaUsage } from '../../../convex/billing/types/records.js'
 import type { CancelFlowState, CancelOutcome, SaveOffer, WithdrawalPeriod } from '../../../convex/billing/types/lifecycle.js'
-import { openProviderUrl } from '../utils/open-url'
+import { openUrl } from '../../core/utils/open-url'
 import { toDate } from '../../core/utils/format'
 import { createCheckout, notConfigured } from './billing-provider'
 
@@ -1043,7 +1043,7 @@ export function useBilling(options: UseBillingOptions = {}): UseBillingReturn {
     portal: (opts = {}) => run(async () => {
       if (!runPortal) notConfigured('portal')
       const { url } = await runPortal({ returnUrl: opts.returnUrl })
-      openProviderUrl(url, opts.redirect)
+      openUrl(url, { redirect: opts.redirect })
       return url
     }),
     changePlan: (productId, opts = {}) => run(async () => {

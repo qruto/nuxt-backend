@@ -5,7 +5,7 @@ import { computed, defineComponent, h, provide } from 'vue'
 import { makeFunctionReference } from 'convex/server'
 import { ConvexClientKey, ConvexVueClient } from 'nuxt-convex-module/client'
 import { silentConnectLogger } from '../helpers/silent-logger'
-import { openProviderUrl } from '../../src/runtime/billing/utils/open-url'
+import { openUrl } from '../../src/runtime/core/utils/open-url'
 import type { BillingApi } from '../../src/runtime/billing/composables/use-billing'
 import { registerComponents } from '../helpers/register-components'
 import { createGiftCheckout } from '../../src/runtime/billing/composables/billing-provider'
@@ -24,7 +24,7 @@ const { default: BillingPortalLink } = await import('../../src/runtime/billing/c
 // when it renders, and a refusal comes back as an `error` event.
 
 // Where the provider's page opens: the same tab by default.
-vi.mock('../../src/runtime/billing/utils/open-url', () => ({ openProviderUrl: vi.fn() }))
+vi.mock('../../src/runtime/core/utils/open-url', () => ({ openUrl: vi.fn() }))
 // The soft opt-in part reads its words through the app's labels, which would pull in the app's auth client.
 vi.mock('nuxt-convex-module/better-auth/client', async () => ({
   resolveAuthRedirect: (await import('../../node_modules/nuxt-convex-module/dist/runtime/better-auth/vue/redirect.js')).resolveAuthRedirect,
@@ -44,7 +44,7 @@ beforeEach(() => {
 afterEach(() => {
   serverRequest.current = null
   vi.restoreAllMocks()
-  vi.mocked(openProviderUrl).mockClear()
+  vi.mocked(openUrl).mockClear()
 })
 
 /** Render a link inside a tree that provides the backend client. */
@@ -75,7 +75,7 @@ describe('<BillingCheckoutLink>', () => {
       utm: { source: 'newsletter' },
     }))
     // The same tab: a tab opened after the wait is what popup blockers stop.
-    expect(openProviderUrl).toHaveBeenCalledWith('https://checkout.test/1', true)
+    expect(openUrl).toHaveBeenCalledWith('https://checkout.test/1', { redirect: true })
   })
 
   it('opens a new tab only when asked', async () => {
@@ -83,7 +83,7 @@ describe('<BillingCheckoutLink>', () => {
     const wrapper = render(BillingCheckoutLink, { productIds: ['prod_pro'], redirect: false })
     await wrapper.find('a').trigger('click')
     await flushPromises()
-    expect(openProviderUrl).toHaveBeenCalledWith('https://checkout.test/1', false)
+    expect(openUrl).toHaveBeenCalledWith('https://checkout.test/1', { redirect: false })
   })
 
   it('is busy while the session is created, and ignores a second click', async () => {
@@ -181,7 +181,7 @@ describe('<BillingPortalLink>', () => {
     await flushPromises()
 
     expect(action).toHaveBeenCalledWith(portalRef, { returnUrl: new URL('/app/billing', window.location.href).href })
-    expect(openProviderUrl).toHaveBeenCalledWith('https://portal.test/session', true)
+    expect(openUrl).toHaveBeenCalledWith('https://portal.test/session', { redirect: true })
   })
 })
 

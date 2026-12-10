@@ -11,7 +11,7 @@ import { usePageClock } from '../../src/runtime/billing/utils/pricing-bindings'
 import { diagnostics } from '../../src/runtime/core/utils/diagnostics'
 
 // Where the provider's page opens: nowhere, here.
-vi.mock('../../src/runtime/billing/utils/open-url', () => ({ openProviderUrl: vi.fn() }))
+vi.mock('../../src/runtime/core/utils/open-url', () => ({ openUrl: vi.fn() }))
 
 // usePricing over the backend mock: the plans and packs as a pricing page
 // shows them, the intervals a switch offers, the pack that covers a

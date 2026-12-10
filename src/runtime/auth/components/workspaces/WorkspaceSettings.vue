@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, useId, watch, type Ref } from 'vue'
 import { useBackendConfig } from '../../../core/composables/use-backend-config'
+import { asWritten } from '../../../core/utils/as-written'
 import { useBackendPagePath } from '../../../core/composables/use-backend-page-path'
 import { formatDate, formatMoney } from '../../../core/utils/format'
 import { useBilling } from '../../../billing/composables/use-billing'
@@ -153,7 +154,7 @@ const productName = (productId: string) => Object.values(products.value).find(pr
 // The app's packs, in its order; without any, every pack on sale — the
 // catalog's one-time products, as `<PricingTable>` shows them.
 const packs = computed<CreditPack[]>(() => config.billing.packs.length > 0
-  ? config.billing.packs
+  ? asWritten<CreditPack[]>(config.billing.packs)
   : Object.entries(products.value).flatMap(([key, product]) => product?.isRecurring === false && product.isArchived !== true ? [{ key }] : []))
 
 /**

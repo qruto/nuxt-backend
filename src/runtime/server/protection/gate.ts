@@ -1,6 +1,7 @@
 import { defineEventHandler, getCookie, getRequestIP, getRequestProtocol, getRequestURL, readBody, setCookie, useRuntimeConfig, type RequestEvent } from 'nuxt/server'
 import { backendError, refusalResponse } from '../../../convex/core/errors.js'
 import { CALL_METHOD, CLIENT_ADDRESS_HEADER, HUMAN_PROOF_ROUTE, isActionName, isProtectedAuthPath, newVisitorId, PROOF_HEADER, proofAudience, proofSubject, readVisitor, requestSubject, SECURE_VISITOR_COOKIE, signClientAddress, signProof, signVisitor, VISITOR_COOKIE, VISITOR_COOKIE_MAX_AGE_SECONDS, VISITOR_METHOD, withVisitor } from '../../../convex/core/proof.js'
+import { authRoute } from '../../core/utils/auth-route'
 import { readSiteUrl } from '../site-url'
 
 // The app's server's half of bot protection: its own bot check, the secret
@@ -114,8 +115,8 @@ async function setClientAddress(event: RequestEvent): Promise<void> {
 }
 
 /** Whether a path is under the auth proxy's route. */
-function isAuthPath(path: string, authRoute: string): boolean {
-  return path === authRoute || path.startsWith(`${authRoute}/`)
+function isAuthPath(path: string, route: string): boolean {
+  return path === route || path.startsWith(`${route}/`)
 }
 
 /** The refusal for a failed check, as the auth client and `getBackendError` read it. */
@@ -192,11 +193,11 @@ async function visitorOf(event: RequestEvent, secret: string, audience: string):
 export default defineEventHandler(async (event) => {
   const { method } = event.req
   const path = getRequestURL(event).pathname
-  const authRoute = (useRuntimeConfig().public.backend as { authRoute?: string } | undefined)?.authRoute ?? '/api/auth'
-  if (isAuthPath(path, authRoute)) await setClientAddress(event)
+  const route = authRoute(useRuntimeConfig())
+  if (isAuthPath(path, route)) await setClientAddress(event)
   if (method !== 'POST') return
   if (path === HUMAN_PROOF_ROUTE) return proofForCall(event)
-  if (!isProtectedAuthPath(path, authRoute)) return
+  if (!isProtectedAuthPath(path, route)) return
   setProofHeader(event, null)
   const verdict = await botVerdict()
   if (verdict === 'bot' || verdict === 'unavailable') return verdictRefusal(verdict)

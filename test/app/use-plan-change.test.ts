@@ -10,7 +10,7 @@ import { usePlanChange, type UsePlanChangeOptions, type UsePlanChangeReturn } fr
 import { usePricing, type UsePricingReturn } from '../../src/runtime/billing/composables/use-pricing'
 
 // Where the provider's page opens: nowhere, here.
-vi.mock('../../src/runtime/billing/utils/open-url', () => ({ openProviderUrl: vi.fn() }))
+vi.mock('../../src/runtime/core/utils/open-url', () => ({ openUrl: vi.fn() }))
 
 // usePlanChange over the backend mock, the way a pricing or billing page of
 // an app's own reads it: the prices a subscription can switch to, in its own

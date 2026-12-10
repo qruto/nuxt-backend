@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, ref, useId, type Ref } from 'vue'
 import { useRoute } from '#imports'
 import { formatDate, formatMoney, formatPercent, formatUnitPrice } from '../../core/utils/format'
 import { useBackendConfig } from '../../core/composables/use-backend-config'
+import { asWritten } from '../../core/utils/as-written'
 import { useBackendPagePath } from '../../core/composables/use-backend-page-path'
 import { useBilling } from '../composables/use-billing'
 import { useCampaign } from '../composables/use-campaign'
@@ -173,9 +174,9 @@ const setInterval = (next: PricingInterval) => {
 
 // The app's copy decides which cards and in which order; without any,
 // every plan and pack on sale, in catalog order.
-const planCards = computed(() => props.plans ?? (config.billing.plans.length > 0 ? config.billing.plans : (pricing.plans.value ?? []).map(plan => ({ key: plan.key }))))
-const packCards = computed(() => props.packs ?? (config.billing.packs.length > 0 ? config.billing.packs : (pricing.packs.value ?? []).map(pack => ({ key: pack.key }))))
-const contact = computed(() => (props.contact === undefined ? config.billing.contact ?? null : props.contact))
+const planCards = computed<PricingPlan[]>(() => props.plans ?? (config.billing.plans.length > 0 ? asWritten<PricingPlan[]>(config.billing.plans) : (pricing.plans.value ?? []).map(plan => ({ key: plan.key }))))
+const packCards = computed<CreditPack[]>(() => props.packs ?? (config.billing.packs.length > 0 ? asWritten<CreditPack[]>(config.billing.packs) : (pricing.packs.value ?? []).map(pack => ({ key: pack.key }))))
+const contact = computed<PricingContact | null>(() => (props.contact === undefined ? (config.billing.contact ? asWritten<PricingContact>(config.billing.contact) : null) : props.contact))
 
 // The promotion that runs now, by the page's clock: the server's while
 // hydrating, so the HTML and the hydrated page agree on it, then the browser's.

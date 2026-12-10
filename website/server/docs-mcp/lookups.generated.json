@@ -1417,7 +1417,7 @@
     "useBackendConfig": {
       "tab": "UI",
       "tier": "stable",
-      "summary": "`appConfig.backend` with the package defaults merged in — the shipped components read content (plan catalog, labels, brand) through this, so a partial user config is always safe to destructure.",
+      "summary": "`appConfig.backend` with the package defaults merged in — the shipped components read content (plan catalog, labels, brand) through this, so a partial user config is always safe to read.",
       "api": "/docs/reference/api/use-backend-config",
       "url": "/docs/reference/nuxt/composables"
     },

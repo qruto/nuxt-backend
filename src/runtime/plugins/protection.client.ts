@@ -1,4 +1,5 @@
 import { defineNuxtPlugin, useRuntimeConfig } from '#imports'
+import { authRoute } from '../core/utils/auth-route'
 import { configureProtection, protectedRequests } from '../protection/state'
 
 /**
@@ -12,11 +13,12 @@ export default defineNuxtPlugin({
   name: 'nuxt-backend:protection',
   enforce: 'pre',
   async setup(nuxtApp) {
-    const config = useRuntimeConfig().public.backend as { authRoute?: string, botDetection?: boolean, challengeSiteKey?: string } | undefined
-    const authRoute = config?.authRoute ?? '/api/auth'
+    const runtimeConfig = useRuntimeConfig()
+    const config = runtimeConfig.public.backend as { botDetection?: boolean, challengeSiteKey?: string } | undefined
+    const route = authRoute(runtimeConfig)
     const botDetection = config?.botDetection === true
     configureProtection({
-      authRoute,
+      authRoute: route,
       botDetection,
       challengeSiteKey: config?.challengeSiteKey ?? '',
       // The labels load with the challenge, never with the page.
@@ -24,7 +26,7 @@ export default defineNuxtPlugin({
     })
     if (botDetection) {
       const { initBotId } = await import('botid/client/core')
-      initBotId({ protect: protectedRequests(authRoute) })
+      initBotId({ protect: protectedRequests(route) })
     }
   },
 })

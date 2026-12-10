@@ -1,7 +1,7 @@
 import { computed, getCurrentInstance, onMounted, ref, toValue, watch, type Ref } from 'vue'
 import { useAction } from 'nuxt-convex-module/client'
 import { VISITOR_IP_ROUTE } from '../../../convex/core/constants.js'
-import { openProviderUrl } from '../utils/open-url'
+import { openUrl } from '../../core/utils/open-url'
 import { usePageOrigin } from '../../core/utils/page-origin'
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
 import type { BillingApi, BillingPage, CheckoutOptions, GiftOptions, PageFetcher, ProviderPager, ProviderPagerOptions } from './use-billing'
@@ -86,7 +86,7 @@ export function createCheckout(billing: BillingApi) {
       ...(customerIpAddress ? { customerIpAddress } : {}),
       ...serverOnly(opts),
     })
-    openProviderUrl(url, opts.redirect)
+    openUrl(url, { redirect: opts.redirect })
     return url
   }
 }
@@ -241,7 +241,7 @@ export function createGiftCheckout(billing: BillingApi) {
       metadata: opts.metadata,
       currency: opts.currency,
     })
-    openProviderUrl(url, opts.redirect)
+    openUrl(url, { redirect: opts.redirect })
     return url
   }
 }

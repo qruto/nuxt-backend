@@ -6,6 +6,7 @@ import { ConvexError } from 'convex/values'
 import type { OptimisticLocalStore } from 'convex/browser'
 import { ConvexVueClient, ConvexAuthStateKey } from 'nuxt-convex-module/client'
 import { failClientQuery, mountWithConvex } from '../helpers/vue_test_utils'
+import { expectOpenedInNewTab, stubNewTab } from '../helpers/new-tab'
 import { silentConnectLogger } from '../helpers/silent-logger'
 import { type BillingApi, useBilling } from '../../src/runtime/billing/composables/use-billing'
 import { useFeatures } from '../../src/runtime/billing/composables/use-features'
@@ -204,7 +205,7 @@ describe('useBilling', () => {
   it('checkout generates a link and opens it in a new tab', async () => {
     const api = { generateCheckoutLink: checkoutRef } as unknown as BillingApi
     const actionSpy = vi.spyOn(client, 'action').mockResolvedValue({ url: 'https://polar.test/checkout' })
-    const openSpy = vi.spyOn(window, 'open').mockReturnValue(window)
+    const openSpy = stubNewTab()
     const { result } = await mountWithConvex(client, () => useBilling({ api }))
 
     const url = await result.checkout('prod_1', { metadata: { plan: 'pro' }, discountCode: 'LAUNCH', utm: { source: 'newsletter' } })
@@ -217,7 +218,7 @@ describe('useBilling', () => {
     // The trial and a discount by id are the server's: never sent.
     const sent = actionSpy.mock.calls[0]![1] as Record<string, unknown>
     for (const field of ['trialInterval', 'trialIntervalCount', 'discountId']) expect(sent).not.toHaveProperty(field)
-    expect(openSpy).toHaveBeenCalledWith('https://polar.test/checkout', '_blank')
+    expectOpenedInNewTab(openSpy, 'https://polar.test/checkout')
   })
 
   // Code written for an earlier release, or plain JavaScript, may still send
@@ -225,7 +226,7 @@ describe('useBilling', () => {
   it('checkout passes a trial or discount id on, for the server to refuse', async () => {
     const api = { generateCheckoutLink: checkoutRef } as unknown as BillingApi
     const actionSpy = vi.spyOn(client, 'action').mockResolvedValue({ url: 'https://polar.test/checkout' })
-    vi.spyOn(window, 'open').mockReturnValue(window)
+    stubNewTab()
     const { result } = await mountWithConvex(client, () => useBilling({ api }))
 
     await result.checkout('prod_1', { trialInterval: 'day', trialIntervalCount: 7, discountId: 'disc_1' } as never)
@@ -236,7 +237,7 @@ describe('useBilling', () => {
   it('checkout redirects in the same tab when redirect is set', async () => {
     const api = { generateCheckoutLink: checkoutRef } as unknown as BillingApi
     vi.spyOn(client, 'action').mockResolvedValue({ url: 'https://polar.test/c' })
-    const openSpy = vi.spyOn(window, 'open').mockReturnValue(window)
+    const openSpy = stubNewTab()
     const { result } = await mountWithConvex(client, () => useBilling({ api }))
 
     const url = await result.checkout(['prod_1', 'prod_2'], { redirect: true })
@@ -248,7 +249,7 @@ describe('useBilling', () => {
   it('portal opens the returned URL with the return URL it was given', async () => {
     const api = { generateCustomerPortalUrl: portalRef } as unknown as BillingApi
     const actionSpy = vi.spyOn(client, 'action').mockResolvedValue({ url: 'https://polar.test/portal' })
-    vi.spyOn(window, 'open').mockReturnValue(window)
+    stubNewTab()
     const { result } = await mountWithConvex(client, () => useBilling({ api }))
 
     expect(await result.portal({ returnUrl: 'https://app.test/billing' })).toBe('https://polar.test/portal')
@@ -291,7 +292,7 @@ describe('useBilling', () => {
     const actionSpy = vi.spyOn(client, 'action').mockImplementationOnce(() => new Promise((resolve) => {
       settle = resolve as never
     }))
-    vi.spyOn(window, 'open').mockReturnValue(window)
+    stubNewTab()
     const { result } = await mountWithConvex(client, () => useBilling({ api }))
 
     expect(result.isPending.value).toBe(false)
@@ -319,7 +320,7 @@ describe('useBilling', () => {
     vi.spyOn(client, 'action').mockImplementation(() => new Promise((resolve) => {
       settles.push(resolve as never)
     }))
-    vi.spyOn(window, 'open').mockReturnValue(window)
+    stubNewTab()
     const { result } = await mountWithConvex(client, () => useBilling({ api }))
 
     const first = result.portal()
@@ -535,11 +536,11 @@ describe('useOrders', () => {
   it('opens an invoice and returns its URL', async () => {
     vi.spyOn(client, 'action').mockImplementation(async (...args: unknown[]) =>
       (args[0] === invoiceRef ? { url: 'https://billing.test/invoice.pdf' } : page) as never)
-    const openSpy = vi.spyOn(window, 'open').mockReturnValue(window)
+    const openSpy = stubNewTab()
     const { result } = await mountWithConvex(client, () => useOrders({ api: ordersApi }), { provide: authedProvide })
 
     expect(await result.invoice('ord_1')).toBe('https://billing.test/invoice.pdf')
-    expect(openSpy).toHaveBeenCalledWith('https://billing.test/invoice.pdf', '_blank')
+    expectOpenedInNewTab(openSpy, 'https://billing.test/invoice.pdf')
   })
 
   it('reports a failed load instead of rejecting', async () => {
@@ -801,7 +802,7 @@ describe('useGifts', () => {
 
   it('claim(giftId) claims one gift, returning to this page; true when the server confirmed it', async () => {
     const actionSpy = vi.spyOn(client, 'action').mockResolvedValue({ url: null })
-    const openSpy = vi.spyOn(window, 'open').mockReturnValue(window)
+    const openSpy = stubNewTab()
     const { result } = await mountWithConvex(
       client,
       () => useGifts({ api: giftsApi }),
@@ -814,14 +815,14 @@ describe('useGifts', () => {
 
   it('claim(giftId) opens the provider\'s $0 checkout when the pack needs one, and resolves false', async () => {
     vi.spyOn(client, 'action').mockResolvedValue({ url: 'https://checkout.test/claim' })
-    const openSpy = vi.spyOn(window, 'open').mockReturnValue(window)
+    const openSpy = stubNewTab()
     const { result } = await mountWithConvex(
       client,
       () => useGifts({ api: giftsApi }),
       { provide: authedProvide },
     )
     expect(await result.claim('gift-1')).toBe(false)
-    expect(openSpy).toHaveBeenCalledWith('https://checkout.test/claim', '_blank')
+    expectOpenedInNewTab(openSpy, 'https://checkout.test/claim')
   })
 
   it('counts a claim toward isPending; a failed one rejects and lands in error', async () => {
@@ -854,7 +855,7 @@ describe('useGifts', () => {
   it('send opens the purchaser\'s checkout of a pack by its catalog key, or of a plan pass by its key and months', async () => {
     const api = { giftCheckout: giftCheckoutRef } as unknown as BillingApi
     const actionSpy = vi.spyOn(client, 'action').mockResolvedValue({ url: 'https://checkout.test/gift' })
-    const openSpy = vi.spyOn(window, 'open').mockReturnValue(window)
+    const openSpy = stubNewTab()
     const { result } = await mountWithConvex(client, () => useGifts({ api }))
 
     const url = await result.send('credits100', { recipientEmail: 'friend@example.com', message: 'hi' })
@@ -865,7 +866,7 @@ describe('useGifts', () => {
       giftCheckoutRef,
       expect.objectContaining({ pack: 'credits100', recipientEmail: 'friend@example.com', message: 'hi' }),
     )
-    expect(openSpy).toHaveBeenCalledWith('https://checkout.test/gift', '_blank')
+    expectOpenedInNewTab(openSpy, 'https://checkout.test/gift')
 
     // A plan with its months is a pass; a date is sent as a time.
     await result.send('pro', { recipientEmail: 'friend@example.com', months: 3, deliverAt: new Date('2027-03-14T09:00:00Z') })
@@ -1103,7 +1104,7 @@ describe('useCredits', () => {
   it('topUp checks out a credit pack', async () => {
     const api = { generateCheckoutLink: checkoutRef } as unknown as BillingApi
     const actionSpy = vi.spyOn(client, 'action').mockResolvedValue({ url: 'https://polar.test/pack' })
-    vi.spyOn(window, 'open').mockReturnValue(window)
+    stubNewTab()
     const { result } = await mountWithConvex(client, () => useCredits({ api }))
 
     const url = await result.topUp('pack_100')
