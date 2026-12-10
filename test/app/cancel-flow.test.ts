@@ -7,7 +7,7 @@ import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-back
 import { registerComponents } from '../helpers/register-components'
 
 await registerComponents('CancelFlow')
-const { default: CancelFlow } = await import('../../src/runtime/vue/components/billing/CancelFlow.vue')
+const { default: CancelFlow } = await import('../../src/runtime/billing/components/CancelFlow.vue')
 
 // <CancelFlow> over the backend mock: the one optional question, the one
 // offer the server answers for it (worded by its real terms), the end with

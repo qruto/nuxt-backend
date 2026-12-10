@@ -68,11 +68,11 @@ vi.mock('nuxt-convex-module/better-auth/client', () => ({
 }))
 
 const { useAuthSession: useAuth } = await import('#hub/auth-session')
-const { useEmailChange } = await import('../../src/runtime/vue/composables/use-email-change')
-const { usePasskeys } = await import('../../src/runtime/vue/composables/use-passkeys')
-const { useTwoFactor } = await import('../../src/runtime/vue/composables/use-two-factor')
-const { useSessions, describeUserAgent } = await import('../../src/runtime/vue/composables/use-sessions')
-const { unwrapAuth } = await import('../../src/runtime/vue/utils/auth-result')
+const { useEmailChange } = await import('../../src/runtime/auth/composables/use-email-change')
+const { usePasskeys } = await import('../../src/runtime/auth/composables/use-passkeys')
+const { useTwoFactor } = await import('../../src/runtime/auth/composables/use-two-factor')
+const { useSessions, describeUserAgent } = await import('../../src/runtime/auth/composables/use-sessions')
+const { unwrapAuth } = await import('../../src/runtime/auth/utils/auth-result')
 const { ConvexAuthStateKey } = await import('nuxt-convex-module/client')
 
 function inSetup<T>(runner: () => T): T {

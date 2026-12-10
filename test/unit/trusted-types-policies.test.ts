@@ -27,7 +27,7 @@ function trustedTypes(options: { refuse?: string[], defaultPolicy?: unknown } = 
 async function inBrowser(browser: Record<string, unknown> | undefined) {
   vi.resetModules()
   if (browser) vi.stubGlobal('window', browser)
-  return import('../../src/runtime/vue/trusted-types')
+  return import('../../src/runtime/core/trusted-types')
 }
 
 afterEach(() => vi.unstubAllGlobals())

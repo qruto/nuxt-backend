@@ -45,7 +45,7 @@ vi.mock('nuxt-convex-module/client', () => ({
   useQuery: (query: { rows: unknown }) => ref(query.rows),
   useConvex: () => ({ action: vi.fn() }),
 }))
-vi.mock('../../src/runtime/vue/utils/namespace', () => ({ useApiNamespace: (name: string) => namespaces.get(name) }))
+vi.mock('../../src/runtime/core/utils/namespace', () => ({ useApiNamespace: (name: string) => namespaces.get(name) }))
 vi.mock('#hub/auth-session', () => ({
   useAuthSession: () => {
     // What the base module's session composable throws before its client exists.
@@ -53,20 +53,20 @@ vi.mock('#hub/auth-session', () => ({
     return auth
   },
 }))
-vi.mock('../../src/runtime/vue/composables/use-billing', () => ({ useBilling: () => billing }))
-vi.mock('../../src/runtime/vue/composables/use-features', () => ({ useFeatures: () => features }))
-vi.mock('../../src/runtime/vue/composables/use-workspace', () => ({
+vi.mock('../../src/runtime/billing/composables/use-billing', () => ({ useBilling: () => billing }))
+vi.mock('../../src/runtime/billing/composables/use-features', () => ({ useFeatures: () => features }))
+vi.mock('../../src/runtime/auth/composables/use-workspace', () => ({
   useWorkspace: () => ({ current: ref(null), members: ref([]), role: ref(null), workspaces: ref([]) }),
 }))
 // The on-demand sections' composables, never asked for here.
-vi.mock('../../src/runtime/vue/composables/use-sessions', async importOriginal => ({
+vi.mock('../../src/runtime/auth/composables/use-sessions', async importOriginal => ({
   ...(await importOriginal<Record<string, unknown>>()),
   useSessions: vi.fn(),
 }))
-vi.mock('../../src/runtime/vue/composables/use-passkeys', () => ({ usePasskeys: vi.fn() }))
-vi.mock('../../src/runtime/vue/composables/use-gifts', () => ({ useGifts: vi.fn() }))
-vi.mock('../../src/runtime/vue/composables/use-notifications', () => ({ useNotifications: vi.fn() }))
-vi.mock('../../src/runtime/vue/composables/use-email-status', () => ({ useEmailStatus: vi.fn() }))
+vi.mock('../../src/runtime/auth/composables/use-passkeys', () => ({ usePasskeys: vi.fn() }))
+vi.mock('../../src/runtime/billing/composables/use-gifts', () => ({ useGifts: vi.fn() }))
+vi.mock('../../src/runtime/email/composables/use-notifications', () => ({ useNotifications: vi.fn() }))
+vi.mock('../../src/runtime/email/composables/use-email-status', () => ({ useEmailStatus: vi.fn() }))
 // No Vue DevTools listening: its API refuses.
 vi.mock('@vue/devtools-api', () => ({
   setupDevtoolsPlugin: () => {

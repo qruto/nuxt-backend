@@ -6,11 +6,11 @@ import { clearNuxtData, useState } from '#app'
 import { backendError } from '#hub/errors'
 import type { PricedPlan, Pricing } from '#hub/billing-records'
 import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
-import { usePlanChange, type UsePlanChangeOptions, type UsePlanChangeReturn } from '../../src/runtime/vue/composables/use-plan-change'
-import { usePricing, type UsePricingReturn } from '../../src/runtime/vue/composables/use-pricing'
+import { usePlanChange, type UsePlanChangeOptions, type UsePlanChangeReturn } from '../../src/runtime/billing/composables/use-plan-change'
+import { usePricing, type UsePricingReturn } from '../../src/runtime/billing/composables/use-pricing'
 
 // Where the provider's page opens: nowhere, here.
-vi.mock('../../src/runtime/vue/utils/open-url', () => ({ openProviderUrl: vi.fn() }))
+vi.mock('../../src/runtime/billing/utils/open-url', () => ({ openProviderUrl: vi.fn() }))
 
 // usePlanChange over the backend mock, the way a pricing or billing page of
 // an app's own reads it: the prices a subscription can switch to, in its own

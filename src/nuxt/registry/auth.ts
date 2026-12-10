@@ -17,7 +17,7 @@ import { type Composable, resolveBaseServerRuntime, slashed } from './shared'
 export function registerSession(resolver: Resolver): void {
   addImports({
     name: 'useAuth',
-    from: resolver.resolve('./runtime/vue/composables/use-auth'),
+    from: resolver.resolve('./runtime/auth/composables/use-auth'),
   })
 }
 
@@ -44,41 +44,41 @@ export function registerBackendAuth(resolver: Resolver): void {
 
 /** Signing in, the address behind the account, and the workspace it acts in. */
 export const signIn: readonly Composable[] = [
-  { name: 'useLoginFlow', from: './runtime/vue/composables/use-login-flow' },
-  { name: 'useEmailChange', from: './runtime/vue/composables/use-email-change' },
-  { name: 'useWorkspace', from: './runtime/vue/composables/use-workspace' },
+  { name: 'useLoginFlow', from: './runtime/auth/composables/use-login-flow' },
+  { name: 'useEmailChange', from: './runtime/auth/composables/use-email-change' },
+  { name: 'useWorkspace', from: './runtime/auth/composables/use-workspace' },
 ]
 
 /** Passkeys and the second factor. */
 export const factors: readonly Composable[] = [
-  { name: 'usePasskeys', from: './runtime/vue/composables/use-passkeys' },
-  { name: 'useTwoFactor', from: './runtime/vue/composables/use-two-factor' },
+  { name: 'usePasskeys', from: './runtime/auth/composables/use-passkeys' },
+  { name: 'useTwoFactor', from: './runtime/auth/composables/use-two-factor' },
 ]
 
 /** The account's sessions, alerts, re-authentication, trail, data and consents, and the admin console. */
 export const account: readonly Composable[] = [
-  { name: 'useSessions', from: './runtime/vue/composables/use-sessions' },
-  { name: 'useSignInAlerts', from: './runtime/vue/composables/use-sign-in-alerts' },
-  { name: 'useReauthentication', from: './runtime/vue/composables/use-reauthentication' },
-  { name: 'useAuditLog', from: './runtime/vue/composables/use-audit-log' },
-  { name: 'useAccount', from: './runtime/vue/composables/use-account' },
-  { name: 'useConsents', from: './runtime/vue/composables/use-consents' },
-  { name: 'useAdmin', from: './runtime/vue/composables/use-admin' },
+  { name: 'useSessions', from: './runtime/auth/composables/use-sessions' },
+  { name: 'useSignInAlerts', from: './runtime/auth/composables/use-sign-in-alerts' },
+  { name: 'useReauthentication', from: './runtime/auth/composables/use-reauthentication' },
+  { name: 'useAuditLog', from: './runtime/events/composables/use-audit-log' },
+  { name: 'useAccount', from: './runtime/auth/composables/use-account' },
+  { name: 'useConsents', from: './runtime/auth/composables/use-consents' },
+  { name: 'useAdmin', from: './runtime/auth/composables/use-admin' },
 ]
 
 /** Launch phases, invitations and the waitlist. */
 export const access: readonly Composable[] = [
-  { name: 'useAccessPhase', from: './runtime/vue/composables/use-access' },
-  { name: 'useInvite', from: './runtime/vue/composables/use-access' },
-  { name: 'useMemberTicket', from: './runtime/vue/composables/use-access' },
-  { name: 'useAccessAdmin', from: './runtime/vue/composables/use-access' },
-  { name: 'useWaitlist', from: './runtime/vue/composables/use-waitlist' },
-  { name: 'useWaitlistAdmin', from: './runtime/vue/composables/use-waitlist-admin' },
+  { name: 'useAccessPhase', from: './runtime/access/composables/use-access' },
+  { name: 'useInvite', from: './runtime/access/composables/use-access' },
+  { name: 'useMemberTicket', from: './runtime/access/composables/use-access' },
+  { name: 'useAccessAdmin', from: './runtime/access/composables/use-access' },
+  { name: 'useWaitlist', from: './runtime/access/composables/use-waitlist' },
+  { name: 'useWaitlistAdmin', from: './runtime/access/composables/use-waitlist-admin' },
 ]
 
 /** Where sign-in returns to. */
 export const returnPath: readonly Composable[] = [
-  { name: 'useReturnPath', from: './runtime/vue/composables/use-return-path' },
+  { name: 'useReturnPath', from: './runtime/auth/composables/use-return-path' },
 ]
 
 /**
@@ -91,12 +91,12 @@ export const returnPath: readonly Composable[] = [
  * own gets one that shows the 403 with `<AccessDenied>`.
  */
 export function registerPageAccess(resolver: Resolver, nuxt: Nuxt): void {
-  addRouteMiddleware({ name: 'backend-access', path: resolver.resolve('./runtime/vue/middleware/page-access'), global: true })
+  addRouteMiddleware({ name: 'backend-access', path: resolver.resolve('./runtime/middleware/page-access'), global: true })
   // The `PageMeta` augmentation lives beside the rules' type; a type of its
   // own here brings that file into the app's type program.
   addTypeTemplate({
     filename: 'types/nuxt-backend-page-access.d.ts',
-    getContents: () => `export type { PageAccessRules } from ${JSON.stringify(slashed(resolver.resolve('./runtime/vue/utils/page-access')))}\n`,
+    getContents: () => `export type { PageAccessRules } from ${JSON.stringify(slashed(resolver.resolve('./runtime/auth/utils/page-access')))}\n`,
   }, { nuxt: true })
   protectGuardedPages(nuxt)
   // Nuxt's own error page, the one it falls back to when neither the app nor
@@ -104,6 +104,6 @@ export function registerPageAccess(resolver: Resolver, nuxt: Nuxt): void {
   // but a 403. An `error.vue` the app adds later replaces it again.
   const nuxtErrorPage = slashed(join(nuxt.options.appDir, 'components/nuxt-error-page.vue'))
   nuxt.hook('app:resolve', (app) => {
-    if (app.errorComponent && slashed(app.errorComponent) === nuxtErrorPage) app.errorComponent = resolver.resolve('./runtime/vue/components/shell/ErrorPage.vue')
+    if (app.errorComponent && slashed(app.errorComponent) === nuxtErrorPage) app.errorComponent = resolver.resolve('./runtime/shell/components/ErrorPage.vue')
   })
 }

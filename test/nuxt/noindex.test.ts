@@ -14,7 +14,7 @@ mockNuxtImport('useHead', () => useHead)
 const current = shallowRef<{ matched: Array<{ meta: Record<string, unknown> }> }>({ matched: [] })
 mockNuxtImport('useRouter', original => () => new Proxy((original as () => object)(), { get: (router, key) => (key === 'currentRoute' ? current : Reflect.get(router, key)) }))
 
-const { default: plugin } = await import('../../src/runtime/vue/plugins/noindex')
+const { default: plugin } = await import('../../src/runtime/plugins/noindex')
 
 const NOINDEX = [{ name: 'robots', content: 'noindex, nofollow' }]
 

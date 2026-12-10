@@ -6,8 +6,8 @@ import { clearNuxtData } from '#app'
 import { backendError } from '#hub/errors'
 import type { ExperimentResult, FlagValues } from 'nuxt-backend/flags'
 import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
-import { useExperiment, useExperimentDiscount, useExperimentResults } from '../../src/runtime/vue/composables/use-experiment'
-import { diagnostics } from '../../src/runtime/vue/utils/live-query'
+import { useExperiment, useExperimentDiscount, useExperimentResults } from '../../src/runtime/flags/composables/use-experiment'
+import { diagnostics } from '../../src/runtime/core/utils/live-query'
 
 // Experiments over the backend mock: the variant whoever is looking reads,
 // the exposure recorded the first time a signed-in person is shown a

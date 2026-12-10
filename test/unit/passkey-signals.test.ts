@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { userHandleOf } from '../../src/convex/auth/passkey-only'
-import { canSavePasskey, clientCapabilities, credentialIdOf, signalAcceptedCredentials, signalUserDetails, userHandle } from '../../src/runtime/vue/utils/passkey-signals'
+import { canSavePasskey, clientCapabilities, credentialIdOf, signalAcceptedCredentials, signalUserDetails, userHandle } from '../../src/runtime/auth/utils/passkey-signals'
 
 // The WebAuthn Signal API and client capabilities from the browser's side:
 // the user handle matches the one the server registers passkeys with, and

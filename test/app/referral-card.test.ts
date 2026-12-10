@@ -5,7 +5,7 @@ import { createBackendMock, resetBackendMock } from 'nuxt-backend/test-utils'
 import { registerComponents } from '../helpers/register-components'
 
 await registerComponents('ReferralCard')
-const { default: ReferralCard } = await import('../../src/runtime/vue/components/billing/ReferralCard.vue')
+const { default: ReferralCard } = await import('../../src/runtime/billing/components/ReferralCard.vue')
 
 // <ReferralCard> over the backend mock: the person's link, and their choice
 // to carry the code on the pages they share.

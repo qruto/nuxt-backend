@@ -51,7 +51,7 @@ describe('page guard', () => {
   // website/shared/planned.ts) shows the rules as its unit leaves them, so it
   // may write a rule the guard reads only once that unit lands, and Protect
   // pages, when it is ahead, keeps a row for each rule and reason that stays.
-  const source = at('src/runtime/vue/utils/access-rules.ts')
+  const source = at('src/runtime/auth/utils/access-rules.ts')
   const rules = interfaceKeys(source, 'PageAccessRules')
   const reasons = [...(read(source).match(/ACCESS_DENIED_REASONS\b[^=]*=\s*\[([^\]]*)\]/)?.[1] ?? '').matchAll(/'(\w+)'/g)].map(([, reason]) => reason!)
   const file = contentFile('/docs/build/auth/access/pages')

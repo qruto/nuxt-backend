@@ -272,20 +272,20 @@ const backendConfig = {
 
 // Partial mock: the component reads its money/date formatting from the same
 // module, and those helpers must stay real or every rendered amount is a stub.
-vi.mock('../../src/runtime/vue/composables/use-billing', async importOriginal => ({
-  ...(await importOriginal<typeof import('../../src/runtime/vue/composables/use-billing')>()),
+vi.mock('../../src/runtime/billing/composables/use-billing', async importOriginal => ({
+  ...(await importOriginal<typeof import('../../src/runtime/billing/composables/use-billing')>()),
   useBilling: () => billing,
 }))
-vi.mock('../../src/runtime/vue/composables/use-credits', () => ({ useCredits: () => credits }))
+vi.mock('../../src/runtime/billing/composables/use-credits', () => ({ useCredits: () => credits }))
 // Each usePricing call's options: whether a read is on the server, and when it is enabled.
 const pricingReads: Array<{ server?: boolean, enabled?: MaybeRefOrGetter<boolean>, discount?: MaybeRefOrGetter<string | undefined> }> = []
-vi.mock('../../src/runtime/vue/composables/use-pricing', () => ({ usePricing: (options: { server?: boolean, enabled?: MaybeRefOrGetter<boolean>, discount?: MaybeRefOrGetter<string | undefined> } = {}) => {
+vi.mock('../../src/runtime/billing/composables/use-pricing', () => ({ usePricing: (options: { server?: boolean, enabled?: MaybeRefOrGetter<boolean>, discount?: MaybeRefOrGetter<string | undefined> } = {}) => {
   pricingReads.push(options)
   return pricing
 } }))
 /** The pricing table's own read, the one with its promotion: its second, in the subscription's currency, carries none. */
 const tableRead = () => [...pricingReads].reverse().find(read => 'discount' in read)
-vi.mock('../../src/runtime/vue/composables/use-features', () => ({ useFeatures: () => features }))
+vi.mock('../../src/runtime/billing/composables/use-features', () => ({ useFeatures: () => features }))
 const orderList = ref<Array<Record<string, unknown>> | undefined>([
   { id: 'ord_1', createdAt: '2026-08-01T10:00:00.000Z', status: 'paid', totalAmount: 900, currency: 'EUR', isInvoiceGenerated: true, product: { id: 'prod_pro', name: 'Pro' } },
   { id: 'ord_2', createdAt: '2026-07-01T10:00:00.000Z', status: 'refunded', totalAmount: 900, currency: 'EUR', isInvoiceGenerated: false, product: { id: 'prod_pro', name: 'Pro' } },
@@ -337,8 +337,8 @@ const usage = {
   goTo: vi.fn(async () => {}),
 }
 
-vi.mock('../../src/runtime/vue/composables/use-orders', () => ({ useOrders: () => orders }))
-vi.mock('../../src/runtime/vue/composables/use-usage', () => ({ useUsage: () => usage }))
+vi.mock('../../src/runtime/billing/composables/use-orders', () => ({ useOrders: () => orders }))
+vi.mock('../../src/runtime/billing/composables/use-usage', () => ({ useUsage: () => usage }))
 
 const giftList = ref<Array<Record<string, unknown>>>([])
 const giftClaiming = ref(false)
@@ -349,8 +349,8 @@ const gifts = {
   isPending: computed(() => giftClaiming.value),
   claim: vi.fn(async () => true),
 }
-vi.mock('../../src/runtime/vue/composables/use-gifts', () => ({ useGifts: () => gifts }))
-vi.mock('../../src/runtime/vue/composables/use-workspace', () => ({ useWorkspace: () => organization }))
+vi.mock('../../src/runtime/billing/composables/use-gifts', () => ({ useGifts: () => gifts }))
+vi.mock('../../src/runtime/auth/composables/use-workspace', () => ({ useWorkspace: () => organization }))
 vi.mock('#hub/auth-session', () => ({ useAuthSession: () => auth }))
 // The frame's banner region reads the session as the base module holds it: a person's own, here.
 vi.mock('nuxt-convex-module/better-auth/client', async () => ({
@@ -358,16 +358,16 @@ vi.mock('nuxt-convex-module/better-auth/client', async () => ({
   resolveAuthRedirect: (await import('../../node_modules/nuxt-convex-module/dist/runtime/better-auth/vue/redirect.js')).resolveAuthRedirect,
   useBetterAuth: () => ({ session: computed(() => ({ data: null })) }),
 }))
-vi.mock('../../src/runtime/vue/composables/use-passkeys', () => ({ usePasskeys: () => passkeys }))
-vi.mock('../../src/runtime/vue/composables/use-account', () => ({ useAccount: () => accountData }))
-vi.mock('../../src/runtime/vue/composables/use-sessions', async importOriginal => ({
+vi.mock('../../src/runtime/auth/composables/use-passkeys', () => ({ usePasskeys: () => passkeys }))
+vi.mock('../../src/runtime/auth/composables/use-account', () => ({ useAccount: () => accountData }))
+vi.mock('../../src/runtime/auth/composables/use-sessions', async importOriginal => ({
   ...await importOriginal<Record<string, unknown>>(),
   useSessions: () => sessions,
 }))
-vi.mock('../../src/runtime/vue/composables/use-backend-config', () => ({ useBackendConfig: () => backendConfig }))
+vi.mock('../../src/runtime/core/composables/use-backend-config', () => ({ useBackendConfig: () => backendConfig }))
 // The Alerts section's list: the latest sign-ins from a new device.
 const signInAlerts = ref<Array<Record<string, unknown>> | undefined>([])
-vi.mock('../../src/runtime/vue/components/account/security-alerts', async importOriginal => ({
+vi.mock('../../src/runtime/auth/components/account/security-alerts', async importOriginal => ({
   ...await importOriginal<Record<string, unknown>>(),
   useSignInAlertsState: () => ({ alerts: computed(() => signInAlerts.value), isLoading: computed(() => false), error: computed(() => null) }),
 }))
@@ -384,21 +384,21 @@ mockNuxtImport('useRoute', () => () => route)
 // exactly what the assertions below expect.
 const { registerComponents } = await import('../helpers/register-components')
 await registerComponents('PricingTable', 'BillingHistory', 'UsageHistory', 'NoticeLowCredits', 'WorkspaceSettings', 'ProfileSettings', 'SecuritySettings', 'AcceptInvitation', 'NoticeGift', 'page:pricing', 'page:settings', 'page:profile', 'page:security')
-const { default: PricingTable } = await import('../../src/runtime/vue/components/billing/PricingTable.vue')
-const { default: BillingHistory } = await import('../../src/runtime/vue/components/billing/BillingHistory.vue')
-const { default: UsageHistory } = await import('../../src/runtime/vue/components/billing/UsageHistory.vue')
-const { default: CreditsLowBanner } = await import('../../src/runtime/vue/components/shell/NoticeLowCredits.vue')
-const { default: WorkspaceSettings } = await import('../../src/runtime/vue/components/workspaces/WorkspaceSettings.vue')
-const { default: ProfileSettings } = await import('../../src/runtime/vue/components/account/ProfileSettings.vue')
-type UseEmailChangeReturn = import('../../src/runtime/vue/composables/use-email-change').UseEmailChangeReturn
-const { default: SecuritySettings } = await import('../../src/runtime/vue/components/account/SecuritySettings.vue')
-const { default: AcceptInvitation } = await import('../../src/runtime/vue/components/workspaces/AcceptInvitation.vue')
-const { default: GiftClaimBanner } = await import('../../src/runtime/vue/components/shell/NoticeGift.vue')
-const { default: PricingPage } = await import('../../src/runtime/vue/pages/pricing.vue')
-const { default: GiftsPage } = await import('../../src/runtime/vue/pages/gifts.vue')
-const { default: SettingsPage } = await import('../../src/runtime/vue/pages/settings.vue')
-const { default: ProfilePage } = await import('../../src/runtime/vue/pages/profile.vue')
-const { default: SecurityPage } = await import('../../src/runtime/vue/pages/security.vue')
+const { default: PricingTable } = await import('../../src/runtime/billing/components/PricingTable.vue')
+const { default: BillingHistory } = await import('../../src/runtime/billing/components/BillingHistory.vue')
+const { default: UsageHistory } = await import('../../src/runtime/billing/components/UsageHistory.vue')
+const { default: CreditsLowBanner } = await import('../../src/runtime/shell/components/NoticeLowCredits.vue')
+const { default: WorkspaceSettings } = await import('../../src/runtime/auth/components/workspaces/WorkspaceSettings.vue')
+const { default: ProfileSettings } = await import('../../src/runtime/auth/components/account/ProfileSettings.vue')
+type UseEmailChangeReturn = import('../../src/runtime/auth/composables/use-email-change').UseEmailChangeReturn
+const { default: SecuritySettings } = await import('../../src/runtime/auth/components/account/SecuritySettings.vue')
+const { default: AcceptInvitation } = await import('../../src/runtime/auth/components/workspaces/AcceptInvitation.vue')
+const { default: GiftClaimBanner } = await import('../../src/runtime/shell/components/NoticeGift.vue')
+const { default: PricingPage } = await import('../../src/runtime/pages/pricing.vue')
+const { default: GiftsPage } = await import('../../src/runtime/pages/gifts.vue')
+const { default: SettingsPage } = await import('../../src/runtime/pages/settings.vue')
+const { default: ProfilePage } = await import('../../src/runtime/pages/profile.vue')
+const { default: SecurityPage } = await import('../../src/runtime/pages/security.vue')
 
 beforeEach(() => {
   vi.clearAllMocks()

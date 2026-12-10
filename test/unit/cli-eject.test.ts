@@ -36,7 +36,7 @@ describe('eject', () => {
     expect(copy.split('\n')[0]).toBe(`<!-- nuxt-backend eject: PricingPlanCard@${version} -->`)
     expect(copy).toContain('from \'#backend/parts\'')
     expect(copy).toContain('from \'#backend/a11y\'')
-    expect(copy).toContain('from \'#backend/runtime/components/billing/pricing-table\'')
+    expect(copy).toContain('from \'#backend/runtime/billing/components/pricing-table\'')
     expect(copy).not.toMatch(/from '\.{1,2}\//)
     expect(copy.trimEnd().endsWith('<style src="./PricingPlanCard.css"></style>')).toBe(true)
     const css = read('app/components/PricingPlanCard.css')
@@ -55,7 +55,7 @@ describe('eject', () => {
     expect(read('app/pages/admin.vue')).toContain('definePageMeta({ auth: { role: \'admin\', hidden: true } })')
     eject(root, 'page:login')
     expect(read('app/pages/login.vue')).not.toContain('definePageMeta')
-    expect(read('app/pages/login.vue')).toContain('from \'#backend/runtime/components/shell/PageFrame.vue\'')
+    expect(read('app/pages/login.vue')).toContain('from \'#backend/runtime/shell/components/PageFrame.vue\'')
   })
 
   it('copies an email\'s own source as an override and adds it to setupEmail\'s templates', () => {
@@ -128,8 +128,8 @@ describe('eject', () => {
 
 describe('the helpers eject is built on', () => {
   it('rewrites relative imports onto the package\'s aliases', () => {
-    const text = 'import a from \'../../a11y\'\nimport b from \'../../../../convex/core/locale.js\'\nimport c from \'./view\''
-    expect(rewriteImports(text, 'src/runtime/vue/components/account/X.vue')).toBe('import a from \'#backend/a11y\'\nimport b from \'#backend/runtime/../../convex/core/locale.js\'\nimport c from \'#backend/runtime/components/account/view\'')
+    const text = 'import a from \'../../../core/a11y\'\nimport b from \'../../../../convex/core/locale.js\'\nimport c from \'./view\''
+    expect(rewriteImports(text, 'src/runtime/auth/components/account/X.vue')).toBe('import a from \'#backend/a11y\'\nimport b from \'#backend/runtime/../convex/core/locale.js\'\nimport c from \'#backend/runtime/auth/components/account/view\'')
   })
 
   it('adds a template to every shape of setupEmail it can edit, and says so when it cannot', () => {

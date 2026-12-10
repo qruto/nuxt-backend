@@ -13,26 +13,26 @@ import { type Composable, slashed } from './shared'
  */
 export function registerComponents(resolver: Resolver): void {
   for (const entry of REGISTERED_UI) {
-    const component = { name: entry.name, export: 'default', filePath: resolver.resolve(`./runtime/vue/components/${uiPath(entry)}.vue`), ...(entry.global ? { global: true } : {}) }
+    const component = { name: entry.name, export: 'default', filePath: resolver.resolve(`./runtime/${uiPath(entry)}.vue`), ...(entry.global ? { global: true } : {}) }
     addComponent(entry.lazy ? lazily(component) : component)
   }
 }
 
 /** The app shell every page sits in. */
 export const shell: readonly Composable[] = [
-  { name: 'useAppShell', from: './runtime/vue/composables/use-app-shell' },
+  { name: 'useAppShell', from: './runtime/shell/composables/use-app-shell' },
 ]
 
 /** A backend error in words. */
 export const errors: readonly Composable[] = [
-  { name: 'getBackendError', from: './runtime/vue/utils/backend-error' },
+  { name: 'getBackendError', from: './runtime/core/utils/backend-error' },
 ]
 
 /** The module's config, labels and page paths. */
 export const config: readonly Composable[] = [
-  { name: 'useBackendConfig', from: './runtime/vue/composables/use-backend-config' },
-  { name: 'useLabels', from: './runtime/vue/composables/use-labels' },
-  { name: 'useBackendPagePath', from: './runtime/vue/composables/use-backend-page-path' },
+  { name: 'useBackendConfig', from: './runtime/core/composables/use-backend-config' },
+  { name: 'useLabels', from: './runtime/core/composables/use-labels' },
+  { name: 'useBackendPagePath', from: './runtime/core/composables/use-backend-page-path' },
 ]
 
 /** What `addComponent` takes for one of the package's components. */

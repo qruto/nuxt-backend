@@ -8,7 +8,7 @@ export interface BackendPageDef<K extends string = string> {
   key: K
   /** Where the page mounts unless `backend.pages.<key>` gives it a path. */
   defaultPath: string
-  /** The page component's file name under `runtime/vue/pages/`. */
+  /** The page component's file name under `runtime/pages/`. */
   file: string
   /**
    * Behind the `auth` route middleware. A private page is also kept out of

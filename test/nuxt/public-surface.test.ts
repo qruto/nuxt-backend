@@ -739,14 +739,14 @@ describe('the surface as documented', () => {
     // `./_generated/component` is the one subpath left out: Convex
     // generates it and it ships types only, so it is not hand-documented.
     const typedoc = JSON.parse(stripJsonComments(read('typedoc.json'))) as { entryPoints: string[] }
-    const COMPOSABLES = 'src/runtime/vue/composables/'
+    const COMPOSABLES = /^src\/runtime\/[a-z]+\/composables\//
     const documented = Object.values(ENTRIES)
       .filter(entry => (entry.kind === 'runtime' || entry.kind === 'convex' || entry.kind === 'entry') && !entry.typesOnly)
       .map(entry => entry.source)
     expect({
       undocumentedEntries: documented.filter(source => !typedoc.entryPoints.includes(source)).sort(),
       entryPointsWithoutSubpath: typedoc.entryPoints
-        .filter(source => !documented.includes(source) && !source.startsWith(COMPOSABLES))
+        .filter(source => !documented.includes(source) && !COMPOSABLES.test(source))
         .sort(),
     }).toEqual({ undocumentedEntries: [], entryPointsWithoutSubpath: [] })
     // The composable exemption covers only composables that exist: a deleted or

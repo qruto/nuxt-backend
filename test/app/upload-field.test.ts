@@ -4,8 +4,8 @@ import { flushPromises } from '@vue/test-utils'
 import { defineComponent, h, ref } from 'vue'
 import { backendError } from '#hub/errors'
 import { createBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
-import UploadField from '../../src/runtime/vue/components/shell/UploadField.vue'
-import { useShareLink } from '../../src/runtime/vue/composables/use-share-link'
+import UploadField from '../../src/runtime/data/components/UploadField.vue'
+import { useShareLink } from '../../src/runtime/data/composables/use-share-link'
 
 // <UploadField> and useShareLink over the backend mock, the way an app tests
 // a page with an upload or a share button: the upload goes to the URL

@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { LABELS } from '#hub/labels'
 import { labelGroupFiles, labelGroupsIn, registerLabelGroups } from '../../src/nuxt/labels'
-import { englishLabels, registerLabels } from '../../src/runtime/vue/utils/label-registry'
+import { englishLabels, registerLabels } from '../../src/runtime/core/utils/label-registry'
 
 // The labels load by group: a module that names a group gets it imported and
 // registered (src/nuxt/labels.ts), so a page ships the groups its components
@@ -27,7 +27,7 @@ describe('the label groups', () => {
     const runtime = join(src, 'runtime')
     const sources = (readdirSync(runtime, { recursive: true }) as string[]).filter(file => /\.(?:ts|vue)$/.test(file))
     const importers = sources.filter(file => /^import (?!type )[^\n]*convex\/labels\/index\.js'/m.test(readFileSync(join(runtime, file), 'utf8')))
-    expect(importers).toEqual([join('vue', 'utils', 'label-fallback.ts')])
+    expect(importers).toEqual([join('core', 'utils', 'label-fallback.ts')])
   })
 })
 

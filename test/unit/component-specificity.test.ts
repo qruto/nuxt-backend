@@ -13,8 +13,8 @@ import { describe, expect, it } from 'vitest'
 // took the accent in any app. A base rule wraps its family root in :where(),
 // which adds nothing, so the hooks that come after it win.
 
-const componentsDir = fileURLToPath(new URL('../../src/runtime/vue/components/', import.meta.url))
-const stylesheets = (readdirSync(componentsDir, { recursive: true }) as string[]).filter(name => name.endsWith('.css'))
+const runtimeDir = fileURLToPath(new URL('../../src/runtime/', import.meta.url))
+const stylesheets = (readdirSync(runtimeDir, { recursive: true }) as string[]).filter(name => name.endsWith('.css'))
 
 /** Every style rule's selectors in a stylesheet, nested rules included, in source order. */
 function selectorsOf(css: string, filename: string): Selector[][] {
@@ -67,7 +67,7 @@ describe('the component stylesheets', () => {
   })
 
   it.each(stylesheets)('%s never adds a type to a hook outside :where()', (name) => {
-    const css = readFileSync(join(componentsDir, name), 'utf8')
+    const css = readFileSync(join(runtimeDir, name), 'utf8')
     const offenders = selectorsOf(css, name).flat().filter((selector) => {
       const parts = counted(selector)
       return parts.some(part => part.type === 'type') && parts.some(part => part.type === 'attribute')
@@ -76,7 +76,7 @@ describe('the component stylesheets', () => {
   })
 
   it('lets the sign-in form\'s button hooks win over its button base', () => {
-    const rules = selectorsOf(readFileSync(join(componentsDir, 'auth/AuthForm.css'), 'utf8'), 'auth/AuthForm.css')
+    const rules = selectorsOf(readFileSync(join(runtimeDir, 'auth/components/AuthForm.css'), 'utf8'), 'auth/components/AuthForm.css')
     const baseIndex = rules.findIndex(selectors => selectors.some(selector => selector.some(part => part.type === 'type' && part.name === 'button')))
     expect(baseIndex).toBeGreaterThan(-1)
     const base = specificity(rules[baseIndex]!.find(selector => selector.some(part => part.type === 'type'))!)

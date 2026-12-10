@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Nuxt } from '@nuxt/schema'
 import { securityDefaults, securityDisabled } from '../../src/nuxt/security'
-import { inertHtml, jsonScript, sameOriginScriptUrl, TRUSTED_TYPES_POLICIES } from '../../src/runtime/vue/trusted-types'
+import { inertHtml, jsonScript, sameOriginScriptUrl, TRUSTED_TYPES_POLICIES } from '../../src/runtime/core/trusted-types'
 
 // The content security policy the package asks nuxt-security for, and the
 // narrow `default` Trusted Types policy: what passes a sink without a policy

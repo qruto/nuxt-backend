@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { useConfirmation } from '../../src/runtime/vue/utils/confirmation'
+import { useConfirmation } from '../../src/runtime/core/utils/confirmation'
 
 // On the server nothing can answer a question: the confirmation resolves
 // `false` there, and never opens a dialog. The app's own `confirm` still

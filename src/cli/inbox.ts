@@ -19,7 +19,7 @@ import { defineCommand } from 'citty'
 import { runConvex } from '../convex-cli'
 import { isDevDeploymentId } from '../deployment'
 import { configuredDeployment, deployKeyType, readEnvFiles } from '../env-push'
-import { findCode, isSandboxAddress } from '../runtime/vue/utils/sandbox-code'
+import { findCode, isSandboxAddress } from '../runtime/email/utils/sandbox-code'
 import { withContract } from './contract'
 
 /** The address read when none is given: the provider's plain sandbox address. */

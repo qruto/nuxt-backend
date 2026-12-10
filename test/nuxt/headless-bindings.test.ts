@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h, nextTick, ref } from 'vue'
 import { mount } from '@vue/test-utils'
-import { busyAttributes, useActionState, useFocusReturn, useLiveRegion } from '../../src/runtime/vue/a11y'
-import { loginBindings, type LoginBindingsContext } from '../../src/runtime/vue/utils/login-bindings'
-import { pricingBindings } from '../../src/runtime/vue/utils/pricing-bindings'
+import { busyAttributes, useActionState, useFocusReturn, useLiveRegion } from '../../src/runtime/core/a11y'
+import { loginBindings, type LoginBindingsContext } from '../../src/runtime/auth/utils/login-bindings'
+import { pricingBindings } from '../../src/runtime/billing/utils/pricing-bindings'
 
 // `#backend/a11y` and the bindings the headless composables return: the
 // attribute and handler bags an app spreads on markup of its own, which carry

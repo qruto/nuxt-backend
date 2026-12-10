@@ -5,8 +5,8 @@ import type { Composable } from './shared'
 
 /** Model streams, jobs, labels and chat. */
 export const generation: readonly Composable[] = [
-  { name: 'useAiStream', from: './runtime/vue/composables/use-ai-stream' },
-  { name: 'useJob', from: './runtime/vue/composables/use-job' },
-  { name: 'useAiLabel', from: './runtime/vue/composables/use-ai-label' },
-  { name: 'useChat', from: './runtime/vue/composables/use-chat' },
+  { name: 'useAiStream', from: './runtime/ai/composables/use-ai-stream' },
+  { name: 'useJob', from: './runtime/ai/composables/use-job' },
+  { name: 'useAiLabel', from: './runtime/ai/composables/use-ai-label' },
+  { name: 'useChat', from: './runtime/ai/composables/use-chat' },
 ]

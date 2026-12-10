@@ -130,7 +130,7 @@ for (const file of files) {
   if (/\.test(?:-d)?\.[mc]?[jt]sx?$/.test(file)) problems.push(`ships a test: ${file}`)
   // The packaged UI ships as source SFCs and stylesheets (components and pages), so a consumer can eject
   // them; everything else under src/runtime is built into dist/runtime.
-  if (file.startsWith('package/src/runtime/') && !/^package\/src\/runtime\/vue\/(?:components\/.+\.(?:vue|css)|pages\/[^/]+\.vue)$/.test(file)) {
+  if (file.startsWith('package/src/runtime/') && !/^package\/src\/runtime\/(?:[a-z]+\/components\/.+\.(?:vue|css)|pages\/[^/]+\.vue)$/.test(file)) {
     problems.push(`src/runtime must not ship beyond the packaged .vue/.css components and pages (the module runtime is built into dist/runtime): ${file}`)
   }
   if (file.endsWith('.map') && !file.startsWith('package/dist/convex/')) problems.push(`sourcemap outside dist/convex: ${file}`)
@@ -288,7 +288,7 @@ try {
     // wires no bot check then, so the absence never reaches a consumer as ERR_MODULE_NOT_FOUND.
     ['botid', /(?:\bfrom|\bimport)\s*['"]botid(?:\/[^'"]*)?['"]/],
     // The HEIC decoder, loaded by preparePhoto the first time a browser can't open a HEIC itself. The
-    // module aliases `heic-to` to src/runtime/vue/utils/heic-absent when the app has not installed it
+    // module aliases `heic-to` to src/runtime/data/utils/heic-absent when the app has not installed it
     // (src/nuxt/photos.ts), so its absence refuses the photo as unreadable, never ERR_MODULE_NOT_FOUND.
     ['heic-to', /(?:\bfrom|\bimport)\s*['"]heic-to(?:\/[^'"]*)?['"]/],
     // Convex's Agent and RAG components, loaded on the first `ai.chat` or `ai.knowledge` call

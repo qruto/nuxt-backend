@@ -5,7 +5,7 @@ import { computed, createApp, ref } from 'vue'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
 import { useNuxtApp, useRouter } from '#imports'
-import { entitlementSync, finishCheckoutReturn, finishingCheckout, withoutCheckoutReturn } from '../../src/runtime/vue/utils/checkout-return'
+import { entitlementSync, finishCheckoutReturn, finishingCheckout, withoutCheckoutReturn } from '../../src/runtime/billing/utils/checkout-return'
 
 // The return from checkout: the server sends a plan or pack checkout back
 // with `?checkout_return=`, and the client takes it off the address, then refreshes
@@ -18,11 +18,11 @@ const sync = vi.hoisted(() => ({ calls: [] as Array<{ args: unknown, finishing: 
 const appRouter = vi.hoisted(() => ({ current: undefined as unknown }))
 mockNuxtImport('useRouter', original => () => (appRouter.current as Router | undefined) ?? (original as () => Router)())
 
-vi.mock('../../src/runtime/vue/utils/namespace', () => ({ useBackendNamespace: () => ({ syncEntitlements: {} }) }))
+vi.mock('../../src/runtime/core/utils/namespace', () => ({ useBackendNamespace: () => ({ syncEntitlements: {} }) }))
 vi.mock('nuxt-convex-module/client', async importOriginal => ({
   ...await importOriginal<Record<string, unknown>>(),
   useAction: () => async (args: unknown) => {
-    const { finishingCheckout: finishing } = await import('../../src/runtime/vue/utils/checkout-return')
+    const { finishingCheckout: finishing } = await import('../../src/runtime/billing/utils/checkout-return')
     sync.calls.push({ args, finishing: finishing.value })
     return null
   },
@@ -132,7 +132,7 @@ describe('the checkout-return plugin', () => {
   })
 
   it('finishes a return on the page it lands on, once, and loads nothing on any other page', async () => {
-    const { default: plugin } = await import('../../src/runtime/vue/plugins/checkout-return')
+    const { default: plugin } = await import('../../src/runtime/plugins/checkout-return')
     const nuxtApp = useNuxtApp()
     const router = useRouter()
     const before = sync.calls.length
@@ -163,7 +163,7 @@ describe('the checkout-return plugin', () => {
       }
     })
     await router.push('/guarded?checkout_return=chk_guarded')
-    const { default: plugin } = await import('../../src/runtime/vue/plugins/checkout-return')
+    const { default: plugin } = await import('../../src/runtime/plugins/checkout-return')
     const nuxtApp = useNuxtApp()
     appRouter.current = router
     try {

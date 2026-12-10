@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { addVitePlugin, type Resolver } from '@nuxt/kit'
 
 // The English labels, one group at a time. `useLabels(group)` reads a group
-// from the runtime's registry (runtime/vue/utils/label-registry.ts), and a
+// from the runtime's registry (runtime/core/utils/label-registry.ts), and a
 // module that calls it with a group's name written out (`useLabels('auth')`,
 // `lookup('cancelFlow.reasons.price')`) gets that group imported and
 // registered at its end, by the transform below. A page's chunks then carry
@@ -73,8 +73,8 @@ const bare = (id: string) => id.replace(/\?.*$/, '').replace(/\.(?:ts|js|mjs)$/,
  */
 export function registerLabels(resolver: Resolver): void {
   const files = labelGroupFiles(resolver.resolve('./convex/labels/groups'))
-  const registry = resolver.resolve('./runtime/vue/utils/label-registry')
-  const fallback = resolver.resolve('./runtime/vue/utils/label-fallback')
+  const registry = resolver.resolve('./runtime/core/utils/label-registry')
+  const fallback = resolver.resolve('./runtime/core/utils/label-fallback')
   // Before Vite's own loading, so the stub replaces the file.
   addVitePlugin({
     name: 'nuxt-backend:labels-fallback',

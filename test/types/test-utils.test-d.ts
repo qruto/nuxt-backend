@@ -1,6 +1,6 @@
 import { describe, expectTypeOf, test } from 'vitest'
 import type * as RealClient from 'nuxt-convex-module/client'
-import type * as RealAuthClient from '../../src/runtime/vue/auth-client'
+import type * as RealAuthClient from '../../src/runtime/auth/client/auth-client'
 import type * as MockClient from '../../src/runtime/test-utils/client'
 import type * as MockAuthClient from '../../src/runtime/test-utils/auth-client'
 

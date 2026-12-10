@@ -1,6 +1,6 @@
 import { createApp, h, type Component } from 'vue'
-import { authClient } from '../../../src/runtime/vue/auth-client'
-import AuthForm from '../../../src/runtime/vue/components/auth/AuthForm.vue'
+import { authClient } from '../../../src/runtime/auth/client/auth-client'
+import AuthForm from '../../../src/runtime/auth/components/AuthForm.vue'
 
 // The passkey autofill page: the packaged <AuthForm> on its own, and the
 // auth client for the test to drive the rest (save a passkey, sign out).
@@ -11,7 +11,7 @@ import AuthForm from '../../../src/runtime/vue/components/auth/AuthForm.vue'
 const backend = { client: authClient, signedIn: 0 }
 ;(window as unknown as { backend: typeof backend }).backend = backend
 
-const parts = import.meta.glob<Component>('../../../src/runtime/vue/components/auth/AuthForm?*.vue', { eager: true, import: 'default' })
+const parts = import.meta.glob<Component>('../../../src/runtime/auth/components/AuthForm?*.vue', { eager: true, import: 'default' })
 
 const app = createApp({
   render: () => h(AuthForm, {

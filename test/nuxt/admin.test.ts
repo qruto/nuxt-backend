@@ -86,7 +86,7 @@ vi.mock('nuxt-convex-module/client', async original => ({
 
 // A sensitive action runs as it came: the re-authentication is useReauthentication's own test.
 const reauthenticated = vi.fn()
-vi.mock('../../src/runtime/vue/composables/use-reauthentication', () => ({
+vi.mock('../../src/runtime/auth/composables/use-reauthentication', () => ({
   useReauthentication: () => ({
     isRequired: computed(() => false),
     step: ref('choose'),
@@ -107,27 +107,27 @@ vi.mock('../../src/runtime/vue/composables/use-reauthentication', () => ({
 const { reload } = vi.hoisted(() => ({ reload: vi.fn() }))
 mockNuxtImport('reloadNuxtApp', () => reload)
 
-const { useAdmin } = await import('../../src/runtime/vue/composables/use-admin')
+const { useAdmin } = await import('../../src/runtime/auth/composables/use-admin')
 const { registerComponents } = await import('../helpers/register-components')
 await registerComponents('AdminUsers', 'AdminWorkspaces', 'AdminConsole', 'NoticeImpersonation', 'AdminFlags', 'AdminAccess', 'AdminWaitlist', 'AdminInbox', 'AdminCosts', 'AdminWebhooks', 'AdminSuppressions', 'AdminBilling')
-const { default: AdminUsers } = await import('../../src/runtime/vue/components/admin/AdminUsers.vue')
-const { default: AdminWorkspaces } = await import('../../src/runtime/vue/components/admin/AdminWorkspaces.vue')
-const { default: AdminConsole } = await import('../../src/runtime/vue/components/admin/AdminConsole.vue')
-const { default: ImpersonationBanner } = await import('../../src/runtime/vue/components/shell/NoticeImpersonation.vue')
-const { default: AdminFlags } = await import('../../src/runtime/vue/components/admin/AdminFlags.vue')
-const { default: AdminAccess } = await import('../../src/runtime/vue/components/admin/AdminAccess.vue')
-const { default: AdminWaitlist } = await import('../../src/runtime/vue/components/admin/AdminWaitlist.vue')
-const { default: AdminInbox } = await import('../../src/runtime/vue/components/admin/AdminInbox.vue')
-const { default: AdminCosts } = await import('../../src/runtime/vue/components/admin/AdminCosts.vue')
-const { default: AdminModeration } = await import('../../src/runtime/vue/components/admin/AdminModeration.vue')
-const { default: AdminWebhooks } = await import('../../src/runtime/vue/components/admin/AdminWebhooks.vue')
-const { default: AdminSuppressions } = await import('../../src/runtime/vue/components/admin/AdminSuppressions.vue')
-const { default: AdminBilling } = await import('../../src/runtime/vue/components/admin/AdminBilling.vue')
-const { costWindowStart } = await import('../../src/runtime/vue/composables/use-ai-costs')
-const { default: AdminAnalytics } = await import('../../src/runtime/vue/components/admin/AdminAnalytics.vue')
-const { revenueWindowStart } = await import('../../src/runtime/vue/composables/use-revenue')
+const { default: AdminUsers } = await import('../../src/runtime/auth/components/admin/AdminUsers.vue')
+const { default: AdminWorkspaces } = await import('../../src/runtime/auth/components/admin/AdminWorkspaces.vue')
+const { default: AdminConsole } = await import('../../src/runtime/auth/components/admin/AdminConsole.vue')
+const { default: ImpersonationBanner } = await import('../../src/runtime/shell/components/NoticeImpersonation.vue')
+const { default: AdminFlags } = await import('../../src/runtime/auth/components/admin/AdminFlags.vue')
+const { default: AdminAccess } = await import('../../src/runtime/auth/components/admin/AdminAccess.vue')
+const { default: AdminWaitlist } = await import('../../src/runtime/auth/components/admin/AdminWaitlist.vue')
+const { default: AdminInbox } = await import('../../src/runtime/auth/components/admin/AdminInbox.vue')
+const { default: AdminCosts } = await import('../../src/runtime/auth/components/admin/AdminCosts.vue')
+const { default: AdminModeration } = await import('../../src/runtime/auth/components/admin/AdminModeration.vue')
+const { default: AdminWebhooks } = await import('../../src/runtime/auth/components/admin/AdminWebhooks.vue')
+const { default: AdminSuppressions } = await import('../../src/runtime/auth/components/admin/AdminSuppressions.vue')
+const { default: AdminBilling } = await import('../../src/runtime/auth/components/admin/AdminBilling.vue')
+const { costWindowStart } = await import('../../src/runtime/ai/composables/use-ai-costs')
+const { default: AdminAnalytics } = await import('../../src/runtime/auth/components/admin/AdminAnalytics.vue')
+const { revenueWindowStart } = await import('../../src/runtime/billing/composables/use-revenue')
 const { ConvexAuthStateKey } = await import('nuxt-convex-module/client')
-const { BackendApiKey } = await import('../../src/runtime/vue/utils/namespace')
+const { BackendApiKey } = await import('../../src/runtime/core/utils/namespace')
 
 const api = { listUsers: 'admin:listUsers', getUser: 'admin:getUser', listWorkspaces: 'admin:listWorkspaces', getWorkspace: 'admin:getWorkspace' } as never
 const provide = {
@@ -1121,7 +1121,7 @@ describe('the Inbox tab', () => {
   })
 
   it('shows its tab only while backend/email.ts re-exports getInboxConsole', async () => {
-    const { ADMIN_TABS } = await import('../../src/runtime/vue/components/admin/admin-tabs')
+    const { ADMIN_TABS } = await import('../../src/runtime/auth/components/admin/admin-tabs')
     expect(ADMIN_TABS.find(tab => tab.key === 'inbox')).toMatchObject({ needs: 'email', has: 'getInboxConsole' })
   })
 })
@@ -1191,7 +1191,7 @@ describe('the Billing tab', () => {
   })
 
   it('shows its tab only while backend/billing.ts re-exports getBillingConsole', async () => {
-    const { ADMIN_TABS } = await import('../../src/runtime/vue/components/admin/admin-tabs')
+    const { ADMIN_TABS } = await import('../../src/runtime/auth/components/admin/admin-tabs')
     expect(ADMIN_TABS.find(tab => tab.key === 'billing')).toMatchObject({ needs: 'billing', has: 'getBillingConsole' })
   })
 })
@@ -1308,7 +1308,7 @@ describe('the Costs tab', () => {
   })
 
   it('shows its tab only while backend/ai.ts re-exports getCosts', async () => {
-    const { ADMIN_TABS } = await import('../../src/runtime/vue/components/admin/admin-tabs')
+    const { ADMIN_TABS } = await import('../../src/runtime/auth/components/admin/admin-tabs')
     expect(ADMIN_TABS.find(tab => tab.key === 'costs')).toMatchObject({ needs: 'ai', has: 'getCosts', order: 130 })
   })
 })
@@ -1367,7 +1367,7 @@ describe('the Webhooks tab', () => {
     await flushPromises()
     expect(wrapper.find('[data-admin="refused"]').text()).toBe('Only administrators read the webhook log.')
     wrapper.unmount()
-    const { ADMIN_TABS } = await import('../../src/runtime/vue/components/admin/admin-tabs')
+    const { ADMIN_TABS } = await import('../../src/runtime/auth/components/admin/admin-tabs')
     expect(ADMIN_TABS.find(tab => tab.key === 'webhooks')).toMatchObject({ needs: 'webhooks' })
   })
 })
@@ -1455,7 +1455,7 @@ describe('the Suppressions tab', () => {
     await flushPromises()
     expect(wrapper.find('[data-admin="refused"]').exists()).toBe(true)
     wrapper.unmount()
-    const { ADMIN_TABS } = await import('../../src/runtime/vue/components/admin/admin-tabs')
+    const { ADMIN_TABS } = await import('../../src/runtime/auth/components/admin/admin-tabs')
     expect(ADMIN_TABS.find(tab => tab.key === 'suppressions')).toMatchObject({ needs: 'email', has: 'getSuppressions' })
   })
 })
@@ -1554,8 +1554,8 @@ describe('the Analytics tab', () => {
   })
 
   it('sits right after Costs, before System, and shows while the app re-exports what one of its views reads', async () => {
-    const { ADMIN_TABS } = await import('../../src/runtime/vue/components/admin/admin-tabs')
-    const { ANALYTICS_VIEWS } = await import('../../src/runtime/vue/components/admin/admin-views')
+    const { ADMIN_TABS } = await import('../../src/runtime/auth/components/admin/admin-tabs')
+    const { ANALYTICS_VIEWS } = await import('../../src/runtime/auth/components/admin/admin-views')
     const keys = ADMIN_TABS.map(tab => tab.key)
     expect(keys.indexOf('analytics')).toBe(keys.indexOf('costs') + 1)
     expect(keys.at(-1)).toBe('system')

@@ -10,7 +10,7 @@ import { buildPricing, type PricingSources } from '../../src/convex/billing/pric
 import { parseBillingEvent } from '../../src/convex/billing/provider-events'
 import { verifyWebhookSignature } from '../../src/convex/core/webhook-signatures'
 import { foldFreePlanDeliveries } from '../../src/runtime/devtools/webhook-feed'
-import { currencyOfCountry, visitorCurrency } from '../../src/runtime/vue/utils/currency'
+import { currencyOfCountry, visitorCurrency } from '../../src/runtime/billing/utils/currency'
 import { freePlanWebhooks } from '../fixtures/free-plan-webhooks'
 import { authFlow } from '../helpers/auth-flow'
 

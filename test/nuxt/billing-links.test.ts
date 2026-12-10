@@ -5,10 +5,10 @@ import { computed, defineComponent, h, provide } from 'vue'
 import { makeFunctionReference } from 'convex/server'
 import { ConvexClientKey, ConvexVueClient } from 'nuxt-convex-module/client'
 import { silentConnectLogger } from '../helpers/silent-logger'
-import { openProviderUrl } from '../../src/runtime/vue/utils/open-url'
-import type { BillingApi } from '../../src/runtime/vue/composables/use-billing'
+import { openProviderUrl } from '../../src/runtime/billing/utils/open-url'
+import type { BillingApi } from '../../src/runtime/billing/composables/use-billing'
 import { registerComponents } from '../helpers/register-components'
-import { createGiftCheckout } from '../../src/runtime/vue/composables/billing-provider'
+import { createGiftCheckout } from '../../src/runtime/billing/composables/billing-provider'
 
 // The page's address, read on the server or in the browser (see the helper).
 const { requestURL, serverRequest } = await vi.hoisted(() => import('../helpers/request-url'))
@@ -16,15 +16,15 @@ mockNuxtImport('useRequestURL', original => (opts?: Parameters<typeof requestURL
 
 await registerComponents('BillingCheckoutLink', 'BillingPortalLink', 'PricingEmailOptOut')
 // After the registration, as the module registers them: the checkout link renders the soft opt-in part by name.
-const { default: BillingCheckoutLink } = await import('../../src/runtime/vue/components/billing/BillingCheckoutLink.vue')
-const { default: BillingPortalLink } = await import('../../src/runtime/vue/components/billing/BillingPortalLink.vue')
+const { default: BillingCheckoutLink } = await import('../../src/runtime/billing/components/BillingCheckoutLink.vue')
+const { default: BillingPortalLink } = await import('../../src/runtime/billing/components/BillingPortalLink.vue')
 
 // The billing links are the package's own, bound to its checkout and portal
 // actions: a provider session is created when the link is clicked, never
 // when it renders, and a refusal comes back as an `error` event.
 
 // Where the provider's page opens: the same tab by default.
-vi.mock('../../src/runtime/vue/utils/open-url', () => ({ openProviderUrl: vi.fn() }))
+vi.mock('../../src/runtime/billing/utils/open-url', () => ({ openProviderUrl: vi.fn() }))
 // The soft opt-in part reads its words through the app's labels, which would pull in the app's auth client.
 vi.mock('nuxt-convex-module/better-auth/client', async () => ({
   resolveAuthRedirect: (await import('../../node_modules/nuxt-convex-module/dist/runtime/better-auth/vue/redirect.js')).resolveAuthRedirect,

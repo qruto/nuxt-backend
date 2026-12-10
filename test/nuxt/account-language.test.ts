@@ -31,7 +31,7 @@ vi.mock('nuxt-convex-module/better-auth/client', () => ({
     authVersion: computed(() => null),
   }),
 }))
-vi.mock('../../src/runtime/vue/composables/use-workspace', () => ({
+vi.mock('../../src/runtime/auth/composables/use-workspace', () => ({
   useWorkspace: () => ({ current: computed(() => null) }),
 }))
 
@@ -47,11 +47,11 @@ beforeAll(() => {
   Object.defineProperty(nuxtApp, '$i18n', { configurable: true, get: () => ({ locale, locales, setLocale, te: () => false, t: (key: string) => key }) })
 })
 
-const { useLoginFlow } = await import('../../src/runtime/vue/composables/use-login-flow')
+const { useLoginFlow } = await import('../../src/runtime/auth/composables/use-login-flow')
 const { registerComponents } = await import('../helpers/register-components')
 await registerComponents('ProfileSettings')
-const { default: ProfileSettings } = await import('../../src/runtime/vue/components/account/ProfileSettings.vue')
-const { default: localeSync } = await import('../../src/runtime/vue/plugins/locale-sync')
+const { default: ProfileSettings } = await import('../../src/runtime/auth/components/account/ProfileSettings.vue')
+const { default: localeSync } = await import('../../src/runtime/plugins/locale-sync')
 
 beforeEach(() => {
   vi.clearAllMocks()

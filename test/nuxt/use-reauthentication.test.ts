@@ -42,10 +42,10 @@ vi.mock('nuxt-convex-module/better-auth/client', () => ({
   }),
 }))
 
-const { useReauthentication } = await import('../../src/runtime/vue/composables/use-reauthentication')
+const { useReauthentication } = await import('../../src/runtime/auth/composables/use-reauthentication')
 const { registerComponents } = await import('../helpers/register-components')
 await registerComponents('ReauthenticateDialog')
-const { default: ReauthenticateDialog } = await import('../../src/runtime/vue/components/auth/ReauthenticateDialog.vue')
+const { default: ReauthenticateDialog } = await import('../../src/runtime/auth/components/ReauthenticateDialog.vue')
 const { ConvexAuthStateKey } = await import('nuxt-convex-module/client')
 
 const MARKED = { fetchOptions: { headers: { 'x-backend-reauthenticate': '1' } } }
@@ -292,7 +292,7 @@ describe('<ReauthenticateDialog>', () => {
   })
 
   it('shows the bot check\'s widget inside the dialog when it asks for a click, and gives focus back', async () => {
-    const { challengeAnswer } = await import('../../src/runtime/vue/protection/challenge')
+    const { challengeAnswer } = await import('../../src/runtime/protection/challenge')
     let options!: Record<string, (...args: unknown[]) => void>
     const turnstile = { render: vi.fn((_host: HTMLElement, given: typeof options) => (options = given, 'widget-1')), remove: vi.fn() }
     vi.stubGlobal('turnstile', turnstile)

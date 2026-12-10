@@ -9,24 +9,24 @@ import { packageStylesheets, styledCapabilities } from '../../src/nuxt/styles'
 // the shared rules, then each component's and part's, only for the
 // capabilities the app uses.
 
-const componentsDir = fileURLToPath(new URL('../../src/runtime/vue/components', import.meta.url))
+const runtimeDir = fileURLToPath(new URL('../../src/runtime', import.meta.url))
 let root: string | undefined
 afterEach(() => root && rmSync(root, { recursive: true, force: true }))
 
 describe('the package stylesheets', () => {
   it('load the tokens first, then the shared rules', () => {
-    const files = packageStylesheets(componentsDir, new Set(['auth'])).map(style => style.file)
-    expect(files.slice(0, 2)).toEqual(['tokens.css', 'shared.css'])
-    expect(files).toContain('auth/AuthForm.css')
+    const files = packageStylesheets(runtimeDir, new Set(['auth'])).map(style => style.file)
+    expect(files.slice(0, 2)).toEqual(['core/components/tokens.css', 'core/components/shared.css'])
+    expect(files).toContain('auth/components/AuthForm.css')
   })
 
   it('leave billing\'s out without a billing catalog, and name each by the component it styles', () => {
-    const auth = packageStylesheets(componentsDir, new Set(['auth']))
+    const auth = packageStylesheets(runtimeDir, new Set(['auth']))
     expect(auth.some(style => style.file.startsWith('billing/'))).toBe(false)
-    const both = packageStylesheets(componentsDir, new Set(['auth', 'billing']))
-    expect(both).toContainEqual({ file: 'billing/PricingPlanCard.css', name: 'PricingPlanCard' })
+    const both = packageStylesheets(runtimeDir, new Set(['auth', 'billing']))
+    expect(both).toContainEqual({ file: 'billing/components/PricingPlanCard.css', name: 'PricingPlanCard' })
     // An internal piece's stylesheet goes with its component, named by none.
-    expect(both).toContainEqual({ file: 'shell/NoticeGift.css', name: undefined })
+    expect(both).toContainEqual({ file: 'shell/components/NoticeGift.css', name: undefined })
   })
 
   it('detect billing by the functions directory\'s billing catalog', () => {

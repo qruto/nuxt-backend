@@ -64,7 +64,7 @@ describe('the Parts reference', () => {
 
   /** A packaged file's template, with the templates of the internal pieces it renders by tag (the admin list's frame). */
   const templateOf = (entry: Pick<UiEntry, 'folder' | 'name'>): string => {
-    const source = read(`src/runtime/vue/components/${uiPath(entry)}.vue`)
+    const source = read(`src/runtime/${uiPath(entry)}.vue`)
     const template = source.slice(source.indexOf('<template>'))
     const pieces = UI_INTERNALS.filter(piece => new RegExp(`<${piece.name}[\\s/>]`).test(template))
     return [template, ...pieces.map(templateOf)].join('\n')

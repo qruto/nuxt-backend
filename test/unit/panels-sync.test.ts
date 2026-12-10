@@ -85,7 +85,7 @@ describe('the mount', () => {
       { path: '/playground/offline', file: `${dir}/playground/offline.vue` },
       { path: '/login', file: `${dir}/login.vue` },
       { path: '/:lang?/:slug(.*)*', file: `${dir}/[[lang]]/[...slug].vue` },
-      { path: '/pricing', file: '/module/runtime/vue/pages/pricing.vue' },
+      { path: '/pricing', file: '/module/runtime/pages/pricing.vue' },
     ]
     mountPanelsPages(pages, dir)
     expect(pages.map(page => page.path)).toEqual(['/playground/strips', '/playground/strips/:id()', '/playground/welcome', '/playground/admin/demo', '/playground', '/playground/offline', '/login', '/:lang?/:slug(.*)*', '/pricing'])

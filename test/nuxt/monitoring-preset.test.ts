@@ -42,10 +42,10 @@ vi.mock('@sentry/nuxt', () => ({
 }))
 
 const config = vi.hoisted(() => ({ value: {} as Record<string, unknown> }))
-vi.mock('../../src/runtime/vue/composables/use-backend-config', () => ({ useBackendConfig: () => config.value }))
+vi.mock('../../src/runtime/core/composables/use-backend-config', () => ({ useBackendConfig: () => config.value }))
 
 const { default: plugin, applyReplay } = await import('../../src/runtime/monitoring/sdk/observe.client')
-const { STORAGE_CHOICE_STATE } = await import('../../src/runtime/vue/utils/storage-choice')
+const { STORAGE_CHOICE_STATE } = await import('../../src/runtime/auth/utils/storage-choice')
 
 let scope: EffectScope | undefined
 

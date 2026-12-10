@@ -5,7 +5,7 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { createBackendMock } from 'nuxt-backend/test-utils'
 import { backendError } from '#hub/errors'
-import NotificationInbox from '../../src/runtime/vue/components/shell/NotificationInbox.vue'
+import NotificationInbox from '../../src/runtime/email/components/NotificationInbox.vue'
 import type { NotificationEntry } from 'nuxt-backend/notifications'
 import { registerComponents } from '../helpers/register-components'
 

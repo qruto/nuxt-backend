@@ -1,7 +1,7 @@
 import { getFunctionName, type FunctionReference } from 'convex/server'
 import { effectScope, reactive, shallowReactive, shallowRef, watch, type ShallowRef } from 'vue'
-import type { Passkey } from '../vue/utils/auth-session.js'
-import type { ReceivedInvitation, WorkspaceInvitation, WorkspaceMember } from '../vue/composables/use-workspace.js'
+import type { Passkey } from '../auth/utils/auth-session.js'
+import type { ReceivedInvitation, WorkspaceInvitation, WorkspaceMember } from '../auth/composables/use-workspace.js'
 
 // The mock itself: its state, its stubs and the registry the aliased modules
 // read it through. Nothing here imports an aliased module, so a Vitest

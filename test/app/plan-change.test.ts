@@ -5,12 +5,12 @@ import { enableAutoUnmount, flushPromises, type VueWrapper } from '@vue/test-uti
 import { clearNuxtData, useState } from '#app'
 import type { PricedPlan, Pricing } from '#hub/billing-records'
 import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
-import { useBilling, type UseBillingReturn } from '../../src/runtime/vue/composables/use-billing'
+import { useBilling, type UseBillingReturn } from '../../src/runtime/billing/composables/use-billing'
 import { registerComponents } from '../helpers/register-components'
 
 await registerComponents('PricingTable', 'WorkspaceSettings', 'CancelFlow')
-const { default: PricingTable } = await import('../../src/runtime/vue/components/billing/PricingTable.vue')
-const { default: WorkspaceSettings } = await import('../../src/runtime/vue/components/workspaces/WorkspaceSettings.vue')
+const { default: PricingTable } = await import('../../src/runtime/billing/components/PricingTable.vue')
+const { default: WorkspaceSettings } = await import('../../src/runtime/auth/components/workspaces/WorkspaceSettings.vue')
 
 // A plan change, previewed and confirmed, over the backend mock: what
 // `useBilling().changeOf` says a switch made with `proration: 'invoice'`

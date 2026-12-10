@@ -43,8 +43,8 @@ export type { ConvexBetterAuthOptions as BackendAuthOptions, ConvexBetterAuthSer
 
 // The page guard's vocabulary: the rules `definePageMeta({ auth })` takes, and
 // what its 403 carries in `error.data`, for a typed `error.vue`.
-export type { AccessDeniedData, AccessDeniedReason, PageAccessRules } from './runtime/vue/utils/access-rules'
-export type { AdminTabMeta } from './runtime/vue/components/admin/admin-tabs'
+export type { AccessDeniedData, AccessDeniedReason, PageAccessRules } from './runtime/auth/utils/access-rules'
+export type { AdminTabMeta } from './runtime/auth/components/admin/admin-tabs'
 export type { InstallableOptions } from './installable'
 export type { AuthProvider } from './nuxt/auth-provider'
 
@@ -259,7 +259,7 @@ export default defineNuxtModule<ModuleOptions>({
           ...baseAuthOverrides(authProviderOf(configuredAuthOption(rawOptions)), {
             loginPath,
             betterAuth: {
-              authClient: resolver.resolve('./runtime/vue/auth-client'),
+              authClient: resolver.resolve('./runtime/auth/client/auth-client'),
               loginPath,
               // The same-origin proxy route (`betterAuth.authRoute` in the base
               // module since 0.12). Unset, the base module mounts it at /api/auth.
@@ -329,7 +329,7 @@ export default defineNuxtModule<ModuleOptions>({
     // What reads the Better Auth session; none of it in Convex Auth mode.
     if (betterAuth) registerAccountPlugins(options, resolver)
     // The narrow Trusted Types `default` policy, for code that writes a sink without one of its own.
-    if (!securityDisabled(nuxt)) addPlugin({ src: resolver.resolve('./runtime/vue/plugins/trusted-types.client'), mode: 'client' })
+    if (!securityDisabled(nuxt)) addPlugin({ src: resolver.resolve('./runtime/plugins/trusted-types.client'), mode: 'client' })
     // The headers' exceptions for what other sites load, and Content's WebAssembly.
     registerSecurityRules(resolver, nuxt)
     // One reload for a page whose code failed to load before the app started (production
@@ -337,7 +337,7 @@ export default defineNuxtModule<ModuleOptions>({
     if (!nuxt.options.dev && options.chunkRecovery !== false) {
       const chunkRecovery = resolver.resolve('./runtime/server/chunk-recovery')
       addNitroPlugin({ nitro2: chunkRecovery, nitro3: chunkRecovery })
-      addPlugin({ src: resolver.resolve('./runtime/vue/plugins/chunk-recovery.client'), mode: 'client' })
+      addPlugin({ src: resolver.resolve('./runtime/plugins/chunk-recovery.client'), mode: 'client' })
     }
     registerBaseComponentAliases()
     hideBaseBrandNames(nuxt, { convexAuth: !betterAuth })
@@ -422,15 +422,15 @@ declare module '@nuxt/schema' {
 /** The client plugins that read the Better Auth session, each for a feature it carries. */
 function registerAccountPlugins(options: ModuleOptions, resolver: ReturnType<typeof createResolver>): void {
   // Off a guarded page to sign-in when the session ends under it.
-  addPlugin({ src: resolver.resolve('./runtime/vue/plugins/session-ended'), mode: 'client' })
+  addPlugin({ src: resolver.resolve('./runtime/plugins/session-ended'), mode: 'client' })
   // A new account to its first run at /welcome, once.
-  if (options.pages?.welcome !== false) addPlugin({ src: resolver.resolve('./runtime/vue/plugins/onboarding-redirect'), mode: 'client' })
+  if (options.pages?.welcome !== false) addPlugin({ src: resolver.resolve('./runtime/plugins/onboarding-redirect'), mode: 'client' })
   // A return from checkout: the parameter off the address, the entitlements refreshed once.
-  addPlugin({ src: resolver.resolve('./runtime/vue/plugins/checkout-return'), mode: 'client' })
+  addPlugin({ src: resolver.resolve('./runtime/plugins/checkout-return'), mode: 'client' })
   // A campaign link's UTM values, sent once for a signed-in person: the growth funnel's first touch.
-  addPlugin({ src: resolver.resolve('./runtime/vue/plugins/first-touch'), mode: 'client' })
+  addPlugin({ src: resolver.resolve('./runtime/plugins/first-touch'), mode: 'client' })
   // App activity and the browser's time zone, once a day: the sunset rule and quiet hours read them.
-  addPlugin({ src: resolver.resolve('./runtime/vue/plugins/email-presence'), mode: 'client' })
+  addPlugin({ src: resolver.resolve('./runtime/plugins/email-presence'), mode: 'client' })
   // The passkey ceremony, loaded once the page is idle (a tap then runs it straight through).
-  addPlugin({ src: resolver.resolve('./runtime/vue/plugins/passkey-ceremony'), mode: 'client' })
+  addPlugin({ src: resolver.resolve('./runtime/plugins/passkey-ceremony'), mode: 'client' })
 }

@@ -32,7 +32,7 @@ import backendTest, { asUser, type BackendTestApp, defineBackendTestApp, drain, 
 import { BACKEND_ESLINT_RULES, backendEslint } from 'nuxt-backend/eslint'
 import { backendMockProvides, backendTestAliases, type BackendMock, type BackendMockUser, createBackendMock, resetBackendMock } from 'nuxt-backend/test-utils'
 import type { Linter } from 'eslint'
-import { useCredits } from '../../src/runtime/vue/composables/use-credits'
+import { useCredits } from '../../src/runtime/billing/composables/use-credits'
 // The ComponentApi's subpath is Convex codegen output (see `Untyped`): read
 // here for its type only, from the committed source like every subpath.
 import type { ComponentApi } from 'nuxt-backend/_generated/component'

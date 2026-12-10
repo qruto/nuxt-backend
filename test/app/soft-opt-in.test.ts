@@ -6,11 +6,11 @@ import { createBackendMock, resetBackendMock } from 'nuxt-backend/test-utils'
 import { registerComponents } from '../helpers/register-components'
 
 // Where the provider's page opens: nowhere, here.
-vi.mock('../../src/runtime/vue/utils/open-url', () => ({ openProviderUrl: vi.fn() }))
+vi.mock('../../src/runtime/billing/utils/open-url', () => ({ openProviderUrl: vi.fn() }))
 
 await registerComponents('PricingTable', 'BillingCheckoutLink', 'PricingEmailOptOut')
-const { default: PricingTable } = await import('../../src/runtime/vue/components/billing/PricingTable.vue')
-const { default: BillingCheckoutLink } = await import('../../src/runtime/vue/components/billing/BillingCheckoutLink.vue')
+const { default: PricingTable } = await import('../../src/runtime/billing/components/PricingTable.vue')
+const { default: BillingCheckoutLink } = await import('../../src/runtime/billing/components/BillingCheckoutLink.vue')
 
 // The EU soft opt-in at checkout (PREFS): while a topic of the app's takes
 // it (`getBillingAccess().softOptIn`), <PricingTable> and

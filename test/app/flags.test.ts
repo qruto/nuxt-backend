@@ -5,8 +5,8 @@ import { defineComponent, h, nextTick } from 'vue'
 import { clearNuxtData } from '#app'
 import type { FlagValues } from 'nuxt-backend/flags'
 import { createBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
-import { useFlag } from '../../src/runtime/vue/composables/use-flags'
-import MaintenanceBanner from '../../src/runtime/vue/components/shell/NoticeMaintenance.vue'
+import { useFlag } from '../../src/runtime/flags/composables/use-flags'
+import MaintenanceBanner from '../../src/runtime/shell/components/NoticeMaintenance.vue'
 import { registerComponents } from '../helpers/register-components'
 
 await registerComponents('NoticeMaintenance')

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { PresentmentCurrency } from '@polar-sh/sdk/models/components/presentmentcurrency.js'
 import { minorUnitDigits, toMajorUnits } from '../../src/convex/core/money'
-import { formatBillingAmount, formatBillingDate, formatUnitPrice } from '../../src/runtime/vue/composables/billing-format'
+import { formatBillingAmount, formatBillingDate, formatUnitPrice } from '../../src/runtime/billing/composables/billing-format'
 import { inRuntimeLocale } from '../helpers/runtime-locale'
 import { renewalReminder } from '../../src/convex/email/emails/renewal-reminder'
 import type { EmailRenderContext } from '../../src/convex/email/templates'

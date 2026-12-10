@@ -73,7 +73,7 @@ function naming(module, body) {
 /** Sidebar icon per module family — the same ones the hand-written pages of each area use. */
 function iconFor(module) {
   if (module === 'module') return 'i-lucide-settings'
-  if (module.startsWith('runtime/vue/composables/')) return 'i-lucide-function-square'
+  if (/^runtime\/[a-z]+\/composables\//.test(module)) return 'i-lucide-function-square'
   if (module.startsWith('runtime/server/')) return 'i-lucide-terminal'
   if (module.startsWith('convex/components/')) return 'i-lucide-box'
   if (module.startsWith('convex/')) return 'i-lucide-server'

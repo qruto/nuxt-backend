@@ -5,6 +5,6 @@ import type { Composable } from './shared'
 
 /** The first run and the activation checklist. */
 export const activation: readonly Composable[] = [
-  { name: 'useOnboarding', from: './runtime/vue/composables/use-onboarding' },
-  { name: 'useActivation', from: './runtime/vue/composables/use-activation' },
+  { name: 'useOnboarding', from: './runtime/auth/composables/use-onboarding' },
+  { name: 'useActivation', from: './runtime/events/composables/use-activation' },
 ]

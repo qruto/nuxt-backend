@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, ref, type EffectScope } from 'vue'
 import { flushPromises } from '@vue/test-utils'
-import { watchPushSignOut } from '../../src/runtime/vue/utils/push-device'
+import { watchPushSignOut } from '../../src/runtime/email/utils/push-device'
 
 // The push sign-out watch on a browser that takes Declarative Web Push (a
 // push manager on the window), with the session underneath as a stand-in:
@@ -67,7 +67,7 @@ describe('watchDevicePushSignOut', () => {
   // A fresh module each time: the watch starts once per page.
   async function load() {
     vi.resetModules()
-    return (await import('../../src/runtime/vue/utils/push-device')).watchDevicePushSignOut
+    return (await import('../../src/runtime/email/utils/push-device')).watchDevicePushSignOut
   }
 
   it('starts nothing on a device that holds no subscription', async () => {

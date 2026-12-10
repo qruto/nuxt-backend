@@ -4,8 +4,8 @@ import { flushPromises } from '@vue/test-utils'
 import { h } from 'vue'
 import { backendError } from '#hub/errors'
 import { createBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
-import BackendNotices from '../../src/runtime/vue/components/shell/BackendNotices.vue'
-import KeepAccount from '../../src/runtime/vue/components/account/KeepAccount.vue'
+import BackendNotices from '../../src/runtime/shell/components/BackendNotices.vue'
+import KeepAccount from '../../src/runtime/auth/components/account/KeepAccount.vue'
 
 // The deletion notice of <BackendNotices> and the page behind the emailed
 // "keep my account" link, over the backend mock: the notice reads the

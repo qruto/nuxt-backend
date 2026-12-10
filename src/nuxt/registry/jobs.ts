@@ -5,5 +5,5 @@ import type { Composable } from './shared'
 
 /** A workflow's progress. */
 export const workflows: readonly Composable[] = [
-  { name: 'useWorkflowStatus', from: './runtime/vue/composables/use-workflow' },
+  { name: 'useWorkflowStatus', from: './runtime/data/composables/use-workflow' },
 ]

@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import ConfirmDialog from '../../src/runtime/vue/components/shell/ConfirmDialog.vue'
-import { type ConfirmFn, useConfirmation } from '../../src/runtime/vue/utils/confirmation'
+import ConfirmDialog from '../../src/runtime/core/components/ConfirmDialog.vue'
+import { type ConfirmFn, useConfirmation } from '../../src/runtime/core/utils/confirmation'
 
 // The confirmation a packaged component asks in when the app passes no
 // `confirm` of its own: a native modal dialog that takes focus on Cancel,

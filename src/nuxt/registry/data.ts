@@ -13,27 +13,27 @@ import { type Composable, resolveBaseRuntime } from './shared'
 /** The client and its connection, under neutral names. */
 export const client: readonly Composable[] = [
   // Backend-neutral names over the base module's brand-named surface.
-  { name: 'useConnectionState', from: './runtime/vue/composables/base-aliases' },
-  { name: 'useBackendClient', from: './runtime/vue/composables/base-aliases' },
+  { name: 'useConnectionState', from: './runtime/data/composables/base-aliases' },
+  { name: 'useBackendClient', from: './runtime/data/composables/base-aliases' },
 ]
 
 /** Full-text search over the app's own tables. */
 export const search: readonly Composable[] = [
-  { name: 'useSearch', from: './runtime/vue/composables/use-search' },
+  { name: 'useSearch', from: './runtime/data/composables/use-search' },
 ]
 
 /** Who is in a room now. */
 export const presence: readonly Composable[] = [
-  { name: 'useRoomPresence', from: './runtime/vue/composables/use-room-presence' },
+  { name: 'useRoomPresence', from: './runtime/data/composables/use-room-presence' },
 ]
 
 /** Files: share links, uploads and photos. */
 export const storage: readonly Composable[] = [
-  { name: 'useShareLink', from: './runtime/vue/composables/use-share-link' },
-  { name: 'useUploadField', from: './runtime/vue/composables/use-upload-field' },
-  { name: 'preparePhoto', from: './runtime/vue/composables/prepare-photo' },
-  { name: 'isPhotoFile', from: './runtime/vue/composables/prepare-photo' },
-  { name: 'PhotoPrepError', from: './runtime/vue/composables/prepare-photo' },
+  { name: 'useShareLink', from: './runtime/data/composables/use-share-link' },
+  { name: 'useUploadField', from: './runtime/data/composables/use-upload-field' },
+  { name: 'preparePhoto', from: './runtime/data/composables/prepare-photo' },
+  { name: 'isPhotoFile', from: './runtime/data/composables/prepare-photo' },
+  { name: 'PhotoPrepError', from: './runtime/data/composables/prepare-photo' },
 ]
 
 /**
@@ -80,7 +80,7 @@ export function registerBackendApi(resolver: Resolver, nuxt: Nuxt): void {
     getContents: () => backendTypeFallbackContents(generated(), functionsDir),
   }, { nuxt: true, nitro: true })
 
-  const namespaceModule = resolver.resolve('./runtime/vue/utils/namespace')
+  const namespaceModule = resolver.resolve('./runtime/core/utils/namespace')
   addPluginTemplate({
     filename: 'nuxt-backend-provide-api.mjs',
     getContents: () => generated()

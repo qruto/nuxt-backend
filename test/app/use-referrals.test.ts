@@ -5,7 +5,7 @@ import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { backendError } from '#hub/errors'
 import type { ReferralProgram } from '../../src/convex/billing/referrals/index'
 import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
-import { useReferrals, type UseReferralsReturn } from '../../src/runtime/vue/composables/use-referrals'
+import { useReferrals, type UseReferralsReturn } from '../../src/runtime/billing/composables/use-referrals'
 
 // useReferrals over the backend mock: the person's code, made on the first
 // read once they are signed in; the link and the share text that says what

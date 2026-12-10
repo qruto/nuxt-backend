@@ -75,7 +75,7 @@ export function registerDeploySiteConfig(nuxt: Nuxt, env: Readonly<Record<string
  */
 export function registerSearchIndexing(resolver: Resolver, nuxt: Nuxt): void {
   nuxt.hook('modules:done', () => {
-    if (!hasNuxtModule('@nuxtjs/robots', nuxt)) addPlugin(resolver.resolve('./runtime/vue/plugins/noindex'))
+    if (!hasNuxtModule('@nuxtjs/robots', nuxt)) addPlugin(resolver.resolve('./runtime/plugins/noindex'))
   })
   registerDeploySiteConfig(nuxt)
 }

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { computed, effectScope, ref, type Ref } from 'vue'
 import { createAuthClient } from 'better-auth/vue'
 import { adminClient, emailOTPClient, organizationClient } from 'better-auth/client/plugins'
-import { passkeyClient } from '../../src/runtime/vue/passkey-client'
+import { passkeyClient } from '../../src/runtime/auth/client/passkey-client'
 import { authFlow, browserFetch, ORIGIN, wrong } from '../helpers/auth-flow'
 
 // The auth composables over the package's own Better Auth client, talking to
@@ -51,9 +51,9 @@ vi.mock('nuxt-convex-module/better-auth/client', () => ({
 vi.mock('nuxt-convex-module/client', () => ({ useConvex: () => ({ setAuth: vi.fn() }) }))
 
 const { useAuthSession: useAuth } = await import('#hub/auth-session')
-const { useLoginFlow } = await import('../../src/runtime/vue/composables/use-login-flow')
-const { useWorkspace } = await import('../../src/runtime/vue/composables/use-workspace')
-const { getBackendError } = await import('../../src/runtime/vue/utils/backend-error')
+const { useLoginFlow } = await import('../../src/runtime/auth/composables/use-login-flow')
+const { useWorkspace } = await import('../../src/runtime/auth/composables/use-workspace')
+const { getBackendError } = await import('../../src/runtime/core/utils/backend-error')
 
 const ADA = 'ada@example.com'
 const scope = effectScope()

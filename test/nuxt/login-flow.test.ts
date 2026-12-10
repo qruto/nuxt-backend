@@ -49,14 +49,14 @@ const backendConfig = {
   brand: {} as { name?: string, logo?: string },
   labels: {} as { auth?: Record<string, string> },
 }
-vi.mock('../../src/runtime/vue/composables/use-backend-config', () => ({ useBackendConfig: () => backendConfig }))
+vi.mock('../../src/runtime/core/composables/use-backend-config', () => ({ useBackendConfig: () => backendConfig }))
 
-const { useLoginFlow } = await import('../../src/runtime/vue/composables/use-login-flow')
-type UseLoginFlowReturn = import('../../src/runtime/vue/composables/use-login-flow').UseLoginFlowReturn
+const { useLoginFlow } = await import('../../src/runtime/auth/composables/use-login-flow')
+type UseLoginFlowReturn = import('../../src/runtime/auth/composables/use-login-flow').UseLoginFlowReturn
 const { registerComponents } = await import('../helpers/register-components')
 await registerComponents('AuthForm')
-const { default: AuthForm } = await import('../../src/runtime/vue/components/auth/AuthForm.vue')
-const { AUTOFILL_RENEW_MS } = await import('../../src/runtime/vue/passkey-ceremony')
+const { default: AuthForm } = await import('../../src/runtime/auth/components/AuthForm.vue')
+const { AUTOFILL_RENEW_MS } = await import('../../src/runtime/auth/client/passkey-ceremony')
 
 function inSetup<T>(runner: () => T): T {
   let result: T

@@ -8,9 +8,9 @@ import { describe, expect, it } from 'vitest'
 // these components would still ship them. `/* @__PURE__ */` is that proof
 // (package.json `sideEffects` covers whole files, not calls inside them).
 
-const dir = fileURLToPath(new URL('../../src/runtime/vue/components', import.meta.url))
+const dir = fileURLToPath(new URL('../../src/runtime', import.meta.url))
 // The `.vue` files compile with the mark already; the `.ts` beside them are checked here.
-const files = (readdirSync(dir, { recursive: true }) as string[]).filter(file => file.endsWith('.ts'))
+const files = (readdirSync(dir, { recursive: true }) as string[]).filter(file => /[\\/]components[\\/]/.test(file) && file.endsWith('.ts'))
 
 describe('the packaged components', () => {
   it('finds them', () => {

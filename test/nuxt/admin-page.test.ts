@@ -27,7 +27,7 @@ const routes = [
 mockNuxtImport('useRouter', original => () => new Proxy((original as () => object)(), { get: (router, key) => (key === 'getRoutes' ? () => routes : Reflect.get(router, key)) }))
 
 // The console and the frame are stubs: the page's work is what it hands them.
-vi.mock('../../src/runtime/vue/components/admin/AdminConsole.vue', () => ({
+vi.mock('../../src/runtime/auth/components/admin/AdminConsole.vue', () => ({
   default: defineComponent({
     name: 'AdminConsole',
     props: ['tab', 'appTabs', 'page', 'pageTab'],
@@ -35,11 +35,11 @@ vi.mock('../../src/runtime/vue/components/admin/AdminConsole.vue', () => ({
     setup: (_props, { slots }) => () => h('div', { 'data-stub': 'console' }, slots.default?.()),
   }),
 }))
-vi.mock('../../src/runtime/vue/components/shell/PageFrame.vue', () => ({
+vi.mock('../../src/runtime/shell/components/PageFrame.vue', () => ({
   default: defineComponent({ name: 'PageFrame', setup: (_props, { slots }) => () => h('main', slots.default?.()) }),
 }))
 
-const { default: AdminPage } = await import('../../src/runtime/vue/pages/admin.vue')
+const { default: AdminPage } = await import('../../src/runtime/pages/admin.vue')
 const consoleProps = (wrapper: ReturnType<typeof mount>) => wrapper.findComponent({ name: 'AdminConsole' }).props() as { tab?: string, appTabs: Array<{ key: string }>, page: boolean, pageTab?: string }
 const mountPage = () => mount(AdminPage, { global: { stubs: { NuxtPage: { render: () => h('i', { 'data-stub': 'page' }) } } } })
 

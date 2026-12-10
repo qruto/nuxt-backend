@@ -1,9 +1,9 @@
 import { ref, watchEffect } from 'vue'
-import { useEmailStatus, type UseEmailStatusReturn } from '../vue/composables/use-email-status'
-import { useGifts, type UseGiftsReturn } from '../vue/composables/use-gifts'
-import { useNotifications, type UseNotificationsReturn } from '../vue/composables/use-notifications'
-import { usePasskeys, type UsePasskeysReturn } from '../vue/composables/use-passkeys'
-import { describeUserAgent, useSessions, type UseSessionsReturn } from '../vue/composables/use-sessions'
+import { useEmailStatus, type UseEmailStatusReturn } from '../email/composables/use-email-status'
+import { useGifts, type UseGiftsReturn } from '../billing/composables/use-gifts'
+import { useNotifications, type UseNotificationsReturn } from '../email/composables/use-notifications'
+import { usePasskeys, type UsePasskeysReturn } from '../auth/composables/use-passkeys'
+import { describeUserAgent, useSessions, type UseSessionsReturn } from '../auth/composables/use-sessions'
 import type { BackendDevtoolsBridgeHost, DevtoolsBridgeRequests, DevtoolsOnDemandSection } from './types'
 
 type Patch = BackendDevtoolsBridgeHost['patch']

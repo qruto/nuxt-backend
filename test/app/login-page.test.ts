@@ -3,7 +3,7 @@ import { enableAutoUnmount, flushPromises, mount, type VueWrapper } from '@vue/t
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { useRuntimeConfig } from '#imports'
 import { createBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
-import LoginPage from '../../src/runtime/vue/pages/login.vue'
+import LoginPage from '../../src/runtime/pages/login.vue'
 import { registerComponents } from '../helpers/register-components'
 
 await registerComponents('page:login')

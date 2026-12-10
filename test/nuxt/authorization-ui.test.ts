@@ -72,15 +72,15 @@ vi.mock('nuxt-convex-module/client', () => ({
 }))
 
 const { useAuthSession: useAuth } = await import('#hub/auth-session')
-const { useWorkspace } = await import('../../src/runtime/vue/composables/use-workspace')
-const { useLoginFlow } = await import('../../src/runtime/vue/composables/use-login-flow')
-const { useActionState } = await import('../../src/runtime/vue/utils/action-state')
-const { getBackendError } = await import('../../src/runtime/vue/utils/backend-error')
-const { takeLocalSignOut } = await import('../../src/runtime/vue/utils/local-sign-out')
+const { useWorkspace } = await import('../../src/runtime/auth/composables/use-workspace')
+const { useLoginFlow } = await import('../../src/runtime/auth/composables/use-login-flow')
+const { useActionState } = await import('../../src/runtime/core/utils/action-state')
+const { getBackendError } = await import('../../src/runtime/core/utils/backend-error')
+const { takeLocalSignOut } = await import('../../src/runtime/auth/utils/local-sign-out')
 const { registerComponents } = await import('../helpers/register-components')
 await registerComponents('Gate')
-const { default: Gate } = await import('../../src/runtime/vue/components/shell/Gate.vue')
-const { useAuth: usePublicAuth } = await import('../../src/runtime/vue/composables/use-auth')
+const { default: Gate } = await import('../../src/runtime/shell/components/Gate.vue')
+const { useAuth: usePublicAuth } = await import('../../src/runtime/auth/composables/use-auth')
 
 /**
  * Mount a boundary as the browser hydrates a server render of it: what its

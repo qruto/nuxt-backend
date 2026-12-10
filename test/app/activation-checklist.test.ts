@@ -4,8 +4,8 @@ import { flushPromises } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { backendError } from '#hub/errors'
 import { createBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
-import ActivationChecklist from '../../src/runtime/vue/components/account/ActivationChecklist.vue'
-import { useActivation } from '../../src/runtime/vue/composables/use-activation'
+import ActivationChecklist from '../../src/runtime/events/components/ActivationChecklist.vue'
+import { useActivation } from '../../src/runtime/events/composables/use-activation'
 
 // The activation checklist over the backend mock: the tasks and the
 // progress as `getActivation` reads them, the links of the open ones, a

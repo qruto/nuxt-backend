@@ -738,32 +738,32 @@ const ACTIONS = [notifications, billing, credits, auth, admin, organization, ord
   .concat([['checkoutLink', checkoutLink], ['portalSession', portalSession], ['submitContact', submitContact], ['completeOnboarding', completeOnboarding], ['dismissActivation', dismissActivation]])
   .filter((entry): entry is [string, ReturnType<typeof vi.fn>] => vi.isMockFunction(entry[1]))
 
-vi.mock('../../src/runtime/vue/composables/use-billing', async importOriginal => ({
-  ...(await importOriginal<typeof import('../../src/runtime/vue/composables/use-billing')>()),
+vi.mock('../../src/runtime/billing/composables/use-billing', async importOriginal => ({
+  ...(await importOriginal<typeof import('../../src/runtime/billing/composables/use-billing')>()),
   useBilling: () => billing,
 }))
-vi.mock('../../src/runtime/vue/composables/use-notifications', () => ({ useNotifications: () => notifications }))
-vi.mock('../../src/runtime/vue/composables/use-credits', () => ({ useCredits: () => credits }))
-vi.mock('../../src/runtime/vue/composables/use-pricing', () => ({ usePricing: () => pricing }))
+vi.mock('../../src/runtime/email/composables/use-notifications', () => ({ useNotifications: () => notifications }))
+vi.mock('../../src/runtime/billing/composables/use-credits', () => ({ useCredits: () => credits }))
+vi.mock('../../src/runtime/billing/composables/use-pricing', () => ({ usePricing: () => pricing }))
 // The pricing table's sign-in link and campaign read the address.
 mockNuxtImport('useRoute', () => () => ({ fullPath: '/pricing', path: '/pricing', query: world.routeQuery.value }))
 vi.mock('#hub/auth-session', () => ({ useAuthSession: () => auth }))
 // The auth client a passkey form loads before the tap: nothing to load here.
-vi.mock('../../src/runtime/vue/utils/passkey-prompt', () => ({ preparePasskeyPrompt: () => {} }))
-vi.mock('../../src/runtime/vue/composables/use-workspace', () => ({ useWorkspace: () => organization }))
-vi.mock('../../src/runtime/vue/composables/use-orders', () => ({ useOrders: () => orders }))
-vi.mock('../../src/runtime/vue/composables/use-usage', () => ({ useUsage: () => usage }))
-vi.mock('../../src/runtime/vue/composables/use-audit-log', () => ({ useAuditLog: () => auditLog }))
-vi.mock('../../src/runtime/vue/composables/use-account', () => ({ useAccount: () => accountData }))
-vi.mock('../../src/runtime/vue/composables/use-consents', () => ({ useConsents: () => consents }))
-vi.mock('../../src/runtime/vue/composables/use-deletion-notice', async (importOriginal) => {
-  const { useLabels } = await import('../../src/runtime/vue/composables/use-labels')
+vi.mock('../../src/runtime/auth/utils/passkey-prompt', () => ({ preparePasskeyPrompt: () => {} }))
+vi.mock('../../src/runtime/auth/composables/use-workspace', () => ({ useWorkspace: () => organization }))
+vi.mock('../../src/runtime/billing/composables/use-orders', () => ({ useOrders: () => orders }))
+vi.mock('../../src/runtime/billing/composables/use-usage', () => ({ useUsage: () => usage }))
+vi.mock('../../src/runtime/events/composables/use-audit-log', () => ({ useAuditLog: () => auditLog }))
+vi.mock('../../src/runtime/auth/composables/use-account', () => ({ useAccount: () => accountData }))
+vi.mock('../../src/runtime/auth/composables/use-consents', () => ({ useConsents: () => consents }))
+vi.mock('../../src/runtime/auth/composables/use-deletion-notice', async (importOriginal) => {
+  const { useLabels } = await import('../../src/runtime/core/composables/use-labels')
   return { ...await importOriginal<Record<string, unknown>>(), useDeletionNotice: () => ({ ...deletionNotice, labels: useLabels('deletion') }) }
 })
-vi.mock('../../src/runtime/vue/composables/use-admin', () => ({ useAdmin: () => admin }))
-vi.mock('../../src/runtime/vue/composables/use-gifts', () => ({ useGifts: () => gifts }))
+vi.mock('../../src/runtime/auth/composables/use-admin', () => ({ useAdmin: () => admin }))
+vi.mock('../../src/runtime/billing/composables/use-gifts', () => ({ useGifts: () => gifts }))
 // The announcement notice of <BackendNotices>: what an administrator published.
-vi.mock('../../src/runtime/vue/composables/use-announcements', async importOriginal => ({
+vi.mock('../../src/runtime/email/composables/use-announcements', async importOriginal => ({
   ...await importOriginal<Record<string, unknown>>(),
   useAnnouncements: () => ({
     announcements: computed(() => world.announcements.value),
@@ -773,35 +773,35 @@ vi.mock('../../src/runtime/vue/composables/use-announcements', async importOrigi
     linkOf: (item: { link?: { url: string } }) => (item.link ? { href: item.link.url, external: false } : null),
   }),
 }))
-vi.mock('../../src/runtime/vue/composables/use-referrals', () => ({ useReferrals: () => referrals }))
-vi.mock('../../src/runtime/vue/composables/use-how-did-you-hear', () => ({ useHowDidYouHear: () => sourceQuestion }))
-vi.mock('../../src/runtime/vue/composables/use-features', () => ({ useFeatures: () => features }))
-vi.mock('../../src/runtime/vue/composables/use-login-flow', () => ({ useLoginFlow: () => loginFlow }))
-vi.mock('../../src/runtime/vue/composables/use-waitlist', () => ({ useWaitlist: () => waitlistFlow }))
-vi.mock('../../src/runtime/vue/composables/use-email-change', () => ({ useEmailChange: () => emailChange }))
-vi.mock('../../src/runtime/vue/composables/use-passkeys', () => ({ usePasskeys: () => passkeys }))
-vi.mock('../../src/runtime/vue/composables/use-sessions', async importOriginal => ({
+vi.mock('../../src/runtime/billing/composables/use-referrals', () => ({ useReferrals: () => referrals }))
+vi.mock('../../src/runtime/events/composables/use-how-did-you-hear', () => ({ useHowDidYouHear: () => sourceQuestion }))
+vi.mock('../../src/runtime/billing/composables/use-features', () => ({ useFeatures: () => features }))
+vi.mock('../../src/runtime/auth/composables/use-login-flow', () => ({ useLoginFlow: () => loginFlow }))
+vi.mock('../../src/runtime/access/composables/use-waitlist', () => ({ useWaitlist: () => waitlistFlow }))
+vi.mock('../../src/runtime/auth/composables/use-email-change', () => ({ useEmailChange: () => emailChange }))
+vi.mock('../../src/runtime/auth/composables/use-passkeys', () => ({ usePasskeys: () => passkeys }))
+vi.mock('../../src/runtime/auth/composables/use-sessions', async importOriginal => ({
   ...await importOriginal<Record<string, unknown>>(),
   useSessions: () => sessions,
 }))
-vi.mock('../../src/runtime/vue/composables/use-reauthentication', () => ({
+vi.mock('../../src/runtime/auth/composables/use-reauthentication', () => ({
   useReauthentication: () => reauthentication,
   useDialogTurn: () => ({ active: computed(() => true), outcome: () => null }),
 }))
-vi.mock('../../src/runtime/vue/composables/use-backend-config', () => ({ useBackendConfig: () => config }))
+vi.mock('../../src/runtime/core/composables/use-backend-config', () => ({ useBackendConfig: () => config }))
 // The maintenance notice of <BackendNotices>: the switch, as getFlags reads it.
-vi.mock('../../src/runtime/vue/composables/use-flags', async importOriginal => ({
+vi.mock('../../src/runtime/flags/composables/use-flags', async importOriginal => ({
   ...await importOriginal<Record<string, unknown>>(),
   useMaintenanceNotice: () => computed(() => world.maintenance.value),
 }))
 // The billing links' own seams: the namespace, who may manage, the checkout and the portal action.
-vi.mock('../../src/runtime/vue/utils/namespace', () => ({
+vi.mock('../../src/runtime/core/utils/namespace', () => ({
   useBackendNamespace: () => ({ generateCustomerPortalUrl: {}, generateUploadUrl: {}, submitContactMessage: contactRef, getCancelFlow: cancelFlowRef }),
   // The shell's seams: finishing the first run, the checklist, and a catalog that sells a plan.
   useApiNamespace: (name: string) => ({ account: { completeOnboarding: completeRef, getConsentTerms: consentTermsRef }, audit: { getActivation: activationRef, dismissActivation: dismissRef }, billing: { getPricing: {} } } as Record<string, unknown>)[name],
 }))
 // The checklist's live read, and the cancel flow's: what the world says they are.
-vi.mock('../../src/runtime/vue/utils/live-query', async importOriginal => ({
+vi.mock('../../src/runtime/core/utils/live-query', async importOriginal => ({
   ...await importOriginal<Record<string, unknown>>(),
   useLiveQuery: (query: unknown) => query === consentTermsRef
     ? { data: computed(() => ({ documents: consentDocuments.value })), isLoading: computed(() => false), error: computed(() => null) }
@@ -810,18 +810,18 @@ vi.mock('../../src/runtime/vue/utils/live-query', async importOriginal => ({
       : { data: computed(() => world.activation.value), isLoading: computed(() => world.activationLoading.value), error: computed(() => null) },
 }))
 // The contact form asks for a bot-check token before it sends: this app checks no one.
-vi.mock('../../src/runtime/vue/composables/use-human-check', () => ({ useHumanCheck: () => ({ token: async () => null }) }))
-vi.mock('../../src/runtime/vue/utils/billing-access', () => ({
+vi.mock('../../src/runtime/protection/composables/use-human-check', () => ({ useHumanCheck: () => ({ token: async () => null }) }))
+vi.mock('../../src/runtime/billing/utils/billing-access', () => ({
   useCanManage: () => computed(() => world.canManage.value),
   useBillingAccess: () => ({ canManage: computed(() => world.canManage.value), saveOffers: computed(() => false), softOptIn: computed(() => false), pause: computed(() => true), usageHistory: computed(() => true) }),
 }))
-vi.mock('../../src/runtime/vue/composables/billing-provider', async importOriginal => ({
+vi.mock('../../src/runtime/billing/composables/billing-provider', async importOriginal => ({
   ...await importOriginal<Record<string, unknown>>(),
   createCheckout: () => checkoutLink,
 }))
 // <ConnectionStatus>: the live connection, on a client that has opened it,
 // and the browser's online state.
-vi.mock('../../src/runtime/vue/composables/base-aliases', () => ({
+vi.mock('../../src/runtime/data/composables/base-aliases', () => ({
   useBackendClient: () => ({
     cachedSync: {},
     connectionState: () => world.socket.value,

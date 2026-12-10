@@ -30,7 +30,7 @@ vi.mock('nuxt-convex-module/better-auth/client', () => ({
     authVersion: computed(() => null),
   }),
 }))
-vi.mock('../../src/runtime/vue/composables/use-backend-config', () => ({
+vi.mock('../../src/runtime/core/composables/use-backend-config', () => ({
   useBackendConfig: () => ({ billing: { plans: [], packs: [], lowCreditsThreshold: 10 }, brand: {}, labels: {}, consent: { purposes: purposes.value } }),
 }))
 
@@ -45,11 +45,11 @@ vi.mock('nuxt-convex-module/client', async original => ({
   useMutation: (reference: string) => (args: unknown) => (reference === 'account:grantConsent' ? calls.grant : reference === 'account:withdrawConsent' ? calls.withdraw : calls.choose)(args),
 }))
 
-const { useConsents } = await import('../../src/runtime/vue/composables/use-consents')
+const { useConsents } = await import('../../src/runtime/auth/composables/use-consents')
 const { registerComponents } = await import('../helpers/register-components')
 const { ConsentPrompt, AuthForm } = await registerComponents('ConsentPrompt', 'AuthForm') as Record<'ConsentPrompt' | 'AuthForm', Component>
 const { ConvexAuthStateKey } = await import('nuxt-convex-module/client')
-const { BackendApiKey } = await import('../../src/runtime/vue/utils/namespace')
+const { BackendApiKey } = await import('../../src/runtime/core/utils/namespace')
 
 const api = {
   getConsents: 'account:getConsents',

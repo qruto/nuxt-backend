@@ -36,7 +36,7 @@ vi.mock('nuxt-convex-module/better-auth/client', () => ({
   }),
 }))
 
-vi.mock('../../src/runtime/vue/composables/use-backend-config', () => ({ useBackendConfig: () => ({ billing: { plans: [], packs: [], lowCreditsThreshold: 10 }, brand: {}, labels: {} }) }))
+vi.mock('../../src/runtime/core/composables/use-backend-config', () => ({ useBackendConfig: () => ({ billing: { plans: [], packs: [], lowCreditsThreshold: 10 }, brand: {}, labels: {} }) }))
 
 /** What each read answers, by query and its arguments; a read not here stays pending. */
 const answers = reactive(new Map<string, unknown>())
@@ -64,18 +64,18 @@ mockNuxtImport('useRequestURL', original => (opts?: Parameters<typeof requestURL
 
 // The launch phase the page reads (useAccessPhase's own tests hold the read).
 const launch = ref<string | undefined>('early-access')
-vi.mock('../../src/runtime/vue/composables/use-access', () => ({
+vi.mock('../../src/runtime/access/composables/use-access', () => ({
   useAccessPhase: () => ({ phase: computed(() => launch.value), isPublic: computed(() => launch.value === 'public'), isLoading: computed(() => launch.value === undefined), error: computed(() => null) }),
 }))
 
 // The bot check asks for no token where the app checks nobody (the protection tests hold the rest).
-vi.mock('../../src/runtime/vue/composables/use-human-check', () => ({ useHumanCheck: () => ({ mode: computed(() => 'off'), isPending: computed(() => false), error: ref(null), token: async () => null }) }))
+vi.mock('../../src/runtime/protection/composables/use-human-check', () => ({ useHumanCheck: () => ({ mode: computed(() => 'off'), isPending: computed(() => false), error: ref(null), token: async () => null }) }))
 
-const { campaignSource, useWaitlist } = await import('../../src/runtime/vue/composables/use-waitlist')
+const { campaignSource, useWaitlist } = await import('../../src/runtime/access/composables/use-waitlist')
 const { registerComponents } = await import('../helpers/register-components')
 const { WaitlistForm } = await registerComponents('WaitlistForm') as Record<'WaitlistForm', Component>
-const { default: WaitlistStatus } = await import('../../src/runtime/vue/components/auth/WaitlistStatus.vue')
-const { BackendApiKey } = await import('../../src/runtime/vue/utils/namespace')
+const { default: WaitlistStatus } = await import('../../src/runtime/access/components/WaitlistStatus.vue')
+const { BackendApiKey } = await import('../../src/runtime/core/utils/namespace')
 const { ConvexAuthStateKey } = await import('nuxt-convex-module/client')
 
 const api = { getWaitlistQuestions: 'waitlist:getWaitlistQuestions', joinWaitlist: 'waitlist:joinWaitlist', waitlistStatus: 'waitlist:waitlistStatus', leaveWaitlist: 'waitlist:leaveWaitlist' }

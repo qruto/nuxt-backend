@@ -8,8 +8,8 @@
 import { addIntegration, getClient } from '@sentry/nuxt'
 import { watch } from 'vue'
 import { defineNuxtPlugin, useNuxtApp } from '#imports'
-import { useBackendConfig } from '../../vue/composables/use-backend-config'
-import { allowedBy, useStorageChoice } from '../../vue/utils/storage-choice'
+import { useBackendConfig } from '../../core/composables/use-backend-config'
+import { allowedBy, useStorageChoice } from '../../auth/utils/storage-choice'
 import { REPLAY } from './preset'
 
 /** Session replay's integration, as `replayIntegration` returns it. */

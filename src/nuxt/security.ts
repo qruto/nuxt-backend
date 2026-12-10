@@ -1,7 +1,7 @@
 import { addNitroPlugin, hasNuxtModule, type Resolver } from '@nuxt/kit'
 import type { Nuxt } from '@nuxt/schema'
 import { defu } from 'defu'
-import { TRUSTED_TYPES_POLICIES } from '../runtime/vue/trusted-types'
+import { TRUSTED_TYPES_POLICIES } from '../runtime/core/trusted-types'
 import { appBrandLogoPath } from './brand'
 import { setForDevelopment } from './development'
 
@@ -19,7 +19,7 @@ import { setForDevelopment } from './development'
  *   fallback;
  * - Trusted Types, in a production build: `require-trusted-types-for
  *   'script'`, with the policies the package creates (`vue`, `nuxt-backend`
- *   and the narrow `default`, src/runtime/vue/trusted-types.ts). Not in
+ *   and the narrow `default`, src/runtime/core/trusted-types.ts). Not in
  *   development, where Vite's error overlay writes markup no policy passes;
  * - in development, no request limiter, no `upgrade-insecure-requests` and
  *   no HSTS. Every reload, DevTools probe and test run counts against the

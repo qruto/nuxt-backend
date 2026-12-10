@@ -4,8 +4,8 @@ import { flushPromises } from '@vue/test-utils'
 import { h } from 'vue'
 import { backendError } from '#hub/errors'
 import { createBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
-import AppShell from '../../src/runtime/vue/components/shell/AppShell.vue'
-import PageFrame from '../../src/runtime/vue/components/shell/PageFrame.vue'
+import AppShell from '../../src/runtime/shell/components/AppShell.vue'
+import PageFrame from '../../src/runtime/shell/components/PageFrame.vue'
 import { registerComponents } from '../helpers/register-components'
 
 // <AppShell> over the backend mock, the way an app tests a layout: the

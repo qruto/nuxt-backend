@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { useNuxtApp } from '#imports'
-import { onPageOpen } from '../../src/runtime/vue/utils/page-open'
+import { onPageOpen } from '../../src/runtime/core/utils/page-open'
 
 // What a status or access link opens with outside a component (a store, a
 // plugin): never mid-hydration, where it would change what the server

@@ -4,8 +4,8 @@ import { flushPromises } from '@vue/test-utils'
 import { defineComponent, h, nextTick } from 'vue'
 import { backendError } from '#hub/errors'
 import { createBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
-import OnboardingFlow from '../../src/runtime/vue/components/account/OnboardingFlow.vue'
-import { useOnboarding } from '../../src/runtime/vue/composables/use-onboarding'
+import OnboardingFlow from '../../src/runtime/auth/components/account/OnboardingFlow.vue'
+import { useOnboarding } from '../../src/runtime/auth/composables/use-onboarding'
 import { registerComponents } from '../helpers/register-components'
 
 // The first run over the backend mock: the steps in order, what each one

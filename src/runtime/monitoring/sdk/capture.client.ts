@@ -3,7 +3,7 @@
 // this file, so nothing else imports the SDK.
 import * as Sentry from '@sentry/nuxt'
 import { defineNuxtPlugin } from '#imports'
-import type { BackendErrorContext } from '../../vue/utils/action-state'
+import type { BackendErrorContext } from '../../core/utils/action-state'
 
 /**
  * How a failure is read (../report.ts), loaded with the first one: it reads

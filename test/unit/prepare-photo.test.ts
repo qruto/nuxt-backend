@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getBackendError } from '#hub/errors'
 import { heicDecoderInstalled, registerPhotoDecoder } from '../../src/nuxt/photos'
 import { exifJpeg, orientationOf } from '../helpers/images'
-import { isPhotoFile, PhotoPrepError, preparePhoto } from '../../src/runtime/vue/composables/prepare-photo'
+import { isPhotoFile, PhotoPrepError, preparePhoto } from '../../src/runtime/data/composables/prepare-photo'
 
 // preparePhoto with the browser's image APIs stood in for: what it asks the
 // decoders for, what it draws and at what size, what it encodes, and how a
@@ -367,7 +367,7 @@ describe('preparePhoto\'s HEIC decoder, loading', () => {
       return { heicTo }
     })
     try {
-      const fresh = await import('../../src/runtime/vue/composables/prepare-photo')
+      const fresh = await import('../../src/runtime/data/composables/prepare-photo')
       vi.mocked(createImageBitmap).mockRejectedValue(new DOMException('no', 'InvalidStateError'))
       heicTo.mockResolvedValueOnce(bitmap(3024, 4032))
       let settled = false
@@ -483,7 +483,7 @@ describe('the HEIC decoder, an optional peer', () => {
   })
 
   it('is a stand-in that refuses when it is absent, which preparePhoto reads as unreadable', async () => {
-    const absent = await import('../../src/runtime/vue/utils/heic-absent')
+    const absent = await import('../../src/runtime/data/utils/heic-absent')
     await expect(absent.heicTo({})).rejects.toThrow(/npm install heic-to/)
   })
 
@@ -509,7 +509,7 @@ describe('the HEIC decoder, an optional peer', () => {
     it('points the build at the stand-in where the app has not installed it, and touches no header', () => {
       const nuxt = app(tmpdir())
       registerPhotoDecoder(resolver as never, nuxt)
-      expect(nuxt.options.alias).toEqual({ 'heic-to/csp': '/module/runtime/vue/utils/heic-absent' })
+      expect(nuxt.options.alias).toEqual({ 'heic-to/csp': '/module/runtime/data/utils/heic-absent' })
       expect(addNitroPlugin).not.toHaveBeenCalled()
     })
 

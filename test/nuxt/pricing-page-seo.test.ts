@@ -4,7 +4,7 @@ import { mount } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { useRuntimeConfig } from '#imports'
 import type { PricedPack, PricedPlan } from '#hub/billing-records'
-import { pricingStructuredData } from '../../src/runtime/vue/utils/pricing-seo'
+import { pricingStructuredData } from '../../src/runtime/billing/utils/pricing-seo'
 
 // The pricing page's head: its meta description always, and with an SEO
 // module installed (`runtimeConfig.public.backend.seo`) Open Graph tags and
@@ -29,17 +29,17 @@ function withSeo(on: boolean): void {
   config.backend = { ...config.backend, seo: on }
 }
 // The page carries what `usePricing().structuredData` says, as an app's own page would.
-vi.mock('../../src/runtime/vue/composables/use-pricing', async () => {
-  const { pricingStructuredData: structured } = await import('../../src/runtime/vue/utils/pricing-seo')
+vi.mock('../../src/runtime/billing/composables/use-pricing', async () => {
+  const { pricingStructuredData: structured } = await import('../../src/runtime/billing/utils/pricing-seo')
   return {
     usePricing: () => ({ plans: computed(() => PLANS), packs: computed(() => PACKS), structuredData: computed(() => structured({ plans: PLANS, packs: PACKS })) }),
   }
 })
 // The page's own parts stand in: what is checked here is its head.
-vi.mock('../../src/runtime/vue/components/billing/PricingTable.vue', () => ({ default: defineComponent({ render: () => h('div') }) }))
-vi.mock('../../src/runtime/vue/components/shell/PageFrame.vue', () => ({ default: defineComponent({ setup: (_props, { slots }) => () => h('main', slots.default?.()) }) }))
+vi.mock('../../src/runtime/billing/components/PricingTable.vue', () => ({ default: defineComponent({ render: () => h('div') }) }))
+vi.mock('../../src/runtime/shell/components/PageFrame.vue', () => ({ default: defineComponent({ setup: (_props, { slots }) => () => h('main', slots.default?.()) }) }))
 
-const { default: PricingPage } = await import('../../src/runtime/vue/pages/pricing.vue')
+const { default: PricingPage } = await import('../../src/runtime/pages/pricing.vue')
 
 /** The head the page set: its meta, resolved, and its structured data, as the head manager gets it. */
 function head() {

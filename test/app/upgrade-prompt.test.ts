@@ -4,7 +4,7 @@ import { flushPromises } from '@vue/test-utils'
 import { clearNuxtData } from '#app'
 import type { PricedPlan } from '#hub/billing-records'
 import { createBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
-import UpgradePrompt from '../../src/runtime/vue/components/billing/UpgradePrompt.vue'
+import UpgradePrompt from '../../src/runtime/billing/components/UpgradePrompt.vue'
 import { registerComponents } from '../helpers/register-components'
 
 await registerComponents('UpgradePrompt')

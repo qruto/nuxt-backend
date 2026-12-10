@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
-import type { UseInstallPromptReturn } from '../../src/runtime/vue/composables/use-install-prompt'
+import type { UseInstallPromptReturn } from '../../src/runtime/email/composables/use-install-prompt'
 
 // useInstallPrompt on the browser's install events: Chromium's
 // `beforeinstallprompt` hands over a dialog the app's button opens once,
@@ -42,7 +42,7 @@ let listenForInstallPrompt: () => void
 
 beforeEach(async () => {
   vi.resetModules()
-  ;({ useInstallPrompt, listenForInstallPrompt } = await import('../../src/runtime/vue/composables/use-install-prompt'))
+  ;({ useInstallPrompt, listenForInstallPrompt } = await import('../../src/runtime/email/composables/use-install-prompt'))
   displayMode()
 })
 
@@ -184,7 +184,7 @@ describe('useInstallPrompt', () => {
 // module loads, with the client bundle, before any plugin runs.
 describe('the install plugins', () => {
   it('keep the event from the moment the client bundle loads, before any plugin runs', async () => {
-    await import('../../src/runtime/vue/plugins/install-prompt.client')
+    await import('../../src/runtime/plugins/install-prompt.client')
     const event = installEvent('accepted')
     window.dispatchEvent(event)
     expect(event.defaultPrevented).toBe(false)
@@ -193,8 +193,8 @@ describe('the install plugins', () => {
 
   // Last: the banner's listener stays on the window.
   it('stop the browser\'s own banner with installable.browserBanner: false, as the event fires, and leave the dialog to the app', async () => {
-    await import('../../src/runtime/vue/plugins/install-banner.client')
-    await import('../../src/runtime/vue/plugins/install-prompt.client')
+    await import('../../src/runtime/plugins/install-banner.client')
+    await import('../../src/runtime/plugins/install-prompt.client')
     const event = installEvent('accepted')
     window.dispatchEvent(event)
     expect(event.defaultPrevented).toBe(true)

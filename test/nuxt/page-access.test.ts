@@ -42,10 +42,10 @@ vi.mock('nuxt-convex-module/client', async original => ({
 const { navigateTo } = vi.hoisted(() => ({ navigateTo: vi.fn((to: unknown) => to) }))
 mockNuxtImport('navigateTo', () => navigateTo)
 
-const { pageAccessRules } = await import('../../src/runtime/vue/utils/page-rules')
-const { accessDenial, accessDeniedError, accessDeniedData, hiddenPageError, sitePath } = await import('../../src/runtime/vue/utils/page-access')
-const { serverSubject, tokenClaims } = await import('../../src/runtime/vue/utils/page-guard')
-const { default: middleware } = await import('../../src/runtime/vue/middleware/page-access')
+const { pageAccessRules } = await import('../../src/runtime/auth/utils/page-rules')
+const { accessDenial, accessDeniedError, accessDeniedData, hiddenPageError, sitePath } = await import('../../src/runtime/auth/utils/page-access')
+const { serverSubject, tokenClaims } = await import('../../src/runtime/auth/utils/page-guard')
+const { default: middleware } = await import('../../src/runtime/middleware/page-access')
 
 /** A route as the router hands it to a middleware: the matched records' meta, a parent's first. */
 function route(fullPath: string, ...metas: Array<Record<string, unknown>>): RouteLocationNormalized {

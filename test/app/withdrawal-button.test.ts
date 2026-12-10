@@ -4,12 +4,12 @@ import { enableAutoUnmount, flushPromises, type VueWrapper } from '@vue/test-uti
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { backendError } from '#hub/errors'
 import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
-import { useWithdrawal, type UseWithdrawalReturn } from '../../src/runtime/vue/composables/use-withdrawal'
+import { useWithdrawal, type UseWithdrawalReturn } from '../../src/runtime/billing/composables/use-withdrawal'
 import { registerComponents } from '../helpers/register-components'
 import { inRuntimeLocale } from '../helpers/runtime-locale'
 
 await registerComponents('WithdrawalButton')
-const { default: WithdrawalButton } = await import('../../src/runtime/vue/components/billing/WithdrawalButton.vue')
+const { default: WithdrawalButton } = await import('../../src/runtime/billing/components/WithdrawalButton.vue')
 
 // <WithdrawalButton> over the backend mock: shown only for a purchase inside
 // its 14 days, "Withdraw from contract here" opens a confirm step, and the

@@ -6,16 +6,16 @@ import { clearNuxtData, useRouter, useState } from '#app'
 import { backendError } from '#hub/errors'
 import type { PricedPlan, Pricing } from '#hub/billing-records'
 import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
-import { useGiftForm, type UseGiftFormReturn } from '../../src/runtime/vue/composables/use-gift-form'
+import { useGiftForm, type UseGiftFormReturn } from '../../src/runtime/billing/composables/use-gift-form'
 import { registerComponents } from '../helpers/register-components'
 import { inRuntimeLocale } from '../helpers/runtime-locale'
 import { serverRender } from '../helpers/server-render'
 
 // Where the provider's page opens: nowhere, here.
-vi.mock('../../src/runtime/vue/utils/open-url', () => ({ openProviderUrl: vi.fn() }))
+vi.mock('../../src/runtime/billing/utils/open-url', () => ({ openProviderUrl: vi.fn() }))
 
 await registerComponents('GiftForm')
-const { default: GiftForm } = await import('../../src/runtime/vue/components/billing/GiftForm.vue')
+const { default: GiftForm } = await import('../../src/runtime/billing/components/GiftForm.vue')
 
 // The gift form over the backend mock: a credit pack or a plan pass whose
 // lengths are the plan's gift lengths at their live prices, the recipient,
