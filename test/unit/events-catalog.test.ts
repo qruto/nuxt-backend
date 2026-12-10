@@ -2,10 +2,10 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { BACKEND_EVENTS, deriveDeliveries, EVENT_LIST_MAX, eventProblem, eventReaders, eventRole, IN_APP_ONLY_AREAS, isBackendEventType } from '../../src/convex/events'
+import { BACKEND_EVENTS, deriveDeliveries, EVENT_LIST_MAX, eventProblem, eventReaders, eventRole, IN_APP_ONLY_AREAS, isBackendEventType } from '../../src/convex/events/catalog'
 import { findLabel, LABELS } from '#hub/labels'
 
-// The event catalog (src/convex/events.ts), held to its rules: every kind
+// The event catalog (src/convex/events/catalog.ts), held to its rules: every kind
 // named `<area>.<what happened>`, with fields a row may keep (no address, no
 // name), a write point that records it, a sentence the activity list reads
 // it by, and the channel matrix applied to what it derives.
@@ -27,28 +27,28 @@ const RESERVED: Record<string, string> = {
  * export and erasure, and the AI spend limit's pause.
  */
 const WRITE_POINTS = [
-  'src/convex/client/audit.ts',
-  'src/convex/client/devices.ts',
-  'src/convex/integrations/webhooks.ts',
-  'src/convex/integrations/authorization.ts',
-  'src/convex/integrations/flags.ts',
-  'src/convex/integrations/launch.ts',
-  'src/convex/client/launch-gate.ts',
-  'src/convex/integrations/waitlist.ts',
-  'src/convex/integrations/reports.ts',
-  'src/convex/integrations/billing/events.ts',
-  'src/convex/integrations/billing/checkout.ts',
-  'src/convex/integrations/billing/subscriptions.ts',
-  'src/convex/integrations/billing/history.ts',
-  'src/convex/integrations/billing/gifts.ts',
-  'src/convex/integrations/billing/passes.ts',
-  'src/convex/integrations/billing/lifecycle.ts',
-  'src/convex/integrations/ai/metering.ts',
-  'src/convex/integrations/ai/jobs.ts',
-  'src/convex/integrations/email.ts',
-  'src/convex/integrations/email-suppressions.ts',
-  'src/convex/integrations/announcements.ts',
-  'src/convex/integrations/account.ts',
+  'src/convex/auth/audit.ts',
+  'src/convex/auth/devices.ts',
+  'src/convex/auth/admin/webhooks.ts',
+  'src/convex/core/authorization.ts',
+  'src/convex/flags/index.ts',
+  'src/convex/access/index.ts',
+  'src/convex/auth/launch-gate.ts',
+  'src/convex/access/waitlist/index.ts',
+  'src/convex/ai/reports/index.ts',
+  'src/convex/billing/events.ts',
+  'src/convex/billing/checkout.ts',
+  'src/convex/billing/subscriptions.ts',
+  'src/convex/billing/history.ts',
+  'src/convex/billing/gifts.ts',
+  'src/convex/billing/passes.ts',
+  'src/convex/billing/lifecycle.ts',
+  'src/convex/ai/metering.ts',
+  'src/convex/ai/jobs.ts',
+  'src/convex/email/index.ts',
+  'src/convex/email/suppressions.ts',
+  'src/convex/email/announcements/index.ts',
+  'src/convex/auth/account/index.ts',
   'src/convex/components/backend/account.ts',
   'src/convex/components/backend/funnel.ts',
   'src/convex/components/backend/costs.ts',

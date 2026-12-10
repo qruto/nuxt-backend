@@ -6,7 +6,7 @@ import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { getBackendError } from '#hub/errors'
 import { setupAudit } from 'nuxt-backend/audit'
-import type { AnnouncementsConsole, LiveAnnouncement } from '../../src/convex/integrations/announcements'
+import type { AnnouncementsConsole, LiveAnnouncement } from '../../src/convex/email/announcements/index'
 import { setupEmail } from 'nuxt-backend/email'
 import { RECENT_SIGN_IN_SECONDS } from '#hub/constants'
 

@@ -1,20 +1,20 @@
 import { v } from 'convex/values'
-import { isSandboxAddress } from '../../delivery.js'
-import { isLive } from '../../environment.js'
+import { isSandboxAddress } from '../../core/delivery.js'
+import { isLive } from '../../core/environment.js'
 import {
   contactEmail,
   INBOX_CONSOLE_ROWS,
   newContactRef,
   newReplyToken,
-} from '../../inbound-rules.js'
-import { logBackend } from '../../log.js'
+} from '../../email/inbound/rules.js'
+import { logBackend } from '../../core/log.js'
 import type { Doc } from './_generated/dataModel.js'
 import { env, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
 import { resendClient } from './email.js'
 
 /**
  * The contact form and inbound mail: the component's half. The app layer
- * (`setupEmail`, `integrations/inbound.ts`) checks the caller, the bot check
+ * (`setupEmail`, `email/inbound/index.ts`) checks the caller, the bot check
  * and the limits, then writes here: a contact message is stored first and
  * its copy for the team queued in the same transaction (the email
  * component's queue retries it, so a provider outage never loses one); an

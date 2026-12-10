@@ -9,7 +9,7 @@
  *
  * @internal
  */
-import type { ReportedSubject } from '../../../../convex/integrations/reports'
+import type { ReportedSubject } from '../../../../convex/ai/reports/index'
 import AdminReportsDecision from './AdminReportsDecision.vue'
 import AdminReportsNotice from './AdminReportsNotice.vue'
 import type { ReportsTab } from './admin-reports-tab'

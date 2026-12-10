@@ -1,13 +1,13 @@
 import type { FunctionReference } from 'convex/server'
 import { computed, type ComputedRef, inject } from 'vue'
 import { ConvexAuthStateKey, useAction } from 'nuxt-convex-module/client'
-import type { InboxConsole, InboxRow } from '../../../convex/integrations/inbound.js'
+import type { InboxConsole, InboxRow } from '../../../convex/email/inbound/index.js'
 import { useActionState } from '../utils/action-state'
 import type { BackendError } from '../utils/backend-error'
 import { absentQuery, useLiveQuery } from '../utils/live-query'
 import { useBackendNamespace } from '../utils/namespace'
 
-export type { InboxConsole, InboxRow } from '../../../convex/integrations/inbound.js'
+export type { InboxConsole, InboxRow } from '../../../convex/email/inbound/index.js'
 
 /** The functions of `email.api` the Inbox tab reads and calls. */
 export interface InboxApiRefs {

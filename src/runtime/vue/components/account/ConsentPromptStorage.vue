@@ -10,7 +10,7 @@
  * @internal
  */
 import { useId } from 'vue'
-import type { StoragePurpose } from '../../../../convex/consent-rules.js'
+import type { StoragePurpose } from '../../../../convex/auth/account/consent.js'
 import type { LabelGroupOverrides } from '../../composables/use-labels'
 import { useLabels } from '../../composables/use-labels'
 

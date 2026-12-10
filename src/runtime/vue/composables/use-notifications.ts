@@ -2,8 +2,8 @@ import type { FunctionReference } from 'convex/server'
 import { computed, inject, toValue, type ComputedRef, type MaybeRefOrGetter } from 'vue'
 import { useBetterAuth } from 'nuxt-convex-module/better-auth/client'
 import { ConvexAuthStateKey, useMutation, usePaginatedQuery_experimental } from 'nuxt-convex-module/client'
-import type { MarkedRead, NotificationEntry, NotificationParty, NotificationsPage, UnreadCount } from '../../../convex/integrations/notifications'
-import { NOTIFICATION_KINDS, NOTIFICATION_PAGE_MAX, notificationLabelKey, notificationWordKeys } from '../../../convex/notifications'
+import type { MarkedRead, NotificationEntry, NotificationParty, NotificationsPage, UnreadCount } from '../../../convex/email/notifications/index'
+import { NOTIFICATION_KINDS, NOTIFICATION_PAGE_MAX, notificationLabelKey, notificationWordKeys } from '../../../convex/email/notifications/rules'
 import { useActionState } from '../utils/action-state'
 import { type BackendError, failureOf } from '../utils/backend-error'
 import { absentQuery, useLiveQuery } from '../utils/live-query'
@@ -13,7 +13,7 @@ import { formatBillingAmount } from './billing-format'
 import { useBackendPagePath } from './use-backend-page-path'
 import { type LabelGroupOverrides, useLabels } from './use-labels'
 
-export type { NotificationEntry, NotificationParty } from '../../../convex/integrations/notifications'
+export type { NotificationEntry, NotificationParty } from '../../../convex/email/notifications/index'
 
 /** One notification, worded for the person reading it. */
 export interface NotificationItem {

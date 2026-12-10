@@ -45,8 +45,8 @@ describe('package exports', () => {
 
   it('ships built convex runtime entrypoints from dist instead of src', () => {
     expect(packageJson.exports['./auth']).toEqual({
-      types: './dist/convex/client/index.d.ts',
-      default: './dist/convex/client/index.js',
+      types: './dist/convex/auth/index.d.ts',
+      default: './dist/convex/auth/index.js',
     })
     expect(packageJson.exports['./convex.config']).toEqual({
       types: './dist/convex/components/backend/convex.config.d.ts',

@@ -4,7 +4,7 @@ description: "How people hear from your app: the sign-in, workspace and gift ema
 kind: landing
 playground: /playground/notifications
 api: /docs/reference/api/email
-source: src/convex/integrations/email.ts
+source: src/convex/email/index.ts
 navigation:
   title: Overview
   icon: i-lucide-compass

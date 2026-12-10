@@ -1,5 +1,5 @@
 import { computed, toValue, type ComputedRef, type MaybeRefOrGetter } from 'vue'
-import { addMonths } from '../../../convex/catalog.js'
+import { addMonths } from '../../../convex/billing/catalog.js'
 import { useActionState } from '../utils/action-state'
 import type { BackendError } from '../utils/backend-error'
 import { toBillingDate } from './billing-format'

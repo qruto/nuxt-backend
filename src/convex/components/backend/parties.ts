@@ -1,7 +1,7 @@
 import { v } from 'convex/values'
 import type { QueryCtx } from './_generated/server.js'
 import type { Doc } from './_generated/dataModel.js'
-import { BACKEND_EVENTS, isBackendEventType } from '../../events.js'
+import { BACKEND_EVENTS, isBackendEventType } from '../../events/catalog.js'
 
 // How the audit trail and the notifications name people: the pseudonym an
 // erased account's id becomes, the names a page reads once, and whether an

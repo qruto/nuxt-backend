@@ -6,10 +6,10 @@ import { v } from 'convex/values'
 import { asUser, defineBackendTestApp, seedWorkspace } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { getBackendError } from '#hub/errors'
-import { type FunnelReport, weekOf } from '../../src/convex/funnel-rules'
+import { type FunnelReport, weekOf } from '../../src/convex/events/funnel'
 import { setupAdmin } from 'nuxt-backend/admin'
 import { type AuditPage, setupAudit, type SourceView } from 'nuxt-backend/audit'
-import { lifecycleSettings } from '../../src/convex/integrations/email-lifecycle'
+import { lifecycleSettings } from '../../src/convex/email/lifecycle/index'
 import { defineFlags, type ExperimentResult, type FlagOverride, type FlagValues, setupFlags } from 'nuxt-backend/flags'
 
 // The growth funnel over the mounted component: every event the app's

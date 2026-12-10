@@ -1,6 +1,6 @@
 import { computed, ref, useId } from 'vue'
-import type { AccessPhase, InviteKind, InviteStatus } from '../../../../convex/access-tickets'
-import type { AdmitResult } from '../../../../convex/integrations/launch'
+import type { AccessPhase, InviteKind, InviteStatus } from '../../../../convex/access/tickets'
+import type { AdmitResult } from '../../../../convex/access/index'
 import { formatBillingDate } from '../../composables/billing-format'
 import { useAccessAdmin } from '../../composables/use-access'
 import { useBackendPagePath } from '../../composables/use-backend-page-path'

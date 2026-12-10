@@ -8,15 +8,15 @@ import component, { asUser, defineBackendTestApp, seedWorkspace } from 'nuxt-bac
 import { api } from '#hub/component-api'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import schema from '#hub/component-schema'
-import { ACCOUNT_DATA_SOURCES, NO_PERSONAL_DATA } from '../../src/convex/account-data'
+import { ACCOUNT_DATA_SOURCES, NO_PERSONAL_DATA } from '../../src/convex/auth/account/data'
 import { ACCOUNT_EXPORT_LINK_MS, ACCOUNT_EXPORTS_PER_DAY, ERASURE_ATTEMPTS, ERASURE_PARTICIPANTS } from '../../src/convex/components/backend/account'
 import { getBackendError } from '#hub/errors'
 import { setupAccount } from 'nuxt-backend/account'
 import { setupAudit } from 'nuxt-backend/audit'
-import { addressDigest } from '../../src/convex/waitlist-rules'
+import { addressDigest } from '../../src/convex/access/waitlist/rules'
 import { unzipSync } from 'fflate'
 
-/** The late rounds the app's part of an erasure retries a participant in, past its quick retries (integrations/account.ts). */
+/** The late rounds the app's part of an erasure retries a participant in, past its quick retries (auth/account/index.ts). */
 const LATE_ROUNDS = 3
 
 // Export and complete erasure. First the component on its own: the erasure

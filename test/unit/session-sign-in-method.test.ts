@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { sessionClaims } from '../../src/convex/client/better-auth-options'
-import { sessionSignInMethod } from '../../src/convex/client/plugins'
-import { createAuthorization } from '../../src/convex/integrations/authorization'
+import { sessionClaims } from '../../src/convex/auth/better-auth-options'
+import { sessionSignInMethod } from '../../src/convex/auth/plugins'
+import { createAuthorization } from '../../src/convex/core/authorization'
 import { authFlow } from '../helpers/auth-flow'
 
 // How the person signed in to the session a call runs as: the session's own

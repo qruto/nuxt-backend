@@ -10,16 +10,16 @@ import { firstSentence, interfaceFields, tagItems, ts } from './source.mjs'
 
 /** The option types that carry hooks: the helper, the file, the interface and the prefix its members take. */
 const HOOK_SOURCES = [
-  ['setupAuth', 'src/convex/client/auth-types.ts', 'AuthIntegrations', ''],
-  ['setupBilling', 'src/convex/integrations/billing/types/setup.ts', 'SetupBillingConfig', ''],
-  ['setupEmail', 'src/convex/integrations/email.ts', 'SetupEmailOptions', ''],
-  ['setupEmail', 'src/convex/integrations/inbound.ts', 'InboundOptions', 'inbound.'],
-  ['setupAi', 'src/convex/integrations/ai/config.ts', 'AiCreditsConfig', 'credits.'],
-  ['setupAudit', 'src/convex/integrations/audit.ts', 'SetupAuditOptions', ''],
-  ['access.memberTickets', 'src/convex/integrations/launch.ts', 'MemberTicketsOptions', ''],
-  ['storage.shareable', 'src/convex/integrations/storage.ts', 'ShareableOptions', ''],
-  ['storage.acceptUpload', 'src/convex/integrations/storage.ts', 'AcceptUploadOptions', ''],
-  ['defineJobQueue', 'src/convex/integrations/ai/jobs.ts', 'DefineJobQueueOptions', ''],
+  ['setupAuth', 'src/convex/auth/types.ts', 'AuthIntegrations', ''],
+  ['setupBilling', 'src/convex/billing/types/setup.ts', 'SetupBillingConfig', ''],
+  ['setupEmail', 'src/convex/email/index.ts', 'SetupEmailOptions', ''],
+  ['setupEmail', 'src/convex/email/inbound/index.ts', 'InboundOptions', 'inbound.'],
+  ['setupAi', 'src/convex/ai/config.ts', 'AiCreditsConfig', 'credits.'],
+  ['setupAudit', 'src/convex/events/index.ts', 'SetupAuditOptions', ''],
+  ['access.memberTickets', 'src/convex/access/index.ts', 'MemberTicketsOptions', ''],
+  ['storage.shareable', 'src/convex/data/storage.ts', 'ShareableOptions', ''],
+  ['storage.acceptUpload', 'src/convex/data/storage.ts', 'AcceptUploadOptions', ''],
+  ['defineJobQueue', 'src/convex/ai/jobs.ts', 'DefineJobQueueOptions', ''],
 ]
 
 /** The items every `@guarantee` tag states, in the order the page shows them. */

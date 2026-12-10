@@ -1,15 +1,15 @@
 import { type EmailId, Resend, type SendEmailOptions, vStatus } from '@convex-dev/resend'
 import { type Infer, v } from 'convex/values'
-import { isSandboxAddress } from '../../delivery.js'
-import { isLive } from '../../environment.js'
-import { sendArgs } from '../../email-validators.js'
-import { backendError } from '../../errors.js'
+import { isSandboxAddress } from '../../core/delivery.js'
+import { isLive } from '../../core/environment.js'
+import { sendArgs } from '../../email/validators.js'
+import { backendError } from '../../core/errors.js'
 import { components, internal } from './_generated/api.js'
 import { action, env, internalAction, internalMutation, internalQuery, type MutationCtx, mutation, query } from './_generated/server.js'
-import { logBackend } from '../../log.js'
+import { logBackend } from '../../core/log.js'
 import { inTopic } from './preferences.js'
-import { createSandboxInboxCache, readSandboxMail, SandboxInboxError } from '../../sandbox-inbox.js'
-import { verifyWebhookSignature } from '../../webhook-signatures.js'
+import { createSandboxInboxCache, readSandboxMail, SandboxInboxError } from '../../email/sandbox-inbox.js'
+import { verifyWebhookSignature } from '../../core/webhook-signatures.js'
 
 /**
  * Email sending, served by the `backend` component itself via the nested Resend
@@ -615,7 +615,7 @@ const TRACKED_EMAIL_EVENTS = new Set([
  * → `403`; verified → the 8 status-tracked `email.*` types update the email's
  * delivery record (making `useEmailStatus()` reactive) and everything answers
  * `202` with the parsed type so the app layer can dispatch its handlers.
- * The one webhook verifier (`webhook-signatures.ts`, Standard Webhooks, which
+ * The one webhook verifier (`core/webhook-signatures.ts`, Standard Webhooks, which
  * Svix's scheme is) refuses a timestamp more than five minutes off either
  * way, so stale replays fail verification.
  */

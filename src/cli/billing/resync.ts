@@ -1,5 +1,5 @@
 import { ConvexCliError, runConvex } from '../../convex-cli'
-import { RESYNC_ENTITLEMENTS_FUNCTION } from '../../convex/constants'
+import { RESYNC_ENTITLEMENTS_FUNCTION } from '../../convex/core/constants'
 import { deploymentFlags } from '../../env-push'
 
 // `billing resync`: every billing entity's entitlements read again from the

@@ -1,6 +1,6 @@
 import type { FunctionHandle } from 'convex/server'
 import { v } from 'convex/values'
-import { backendError } from '../../errors.js'
+import { backendError } from '../../core/errors.js'
 import {
   mailboxOf,
   monthKey,
@@ -12,14 +12,14 @@ import {
   type ReferralFlag,
   type ReferralState,
   type ReferralVoidReason,
-} from '../../referral-rules.js'
-import { sha256Hex } from '../../tokens.js'
+} from '../../billing/referrals/rules.js'
+import { sha256Hex } from '../../core/tokens.js'
 import type { Doc } from './_generated/dataModel.js'
 import { internalMutation, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
 import { vReferralTerms } from './schema.js'
 import { keepWake } from './wake.js'
 import { attributeReferral } from './funnel.js'
-import { logBackend } from '../../log.js'
+import { logBackend } from '../../core/log.js'
 
 /**
  * The referral program: the component's half. Codes are program-wide: an

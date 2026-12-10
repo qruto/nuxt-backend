@@ -1,5 +1,5 @@
 import dedent from 'dedent'
-import { DEFAULT_BACKEND_PATHS } from './convex/paths'
+import { DEFAULT_BACKEND_PATHS } from './convex/core/paths'
 import { BRAND_FILE, renderBrandFile } from './brand-file'
 import { LABELS_FILE, renderLabelsFile } from './labels-file'
 import { PATHS_FILE, renderPathsFile } from './paths-file'

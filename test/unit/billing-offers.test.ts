@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { getBackendError } from '#hub/errors'
-import { createCatalogDiscounts, offerOf, promotionOf, refusedDiscount } from '../../src/convex/integrations/billing/discounts'
-import { buildPricing, type PricingSources } from '../../src/convex/integrations/billing/pricing'
+import { createCatalogDiscounts, offerOf, promotionOf, refusedDiscount } from '../../src/convex/billing/discounts'
+import { buildPricing, type PricingSources } from '../../src/convex/billing/pricing'
 import type { BillingCatalogDiscount } from '#hub/billing-records'
 
 // What a promotion takes off a price, which provider refusals are a

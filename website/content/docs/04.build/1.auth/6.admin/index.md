@@ -4,7 +4,7 @@ description: "Make the first administrator, then run /admin: every account and w
 kind: how-to
 capability: auth
 api: /docs/reference/api/admin
-source: src/convex/integrations/admin.ts
+source: src/convex/auth/admin/index.ts
 navigation:
   title: Admin console
   icon: i-lucide-user-cog

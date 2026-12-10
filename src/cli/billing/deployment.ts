@@ -1,5 +1,5 @@
-import { siteFromCloudUrl } from '../../convex/urls'
-import { billingEnvironment } from '../../convex/environment'
+import { siteFromCloudUrl } from '../../convex/core/urls'
+import { billingEnvironment } from '../../convex/core/environment'
 import { deploymentBackendEnvironment, deploymentEnvNames, deploymentFunctionSpec } from '../../env-push'
 import { isHttpUrl } from '../../preflight'
 import type { Environment } from './provider'

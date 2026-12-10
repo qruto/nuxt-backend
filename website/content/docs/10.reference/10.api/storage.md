@@ -209,7 +209,7 @@ What [Storage.acceptUpload](#acceptupload) runs around the content check: your c
 | <a id="quota"></a> `quota?` | \{ `files?`: [`StorageQuota`](#storagequota); `bytes?`: [`StorageQuota`](#storagequota); \} | How many files and how many bytes the billing entity (else the workspace, else the account) may keep. |
 | `quota.files?` | [`StorageQuota`](#storagequota) | - |
 | `quota.bytes?` | [`StorageQuota`](#storagequota) | - |
-| <a id="billing"></a> `billing?` | `Pick`\<[`Billing`](/docs/reference/api/billing#billing), `"requireEntity"` \| `"getQuota"` \| `"plansAllowing"`\> | The app's billing, which a quota key needs. |
+| <a id="billing"></a> `billing?` | `Pick`\<[`Billing`](/docs/reference/api/billing#billing-1), `"requireEntity"` \| `"getQuota"` \| `"plansAllowing"`\> | The app's billing, which a quota key needs. |
 | <a id="ratelimiter"></a> `rateLimiter?` | \{ `limit`: (`ctx`, `name`, `options`) => `Promise`\<\{ `ok`: `boolean`; `retryAfter?`: `number`; \}\>; \} | The app's rate limiter, whose `upload` limit bounds upload URLs. Default: the package's own, on `components.rateLimiter`. |
 | `rateLimiter.limit` | (`ctx`, `name`, `options`) => `Promise`\<\{ `ok`: `boolean`; `retryAfter?`: `number`; \}\> | - |
 

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vite
 import { Webhook } from 'standardwebhooks'
 import { setupEmail, type Email, type EmailComponents, type EmailWebhookEvent } from 'nuxt-backend/email'
 import { fakeCredential, signingSecret } from '../helpers/secrets'
-import { verifyWebhookSignature } from '../../src/convex/webhook-signatures'
+import { verifyWebhookSignature } from '../../src/convex/core/webhook-signatures'
 import {
   handleWebhookDelivery,
   parseSecretList,
@@ -12,7 +12,7 @@ import {
   type WebhookOutcome,
   type WebhookService,
   WEBHOOK_BODY_LIMIT,
-} from '../../src/convex/integrations/webhook-guard'
+} from '../../src/convex/core/webhook-guard'
 
 // Pins the fail-closed status table documented in webhook-guard.ts:
 //

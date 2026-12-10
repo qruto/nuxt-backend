@@ -1,10 +1,10 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { type BillingCatalog, isFreePlan, planProductKey, pricedIntervals } from '../../convex/catalog'
+import { type BillingCatalog, isFreePlan, planProductKey, pricedIntervals } from '../../convex/billing/catalog'
 import { meterUsageFindings } from './doctor'
-import { billingProviderName, isAdapterProvider } from '../../convex/integrations/billing/providers/index'
-import type { BillingProviderName } from '../../convex/integrations/billing/providers/types'
+import { billingProviderName, isAdapterProvider } from '../../convex/billing/providers/index'
+import type { BillingProviderName } from '../../convex/billing/providers/types'
 import { finding, type PreflightFinding } from '../../findings'
 import { resolveFunctionsDir } from '../../scaffold'
 

@@ -1,5 +1,5 @@
 import { defineEventHandler } from 'nuxt/server'
-import { PUSH_WORKER_SCOPE } from '../../convex/web-push'
+import { PUSH_WORKER_SCOPE } from '../../convex/email/notifications/web-push'
 import { PUSH_WORKER_SOURCE } from './push-worker-source'
 
 // `/_backend/push/worker.js`: the service worker web push needs on Chromium,

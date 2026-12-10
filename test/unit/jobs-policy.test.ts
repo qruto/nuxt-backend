@@ -13,8 +13,8 @@ import {
   succeeded,
   throttled,
   windowStartOf,
-} from '../../src/convex/jobs-policy'
-import { classifyStepError, EMPTY_ATTEMPTS, emptiedForSafety, failurePayload, isPassing, retryAfterOf, upstreamErrorOf } from '../../src/convex/integrations/ai/job-errors'
+} from '../../src/convex/ai/jobs-policy'
+import { classifyStepError, EMPTY_ATTEMPTS, emptiedForSafety, failurePayload, isPassing, retryAfterOf, upstreamErrorOf } from '../../src/convex/ai/job-errors'
 import { backendError } from '#hub/errors'
 
 // The queue's policy as plain functions: the define-time checks, the

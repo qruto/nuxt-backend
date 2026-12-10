@@ -5,7 +5,7 @@ import type { TestConvex } from 'convex-test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import type { BillingCatalog } from '#hub/catalog'
 import { getBackendError } from '#hub/errors'
-import type { Billing } from '../../src/convex/integrations/billing/types/surface'
+import type { Billing } from '../../src/convex/billing/types/surface'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 
 // The flows every adapter provider must carry the same way, run against a

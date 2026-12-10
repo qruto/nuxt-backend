@@ -4,7 +4,7 @@ import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { makeFunctionReference } from 'convex/server'
 import { backendError } from '#hub/errors'
-import type { LiveAnnouncement } from '../../src/convex/integrations/announcements'
+import type { LiveAnnouncement } from '../../src/convex/email/announcements/index'
 import { createBackendMock, resetBackendMock } from 'nuxt-backend/test-utils'
 import { useAnnouncements, useAnnouncementsAdmin, type AnnouncementsApiRefs, type UseAnnouncementsReturn } from '../../src/runtime/vue/composables/use-announcements'
 

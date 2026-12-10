@@ -49,10 +49,10 @@ The billing period a meter's credited units belong to.
 | <a id="cycle"></a> `cycle` | `ComputedRef`\<[`CreditCycle`](#creditcycle) \| `null` \| `undefined`\> | The billing cycle these credits belong to: `undefined` while loading, `null` for a meter with no cycle at all (credits bought as a one-time pack), otherwise the current period. |
 | <a id="expiresatcycleend"></a> `expiresAtCycleEnd` | `ComputedRef`\<`boolean` \| `undefined`\> | Whether the remaining balance expires at [CreditCycle.end](#end) — `true` only when every benefit crediting the meter is known not to roll over and a cycle end is known. `undefined` while loading; `false` when any of the credits carry over (a pack bought on top of a plan's allowance), or the provider has not said. |
 | <a id="meterid"></a> `meterId` | `ComputedRef`\<`string` \| `undefined`\> | The resolved meter id (the one read above) — pass it to your server-side spend. |
-| <a id="unit"></a> `unit` | `ComputedRef`\< \| [`MeterUnit`](/docs/reference/api/billing#meterunit) \| `undefined`\> | What the meter counts, as the catalog's `meters.<key>.unit` names it; `undefined` without one, or while loading (the packaged labels then say "credits"). |
+| <a id="unit"></a> `unit` | `ComputedRef`\<[`MeterUnit`](/docs/reference/api/billing#meterunit) \| `undefined`\> | What the meter counts, as the catalog's `meters.<key>.unit` names it; `undefined` without one, or while loading (the packaged labels then say "credits"). |
 | <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` until credit balances have loaded (`false` once the read failed). |
 | <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while `topUp` or `refresh` runs. |
-| <a id="error"></a> `error` | `ComputedRef`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last action failed, else why the balances could not be read, else `null`. |
+| <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last action failed, else why the balances could not be read, else `null`. |
 | <a id="topup"></a> `topUp` | (`productIds`, `options?`) => `Promise`\<`string`\> | Buy a credit pack (a one-time product) via checkout — returns the URL. Rejects on failure, which `error` also holds. |
 | <a id="refresh"></a> `refresh` | () => `Promise`\<`void`\> | Refresh the cached balance from the provider (e.g. right after a top-up completes). Rejects on failure, and when the backend does not export `syncEntitlements`. |
 

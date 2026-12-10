@@ -1,5 +1,5 @@
 import type { BetterAuthClientPlugin } from 'better-auth/client'
-import { CHALLENGE_HEADER, HUMAN_PROOF_ROUTE, isProtectedAuthPath, PROTECTED_AUTH_ROUTES } from '../../../convex/proof.js'
+import { CHALLENGE_HEADER, HUMAN_PROOF_ROUTE, isProtectedAuthPath, PROTECTED_AUTH_ROUTES } from '../../../convex/core/proof.js'
 
 // The browser's half of bot protection: what the app's runtime config says
 // this browser does, the auth client plugin that answers the challenge on

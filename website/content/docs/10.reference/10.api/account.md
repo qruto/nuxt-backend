@@ -12,6 +12,21 @@ navigation:
 
 ## Interfaces
 
+### ConsentDeclaration
+
+One consent an app declares in `setupAccount({ consents })`.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="version"></a> `version` | `string` | The document's or opt-in's version. Raise it when the text changes, and everyone is asked again. |
+| <a id="url"></a> `url?` | `string` | Where the document lives. Every prompt links to it. |
+| <a id="required"></a> `required?` | `boolean` | `true`: a person must accept it to use the app, so sign-up asks for it. Otherwise it is an opt-in. |
+| <a id="title"></a> `title?` | `string` | What the prompt calls it. Default: the `consent.kinds.<kind>` label, else the kind with spaces. |
+
+***
+
 ### AccountDataRecord
 
 One participant of export and erasure: a store of personal data the package keeps.
@@ -29,21 +44,6 @@ One participant of export and erasure: a store of personal data the package keep
 | <a id="erasurenote"></a> `erasureNote` | `string` | How an erasure treats them, and why, in a sentence. |
 | <a id="retention"></a> `retention` | `string` | How long they are kept otherwise. |
 | <a id="exported"></a> `exported` | `boolean` | Whether an export includes them. |
-
-***
-
-### ConsentDeclaration
-
-One consent an app declares in `setupAccount({ consents })`.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="version"></a> `version` | `string` | The document's or opt-in's version. Raise it when the text changes, and everyone is asked again. |
-| <a id="url"></a> `url?` | `string` | Where the document lives. Every prompt links to it. |
-| <a id="required"></a> `required?` | `boolean` | `true`: a person must accept it to use the app, so sign-up asks for it. Otherwise it is an opt-in. |
-| <a id="title"></a> `title?` | `string` | What the prompt calls it. Default: the `consent.kinds.<kind>` label, else the kind with spaces. |
 
 ***
 
@@ -307,36 +307,6 @@ The `backend` component as export and erasure read it.
 
 ## Type Aliases
 
-### ErasureAction
-
-```ts
-type ErasureAction = "deleted" | "pseudonymized" | "anonymized" | "expires" | "kept";
-```
-
-How an erasure treats a participant's rows.
-
-***
-
-### ErasureKey
-
-```ts
-type ErasureKey = "account" | "email" | "entity";
-```
-
-What a participant's rows are found by.
-
-***
-
-### AccountDataSourceKey
-
-```ts
-type AccountDataSourceKey = keyof typeof ACCOUNT_DATA_SOURCES;
-```
-
-A participant of the package's own, by key.
-
-***
-
 ### ConsentDeclarations
 
 ```ts
@@ -364,6 +334,36 @@ type StorageChoice = Partial<Record<StoragePurpose, boolean>>;
 ```
 
 A person's choice, by purpose: `true` allowed, `false` declined.
+
+***
+
+### ErasureAction
+
+```ts
+type ErasureAction = "deleted" | "pseudonymized" | "anonymized" | "expires" | "kept";
+```
+
+How an erasure treats a participant's rows.
+
+***
+
+### ErasureKey
+
+```ts
+type ErasureKey = "account" | "email" | "entity";
+```
+
+What a participant's rows are found by.
+
+***
+
+### AccountDataSourceKey
+
+```ts
+type AccountDataSourceKey = keyof typeof ACCOUNT_DATA_SOURCES;
+```
+
+A participant of the package's own, by key.
 
 ***
 

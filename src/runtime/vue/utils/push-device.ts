@@ -8,9 +8,9 @@
  */
 import { watch } from 'vue'
 import { settledSessionKey } from './local-sign-out'
-import { PUSH_WORKER_SCOPE, PUSH_WORKER_URL } from '../../../convex/web-push'
+import { PUSH_WORKER_SCOPE, PUSH_WORKER_URL } from '../../../convex/email/notifications/web-push'
 
-export { PUSH_WORKER_SCOPE, PUSH_WORKER_URL } from '../../../convex/web-push'
+export { PUSH_WORKER_SCOPE, PUSH_WORKER_URL } from '../../../convex/email/notifications/web-push'
 
 /** How a browser takes push: Declarative Web Push (Safari 18.4 and later, no worker) or a service worker. */
 export type PushDevice = 'declarative' | 'worker'

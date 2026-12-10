@@ -12,7 +12,7 @@ import { backendError, getBackendError } from '#hub/errors'
 import { setupAi } from 'nuxt-backend/ai'
 import type { Billing } from 'nuxt-backend/billing'
 import { setupRateLimiter } from 'nuxt-backend/rate-limit'
-import { TEST_MODEL_USD, testEmbeddingModel, testModel } from '../../src/convex/test-models'
+import { TEST_MODEL_USD, testEmbeddingModel, testModel } from '../../src/convex/ai/test-models'
 
 // ai.chat and ai.knowledge end to end, the way backend/chat.ts and
 // backend/knowledge.ts use them: a send reserves the reply's estimate in the

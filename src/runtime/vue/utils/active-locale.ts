@@ -1,6 +1,6 @@
 import { computed, type ComputedRef } from 'vue'
 import { tryUseNuxtApp } from '#imports'
-import { normalizeLocale } from '../../../convex/locale.js'
+import { normalizeLocale } from '../../../convex/core/locale.js'
 import { intlLocale } from './intl'
 
 /** A locale as `@nuxtjs/i18n` lists it in `locales`: a code, or an object with its display name. */

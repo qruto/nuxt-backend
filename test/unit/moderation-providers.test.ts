@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getBackendError } from '#hub/errors'
-import { arachnidShield, azureContentSafety, azureReading, imageSize, openAiReading, TEST_MODERATION_PROVIDERS } from '../../src/convex/integrations/ai/moderation-providers'
-import { classifierReading, combineReadings, DEFAULT_THRESHOLDS, flaggedCategories, inGrayBand, requireThresholds, thresholdsFor } from '../../src/convex/integrations/ai/moderation-taxonomy'
+import { arachnidShield, azureContentSafety, azureReading, imageSize, openAiReading, TEST_MODERATION_PROVIDERS } from '../../src/convex/ai/moderation-providers'
+import { classifierReading, combineReadings, DEFAULT_THRESHOLDS, flaggedCategories, inGrayBand, requireThresholds, thresholdsFor } from '../../src/convex/ai/moderation-taxonomy'
 
 // The providers' answers in the shared categories: each scale normalised to
 // 0–1, and a category a provider cannot judge kept apart from one it judged

@@ -1,5 +1,5 @@
 import { runConvex } from '../convex-cli'
-import { ADMISSION_TTL_MS, ADMIT_BATCH_MAX, cleanAddresses, INVITE_LABEL_MAX } from '../convex/access-tickets'
+import { ADMISSION_TTL_MS, ADMIT_BATCH_MAX, cleanAddresses, INVITE_LABEL_MAX } from '../convex/access/tickets'
 import { deploymentFlags } from '../env-push'
 import { finding, type PreflightFinding } from '../findings'
 

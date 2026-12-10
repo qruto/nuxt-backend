@@ -41,7 +41,7 @@ import { fileURLToPath } from 'node:url'
 import { main } from '../src/cli/main.ts'
 import { COMMAND_CONTRACTS } from '../src/cli/contract.ts'
 import { REQUIRED_FUNCTION_EXPORTS } from '../src/contract.ts'
-import { BACKEND_ERRORS } from '../src/convex/errors.ts'
+import { BACKEND_ERRORS } from '../src/convex/core/errors.ts'
 import { BACKEND_ENV } from '../src/env-registry.ts'
 import { FINDINGS } from '../src/findings/index.ts'
 import { CAPABILITY_NAMES, capabilityOfEnv, CAPABILITIES } from '../src/capabilities/index.ts'
@@ -134,7 +134,7 @@ function cliCommands(command = main, path = []) {
 
 /** Each error code's sentence, from the list in the doc comment over BACKEND_ERRORS. */
 function errorMeanings() {
-  const text = read('src/convex/errors.ts')
+  const text = read('src/convex/core/errors.ts')
   const doc = text.slice(text.lastIndexOf('/**', text.indexOf('export const BACKEND_ERRORS')), text.indexOf('export const BACKEND_ERRORS'))
   const flat = doc.split('\n').map(line => line.replace(/^\s*\*\/?\s?/, '')).join('\n')
   return Object.fromEntries([...flat.matchAll(/^- `(\w+)` — ([\s\S]*?)(?=\n- `|\n\s*$)/gm)].map(([, code, meaning]) => [code, oneLine(meaning).replace(/^\w/, letter => letter.toUpperCase())]))

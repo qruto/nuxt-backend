@@ -1,7 +1,7 @@
 import type { FunctionReference } from 'convex/server'
 import { computed, ref, type ComputedRef, type Ref } from 'vue'
 import { useMutation } from 'nuxt-convex-module/client'
-import type { AdminJobView, QueueChange } from '../../../convex/integrations/ai/jobs'
+import type { AdminJobView, QueueChange } from '../../../convex/ai/jobs'
 import { useActionState } from '../utils/action-state'
 import type { BackendError } from '../utils/backend-error'
 import { type CursorPages, useCursorPages } from '../utils/cursor-pages'
@@ -10,7 +10,7 @@ import { type BackendLabels, type LabelKey, useLabels } from './use-labels'
 import { useBackendNamespace } from '../utils/namespace'
 import { useReauthentication } from './use-reauthentication'
 
-export type { AdminJobView, QueueChange } from '../../../convex/integrations/ai/jobs'
+export type { AdminJobView, QueueChange } from '../../../convex/ai/jobs'
 
 /** A tier as the Queue tab shows it. */
 export interface QueueTier {

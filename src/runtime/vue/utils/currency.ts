@@ -1,4 +1,4 @@
-import { normalizeLocale, preferredLocale } from '../../../convex/locale.js'
+import { normalizeLocale, preferredLocale } from '../../../convex/core/locale.js'
 
 // The visitor's currency, as a pricing page guesses it before they choose:
 // the country the request comes from (the platform's geo header), else the

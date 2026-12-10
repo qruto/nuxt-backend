@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CONTACT_MESSAGE_MAX, CONTACT_MESSAGE_MIN } from '../../../../convex/inbound-rules'
+import { CONTACT_MESSAGE_MAX, CONTACT_MESSAGE_MIN } from '../../../../convex/email/inbound/rules'
 import { type UseContactFormReturn, useContactForm } from '../../composables/use-contact-form'
 import type { LabelGroupOverrides } from '../../composables/use-labels'
 import type { BackendError } from '../../utils/backend-error'

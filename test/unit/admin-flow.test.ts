@@ -4,8 +4,8 @@ import { admin } from 'better-auth/plugins'
 import { adminAc, defaultStatements, userAc } from 'better-auth/plugins/admin/access'
 import { IMPERSONATION_SESSION_SECONDS } from '#hub/constants'
 import { getBackendError } from '#hub/errors'
-import { administratorsOf, impersonationSeconds } from '../../src/convex/client/plugins'
-import { isAdministrator } from '../../src/convex/integrations/access'
+import { administratorsOf, impersonationSeconds } from '../../src/convex/auth/plugins'
+import { isAdministrator } from '../../src/convex/core/policy'
 import { authFlow } from '../helpers/auth-flow'
 
 // The administrator's routes, against real Better Auth (test/helpers/

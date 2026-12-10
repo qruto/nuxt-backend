@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { AGE_KIND, STORAGE_PURPOSES, type StoragePurpose } from '../../../../convex/consent-rules.js'
+import { AGE_KIND, STORAGE_PURPOSES, type StoragePurpose } from '../../../../convex/auth/account/consent.js'
 import type { LabelGroupOverrides } from '../../composables/use-labels'
 import { useLabels } from '../../composables/use-labels'
 import { type ConsentAsk, useConsents } from '../../composables/use-consents'

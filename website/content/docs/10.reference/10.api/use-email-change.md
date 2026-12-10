@@ -33,7 +33,7 @@ navigation:
 | <a id="newemail"></a> `newEmail` | `Ref`\<`string`\> | The address the account moves to. |
 | <a id="otp"></a> `otp` | `Ref`\<`string`\> | The code of the current step. |
 | <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while a step's call runs. |
-| <a id="error"></a> `error` | `Ref`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last step failed, or `null`: `invalid_input` on `email` for an address that does not pass, `rate_limited`, … Set it to `null` to clear it. |
+| <a id="error"></a> `error` | `Ref`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last step failed, or `null`: `invalid_input` on `email` for an address that does not pass, `rate_limited`, … Set it to `null` to clear it. |
 | <a id="retryafter"></a> `retryAfter` | `Ref`\<`number` \| `null`\> | Seconds until a rate-limited step can be retried; `null` otherwise. |
 | <a id="emailvalid"></a> `emailValid` | `ComputedRef`\<`boolean`\> | Whether `newEmail` passes `validateEmail` and differs from the current address. |
 | <a id="start"></a> `start` | () => `Promise`\<`void`\> | Email a code to the current address → `confirm-current`. |

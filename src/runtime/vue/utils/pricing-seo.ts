@@ -1,5 +1,5 @@
-import { CATALOG_INTERVALS } from '../../../convex/catalog.js'
-import { minorUnitDigits, toMajorUnits } from '../../../convex/money.js'
+import { CATALOG_INTERVALS } from '../../../convex/billing/catalog.js'
+import { minorUnitDigits, toMajorUnits } from '../../../convex/core/money.js'
 import type { Pricing } from '../composables/use-pricing'
 
 /** ISO 8601 durations of the intervals a plan is billed at. */

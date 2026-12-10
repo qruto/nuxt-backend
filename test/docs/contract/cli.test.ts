@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PACKAGE_MIGRATIONS } from '../../../src/convex/package-migrations'
+import { PACKAGE_MIGRATIONS } from '../../../src/convex/core/package-migrations'
 import { EMAIL_LIMITS, RATE_VOLUME } from '../../../src/cli/posture'
 import { HSTS_MIN_AGE } from '../../../src/cli/probes'
 import { FINDING_DOCS } from '../../../scripts/docs-lookups/index.mjs'

@@ -2,11 +2,11 @@ import type { FunctionReference } from 'convex/server'
 import { computed, type ComputedRef, inject, ref, type Ref, watch } from 'vue'
 import { useAsyncState } from '@vueuse/core'
 import { ConvexAuthStateKey, useConvex } from 'nuxt-convex-module/client'
-import type { AiCosts, PersonCost } from '../../../convex/integrations/ai/config'
+import type { AiCosts, PersonCost } from '../../../convex/ai/config'
 import { type BackendError, failureOf } from '../utils/backend-error'
 import { useBackendNamespace } from '../utils/namespace'
 
-export type { AiCosts, PersonCost } from '../../../convex/integrations/ai/config'
+export type { AiCosts, PersonCost } from '../../../convex/ai/config'
 
 /** The windows the Costs tab offers, in days; the first is the default. */
 export const COST_WINDOWS = [30, 7, 90] as const

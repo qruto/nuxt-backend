@@ -3,9 +3,9 @@ import { computed, inject, ref, watch, type ComputedRef, type Ref } from 'vue'
 import { useRoute } from '#imports'
 import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
 import { useAsyncQuery } from 'nuxt-convex-module/app'
-import type { AccessConsole, AccessPhaseState, AdmitResult, MemberTicket } from '../../../convex/integrations/launch'
-import type { AccessPhase, InviteKind, InviteStatus } from '../../../convex/access-tickets'
-import { normalizeShareCode } from '../../../convex/referral-rules'
+import type { AccessConsole, AccessPhaseState, AdmitResult, MemberTicket } from '../../../convex/access/index'
+import type { AccessPhase, InviteKind, InviteStatus } from '../../../convex/access/tickets'
+import { normalizeShareCode } from '../../../convex/billing/referrals/rules'
 import { useActionState } from '../utils/action-state'
 import { type BackendError, failureOf } from '../utils/backend-error'
 import { forgetInvite, keepInvite, keptInvite, takeInviteFromAddress } from '../utils/kept-invite'
@@ -15,8 +15,8 @@ import { useApiNamespace, useBackendNamespace } from '../utils/namespace'
 import { usePageOrigin } from '../utils/page-origin'
 import { useBackendPagePath } from './use-backend-page-path'
 
-export type { AccessConsole, AccessPhaseState, AdmitResult, MemberTicket } from '../../../convex/integrations/launch'
-export type { AccessPhase, InviteKind, InviteStatus } from '../../../convex/access-tickets'
+export type { AccessConsole, AccessPhaseState, AdmitResult, MemberTicket } from '../../../convex/access/index'
+export type { AccessPhase, InviteKind, InviteStatus } from '../../../convex/access/tickets'
 
 /** The functions re-exported from your `backend/access.ts`. */
 export interface AccessApiRefs {

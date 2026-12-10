@@ -4,7 +4,7 @@
  * something else, `init` scaffolds it empty, and `doctor` names a file that
  * is missing or out of date (`labels-file`).
  */
-import type { LabelTree } from './convex/label-format'
+import type { LabelTree } from './convex/labels/format'
 import type { PreflightFinding } from './findings'
 import { generatedFileFinding, generatedFileLocation, syncGeneratedFile } from './generated-file'
 import { LABELS_FILE, renderLabelsFile } from './labels-file'

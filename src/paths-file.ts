@@ -9,8 +9,8 @@
  * and checks it.
  */
 import { defu } from 'defu'
-import { DEFAULT_AUTH_ROUTE } from './convex/constants'
-import { BACKEND_PATH_KEYS, type BackendPaths } from './convex/paths'
+import { DEFAULT_AUTH_ROUTE } from './convex/core/constants'
+import { BACKEND_PATH_KEYS, type BackendPaths } from './convex/core/paths'
 import { normalizePagePath, resolvePagePath, type ModulePagesOptions } from './pages'
 
 /** The generated file's name, in the functions directory. */

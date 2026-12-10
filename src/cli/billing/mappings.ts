@@ -1,7 +1,7 @@
 import type { Polar } from '@polar-sh/sdk'
 import { customersGet } from '@polar-sh/sdk/funcs/customersGet.js'
 import { runConvex } from '../../convex-cli'
-import { isProviderNotFound } from '../../convex/integrations/billing/context'
+import { isProviderNotFound } from '../../convex/billing/context'
 import { deploymentFlags } from '../../env-push'
 import { finding, type PreflightFinding } from '../../findings'
 

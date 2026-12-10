@@ -10,11 +10,48 @@ import { describe, expect, it } from 'vitest'
 // description and examples.
 
 const root = fileURLToPath(new URL('../..', import.meta.url))
-const DIRS = ['src/convex', 'src/convex/integrations', 'src/convex/client', 'src/runtime/vue/composables', 'src/runtime/test-utils']
+const DIRS = [
+  'src/convex',
+  'src/convex/core',
+  'src/convex/core/monitoring',
+  'src/convex/auth',
+  'src/convex/auth/account',
+  'src/convex/auth/admin',
+  'src/convex/billing/referrals',
+  'src/convex/email',
+  'src/convex/email/announcements',
+  'src/convex/email/inbound',
+  'src/convex/email/lifecycle',
+  'src/convex/email/notifications',
+  'src/convex/email/preferences',
+  'src/convex/ai/reports',
+  'src/convex/data',
+  'src/convex/access',
+  'src/convex/access/waitlist',
+  'src/convex/flags',
+  'src/convex/events',
+  'src/convex/labels',
+  'src/runtime/vue/composables',
+  'src/runtime/test-utils',
+]
+// The entry files of the two domains whose other files are not held to this yet.
+const FILES = [
+  'src/convex/billing/index.ts',
+  'src/convex/billing/catalog.ts',
+  'src/convex/billing/launch.ts',
+  'src/convex/billing/test-billing.ts',
+  'src/convex/ai/index.ts',
+  'src/convex/ai/jobs-policy.ts',
+  'src/convex/ai/test-models.ts',
+  'src/convex/ai/test-moderation.ts',
+]
 
-const sources = DIRS.flatMap(dir => readdirSync(join(root, dir))
-  .filter(name => name.endsWith('.ts') && !name.endsWith('.d.ts'))
-  .map(name => join(root, dir, name)))
+const sources = [
+  ...DIRS.flatMap(dir => readdirSync(join(root, dir))
+    .filter(name => name.endsWith('.ts') && !name.endsWith('.d.ts'))
+    .map(name => join(root, dir, name))),
+  ...FILES.map(file => join(root, file)),
+]
 
 /** Exported functions with anything but a doc comment right above them. */
 function undocumented(source: string): string[] {

@@ -1,12 +1,12 @@
 /**
  * Reference › Backend › Errors: one entry per code of the error catalog
- * (BACKEND_ERRORS in src/convex/errors.ts), each at its own anchor, which
+ * (BACKEND_ERRORS in src/convex/core/errors.ts), each at its own anchor, which
  * `/e/<code>` lands on. The data fields and the status come from the
  * catalog, the label from the `errors` label group; how to handle a code is
  * written here, and a code added to the catalog needs its line.
  */
-import { BACKEND_ERRORS } from '../../src/convex/errors.ts'
-import { LABELS } from '../../src/convex/labels.ts'
+import { BACKEND_ERRORS } from '../../src/convex/core/errors.ts'
+import { LABELS } from '../../src/convex/labels/index.ts'
 import { blocks, code, table } from './markdown.mjs'
 
 /** What to do about each code, in one line. */

@@ -13,10 +13,10 @@ import resend from '@convex-dev/resend/test'
 import shardedCounter from '@convex-dev/sharded-counter/test'
 import workflow from '@convex-dev/workflow/test'
 import workpool from '@convex-dev/workpool/test'
-import { AUTH_TIME_CLAIM, IMPERSONATED_BY_CLAIM, SIGN_IN_METHOD_CLAIM, type SignInMethod } from './constants.js'
+import { AUTH_TIME_CLAIM, IMPERSONATED_BY_CLAIM, SIGN_IN_METHOD_CLAIM, type SignInMethod } from './core/constants.js'
 import schema from './components/backend/schema.js'
-import { installTestModels } from './test-models.js'
-import { installTestModerationProviders } from './test-moderation.js'
+import { installTestModels } from './ai/test-models.js'
+import { installTestModerationProviders } from './ai/test-moderation.js'
 
 const modules = import.meta.glob('./components/backend/**/*.ts')
 
@@ -814,7 +814,7 @@ export async function asUser<Schema extends AnySchema>(
  * `TEST_FAINT('violence')` faintly, and `TEST_KNOWN_ABUSE` matches the
  * known-abuse list.
  */
-export { TEST_FAINT, TEST_KNOWN_ABUSE, TEST_UNSAFE } from './test-moderation.js'
+export { TEST_FAINT, TEST_KNOWN_ABUSE, TEST_UNSAFE } from './ai/test-moderation.js'
 
 /**
  * The marker the mock safety classifier (a Llama Guard model's id under
@@ -822,8 +822,8 @@ export { TEST_FAINT, TEST_KNOWN_ABUSE, TEST_UNSAFE } from './test-moderation.js'
  * image's bytes is answered `unsafe` and `S7`. `[[unsafe]]` still
  * answers `S1`.
  */
-export { TEST_UNSAFE_CODE } from './test-models.js'
+export { TEST_UNSAFE_CODE } from './ai/test-models.js'
 
-export { stubBillingProvider, type StubBillingProviderOptions, type TestBillingProvider, type TestUsageEvent } from './test-billing.js'
+export { stubBillingProvider, type StubBillingProviderOptions, type TestBillingProvider, type TestUsageEvent } from './billing/test-billing.js'
 
 export default { register, schema, modules }

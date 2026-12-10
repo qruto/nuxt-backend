@@ -9,7 +9,7 @@ import schema from '#hub/component-schema'
 import { api, components, internal } from '#hub/component-api'
 import { getBackendError } from '#hub/errors'
 import { setupEmail, type EmailComponents, type EmailWebhookEvent } from 'nuxt-backend/email'
-import { WEBHOOK_BODY_LIMIT } from '../../src/convex/integrations/webhook-guard'
+import { WEBHOOK_BODY_LIMIT } from '../../src/convex/core/webhook-guard'
 
 // The backend component runs as the root app (see billing.test.ts) with the
 // nested Resend child registered at its real mount path (`resend`), so

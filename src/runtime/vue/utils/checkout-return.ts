@@ -2,7 +2,7 @@ import { inject, shallowRef } from 'vue'
 import type { LocationQuery } from 'vue-router'
 import { until } from '@vueuse/core'
 import { ConvexAuthStateKey, useAction } from 'nuxt-convex-module/client'
-import { CHECKOUT_RETURN_PARAM } from '../../../convex/constants.js'
+import { CHECKOUT_RETURN_PARAM } from '../../../convex/core/constants.js'
 import type { BillingApi } from '../composables/use-billing'
 import { useBackendNamespace } from './namespace'
 

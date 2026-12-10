@@ -75,7 +75,7 @@ observable way until configured (`nuxt-backend doctor` reports each):
 - `BACKEND_ENVIRONMENT` — the kind of deployment: `development`,
   `preview`, `sandbox` or `production`. `env push` derives it from the
   deployment; `sandbox` is the one value set by hand. Every mode follows
-  from it (see `src/convex/environment.ts`): email test mode and the
+  from it (see `src/convex/core/environment.ts`): email test mode and the
   billing sandbox everywhere but `production`, the local origins trusted
   and the sign-in codes logged on `development` alone, and the name the
   backend's reports carry. Unset, every provider stays in its test mode and

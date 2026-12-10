@@ -1,5 +1,5 @@
 import { computed, ref, type ComputedRef, type Ref } from 'vue'
-import { backendError } from '../../../convex/errors.js'
+import { backendError } from '../../../convex/core/errors.js'
 import { checkEmail, invalidInput, stepRunner } from '../utils/auth-steps'
 import { unwrapAuth } from '../utils/auth-result'
 import type { BackendError } from '../utils/backend-error'

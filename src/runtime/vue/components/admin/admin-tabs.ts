@@ -3,7 +3,7 @@ import { ANALYTICS_VIEWS, type AdminTabView } from './admin-views'
 
 // The admin console's tabs. The built-in ones are `ADMIN_TABS`, in the order
 // it shows them: adding one is one entry here and its label
-// (`admin.tabs.<key>` in src/convex/labels.ts), and the console, its
+// (`admin.tabs.<key>` in src/convex/labels/index.ts), and the console, its
 // keyboard, its `?tab=` address and its lazy loading come with the entry. A
 // tab that shows a registered component names it, so a same-named component
 // of the app's replaces it here too. The app's own tabs are pages under the

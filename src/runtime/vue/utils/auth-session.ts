@@ -6,7 +6,7 @@ import { signInMethod, useLastSignInState } from './last-sign-in'
 import { markLocalSignOut, sessionKey } from './local-sign-out'
 import { useActionState } from './action-state'
 import type { BackendError } from './backend-error'
-import { backendError } from '../../../convex/errors.js'
+import { backendError } from '../../../convex/core/errors.js'
 import { appRole, hasAnyRole } from './roles'
 import { credentialIdOf, signalUnknownCredential, signalUserDetails } from './passkey-signals'
 

@@ -1,6 +1,6 @@
 import { vi } from 'vitest'
-import { hmacSha256Hex } from '../../src/convex/integrations/billing/providers/http'
-import type { Billing } from '../../src/convex/integrations/billing/types/surface'
+import { hmacSha256Hex } from '../../src/convex/billing/providers/http'
+import type { Billing } from '../../src/convex/billing/types/surface'
 import { fakeCredential } from '../helpers/secrets'
 import { commerceSuite, json, stubApi, type FakeEvent } from './commerce-suite'
 

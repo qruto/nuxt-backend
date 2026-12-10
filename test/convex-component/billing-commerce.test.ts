@@ -4,8 +4,8 @@ import { componentsGeneric, defineSchema, makeFunctionReference, type FunctionRe
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import type { TestConvex } from 'convex-test'
 import type { BillingCatalog } from '#hub/catalog'
-import { hmacSha256Hex } from '../../src/convex/integrations/billing/providers/http'
-import type { Billing } from '../../src/convex/integrations/billing/types/surface'
+import { hmacSha256Hex } from '../../src/convex/billing/providers/http'
+import type { Billing } from '../../src/convex/billing/types/surface'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import { getBackendError } from '#hub/errors'
 

@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { BACKEND_PATH_KEYS, DEFAULT_BACKEND_PATHS } from '../../src/convex/paths'
+import { BACKEND_PATH_KEYS, DEFAULT_BACKEND_PATHS } from '../../src/convex/core/paths'
 import { BACKEND_PAGE_DEFS } from '../../src/pages'
 import { backendPathsOf, parsePathsFile, pathOption, pathsSourceOf, renderPathsFile } from '../../src/paths-file'
 import { pathsFileFinding, syncPathsFile } from '../../src/paths-sync'

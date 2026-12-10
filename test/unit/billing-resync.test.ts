@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { customersGetStateExternal } from '@polar-sh/sdk/funcs/customersGetStateExternal.js'
 import { type Billing, setupBilling } from 'nuxt-backend/billing'
-import { markRateLimited, providerRateLimit, retryAfterMs } from '../../src/convex/integrations/billing/rate-limit'
+import { markRateLimited, providerRateLimit, retryAfterMs } from '../../src/convex/billing/rate-limit'
 import { setupEmail } from 'nuxt-backend/email'
 
 // `billing resync` against a provider that answers 429: the sweep reads its

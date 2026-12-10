@@ -1,11 +1,11 @@
 /**
  * Auth › Access › Require a recent sign-in: the sensitive-action table
- * (SENSITIVE_ACTIONS in src/convex/sensitive-actions.ts) as two tables, the
+ * (SENSITIVE_ACTIONS in src/convex/core/sensitive-actions.ts) as two tables, the
  * auth routes and the scaffold's own functions, every row that asks for a
  * recent sign-in, refuses an administrator's visit or spends a limit. A row that does none of those (a read a visit may use) is
  * left out: it asks nothing of anyone.
  */
-import { SENSITIVE_ACTIONS } from '../../src/convex/sensitive-actions.ts'
+import { SENSITIVE_ACTIONS } from '../../src/convex/core/sensitive-actions.ts'
 import { blocks, code, table } from './markdown.mjs'
 
 /** How recent a sign-in a row takes, in words. */

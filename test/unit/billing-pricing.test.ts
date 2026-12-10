@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { featureKeyOf, grantsFeature } from '#hub/catalog'
-import { buildPricing, type PricingSources } from '../../src/convex/integrations/billing/pricing'
+import { buildPricing, type PricingSources } from '../../src/convex/billing/pricing'
 
 // `getPricing`'s reading of the products table, as a pure function: plans
 // grouped from their interval products, packs compared credit for credit,

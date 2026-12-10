@@ -1,14 +1,14 @@
 import type { FunctionReference } from 'convex/server'
 import { computed, inject, toValue, type ComputedRef, type MaybeRefOrGetter } from 'vue'
 import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
-import type { AuditEntry, AuditPage } from '../../../convex/integrations/audit'
+import type { AuditEntry, AuditPage } from '../../../convex/events/index'
 import type { BackendError } from '../utils/backend-error'
 import { useCursorPages } from '../utils/cursor-pages'
 import { absentQuery, type LiveQuery, useLiveQuery } from '../utils/live-query'
 import { useBackendNamespace } from '../utils/namespace'
 import { useReaderKey } from '../utils/reader'
 
-export type { AuditEntry, AuditParty } from '../../../convex/integrations/audit'
+export type { AuditEntry, AuditParty } from '../../../convex/events/index'
 
 /**
  * Whose activity to read:

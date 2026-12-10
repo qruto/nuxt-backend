@@ -164,7 +164,7 @@ describe('the version these docs describe', () => {
 })
 
 describe('the twins', () => {
-  const keys = { playground: '/playground/platform/email', api: '/docs/reference/api/email', source: 'src/convex/integrations/email.ts' }
+  const keys = { playground: '/playground/platform/email', api: '/docs/reference/api/email', source: 'src/convex/email/index.ts' }
   const pointers: Node = ['p', {}, 'Every page: ', ['a', { href: '/llms.txt' }, 'llms.txt'], ' · Skill for coding agents: ', ['a', { href: CORE_SKILL_URL }, CORE_SKILL.name]]
   // The twin's commands stay npm, and it says so once.
   const note: Node = ['p', {}, PM_NOTE]
@@ -179,7 +179,7 @@ describe('the twins', () => {
     expect(page.value[3]).toEqual(['ul', {},
       ['li', {}, ['a', { href: '/playground/platform/email' }, 'Try it live in the playground']],
       ['li', {}, ['a', { href: '/docs/reference/api/email' }, 'API reference']],
-      ['li', {}, ['a', { href: 'https://github.com/qruto/nuxt-backend/blob/main/src/convex/integrations/email.ts' }, 'Source']],
+      ['li', {}, ['a', { href: 'https://github.com/qruto/nuxt-backend/blob/main/src/convex/email/index.ts' }, 'Source']],
     ])
     expect(page.value[4]).toEqual(['p', {}, 'Text.'])
   })

@@ -1,6 +1,6 @@
 {
   "entry": "./flags",
-  "source": "src/convex/integrations/flags.ts",
+  "source": "src/convex/flags/index.ts",
   "kind": "convex",
   "exports": [
     "BACKEND_FLAGS",

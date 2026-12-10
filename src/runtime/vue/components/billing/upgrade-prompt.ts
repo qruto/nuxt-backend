@@ -1,4 +1,4 @@
-import { storageAllows, storageFromCookieHeader } from '../../../../convex/consent-rules'
+import { storageAllows, storageFromCookieHeader } from '../../../../convex/auth/account/consent'
 import type { PricedPlan } from '../../composables/use-pricing'
 
 /** What every slot of `<UpgradePrompt>` receives. */
@@ -40,7 +40,7 @@ export interface UpgradePromptSlots {
  * Where `<UpgradePrompt :cooldown>` keeps when it was dismissed, per person
  * and feature, in this browser: its local storage once the person allowed
  * the `preferences` purpose of optional storage, else the tab's session
- * storage, which ends with the tab (src/convex/legal.ts lists it).
+ * storage, which ends with the tab (src/convex/auth/account/legal.ts lists it).
  */
 const COOLDOWN_STORE = 'nuxt-backend:upgrade-dismissed'
 

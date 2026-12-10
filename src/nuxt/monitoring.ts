@@ -6,7 +6,7 @@ import { defu } from 'defu'
 import { computeDeployment } from '../deployment'
 import { readEnvFiles } from '../env-push'
 import { appMonitoringDsn, MONITORING_SDK, monitoringSdkVersion, sdkServesTunnel, SOURCE_MAP_ENV, TUNNEL_SDK_VERSION } from '../monitoring'
-import { HEALTH_ROUTE, LOCAL_LOG_ROUTE } from '../convex/constants'
+import { HEALTH_ROUTE, LOCAL_LOG_ROUTE } from '../convex/core/constants'
 import { logger } from './logger'
 
 // The monitoring layer in the Nuxt app: the error-reporting SDK, wired when

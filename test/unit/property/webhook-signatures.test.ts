@@ -2,8 +2,8 @@ import { createHmac } from 'node:crypto'
 import fc from 'fast-check'
 import { Webhook } from 'standardwebhooks'
 import { describe, expect, it } from 'vitest'
-import { parseSecretList, parseWebhookJson } from '../../../src/convex/integrations/webhook-guard'
-import { signatureHeaders, timestampFresh, verifyWebhookSignature, WEBHOOK_TOLERANCE_SECONDS } from '../../../src/convex/webhook-signatures'
+import { parseSecretList, parseWebhookJson } from '../../../src/convex/core/webhook-guard'
+import { signatureHeaders, timestampFresh, verifyWebhookSignature, WEBHOOK_TOLERANCE_SECONDS } from '../../../src/convex/core/webhook-signatures'
 
 // Property tests (fast-check) for the one verifier every webhook delivery
 // runs through (`verifyWebhookSignature`): Standard Webhooks signatures under

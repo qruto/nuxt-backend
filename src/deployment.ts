@@ -15,7 +15,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { siteFromCloudUrl } from './convex/urls'
+import { siteFromCloudUrl } from './convex/core/urls'
 import type { DevtoolsDeployment } from './devtools/rpc-types'
 
 /**

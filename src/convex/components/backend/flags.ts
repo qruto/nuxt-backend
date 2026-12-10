@@ -1,6 +1,6 @@
 import { v } from 'convex/values'
-import { backendError } from '../../errors.js'
-import { FLAG_ROWS_MAX } from '../../flags.js'
+import { backendError } from '../../core/errors.js'
+import { FLAG_ROWS_MAX } from '../../flags/rules.js'
 import { mutation, type MutationCtx, query } from './_generated/server.js'
 import { vFlagOverride } from './schema.js'
 

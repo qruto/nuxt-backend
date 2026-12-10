@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { organizationOptions } from '../../src/convex/client/workspaces'
+import { organizationOptions } from '../../src/convex/auth/workspaces'
 
 // The workspace hooks an app passes to setupAuth reach Better Auth's
 // organization plugin as its after-hooks, with the request's ctx and the

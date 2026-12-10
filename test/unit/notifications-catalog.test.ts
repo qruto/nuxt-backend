@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { BACKEND_EVENTS, IN_APP_ONLY_AREAS } from '../../src/convex/events'
+import { BACKEND_EVENTS, IN_APP_ONLY_AREAS } from '../../src/convex/events/catalog'
 import {
   declaredChannels,
   isAppPath,
@@ -14,9 +14,9 @@ import {
   notificationWordKeys,
   notifyProblem,
   planNotification,
-} from '../../src/convex/notifications'
-import { TRANSLATED_LOCALES } from '../../src/convex/label-format'
-import { LABEL_TRANSLATIONS } from '../../src/convex/label-translations'
+} from '../../src/convex/email/notifications/rules'
+import { TRANSLATED_LOCALES } from '../../src/convex/labels/format'
+import { LABEL_TRANSLATIONS } from '../../src/convex/labels/translations'
 import { LABELS } from '#hub/labels'
 
 // The notification policy against the event catalog: every kind that may

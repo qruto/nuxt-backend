@@ -5,7 +5,7 @@ import { v } from 'convex/values'
 import { defineBackendTestApp } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { setupEmail } from 'nuxt-backend/email'
-import { dmarcPolicy, type EmailSyncReport, REQUIRED_EMAIL_WEBHOOK_EVENTS } from '../../src/convex/integrations/email-sync'
+import { dmarcPolicy, type EmailSyncReport, REQUIRED_EMAIL_WEBHOOK_EVENTS } from '../../src/convex/email/sync'
 
 // `email sync`, `doctor --fix` and `env rotate EMAIL_WEBHOOK_SECRET` at the
 // provider's webhook: the sync points one webhook at the deployment's

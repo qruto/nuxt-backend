@@ -365,7 +365,7 @@ reports it: the state its app layer reads.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="billing"></a> `billing` | [`Billing`](/docs/reference/api/billing#billing) | **`Experimental`** The `setupBilling(...)` instance — supplies entity resolution + the credit spend. |
+| <a id="billing"></a> `billing` | [`Billing`](/docs/reference/api/billing#billing-1) | **`Experimental`** The `setupBilling(...)` instance — supplies entity resolution + the credit spend. |
 | <a id="model-2"></a> `model?` | `LanguageModel` | **`Experimental`** The model `ctx.model()` calls when an action names none: a `provider/model` id or a model object. See [AiModel](#aimodel). |
 | <a id="ratelimiter"></a> `rateLimiter?` | [`AiRateLimiter`](#airatelimiter) | **`Experimental`** Your `setupRateLimiter(...)` instance. Metered actions/streams check their named limit (default `'ai'`) per billing entity before reserving. Omit to leave them unthrottled. |
 | <a id="cors"></a> `cors?` | \{ `origin?`: `string`; \} | **`Experimental`** CORS origin for the stream endpoint. Defaults to the `SITE_URL` env var. |
@@ -652,6 +652,26 @@ The functions `setupAi` builds for the admin console, to re-export from `backend
 
 ***
 
+### JobTier
+
+**`Experimental`**
+
+One tier of the queue, as `defineJobQueue({ tiers })` declares it.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="feature"></a> `feature?` | `string` | **`Experimental`** The plan feature that puts a job in this tier. The last tier may leave it out and catch everyone else. |
+| <a id="headstart"></a> `headStart?` | `number` | **`Experimental`** How far up the line its jobs score, in ms. Default `0`. |
+| <a id="perowner"></a> `perOwner?` | `number` | **`Experimental`** Running jobs one owner of this tier may have. Default: the queue's `perOwner`. |
+| <a id="dedicated"></a> `dedicated?` | `number` | **`Experimental`** Slots of `concurrency` kept for this tier and the tiers listed above it. Default `0`. |
+| <a id="budget-1"></a> `budget?` | \{ `units`: `number`; `period`: `number`; \} | **`Experimental`** Credits of jobs one owner may queue per window. Default none. |
+| `budget.units` | `number` | - |
+| `budget.period` | `number` | - |
+
+***
+
 ### JobQueueComponents
 
 **`Experimental`**
@@ -707,7 +727,7 @@ Where a model's limit starts, and the range it adapts within, in calls a minute.
 | ------ | ------ | ------ |
 | <a id="ai-1"></a> `ai` | [`Ai`](#ai) | **`Experimental`** Your `setupAi(...)` instance: jobs share its billing, its model route, its `ai` rate limit and the `pause_ai` switch. |
 | <a id="concurrency"></a> `concurrency?` | `number` | **`Experimental`** How many jobs run at once across the app. Default `3`; the admin console changes it without a deploy. |
-| <a id="perowner"></a> `perOwner?` | `number` | **`Experimental`** Running jobs one owner may have, for a tier that sets none. Default `1`. |
+| <a id="perowner-1"></a> `perOwner?` | `number` | **`Experimental`** Running jobs one owner may have, for a tier that sets none. Default `1`. |
 | <a id="tiers"></a> `tiers?` | `Record`\<`string`, [`JobTier`](#jobtier)\> | **`Experimental`** What each plan gets in the line, best first. See [JobTier](#jobtier). |
 | <a id="models"></a> `models?` | `Record`\<`string`, [`JobModelLimit`](#jobmodellimit)\> | **`Experimental`** Where each model's limit starts. A model not listed starts at 6 calls a minute, between 1 and 30. |
 | <a id="stallafter"></a> `stallAfter?` | `number` | **`Experimental`** How long a running job may go without a sign of life before it fails and is refunded, in ms. Default 5 minutes. |
@@ -1448,26 +1468,6 @@ What `ctx.storeImage` records beside the image.
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="storeimage-2"></a> `storeImage` | (`file`, `options?`) => `Promise`\<`Id`\<`"_storage"`\>\> | **`Experimental`** Store an image a model made, with its content credentials: the IPTC source type in its XMP, a C2PA manifest signed with `PROVENANCE_PRIVATE_KEY`, and a provenance record of the models, the time and `inputs`. The image is kept in the `backend` component's storage as the job's owner's (the run's billing entity in a metered action), like an upload `storage.claim` kept: counted in the quota, listed in the owner's export and deleted with it. Resolves with its id there, typed as a storage id: read its URL through `storage.fileUrl`, `storage.signedUrl` or `getFileUrl`, never `ctx.storage.getUrl`, and delete it with `storage.release`. |
-
-***
-
-### JobTier
-
-**`Experimental`**
-
-One tier of the queue, as `defineJobQueue({ tiers })` declares it.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="feature"></a> `feature?` | `string` | **`Experimental`** The plan feature that puts a job in this tier. The last tier may leave it out and catch everyone else. |
-| <a id="headstart"></a> `headStart?` | `number` | **`Experimental`** How far up the line its jobs score, in ms. Default `0`. |
-| <a id="perowner-1"></a> `perOwner?` | `number` | **`Experimental`** Running jobs one owner of this tier may have. Default: the queue's `perOwner`. |
-| <a id="dedicated"></a> `dedicated?` | `number` | **`Experimental`** Slots of `concurrency` kept for this tier and the tiers listed above it. Default `0`. |
-| <a id="budget-1"></a> `budget?` | \{ `units`: `number`; `period`: `number`; \} | **`Experimental`** Credits of jobs one owner may queue per window. Default none. |
-| `budget.units` | `number` | - |
-| `budget.period` | `number` | - |
 
 ## Type Aliases
 

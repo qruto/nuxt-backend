@@ -9,7 +9,7 @@ import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-
 import type { BillingCatalog } from '#hub/catalog'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { getBackendError } from '#hub/errors'
-import { addMonths } from '../../src/convex/integrations/billing/passes'
+import { addMonths } from '../../src/convex/billing/passes'
 import { asUser, defineBackendTestApp, seedWorkspace } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
 

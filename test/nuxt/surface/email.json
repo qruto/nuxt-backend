@@ -1,6 +1,6 @@
 {
   "entry": "./email",
-  "source": "src/convex/integrations/email.ts",
+  "source": "src/convex/email/index.ts",
   "kind": "convex",
   "exports": [
     "ALL_EMAIL_EVENTS",

@@ -86,7 +86,7 @@ What [usePlanChange](#useplanchange) returns.
 | <a id="switchto"></a> `switchTo` | (`productId`) => `Promise`\<`void`\> | Switch to `productId` at once, past any confirmation, settling the period's difference now (`proration: 'invoice'`): the switch `changeOf` describes. |
 | <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` until the switch's prices are known (`false` without a plan to switch from, and once the read failed). |
 | <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while a switch or a gifted plan's checkout is on its way. |
-| <a id="error"></a> `error` | `ComputedRef`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last switch failed, else why the prices could not be read, else `null`. |
+| <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last switch failed, else why the prices could not be read, else `null`. |
 
 ## Type Aliases
 

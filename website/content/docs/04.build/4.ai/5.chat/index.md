@@ -5,7 +5,7 @@ kind: how-to
 capability: ai
 status: experimental
 api: /docs/reference/api/ai
-source: src/convex/integrations/ai/chat.ts
+source: src/convex/ai/chat.ts
 navigation:
   title: Chat
   icon: i-lucide-messages-square

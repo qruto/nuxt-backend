@@ -2,8 +2,8 @@
 import { computed, ref } from 'vue'
 import type { ProfilePreferencesSectionProps } from '../../parts'
 import { useLabels } from '../../composables/use-labels'
-import type { NotificationChannel } from '../../../../convex/notifications'
-import { notificationLabelKey } from '../../../../convex/notifications'
+import type { NotificationChannel } from '../../../../convex/email/notifications/rules'
+import { notificationLabelKey } from '../../../../convex/email/notifications/rules'
 import { useMeterUnit } from '../../utils/meter-unit'
 import { useProfileView } from './profile-settings'
 

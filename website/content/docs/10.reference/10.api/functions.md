@@ -12,24 +12,6 @@ navigation:
 
 ## Interfaces
 
-### CallerRule
-
-How a session was opened, for the functions that refuse some kinds. An
-impersonated session may read but not spend or change billing.
-
-#### Extended by
-
-- [`BillingAccessRule`](/docs/reference/api/billing#billingaccessrule)
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="impersonation"></a> `impersonation?` | `"refused"` \| `"allowed"` | A session an administrator opened by impersonating the caller: `'allowed'` unless refused. |
-| <a id="recentsignin"></a> `recentSignIn?` | `number` | How recent a sign-in it takes, in seconds since the person signed in to the session (`RECENT_SIGN_IN_SECONDS`, the package's ten minutes, for its own). An older one is refused as `reauthentication_required`, and so is a token that names no session or carries no `authTime`; an administrator's visit is refused as `forbidden` (reason `impersonating`): no sign-in of the person's own stands behind it. A mutation's or an action's rule only: a query is not rerun as time passes. |
-
-***
-
 ### FunctionUser
 
 The signed-in user, as read from identity claims.
@@ -124,8 +106,8 @@ account may call it.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="recentsignin-1"></a> `recentSignIn?` | `number` \| `boolean` | A sensitive action: `true` takes a sign-in from the last ten minutes (`RECENT_SIGN_IN_SECONDS`), a number from the last that many seconds. An older one is refused as `reauthentication_required`, which `useReauthentication` answers by asking the person to sign in again; an administrator's visit never passes. The `admin` tier's mutations and actions take a recent sign-in unless they say `false`. A query cannot take one: it is not rerun as time passes, so its window would not hold, and defining one that says so throws. |
-| <a id="impersonation-1"></a> `impersonation?` | `"refused"` \| `"allowed"` | `'refused'` refuses a session an administrator opened by impersonating the account (`forbidden`, reason `impersonating`): for a function where a person's money or access is at stake. `'allowed'`, the default, lets the visit in. The `admin` tier's mutations and actions refuse it always. |
+| <a id="recentsignin"></a> `recentSignIn?` | `number` \| `boolean` | A sensitive action: `true` takes a sign-in from the last ten minutes (`RECENT_SIGN_IN_SECONDS`), a number from the last that many seconds. An older one is refused as `reauthentication_required`, which `useReauthentication` answers by asking the person to sign in again; an administrator's visit never passes. The `admin` tier's mutations and actions take a recent sign-in unless they say `false`. A query cannot take one: it is not rerun as time passes, so its window would not hold, and defining one that says so throws. |
+| <a id="impersonation"></a> `impersonation?` | `"refused"` \| `"allowed"` | `'refused'` refuses a session an administrator opened by impersonating the account (`forbidden`, reason `impersonating`): for a function where a person's money or access is at stake. `'allowed'`, the default, lets the visit in. The `admin` tier's mutations and actions refuse it always. |
 
 ***
 
@@ -196,6 +178,24 @@ requireFeature(ctx, feature): Promise<void>;
 | <a id="ratelimiter"></a> `rateLimiter?` | [`FunctionsRateLimiter`](#functionsratelimiter) | Your `setupRateLimiter` instance, to guard the tiers' writes with `limits`. |
 | <a id="limits"></a> `limits?` | `Partial`\<`Record`\<`"admin"` \| `"workspace"` \| `"authed"`, `string`\>\> | A named rate limit per tier, spent on its **mutations and actions** (keyed by user id; queries are reads and spend none). `{ authed: 'write' }` with a matching limit in `setupRateLimiter`. `withRole` spends `authed`'s, and `withFeature` `workspace`'s. |
 | <a id="adminroles"></a> `adminRoles?` | `string`[] | App-wide roles that pass the `admin` tier. Default `['admin']`. |
+
+***
+
+### CallerRule
+
+How a session was opened, for the functions that refuse some kinds. An
+impersonated session may read but not spend or change billing.
+
+#### Extended by
+
+- [`BillingAccessRule`](/docs/reference/api/billing#billingaccessrule)
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="impersonation-1"></a> `impersonation?` | `"refused"` \| `"allowed"` | A session an administrator opened by impersonating the caller: `'allowed'` unless refused. |
+| <a id="recentsignin-1"></a> `recentSignIn?` | `number` | How recent a sign-in it takes, in seconds since the person signed in to the session (`RECENT_SIGN_IN_SECONDS`, the package's ten minutes, for its own). An older one is refused as `reauthentication_required`, and so is a token that names no session or carries no `authTime`; an administrator's visit is refused as `forbidden` (reason `impersonating`): no sign-in of the person's own stands behind it. A mutation's or an action's rule only: a query is not rerun as time passes. |
 
 ***
 

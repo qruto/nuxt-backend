@@ -9,9 +9,9 @@ import { buildCommandAdvice, deployHost, vercelEnvNames, type DeployHost } from 
 import { packageManagerOf, type PackageManager } from '../../src/cli/deploy/package-manager'
 import { migrationsOutcome, productionOrigin, runDeploy, type DeployDeps, type DeployReport } from '../../src/cli/deploy/run'
 import type { DeploymentMigrations } from '../../src/cli/upgrade/data'
-import { PACKAGE_MIGRATIONS, type PackageMigrationStatus } from '../../src/convex/package-migrations'
+import { PACKAGE_MIGRATIONS, type PackageMigrationStatus } from '../../src/convex/core/package-migrations'
 import { ALL_EMAIL_EVENTS } from 'nuxt-backend/email'
-import type { BackendEnvironment } from '../../src/convex/environment'
+import type { BackendEnvironment } from '../../src/convex/core/environment'
 import { finding } from '../../src/findings'
 
 // `nuxt-backend deploy` against stand-ins for Convex, Vercel and the two

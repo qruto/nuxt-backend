@@ -182,7 +182,7 @@ try {
   }
 
   // mkdist doubles the extension of a specifier that already ends in `.js`
-  // (a runtime file importing `../../../convex/errors.js` declared
+  // (a runtime file importing `../../../convex/core/errors.js` declared
   // `errors.js.js`), and the types behind it read as `any`. attw only follows
   // the export map, so a runtime declaration reached through an auto-import
   // gets its own check.
@@ -274,7 +274,7 @@ try {
   const homedInDir = (label, name) => Object.entries(optionalPeerDirs).some(([dir, peers]) => label.startsWith(dir) && peers.includes(name))
   // Optional peers the shipped code reaches only through `import()` inside a
   // `try`, from any entry: the AI SDK, loaded on the first model call
-  // (src/convex/integrations/ai/models.ts), whose absence turns
+  // (src/convex/ai/models.ts), whose absence turns
   // into a refusal that says to install it, never ERR_MODULE_NOT_FOUND; and
   // the Convex AI Gateway's provider, whose absence hands a model id to the
   // next route. A static import of one is still a phantom. Each maps to how a
@@ -292,7 +292,7 @@ try {
     // (src/nuxt/photos.ts), so its absence refuses the photo as unreadable, never ERR_MODULE_NOT_FOUND.
     ['heic-to', /(?:\bfrom|\bimport)\s*['"]heic-to(?:\/[^'"]*)?['"]/],
     // Convex's Agent and RAG components, loaded on the first `ai.chat` or `ai.knowledge` call
-    // (src/convex/integrations/ai/chat.ts, knowledge.ts), whose absence turns into a refusal that
+    // (src/convex/ai/chat.ts, knowledge.ts), whose absence turns into a refusal that
     // says to install the component; the test kit loads their helpers the same way.
     ['@convex-dev/agent', /(?:\bfrom|\bimport)\s*['"]@convex-dev\/agent(?:\/[^'"]*)?['"]/],
     ['@convex-dev/rag', /(?:\bfrom|\bimport)\s*['"]@convex-dev\/rag(?:\/[^'"]*)?['"]/],

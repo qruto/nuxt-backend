@@ -30,7 +30,7 @@ extend-exclude = [
   "src/runtime/locales/fr.json",
   "src/runtime/locales/ru.json",
   # Generated from those files by `pnpm generate` (scripts/label-messages.mjs).
-  "src/convex/label-translations.ts",
+  "src/convex/labels/translations.ts",
   "**/utils/email-messages.ts",
 ]
 
@@ -51,10 +51,10 @@ jod = "jod"
 # `activePendings` — the plural of the `pendingSpends` entries, not "pending".
 Pendings = "Pendings"
 # `COSE` — CBOR Object Signing and Encryption (RFC 9052), the signature format
-# of content credentials (src/convex/c2pa).
+# of content credentials (src/convex/ai/provenance).
 COSE = "COSE"
 cose = "cose"
-# `ALPH` — the WebP container's alpha chunk tag (src/convex/c2pa/formats.ts).
+# `ALPH` — the WebP container's alpha chunk tag (src/convex/ai/provenance/formats.ts).
 ALPH = "ALPH"
 # `Sie` — the German formal "you", named on the translation page.
 Sie = "Sie"

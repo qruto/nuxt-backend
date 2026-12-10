@@ -1,4 +1,4 @@
-import { LABELS } from '../../../convex/labels.js'
+import { LABELS } from '../../../convex/labels/index.js'
 
 // The English groups `useLabels` starts with where nothing loads them one by
 // one: a unit test, or Vue without Nuxt. In an app, the module loads this

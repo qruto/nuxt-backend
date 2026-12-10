@@ -2,14 +2,14 @@ import type { FunctionReference } from 'convex/server'
 import { computed, type ComputedRef, inject, type MaybeRefOrGetter, toValue, watch } from 'vue'
 import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
 import { useAsyncQuery } from 'nuxt-convex-module/app'
-import type { ExperimentResult, FlagValues } from '../../../convex/integrations/flags'
-import type { FlagOverride } from '../../../convex/flags'
+import type { ExperimentResult, FlagValues } from '../../../convex/flags/index'
+import type { FlagOverride } from '../../../convex/flags/rules'
 import { useAuthSession } from '../utils/auth-session'
 import type { BackendError } from '../utils/backend-error'
 import { absentQuery, diagnostics, useLiveQuery } from '../utils/live-query'
 import { useApiNamespace, useBackendNamespace } from '../utils/namespace'
 
-export type { ExperimentResult } from '../../../convex/integrations/flags'
+export type { ExperimentResult } from '../../../convex/flags/index'
 
 /** The functions of `flags.api` an experiment reads. */
 export interface ExperimentApiRefs {

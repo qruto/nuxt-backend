@@ -36,7 +36,7 @@ navigation:
 | ------ | ------ | ------ |
 | <a id="data"></a> `data` | `ComputedRef`\<`FunctionReturnType`\<`Query`\> \| `undefined`\> | The status your query returns: `undefined` until the first read lands, while paused, and after a failed read. |
 | <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` until the first read for the current id lands; `false` while paused. |
-| <a id="error"></a> `error` | `ComputedRef`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the read failed, or `null`. |
+| <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the read failed, or `null`. |
 
 ## Functions
 

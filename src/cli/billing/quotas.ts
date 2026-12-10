@@ -2,7 +2,7 @@ import type { Polar } from '@polar-sh/sdk'
 import { benefitsCreate } from '@polar-sh/sdk/funcs/benefitsCreate.js'
 import { benefitsUpdate } from '@polar-sh/sdk/funcs/benefitsUpdate.js'
 import { productsUpdateBenefits } from '@polar-sh/sdk/funcs/productsUpdateBenefits.js'
-import { type BillingCatalog, CATALOG_INTERVALS, type CatalogPlan, isSeatLikeQuota, planProductKey, planQuotasKey, QUOTA_KEY, QUOTA_METADATA_PREFIX } from '../../convex/catalog'
+import { type BillingCatalog, CATALOG_INTERVALS, type CatalogPlan, isSeatLikeQuota, planProductKey, planQuotasKey, QUOTA_KEY, QUOTA_METADATA_PREFIX } from '../../convex/billing/catalog'
 import { findPlanProduct, type ListedProduct } from './plans'
 import { type CatalogIds, isManaged, MANAGED_BY, type SyncLogEntry } from './provider'
 

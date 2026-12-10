@@ -2,8 +2,8 @@
 // carries, the environment and id-map shapes, the sync log entry, and the
 // drain over the provider's paginated list endpoints.
 
-import type { CatalogInterval } from '../../convex/catalog'
-import type { BillingCatalogDiscount, CatalogPassIds } from '../../convex/integrations/billing/types/records'
+import type { CatalogInterval } from '../../convex/billing/catalog'
+import type { BillingCatalogDiscount, CatalogPassIds } from '../../convex/billing/types/records'
 
 export const MANAGED_BY = 'nuxt-backend'
 

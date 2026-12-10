@@ -23,7 +23,7 @@ describe('the dev stub\'s aliases', () => {
   })
 
   it('point a subpath at its source, not under the repository root', () => {
-    expect(aliases['nuxt-backend/billing']).toBe(join(root, 'src/convex/integrations/billing.ts'))
+    expect(aliases['nuxt-backend/billing']).toBe(join(root, 'src/convex/billing/index.ts'))
     expect(aliases['nuxt-backend/app']).toBe(join(root, 'src/convex/app.ts'))
     expect(aliases['nuxt-backend/_generated/component']).toBe(join(root, 'src/convex/components/backend/_generated/component.ts'))
     expect(aliases['nuxt-backend']).toBe(join(root, 'src/module.ts'))
@@ -34,11 +34,11 @@ describe('the dev stub\'s aliases', () => {
     // Without the aliases the package name resolves to the repository root, which has no `billing`.
     const bare = createJiti(join(root, 'dist/cli.mjs'), { alias: { [pkg.name]: root } })
     await expect(bare.import(`${pkg.name}/billing`)).rejects.toThrow()
-    expect(jiti.esmResolve(`${pkg.name}/billing`)).toBe(pathToFileURL(join(root, 'src/convex/integrations/billing.ts')).href)
+    expect(jiti.esmResolve(`${pkg.name}/billing`)).toBe(pathToFileURL(join(root, 'src/convex/billing/index.ts')).href)
     expect(Object.keys(await jiti.import(`${pkg.name}/app`) as object)).toContain('backendEnv')
     // `auth` and `auth.config` are two exports with one prefix: each keeps its own file.
     expect(jiti.esmResolve(`${pkg.name}/auth.config`)).toBe(pathToFileURL(join(root, 'src/convex/auth.config.ts')).href)
-    expect(jiti.esmResolve(`${pkg.name}/auth`)).toBe(pathToFileURL(join(root, 'src/convex/client/index.ts')).href)
+    expect(jiti.esmResolve(`${pkg.name}/auth`)).toBe(pathToFileURL(join(root, 'src/convex/auth/index.ts')).href)
   })
 
   it('are what build.config.ts hands the stub', () => {

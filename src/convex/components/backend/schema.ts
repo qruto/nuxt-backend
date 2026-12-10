@@ -1,10 +1,10 @@
 import { defineSchema, defineTable } from 'convex/server'
 import { v } from 'convex/values'
-import { sendArgs } from '../../email-validators.js'
-import { vAnnouncementLink, vBroadcastDraft, vBroadcastState } from '../../announcements.js'
-import { vResolvedCaps } from '../../email-preferences.js'
-import { vFlowSettings } from '../../lifecycle-flows.js'
-import { vEventData } from '../../notifications.js'
+import { sendArgs } from '../../email/validators.js'
+import { vAnnouncementLink, vBroadcastDraft, vBroadcastState } from '../../email/announcements/rules.js'
+import { vResolvedCaps } from '../../email/preferences/rules.js'
+import { vFlowSettings } from '../../email/lifecycle/flows.js'
+import { vEventData } from '../../email/notifications/rules.js'
 
 // Schema for the default plugins: passkey + emailOTP + admin + organization
 // (+ convex plugin which pulls in jwt for Convex tokens + rateLimit).
@@ -34,13 +34,13 @@ export const tables = {
     lastLoginMethod: v.optional(v.union(v.null(), v.string())),
     // The language the person reads in (a language tag, `de`, `pt-BR`):
     // set at sign-up and on a language switch; every email they get is
-    // written in it (ACCOUNT_FIELDS, client/plugins.ts).
+    // written in it (ACCOUNT_FIELDS, auth/plugins.ts).
     locale: v.optional(v.union(v.null(), v.string())),
-    // Passkey-only accounts (client/passkey-only.ts): whether the account
+    // Passkey-only accounts (auth/passkey-only.ts): whether the account
     // refuses sign-in codes, and the keyed hash of its recovery code.
     passkeyOnly: v.optional(v.union(v.null(), v.boolean())),
     recoveryCodeHash: v.optional(v.union(v.null(), v.string())),
-    // The authenticator app (client/two-factor.ts): whether a sign-in code
+    // The authenticator app (auth/two-factor.ts): whether a sign-in code
     // is followed by the app's code.
     twoFactorEnabled: v.optional(v.union(v.null(), v.boolean())),
     // The app shell's two marks (onboarding.ts): when the account finished
@@ -71,7 +71,7 @@ export const tables = {
     // Passkey-only: a recovery session, which may only save a passkey.
     passkeyRecovery: v.optional(v.union(v.null(), v.boolean())),
     // How the person signed in to this session (`passkey`, `email-otp`),
-    // set once when it opens (SESSION_FIELDS, client/plugins.ts).
+    // set once when it opens (SESSION_FIELDS, auth/plugins.ts).
     signInMethod: v.optional(v.union(v.null(), v.string())),
   })
     .index('expiresAt', ['expiresAt'])
@@ -199,7 +199,7 @@ export const tables = {
 /**
  * Billing entitlement cache — the current user's active plans, granted benefits
  * (feature-gating) and credit-meter balances, synced from Polar by `setupBilling`
- * (see `src/convex/integrations/billing.ts`) and served reactively to
+ * (see `src/convex/billing/index.ts`) and served reactively to
  * `useFeatures()` / `useCredits()`.
  *
  * Kept inside this component so consumers add **nothing** to their own schema —
@@ -1139,7 +1139,7 @@ export const vRecordedEvent = vEventRow.extend({ id: v.string(), at: v.number() 
  */
 export const auditTables = {
   auditEvents: defineTable({
-    /** The event's type: a kind of the catalog (`src/convex/events.ts`), or the app's own under `app.`. */
+    /** The event's type: a kind of the catalog (`src/convex/events/catalog.ts`), or the app's own under `app.`. */
     type: v.string(),
     actorId: v.optional(v.string()),
     impersonatorId: v.optional(v.string()),
@@ -1166,7 +1166,7 @@ export const auditTables = {
     .index('impersonatorId', ['impersonatorId']),
 }
 
-/** A flag's stored override (see `src/convex/flags.ts`), as the component keeps and returns it. */
+/** A flag's stored override (see `src/convex/flags/rules.ts`), as the component keeps and returns it. */
 export const vFlagOverride = v.object({
   enabled: v.optional(v.boolean()),
   users: v.optional(v.array(v.string())),

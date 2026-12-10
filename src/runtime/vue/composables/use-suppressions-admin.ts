@@ -1,13 +1,13 @@
 import type { FunctionReference } from 'convex/server'
 import { computed, type ComputedRef, inject } from 'vue'
 import { ConvexAuthStateKey, useAction } from 'nuxt-convex-module/client'
-import type { Suppression, SuppressionsPage } from '../../../convex/integrations/email-suppressions.js'
+import type { Suppression, SuppressionsPage } from '../../../convex/email/suppressions.js'
 import { useActionState } from '../utils/action-state'
 import type { BackendError } from '../utils/backend-error'
 import { absentQuery, useLiveQuery } from '../utils/live-query'
 import { useBackendNamespace } from '../utils/namespace'
 
-export type { Suppression } from '../../../convex/integrations/email-suppressions.js'
+export type { Suppression } from '../../../convex/email/suppressions.js'
 
 /** The addresses the Suppressions tab lists: the newest page. */
 const PAGE_SIZE = 100

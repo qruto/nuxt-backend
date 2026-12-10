@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { applyProviderChanges, billingEndpointFindings, planEndpointChanges, planSettingChanges, providerClient, type ProviderOrganization } from '../../src/cli/billing/settings'
 import { changeConfirmation, fixProviderSettings, syncEmailOnFix } from '../../src/cli/provider-fix'
 import { BILLING_WEBHOOK_PROVISION_EVENTS, type BillingCatalog } from '#hub/catalog'
-import type { EmailSyncReport } from '../../src/convex/integrations/email-sync'
-import type { InboundSyncReport } from '../../src/convex/integrations/inbound'
+import type { EmailSyncReport } from '../../src/convex/email/sync'
+import type { InboundSyncReport } from '../../src/convex/email/inbound/index'
 
 // `doctor --fix` at the providers: what it recommends turning on (never
 // off, never seat settings), that an endpoint comes back on only once its

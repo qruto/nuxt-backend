@@ -4,8 +4,8 @@ import { join } from 'node:path'
 import { runCommand } from 'citty'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { envRotate, runRotate } from '../../src/cli/rotate'
-import { AUTH_SECRET_WINDOW_MS } from '../../src/convex/auth-secrets'
-import type { EmailSyncReport } from '../../src/convex/integrations/email-sync'
+import { AUTH_SECRET_WINDOW_MS } from '../../src/convex/core/secrets'
+import type { EmailSyncReport } from '../../src/convex/email/sync'
 import { createPolarFake, type PolarFake } from '../fixtures/polar-fake/server'
 
 // `nuxt-backend env rotate` with nothing injected but the clock: the

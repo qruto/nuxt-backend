@@ -1,6 +1,6 @@
 {
   "entry": "./monitoring",
-  "source": "src/convex/integrations/monitoring.ts",
+  "source": "src/convex/core/monitoring/index.ts",
   "kind": "convex",
   "exports": [
     "MONITORING_TAGS",

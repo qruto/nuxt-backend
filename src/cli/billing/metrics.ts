@@ -1,6 +1,6 @@
 import { Polar } from '@polar-sh/sdk'
 import { metricsLimits } from '@polar-sh/sdk/funcs/metricsLimits.js'
-import { providerClientOptions } from '../../convex/integrations/billing/provider-client'
+import { providerClientOptions } from '../../convex/billing/provider-client'
 import { finding, type PreflightFinding } from '../../findings'
 import type { Environment } from './provider'
 

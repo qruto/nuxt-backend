@@ -4,10 +4,10 @@ import { admin, emailOTP, lastLoginMethod, organization, twoFactor } from 'bette
 import { createApi } from '@convex-dev/better-auth'
 import { convex } from '@convex-dev/better-auth/plugins'
 import type { RegisteredMutation, RegisteredQuery } from 'convex/server'
-import { ACCOUNT_FIELDS, PASSKEY_ONLY_PLUGIN, SESSION_FIELDS } from '../../client/plugins.js'
-import { CLIENT_ADDRESS_PLUGIN_ID } from '../../client/client-address.js'
-import { SECRET_ROTATION_PLUGIN_ID } from '../../client/secret-rotation.js'
-import { TWO_FACTOR_STEP_PLUGIN_ID } from '../../client/two-factor.js'
+import { ACCOUNT_FIELDS, PASSKEY_ONLY_PLUGIN, SESSION_FIELDS } from '../../auth/plugins.js'
+import { CLIENT_ADDRESS_PLUGIN_ID } from '../../auth/client-address.js'
+import { SECRET_ROTATION_PLUGIN_ID } from '../../auth/secret-rotation.js'
+import { TWO_FACTOR_STEP_PLUGIN_ID } from '../../auth/two-factor.js'
 import { authSchema as schema } from './schema.js'
 
 /**
@@ -17,7 +17,7 @@ import { authSchema as schema } from './schema.js'
  * enable by default (convex + emailOTP + passkey + lastLoginMethod + admin +
  * organization + two-factor + passkey-only + the secret rotation + the client address) for minimal surface. ⚠ Keep this
  * plugin set aligned with the default set `buildAuthOptions` builds
- * (src/convex/client/better-auth-options.ts) —
+ * (src/convex/auth/better-auth-options.ts) —
  * a plugin enabled there but missing here leaves its tables out of the
  * adapter's derived schema.
  */

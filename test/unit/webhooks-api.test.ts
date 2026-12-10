@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { setupWebhooks, type SetupWebhooksOptions } from '../../src/convex/integrations/webhooks'
+import { setupWebhooks, type SetupWebhooksOptions } from '../../src/convex/auth/admin/webhooks'
 import { RECENT_SIGN_IN_SECONDS } from '#hub/constants'
 
 // The log's own module, setupWebhooks. `getWebhookDeliveries` serves the

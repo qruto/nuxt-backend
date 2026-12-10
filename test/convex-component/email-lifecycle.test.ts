@@ -6,7 +6,7 @@ import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { getBackendError } from '#hub/errors'
 import { setupEmail } from 'nuxt-backend/email'
-import type { EmailSyncReport } from '../../src/convex/integrations/email-sync'
+import type { EmailSyncReport } from '../../src/convex/email/sync'
 
 // The ready-made lifecycle flows and the provider's automations, as the app
 // declares them: `setupEmail({ lifecycle })` refuses a flow it cannot run as

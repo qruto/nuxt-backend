@@ -2,9 +2,9 @@ import type { FunctionReference } from 'convex/server'
 import { computed, ref, toValue, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
 import { navigateTo, useRequestHeaders, useRoute, useState } from '#imports'
 import { useAsyncQuery } from 'nuxt-convex-module/app'
-import { CATALOG_INTERVALS, type CatalogInterval } from '../../../convex/catalog.js'
-import { backendError } from '../../../convex/errors.js'
-import type { PricedPack, PricedPlan, PricedPromotion, Pricing } from '../../../convex/integrations/billing/types/records.js'
+import { CATALOG_INTERVALS, type CatalogInterval } from '../../../convex/billing/catalog.js'
+import { backendError } from '../../../convex/core/errors.js'
+import type { PricedPack, PricedPlan, PricedPromotion, Pricing } from '../../../convex/billing/types/records.js'
 import { failureOf, type BackendError } from '../utils/backend-error'
 import { useActiveLocale } from '../utils/active-locale'
 import { currencyCode, visitorCurrency } from '../utils/currency'
@@ -21,7 +21,7 @@ import { useBackendPagePath } from './use-backend-page-path'
 
 export type { PricingBindings } from '../utils/pricing-bindings'
 
-export type { PricedCredits, PricedOffer, PricedPack, PricedPlan, PricedPlanPrice, PricedPromotion, PricedTrial, Pricing } from '../../../convex/integrations/billing/types/records.js'
+export type { PricedCredits, PricedOffer, PricedPack, PricedPlan, PricedPlanPrice, PricedPromotion, PricedTrial, Pricing } from '../../../convex/billing/types/records.js'
 
 /** A billing interval a plan is priced at. */
 export type PricingInterval = CatalogInterval

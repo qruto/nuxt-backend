@@ -1,6 +1,6 @@
-import errors from '../../../convex/label-groups/errors.js'
-import type { LabelTree } from '../../../convex/label-format.js'
-import type { BackendLabels, LabelGroup } from '../../../convex/labels.js'
+import errors from '../../../convex/labels/groups/errors.js'
+import type { LabelTree } from '../../../convex/labels/format.js'
+import type { BackendLabels, LabelGroup } from '../../../convex/labels/index.js'
 import { EVERY_GROUP } from './label-fallback'
 
 // The English label groups this page has loaded. A module that names a group

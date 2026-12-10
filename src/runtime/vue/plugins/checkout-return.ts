@@ -1,6 +1,6 @@
 import { defineNuxtPlugin, useRouter } from '#imports'
 import { onEveryPage } from '../utils/every-page'
-import { CHECKOUT_RETURN_PARAM } from '../../../convex/constants.js'
+import { CHECKOUT_RETURN_PARAM } from '../../../convex/core/constants.js'
 
 /**
  * Finishes a return from checkout. The server sends a plan or pack checkout,

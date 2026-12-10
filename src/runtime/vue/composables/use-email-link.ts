@@ -1,7 +1,7 @@
 import type { FunctionReference } from 'convex/server'
 import { computed, type ComputedRef, ref, toValue, type MaybeRefOrGetter } from 'vue'
 import { useMutation } from 'nuxt-convex-module/client'
-import type { EmailLinkView } from '../../../convex/integrations/email-preferences'
+import type { EmailLinkView } from '../../../convex/email/preferences/index'
 import { useActionState } from '../utils/action-state'
 import type { BackendError } from '../utils/backend-error'
 import { absentQuery, useLiveQuery } from '../utils/live-query'

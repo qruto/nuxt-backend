@@ -1,9 +1,9 @@
 // The error catalog's reader on the Vue side: the same module the Convex
 // functions throw from, so a code and its fields mean the same on both.
-import { backendError, getBackendError, type BackendError } from '../../../convex/errors.js'
+import { backendError, getBackendError, type BackendError } from '../../../convex/core/errors.js'
 
 export { getBackendError }
-export type { BackendError } from '../../../convex/errors.js'
+export type { BackendError } from '../../../convex/core/errors.js'
 
 /**
  * The text an app's own `ConvexError` carries, which production keeps too:

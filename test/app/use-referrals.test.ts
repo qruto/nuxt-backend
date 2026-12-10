@@ -3,7 +3,7 @@ import { defineComponent, h } from 'vue'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { backendError } from '#hub/errors'
-import type { ReferralProgram } from '../../src/convex/integrations/referrals'
+import type { ReferralProgram } from '../../src/convex/billing/referrals/index'
 import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
 import { useReferrals, type UseReferralsReturn } from '../../src/runtime/vue/composables/use-referrals'
 

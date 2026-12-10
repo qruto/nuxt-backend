@@ -9,7 +9,7 @@
  *
  * @internal
  */
-import type { ReportNotice } from '../../../../convex/integrations/reports'
+import type { ReportNotice } from '../../../../convex/ai/reports/index'
 import type { ReportsTab } from './admin-reports-tab'
 
 const props = defineProps<{ tab: ReportsTab, notice: ReportNotice }>()

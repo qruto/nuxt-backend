@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { PresentmentCurrency } from '@polar-sh/sdk/models/components/presentmentcurrency.js'
-import { minorUnitDigits, toMajorUnits } from '../../src/convex/money'
+import { minorUnitDigits, toMajorUnits } from '../../src/convex/core/money'
 import { formatBillingAmount, formatBillingDate, formatUnitPrice } from '../../src/runtime/vue/composables/billing-format'
 import { inRuntimeLocale } from '../helpers/runtime-locale'
-import { renewalReminder } from '../../src/convex/emails/renewal-reminder'
-import type { EmailRenderContext } from '../../src/convex/email-templates'
+import { renewalReminder } from '../../src/convex/email/emails/renewal-reminder'
+import type { EmailRenderContext } from '../../src/convex/email/templates'
 
 // Money the provider states as an integer in the currency's smallest unit:
 // cents for USD and EUR, hundredths for HUF and ISK too, the yen itself for

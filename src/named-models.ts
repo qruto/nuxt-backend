@@ -13,7 +13,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 // `model: 'openai/gpt-5-mini'` or `model('openai/gpt-5-mini')`, with the
 // runtime's own id pattern: an id it accepts is one read here.
-import { NAMED_MODEL } from './convex/integrations/ai/model-id'
+import { NAMED_MODEL } from './convex/ai/model-id'
 import { resolveFunctionsDir } from './scaffold'
 
 /**

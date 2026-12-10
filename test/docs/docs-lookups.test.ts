@@ -89,12 +89,12 @@ describe('the registry-to-docs pins', () => {
 
 describe('the hand-kept maps beside the generated rows', () => {
   it('describes exactly the route options registerBackendRoutes takes', () => {
-    const options = [...read('src/convex/integrations/http.ts').matchAll(/^ {2}(\w+Path)\?: string$/gm)].map(([, name]) => name)
+    const options = [...read('src/convex/http.ts').matchAll(/^ {2}(\w+Path)\?: string$/gm)].map(([, name]) => name)
     expect(Object.keys(DEPLOYMENT_ROUTES).sort()).toEqual(options.sort())
   })
 
   it('names only billing events the webhook handles itself', () => {
-    const handled = new Set([...read('src/convex/integrations/billing/webhooks.ts').matchAll(/type === '([\w.]+)'/g)].map(([, event]) => event))
+    const handled = new Set([...read('src/convex/billing/webhooks.ts').matchAll(/type === '([\w.]+)'/g)].map(([, event]) => event))
     expect(Object.keys(BILLING_BUILT_IN).sort()).toEqual([...handled].sort())
   })
 

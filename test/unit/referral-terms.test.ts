@@ -2,7 +2,7 @@ import { componentsGeneric } from 'convex/server'
 import { describe, expect, it } from 'vitest'
 import { setupBilling, setupReferrals } from 'nuxt-backend/billing'
 import { setupEmail } from 'nuxt-backend/email'
-import { codeFromInput, DEFAULT_REFERRAL_HOLD_MS, mailboxOf, MIN_REFERRAL_HOLD_MS, monthKey, newShareCode, normalizeShareCode } from '../../src/convex/referral-rules'
+import { codeFromInput, DEFAULT_REFERRAL_HOLD_MS, mailboxOf, MIN_REFERRAL_HOLD_MS, monthKey, newShareCode, normalizeShareCode } from '../../src/convex/billing/referrals/rules'
 
 // What a referral program accepts at setup, and the vocabulary every side
 // reads: a share code as people type, paste and misread it, the mailbox that

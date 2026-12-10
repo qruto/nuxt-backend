@@ -1,6 +1,6 @@
 import { computed, type ComputedRef, inject, nextTick, ref, type Ref, useId } from 'vue'
 import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
-import { toMajorUnits } from '../../../../convex/money.js'
+import { toMajorUnits } from '../../../../convex/core/money.js'
 import { busyAttributes } from '../../a11y'
 import { type BillingApi, type CancellationReason, type SaveOffer, useBilling } from '../../composables/use-billing'
 import { refusalText, useLabels, type BackendLabels, type LabelOverrides, type UseLabelsReturn } from '../../composables/use-labels'

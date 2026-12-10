@@ -1,5 +1,5 @@
-import { DEFAULT_AUTH_ROUTE } from '../convex/constants'
-import { PROOF_HEADER, proofAudience, proofKeys, PROTECTED_AUTH_ROUTES, signProof, TEST_CHALLENGE_SECRET_KEYS, TEST_CHALLENGE_SITE_KEYS } from '../convex/proof'
+import { DEFAULT_AUTH_ROUTE } from '../convex/core/constants'
+import { PROOF_HEADER, proofAudience, proofKeys, PROTECTED_AUTH_ROUTES, signProof, TEST_CHALLENGE_SECRET_KEYS, TEST_CHALLENGE_SITE_KEYS } from '../convex/core/proof'
 import { deploymentEnvId, finding, type PreflightFinding } from '../findings'
 import { protectionTakes } from '../capabilities/detect'
 

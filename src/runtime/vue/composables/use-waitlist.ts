@@ -2,9 +2,9 @@ import type { FunctionReference } from 'convex/server'
 import { computed, type ComputedRef, type MaybeRefOrGetter, reactive, ref, type Ref, shallowRef, toValue } from 'vue'
 import { useRoute } from '#imports'
 import { useAction, useMutation } from 'nuxt-convex-module/client'
-import type { WaitlistCaps, WaitlistConsole, WaitlistPlace, WaitlistStatusView } from '../../../convex/integrations/waitlist'
-import { SOURCE_FORM, WAITLIST_SOURCE_MAX, type WaitlistQuestions, type WaitlistStatus } from '../../../convex/waitlist-rules'
-import type { CampaignAttribution } from '../../../convex/integrations/billing/types/options'
+import type { WaitlistCaps, WaitlistConsole, WaitlistPlace, WaitlistStatusView } from '../../../convex/access/waitlist/index'
+import { SOURCE_FORM, WAITLIST_SOURCE_MAX, type WaitlistQuestions, type WaitlistStatus } from '../../../convex/access/waitlist/rules'
+import type { CampaignAttribution } from '../../../convex/billing/types/options'
 import { type BackendError, failureOf } from '../utils/backend-error'
 import { checkEmail, invalidInput, stepRunner } from '../utils/auth-steps'
 import { useActiveLocale } from '../utils/active-locale'
@@ -18,8 +18,8 @@ import { usePageOrigin } from '../utils/page-origin'
 import { onPageOpen } from '../utils/page-open'
 import { takeFragment, type TabKeep, tabKeep } from '../utils/tab-keep'
 
-export type { WaitlistCaps, WaitlistConsole, WaitlistEntryRow, WaitlistPlace, WaitlistStatusView } from '../../../convex/integrations/waitlist'
-export type { WaitlistStatus } from '../../../convex/waitlist-rules'
+export type { WaitlistCaps, WaitlistConsole, WaitlistEntryRow, WaitlistPlace, WaitlistStatusView } from '../../../convex/access/waitlist/index'
+export type { WaitlistStatus } from '../../../convex/access/waitlist/rules'
 
 /** The functions re-exported from your `backend/waitlist.ts`. */
 export interface WaitlistApiRefs {

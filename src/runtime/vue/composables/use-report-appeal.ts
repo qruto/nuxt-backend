@@ -1,15 +1,15 @@
 import type { FunctionReference } from 'convex/server'
 import { computed, type ComputedRef, type MaybeRefOrGetter, onMounted, ref, type Ref, toValue } from 'vue'
 import { useMutation } from 'nuxt-convex-module/client'
-import type { AppealView } from '../../../convex/integrations/reports.js'
-import { appealTokenOf } from '../../../convex/report-rules.js'
+import type { AppealView } from '../../../convex/ai/reports/index.js'
+import { appealTokenOf } from '../../../convex/ai/reports/rules.js'
 import { type BackendError, failureOf } from '../utils/backend-error'
 import { absentQuery, useLiveQuery } from '../utils/live-query'
 import { useBackendNamespace } from '../utils/namespace'
 import { formatBillingDate } from './billing-format'
 import { type LabelGroupOverrides, useLabels, type UseLabelsReturn } from './use-labels'
 
-export type { AppealView } from '../../../convex/integrations/reports.js'
+export type { AppealView } from '../../../convex/ai/reports/index.js'
 
 /**
  * Where an appeal is: no token to read (`none`), reading the decision

@@ -1,4 +1,4 @@
-import { DEFAULT_PROFILE_PATH } from '../convex/constants'
+import { DEFAULT_PROFILE_PATH } from '../convex/core/constants'
 import { definePage } from './define'
 
 /** The account profile (private). Default `/profile`. */

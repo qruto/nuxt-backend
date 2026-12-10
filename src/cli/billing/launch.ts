@@ -1,4 +1,4 @@
-import { billingLaunch, type BillingLaunch } from '../../convex/billing-launch'
+import { billingLaunch, type BillingLaunch } from '../../convex/billing/launch'
 import { finding, type FindingId, type PreflightFinding } from '../../findings'
 import type { adapterProviderOf } from './adapter-doctor'
 import { loadAdapterProducts } from './adapter-doctor'
@@ -6,7 +6,7 @@ import { loadCatalog } from './doctor'
 import { loadGenerated } from './generated'
 
 // Under `doctor --prod`, whether billing sells on production yet, by the
-// rule the deployment itself follows (src/convex/billing-launch.ts): a
+// rule the deployment itself follows (src/convex/billing/launch.ts): a
 // production that bills in the provider's production environment sells
 // nothing until it holds a token and the catalog has products there. Until
 // then billing is not launched: a state of the app, not a broken setup, so

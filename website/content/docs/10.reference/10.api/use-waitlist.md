@@ -216,7 +216,7 @@ The attributes and handlers custom markup spreads on its elements.
 | <a id="leave"></a> `leave` | () => `Promise`\<`void`\> | Leave the list: the entry and the launch-news contact are removed → `join`. Never rejects. |
 | <a id="back"></a> `back` | () => `void` | Back from `verify` to `join`. |
 | <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while a step's call runs. |
-| <a id="error"></a> `error` | `Ref`\< \| [`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last step failed, or `null`. |
+| <a id="error"></a> `error` | `Ref`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last step failed, or `null`. |
 | <a id="retryafter"></a> `retryAfter` | `Ref`\<`number` \| `null`\> | Seconds until a rate-limited step can be retried; `null` for any other failure. |
 | <a id="bind"></a> `bind` | [`WaitlistBindings`](#waitlistbindings) | The attributes and handlers for markup of your own. |
 

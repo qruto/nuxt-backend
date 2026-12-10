@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AUTH_SECRET_WINDOW_MS, authLibrarySecretOptions, contextSecrets, firstVerified, formatAuthSecret, liveSecrets, oldestSecret, parseAuthSecret, retirementDue } from '../../src/convex/auth-secrets'
+import { AUTH_SECRET_WINDOW_MS, authLibrarySecretOptions, contextSecrets, firstVerified, formatAuthSecret, liveSecrets, oldestSecret, parseAuthSecret, retirementDue } from '../../src/convex/core/secrets'
 
 const PLAIN = 'OldSecretFromOpenssl+base64/value=='
 const NEW = 'NewSecretFromOpenssl+base64/value=='

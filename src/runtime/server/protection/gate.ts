@@ -1,6 +1,6 @@
 import { defineEventHandler, getCookie, getRequestIP, getRequestProtocol, getRequestURL, readBody, setCookie, useRuntimeConfig, type RequestEvent } from 'nuxt/server'
-import { backendError, refusalResponse } from '../../../convex/errors.js'
-import { CALL_METHOD, CLIENT_ADDRESS_HEADER, HUMAN_PROOF_ROUTE, isActionName, isProtectedAuthPath, newVisitorId, PROOF_HEADER, proofAudience, proofSubject, readVisitor, requestSubject, SECURE_VISITOR_COOKIE, signClientAddress, signProof, signVisitor, VISITOR_COOKIE, VISITOR_COOKIE_MAX_AGE_SECONDS, VISITOR_METHOD, withVisitor } from '../../../convex/proof.js'
+import { backendError, refusalResponse } from '../../../convex/core/errors.js'
+import { CALL_METHOD, CLIENT_ADDRESS_HEADER, HUMAN_PROOF_ROUTE, isActionName, isProtectedAuthPath, newVisitorId, PROOF_HEADER, proofAudience, proofSubject, readVisitor, requestSubject, SECURE_VISITOR_COOKIE, signClientAddress, signProof, signVisitor, VISITOR_COOKIE, VISITOR_COOKIE_MAX_AGE_SECONDS, VISITOR_METHOD, withVisitor } from '../../../convex/core/proof.js'
 import { readSiteUrl } from '../site-url'
 
 // The app's server's half of bot protection: its own bot check, the secret

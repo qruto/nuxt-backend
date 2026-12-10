@@ -30,13 +30,13 @@ const ROOT = fileURLToPath(new URL('../', import.meta.url)).replaceAll('\\', '/'
  * that one is `nuxt-backend/<subpath>`.
  */
 export const HUBS = {
-  '#hub/errors': 'src/convex/errors.ts',
-  '#hub/catalog': 'src/convex/catalog.ts',
-  '#hub/constants': 'src/convex/constants.ts',
-  '#hub/labels': 'src/convex/labels.ts',
+  '#hub/errors': 'src/convex/core/errors.ts',
+  '#hub/catalog': 'src/convex/billing/catalog.ts',
+  '#hub/constants': 'src/convex/core/constants.ts',
+  '#hub/labels': 'src/convex/labels/index.ts',
   '#hub/component-schema': 'src/convex/components/backend/schema.ts',
   '#hub/component-api': 'src/convex/components/backend/_generated/api.ts',
-  '#hub/billing-records': 'src/convex/integrations/billing/types/records.ts',
+  '#hub/billing-records': 'src/convex/billing/types/records.ts',
   '#hub/billing-sync': 'src/cli/billing/sync.ts',
   '#hub/convex-cli': 'src/convex-cli.ts',
   '#hub/auth-session': 'src/runtime/vue/utils/auth-session.ts',

@@ -40,7 +40,7 @@ describe('the billing section of /settings', () => {
     const kinds = [...table.slice(table.indexOf('|---')).matchAll(/^\| `([a-z_]+)` \|/gm)].map(match => match[1]!)
     expect(kinds).toEqual(unionMembers('src/runtime/vue/composables/use-billing.ts', 'BenefitKind'))
     // The component's record type says the same.
-    expect(unionMembers('src/convex/integrations/billing/types/records.ts', 'BenefitKind')).toEqual(kinds)
+    expect(unionMembers('src/convex/billing/types/records.ts', 'BenefitKind')).toEqual(kinds)
   })
 })
 

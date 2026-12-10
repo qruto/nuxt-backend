@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { REQUIRED_FUNCTION_EXPORTS } from '../../../src/contract'
 import { BACKEND_FILE_TEMPLATES } from '../../../src/templates'
-import { SENSITIVE_ACTIONS } from '../../../src/convex/sensitive-actions'
-import { BACKEND_FLAG_KEYS, FLAG_TARGETS_MAX, PAUSE_FLAGS, ROLLOUT_BUCKETS } from '../../../src/convex/flags'
+import { SENSITIVE_ACTIONS } from '../../../src/convex/core/sensitive-actions'
+import { BACKEND_FLAG_KEYS, FLAG_TARGETS_MAX, PAUSE_FLAGS, ROLLOUT_BUCKETS } from '../../../src/convex/flags/rules'
 import { contentFile, read } from '../helpers'
 
 // The docs contract (shared.ts says what it holds) for growth: the flags

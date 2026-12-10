@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildPricing, type PricingSources } from '../../src/convex/integrations/billing/pricing'
+import { buildPricing, type PricingSources } from '../../src/convex/billing/pricing'
 
 // What a pricing read adds to a plan from the generated ids, pure: each gift
 // length at its purchase product's live price, and the free plan's welcome

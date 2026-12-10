@@ -1,7 +1,7 @@
 import type { FunctionReference } from 'convex/server'
 import { computed, inject, toValue, type ComputedRef, type MaybeRefOrGetter } from 'vue'
 import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
-import type { AdminUser, AdminUserDetail, AdminUserPage, AdminWorkspace, AdminWorkspaceDetail, AdminWorkspacePage } from '../../../convex/integrations/admin'
+import type { AdminUser, AdminUserDetail, AdminUserPage, AdminWorkspace, AdminWorkspaceDetail, AdminWorkspacePage } from '../../../convex/auth/admin/index'
 import { useActionState } from '../utils/action-state'
 import { unwrapAuth } from '../utils/auth-result'
 import { type BackendError, failureOf } from '../utils/backend-error'
@@ -10,7 +10,7 @@ import { absentQuery, type LiveQuery, useLiveQuery } from '../utils/live-query'
 import { useBackendNamespace } from '../utils/namespace'
 import { useAuthSession } from '../utils/auth-session'
 
-export type { AdminSession, AdminUser, AdminUserDetail, AdminWorkspace, AdminWorkspaceDetail, AdminWorkspaceMember } from '../../../convex/integrations/admin'
+export type { AdminSession, AdminUser, AdminUserDetail, AdminWorkspace, AdminWorkspaceDetail, AdminWorkspaceMember } from '../../../convex/auth/admin/index'
 
 /** Which list `useAdmin` pages through: every account, or every workspace. */
 export type AdminList = 'users' | 'workspaces'

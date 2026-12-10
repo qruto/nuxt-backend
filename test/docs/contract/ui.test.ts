@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { IMPERSONATION_SESSION_SECONDS } from '#hub/constants'
 import { REQUIRED_FUNCTION_EXPORTS } from '../../../src/contract'
 import { LABELS } from '#hub/labels'
-import { SENSITIVE_ACTIONS } from '../../../src/convex/sensitive-actions'
+import { SENSITIVE_ACTIONS } from '../../../src/convex/core/sensitive-actions'
 import { ADMIN_TABS } from '../../../src/runtime/vue/components/admin/admin-tabs'
 import { contentFile, read } from '../helpers'
 

@@ -10,7 +10,7 @@ import { capabilityOfEnv, CAPABILITY_NAMES, type CapabilityName } from '../capab
 import { runBillingSync } from '../cli/billing'
 import { collectStatus } from '../cli/status'
 import { REQUIRED_FUNCTION_EXPORTS } from '../contract'
-import { SENSITIVE_ACTIONS } from '../convex/sensitive-actions'
+import { SENSITIVE_ACTIONS } from '../convex/core/sensitive-actions'
 import { runDoctorChecks } from '../doctor'
 import { BACKEND_ENV, REMOVED_DEPLOYMENT_ENV } from '../env-registry'
 import { deploymentEnvNames, deploymentFunctionSpec, readEnvFiles } from '../env-push'

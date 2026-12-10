@@ -1,6 +1,6 @@
 {
   "entry": "./access",
-  "source": "src/convex/integrations/launch.ts",
+  "source": "src/convex/access/index.ts",
   "kind": "convex",
   "exports": [
     "ACCESS_PHASES",

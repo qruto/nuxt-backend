@@ -1,6 +1,6 @@
 import { computed, type ComputedRef } from 'vue'
 import { useRoute } from '#imports'
-import { DISCOUNT_CODE } from '../../../convex/catalog.js'
+import { DISCOUNT_CODE } from '../../../convex/billing/catalog.js'
 import type { CampaignAttribution, CheckoutOptions } from './use-billing'
 
 /** The UTM parameters a campaign link carries, by the attribution field each fills. */

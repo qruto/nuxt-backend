@@ -1,6 +1,6 @@
 {
   "entry": "./ai",
-  "source": "src/convex/integrations/ai.ts",
+  "source": "src/convex/ai/index.ts",
   "kind": "convex",
   "exports": [
     "DEFAULT_THRESHOLDS",

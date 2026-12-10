@@ -513,17 +513,17 @@ describe('@internal', () => {
   }, 30_000)
 
   it('finds an internal declaration a runtime file takes in any form', () => {
-    // Positive control: src/convex/log.ts is internal through and through,
+    // Positive control: src/convex/core/log.ts is internal through and through,
     // and constants.ts has none. Each line is a module of its own, beside
     // the runtime files, so its relative requests resolve as theirs would.
     const fixture = (name: string, text: string) => internalTakenBy(join(root, `src/runtime/monitoring/${name}.fixture.ts`), text)
-    expect(fixture('named', `import { logBackend } from '../../convex/log.js'`)).toEqual([expect.stringContaining('imports logBackend')])
-    expect(fixture('type', `import type { LogCode } from '../../convex/log.js'`)).toEqual([expect.stringContaining('imports LogCode')])
-    expect(fixture('namespace', `import * as log from '../../convex/log.js'\nexport const write = log.logBackend`)).toEqual([expect.stringContaining('imports all of src/convex/log.ts')])
-    expect(fixture('re-export', `export { LOG_CODES as codes } from '../../convex/log.js'`)).toEqual([expect.stringContaining('re-exports LOG_CODES')])
-    expect(fixture('star', `export * from '../../convex/log.js'`)).toEqual([expect.stringContaining('re-exports all of src/convex/log.ts')])
-    expect(fixture('dynamic', `// — a wide character first, as comments here have\nexport const write = () => import('../../convex/log.js').then(log => log.logBackend)`)).toEqual([expect.stringContaining('imports all of src/convex/log.ts')])
-    expect(fixture('clean', `export { LOCAL_LOG_ROUTE } from '../../convex/constants.js'\nexport const load = () => import('../../convex/constants.js')`)).toEqual([])
+    expect(fixture('named', `import { logBackend } from '../../convex/core/log.js'`)).toEqual([expect.stringContaining('imports logBackend')])
+    expect(fixture('type', `import type { LogCode } from '../../convex/core/log.js'`)).toEqual([expect.stringContaining('imports LogCode')])
+    expect(fixture('namespace', `import * as log from '../../convex/core/log.js'\nexport const write = log.logBackend`)).toEqual([expect.stringContaining('imports all of src/convex/core/log.ts')])
+    expect(fixture('re-export', `export { LOG_CODES as codes } from '../../convex/core/log.js'`)).toEqual([expect.stringContaining('re-exports LOG_CODES')])
+    expect(fixture('star', `export * from '../../convex/core/log.js'`)).toEqual([expect.stringContaining('re-exports all of src/convex/core/log.ts')])
+    expect(fixture('dynamic', `// — a wide character first, as comments here have\nexport const write = () => import('../../convex/core/log.js').then(log => log.logBackend)`)).toEqual([expect.stringContaining('imports all of src/convex/core/log.ts')])
+    expect(fixture('clean', `export { LOCAL_LOG_ROUTE } from '../../convex/core/constants.js'\nexport const load = () => import('../../convex/core/constants.js')`)).toEqual([])
   })
 
   it('is spelled as a JSDoc tag only, everywhere under src/', () => {

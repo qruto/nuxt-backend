@@ -2,9 +2,9 @@ import { v } from 'convex/values'
 import { internal } from './_generated/api.js'
 import type { Doc, Id } from './_generated/dataModel.js'
 import { action, internalAction, internalMutation, internalQuery, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
-import { isAcceptedType, sniffContentType, STRIPPABLE_TYPES, stripImageMetadata } from '../../files.js'
-import { logBackend } from '../../log.js'
-import { toHex } from '../../tokens.js'
+import { isAcceptedType, sniffContentType, STRIPPABLE_TYPES, stripImageMetadata } from '../../data/files.js'
+import { logBackend } from '../../core/log.js'
+import { toHex } from '../../core/tokens.js'
 import { vFileOwner } from './schema.js'
 
 /**

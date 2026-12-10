@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { parseSync } from 'oxc-parser'
 import { describe, expect, it } from 'vitest'
 
-// Every word the packaged UI shows is a label (src/convex/labels.ts), so an
+// Every word the packaged UI shows is a label (src/convex/labels/index.ts), so an
 // app can override and translate all of it. This fails on a word that is
 // not, in a component, a page, or a composable or helper that words what a
 // person reads:

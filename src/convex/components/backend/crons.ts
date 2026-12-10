@@ -2,7 +2,7 @@ import { cronJobs } from 'convex/server'
 import { internal } from './_generated/api.js'
 import { ALERTS_JOB } from './alerts.js'
 import { MAINTENANCE_INTERVAL_MS, MAINTENANCE_JOB } from './maintenance.js'
-import { SIGNED_URL_REFRESH_MS } from '../../files.js'
+import { SIGNED_URL_REFRESH_MS } from '../../data/files.js'
 
 // The component's own schedule: it runs wherever the component is mounted,
 // so an app never schedules the backend's housekeeping itself. Each pass is

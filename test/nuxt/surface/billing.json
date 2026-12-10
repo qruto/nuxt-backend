@@ -1,6 +1,6 @@
 {
   "entry": "./billing",
-  "source": "src/convex/integrations/billing.ts",
+  "source": "src/convex/billing/index.ts",
   "kind": "convex",
   "exports": [
     "ALL_BILLING_EVENTS",

@@ -1,7 +1,7 @@
 import type { FunctionReference } from 'convex/server'
 import { computed, effectScope, getCurrentInstance, onScopeDispose, shallowRef, toValue, watch, type ComputedRef, type EffectScope, type MaybeRefOrGetter } from 'vue'
 import { usePresence, type PresenceAPI } from 'nuxt-convex-module/presence/client'
-import type { RoomMember } from '../../../convex/integrations/presence'
+import type { RoomMember } from '../../../convex/data/presence'
 import { useAuthSession } from '../utils/auth-session'
 import { useBackendNamespace } from '../utils/namespace'
 

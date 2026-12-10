@@ -6,7 +6,7 @@
  */
 import { Polar } from '@polar-sh/sdk'
 import { z } from 'zod'
-import { providerClientOptions } from '../convex/integrations/billing/provider-client'
+import { providerClientOptions } from '../convex/billing/provider-client'
 import { readEnvFiles } from '../env-push'
 import { defineTool, limit, messageOf, ToolRefusal, type DevTool, type ToolContext } from './tools'
 

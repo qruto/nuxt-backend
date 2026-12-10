@@ -5,7 +5,7 @@ import type { Nuxt } from '@nuxt/schema'
 import { appBrandOf } from '../brand-file'
 import { logger } from './logger'
 import { APPLE_TOUCH_ICON, type InstallableOptions, installableGaps, installIcons, MANIFEST_MODULES, MANIFEST_ROUTE, maskableIcons, namedIconWarnings, ownsManifest, themeColorMeta, webAppManifest } from '../installable'
-import { PUSH_WORKER_URL } from '../convex/web-push'
+import { PUSH_WORKER_URL } from '../convex/email/notifications/web-push'
 
 /**
  * Web push and the installable app, on the app's side:

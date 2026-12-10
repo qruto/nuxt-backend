@@ -5,7 +5,7 @@ import { v } from 'convex/values'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { getBackendError } from '#hub/errors'
-import { EVENT_VALUE_MAX } from '../../src/convex/events'
+import { EVENT_VALUE_MAX } from '../../src/convex/events/catalog'
 import { type AppealView, type ReportsConsole, type ReportsOptions, setupAdmin } from 'nuxt-backend/admin'
 import { setupAudit } from 'nuxt-backend/audit'
 

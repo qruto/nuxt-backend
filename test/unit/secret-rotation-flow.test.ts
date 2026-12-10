@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createHash, createHmac, createPublicKey, verify } from 'node:crypto'
 import { authFlow } from '../helpers/auth-flow'
-import { authSecrets, firstVerified, formatAuthSecret, liveSecrets } from '../../src/convex/auth-secrets'
-import { readUnsubscribeToken, unsubscribeToken } from '../../src/convex/email-preferences'
+import { authSecrets, firstVerified, formatAuthSecret, liveSecrets } from '../../src/convex/core/secrets'
+import { readUnsubscribeToken, unsubscribeToken } from '../../src/convex/email/preferences/rules'
 
 // The promise `nuxt-backend env rotate AUTH_SECRET` makes, held against real
 // Better Auth: after the new secret goes in beside the old one and the

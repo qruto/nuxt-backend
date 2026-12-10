@@ -8,8 +8,8 @@ import { getBackendError } from '#hub/errors'
 import { setupAudit } from 'nuxt-backend/audit'
 import { setupEmail } from 'nuxt-backend/email'
 import { setupAccess } from 'nuxt-backend/access'
-import { setupWaitlist, type WaitlistConsole, type WaitlistStatusView } from '../../src/convex/integrations/waitlist'
-import type { WaitlistRecord } from '../../src/convex/access-tickets'
+import { setupWaitlist, type WaitlistConsole, type WaitlistStatusView } from '../../src/convex/access/waitlist/index'
+import type { WaitlistRecord } from '../../src/convex/access/tickets'
 
 // A waitlist on a rule of its own: a week up the line for every friend, no
 // limit to how many count, a week for the friend too, and rank kept to the

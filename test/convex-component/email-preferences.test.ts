@@ -4,7 +4,7 @@ import { actionGeneric, componentsGeneric, defineSchema, makeFunctionReference, 
 import { v } from 'convex/values'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
-import { confirmationToken, DAY_MS, unsubscribeToken } from '../../src/convex/email-preferences'
+import { confirmationToken, DAY_MS, unsubscribeToken } from '../../src/convex/email/preferences/rules'
 import { getBackendError } from '#hub/errors'
 import { type EmailLinkView, type EmailTopicPreference, setupEmail } from 'nuxt-backend/email'
 

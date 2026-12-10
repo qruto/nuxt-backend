@@ -1,5 +1,5 @@
 import { computed, ref } from 'vue'
-import { EXPERIMENT_MIN_EXPOSURES, type RateInterval } from '../../../../convex/funnel-rules'
+import { EXPERIMENT_MIN_EXPOSURES, type RateInterval } from '../../../../convex/events/funnel'
 import { type ExperimentResult, useExperimentResults } from '../../composables/use-experiment'
 import { useLabels } from '../../composables/use-labels'
 import { useReauthentication } from '../../composables/use-reauthentication'

@@ -296,8 +296,8 @@ each step of it a visitor reaches, and `pnpm test:e2e` runs it in the light and 
 A notification is written in the transaction that records its event (`audit.record` calls
 `notifyEvent` in `src/convex/components/backend/notifications.ts`). The pieces, and where each lives:
 
-- **A kind.** An event type of the catalog (`src/convex/events.ts`) that declares the `in-app`
-  channel needs a row in `NOTIFICATION_KINDS` (`src/convex/notifications.ts`): who it tells
+- **A kind.** An event type of the catalog (`src/convex/events/catalog.ts`) that declares the `in-app`
+  channel needs a row in `NOTIFICATION_KINDS` (`src/convex/email/notifications/rules.ts`): who it tells
   (`audience`), the ready-made page it links to, and whether the person who did it hears of it
   (`skipSelf`). `test/unit/notifications-catalog.test.ts` fails until the row exists, and its
   words (`title`, `body`) are in the `notifications` label group.
@@ -746,7 +746,7 @@ keeps them, and the one at the `v0.6.0` tag keeps those of 0.3.0 to 0.6.0.
 
 A change that needs the data an earlier release wrote changed
 adds a package migration: an entry in
-[`src/convex/package-migrations.ts`](./src/convex/package-migrations.ts) and its definition in
+[`src/convex/core/package-migrations.ts`](./src/convex/core/package-migrations.ts) and its definition in
 the component's `migrations.ts`, which the command runs on each deployment once.
 
 ## Releasing

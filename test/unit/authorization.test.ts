@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { type AuthorizationCtx, createAuthorization, defineSetUserRole } from '../../src/convex/integrations/authorization'
+import { type AuthorizationCtx, createAuthorization, defineSetUserRole } from '../../src/convex/core/authorization'
 import { getBackendError } from '#hub/errors'
 
 const component = { backend: { adapter: { findOne: {} as never, updateOne: {} as never }, audit: { record: {} as never } } }

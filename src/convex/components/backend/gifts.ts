@@ -9,7 +9,7 @@ import { keepWake } from './wake.js'
  * Gift purchases: one person pays for a credit pack that a recipient
  * (identified by email) claims. This module owns the `billingGifts`
  * lifecycle; the payments run at the app level in `setupBilling` (see
- * `src/convex/integrations/billing/gifts.ts`), which calls these functions
+ * `src/convex/billing/gifts.ts`), which calls these functions
  * via `components.backend.gifts.*`.
  *
  * Lifecycle: `create` (the purchaser's checkout started, `pending`) →

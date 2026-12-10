@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cronJobs, defineSchema, defineTable, internalMutationGeneric, makeFunctionReference } from 'convex/server'
 import { v } from 'convex/values'
 import { defineBackendTestApp } from 'nuxt-backend/test'
-import { defineRetention, scheduleRetention } from '../../src/convex/integrations/retention'
+import { defineRetention, scheduleRetention } from '../../src/convex/core/retention'
 import { DAY } from 'nuxt-backend/rate-limit'
 
 // defineRetention over a real Convex schema: the rows a pass deletes, the

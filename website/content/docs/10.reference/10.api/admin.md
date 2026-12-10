@@ -12,58 +12,152 @@ navigation:
 
 ## Interfaces
 
-### FunnelBreakdownRow
+### DescribedSubject
 
-One value of a dimension, with the people of each step counted under it.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="value"></a> `value` | `string` | The value: a campaign, an answer's name, an invite's label, a referral code, a promotion's key; `direct` for none, `other` past the values kept apart. |
-| <a id="label"></a> `label?` | `string` | A referral code's owner, by name, while the account exists. |
-| <a id="counts"></a> `counts` | `Record`\<[`PersonStep`](#personstep), `number`\> | The people of each step counted under it. |
-
-***
-
-### FunnelCohort
-
-One sign-up week's cohort.
+What `reports.describe` says of a reported thing.
 
 #### Properties
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="week"></a> `week` | `number` | The week's start (Monday, 00:00 UTC), epoch ms. |
-| <a id="size"></a> `size` | `number` | The accounts that signed up in it. |
-| <a id="active"></a> `active` | `number`[] | How many of them were active in each week from it on: the first is its own week. |
+| <a id="title"></a> `title` | `string` | Its name in the Reports tab and in the author's emails. |
+| <a id="url"></a> `url?` | `string` | Where it is shown in the app, for the tab's link. |
+| <a id="authorid"></a> `authorId?` | `string` | Whose it is: the account that gets the statement of reasons when it is hidden. |
+| <a id="files"></a> `files?` | `string`[] | The ids of the files it shows (`setupStorage` uploads). When it is hidden on an intimate-image removal request, every identical copy of them is removed too, and the same bytes are never kept again. |
 
 ***
 
-### FunnelReport
+### ReportsOptions
 
-The growth funnel over a run of weeks, as `getFunnel` answers it.
+`setupAdmin({ reports })`: how the Reports tab shows and acts on the app's content.
 
-#### Extends
+#### Type Parameters
 
-- `Record`\<[`FunnelStep`](#funnelstep), `number`\>
+| Type Parameter | Default type |
+| ------ | ------ |
+| <a id="type-parameter-dm-1"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
 
 #### Properties
 
-| Property | Type | Description | Inherited from |
-| ------ | ------ | ------ | ------ |
-| <a id="waitlist"></a> `waitlist` | `number` | - | `Record.waitlist` |
-| <a id="trial"></a> `trial` | `number` | - | `Record.trial` |
-| <a id="paid"></a> `paid` | `number` | - | `Record.paid` |
-| <a id="admitted"></a> `admitted` | `number` | - | `Record.admitted` |
-| <a id="signup"></a> `signup` | `number` | - | `Record.signup` |
-| <a id="activation"></a> `activation` | `number` | - | `Record.activation` |
-| <a id="weeks"></a> `weeks` | `number` | How many weeks it covers. | - |
-| <a id="since"></a> `since` | `number` | The first week's start, epoch ms. | - |
-| <a id="until"></a> `until` | `number` | The last week's start, epoch ms. | - |
-| <a id="breakdowns"></a> `breakdowns` | `Record`\<[`FunnelDimension`](#funneldimension), [`FunnelBreakdownRow`](#funnelbreakdownrow)[]\> | Each person step broken down by each dimension: the values with anyone in them. | - |
-| <a id="cohorts"></a> `cohorts` | [`FunnelCohort`](#funnelcohort)[] | The sign-up weeks, oldest first, with their retention. | - |
-| <a id="otheranswers"></a> `otherAnswers` | `string`[] | The latest "Other" answers' own words, newest first. | - |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="describe"></a> `describe` | (`ctx`, `subject`) => \| [`DescribedSubject`](#describedsubject) \| `Promise`\<[`DescribedSubject`](#describedsubject) \| `null`\> \| `null` | What a reported thing is, read in a query or a mutation: its title, where it is, whose it is and its files; `null` for one that is not there or may not be reported. The id comes from the person who reports, checked only as an id of `table`: answer `null` for a table you do not let people report. |
+| <a id="hide"></a> `hide` | (`ctx`, `subject`) => `unknown` | Hide it from everyone, in the decision's mutation. |
+| <a id="restore"></a> `restore?` | (`ctx`, `subject`) => `unknown` | Show it again, when an appeal reverses a decision that hid it and nothing reported or hid it again since. Without it, reversing records the outcome and tells the author, and showing the content again is yours. |
+| <a id="locate"></a> `locate?` | (`ctx`, `url`) => \| `Promise`\< \| \{ `table`: `string`; `id`: `string`; \} \| `null`\> \| \{ `table`: `string`; `id`: `string`; \} \| `null` | The thing a notice's link points at, for a notice sent without one (the form opened from your footer, a link pasted in): the Reports tab files it under that thing once `describe` knows it. `null` for a link that names none. |
+
+***
+
+### ReportNotice
+
+One notice as the Reports tab shows it: the notifier's details, never a one-click reporter's.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="id"></a> `id` | `string` | - |
+| <a id="reason"></a> `reason` | [`ReportReason`](#reportreason) | - |
+| <a id="details"></a> `details` | `string` \| `null` | - |
+| <a id="url-1"></a> `url` | `string` \| `null` | - |
+| <a id="notifier"></a> `notifier` | \| \{ `name`: `string` \| `null`; `email`: `string` \| `null`; \} \| `null` | Who sent it: a notice's name and address, for the outcome email. |
+| <a id="signature"></a> `signature` | `string` \| `null` | The typed name that signs an intimate-image removal request. |
+| <a id="crime"></a> `crime` | \| \{ `at`: `number`; `by`: `string`; `note?`: `string`; \} \| `null` | The Art. 18 flag, on a notice the app could not place. |
+| <a id="createdat"></a> `createdAt` | `number` | - |
+| <a id="deadline"></a> `deadline` | `number` \| `null` | When an intimate-image removal request the app could not place must be decided by (48 hours after it came), epoch ms; `null` for any other notice, and for one filed under its thing, which carries the deadline. |
+
+***
+
+### ReportedSubject
+
+One reported thing, as the Reports tab lists it.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="subject"></a> `subject` | \{ `table`: `string`; `id`: `string`; \} | - |
+| `subject.table` | `string` | - |
+| `subject.id` | `string` | - |
+| <a id="described"></a> `described` | [`DescribedSubject`](#describedsubject) \| `null` | What `describe` says of it; `null` once it is gone. |
+| <a id="author"></a> `author` | \| \{ `id`: `string`; `email`: `string` \| `null`; \} \| `null` | Its author, as `describe` names them, with their address for the Users tab's search; `null` without one. |
+| <a id="open"></a> `open` | `number` | Open reports and notices. |
+| <a id="reasons"></a> `reasons` | `Partial`\<`Record`\<[`ReportReason`](#reportreason), `number`\>\> | How many give each reason. |
+| <a id="notices"></a> `notices` | [`ReportNotice`](#reportnotice)[] | - |
+| <a id="deadline-1"></a> `deadline` | `number` \| `null` | When an open intimate-image removal request must be decided by (48 hours after it came), epoch ms; `null` without one. |
+| <a id="crime-1"></a> `crime` | \| \{ `at`: `number`; `by`: `string`; `note?`: `string`; \} \| `null` | Flagged as a suspected crime that threatens life or safety (DSA Art. 18). |
+| <a id="updatedat"></a> `updatedAt` | `number` | - |
+
+***
+
+### ReportAppeal
+
+An open appeal, as the Reports tab lists it.
+
+#### Properties
+
+| Property | Type |
+| ------ | ------ |
+| <a id="id-1"></a> `id` | `string` |
+| <a id="text"></a> `text` | `string` |
+| <a id="createdat-1"></a> `createdAt` | `number` |
+| <a id="decision"></a> `decision` | \{ `action`: `"hidden"` \| `"dismissed"`; `reason`: `string`; `at`: `number`; \} |
+| `decision.action` | `"hidden"` \| `"dismissed"` |
+| `decision.reason` | `string` |
+| `decision.at` | `number` |
+| <a id="subject-1"></a> `subject` | \| \{ `table`: `string`; `id`: `string`; \} \| `null` |
+| <a id="described-1"></a> `described` | [`DescribedSubject`](#describedsubject) \| `null` |
+
+***
+
+### ReportsConsole
+
+Everything the Reports tab shows.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="subjects"></a> `subjects` | [`ReportedSubject`](#reportedsubject)[] | Intimate-image removal requests first, by their deadline, then the most reported. |
+| <a id="notices-1"></a> `notices` | [`ReportNotice`](#reportnotice)[] | Open notices the app could not place on a thing of its own: intimate-image removal requests first, by their deadline, then the newest. |
+| <a id="appeals"></a> `appeals` | [`ReportAppeal`](#reportappeal)[] | - |
+
+***
+
+### AppealView
+
+A decision as its appeal page reads it.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="title-1"></a> `title` | `string` \| `null` | What was decided on, as `describe` names it; `null` once it is gone. |
+| <a id="action"></a> `action` | `"hidden"` \| `"dismissed"` | - |
+| <a id="reason-1"></a> `reason` | `string` | - |
+| <a id="ground"></a> `ground` | `"terms"` \| `"illegal"` | - |
+| <a id="at"></a> `at` | `number` | When it was decided, epoch ms. |
+| <a id="until"></a> `until` | `number` | Until when it may be appealed, epoch ms. |
+| <a id="appeal"></a> `appeal` | \| \{ `status`: `"open"` \| `"upheld"` \| `"reversed"`; `createdAt`: `number`; `reason`: `string` \| `null`; \} \| `null` | The appeal sent, with its outcome once decided; `null` before one. |
+
+***
+
+### ReportsApi
+
+The report functions `backend/admin.ts` re-exports beside the console's reads.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="reportcontent"></a> `reportContent` | `RegisteredMutation`\<`"public"`, \{ `subject`: \{ `table`: `string`; `id`: `string`; \}; `reason`: [`ReportReason`](#reportreason); `details?`: `string`; `website?`: `string`; \}, `Promise`\<`null`\>\> | Report a thing, signed in: one open report per person and thing, at most 10 an hour (the `report` limit). A filled `website`, the honeypot, files nothing. |
+| <a id="sendnotice"></a> `sendNotice` | `RegisteredAction`\<`"public"`, [`NoticeInput`](#noticeinput), `Promise`\<`null`\>\> | The public notice form's send, for anyone: the bot check, the `report` limit per address and `reportGlobal`, and a receipt by email. |
+| <a id="getappeal"></a> `getAppeal` | `RegisteredQuery`\<`"public"`, \{ `token`: `string`; \}, `Promise`\<[`AppealView`](#appealview) \| `null`\>\> | A decision by its appeal link's token; `null` for a token no decision has. |
+| <a id="appealdecision"></a> `appealDecision` | `RegisteredMutation`\<`"public"`, \{ `token`: `string`; `text`: `string`; \}, `Promise`\<`null`\>\> | Appeal a decision by its token: once, within six months. |
+| <a id="getreports"></a> `getReports` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`ReportsConsole`](#reportsconsole) \| `null`\>\> | The Reports tab. `null` for anyone who is not an administrator now. |
+| <a id="decidereport"></a> `decideReport` | `RegisteredMutation`\<`"public"`, \{ `subject?`: \{ `table`: `string`; `id`: `string`; \}; `notice?`: `string`; `action`: `"hide"` \| `"dismiss"`; `reason`: `string`; `ground?`: `"terms"` \| `"illegal"`; \}, `Promise`\<`null`\>\> | Hide a thing or dismiss its reports, with the reason: an administrator's, in person, with a recent sign-in. |
+| <a id="flagcrime"></a> `flagCrime` | `RegisteredMutation`\<`"public"`, \{ `subject?`: \{ `table`: `string`; `id`: `string`; \}; `notice?`: `string`; `note?`: `string`; \}, `Promise`\<`null`\>\> | Flag a suspected crime that threatens life or safety (DSA Art. 18): an administrator's, in person, with a recent sign-in. |
+| <a id="decideappeal"></a> `decideAppeal` | `RegisteredMutation`\<`"public"`, \{ `appealId`: `string`; `outcome`: `"reverse"` \| `"uphold"`; `reason`: `string`; \}, `Promise`\<`null`\>\> | Keep or reverse a decision an author appealed, with the reason: an administrator's, in person, with a recent sign-in. |
 
 ***
 
@@ -75,9 +169,9 @@ One account, as the console lists it. Never a session token.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="id"></a> `id` | `string` | - |
-| <a id="email"></a> `email` | `string` | - |
-| <a id="name"></a> `name` | `string` | - |
+| <a id="id-2"></a> `id` | `string` | - |
+| <a id="email-1"></a> `email` | `string` | - |
+| <a id="name-1"></a> `name` | `string` | - |
 | <a id="image"></a> `image` | `string` \| `null` | - |
 | <a id="role"></a> `role` | `string` | The app-wide role (several comma-separated); `'user'` when unset. |
 | <a id="administrator"></a> `administrator` | `boolean` | Whether it is an administrator (one of the admin roles, or named by id): such an account is never impersonated. |
@@ -87,7 +181,7 @@ One account, as the console lists it. Never a session token.
 | <a id="emailverified"></a> `emailVerified` | `boolean` | - |
 | <a id="lastsigninmethod"></a> `lastSignInMethod` | `string` \| `null` | How the account last signed in (`passkey`, `email-otp`), or `null`. |
 | <a id="passkeyonly"></a> `passkeyOnly` | `boolean` | Whether the account signs in with passkeys only, refusing sign-in codes. |
-| <a id="createdat"></a> `createdAt` | `number` | When the account was created, epoch ms. |
+| <a id="createdat-2"></a> `createdAt` | `number` | When the account was created, epoch ms. |
 
 ***
 
@@ -114,7 +208,7 @@ One workspace an account belongs to.
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="workspaceid"></a> `workspaceId` | `string` | - |
-| <a id="name-1"></a> `name` | `string` | - |
+| <a id="name-2"></a> `name` | `string` | - |
 | <a id="slug"></a> `slug` | `string` | - |
 | <a id="role-1"></a> `role` | `string` | The account's role in the workspace. |
 | <a id="joinedat"></a> `joinedAt` | `number` | When it joined, epoch ms. |
@@ -129,10 +223,10 @@ One device session of an account: its id and when it signs in until, never its t
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="id-1"></a> `id` | `string` | - |
+| <a id="id-3"></a> `id` | `string` | - |
 | <a id="useragent"></a> `userAgent` | `string` \| `null` | - |
-| <a id="createdat-1"></a> `createdAt` | `number` | When it signed in, epoch ms. |
-| <a id="updatedat"></a> `updatedAt` | `number` | When it was last extended, epoch ms. |
+| <a id="createdat-3"></a> `createdAt` | `number` | When it signed in, epoch ms. |
+| <a id="updatedat-1"></a> `updatedAt` | `number` | When it was last extended, epoch ms. |
 | <a id="expiresat"></a> `expiresAt` | `number` | When it stops signing anyone in, epoch ms. Expired ones are listed until swept: compare with the clock. |
 | <a id="impersonated"></a> `impersonated` | `boolean` | An administrator opened it by impersonating the account. |
 
@@ -162,11 +256,11 @@ One workspace, as the console lists it.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="id-2"></a> `id` | `string` | - |
-| <a id="name-2"></a> `name` | `string` | - |
+| <a id="id-4"></a> `id` | `string` | - |
+| <a id="name-3"></a> `name` | `string` | - |
 | <a id="slug-1"></a> `slug` | `string` | - |
 | <a id="logo"></a> `logo` | `string` \| `null` | - |
-| <a id="createdat-2"></a> `createdAt` | `number` | When it was created, epoch ms. |
+| <a id="createdat-4"></a> `createdAt` | `number` | When it was created, epoch ms. |
 
 ***
 
@@ -193,8 +287,8 @@ One member of a workspace, as the console shows it.
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="userid"></a> `userId` | `string` | - |
-| <a id="name-3"></a> `name` | `string` | - |
-| <a id="email-1"></a> `email` | `string` | - |
+| <a id="name-4"></a> `name` | `string` | - |
+| <a id="email-2"></a> `email` | `string` | - |
 | <a id="role-2"></a> `role` | `string` | The member's role in the workspace. |
 | <a id="administrator-1"></a> `administrator` | `boolean` | The member's account is an administrator's (one of the admin roles, or named by id): it cannot be impersonated. |
 | <a id="banned-1"></a> `banned` | `boolean` | - |
@@ -210,8 +304,8 @@ An invitation to a workspace that nobody answered yet.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="id-3"></a> `id` | `string` | - |
-| <a id="email-2"></a> `email` | `string` | - |
+| <a id="id-5"></a> `id` | `string` | - |
+| <a id="email-3"></a> `email` | `string` | - |
 | <a id="role-3"></a> `role` | `string` | - |
 | <a id="expiresat-1"></a> `expiresAt` | `number` | When it lapses, epoch ms. |
 
@@ -276,7 +370,7 @@ The admin console's server half, from [setupAdmin](#setupadmin).
 
 | Type Parameter | Default type |
 | ------ | ------ |
-| <a id="type-parameter-dm"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
+| <a id="type-parameter-dm-2"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
 
 #### Properties
 
@@ -285,7 +379,7 @@ The admin console's server half, from [setupAdmin](#setupadmin).
 | <a id="adminroles-1"></a> `adminRoles?` | `string`[] | The app-wide roles that read the console, read fresh on every call. Default `['admin']`. Keep it equal to the admin plugin's `adminRoles` (`setupAuth({ admin })`), which decides who may use its routes. |
 | <a id="adminuserids-1"></a> `adminUserIds?` | `string`[] | The accounts that read the console by id, whatever their role. Keep it equal to the admin plugin's `adminUserIds`: the console then marks them as administrators, whom no one impersonates. |
 | <a id="reports"></a> `reports?` | [`ReportsOptions`](#reportsoptions)\<`DM`\> | Content duties: how the Reports tab shows a reported thing and hides it. Turns on `reportContent`, the public notice form (the `report` page), statements of reasons with an appeal, and the Art. 18 flag. Needs `email`. Pass the app's `DataModel` (`setupAdmin<DataModel>`) and `describe`, `hide` and `restore` read your tables typed. |
-| <a id="email-3"></a> `email?` | `Pick`\<[`Email`](/docs/reference/api/email#email-25), `"sendTemplate"`\> | The app's `setupEmail` instance, which the report emails go through: required with `reports`. |
+| <a id="email-4"></a> `email?` | `Pick`\<[`Email`](/docs/reference/api/email#email-4), `"sendTemplate"`\> | The app's `setupEmail` instance, which the report emails go through: required with `reports`. |
 | <a id="paths"></a> `paths?` | `Partial`\<[`BackendPaths`](/docs/reference/api/auth#backendpaths)\> | The app's paths, from the `paths.generated.ts` the Nuxt module writes from nuxt.config: a statement of reasons links its appeal to `{SITE_URL}{paths.report}` (`pages.report`, `/report` by default). |
 
 ***
@@ -302,7 +396,7 @@ The admin console's server half, from [setupAdmin](#setupadmin).
 
 | Type Parameter | Default type |
 | ------ | ------ |
-| <a id="type-parameter-dm-1"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
+| <a id="type-parameter-dm-3"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
 
 #### Properties
 
@@ -312,7 +406,7 @@ The admin console's server half, from [setupAdmin](#setupadmin).
 | <a id="adminuserids-2"></a> `adminUserIds?` | `string`[] | The accounts that read the console by id, whatever their role. Keep it equal to the admin plugin's `adminUserIds`: the console then marks them as administrators, whom no one impersonates. | - | [`SetupAdminOptions`](#setupadminoptions).[`adminUserIds`](#adminuserids-1) |
 | <a id="paths-1"></a> `paths?` | `Partial`\<[`BackendPaths`](/docs/reference/api/auth#backendpaths)\> | The app's paths, from the `paths.generated.ts` the Nuxt module writes from nuxt.config: a statement of reasons links its appeal to `{SITE_URL}{paths.report}` (`pages.report`, `/report` by default). | - | [`SetupAdminOptions`](#setupadminoptions).[`paths`](#paths) |
 | <a id="reports-1"></a> `reports` | [`ReportsOptions`](#reportsoptions)\<`DM`\> | Content duties: how the Reports tab shows a reported thing and hides it. Turns on `reportContent`, the public notice form (the `report` page), statements of reasons with an appeal, and the Art. 18 flag. Needs `email`. Pass the app's `DataModel` (`setupAdmin<DataModel>`) and `describe`, `hide` and `restore` read your tables typed. | [`SetupAdminOptions`](#setupadminoptions).[`reports`](#reports) | - |
-| <a id="email-4"></a> `email` | `Pick`\<[`Email`](/docs/reference/api/email#email-25), `"sendTemplate"`\> | The app's `setupEmail` instance, which the report emails go through: required with `reports`. | [`SetupAdminOptions`](#setupadminoptions).[`email`](#email-3) | - |
+| <a id="email-5"></a> `email` | `Pick`\<[`Email`](/docs/reference/api/email#email-4), `"sendTemplate"`\> | The app's `setupEmail` instance, which the report emails go through: required with `reports`. | [`SetupAdminOptions`](#setupadminoptions).[`email`](#email-4) | - |
 
 ***
 
@@ -346,174 +440,6 @@ The `backend` component as the console reads it: the auth adapter.
 
 ***
 
-### DescribedSubject
-
-What `reports.describe` says of a reported thing.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="title"></a> `title` | `string` | Its name in the Reports tab and in the author's emails. |
-| <a id="url"></a> `url?` | `string` | Where it is shown in the app, for the tab's link. |
-| <a id="authorid"></a> `authorId?` | `string` | Whose it is: the account that gets the statement of reasons when it is hidden. |
-| <a id="files"></a> `files?` | `string`[] | The ids of the files it shows (`setupStorage` uploads). When it is hidden on an intimate-image removal request, every identical copy of them is removed too, and the same bytes are never kept again. |
-
-***
-
-### ReportsOptions
-
-`setupAdmin({ reports })`: how the Reports tab shows and acts on the app's content.
-
-#### Type Parameters
-
-| Type Parameter | Default type |
-| ------ | ------ |
-| <a id="type-parameter-dm-5"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="describe"></a> `describe` | (`ctx`, `subject`) => \| [`DescribedSubject`](#describedsubject) \| `Promise`\<[`DescribedSubject`](#describedsubject) \| `null`\> \| `null` | What a reported thing is, read in a query or a mutation: its title, where it is, whose it is and its files; `null` for one that is not there or may not be reported. The id comes from the person who reports, checked only as an id of `table`: answer `null` for a table you do not let people report. |
-| <a id="hide"></a> `hide` | (`ctx`, `subject`) => `unknown` | Hide it from everyone, in the decision's mutation. |
-| <a id="restore"></a> `restore?` | (`ctx`, `subject`) => `unknown` | Show it again, when an appeal reverses a decision that hid it and nothing reported or hid it again since. Without it, reversing records the outcome and tells the author, and showing the content again is yours. |
-| <a id="locate"></a> `locate?` | (`ctx`, `url`) => \| `Promise`\< \| \{ `table`: `string`; `id`: `string`; \} \| `null`\> \| \{ `table`: `string`; `id`: `string`; \} \| `null` | The thing a notice's link points at, for a notice sent without one (the form opened from your footer, a link pasted in): the Reports tab files it under that thing once `describe` knows it. `null` for a link that names none. |
-
-***
-
-### ReportNotice
-
-One notice as the Reports tab shows it: the notifier's details, never a one-click reporter's.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="id-4"></a> `id` | `string` | - |
-| <a id="reason"></a> `reason` | [`ReportReason`](#reportreason) | - |
-| <a id="details"></a> `details` | `string` \| `null` | - |
-| <a id="url-1"></a> `url` | `string` \| `null` | - |
-| <a id="notifier"></a> `notifier` | \| \{ `name`: `string` \| `null`; `email`: `string` \| `null`; \} \| `null` | Who sent it: a notice's name and address, for the outcome email. |
-| <a id="signature"></a> `signature` | `string` \| `null` | The typed name that signs an intimate-image removal request. |
-| <a id="crime"></a> `crime` | \| \{ `at`: `number`; `by`: `string`; `note?`: `string`; \} \| `null` | The Art. 18 flag, on a notice the app could not place. |
-| <a id="createdat-3"></a> `createdAt` | `number` | - |
-| <a id="deadline"></a> `deadline` | `number` \| `null` | When an intimate-image removal request the app could not place must be decided by (48 hours after it came), epoch ms; `null` for any other notice, and for one filed under its thing, which carries the deadline. |
-
-***
-
-### ReportedSubject
-
-One reported thing, as the Reports tab lists it.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="subject"></a> `subject` | \{ `table`: `string`; `id`: `string`; \} | - |
-| `subject.table` | `string` | - |
-| `subject.id` | `string` | - |
-| <a id="described"></a> `described` | [`DescribedSubject`](#describedsubject) \| `null` | What `describe` says of it; `null` once it is gone. |
-| <a id="author"></a> `author` | \| \{ `id`: `string`; `email`: `string` \| `null`; \} \| `null` | Its author, as `describe` names them, with their address for the Users tab's search; `null` without one. |
-| <a id="open"></a> `open` | `number` | Open reports and notices. |
-| <a id="reasons"></a> `reasons` | `Partial`\<`Record`\<[`ReportReason`](#reportreason), `number`\>\> | How many give each reason. |
-| <a id="notices"></a> `notices` | [`ReportNotice`](#reportnotice)[] | - |
-| <a id="deadline-1"></a> `deadline` | `number` \| `null` | When an open intimate-image removal request must be decided by (48 hours after it came), epoch ms; `null` without one. |
-| <a id="crime-1"></a> `crime` | \| \{ `at`: `number`; `by`: `string`; `note?`: `string`; \} \| `null` | Flagged as a suspected crime that threatens life or safety (DSA Art. 18). |
-| <a id="updatedat-1"></a> `updatedAt` | `number` | - |
-
-***
-
-### ReportAppeal
-
-An open appeal, as the Reports tab lists it.
-
-#### Properties
-
-| Property | Type |
-| ------ | ------ |
-| <a id="id-5"></a> `id` | `string` |
-| <a id="text"></a> `text` | `string` |
-| <a id="createdat-4"></a> `createdAt` | `number` |
-| <a id="decision"></a> `decision` | \{ `action`: `"hidden"` \| `"dismissed"`; `reason`: `string`; `at`: `number`; \} |
-| `decision.action` | `"hidden"` \| `"dismissed"` |
-| `decision.reason` | `string` |
-| `decision.at` | `number` |
-| <a id="subject-1"></a> `subject` | \| \{ `table`: `string`; `id`: `string`; \} \| `null` |
-| <a id="described-1"></a> `described` | [`DescribedSubject`](#describedsubject) \| `null` |
-
-***
-
-### ReportsConsole
-
-Everything the Reports tab shows.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="subjects"></a> `subjects` | [`ReportedSubject`](#reportedsubject)[] | Intimate-image removal requests first, by their deadline, then the most reported. |
-| <a id="notices-1"></a> `notices` | [`ReportNotice`](#reportnotice)[] | Open notices the app could not place on a thing of its own: intimate-image removal requests first, by their deadline, then the newest. |
-| <a id="appeals"></a> `appeals` | [`ReportAppeal`](#reportappeal)[] | - |
-
-***
-
-### AppealView
-
-A decision as its appeal page reads it.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="title-1"></a> `title` | `string` \| `null` | What was decided on, as `describe` names it; `null` once it is gone. |
-| <a id="action"></a> `action` | `"hidden"` \| `"dismissed"` | - |
-| <a id="reason-1"></a> `reason` | `string` | - |
-| <a id="ground"></a> `ground` | `"terms"` \| `"illegal"` | - |
-| <a id="at"></a> `at` | `number` | When it was decided, epoch ms. |
-| <a id="until-1"></a> `until` | `number` | Until when it may be appealed, epoch ms. |
-| <a id="appeal"></a> `appeal` | \| \{ `status`: `"open"` \| `"upheld"` \| `"reversed"`; `createdAt`: `number`; `reason`: `string` \| `null`; \} \| `null` | The appeal sent, with its outcome once decided; `null` before one. |
-
-***
-
-### ReportsApi
-
-The report functions `backend/admin.ts` re-exports beside the console's reads.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="reportcontent"></a> `reportContent` | `RegisteredMutation`\<`"public"`, \{ `subject`: \{ `table`: `string`; `id`: `string`; \}; `reason`: [`ReportReason`](#reportreason); `details?`: `string`; `website?`: `string`; \}, `Promise`\<`null`\>\> | Report a thing, signed in: one open report per person and thing, at most 10 an hour (the `report` limit). A filled `website`, the honeypot, files nothing. |
-| <a id="sendnotice"></a> `sendNotice` | `RegisteredAction`\<`"public"`, [`NoticeInput`](#noticeinput), `Promise`\<`null`\>\> | The public notice form's send, for anyone: the bot check, the `report` limit per address and `reportGlobal`, and a receipt by email. |
-| <a id="getappeal"></a> `getAppeal` | `RegisteredQuery`\<`"public"`, \{ `token`: `string`; \}, `Promise`\<[`AppealView`](#appealview) \| `null`\>\> | A decision by its appeal link's token; `null` for a token no decision has. |
-| <a id="appealdecision"></a> `appealDecision` | `RegisteredMutation`\<`"public"`, \{ `token`: `string`; `text`: `string`; \}, `Promise`\<`null`\>\> | Appeal a decision by its token: once, within six months. |
-| <a id="getreports"></a> `getReports` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`ReportsConsole`](#reportsconsole) \| `null`\>\> | The Reports tab. `null` for anyone who is not an administrator now. |
-| <a id="decidereport"></a> `decideReport` | `RegisteredMutation`\<`"public"`, \{ `subject?`: \{ `table`: `string`; `id`: `string`; \}; `notice?`: `string`; `action`: `"hide"` \| `"dismiss"`; `reason`: `string`; `ground?`: `"terms"` \| `"illegal"`; \}, `Promise`\<`null`\>\> | Hide a thing or dismiss its reports, with the reason: an administrator's, in person, with a recent sign-in. |
-| <a id="flagcrime"></a> `flagCrime` | `RegisteredMutation`\<`"public"`, \{ `subject?`: \{ `table`: `string`; `id`: `string`; \}; `notice?`: `string`; `note?`: `string`; \}, `Promise`\<`null`\>\> | Flag a suspected crime that threatens life or safety (DSA Art. 18): an administrator's, in person, with a recent sign-in. |
-| <a id="decideappeal"></a> `decideAppeal` | `RegisteredMutation`\<`"public"`, \{ `appealId`: `string`; `outcome`: `"reverse"` \| `"uphold"`; `reason`: `string`; \}, `Promise`\<`null`\>\> | Keep or reverse a decision an author appealed, with the reason: an administrator's, in person, with a recent sign-in. |
-
-***
-
-### WebhookDeliveryRow
-
-A row of the delivery log, as served to feeds.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="service"></a> `service` | `string` | - |
-| <a id="deliveryid"></a> `deliveryId` | `string` | - |
-| <a id="type"></a> `type?` | `string` | - |
-| <a id="outcome"></a> `outcome` | [`WebhookOutcome`](#webhookoutcome) | - |
-| <a id="note"></a> `note?` | `string` | - |
-| <a id="receivedat"></a> `receivedAt` | `number` | - |
-| <a id="count"></a> `count?` | `number` | Set on a tally of requests answered before their signature verified: how many it stands for (the latest one's id, type, note and time are the row's own). It counts afresh after a day without one. |
-| <a id="replayedat"></a> `replayedAt?` | `number` | When an administrator last had the provider send it again (`replayWebhookDelivery`). |
-
-***
-
 ### WebhookReplay
 
 What a replay answered: the provider took it, and when the delivery was stamped.
@@ -522,7 +448,7 @@ What a replay answered: the provider took it, and when the delivery was stamped.
 
 | Property | Type |
 | ------ | ------ |
-| <a id="replayedat-1"></a> `replayedAt` | `number` |
+| <a id="replayedat"></a> `replayedAt` | `number` |
 
 ***
 
@@ -573,37 +499,81 @@ The `backend` component as the log reads it.
 | ------ | ------ |
 | <a id="backend-1"></a> `backend` | `unknown` |
 
+***
+
+### WebhookDeliveryRow
+
+A row of the delivery log, as served to feeds.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="service"></a> `service` | `string` | - |
+| <a id="deliveryid"></a> `deliveryId` | `string` | - |
+| <a id="type"></a> `type?` | `string` | - |
+| <a id="outcome"></a> `outcome` | [`WebhookOutcome`](#webhookoutcome) | - |
+| <a id="note"></a> `note?` | `string` | - |
+| <a id="receivedat"></a> `receivedAt` | `number` | - |
+| <a id="count"></a> `count?` | `number` | Set on a tally of requests answered before their signature verified: how many it stands for (the latest one's id, type, note and time are the row's own). It counts afresh after a day without one. |
+| <a id="replayedat-1"></a> `replayedAt?` | `number` | When an administrator last had the provider send it again (`replayWebhookDelivery`). |
+
+***
+
+### FunnelBreakdownRow
+
+One value of a dimension, with the people of each step counted under it.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="value"></a> `value` | `string` | The value: a campaign, an answer's name, an invite's label, a referral code, a promotion's key; `direct` for none, `other` past the values kept apart. |
+| <a id="label"></a> `label?` | `string` | A referral code's owner, by name, while the account exists. |
+| <a id="counts"></a> `counts` | `Record`\<[`PersonStep`](#personstep), `number`\> | The people of each step counted under it. |
+
+***
+
+### FunnelCohort
+
+One sign-up week's cohort.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="week"></a> `week` | `number` | The week's start (Monday, 00:00 UTC), epoch ms. |
+| <a id="size"></a> `size` | `number` | The accounts that signed up in it. |
+| <a id="active"></a> `active` | `number`[] | How many of them were active in each week from it on: the first is its own week. |
+
+***
+
+### FunnelReport
+
+The growth funnel over a run of weeks, as `getFunnel` answers it.
+
+#### Extends
+
+- `Record`\<[`FunnelStep`](#funnelstep), `number`\>
+
+#### Properties
+
+| Property | Type | Description | Inherited from |
+| ------ | ------ | ------ | ------ |
+| <a id="waitlist"></a> `waitlist` | `number` | - | `Record.waitlist` |
+| <a id="trial"></a> `trial` | `number` | - | `Record.trial` |
+| <a id="paid"></a> `paid` | `number` | - | `Record.paid` |
+| <a id="admitted"></a> `admitted` | `number` | - | `Record.admitted` |
+| <a id="signup"></a> `signup` | `number` | - | `Record.signup` |
+| <a id="activation"></a> `activation` | `number` | - | `Record.activation` |
+| <a id="weeks"></a> `weeks` | `number` | How many weeks it covers. | - |
+| <a id="since"></a> `since` | `number` | The first week's start, epoch ms. | - |
+| <a id="until-1"></a> `until` | `number` | The last week's start, epoch ms. | - |
+| <a id="breakdowns"></a> `breakdowns` | `Record`\<[`FunnelDimension`](#funneldimension), [`FunnelBreakdownRow`](#funnelbreakdownrow)[]\> | Each person step broken down by each dimension: the values with anyone in them. | - |
+| <a id="cohorts"></a> `cohorts` | [`FunnelCohort`](#funnelcohort)[] | The sign-up weeks, oldest first, with their retention. | - |
+| <a id="otheranswers"></a> `otherAnswers` | `string`[] | The latest "Other" answers' own words, newest first. | - |
+
 ## Type Aliases
-
-### FunnelStep
-
-```ts
-type FunnelStep = "waitlist" | "admitted" | "signup" | "activation" | "trial" | "paid";
-```
-
-One step of the funnel.
-
-***
-
-### PersonStep
-
-```ts
-type PersonStep = "signup" | "activation" | "trial" | "paid";
-```
-
-One step a person reaches, counted once per account from its sign-up on.
-
-***
-
-### FunnelDimension
-
-```ts
-type FunnelDimension = "invite" | "campaign" | "referral" | "promotion" | "answer";
-```
-
-One dimension a person step is broken down by: see `FUNNEL_DIMENSIONS`.
-
-***
 
 ### ReportSubject
 
@@ -619,7 +589,7 @@ that table. With the app's `DataModel` (`setupAdmin<DataModel>`), checking
 
 | Type Parameter | Default type |
 | ------ | ------ |
-| <a id="type-parameter-dm-4"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
+| <a id="type-parameter-dm"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
 
 ***
 
@@ -653,8 +623,8 @@ What a notice sends: the fields DSA Art. 16(2) and the TAKE IT DOWN Act ask for.
 | <a id="url-2"></a> `url` | `string` | The exact link to the content. |
 | <a id="reason-2"></a> `reason` | [`ReportReason`](#reportreason) | - |
 | <a id="details-1"></a> `details` | `string` | Why the content is illegal or breaks the terms. |
-| <a id="name-4"></a> `name?` | `string` | The notifier's name; may be left out for child sexual abuse material. |
-| <a id="email-5"></a> `email?` | `string` | The notifier's address, for the receipt and the outcome; may be left out for child sexual abuse material. |
+| <a id="name"></a> `name?` | `string` | The notifier's name; may be left out for child sexual abuse material. |
+| <a id="email"></a> `email?` | `string` | The notifier's address, for the receipt and the outcome; may be left out for child sexual abuse material. |
 | <a id="goodfaith"></a> `goodFaith` | `boolean` | The notifier's statement that the notice is accurate and made in good faith. |
 | <a id="signature-1"></a> `signature?` | `string` | The typed full name that signs an intimate-image removal request. |
 | <a id="subject-2"></a> `subject?` | \{ `table`: `string`; `id`: `string`; \} | The thing it is about, when the form was opened from it (`?table=&id=`). |
@@ -663,6 +633,24 @@ What a notice sends: the fields DSA Art. 16(2) and the TAKE IT DOWN Act ask for.
 | <a id="locale"></a> `locale?` | `string` | - |
 | <a id="human"></a> `human?` | `string` \| `null` | The bot check's token (`useHumanCheck().token('report', email)`). |
 | <a id="website"></a> `website?` | `string` | The honeypot, a field people never see: filled, the notice is a bot's, and nothing is filed or sent. |
+
+***
+
+### ReportReason
+
+```ts
+type ReportReason = 
+  | "abuse"
+  | "sexual"
+  | "violence"
+  | "spam"
+  | "intimate"
+  | "child_abuse"
+  | "illegal"
+  | "other";
+```
+
+Why someone reports content: the one-click reasons, and the notice form's legal ones.
 
 ***
 
@@ -698,21 +686,33 @@ The routes behind the edge, each the service its deliveries are logged under.
 
 ***
 
-### ReportReason
+### FunnelStep
 
 ```ts
-type ReportReason = 
-  | "abuse"
-  | "sexual"
-  | "violence"
-  | "spam"
-  | "intimate"
-  | "child_abuse"
-  | "illegal"
-  | "other";
+type FunnelStep = "waitlist" | "admitted" | "signup" | "activation" | "trial" | "paid";
 ```
 
-Why someone reports content: the one-click reasons, and the notice form's legal ones.
+One step of the funnel.
+
+***
+
+### PersonStep
+
+```ts
+type PersonStep = "signup" | "activation" | "trial" | "paid";
+```
+
+One step a person reaches, counted once per account from its sign-up on.
+
+***
+
+### FunnelDimension
+
+```ts
+type FunnelDimension = "invite" | "campaign" | "referral" | "promotion" | "answer";
+```
+
+One dimension a person step is broken down by: see `FUNNEL_DIMENSIONS`.
 
 ## Variables
 
@@ -758,7 +758,7 @@ impersonated.
 
 | Type Parameter | Default type |
 | ------ | ------ |
-| <a id="type-parameter-dm-2"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
+| <a id="type-parameter-dm-4"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
 
 ##### Parameters
 
@@ -814,7 +814,7 @@ The admin console without content duties: the reads alone.
 
 | Type Parameter | Default type |
 | ------ | ------ |
-| <a id="type-parameter-dm-3"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
+| <a id="type-parameter-dm-5"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
 
 ##### Parameters
 

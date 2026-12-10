@@ -1,6 +1,6 @@
 {
   "entry": "./admin",
-  "source": "src/convex/integrations/admin.ts",
+  "source": "src/convex/auth/admin/index.ts",
   "kind": "convex",
   "exports": [
     "IMPERSONATION_SESSION_SECONDS",

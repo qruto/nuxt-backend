@@ -1,4 +1,4 @@
-import { DAY_MS } from '../../email-preferences.js'
+import { DAY_MS } from '../../email/preferences/rules.js'
 import type { Doc } from './_generated/dataModel.js'
 import type { MutationCtx } from './_generated/server.js'
 

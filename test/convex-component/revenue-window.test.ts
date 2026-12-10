@@ -9,7 +9,7 @@ import type { BillingCatalog } from '#hub/catalog'
 import { getBackendError } from '#hub/errors'
 import { setupBilling } from 'nuxt-backend/billing'
 import type { BillingCatalogIds } from '#hub/billing-records'
-import type { RevenueReport } from '../../src/convex/integrations/billing/types/revenue'
+import type { RevenueReport } from '../../src/convex/billing/types/revenue'
 import { setupEmail } from 'nuxt-backend/email'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 

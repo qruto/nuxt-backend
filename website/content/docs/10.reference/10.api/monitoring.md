@@ -144,6 +144,32 @@ browser, the Nuxt server or the backend itself.
 
 ## Functions
 
+### isReportable()
+
+```ts
+function isReportable(error): boolean;
+```
+
+**`Experimental`**
+
+Whether a failure is worth a report: a crash or an app's own error (no
+catalog code), or a service that cannot serve the call (`unavailable`).
+Every other catalog code is a refusal, the app working as designed:
+nobody signed in, a role it lacks, an argument it refuses, credits that
+ran out.
+
+#### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `error` | `unknown` |
+
+#### Returns
+
+`boolean`
+
+***
+
 ### reportError()
 
 ```ts
@@ -352,29 +378,3 @@ export const send = internalAction({
   }),
 })
 ```
-
-***
-
-### isReportable()
-
-```ts
-function isReportable(error): boolean;
-```
-
-**`Experimental`**
-
-Whether a failure is worth a report: a crash or an app's own error (no
-catalog code), or a service that cannot serve the call (`unavailable`).
-Every other catalog code is a refusal, the app working as designed:
-nobody signed in, a role it lacks, an argument it refuses, credits that
-ran out.
-
-#### Parameters
-
-| Parameter | Type |
-| ------ | ------ |
-| `error` | `unknown` |
-
-#### Returns
-
-`boolean`

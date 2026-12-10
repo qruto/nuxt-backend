@@ -1,4 +1,4 @@
-import type { MeterUnit } from '../../../convex/catalog.js'
+import type { MeterUnit } from '../../../convex/billing/catalog.js'
 import { useLabels } from '../composables/use-labels'
 import { inLocale } from './intl'
 

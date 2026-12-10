@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createTranslate, formatLabel, LABELS } from '#hub/labels'
-import { createEmailRenderer, type EmailTemplateOverrides, PACKAGED_EMAIL_TEMPLATES } from '../../src/convex/email-templates'
+import { createEmailRenderer, type EmailTemplateOverrides, PACKAGED_EMAIL_TEMPLATES } from '../../src/convex/email/templates'
 import { escapeHtml, linkBlocks, setupEmail } from 'nuxt-backend/email'
 
 // The one registry of the emails the package sends: the labels they read

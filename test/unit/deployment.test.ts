@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { deriveDeploymentUrls, isDevDeploymentId, isLocalDeploymentId, parseEnvFile, resolveSiteUrl } from '../../src/deployment'
-import { siteFromCloudUrl } from '../../src/convex/urls'
+import { siteFromCloudUrl } from '../../src/convex/core/urls'
 
 let rootDir: string
 

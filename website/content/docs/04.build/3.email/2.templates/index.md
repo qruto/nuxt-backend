@@ -4,7 +4,7 @@ description: "The emails the package sends for you (the sign-in code, the email-
 kind: how-to
 capability: email
 api: /docs/reference/api/email
-source: src/convex/email-templates.ts
+source: src/convex/email/templates.ts
 navigation:
   title: Customize templates
   icon: i-lucide-layout-template

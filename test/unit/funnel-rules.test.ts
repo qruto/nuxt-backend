@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import { defineFlags, experimentVariant, normalizeOverride } from '../../src/convex/flags'
-import { campaignOf, experimentVerdict, funnelValue, guardrailWorse, isSourceAnswer, variantForBucket, weekOf, WEEK_MS, wilsonInterval } from '../../src/convex/funnel-rules'
+import { defineFlags, experimentVariant, normalizeOverride } from '../../src/convex/flags/rules'
+import { campaignOf, experimentVerdict, funnelValue, guardrailWorse, isSourceAnswer, variantForBucket, weekOf, WEEK_MS, wilsonInterval } from '../../src/convex/events/funnel'
 
 // The growth funnel's and the experiments' rules, without a deployment:
 // weeks, values, intervals, verdicts, variant splits and what defineFlags

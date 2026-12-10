@@ -336,7 +336,7 @@ The app's waitlist, from [setupWaitlist](#setupwaitlist).
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="access-1"></a> `access` | [`Access`](#access) | The `setupAccess` instance the waitlist is built on: its phases, its administrators and its tickets. |
-| <a id="email-3"></a> `email` | `Pick`\<[`Email`](/docs/reference/api/email#email-25), `"sendTemplate"`\> | The app's `setupEmail` instance: the "You're in" email goes through it, so its overrides restyle it. |
+| <a id="email-3"></a> `email` | `Pick`\<[`Email`](/docs/reference/api/email#email-4), `"sendTemplate"`\> | The app's `setupEmail` instance: the "You're in" email goes through it, so its overrides restyle it. |
 | <a id="questions-1"></a> `questions?` | `Readonly`\<`Record`\<`string`, readonly `string`[]\>\> | Questions asked beside the address: each key holds the choices an answer must be one of (at most 5 questions of 20 choices). |
 | <a id="ratelimiter-2"></a> `rateLimiter?` | \{ `limit`: (`ctx`, `name`, `options?`) => `Promise`\<\{ `ok`: `boolean`; `retryAfter?`: `number`; \}\>; \} | Your `setupRateLimiter` instance, for the join's limits (`waitlistJoin`, `waitlistJoinGlobal`). Default: the rate limiter component mounted as `rateLimiter`, with the package's limits. |
 | `rateLimiter.limit` | (`ctx`, `name`, `options?`) => `Promise`\<\{ `ok`: `boolean`; `retryAfter?`: `number`; \}\> | - |
@@ -405,35 +405,6 @@ The waitlist's rule as `setupAccess({ waitlist })` takes it.
 
 ## Type Aliases
 
-### AccessTicket
-
-```ts
-type AccessTicket = 
-  | "invite-code"
-  | "access-link"
-  | "member-ticket"
-  | "invitation"
-  | "waitlist"
-  | "workspace-invitation"
-  | "gift"
-  | "domain"
-  | "administrator";
-```
-
-What admitted a new address while the app was closed, as the redemption
-ledger, the activity trail and `canSignIn` name it:
-
-- `invite-code` and `access-link`: an administrator's code or link.
-- `member-ticket`: a member's ticket, an access link a member shares (`access.memberTickets`).
-- `invitation`: an administrator invited the address (`access.admit`, the Access tab).
-- `waitlist`: an administrator admitted the address's waitlist entry.
-- `workspace-invitation`: a pending, unexpired invitation to a workspace.
-- `gift`: a paid, unclaimed gift addressed to it.
-- `domain`: its domain is one of `setupAccess`'s `domains`.
-- `administrator`: an administrator created the account.
-
-***
-
 ### MemberTicket
 
 ```ts
@@ -469,6 +440,35 @@ A member's ticket as `getMemberTicket` answers it:
 - `issued`: the member's access link token, for `/invite#<token>`, how many
   new addresses it admits in all, how many it still admits, and when it
   stops. Asking again answers the same ticket until it expires, used up or not.
+
+***
+
+### AccessTicket
+
+```ts
+type AccessTicket = 
+  | "invite-code"
+  | "access-link"
+  | "member-ticket"
+  | "invitation"
+  | "waitlist"
+  | "workspace-invitation"
+  | "gift"
+  | "domain"
+  | "administrator";
+```
+
+What admitted a new address while the app was closed, as the redemption
+ledger, the activity trail and `canSignIn` name it:
+
+- `invite-code` and `access-link`: an administrator's code or link.
+- `member-ticket`: a member's ticket, an access link a member shares (`access.memberTickets`).
+- `invitation`: an administrator invited the address (`access.admit`, the Access tab).
+- `waitlist`: an administrator admitted the address's waitlist entry.
+- `workspace-invitation`: a pending, unexpired invitation to a workspace.
+- `gift`: a paid, unclaimed gift addressed to it.
+- `domain`: its domain is one of `setupAccess`'s `domains`.
+- `administrator`: an administrator created the account.
 
 ***
 

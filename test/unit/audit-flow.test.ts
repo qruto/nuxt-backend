@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { auditDatabaseHooks, noteRouteBefore, recordRouteEvent } from '../../src/convex/client/audit'
+import { auditDatabaseHooks, noteRouteBefore, recordRouteEvent } from '../../src/convex/auth/audit'
 import { REAUTHENTICATE_HEADER } from '#hub/constants'
 import { authFlow, ORIGIN } from '../helpers/auth-flow'
 

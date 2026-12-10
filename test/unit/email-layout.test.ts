@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createEmailRenderer, EMAIL_PREVIEW_SAMPLES, type EmailMessages, PACKAGED_EMAIL_TEMPLATES, resolveBrand, senderName, withLayout } from '../../src/convex/email-templates'
+import { createEmailRenderer, EMAIL_PREVIEW_SAMPLES, type EmailMessages, PACKAGED_EMAIL_TEMPLATES, resolveBrand, senderName, withLayout } from '../../src/convex/email/templates'
 import { forceColorScheme, html, setupEmail, trustedHtml } from 'nuxt-backend/email'
 import { defineEmailSequence } from 'nuxt-backend/workflows'
 

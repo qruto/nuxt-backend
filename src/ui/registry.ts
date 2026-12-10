@@ -160,7 +160,7 @@ export const UI_ENTRIES: readonly UiEntry[] = [
   part({ name: 'AccountMenu', parent: 'AppShell', folder: 'shell', capability: 'auth' }),
   part({ name: 'WorkspaceSwitcher', parent: 'AppShell', folder: 'shell', capability: 'auth' }),
   component({ name: 'AiLabel', folder: 'shell', capability: 'auth' }),
-  // The legal pages' public parts, for a Content page of the app's: the tables read src/convex/legal.ts, styled by LegalDocument.css.
+  // The legal pages' public parts, for a Content page of the app's: the tables read src/convex/auth/account/legal.ts, styled by LegalDocument.css.
   component({ name: 'LegalProcessors', folder: 'shell', capability: 'auth', unstyled: true, global: true }),
   component({ name: 'LegalStorage', folder: 'shell', capability: 'auth', unstyled: true, global: true }),
   component({ name: 'LegalDetail', folder: 'shell', capability: 'auth', unstyled: true, global: true }),
