@@ -760,7 +760,7 @@ Start the dev deployment's billing over in the organization BILLING_ACCESS_TOKEN
 
 ### `npx nuxt-backend billing resync`
 
-Read every billing entity's entitlements again from the billing provider into the deployment's cache (billing:resyncEntitlements), in turn on the deployment, paced under the provider's rate limit: after missed webhooks, or a restored deployment. An app that bills entities of its own (billTo: "user" with its own resolveEntity) names them with --entity.
+Read every billing entity's entitlements again from the billing provider into the deployment's cache (backend:resyncEntitlements), in turn on the deployment, paced under the provider's rate limit: after missed webhooks, or a restored deployment. An app that bills entities of its own (billTo: "user" with its own resolveEntity) names them with --entity.
 
 - `--cwd`: Project directory
 - `--prod`: Resync the production deployment
@@ -807,7 +807,7 @@ Print the sign-in codes a dev deployment sent to a sandbox address (default deli
 
 ### `npx nuxt-backend upgrade`
 
-Move the app to the installed version: repair the scaffold as doctor --fix does, run the package's data migrations, and start the workpool backfill on every pool. It rewrites none of the app's code.
+Move the app to the installed version: repair the scaffold as doctor --fix does, move a 0.6 app to backend.ts (writing the new files, deleting none), rewrite api.lock.json, run the package's data migrations, and start the workpool backfill on every pool. It rewrites none of the app's code.
 
 - `--cwd`: Project directory
 - `--dry-run`: Show what the scaffold repairs would change, as diffs, and where the data migrations stand; write nothing
@@ -816,7 +816,7 @@ Move the app to the installed version: repair the scaffold as doctor --fix does,
 - `--yes`: Confirm --prod: the production data is migrated
 - `--json`: Machine-readable output
 
-`--json`: `{ to, dryRun, scaffold: { written, changes, diffs }, ejected: [{ target, file, from, to, changes }], data: { deployment, state, reason, migrations }, pools: { state, pools, failed: [{ component, reason }], reason }, next }`: `data.state` is `done`, `running`, `pending`, `none`, `skipped`, `needs-push` or `failed`; `pools.state` is `started`, `none`, `pending`, `skipped` or `failed`; `scaffold.diffs` comes with `--dry-run` only; with `--diff`, `[{ target, file, from, to, changes, diff }]` alone; progress goes to stderr.
+`--json`: `{ to, dryRun, scaffold: { written, changes, diffs }, layout: { moved, replaced, kept: [{ file, reads }], delete }, lock: { added: [{ name, kind, domain }], removed, changed }, ejected: [{ target, file, from, to, changes }], data: { deployment, state, reason, migrations }, pools: { state, pools, failed: [{ component, reason }], reason }, next }`: `data.state` is `done`, `running`, `pending`, `none`, `skipped`, `needs-push` or `failed`; `pools.state` is `started`, `none`, `pending`, `skipped` or `failed`; `scaffold.diffs` comes with `--dry-run` only; with `--diff`, `[{ target, file, from, to, changes, diff }]` alone; progress goes to stderr.
 
 ### `npx nuxt-backend eject`
 
@@ -927,6 +927,11 @@ The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx n
 | `paths-file` | data | Paths file |
 | `brand-file` | data | Brand file |
 | `labels-file` | data | Labels file |
+| `backend-file` | data | backend.ts |
+| `config-file` | data | Generated config |
+| `managed-files` | data | Managed files |
+| `api-lock` | data | API lock |
+| `api-overrides` | data | Replaced functions |
 | `dev-script` | data | Dev script |
 | `convex-config` | data | Mounts and routes |
 | `function-contract` | data | Function contract |
@@ -942,6 +947,7 @@ The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx n
 | `billing-webhook-enabled` | billing | Billing webhook endpoint |
 | `billing-webhook-events` | billing | Billing webhook events |
 | `billing-meter-usage` | billing | Billing meters |
+| `billing-sweep-handle` | billing | Sweep handles |
 | `billing-organization` | billing | Billing organization |
 | `billing-customer-mapping` | billing | Customer mappings |
 | `billing-multiple-subscriptions` | billing | Multiple subscriptions |

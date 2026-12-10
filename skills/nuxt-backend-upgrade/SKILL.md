@@ -10,9 +10,12 @@ the scaffold. The `nuxt-backend` core skill holds the rules every change follows
 an upgrade, and [references/upgrade.md](references/upgrade.md) has every renamed name;
 [references/api.md](references/api.md) has `nuxt-backend upgrade`'s flags and its `--json` shape.
 
-`nuxt-backend upgrade` repairs the scaffold and runs the package's data migrations. It rewrites
-none of the app's code: a release that renames or removes a public name says so in the changelog,
-with the edit to make, and you make it.
+`nuxt-backend upgrade` repairs the scaffold, rewrites `backend/api.lock.json` and runs the
+package's data migrations. It rewrites none of the app's code: a release that renames or removes
+a public name says so in the changelog, with the edit to make, and you make it. On an app still
+laid out as 0.6 laid it out (a file per domain), it writes `backend.ts`, the managed files and
+the lock beside them, deletes nothing, and lists the 0.6 files to delete in `layout.delete`:
+move each file's options into `defineBackend` first.
 
 ## The steps, in order
 
@@ -20,7 +23,9 @@ with the edit to make, and you make it.
    time. Read `version` in `node_modules/nuxt-backend/package.json` to confirm it.
 2. **Run `npx nuxt-backend upgrade --dry-run --json`**, then `npx nuxt-backend upgrade --json`.
    It makes the repairs `doctor --fix` makes (`scaffold`: the files, mounts, forwarded env names
-   and route groups the new version adds; with `--dry-run`, each as a diff) and runs the
+   and route groups the new version adds; with `--dry-run`, each as a diff), rewrites the lock
+   (`lock`: each public function the version adds, removes or changes; show it to the user, since
+   `doctor` fails until the new lock is committed) and runs the
    package's own data migrations on the dev deployment (`data`). It writes only project files and
    the dev deployment; it never touches production without `--prod --yes`.
 3. **Follow `next`**, in order. `data.state` `needs-push` means the dev deployment still runs the

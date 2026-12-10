@@ -88,7 +88,7 @@ Start the dev deployment's billing over in the organization BILLING_ACCESS_TOKEN
 
 ### `npx nuxt-backend billing resync`
 
-Read every billing entity's entitlements again from the billing provider into the deployment's cache (billing:resyncEntitlements), in turn on the deployment, paced under the provider's rate limit: after missed webhooks, or a restored deployment. An app that bills entities of its own (billTo: "user" with its own resolveEntity) names them with --entity.
+Read every billing entity's entitlements again from the billing provider into the deployment's cache (backend:resyncEntitlements), in turn on the deployment, paced under the provider's rate limit: after missed webhooks, or a restored deployment. An app that bills entities of its own (billTo: "user" with its own resolveEntity) names them with --entity.
 
 - `--cwd`: Project directory
 - `--prod`: Resync the production deployment
@@ -111,6 +111,7 @@ Read every billing entity's entitlements again from the billing provider into th
 | `billing-webhook-enabled` | billing | Billing webhook endpoint |
 | `billing-webhook-events` | billing | Billing webhook events |
 | `billing-meter-usage` | billing | Billing meters |
+| `billing-sweep-handle` | billing | Sweep handles |
 | `billing-organization` | billing | Billing organization |
 | `billing-customer-mapping` | billing | Customer mappings |
 | `billing-multiple-subscriptions` | billing | Multiple subscriptions |

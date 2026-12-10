@@ -113,11 +113,11 @@ describe('llms.txt', () => {
     it('says how an agent works on an app', () => {
       const how = LLMS_DETAILS.find(block => block.startsWith('How to work on an app'))!
       for (const { name } of TASK_SKILLS) expect(how, name).toContain(`\`${name === TASK_SKILLS[0]!.name ? name : name.slice(CORE_SKILL.name.length)}\``)
-      for (const phrase of ['install the skills first', '`.md` twin', 'Never edit `backend/_generated/`', 'Keep the scaffolded exports', 'neutral names', `\`${SURFACE_URL}\``, `\`${RENAMES_URL}\``, 'never author or rename a `CONVEX_*` variable', '`npx nuxt-backend doctor --json`', '`/d/<finding-id>`']) {
+      for (const phrase of ['install the skills first', '`.md` twin', 'Never edit `backend/_generated/`', 'Keep `export * from \'nuxt-backend/api\'`', 'neutral names', `\`${SURFACE_URL}\``, `\`${RENAMES_URL}\``, 'never author or rename a `CONVEX_*` variable', '`npx nuxt-backend doctor --json`', '`/d/<finding-id>`']) {
         expect(how, phrase).toContain(phrase)
       }
       const skill = read('skills/nuxt-backend/SKILL.md')
-      for (const rule of ['**Neutral names.**', '**Never edit `backend/_generated/`.**', '**Keep the scaffolded exports.**']) expect(skill, rule).toContain(rule)
+      for (const rule of ['**Neutral names.**', '**Never edit `backend/_generated/`.**', '**Keep `export * from \'nuxt-backend/api\'` in `backend.ts`.**']) expect(skill, rule).toContain(rule)
     })
 
     it('points at sitemap.md for the pages the links leave out', () => {

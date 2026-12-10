@@ -119,7 +119,7 @@ describe('the hand-kept maps beside the generated rows', () => {
     const doctor = read('src/doctor.ts')
     // The checks live in doctor and the preflight, and the convex-config, bot protection and
     // production posture checks, the live probes and the catalog's production ids in files of their own.
-    const sources = [doctor, ...['src/preflight.ts', 'src/convex-config.ts', 'src/cli/protection.ts', 'src/cli/posture.ts', 'src/cli/probes.ts', 'src/cli/billing/doctor.ts', 'src/cli/billing/adapter-doctor.ts'].map(read)].join('\n')
+    const sources = [doctor, ...['src/preflight.ts', 'src/api-doctor.ts', 'src/convex-config.ts', 'src/cli/protection.ts', 'src/cli/posture.ts', 'src/cli/probes.ts', 'src/cli/billing/doctor.ts', 'src/cli/billing/adapter-doctor.ts'].map(read)].join('\n')
     const failing = new Set([...sources.matchAll(/finding\(\s*'([a-z0-9-]+)',\s*'fail'/g)].map(([, id]) => id))
     // The checks that fail by a variable id: the page paths, the route probes and the required env.
     if (doctor.includes('finding(check.id, \'fail\'')) for (const [, id] of doctor.matchAll(/id: '([a-z-]+-path)'/g)) failing.add(id!)

@@ -564,6 +564,7 @@ The backend component's maintenance is part of this surface by its windows: what
   - `billing-promotion-portal`
   - `billing-proration`
   - `billing-provider-sdk`
+  - `billing-sweep-handle`
   - `billing-team-customers`
   - `billing-trial-abuse`
   - `billing-webhook-enabled`
@@ -574,9 +575,13 @@ The backend component's maintenance is part of this surface by its windows: what
   - `deployment-billing-webhook-secret`
 - `data`:
   - `agent-files`
+  - `api-lock`
+  - `api-overrides`
+  - `backend-file`
   - `backend-site-url`
   - `brand-file`
   - `bundle-duplicates`
+  - `config-file`
   - `convex-codegen`
   - `convex-config`
   - `deployment-backend-environment`
@@ -587,6 +592,7 @@ The backend component's maintenance is part of this surface by its windows: what
   - `env-example`
   - `function-contract`
   - `labels-file`
+  - `managed-files`
   - `name-collisions`
   - `paths-file`
 - `email`:
