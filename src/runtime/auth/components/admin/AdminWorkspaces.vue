@@ -8,7 +8,6 @@ import { useReauthentication } from '../../composables/use-reauthentication'
 import { usePageTurns } from '../../../core/utils/page-turns'
 import AdminListTail from './AdminListTail.vue'
 import { type AdminWorkspacesSlotContext, type AdminWorkspacesSlots, provideAdminWorkspacesView, useAdminList } from './admin'
-import { isRefusal } from '../../../core/utils/backend-error'
 
 /**
  * Every workspace of the app, read-only, for its administrators: a search
@@ -91,7 +90,7 @@ const busyList = computed(() => admin.isLoading.value || pages.turning.value !==
 
 <template>
   <section
-    v-if="!isRefusal(admin.error.value, admin.workspaces.value)"
+    v-if="admin.error.value?.code !== 'forbidden'"
     data-backend
     data-admin="workspaces"
     :aria-busy="busyList ? 'true' : undefined"

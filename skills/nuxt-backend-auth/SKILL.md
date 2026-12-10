@@ -120,7 +120,8 @@ exact paths only.
 - Role, ban and impersonation take a recent sign-in: wrap them in
   `useReauthentication().withReauthentication`. After `impersonate()`, reload the app.
 - An administrator acts inside a workspace only by impersonating a member. A visit lasts thirty
-  minutes at most, never of an administrator (`forbidden`, reason `admin_target`), and refuses
+  minutes at most, never of an administrator (reason `admin_target`; `invalid_input` on `userId`
+  in `useAdminDirectory().error`), and refuses
   anything sensitive. `useAuth().impersonating` says so; put `<BackendNotices />` in the
   layout, and `useAdminDirectory().stopImpersonating()` ends a visit. Refuse visits in your functions with `{ impersonation: 'refused' }`.
 - The first admin: `npx nuxt-backend doctor --fix` asks for the address (`admin-bootstrap`):

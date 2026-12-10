@@ -94,13 +94,3 @@ export function isUnworded(failure: BackendError): boolean {
 export function isTransient(failure: BackendError): boolean {
   return failure.code === 'unavailable' || failure.code === 'not_ready' || failure.code === 'rate_limited'
 }
-
-/**
- * Whether a read was refused to this caller: `forbidden` in `error`, with
- * nothing to show (`null`, or an empty list). An action refused as
- * `forbidden` leaves what the read shows, so a tab that tests this keeps
- * its page and says why the action failed.
- */
-export function isRefusal(failure: BackendError | null | undefined, shown: unknown): boolean {
-  return failure?.code === 'forbidden' && (shown === null || (Array.isArray(shown) && shown.length === 0))
-}

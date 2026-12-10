@@ -15,7 +15,6 @@
  */
 import AdminInboxMessage from './AdminInboxMessage.vue'
 import { useInboxTab } from './admin-inbox-tab'
-import { isRefusal } from '../../../core/utils/backend-error'
 
 const tab = useInboxTab()
 const { t, errorMessage, inbox, data, message, rows } = tab
@@ -27,7 +26,7 @@ const { t, errorMessage, inbox, data, message, rows } = tab
     :aria-busy="inbox.isLoading.value || undefined"
   >
     <p
-      v-if="isRefusal(inbox.error.value, inbox.console.value)"
+      v-if="inbox.error.value?.code === 'forbidden'"
       data-admin="refused"
       role="status"
     >

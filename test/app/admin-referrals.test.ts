@@ -5,7 +5,7 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { backendError } from '#hub/errors'
 import type { ReferralConsole, ReferralConsoleRow } from '../../src/convex/billing/referrals/index'
 import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
-import { useAdminReferrals } from '../../src/runtime/billing/composables/use-referral-admin'
+import { useAdminReferrals } from '../../src/runtime/billing/composables/use-admin-referrals'
 import { registerComponents } from '../helpers/register-components'
 
 await registerComponents('AdminReferrals')
@@ -102,12 +102,21 @@ describe('the Referrals tab', () => {
 
   it('says why a decision was refused, as an alert, and keeps the row', async () => {
     const backend = administrator()
-    backend.fail('referrals:resolveReferral', backendError('forbidden', { reason: 'not_admin' }))
+    backend.fail('referrals:resolveReferral', backendError('not_ready', { reason: 'not_synced' }))
     const wrapper = await tab()
     await button(wrapper, '[data-admin="referrals-flagged"]', 'Release').trigger('click')
     await flushPromises()
     expect(wrapper.find('[data-admin="message"]').attributes()).toMatchObject({ 'role': 'alert', 'data-state': 'error' })
     expect(wrapper.find('[data-admin="referrals-flagged"] tbody tr').exists()).toBe(true)
+  })
+
+  it('says only administrators may, once a decision is refused as forbidden: the caller is no administrator now', async () => {
+    const backend = administrator()
+    backend.fail('referrals:resolveReferral', backendError('forbidden', { reason: 'admin_only' }))
+    const wrapper = await tab()
+    await button(wrapper, '[data-admin="referrals-flagged"]', 'Release').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-admin="refused"]').text()).toBe('Only administrators see and change referrals.')
   })
 
   it('shows a referrer\'s history when picked, and hides it on the second press', async () => {

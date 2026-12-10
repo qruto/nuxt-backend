@@ -19,7 +19,6 @@ import AdminAccessInvites from './AdminAccessInvites.vue'
 import AdminAccessMemberTickets from './AdminAccessMemberTickets.vue'
 import AdminAccessPhase from './AdminAccessPhase.vue'
 import { useAccessTab } from './admin-access-tab'
-import { isRefusal } from '../../../core/utils/backend-error'
 
 const props = defineProps<{
   /** Ask before the phase moves or something is revoked; resolves `true` to go ahead. Default: the tab's own confirmation dialog. */
@@ -36,7 +35,7 @@ const { t, access, data, message } = tab
     :aria-busy="access.isLoading.value || undefined"
   >
     <p
-      v-if="isRefusal(access.error.value, access.console.value)"
+      v-if="access.error.value?.code === 'forbidden'"
       data-admin="refused"
       role="status"
     >

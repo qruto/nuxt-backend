@@ -59,7 +59,7 @@ export function useAdminSuppressions(options: UseAdminSuppressionsOptions = {}):
   const actions = useActions({ signedOut: () => signedOut.value })
   const { isPending, run } = actions
 
-  const state = combineState({ reads: [read], session: { isLoading: authLoading }, actions: actions })
+  const state = combineState({ reads: [read], session: { isLoading: authLoading }, actions: actions, refusalFirst: true })
   return {
     suppressions: computed(() => {
       if (authLoading.value) return undefined

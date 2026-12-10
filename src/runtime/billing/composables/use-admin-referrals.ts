@@ -47,7 +47,7 @@ export function useAdminReferrals(options: UseAdminReferralsOptions = {}): UseAd
   if (!api.resolveReferral && diagnostics.enabled) console.warn('[nuxt-backend] useAdminReferrals(): the backend exports no `resolveReferral`: re-export it from backend/referrals.ts with the rest of `referrals.api`.')
   const resolveCall = api.resolveReferral ? useMutation(api.resolveReferral) : null
 
-  const state = combineState({ reads: [read], session: { isLoading: authLoading }, actions: actions })
+  const state = combineState({ reads: [read], session: { isLoading: authLoading }, actions: actions, refusalFirst: true })
   return {
     console: computed(() => {
       if (authLoading.value) return undefined

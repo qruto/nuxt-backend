@@ -316,7 +316,7 @@ export function useAdminAccess(options: UseAdminAccessOptions = {}): UseAdminAcc
   const revoke = call(api.revokeInvite, 'revokeInvite')
   const admit = call(api.admitEmails, 'admitEmails')
 
-  const combined = combineState({ reads: [read], session: { isLoading: authLoading }, actions: actions })
+  const combined = combineState({ reads: [read], session: { isLoading: authLoading }, actions: actions, refusalFirst: true })
   return {
     console: computed(() => {
       if (authLoading.value) return undefined

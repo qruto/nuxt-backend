@@ -145,7 +145,7 @@ export function useAdminFlags(options: UseAdminFlagsOptions = {}): UseAdminFlags
   const { isPending, run } = actions
   if (!api.setFlag && diagnostics.enabled) console.warn('[nuxt-backend] useAdminFlags(): the backend exports no `setFlag`: re-export it from backend/flags.ts with the rest of `flags.api`.')
 
-  const combined = combineState({ reads: [read], session: { isLoading: authLoading }, actions: actions })
+  const combined = combineState({ reads: [read], session: { isLoading: authLoading }, actions: actions, refusalFirst: true })
   return {
     flags: computed(() => {
       if (authLoading.value) return undefined

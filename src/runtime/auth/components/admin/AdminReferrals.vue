@@ -13,10 +13,9 @@
 import { computed, ref, useId } from 'vue'
 import { formatDate } from '../../../core/utils/format'
 import type { BackendLabels, LabelKey } from '../../../core/composables/use-labels'
-import { useAdminReferrals } from '../../../billing/composables/use-referral-admin'
+import { useAdminReferrals } from '../../../billing/composables/use-admin-referrals'
 import { useAdminChanges } from '../../utils/admin-changes'
 import ConfirmDialog from '../../../core/components/ConfirmDialog.vue'
-import { isRefusal } from '../../../core/utils/backend-error'
 
 const props = defineProps<{
   /** Ask before a referral is voided; resolves `true` to go ahead. Default: the tab's own confirmation dialog. */
@@ -49,7 +48,7 @@ async function voidIt(rowId: string) {
     :aria-busy="referrals.isLoading.value || undefined"
   >
     <p
-      v-if="isRefusal(referrals.error.value, referrals.console.value)"
+      v-if="referrals.error.value?.code === 'forbidden'"
       data-admin="refused"
       role="status"
     >

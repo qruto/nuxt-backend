@@ -73,4 +73,4 @@ agent files and skills.
 | `useReferralAdmin()` | `useAdminReferrals()` | renamed |  |
 | `useAnnouncementsAdmin()` | `useAdminAnnouncements()` | renamed |  |
 | `useInboxAdmin()` | `useAdminInbox()` | renamed |  |
-| `isRefused` | `error.code === 'forbidden'` | removed | an administrator's composable, and `useAuditLog()`, return no `isRefused`: a read refused to this caller has `forbidden` in `error`, shows nothing and is not `isReady` |
+| `isRefused` | `error.code === 'forbidden'` | removed | an administrator's composable, and `useAuditLog()`, return no `isRefused`: `forbidden` in `error` means only that this caller may not read the page, before any action's failure; the read shows nothing and is not `isReady`. An action refused for its target, an administrator's account, is `invalid_input` on `userId`, reason `admin_target` |

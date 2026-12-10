@@ -59,7 +59,7 @@ export function useWebhookLog(options: UseWebhookLogOptions = {}): UseWebhookLog
   const actions = useActions({ signedOut: () => signedOut.value })
   const { isPending, run } = actions
 
-  const state = combineState({ reads: [read], session: { isLoading: authLoading }, actions: actions })
+  const state = combineState({ reads: [read], session: { isLoading: authLoading }, actions: actions, refusalFirst: true })
   return {
     deliveries: computed(() => {
       if (authLoading.value) return undefined

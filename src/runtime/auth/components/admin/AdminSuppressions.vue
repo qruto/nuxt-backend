@@ -14,7 +14,6 @@
 import AdminTabDialogs from './AdminTabDialogs.vue'
 import AdminTabStatus from './AdminTabStatus.vue'
 import { useSuppressionsTab } from './admin-suppressions-tab'
-import { isRefusal } from '../../../core/utils/backend-error'
 
 const tab = useSuppressionsTab()
 const { t, admin, message } = tab
@@ -26,7 +25,7 @@ const { t, admin, message } = tab
     :aria-busy="admin.isLoading.value || undefined"
   >
     <p
-      v-if="isRefusal(admin.error.value, admin.suppressions.value)"
+      v-if="admin.error.value?.code === 'forbidden'"
       data-admin="refused"
       role="status"
     >

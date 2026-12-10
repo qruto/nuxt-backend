@@ -173,7 +173,7 @@ export function useAdminAnnouncements(options: UseAdminAnnouncementsOptions = {}
     if (signedOut.value || read.error.value?.code === 'forbidden') return null
     return read.data.value
   })
-  const state = combineState({ reads: [read], session: { isLoading: authLoading }, actions: actions })
+  const state = combineState({ reads: [read], session: { isLoading: authLoading }, actions: actions, refusalFirst: true })
   return {
     console: data,
     announcements: computed(() => data.value?.announcements ?? []),

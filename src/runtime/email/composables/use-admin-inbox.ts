@@ -56,7 +56,7 @@ export function useAdminInbox(options: UseAdminInboxOptions = {}): UseAdminInbox
   const actions = useActions({ signedOut: () => signedOut.value })
   const { isPending, run } = actions
 
-  const state = combineState({ reads: [read], session: { isLoading: authLoading }, actions: actions })
+  const state = combineState({ reads: [read], session: { isLoading: authLoading }, actions: actions, refusalFirst: true })
   return {
     console: computed(() => {
       if (authLoading.value) return undefined

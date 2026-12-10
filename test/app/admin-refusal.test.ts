@@ -3,13 +3,14 @@ import { defineComponent, h, nextTick, type ComputedRef } from 'vue'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { makeFunctionReference } from 'convex/server'
+import { ConvexError } from 'convex/values'
 import { createBackendMock, resetBackendMock } from 'nuxt-backend/test-utils'
 import { useAdminQuery } from '../../src/runtime/core/utils/admin-query'
-import { type BackendError, isRefusal } from '../../src/runtime/core/utils/backend-error'
+import type { BackendError } from '../../src/runtime/core/utils/backend-error'
 import { useAdminAccess } from '../../src/runtime/access/composables/use-access'
 import { useAdminWaitlist } from '../../src/runtime/access/composables/use-admin-waitlist'
 import { useAdminFlags } from '../../src/runtime/flags/composables/use-flags'
-import { useAdminReferrals } from '../../src/runtime/billing/composables/use-referral-admin'
+import { useAdminReferrals } from '../../src/runtime/billing/composables/use-admin-referrals'
 import { useAdminAnnouncements } from '../../src/runtime/email/composables/use-announcements'
 import { useAdminInbox } from '../../src/runtime/email/composables/use-admin-inbox'
 import { useAdminSuppressions } from '../../src/runtime/email/composables/use-admin-suppressions'
@@ -63,13 +64,18 @@ describe('useAdminQuery', () => {
   })
 })
 
-describe('isRefusal', () => {
-  const forbidden = { code: 'forbidden', data: { reason: 'admin_only' }, message: 'No.' } as const
+describe('an administrator\'s composable whose page is refused after an action failed', () => {
+  it('says forbidden, not the older failure', async () => {
+    const backend = createBackendMock({ user: {}, queries: { 'flags:listFlags': [{ key: 'pause_checkout' }] } })
+    backend.fail('flags:setFlag', new ConvexError({ code: 'invalid_input', field: 'key' }))
+    const flags = await inPage(() => useAdminFlags())
+    await expect(flags.setFlag('pause_checkout', { enabled: true })).rejects.toBeTruthy()
+    expect(flags.error.value?.code).toBe('invalid_input')
 
-  it('is a refused read: forbidden with nothing to show, never an action refused beside a read that shows something', () => {
-    expect([isRefusal(forbidden, null), isRefusal(forbidden, [])]).toEqual([true, true])
-    expect([isRefusal(forbidden, { flagged: [] }), isRefusal(forbidden, [{ id: 'a' }]), isRefusal(forbidden, undefined)]).toEqual([false, false, false])
-    expect([isRefusal(null, null), isRefusal({ code: 'unavailable', data: {}, message: 'Down.' } as never, null)]).toEqual([false, false])
+    // The role is taken away: the page is refused now, and that is what error says.
+    backend.state.queries['flags:listFlags'] = null
+    await nextTick()
+    expect(flags.error.value).toMatchObject(FORBIDDEN)
   })
 })
 
@@ -99,6 +105,16 @@ describe('an administrator\'s composable for someone who is no administrator', (
       await nextTick()
       expect(result.error.value).toBeNull()
       expect(result.isReady.value).toBe(true)
+    })
+
+    it(`${name}: is never forbidden while its read loads or the session settles`, async () => {
+      const backend = createBackendMock({ user: {}, isLoading: true, queries: { [query]: undefined } })
+      const result = await inPage(run)
+      expect(result.error.value).toBeNull()
+      backend.state.isLoading = false
+      await nextTick()
+      expect(result.error.value).toBeNull()
+      expect(result.isReady.value).toBe(false)
     })
   }
 })

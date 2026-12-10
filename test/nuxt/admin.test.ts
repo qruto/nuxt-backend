@@ -123,7 +123,7 @@ const { default: AdminModeration } = await import('../../src/runtime/auth/compon
 const { default: AdminWebhooks } = await import('../../src/runtime/auth/components/admin/AdminWebhooks.vue')
 const { default: AdminSuppressions } = await import('../../src/runtime/auth/components/admin/AdminSuppressions.vue')
 const { default: AdminBilling } = await import('../../src/runtime/auth/components/admin/AdminBilling.vue')
-const { costWindowStart } = await import('../../src/runtime/ai/composables/use-ai-costs')
+const { costWindowStart, useAiCosts } = await import('../../src/runtime/ai/composables/use-ai-costs')
 const { default: AdminAnalytics } = await import('../../src/runtime/auth/components/admin/AdminAnalytics.vue')
 const { revenueWindowStart } = await import('../../src/runtime/billing/composables/use-revenue')
 const { ConvexAuthStateKey } = await import('nuxt-convex-module/client')
@@ -257,12 +257,30 @@ describe('useAdminDirectory', () => {
     expect(admin.error.value).not.toBeNull()
   })
 
-  it('rejects a refused route and keeps why in error', async () => {
+  it('rejects a visit refused for its account and keeps why in error, never as forbidden', async () => {
     client.admin.impersonateUser.mockResolvedValueOnce({ data: null, error: { status: 403, code: 'YOU_CANNOT_IMPERSONATE_ADMINS', message: 'You cannot impersonate admins' } })
     const admin = inSetup(() => useAdminDirectory({ api }))
     await expect(admin.impersonate('other_admin')).rejects.toBeTruthy()
-    expect(admin.error.value).toMatchObject({ code: 'forbidden', data: { reason: 'admin_target' } })
+    expect(admin.error.value).toMatchObject({ code: 'invalid_input', data: { field: 'userId', reason: 'admin_target' } })
     expect(admin.isPending.value).toBe(false)
+  })
+
+  it('puts the page\'s refusal before an action\'s failure', async () => {
+    client.admin.banUser.mockResolvedValueOnce({ data: null, error: { status: 400, code: 'BAD_REQUEST', message: 'Bad request' } })
+    const admin = inSetup(() => useAdminDirectory({ api }))
+    await expect(admin.ban('ada')).rejects.toBeTruthy()
+    expect(admin.error.value?.code).not.toBe('forbidden')
+    // The role is taken away: the list is refused now, and that is what error says.
+    answers.set(key('admin:listUsers', firstPage()), null)
+    await nextTick()
+    expect(admin.error.value).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
+  })
+
+  it('is never forbidden while it loads', () => {
+    answers.delete(key('admin:listUsers', firstPage()))
+    const admin = inSetup(() => useAdminDirectory({ api }))
+    expect(admin.isLoading.value).toBe(true)
+    expect(admin.error.value).toBeNull()
   })
 })
 
@@ -328,6 +346,22 @@ describe('<AdminUsers>', () => {
     expect(drawer.exists()).toBe(true)
     expect(drawer.text()).toContain('zed@example.com')
     expect(document.activeElement).toBe(drawer.find('[data-admin="close"]').element)
+  })
+
+  it('keeps the tab and the linked account when a search shows nothing and a visit is refused for its account', async () => {
+    answers.set(key('admin:getUser', { userId: 'zed' }), detail(account('zed')))
+    answers.set(key('admin:listUsers', firstPage()), page([]))
+    client.admin.impersonateUser.mockResolvedValueOnce({ data: null, error: { status: 403, code: 'YOU_CANNOT_IMPERSONATE_ADMINS', message: 'You cannot impersonate admins' } })
+    const wrapper = render(AdminUsers, { userId: 'zed' })
+    await flushPromises()
+    await wrapper.find('[data-admin="impersonate"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-admin="users"]').exists()).toBe(true)
+    const drawer = wrapper.find('[data-admin="drawer"]')
+    expect(drawer.exists()).toBe(true)
+    expect(drawer.find('[data-admin="message"]').attributes('data-tone')).toBe('error')
+    expect(drawer.find('[data-admin="message"]').text()).toBe('An administrator\'s account can\'t be impersonated.')
+    expect(reload).not.toHaveBeenCalled()
   })
 
   it('lets a linked account go that is on no page and cannot be read, and says why the list failed', async () => {
@@ -1299,6 +1333,22 @@ describe('the Costs tab', () => {
     await flushPromises()
     expect(wrapper.find('[data-admin="costs"]').attributes('aria-busy')).toBeUndefined()
     expect(wrapper.find('[data-admin="costs-total"]').text()).toBe('$13.00 for 10 runs')
+    wrapper.unmount()
+  })
+
+  it('reads a caller who is no administrator as forbidden, with no costs, not ready', async () => {
+    answers.set(key('ai:getCosts', { since: costWindowStart(30) }), null)
+    let result!: ReturnType<typeof useAiCosts>
+    const wrapper = mount(defineComponent({
+      setup() {
+        result = useAiCosts()
+        return () => h('div')
+      },
+    }), { global: { provide: { ...provide, [BackendApiKey as symbol]: { ai: { getCosts: 'ai:getCosts' } } } } })
+    expect(result.error.value).toBeNull()
+    await flushPromises()
+    expect(result.error.value).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
+    expect([result.costs.value, result.isReady.value]).toEqual([null, false])
     wrapper.unmount()
   })
 

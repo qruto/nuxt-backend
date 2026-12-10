@@ -20,7 +20,7 @@ export const commerce: readonly Composable[] = [
   { name: 'useWithdrawal', from: './runtime/billing/composables/use-withdrawal' },
   { name: 'useReferrals', from: './runtime/billing/composables/use-referrals' },
   { name: 'useReferralInvite', from: './runtime/billing/composables/use-referral-invite' },
-  { name: 'useAdminReferrals', from: './runtime/billing/composables/use-referral-admin' },
+  { name: 'useAdminReferrals', from: './runtime/billing/composables/use-admin-referrals' },
 ]
 
 /** An amount as the billing pages show it. */

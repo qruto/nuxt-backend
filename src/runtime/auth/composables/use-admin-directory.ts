@@ -4,7 +4,8 @@ import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
 import type { AdminUser, AdminUserDetail, AdminUserPage, AdminWorkspace, AdminWorkspaceDetail, AdminWorkspacePage } from '../../../convex/auth/admin/index'
 import { useActions } from '../../core/utils/actions'
 import { unwrapAuth } from '../utils/auth-result'
-import type { BackendError } from '../../core/utils/backend-error'
+import { type BackendError, failureOf } from '../../core/utils/backend-error'
+import { backendError } from '../../../convex/core/errors.js'
 import { useCursorPages } from '../../core/utils/cursor-pages'
 import { type LiveQuery, useLiveQuery } from '../../core/utils/live-query'
 import { useAdminQuery } from '../../core/utils/admin-query'
@@ -102,7 +103,8 @@ export interface UseAdminDirectoryReturn {
    * thirty minutes at most, refused anything sensitive, until
    * {@link UseAdminDirectoryReturn.stopImpersonating}. With `workspaceId`, the visit opens in
    * that workspace, where they are a member. An administrator's account is
-   * never visited (`forbidden`, reason `admin_target`). Takes a recent
+   * never visited (`invalid_input` on `userId`, reason
+   * `admin_target`). Takes a recent
    * sign-in. Resolves once the session is theirs, even when the workspace
    * could not be made active (why stays in `error`): reload or navigate
    * after it, so every live query reads as them. Rejects only when no visit
@@ -163,6 +165,22 @@ export function useAdminDirectory(options: UseAdminDirectoryOptions = {}): UseAd
   const actions = useActions({ signedOut: () => signedOut.value })
   const { isPending, run } = actions
   const failure = actions.error
+  // An action refused for its target, an administrator's account, is the
+  // input's fault, not the caller's: `forbidden` on this composable says only
+  // that the caller may not read the page.
+  const onAccount = (task: () => Promise<void>) => run(async () => {
+    try {
+      await task()
+    }
+    catch (cause) {
+      const refusal = failureOf(cause)
+      if (refusal.code === 'forbidden' && (refusal.data as { reason?: string }).reason === 'admin_target') {
+        // The refusal's own sentence goes with it: the catalog has none for this reason under `invalid_input` yet.
+        throw backendError('invalid_input', { field: 'userId', reason: 'admin_target', message: refusal.message })
+      }
+      throw cause
+    }
+  })
 
   const list = computed<AdminList>(() => toValue(options.list) ?? 'users')
   const search = computed(() => toValue(options.search)?.trim() ?? '')
@@ -219,30 +237,35 @@ export function useAdminDirectory(options: UseAdminDirectoryOptions = {}): UseAd
     isLoading,
     isReady: computed(() => !authLoading.value && read.value.isReady.value && user.isReady.value && workspace.isReady.value),
     isPending,
-    error: computed(() => failure.value ?? (signedOut.value ? null : read.value.error.value ?? user.error.value ?? workspace.error.value)),
+    error: computed(() => {
+      if (signedOut.value) return failure.value
+      // The page's refusal first: `forbidden` says only that this caller may not read it.
+      const refusal = read.value.error.value?.code === 'forbidden' ? read.value.error.value : null
+      return refusal ?? failure.value ?? read.value.error.value ?? user.error.value ?? workspace.error.value
+    }),
     next: pages.next,
     previous: pages.previous,
     reset: pages.reset,
-    setRole: (id, role) => run(async () => {
+    setRole: (id, role) => onAccount(async () => {
       unwrapAuth(await client.admin.setRole({ userId: id, role: role as AppRole }))
     }),
-    ban: (id, ban = {}) => run(async () => {
+    ban: (id, ban = {}) => onAccount(async () => {
       unwrapAuth(await client.admin.banUser({
         userId: id,
         ...(ban.reason?.trim() ? { banReason: ban.reason.trim() } : {}),
         ...(ban.expiresIn && ban.expiresIn > 0 ? { banExpiresIn: ban.expiresIn } : {}),
       }))
     }),
-    unban: id => run(async () => {
+    unban: id => onAccount(async () => {
       unwrapAuth(await client.admin.unbanUser({ userId: id }))
     }),
-    allowSignInCodes: id => run(async () => {
+    allowSignInCodes: id => onAccount(async () => {
       unwrapAuth(await client.$fetch('/admin/disable-passkey-only', { method: 'POST', body: { userId: id } }))
     }),
-    revokeSessions: id => run(async () => {
+    revokeSessions: id => onAccount(async () => {
       unwrapAuth(await client.admin.revokeUserSessions({ userId: id }))
     }),
-    impersonate: (id, visit = {}) => run(async () => {
+    impersonate: (id, visit = {}) => onAccount(async () => {
       unwrapAuth(await client.admin.impersonateUser({ userId: id }))
       if (!visit.workspaceId) return
       // The visit has begun: the browser's session is the account's now.

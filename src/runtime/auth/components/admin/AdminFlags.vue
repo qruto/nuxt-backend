@@ -9,7 +9,6 @@ import { focusedIn, focusStranded, returnFocus } from '../../../core/utils/focus
 import { useConfirmation } from '../../../core/utils/confirmation'
 import { useSettingsMessage } from '../../utils/settings-message'
 import ConfirmDialog from '../../../core/components/ConfirmDialog.vue'
-import { isRefusal } from '../../../core/utils/backend-error'
 
 /**
  * The admin console's Flags tab: the package's kill switches (pause
@@ -214,14 +213,14 @@ const listFields = ['users', 'workspaces', 'plans'] as const
       {{ t('loading') }}
     </p>
     <p
-      v-if="isRefusal(flags.error.value, flags.flags.value)"
+      v-if="flags.error.value?.code === 'forbidden'"
       data-admin="error"
       role="alert"
     >
       {{ t('flags.refused') }}
     </p>
     <p
-      v-if="flags.error.value && !isRefusal(flags.error.value, flags.flags.value) && !message"
+      v-if="flags.error.value && flags.error.value.code !== 'forbidden' && !message"
       data-admin="error"
       role="alert"
     >

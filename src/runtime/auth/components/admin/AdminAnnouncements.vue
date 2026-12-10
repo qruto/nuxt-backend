@@ -19,7 +19,6 @@ import AdminTabStatus from './AdminTabStatus.vue'
 import AdminAnnouncementsCompose from './AdminAnnouncementsCompose.vue'
 import AdminAnnouncementsItem from './AdminAnnouncementsItem.vue'
 import { useAnnouncementsTab } from './admin-announcements-tab'
-import { isRefusal } from '../../../core/utils/backend-error'
 
 const props = defineProps<{
   /** Ask before a notice is ended or an email sent; resolves `true` to go ahead. Default: the tab's own confirmation dialog. */
@@ -36,7 +35,7 @@ const { t, admin, data, message, id } = tab
     :aria-busy="admin.isLoading.value || undefined"
   >
     <p
-      v-if="isRefusal(admin.error.value, admin.console.value)"
+      v-if="admin.error.value?.code === 'forbidden'"
       data-admin="refused"
       role="status"
     >

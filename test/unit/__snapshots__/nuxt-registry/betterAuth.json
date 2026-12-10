@@ -866,7 +866,7 @@
   {
     "addImports": {
       "name": "useAdminReferrals",
-      "from": "<src>/runtime/billing/composables/use-referral-admin"
+      "from": "<src>/runtime/billing/composables/use-admin-referrals"
     }
   },
   {

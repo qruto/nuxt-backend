@@ -11,7 +11,6 @@ import { usePageTurns } from '../../../core/utils/page-turns'
 import ConfirmDialog from '../../../core/components/ConfirmDialog.vue'
 import AdminListTail from './AdminListTail.vue'
 import { type AdminUsersSlotContext, type AdminUsersSlots, BAN_DURATIONS, provideAdminUsersView, useAdminList } from './admin'
-import { isRefusal } from '../../../core/utils/backend-error'
 
 /**
  * Every account of the app, for its administrators: a search by address, a
@@ -168,7 +167,7 @@ const busyList = computed(() => admin.isLoading.value || pages.turning.value !==
 
 <template>
   <section
-    v-if="!isRefusal(admin.error.value, admin.users.value)"
+    v-if="admin.error.value?.code !== 'forbidden'"
     data-backend
     data-admin="users"
     :aria-busy="busyList ? 'true' : undefined"

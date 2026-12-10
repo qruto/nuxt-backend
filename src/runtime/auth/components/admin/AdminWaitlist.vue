@@ -20,7 +20,6 @@ import AdminWaitlistFilter from './AdminWaitlistFilter.vue'
 import AdminWaitlistSummary from './AdminWaitlistSummary.vue'
 import AdminWaitlistTable from './AdminWaitlistTable.vue'
 import { useWaitlistTab } from './admin-waitlist-tab'
-import { isRefusal } from '../../../core/utils/backend-error'
 
 const props = defineProps<{
   /** Ask before entries are declined or removed; resolves `true` to go ahead. Default: the tab's own confirmation dialog. */
@@ -39,7 +38,7 @@ onMounted(() => void tab.loadCaps())
     :aria-busy="waitlist.isLoading.value || undefined"
   >
     <p
-      v-if="isRefusal(waitlist.error.value, waitlist.console.value)"
+      v-if="waitlist.error.value?.code === 'forbidden'"
       data-admin="refused"
       role="status"
     >

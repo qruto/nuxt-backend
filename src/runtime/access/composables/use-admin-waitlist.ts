@@ -85,7 +85,7 @@ export function useAdminWaitlist(options: UseAdminWaitlistOptions = {}): UseAdmi
   const planWave = call(api.planWaitlistWave, 'planWaitlistWave')
   const readCaps = api.getWaitlistCaps ? useAction(api.getWaitlistCaps) : null
 
-  const state = combineState({ reads: [read], session: { isLoading: authLoading }, actions: actions })
+  const state = combineState({ reads: [read], session: { isLoading: authLoading }, actions: actions, refusalFirst: true })
   return {
     console: computed(() => {
       if (authLoading.value) return undefined
