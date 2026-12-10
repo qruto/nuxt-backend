@@ -63,7 +63,8 @@ holds the rules every change follows; this one covers who the caller is and what
 
 `backend/backend.ts` exports pre-authorized builders from `defineBackend`
 (`export const { user, member, admin } = backend.functions`). Use them instead of the bare
-`query` and `mutation` for anything user-scoped:
+`query` and `mutation` for anything user-scoped. Each takes `{ args, returns, handler }`,
+`returns` required (`v.null()` when nothing comes back):
 
 - `user.query(...)` gets `ctx.user`;
 - `member.mutation(...)` adds `ctx.workspace`; `roles: ['owner']` narrows it to workspace roles;
@@ -71,7 +72,7 @@ holds the rules every change follows; this one covers who the caller is and what
 - beside `args`: `feature: 'reports'` (a plan's feature, `feature_required` otherwise),
   `sensitive: true` (refuses an administrator's visit), `recentSignIn` and `limit`.
 
-A function an agent may call names its scope: `authed.query({ scope: 'todos:read', … })`. Without
+A function an agent may call names its scope: `user.query({ scope: 'todos:read', … })`. Without
 one, an agent's call is refused. In Nitro, `backendAuth(event)` runs Convex calls as the
 signed-in user.
 

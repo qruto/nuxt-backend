@@ -75,7 +75,7 @@ The functions re-exported from your `backend/flags.ts`.
 | Property | Type |
 | ------ | ------ |
 | <a id="getflags"></a> `getFlags?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, `Record`\<`string`, `never`\>, [`FlagValues`](#flagvalues)\> |
-| <a id="listflags"></a> `listFlags?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, `Record`\<`string`, `never`\>, [`AdminFlag`](#adminflag)[] \| `null`\> |
+| <a id="listflags"></a> `listFlags?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, `Record`\<`string`, `never`\>, [`AdminFlag`](#adminflag)[]\> |
 | <a id="setflag"></a> `setFlag?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"public"`, \{ `key`: `string`; `override`: [`FlagOverride`](#flagoverride) \| `null`; \}, `null`\> |
 
 ***

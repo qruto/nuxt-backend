@@ -227,7 +227,7 @@ const ref = {
   setQueue: makeFunctionReference<'mutation', Record<string, unknown>, null>('jobs:setQueue'),
   retryJob: makeFunctionReference<'mutation', { jobId: string }, null>('jobs:retryJob'),
   discardJob: makeFunctionReference<'mutation', { jobId: string }, null>('jobs:discardJob'),
-  getCosts: makeFunctionReference<'query', { since: number }, Record<string, unknown> | null>('ai:getCosts'),
+  getCosts: makeFunctionReference<'query', { since: number }, Record<string, unknown>>('ai:getCosts'),
 }
 
 /** Give a workspace credits, and the priority feature when it pays for it. */
@@ -542,7 +542,7 @@ describe('the admin side', () => {
     await ada.mutation(ref.create, { idea: 'A fox who wants to fly', panels: 2 })
     await drain(t)
 
-    expect(await ada.query(ref.getCosts, { since: Date.now() - DAY })).toBeNull()
+    expect(await refusal(ada.query(ref.getCosts, { since: Date.now() - DAY }))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
     const admin = await asUser(t, { role: 'admin' })
     const costs = await admin.query(ref.getCosts, { since: Date.now() - DAY })
     expect(costs).toMatchObject({ runs: 1, people: [expect.objectContaining({ who: ada.userId, runs: 1 })] })

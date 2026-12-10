@@ -3,6 +3,7 @@ import { flushPromises } from '@vue/test-utils'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { clearNuxtData } from '#imports'
 import { defineComponent, h } from 'vue'
+import { backendError } from '#hub/errors'
 import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
 import type { AdminUser, AdminWorkspace } from 'nuxt-backend/auth'
 import { useProfileSettings } from '../../src/runtime/auth/composables/use-profile-settings'
@@ -230,7 +231,7 @@ describe('useAdminUsers', () => {
   })
 
   it('says forbidden before an action\'s own failure, and is not ready, once the list is refused', async () => {
-    backend.state.queries['admin:listUsers'] = null
+    backend.fail('admin:listUsers', backendError('forbidden', { reason: 'admin_only' }))
     backend.fail('admin.revokeUserSessions', { status: 429, code: 'TOO_MANY_REQUESTS', message: 'Slow down' })
     const users = await setup(() => useAdminUsers())
     expect(users.isReady.value).toBe(false)

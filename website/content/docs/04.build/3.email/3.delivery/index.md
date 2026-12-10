@@ -34,14 +34,14 @@ A cloud dev deployment has a public URL, so the events reach it as they reach pr
 
 ## Show the status in a page
 
-`useEmailStatus` follows one email the browser asked for. Return the id from an action of the `authed` tier, whose `ctx.user` is the signed-in caller, that emails the person's own address:
+`useEmailStatus` follows one email the browser asked for. Return the id from an action of the `user` tier, whose `ctx.user` is the signed-in caller, that emails the person's own address:
 
 ```ts [backend/strips.ts]
 import { v } from 'convex/values'
 import { email } from './email'
-import { authed } from './functions'
+import { user } from './backend'
 
-export const emailMeMyStrip = authed.action({
+export const emailMeMyStrip = user.action({
   args: { title: v.string() },
   returns: v.union(v.string(), v.null()),
   handler: async (ctx, { title }) => email.send(ctx, {

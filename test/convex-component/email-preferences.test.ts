@@ -82,6 +82,7 @@ const byLink = makeFunctionReference<'mutation', { token: string, all?: boolean 
 const confirmRef = makeFunctionReference<'mutation', { confirm: string }, string>('email:confirmEmailTopic')
 const timeZoneRef = makeFunctionReference<'mutation', { timeZone: string }, null>('email:recordTimeZone')
 const sendRef = makeFunctionReference<'mutation', { to: string, topic?: string }, string | null>('test:sendUnder')
+const statusRef = makeFunctionReference<'query', { emailId: string }, { status: string } | null>('email:getEmailStatus')
 const oneClickRef = makeFunctionReference<'action', { method: string, token: string }, { status: number, location: string | null, body: string }>('test:oneClick')
 const providerRef = makeFunctionReference<'mutation', { data: unknown, at?: number }, null>('test:providerChange')
 const providerContactRef = makeFunctionReference<'mutation', { data: unknown, at?: number }, null>('test:providerContact')
@@ -117,6 +118,32 @@ afterEach(() => {
 
 const states = async (address: string) => Object.fromEntries((await t.mutation(readRef, { email: address })).topics.map(topic => [topic.key, topic.state]))
 
+describe('an email\'s delivery status', () => {
+  test('is read by a recipient of the email and an administrator in person, and by no one else', async () => {
+    // The provider's test mode takes its own sandbox addresses only.
+    const ada = await asUser(t, { email: 'Delivered+Ada@resend.dev' })
+    const bea = await asUser(t, { email: 'bea@example.com' })
+    const admin = await asUser(t, { role: 'admin', email: 'root@example.com' })
+    // With a key, `send` queues the email and answers its id; nothing leaves before the clock moves.
+    const key = process.env.EMAIL_API_KEY
+    vi.stubEnv('EMAIL_API_KEY', 're_test_key')
+    // The provider takes the batch the queue sends it, once the test is done with the status.
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ data: [{ id: 're_1' }] }), { status: 200, headers: { 'content-type': 'application/json' } })))
+    const emailId = await t.mutation(sendRef, { to: 'delivered+ada@resend.dev' }).finally(() => vi.stubEnv('EMAIL_API_KEY', key))
+    if (!emailId) throw new Error('send queued nothing')
+    expect(await ada.query(statusRef, { emailId })).toMatchObject({ status: expect.any(String) })
+    expect(await admin.query(statusRef, { emailId })).toMatchObject({ status: expect.any(String) })
+    // Another account holding the id reads what an unknown id reads.
+    expect(await bea.query(statusRef, { emailId })).toBeNull()
+    expect(await t.query(statusRef, { emailId })).toBeNull()
+    // An administrator acting as someone else is no administrator in person.
+    const visit = await asUser(t, { email: 'cy@example.com', impersonatedBy: admin.userId })
+    expect(await visit.query(statusRef, { emailId })).toBeNull()
+    await t.finishAllScheduledFunctions(() => vi.runAllTimers())
+    vi.unstubAllGlobals()
+  })
+})
+
 describe('the profile', () => {
   test('reads each topic with its words and the default for a person who chose nothing', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
@@ -126,6 +153,10 @@ describe('the profile', () => {
       { key: 'updates', name: 'Updates', description: 'What changed this week.', subscribed: true, pending: false },
     ])
     expect(await t.query(getPrefs, {})).toBeNull()
+    // An administrator acting as the person reads nothing of their choices.
+    const admin = await asUser(t, { role: 'admin', email: 'root@example.com' })
+    const visit = await asUser(t, { email: 'bea@example.com', impersonatedBy: admin.userId })
+    expect(await visit.query(getPrefs, {})).toBeNull()
   })
 
   test('joins a topic at once, and records the consent with the words agreed to', async () => {

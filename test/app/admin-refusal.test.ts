@@ -16,11 +16,11 @@ import { useAdminInbox } from '../../src/runtime/email/composables/use-admin-inb
 import { useAdminSuppressions } from '../../src/runtime/email/composables/use-admin-suppressions'
 import { useWebhookLog } from '../../src/runtime/auth/composables/use-webhook-log'
 
-// An administrator's read answers `null` to a caller who is no
-// administrator. Until the server refuses in words, `useAdminQuery` turns
-// that `null` into `forbidden` in `error`, and each administrator's
-// composable reads it from there: nothing to show, no error to a visitor
-// who is signed out, and not ready.
+// An administrator's read refuses a caller who is no administrator with
+// `forbidden`, and each administrator's composable reads it from `error`:
+// nothing to show, no error to a visitor who is signed out, and not ready.
+// Billing's reads still answer `null` until B2c, and `useAdminQuery` turns
+// that `null` into the same refusal.
 
 enableAutoUnmount(afterEach)
 afterEach(() => resetBackendMock())
@@ -38,6 +38,8 @@ async function inPage<T>(composable: () => T): Promise<T> {
 }
 
 const FORBIDDEN = { code: 'forbidden', data: { reason: 'admin_only' } }
+/** What the server throws to a caller who is no administrator. */
+const refusal = () => new ConvexError({ code: 'forbidden', reason: 'admin_only' })
 
 describe('useAdminQuery', () => {
   const listFlags = makeFunctionReference<'query', Record<string, never>, { key: string }[] | null>('flags:listFlags')
@@ -73,7 +75,7 @@ describe('an administrator\'s composable whose page is refused after an action f
     expect(flags.error.value?.code).toBe('invalid_input')
 
     // The role is taken away: the page is refused now, and that is what error says.
-    backend.state.queries['flags:listFlags'] = null
+    backend.fail('flags:listFlags', refusal())
     await nextTick()
     expect(flags.error.value).toMatchObject(FORBIDDEN)
   })
@@ -83,19 +85,21 @@ describe('an administrator\'s composable for someone who is no administrator', (
   /** What each case reads: the refusal, the readiness and what the composable shows. */
   const view = <R extends { error: ComputedRef<BackendError | null>, isReady: ComputedRef<boolean> }>(result: R, shown: (result: R) => unknown) => ({ error: result.error, isReady: result.isReady, shown: () => shown(result) })
   const cases = [
-    { name: 'useAdminAccess', query: 'access:getAccessConsole', run: () => view(useAdminAccess(), r => r.console.value), empty: null },
-    { name: 'useAdminWaitlist', query: 'waitlist:getWaitlistConsole', run: () => view(useAdminWaitlist(), r => r.console.value), empty: null },
-    { name: 'useAdminFlags', query: 'flags:listFlags', run: () => view(useAdminFlags(), r => r.flags.value), empty: [] },
-    { name: 'useAdminReferrals', query: 'referrals:getReferralConsole', run: () => view(useAdminReferrals(), r => r.console.value), empty: null },
-    { name: 'useAdminAnnouncements', query: 'email:getAnnouncementsConsole', run: () => view(useAdminAnnouncements(), r => r.console.value), empty: null },
-    { name: 'useAdminInbox', query: 'email:getInboxConsole', run: () => view(useAdminInbox(), r => r.console.value), empty: null },
-    { name: 'useAdminSuppressions', query: 'email:getSuppressions', run: () => view(useAdminSuppressions(), r => r.suppressions.value), empty: null },
-    { name: 'useWebhookLog', query: 'webhooks:getWebhookDeliveries', run: () => view(useWebhookLog(), r => r.deliveries.value), empty: null },
+    { name: 'useAdminAccess', query: 'access:getAccessConsole', run: () => view(useAdminAccess(), r => r.console.value), empty: null, throws: true },
+    { name: 'useAdminWaitlist', query: 'waitlist:getWaitlistConsole', run: () => view(useAdminWaitlist(), r => r.console.value), empty: null, throws: true },
+    { name: 'useAdminFlags', query: 'flags:listFlags', run: () => view(useAdminFlags(), r => r.flags.value), empty: [], throws: true },
+    // Billing's read answers `null` until B2c.
+    { name: 'useAdminReferrals', query: 'referrals:getReferralConsole', run: () => view(useAdminReferrals(), r => r.console.value), empty: null, throws: false },
+    { name: 'useAdminAnnouncements', query: 'email:getAnnouncementsConsole', run: () => view(useAdminAnnouncements(), r => r.console.value), empty: null, throws: true },
+    { name: 'useAdminInbox', query: 'email:getInboxConsole', run: () => view(useAdminInbox(), r => r.console.value), empty: null, throws: true },
+    { name: 'useAdminSuppressions', query: 'email:getSuppressions', run: () => view(useAdminSuppressions(), r => r.suppressions.value), empty: null, throws: true },
+    { name: 'useWebhookLog', query: 'webhooks:getWebhookDeliveries', run: () => view(useWebhookLog(), r => r.deliveries.value), empty: null, throws: true },
   ] as const
 
-  for (const { name, query, run, empty } of cases) {
+  for (const { name, query, run, empty, throws } of cases) {
     it(`${name}: shows nothing, with forbidden in error, and is not ready; a visitor signed out sees no error`, async () => {
-      const backend = createBackendMock({ user: {}, queries: { [query]: null } })
+      const backend = createBackendMock({ user: {}, queries: throws ? {} : { [query]: null } })
+      if (throws) backend.fail(query, refusal())
       const result = await inPage(run)
       expect(result.shown()).toEqual(empty)
       expect(result.error.value).toMatchObject(FORBIDDEN)

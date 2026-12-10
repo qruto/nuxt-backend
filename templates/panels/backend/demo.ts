@@ -98,6 +98,7 @@ async function seedRunning(ctx: MutationCtx, jobId: string | undefined) {
 export const seed = admin.mutation({
   recentSignIn: false,
   args: {},
+  returns: v.object({ queued: v.number() }),
   handler: ctx => fillCache(ctx),
 })
 

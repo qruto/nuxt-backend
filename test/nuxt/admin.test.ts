@@ -23,6 +23,8 @@ import type { BillingConsole } from 'nuxt-backend/billing'
 
 type Answer = { data?: unknown, error?: Record<string, unknown> | null }
 const ok = (data: unknown = {}): Answer => ({ data, error: null })
+/** What an administrator's read throws to a caller who is no administrator. */
+const REFUSED = new ConvexError({ code: 'forbidden', reason: 'admin_only' })
 
 /** What each read answers, by query and its arguments; a read not here stays pending. */
 const answers = reactive(new Map<string, unknown>())
@@ -226,7 +228,7 @@ describe('useAdminDirectory', () => {
   })
 
   it('answers a caller who is no administrator with empty lists and forbidden in error, not ready', () => {
-    answers.set(key('admin:listUsers', firstPage()), null)
+    answers.set(key('admin:listUsers', firstPage()), REFUSED)
     const admin = inSetup(() => useAdminDirectory({ api }))
     expect(admin.users.value).toEqual([])
     expect(admin.error.value).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
@@ -282,7 +284,7 @@ describe('useAdminDirectory', () => {
     await expect(admin.ban('ada')).rejects.toBeTruthy()
     expect(admin.error.value?.code).not.toBe('forbidden')
     // The role is taken away: the list is refused now, and that is what error says.
-    answers.set(key('admin:listUsers', firstPage()), null)
+    answers.set(key('admin:listUsers', firstPage()), REFUSED)
     await nextTick()
     expect(admin.error.value).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
   })
@@ -312,7 +314,7 @@ describe('<AdminUsers>', () => {
   })
 
   it('renders nothing for a caller who is no administrator', () => {
-    answers.set(key('admin:listUsers', firstPage()), null)
+    answers.set(key('admin:listUsers', firstPage()), REFUSED)
     expect(withoutComments(render(AdminUsers).html())).toBe('')
   })
 
@@ -814,7 +816,7 @@ describe('the Flags tab', () => {
   })
 
   it('shows nothing to change to a caller who is no administrator', () => {
-    answers.set(key('flags:listFlags', {}), null)
+    answers.set(key('flags:listFlags', {}), REFUSED)
     const wrapper = render(AdminFlags)
     expect(wrapper.find('[data-admin="error"][role="alert"]').text()).toBe('Only administrators see and change flags.')
     expect(wrapper.find('[data-admin="switch-toggle"]').exists()).toBe(false)
@@ -942,7 +944,7 @@ describe('the Access tab', () => {
 
   it('says the tab is for administrators to anyone else', async () => {
     const wrapper = access()
-    answers.set(key('access:getAccessConsole', {}), null)
+    answers.set(key('access:getAccessConsole', {}), REFUSED)
     await flushPromises()
     expect(wrapper.find('[data-admin="refused"]').exists()).toBe(true)
     wrapper.unmount()
@@ -1095,7 +1097,7 @@ describe('the Waitlist tab', () => {
 
   it('says the tab is for administrators to anyone else', async () => {
     const wrapper = waitlistTab({}, { status: 'waiting' })
-    answers.set(key('waitlist:getWaitlistConsole', { status: 'waiting' }), null)
+    answers.set(key('waitlist:getWaitlistConsole', { status: 'waiting' }), REFUSED)
     await flushPromises()
     expect(wrapper.find('[data-admin="refused"]').exists()).toBe(true)
     wrapper.unmount()
@@ -1114,7 +1116,7 @@ describe('the Inbox tab', () => {
   })
   const apis = { getInboxConsole: 'email:getInboxConsole', replyToInbox: 'email:replyToInbox' }
 
-  function inboxTab(console: InboxConsole | null = inboxConsole()) {
+  function inboxTab(console: InboxConsole | Error = inboxConsole()) {
     answers.set(key('email:getInboxConsole', {}), console)
     return mount(AdminInbox as never, {
       attachTo: document.body,
@@ -1194,7 +1196,7 @@ describe('the Inbox tab', () => {
   })
 
   it('says the tab is for administrators to anyone else', async () => {
-    const wrapper = inboxTab(null)
+    const wrapper = inboxTab(REFUSED)
     await flushPromises()
     expect(wrapper.find('[data-admin="refused"]').exists()).toBe(true)
     wrapper.unmount()
@@ -1314,7 +1316,7 @@ describe('the Costs tab', () => {
     ...fields,
   })
 
-  function costsTab(answer: AiCosts | null, days = 30) {
+  function costsTab(answer: AiCosts | Error, days = 30) {
     answers.set(key('ai:getCosts', { since: costWindowStart(days) }), answer)
     return mount(AdminCosts as never, {
       attachTo: document.body,
@@ -1381,7 +1383,7 @@ describe('the Costs tab', () => {
   })
 
   it('reads a caller who is no administrator as forbidden, with no costs, not ready', async () => {
-    answers.set(key('ai:getCosts', { since: costWindowStart(30) }), null)
+    answers.set(key('ai:getCosts', { since: costWindowStart(30) }), REFUSED)
     let result!: ReturnType<typeof useAiCosts>
     const wrapper = mount(defineComponent({
       setup() {
@@ -1397,7 +1399,7 @@ describe('the Costs tab', () => {
   })
 
   it('says so to anyone who is no administrator', async () => {
-    const wrapper = costsTab(null)
+    const wrapper = costsTab(REFUSED)
     await flushPromises()
     expect(wrapper.find('[data-admin="refused"]').text()).toBe('Only administrators see what AI costs.')
     wrapper.unmount()
@@ -1459,7 +1461,7 @@ describe('the Webhooks tab', () => {
   })
 
   it('says the tab is for administrators to anyone else, and shows only while backend/webhooks.ts exists', async () => {
-    const wrapper = webhooksTab(null)
+    const wrapper = webhooksTab(REFUSED)
     await flushPromises()
     expect(wrapper.find('[data-admin="refused"]').text()).toBe('Only administrators read the webhook log.')
     wrapper.unmount()
@@ -1547,7 +1549,7 @@ describe('the Suppressions tab', () => {
   })
 
   it('says the tab is for administrators to anyone else, and shows only while email.ts re-exports getSuppressions', async () => {
-    const wrapper = suppressionsTab(null)
+    const wrapper = suppressionsTab(REFUSED)
     await flushPromises()
     expect(wrapper.find('[data-admin="refused"]').exists()).toBe(true)
     wrapper.unmount()

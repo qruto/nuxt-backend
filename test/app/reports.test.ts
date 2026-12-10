@@ -110,7 +110,7 @@ describe('the Reports tab', () => {
 
   it('tells anyone who is not an administrator so', async () => {
     const backend = createBackendMock({ user: { role: 'user' } })
-    backend.stub('admin:getReports', () => null)
+    backend.fail('admin:getReports', backendError('forbidden', { reason: 'admin_only' }))
     const tab = await mountSuspended(AdminReports)
     await flushPromises()
     expect(tab.text()).toContain('Only administrators see reports.')

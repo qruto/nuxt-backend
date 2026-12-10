@@ -1,12 +1,24 @@
 import { describe, expect, it } from 'vitest'
 import { createBackendDevtoolsBridge } from '../../src/runtime/devtools/bridge'
-import { patchWebhookFeed } from '../../src/runtime/devtools/webhook-feed'
+import { backendError } from '#hub/errors'
+import { failureOf } from '../../src/runtime/core/utils/backend-error'
+import { patchWebhookFeed, webhookFeedAnswer } from '../../src/runtime/devtools/webhook-feed'
 
-// The delivery feed is admin-only: `getWebhookDeliveries` answers `null` to
-// everyone else. The bridge must say so, not show a log with nothing in it,
-// and the log an admin then reads is state, not a burst of new deliveries.
+// The delivery feed is admin-only: `getWebhookDeliveries` refuses everyone
+// else as `forbidden`. The bridge must say so, not show a log with nothing in
+// it, and the log an admin then reads is state, not a burst of new deliveries.
 
 const paid = { service: 'billing', deliveryId: 'd1', type: 'order.paid', outcome: 'ok', receivedAt: 1 }
+
+describe('webhookFeedAnswer', () => {
+  it('reads a refusal as null, rows as rows, and anything else as no answer yet', () => {
+    const refused = (code: 'forbidden' | 'unauthenticated') => failureOf(backendError(code, code === 'forbidden' ? { reason: 'admin_only' } : {}))
+    expect(webhookFeedAnswer(undefined, refused('forbidden'))).toBeNull()
+    expect(webhookFeedAnswer(undefined, refused('unauthenticated'))).toBeNull()
+    expect(webhookFeedAnswer([paid], null)).toEqual([paid])
+    expect(webhookFeedAnswer(undefined, failureOf(new Error('read failed')))).toBeUndefined()
+  })
+})
 
 describe('patchWebhookFeed', () => {
   it('marks a null answer admins-only, with an empty log', () => {

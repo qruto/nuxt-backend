@@ -1,4 +1,4 @@
-import { createFunctionHandle, type FunctionReference, type GenericActionCtx, type GenericDataModel, type GenericMutationCtx, internalActionGeneric, makeFunctionReference, mutationGeneric, paginationOptsValidator, queryGeneric, type RegisteredAction, type RegisteredMutation, type RegisteredQuery } from 'convex/server'
+import { createFunctionHandle, type FunctionReference, type GenericActionCtx, type GenericDataModel, type GenericMutationCtx, makeFunctionReference, paginationOptsValidator, type RegisteredAction, type RegisteredMutation, type RegisteredQuery } from 'convex/server'
 import { v } from 'convex/values'
 import { readEnv } from '../../core/delivery.js'
 import type { EmailMessage, EmailRenderContext, EmailTemplateData, EmailTemplateName } from '../templates.js'
@@ -28,7 +28,8 @@ import {
 } from './rules.js'
 import { type BackendPaths, resolveBackendPaths } from '../../core/paths.js'
 import { arePushKeys, isPushTarget, type PushKeys, sendPush } from './web-push.js'
-import { ownCaller } from '../../core/policy.js'
+import { callerId, packagedBuilders, type PackagedRateLimiter } from '../../core/packaged.js'
+import { vMarkedRead, vNotificationChannel, vNotificationKindChoice, vNotificationsPage, vPushConfig, vUnreadCount } from './validators.js'
 import type { EmailPreferences } from '../preferences/index.js'
 
 // The in-app inbox, for the app: the reads and writes the inbox calls, and
@@ -136,7 +137,7 @@ export interface NotificationsApi {
   getUnreadCount: RegisteredQuery<'public', Record<string, never>, Promise<UnreadCount>>
   /** Mark the caller's notifications read: the `ids` named, or `all`. Another account's id changes nothing. */
   markNotificationsRead: RegisteredMutation<'public', { ids?: string[], all?: boolean }, Promise<MarkedRead>>
-  /** The caller's channels, kind by kind: every kind that notifies them, and each channel it allows, on or off. `null` signed out. */
+  /** The caller's channels, kind by kind: every kind that notifies them, and each channel it allows, on or off. `null` signed out, and for an administrator acting as the account. */
   getNotificationChannels: RegisteredQuery<'public', Record<string, never>, Promise<NotificationKindChoice[] | null>>
   /** Turn one channel of one kind on or off for the caller. Refused for a channel the kind does not allow (`invalid_input`). */
   setNotificationChannel: RegisteredMutation<'public', { type: string, channel: NotificationChannel, enabled: boolean }, Promise<null>>
@@ -240,6 +241,8 @@ export interface SetupNotificationsOptions {
    * choices only: a kind it leaves out still reaches the inbox if it happens.
    */
   kinds?: readonly NotificationType[]
+  /** The backend's one rate limiter: each write of the inbox spends its `write` limit, keyed by the caller. */
+  rateLimiter?: PackagedRateLimiter
 }
 
 /** The `backend` component as the inbox reads it. */
@@ -357,26 +360,34 @@ export function setupNotifications(components: NotificationsComponents, options:
   const unknownKind = options.kinds?.find(type => !notificationKind(type))
   if (unknownKind !== undefined) throw new TypeError(`[nuxt-backend] setupNotifications({ kinds }): ${JSON.stringify(unknownKind)} is no kind of the package that notifies. List the package's kinds (\`billing.order_paid\`); your own kinds of \`notify\` are always on the list.`)
   const kinds = options.kinds ? new Set<string>(options.kinds) : null
+  const fn = packagedBuilders({ components: components as never, rateLimiter: options.rateLimiter })
 
-  const listNotifications = queryGeneric({
+  // The inbox is the person's own, in person: an administrator acting as the account reads and marks nothing of it.
+  const listNotifications = fn.query('listNotifications', {
+    policy: { access: 'user', sensitive: true },
     args: { paginationOpts: paginationOptsValidator },
+    returns: vNotificationsPage,
     handler: async (ctx, { paginationOpts }): Promise<NotificationsPage> => {
-      const result = await ctx.runQuery(refs.notifications.list, { userId: await ownCaller(ctx, 'listNotifications'), paginationOpts })
+      const result = await ctx.runQuery(refs.notifications.list, { userId: await callerId(ctx), paginationOpts })
       return { ...result, page: result.page.map(entry => ({ ...entry, entity: notificationEntity(entry.type, entry.workspace?.id) })) }
     },
   })
 
-  const getUnreadCount = queryGeneric({
+  const getUnreadCount = fn.query('getUnreadCount', {
+    policy: { access: 'user', sensitive: true },
     args: {},
+    returns: vUnreadCount,
     handler: async (ctx): Promise<UnreadCount> => {
-      return ctx.runQuery(refs.notifications.unread, { userId: await ownCaller(ctx, 'getUnreadCount') })
+      return ctx.runQuery(refs.notifications.unread, { userId: await callerId(ctx) })
     },
   })
 
-  const markNotificationsRead = mutationGeneric({
+  const markNotificationsRead = fn.mutation('markNotificationsRead', {
+    policy: { access: 'user', sensitive: true },
     args: { ids: v.optional(v.array(v.string())), all: v.optional(v.boolean()) },
+    returns: vMarkedRead,
     handler: async (ctx, { ids, all }): Promise<MarkedRead> => {
-      const userId = await ownCaller(ctx, 'markNotificationsRead')
+      const userId = await callerId(ctx)
       if (all) return ctx.runMutation(refs.notifications.markAllRead, { userId })
       if (!ids || ids.length === 0 || ids.length > IDS_MAX) {
         throw backendError('invalid_input', { field: 'ids', reason: `1 to ${IDS_MAX} ids, or all` }, `[nuxt-backend] markNotificationsRead: name 1 to ${IDS_MAX} ids, or pass all.`)
@@ -394,12 +405,13 @@ export function setupNotifications(components: NotificationsComponents, options:
     ...Object.entries(notify).map(([type, kind]) => [type, choosableChannels(type, kind.channels)] as const),
   ].filter(([, channels]) => channels.length > 0))
 
-  const getNotificationChannels = queryGeneric({
+  // `null` signed out, and for an administrator acting as the account: the choices are the person's own.
+  const getNotificationChannels = fn.query('getNotificationChannels', {
+    policy: { access: 'user', sensitive: true },
     args: {},
+    returns: v.union(v.array(vNotificationKindChoice), v.null()),
     handler: async (ctx): Promise<NotificationKindChoice[] | null> => {
-      const identity = await ctx.auth.getUserIdentity()
-      if (!identity) return null
-      const userId = await ownCaller(ctx, 'getNotificationChannels')
+      const userId = await callerId(ctx)
       const chosen = new Map((await ctx.runQuery(refs.notifications.listChoices, { userId })).map(row => [`${row.type} ${row.channel}`, row.enabled]))
       // Without `kinds`, a billing feature the deployment has never used (no gift bought, no referral) lists none of its kinds.
       const features = kinds ? null : await ctx.runQuery(refs.notifications.features, {})
@@ -407,10 +419,14 @@ export function setupNotifications(components: NotificationsComponents, options:
     },
   })
 
-  const setNotificationChannel = mutationGeneric({
-    args: { type: v.string(), channel: v.union(v.literal('app'), v.literal('email'), v.literal('push')), enabled: v.boolean() },
+  const setNotificationChannel = fn.mutation('setNotificationChannel', {
+    policy: { access: 'user', sensitive: true },
+    // Turning a channel off is a way out and spends no `write`; turning one on spends it.
+    limit: ({ enabled }) => enabled,
+    args: { type: v.string(), channel: vNotificationChannel, enabled: v.boolean() },
+    returns: v.null(),
     handler: async (ctx, { type, channel, enabled }): Promise<null> => {
-      const userId = await ownCaller(ctx, 'setNotificationChannel')
+      const userId = await callerId(ctx)
       if (!allowed.get(type)?.includes(channel)) {
         throw backendError('invalid_input', { field: 'channel' }, `[nuxt-backend] setNotificationChannel: ${type} does not notify by ${channel}.`)
       }
@@ -421,15 +437,19 @@ export function setupNotifications(components: NotificationsComponents, options:
 
   // ── Web push devices ─────────────────────────────────────────────────
 
-  const getPushConfig = queryGeneric({
+  const getPushConfig = fn.query('getPushConfig', {
+    policy: { access: 'public' },
     args: {},
+    returns: vPushConfig,
     handler: async (): Promise<PushConfig> => ({ publicKey: pushKeys()?.publicKey ?? null }),
   })
 
-  const subscribePush = mutationGeneric({
+  const subscribePush = fn.mutation('subscribePush', {
+    policy: { access: 'user', sensitive: true },
     args: { endpoint: v.string(), p256dh: v.string(), auth: v.string() },
+    returns: v.null(),
     handler: async (ctx, target): Promise<null> => {
-      const userId = await ownCaller(ctx, 'subscribePush')
+      const userId = await callerId(ctx)
       if (!pushKeys()) throw backendError('unavailable', { service: 'push', reason: 'not_configured' }, '[nuxt-backend] subscribePush: web push is off on this deployment: set PUSH_PUBLIC_KEY and PUSH_PRIVATE_KEY (npx nuxt-backend env push generates them).')
       if (!isPushTarget(target)) throw backendError('invalid_input', { field: 'endpoint' }, '[nuxt-backend] subscribePush: pass the browser\'s push subscription: an https endpoint and its p256dh and auth keys.')
       await ctx.runMutation(refs.push.subscribe, { userId, ...target })
@@ -437,10 +457,14 @@ export function setupNotifications(components: NotificationsComponents, options:
     },
   })
 
-  const unsubscribePush = mutationGeneric({
+  const unsubscribePush = fn.mutation('unsubscribePush', {
+    policy: { access: 'user', sensitive: true },
+    // A way out: a drained `write` bucket never keeps a device receiving pushes.
+    limit: false,
     args: { endpoint: v.string() },
+    returns: v.null(),
     handler: async (ctx, { endpoint }): Promise<null> => {
-      const userId = await ownCaller(ctx, 'unsubscribePush')
+      const userId = await callerId(ctx)
       await ctx.runMutation(refs.push.unsubscribe, { userId, endpoint: endpoint.slice(0, 1024) })
       return null
     },
@@ -535,8 +559,10 @@ export function setupNotifications(components: NotificationsComponents, options:
     }
   }
 
-  const deliverNotification = internalActionGeneric({
+  const deliverNotification = fn.action('deliverNotification', {
+    policy: { access: 'internal' },
     args: vScheduledDelivery.fields,
+    returns: v.null(),
     handler: async (ctx, delivery): Promise<null> => {
       const { event } = delivery
       const recipient = await ctx.runQuery(refs.notifications.recipient, {
@@ -584,6 +610,6 @@ export function setupNotifications(components: NotificationsComponents, options:
     plan: event => planNotification(notify, event),
     deliver,
     forget,
-    api: { listNotifications, getUnreadCount, markNotificationsRead, getNotificationChannels, setNotificationChannel, getPushConfig, subscribePush, unsubscribePush, deliverNotification } as NotificationsApi,
+    api: { listNotifications, getUnreadCount, markNotificationsRead, getNotificationChannels, setNotificationChannel, getPushConfig, subscribePush, unsubscribePush, deliverNotification } as unknown as NotificationsApi,
   }
 }

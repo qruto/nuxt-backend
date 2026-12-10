@@ -77,7 +77,8 @@ describe('the Announcements tab', () => {
     expect(wrapper.find('[data-admin="announcements"]').attributes('aria-busy')).toBeUndefined()
     expect(wrapper.find('[data-admin="announcements-empty"]').text()).toBe('Nothing published yet.')
 
-    backend.state.queries[CONSOLE] = null
+    // The role is taken away: the console refuses in words.
+    backend.fail(CONSOLE, backendError('forbidden', { reason: 'admin_only' }))
     await flushPromises()
     expect(wrapper.find('[data-admin="refused"]').text()).toBe('Only administrators see and publish announcements.')
     expect(wrapper.find('[data-admin="announcements-compose"]').exists()).toBe(false)

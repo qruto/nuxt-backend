@@ -248,8 +248,8 @@ export function createAccessReads(findOne: AdapterFindOne) {
 /**
  * Whether the caller is an administrator now, in person: a person's own
  * session (never an administrator acting as someone), whose account is live and is an administrator, its role read
- * fresh, and on a sandbox deployment passkey-only and signed in to with a passkey ({@link passkeyOnlyAdminRefusal}). The admin console's reads and the flags' list answer `null` to
- * anyone else.
+ * fresh, and on a sandbox deployment passkey-only and signed in to with a passkey ({@link passkeyOnlyAdminRefusal}). A read of the package's
+ * own that is for administrators refuses anyone else as `forbidden` instead (`policy: 'admin'`).
  */
 export async function isAdministratorNow(
   ctx: ReadCtx & { auth: Auth },

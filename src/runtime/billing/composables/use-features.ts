@@ -34,7 +34,7 @@ export interface UseFeaturesReturn {
   /**
    * Whether a granted benefit is `feature`: by its catalog key (the `key`
    * in its metadata), or by its benefit id when it has no key. The match
-   * `billing.requireFeature` and the `withFeature` tier make on the server.
+   * `billing.requireFeature` and a function's `feature` make on the server.
    */
   has: (feature: string) => boolean
   /** Whether the user has an active subscription to the given product id. */
@@ -65,8 +65,8 @@ export interface UseFeaturesReturn {
  * updates live as subscriptions/benefits change. Zero-arg via the auto-provided
  * `api.billing` namespace; pass `{ api }` to override. The read never throws:
  * a failed one shows in `error`, and gates closed. A gate in the UI is for
- * the UI: enforce in the function with `billing.requireFeature` or the
- * `withFeature` tier, and a quota with `billing.requireQuota`, which read
+ * the UI: enforce in the function with `billing.requireFeature` or its
+ * `feature` declaration, and a quota with `billing.requireQuota`, which read
  * the same cache and match the same way.
  *
  * @example

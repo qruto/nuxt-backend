@@ -8,8 +8,6 @@ import {
   type GenericMutationCtx,
   type GenericQueryCtx,
   httpActionGeneric,
-  mutationGeneric,
-  queryGeneric,
   type PublicHttpAction,
   type RegisteredMutation,
   type RegisteredQuery,
@@ -37,7 +35,8 @@ import {
 } from './files.js'
 import type { Billing } from '../billing/index.js'
 import type { ModerationCtx, ModerationInput, ModerationSubject } from '../ai/moderation.js'
-import { type AdapterFindOne, createAccessReads } from '../core/policy.js'
+import type { AdapterFindOne } from '../core/policy.js'
+import { callerId, packagedBuilders, type PackagedRateLimiter } from '../core/packaged.js'
 import { DEFAULT_LIMITS } from '../core/rate-limit.js'
 import { randomToken, sha256Hex } from '../core/tokens.js'
 
@@ -239,8 +238,12 @@ export interface SetupStorageOptions {
   quota?: { files?: StorageQuota, bytes?: StorageQuota }
   /** The app's billing, which a quota key needs. */
   billing?: Pick<Billing, 'requireEntity' | 'getQuota' | 'plansAllowing'>
-  /** The app's rate limiter, whose `upload` limit bounds upload URLs. Default: the package's own, on `components.rateLimiter`. */
-  rateLimiter?: { limit: (ctx: never, name: 'upload', options: { key: string }) => Promise<{ ok: boolean, retryAfter?: number }> }
+  /**
+   * The app's rate limiter, whose `upload` limit bounds upload URLs and
+   * whose `write` limit every signed-in write spends. Default: the
+   * package's own on `components.rateLimiter`, with `upload` alone.
+   */
+  rateLimiter?: { limit: (ctx: never, name: 'upload' | 'write', options: { key: string, throws?: boolean }) => Promise<{ ok: boolean, retryAfter?: number }> }
 }
 
 /** The app's storage: `backend.storage`, from the `storage` key of `defineBackend`. */
@@ -464,7 +467,7 @@ function checkedOptions(options: SetupStorageOptions) {
  */
 export function setupStorage<DM extends GenericDataModel = GenericDataModel>(components: StorageComponents, options: SetupStorageOptions = {}): Storage<DM> {
   const refs = components.backend as StorageRefs
-  const reads = createAccessReads(refs.adapter.findOne)
+  const fn = packagedBuilders({ components: components as never, rateLimiter: options.rateLimiter as PackagedRateLimiter | undefined })
   const { maxSize, accept, strip, quota, catalogQuota } = checkedOptions(options)
   const limiter = options.rateLimiter
     ?? (components.rateLimiter ? new RateLimiter(components.rateLimiter as ConstructorParameters<typeof RateLimiter>[0], { upload: DEFAULT_LIMITS.upload }) : null)
@@ -633,16 +636,6 @@ export function setupStorage<DM extends GenericDataModel = GenericDataModel>(com
     await ctx.runMutation(refs.storage.revokeShare, { table, rowId: id })
   }
 
-  /** The signed-in caller, as a share or upload function takes them: refused when nobody is signed in, the account is gone, or it is banned. */
-  async function requireCaller(ctx: StorageReadCtx & { auth: Auth }, what: string): Promise<string> {
-    const identity = await ctx.auth.getUserIdentity()
-    if (!identity) throw backendError('unauthenticated', {}, `[nuxt-backend] ${what} is for signed-in accounts.`)
-    const account = await reads.account(ctx, identity.subject)
-    if (!account) throw backendError('unauthenticated', {}, `[nuxt-backend] ${what}: this account no longer exists.`)
-    if (account.banned) throw backendError('forbidden', { reason: 'banned' }, `[nuxt-backend] ${what}: this account is banned.`)
-    return identity.subject
-  }
-
   /** May the caller share the row: what `canShare` says, given the row and the caller. */
   async function mayShare(ctx: GenericQueryCtx<DM> | GenericMutationCtx<DM>, table: string, id: string, userId: string): Promise<boolean> {
     const row = await rowOf(ctx, table, id)
@@ -650,11 +643,14 @@ export function setupStorage<DM extends GenericDataModel = GenericDataModel>(com
     return Boolean(await shareableOf(table).canShare({ ...ctx, user: { id: userId } } as ShareCtx<DM>, row))
   }
 
-  const generateUploadUrl = mutationGeneric({
+  // A signed-in account's, read fresh: one deleted or banned since its token was minted is refused.
+  // An administrator's visit may upload and share as the person: support work.
+  const generateUploadUrl = fn.mutation('generateUploadUrl', {
+    policy: { access: 'user' },
     args: {},
     returns: v.string(),
     handler: async (ctx) => {
-      const userId = await requireCaller(ctx, 'generateUploadUrl')
+      const userId = await callerId(ctx)
       if (limiter) {
         const { ok, retryAfter } = await limiter.limit(ctx as never, 'upload', { key: userId })
         if (!ok) throw backendError('rate_limited', { limit: 'upload', ...(retryAfter === undefined ? {} : { retryAfter }) }, '[nuxt-backend] generateUploadUrl: the upload limit is spent for now.')
@@ -663,59 +659,64 @@ export function setupStorage<DM extends GenericDataModel = GenericDataModel>(com
     },
   })
 
-  const getFileUrl = queryGeneric({
+  const getFileUrl = fn.query('getFileUrl', {
+    policy: { access: 'user' },
     args: { storageId: v.string() },
     returns: v.union(v.string(), v.null()),
     handler: async (ctx, { storageId }) => {
-      const identity = await ctx.auth.getUserIdentity()
-      if (!identity || !storageId) return null
-      return ctx.runQuery(refs.storage.url, { storageId, userId: identity.subject })
+      if (!storageId) return null
+      return ctx.runQuery(refs.storage.url, { storageId, userId: await callerId(ctx) })
     },
   })
 
-  const getShareLink = queryGeneric({
+  const getShareLink = fn.query('getShareLink', {
+    policy: { access: 'user' },
     args: { table: v.string(), id: v.string() },
     returns: v.union(v.object({ sharedAt: v.number() }), v.null()),
     handler: async (ctx, { table, id }) => {
-      const identity = await ctx.auth.getUserIdentity()
-      if (!identity || !shareables.has(table)) return null
+      if (!shareables.has(table)) return null
       const link = await ctx.runQuery(refs.storage.getShare, { table, rowId: id })
       if (!link) return null
-      if (link.sharedBy !== identity.subject && !await mayShare(ctx as GenericQueryCtx<DM>, table, id, identity.subject).catch(() => false)) return null
+      const userId = await callerId(ctx)
+      if (link.sharedBy !== userId && !await mayShare(ctx as unknown as GenericQueryCtx<DM>, table, id, userId).catch(() => false)) return null
       return { sharedAt: link.sharedAt }
     },
   })
 
-  const enableShareLink = mutationGeneric({
+  const enableShareLink = fn.mutation('enableShareLink', {
+    policy: { access: 'user' },
     args: { table: v.string(), id: v.string() },
     returns: v.object({ token: v.string(), url: v.string() }),
     handler: async (ctx, { table, id }) => {
-      const userId = await requireCaller(ctx, 'enableShareLink')
+      const userId = await callerId(ctx)
       const { path, onEnable } = shareableOf(table)
-      if (!await mayShare(ctx as GenericMutationCtx<DM>, table, id, userId)) throw backendError('forbidden', { reason: 'cannot_share' }, `[nuxt-backend] enableShareLink: canShare refused this caller for this row of '${table}'.`)
+      if (!await mayShare(ctx as unknown as GenericMutationCtx<DM>, table, id, userId)) throw backendError('forbidden', { reason: 'cannot_share' }, `[nuxt-backend] enableShareLink: canShare refused this caller for this row of '${table}'.`)
       const rotated = Boolean(onEnable && await ctx.runQuery(refs.storage.getShare, { table, rowId: id }))
       const token = randomToken()
       await ctx.runMutation(refs.storage.enableShare, { table, rowId: id, tokenHash: await sha256Hex(token), userId })
       const site = (readEnv('SITE_URL') ?? '').replace(/\/+$/, '')
       const url = `${site}${path.replace(/\/+$/, '')}/${token}`
       if (onEnable) {
-        const row = await rowOf(ctx as GenericMutationCtx<DM>, table, id)
-        await onEnable({ ...ctx, user: { id: userId } } as ShareMutationCtx<DM>, row!, { url, rotated })
+        const row = await rowOf(ctx as unknown as GenericMutationCtx<DM>, table, id)
+        await onEnable({ ...ctx, user: { id: userId } } as unknown as ShareMutationCtx<DM>, row!, { url, rotated })
       }
       return { token, url }
     },
   })
 
-  const revokeShareLinkFn = mutationGeneric({
+  const revokeShareLinkFn = fn.mutation('revokeShareLink', {
+    policy: { access: 'user' },
+    // Taking a link back is a way out: a drained `write` bucket never keeps a shared row public.
+    limit: false,
     args: { table: v.string(), id: v.string() },
     returns: v.null(),
     handler: async (ctx, { table, id }) => {
-      const userId = await requireCaller(ctx, 'revokeShareLink')
+      const userId = await callerId(ctx)
       shareableOf(table)
       const link = await ctx.runQuery(refs.storage.getShare, { table, rowId: id })
       if (!link) return null
       // The one who turned it on may always take it offline, even after the row changed.
-      if (link.sharedBy !== userId && !await mayShare(ctx as GenericMutationCtx<DM>, table, id, userId)) {
+      if (link.sharedBy !== userId && !await mayShare(ctx as unknown as GenericMutationCtx<DM>, table, id, userId)) {
         throw backendError('forbidden', { reason: 'cannot_share' }, `[nuxt-backend] revokeShareLink: canShare refused this caller for this row of '${table}'.`)
       }
       await ctx.runMutation(refs.storage.revokeShare, { table, rowId: id })

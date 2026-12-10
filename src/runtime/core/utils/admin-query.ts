@@ -4,12 +4,12 @@ import { backendError } from '../../../convex/core/errors.js'
 import { type BackendError, failureOf } from './backend-error'
 import { awaitable, type LiveQuery, type LiveQueryOptions, useLiveQuery } from './live-query'
 
-// DELETE WITH B2. An administrator's read answers `null` to a caller who is
-// no administrator, so the client turns that `null` into the refusal here.
-// Once the server lane makes those reads throw `forbidden` themselves (B2),
-// delete this file and call `useLiveQuery` where `useAdminQuery` is called:
-// the composables already read the refusal from `error` and nothing from
-// `data`.
+// DELETE WITH B2c. Billing's administrator reads (`getBillingConsole`,
+// `getReferralConsole`) still answer `null` to a caller who is no
+// administrator, so the client turns that `null` into the refusal here. Every
+// other administrator's read throws `forbidden` itself and is read with
+// `useLiveQuery`. Once billing's do too, delete this file and call
+// `useLiveQuery` in admin-billing-tab.ts and use-admin-referrals.ts.
 
 type AnyQuery = FunctionReference<'query'> | FunctionReference_future<'query'>
 

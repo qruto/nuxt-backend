@@ -110,10 +110,11 @@ An upload is checked where your code accepts it, before you keep it. `ai.require
 ```ts [backend/photos.ts]
 import { v } from 'convex/values'
 import { ai } from './ai'
-import { authed } from './functions'
+import { user } from './backend'
 
-export const attach = authed.action({
+export const attach = user.action({
   args: { storageId: v.string() },
+  returns: v.null(),
   handler: async (ctx, { storageId }) => {
     await ai.requireSafe(ctx, { images: [storageId] })
     // …now keep it: see Checked uploads

@@ -49,6 +49,8 @@ vi.mock('#app', async importOriginal => ({
 const convexAction = vi.fn(async (_ref: unknown, _args: unknown): Promise<unknown> => ({ replayedAt: 1 }))
 vi.mock('nuxt-convex-module/client', () => ({
   useQuery: (query: { rows: unknown }) => ref(query.rows),
+  // The delivery feed's read, through useLiveQuery: it has answered.
+  useQuery_experimental: ({ query }: { query: { rows: unknown } }) => ref({ status: 'success', data: query.rows }),
   useConvex: () => ({ action: convexAction }),
 }))
 vi.mock('../../src/runtime/core/utils/namespace', () => ({

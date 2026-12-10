@@ -1,10 +1,11 @@
-import { type FunctionHandle, paginationOptsValidator, paginationResultValidator } from 'convex/server'
+import { type FunctionHandle, paginationOptsValidator } from 'convex/server'
 import { v } from 'convex/values'
 import { internal } from './_generated/api.js'
 import type { Doc } from './_generated/dataModel.js'
 import { internalMutation, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
-import { administratorActs, ERASED_PREFIX, nameReader, partyOf, vPartyKind } from './parties.js'
-import { vEventData, vEventRow } from './schema.js'
+import { administratorActs, ERASED_PREFIX, nameReader, partyOf } from './parties.js'
+import { vEventRow } from './schema.js'
+import { vAuditPage } from '../../events/validators.js'
 import { backendError } from '../../core/errors.js'
 import { deriveDeliveries, eventProblem, HIDDEN_FROM_OWN_ACTIVITY } from '../../events/catalog.js'
 import { logBackend } from '../../core/log.js'
@@ -80,26 +81,6 @@ export const record = mutation({
     }
     return { id, deliveries: deriveDeliveries(event.type, event.subjectId) }
   },
-})
-
-/** Someone an entry names, as its reader may know them. */
-const vParty = v.object({
-  kind: vPartyKind,
-  id: v.union(v.string(), v.null()),
-  name: v.union(v.string(), v.null()),
-})
-
-/** One entry of a page of activity. */
-export const vAuditEntry = v.object({
-  id: v.string(),
-  type: v.string(),
-  at: v.number(),
-  actor: vParty,
-  subject: v.union(vParty, v.null()),
-  workspace: v.union(v.object({ id: v.string(), name: v.union(v.string(), v.null()) }), v.null()),
-  impersonated: v.boolean(),
-  targetId: v.union(v.string(), v.null()),
-  data: vEventData,
 })
 
 /** Whose activity a page reads, and who reads it. */
@@ -183,7 +164,7 @@ interface IndexRange {
  */
 export const list = query({
   args: { view: vView, paginationOpts: paginationOptsValidator },
-  returns: paginationResultValidator(vAuditEntry),
+  returns: vAuditPage,
   handler: async (ctx, { view, paginationOpts }) => {
     const size = Math.max(1, Math.min(Math.floor(paginationOpts.numItems), AUDIT_PAGE_MAX))
     const rows: Doc<'auditEvents'>[] = []

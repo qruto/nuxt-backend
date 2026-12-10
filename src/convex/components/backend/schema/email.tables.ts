@@ -199,6 +199,10 @@ export const preferenceTables = {
     unsubscribeHits: v.optional(v.object({ windowStart: v.number(), count: v.number() })),
     /** Whether the provider's contact still has to be written. */
     pendingSync: v.optional(v.boolean()),
+    /** How many changes the contact has had: a write that read an older count writes again. */
+    syncVersion: v.optional(v.number()),
+    /** The one scheduled write of the contact, while it waits or runs: a change meanwhile joins it. */
+    syncJob: v.optional(v.id('_scheduled_functions')),
     /** Whether the provider's contact is unsubscribed from everything, as its `contact.updated` webhook last said. */
     providerUnsubscribed: v.optional(v.boolean()),
   })

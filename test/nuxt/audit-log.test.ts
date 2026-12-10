@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ConvexError } from 'convex/values'
 import { computed, defineComponent, h, nextTick, reactive, ref, toValue, type MaybeRefOrGetter } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import type { AuditEntry, AuditPage } from 'nuxt-backend/events'
@@ -119,7 +120,8 @@ describe('useAuditLog', () => {
 
   it('reads nothing signed out, an empty list for a scope the caller may not read, and a failure into error', async () => {
     authenticated.value = false
-    pages.set('audit:listAllActivity@', null)
+    // The administrators' scope refuses in words; a person's answers `null`.
+    pages.set('audit:listAllActivity@', new ConvexError({ code: 'forbidden', reason: 'admin_only' }))
     const scope = ref<'mine' | 'all'>('all')
     const log = inSetup(() => useAuditLog({ api, scope }))
     expect(log.events.value).toEqual([])
@@ -137,6 +139,15 @@ describe('useAuditLog', () => {
     await nextTick()
     expect(log.events.value).toBeUndefined()
     expect(log.error.value).not.toBeNull()
+  })
+
+  it('reads the workspace trail\'s null for a member who manages nothing as forbidden, for its workspace role', async () => {
+    pages.set('audit:listWorkspaceActivity@', null)
+    const log = inSetup(() => useAuditLog({ api, scope: 'workspace' }))
+    await nextTick()
+    expect(log.events.value).toEqual([])
+    expect(log.error.value).toMatchObject({ code: 'forbidden', data: { reason: 'workspace_role' } })
+    expect(log.isReady.value).toBe(false)
   })
 })
 

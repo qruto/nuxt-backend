@@ -38,7 +38,7 @@ type App = ReturnType<typeof testApp>
 
 const getAnnouncements = makeFunctionReference<'query', Record<string, never>, LiveAnnouncement[]>('email:getAnnouncements')
 const dismiss = makeFunctionReference<'mutation', { id: string }, null>('email:dismissAnnouncement')
-const consoleRef = makeFunctionReference<'query', Record<string, never>, AnnouncementsConsole | null>('email:getAnnouncementsConsole')
+const consoleRef = makeFunctionReference<'query', Record<string, never>, AnnouncementsConsole>('email:getAnnouncementsConsole')
 const publish = makeFunctionReference<'mutation', Record<string, unknown>, { id: string }>('email:publishAnnouncement')
 const end = makeFunctionReference<'mutation', { id: string }, { ended: boolean }>('email:endAnnouncement')
 const preview = makeFunctionReference<'mutation', { id: string }, { emailId: string | null }>('email:previewAnnouncement')
@@ -118,14 +118,15 @@ describe('the notice', () => {
     expect(await root.mutation(end, { id })).toEqual({ ended: true })
     expect(await root.mutation(end, { id })).toEqual({ ended: false })
     expect(await (await asUser(t)).query(getAnnouncements, {})).toEqual([])
-    expect((await root.query(consoleRef, {}))!.announcements[0]).toMatchObject({ id, endedAt: expect.any(Number) })
+    expect((await root.query(consoleRef, {})).announcements[0]).toMatchObject({ id, endedAt: expect.any(Number) })
   })
 })
 
 describe('the Announcements tab', () => {
   test('is for an administrator in person with a recent sign-in', async () => {
     const input = { message: 'Hi', expiresAt: Date.now() + HOUR }
-    expect(await (await asUser(t)).query(consoleRef, {})).toBeNull()
+    expect(await refusal((await asUser(t)).query(consoleRef, {}))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
+    expect(await refusal(t.query(consoleRef, {}))).toMatchObject({ code: 'unauthenticated' })
     expect(await refusal((await asUser(t)).mutation(publish, input))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
     const root = await administrator()
     expect(await refusal((await asUser(t, { role: 'admin', impersonatedBy: root.userId })).mutation(publish, input))).toMatchObject({ code: 'forbidden', data: { reason: 'impersonating' } })
@@ -195,7 +196,7 @@ describe('the broadcast', () => {
     expect(await root.action(send, { id })).toEqual({ sendAt: Date.now() })
     expect(calls.filter(call => call.method === 'POST' && call.path === '/broadcasts')).toHaveLength(1)
     expect(calls.filter(call => call.path === '/broadcasts/bc_1/send')).toHaveLength(1)
-    expect((await root.query(consoleRef, {}))!.announcements[0]!.broadcast).toMatchObject({ state: 'sent', sendAt: Date.now() })
+    expect((await root.query(consoleRef, {})).announcements[0]!.broadcast).toMatchObject({ state: 'sent', sendAt: Date.now() })
   })
 
   test('sends the broadcast it already made when the first send failed after making it', async () => {
@@ -245,10 +246,10 @@ describe('the broadcast', () => {
     await root.action(send, { id, scheduledAt: Date.now() + 2 * HOUR })
     expect(await refusal(root.action(cancel, { id }))).toMatchObject({ code: 'unavailable', data: { reason: 'provider_refused' } })
     // Still going out as scheduled, as the console says.
-    expect((await root.query(consoleRef, {}))!.announcements[0]!.broadcast).toMatchObject({ state: 'sent', sendAt: Date.now() + 2 * HOUR })
+    expect((await root.query(consoleRef, {})).announcements[0]!.broadcast).toMatchObject({ state: 'sent', sendAt: Date.now() + 2 * HOUR })
     provider()
     expect(await root.action(cancel, { id })).toEqual({ cancelled: true })
-    expect((await root.query(consoleRef, {}))!.announcements[0]!.broadcast).toMatchObject({ state: 'cancelled' })
+    expect((await root.query(consoleRef, {})).announcements[0]!.broadcast).toMatchObject({ state: 'cancelled' })
     const trail = (await root.query(listActivity, { paginationOpts: { numItems: 20, cursor: null } }))!.page.map(row => row.type)
     expect(trail.filter(type => type === 'announcement.cancelled')).toHaveLength(1)
   })

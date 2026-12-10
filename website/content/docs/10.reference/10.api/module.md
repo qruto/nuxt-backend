@@ -88,8 +88,8 @@ rule it names: a signed-in person who fails one gets a 403, shown with
 rules apply to its children too.
 
 The page guard is for the screen only. Every backend function the page
-calls checks the caller again (`authed`, `workspace`, `admin`, `withRole`,
-`withFeature`).
+calls checks the caller again: the `user`, `member` and `admin` builders,
+with their `roles` and `feature`.
 
 #### Properties
 

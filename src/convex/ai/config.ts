@@ -662,22 +662,24 @@ export interface AiApi {
   /**
    * What AI cost per person from `since` (a moment; its UTC day counts
    * whole, and 90 days are kept): the job queue, metered actions, streams,
-   * chat replies and knowledge embeddings, for administrators; `null` for
-   * anyone else. The caller passes the moment, so the query reads no clock.
+   * chat replies and knowledge embeddings, for administrators now, in
+   * person; refused (`forbidden`) to anyone else. The caller passes the
+   * moment, so the query reads no clock.
    */
-  getCosts: RegisteredQuery<'public', { since: number }, Promise<AiCosts | null>>
-  /**
-   * What the safety classifier flagged, newest first, a page at a time, the
-   * escalated ones alone with `escalated`, for administrators; `null` for
-   * anyone else. The admin console's Moderation tab reads it.
-   */
+  getCosts: RegisteredQuery<'public', { since: number }, Promise<AiCosts>>
   /**
    * A recorded decision's statement of reasons (DSA Art. 17), for the person
    * it was about or an administrator; `null` to anyone else, once the record
    * is pruned, and to the uploader of a known-abuse match.
    */
   getModerationStatement: RegisteredQuery<'public', { flagId: string }, Promise<ModerationStatement | null>>
-  listModerationFlags: RegisteredQuery<'public', { paginationOpts: { numItems: number, cursor: string | null }, escalated?: boolean }, Promise<{ page: ModerationFlag[], isDone: boolean, continueCursor: string } | null>>
+  /**
+   * What the safety classifier flagged, newest first, a page at a time, the
+   * escalated ones alone with `escalated`, for administrators now, in
+   * person; refused (`forbidden`) to anyone else. The admin console's
+   * Moderation tab reads it.
+   */
+  listModerationFlags: RegisteredQuery<'public', { paginationOpts: { numItems: number, cursor: string | null }, escalated?: boolean }, Promise<{ page: ModerationFlag[], isDone: boolean, continueCursor: string }>>
 }
 
 export interface Ai {

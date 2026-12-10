@@ -7,7 +7,6 @@ import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
 import { diagnostics } from '../../core/utils/diagnostics'
 import { useLiveQuery } from '../../core/utils/live-query'
-import { useAdminQuery } from '../../core/utils/admin-query'
 import { combineState } from '../../core/utils/state'
 import { useApiNamespace, useBackendNamespace } from '../../core/utils/namespace'
 
@@ -17,7 +16,7 @@ export type { FlagOverride } from '../../../convex/flags/rules'
 /** The functions re-exported from your `backend/flags.ts`. */
 export interface FlagsApiRefs {
   getFlags?: FunctionReference<'query', 'public', Record<string, never>, FlagValues>
-  listFlags?: FunctionReference<'query', 'public', Record<string, never>, AdminFlag[] | null>
+  listFlags?: FunctionReference<'query', 'public', Record<string, never>, AdminFlag[]>
   setFlag?: FunctionReference<'mutation', 'public', { key: string, override: FlagOverride | null }, null>
 }
 
@@ -128,7 +127,7 @@ export function useAdminFlags(options: UseAdminFlagsOptions = {}): UseAdminFlags
   const auth = inject(ConvexAuthStateKey, null)
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
   const authLoading = computed(() => auth != null && auth.isLoading.value)
-  const read = useAdminQuery(api.listFlags, () => (signedOut.value ? 'skip' : {}))
+  const read = useLiveQuery(api.listFlags, () => (signedOut.value ? 'skip' : {}))
   const runSet = api.setFlag ? useMutation(api.setFlag) : null
   const actions = useActions({ signedOut: () => signedOut.value })
   const { isPending, run } = actions

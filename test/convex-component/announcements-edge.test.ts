@@ -44,7 +44,7 @@ describe('through the app', () => {
   })
 
   const getAnnouncements = makeFunctionReference<'query', Record<string, never>, LiveAnnouncement[]>('email:getAnnouncements')
-  const consoleRef = makeFunctionReference<'query', Record<string, never>, AnnouncementsConsole | null>('email:getAnnouncementsConsole')
+  const consoleRef = makeFunctionReference<'query', Record<string, never>, AnnouncementsConsole>('email:getAnnouncementsConsole')
   const publish = makeFunctionReference<'mutation', Record<string, unknown>, { id: string }>('email:publishAnnouncement')
   const send = makeFunctionReference<'action', { id: string, scheduledAt?: number }, { sendAt: number | null }>('email:sendAnnouncement')
   const cancel = makeFunctionReference<'action', { id: string }, { cancelled: boolean }>('email:cancelAnnouncement')
@@ -86,7 +86,7 @@ describe('through the app', () => {
   const withBroadcast = () => ({ message: 'Boards are here.', expiresAt: Date.now() + 24 * HOUR, broadcast: { audience: 'accounts', topic: 'productNews', subject: 'Boards are here', body: 'Try it today.' } })
   const administrator = () => asUser(t, { role: 'admin', email: 'root@example.com' })
   const refusal = (promise: Promise<unknown>) => promise.then(() => null, error => getBackendError(error))
-  const broadcastOf = async (root: Awaited<ReturnType<typeof administrator>>) => (await root.query(consoleRef, {}))!.announcements[0]!.broadcast
+  const broadcastOf = async (root: Awaited<ReturnType<typeof administrator>>) => (await root.query(consoleRef, {})).announcements[0]!.broadcast
 
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'Date'], now: Date.UTC(2026, 9, 27, 12) })

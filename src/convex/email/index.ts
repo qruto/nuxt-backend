@@ -1,14 +1,14 @@
-import {
+import type {
   actionGeneric,
-  type FunctionReference,
-  type GenericActionCtx,
-  type GenericDataModel,
-  type internalActionGeneric,
+  FunctionReference,
+  GenericActionCtx,
+  GenericDataModel,
+  internalActionGeneric,
   internalMutationGeneric,
   internalQueryGeneric,
   queryGeneric,
 } from 'convex/server'
-import { v } from 'convex/values'
+import { type Infer, v } from 'convex/values'
 import { Resend, type CreateContactOptions } from 'resend'
 import { deliveryIdOf } from '../core/webhook-signatures.js'
 import { handleWebhookDelivery, parseSecretList, type WebhookLogRefs } from '../core/webhook-guard.js'
@@ -40,9 +40,13 @@ import { normalizeEmail } from '../core/tokens.js'
 import { type Audit, type AuditCtx, setupAudit } from '../events/index.js'
 import { createEmailPreferences, type EmailPreferences, type EmailPreferencesApi } from './preferences/index.js'
 import { type AnnouncementsApi, createAnnouncements } from './announcements/index.js'
+import { packagedBuilders, type PackagedRateLimiter } from '../core/packaged.js'
+import { vEmailPreviews, vSandboxMessage } from './validators.js'
+import { vEmailStatus } from './status.js'
 import { createSuppressions, followSuppressionEvent, type SuppressionRefs, type SuppressionsApi } from './suppressions.js'
 import { DEFAULT_ADMIN_ROLES } from '../core/constants.js'
-import { isAdministrator } from '../core/policy.js'
+import { type AdapterFindOne, createAccessReads, isAdministrator, isAdministratorNow } from '../core/policy.js'
+import { parseAddress } from './inbound/rules.js'
 import { type EmailContactProperty, syncEmailAction } from './sync.js'
 import { createLifecycle, type EmailAutomations, type EmailLifecycle, type EmailLifecycleRunner, flowEmail, lifecycleProblem, lifecycleSettings } from './lifecycle/index.js'
 import { PROVIDER_UNSUBSCRIBE_URL } from './announcements/index.js'
@@ -119,7 +123,7 @@ export interface EmailComponents {
       send: FunctionReference<'mutation', 'internal', SendEmailOptions & { retention?: EmailRetention, expiresAt?: number }, string | null>
       /** A send that leaves no record: the `otp` template's codes. */
       sendSecret: FunctionReference<'mutation', 'internal', SendEmailOptions & { retention?: EmailRetention, expiresAt?: number }, string | null>
-      status: FunctionReference<'query', 'internal', { emailId: string }, EmailStatus | null>
+      status: FunctionReference<'query', 'internal', { emailId: string }, Infer<typeof vEmailStatus>>
       get: FunctionReference<'query', 'internal', { emailId: string }, EmailRecord | null>
       cancel: FunctionReference<'mutation', 'internal', { emailId: string }, null>
       /** Pruning of the provider component's email records, which the component's maintenance also runs. */
@@ -654,7 +658,7 @@ export interface Email {
      * a field, `forbidden` (reason `bot_check`) or `rate_limited`.
      */
     submitContactMessage: ReturnType<typeof actionGeneric>
-    /** The admin console's Inbox tab: the contact messages and the inbound mail, newest first. `null` for anyone who is not an administrator now. */
+    /** The admin console's Inbox tab: the contact messages and the inbound mail, newest first. Refused (`forbidden`) to anyone who is not an administrator now, in person. */
     getInboxConsole: ReturnType<typeof queryGeneric>
     /** An administrator's reply to a thread of the support inbox, from the Inbox tab; it goes out from the support address and stays on the thread. In person, with a recent sign-in. */
     replyToInbox: ReturnType<typeof actionGeneric>
@@ -924,7 +928,12 @@ export function setupEmail(components: EmailComponents, options: SetupEmailOptio
     }
   }
 
+  // Who runs the admin console's email tabs, and the builder every email function is made with.
+  const administrators = { roles: options.adminRoles ?? DEFAULT_ADMIN_ROLES, userIds: options.adminUserIds ?? [] }
+  const fn = packagedBuilders({ components: components as never, administrators, rateLimiter: options.rateLimiter as PackagedRateLimiter | undefined })
+
   const preferences = createEmailPreferences({
+    fn,
     refs: components.backend.preferences as never,
     topics,
     caps: options.caps ?? {},
@@ -959,16 +968,20 @@ export function setupEmail(components: EmailComponents, options: SetupEmailOptio
 
   // The DevTools Email tab's two functions, run with the Convex CLI's admin
   // key: internal, so they never take a request from a page.
-  const previewEmails = internalQueryGeneric({
+  const previewEmails = fn.query('previewEmails', {
+    policy: { access: 'internal' },
     args: { locale: v.optional(v.string()) },
-    handler: async (_ctx, args): Promise<{ locales: readonly string[], locale: string, previews: EmailPreview[] }> => ({
-      locales: renderer.locales,
+    returns: vEmailPreviews,
+    handler: async (_ctx, args): Promise<{ locales: string[], locale: string, previews: EmailPreview[] }> => ({
+      locales: [...renderer.locales],
       locale: renderer.resolveLocale(args.locale),
       previews: await renderer.previews(args.locale),
     }),
   })
-  const sendEmailPreview = internalMutationGeneric({
+  const sendEmailPreview = fn.mutation('sendEmailPreview', {
+    policy: { access: 'internal' },
     args: { key: v.string(), locale: v.optional(v.string()), to: v.optional(v.string()) },
+    returns: v.union(v.string(), v.null()),
     handler: async (ctx, args): Promise<string | null> => {
       const to = normalizeEmail(args.to ?? 'delivered@resend.dev')
       // A preview carries sample data, a sample code included: it goes to
@@ -1096,13 +1109,11 @@ export function setupEmail(components: EmailComponents, options: SetupEmailOptio
     })
   }
 
-  const administrators = { roles: options.adminRoles ?? DEFAULT_ADMIN_ROLES, userIds: options.adminUserIds ?? [] }
-  const suppressions = createSuppressions({ refs: suppressionRefs, findOne: findUser as never, administrators, audit: trail })
+  const suppressions = createSuppressions({ refs: suppressionRefs, findOne: findUser as never, fn, audit: trail })
 
   const announcements = createAnnouncements({
     refs: { announcements: components.backend.announcements, preferences: components.backend.preferences, waitlist: components.backend.waitlist } as never,
-    findOne: findUser as never,
-    administrators,
+    builders: fn,
     topics,
     address,
     unsubscribePath,
@@ -1119,14 +1130,27 @@ export function setupEmail(components: EmailComponents, options: SetupEmailOptio
   })
   const contactProperties = Object.fromEntries(Object.entries(options.contactProperties ?? {}).map(([key, property]) => [key, typeof property === 'string' ? { type: property } : property]))
 
-  const getEmailStatus = queryGeneric({
+  // A delivery record carries the recipient and the provider's error, and an
+  // email's id leaks through `send`'s return value, logs and referrers: the
+  // status is for a recipient of the email, by the account's address, or an
+  // administrator in person. Anyone else, and signed out, reads `null`, as
+  // for an id that names no email.
+  let statusReads: ReturnType<typeof createAccessReads> | undefined
+  const getEmailStatus = fn.query('getEmailStatus', {
+    policy: { access: 'user' },
     args: { emailId: v.string() },
-    // Delivery records carry recipient/error detail, so require a signed-in
-    // caller — email ids leak via `send` return values, logs, and referrers,
-    // and this is otherwise an unauthenticated lookup by opaque id.
+    returns: vEmailStatus,
     handler: async (ctx, args) => {
-      const identity = await ctx.auth.getUserIdentity()
-      if (!identity) return null
+      const record = await ctx.runQuery(refs.get, { emailId: args.emailId })
+      if (!record) return null
+      const own = (await ctx.auth.getUserIdentity())?.email
+      const recipients = [...record.to, ...(record.cc ?? []), ...(record.bcc ?? [])].map(to => parseAddress(to)?.address)
+      const recipient = typeof own === 'string' && recipients.includes(normalizeEmail(own))
+      if (!recipient) {
+        if (!components.backend.adapter) return null
+        statusReads ??= createAccessReads(components.backend.adapter.findOne as AdapterFindOne)
+        if (!await isAdministratorNow(ctx as never, statusReads, administrators, 'getEmailStatus')) return null
+      }
       return ctx.runQuery(refs.status, { emailId: args.emailId })
     },
   })
@@ -1135,9 +1159,8 @@ export function setupEmail(components: EmailComponents, options: SetupEmailOptio
     components: components as unknown as Parameters<typeof createInbound>[0]['components'],
     inbound: options.inbound,
     contact: options.contact,
+    fn,
     ...(options.rateLimiter ? { rateLimiter: options.rateLimiter } : {}),
-    ...(options.adminRoles ? { adminRoles: options.adminRoles } : {}),
-    ...(options.adminUserIds ? { adminUserIds: options.adminUserIds } : {}),
   })
 
   // Whose mail the dev inbox never shows: an administrator's, and a
@@ -1149,8 +1172,11 @@ export function setupEmail(components: EmailComponents, options: SetupEmailOptio
     return Boolean(user && (user.passkeyOnly === true || isAdministrator({ id: user._id, role: user.role }, administrators)))
   }
 
-  const getSandboxInbox = actionGeneric({
+  // Public by design: see `Email.api.getSandboxInbox`.
+  const getSandboxInbox = fn.action('getSandboxInbox', {
+    policy: { access: 'public' },
     args: { address: v.string() },
+    returns: v.array(vSandboxMessage),
     handler: async (ctx, args): Promise<SandboxMessage[]> => {
       // Opt-in, outside production only: a public reader of a team's sent mail.
       if (!publishesDevInbox(backendEnvironment(), readEnv('EMAIL_DEV_INBOX'))) return []
@@ -1166,7 +1192,7 @@ export function setupEmail(components: EmailComponents, options: SetupEmailOptio
       getSandboxInbox,
       previewEmails,
       sendEmailPreview,
-      syncEmail: syncEmailAction({ providerIds: (components.backend.preferences as { providerIds: never } | undefined)?.providerIds, saveProviderIds: (components.backend.preferences as { saveProviderIds: never } | undefined)?.saveProviderIds, lifecycle: components.backend.lifecycle } as never, {
+      syncEmail: syncEmailAction(fn, { providerIds: (components.backend.preferences as { providerIds: never } | undefined)?.providerIds, saveProviderIds: (components.backend.preferences as { saveProviderIds: never } | undefined)?.saveProviderIds, lifecycle: components.backend.lifecycle } as never, {
         topics,
         contactProperties,
         address,

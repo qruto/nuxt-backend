@@ -1,4 +1,4 @@
-import { createFunctionHandle, type FunctionReference, type GenericActionCtx, type GenericDataModel, type GenericQueryCtx, mutationGeneric, paginationOptsValidator, queryGeneric, type RegisteredMutation, type RegisteredQuery } from 'convex/server'
+import { createFunctionHandle, type FunctionReference, type GenericActionCtx, type GenericDataModel, type GenericQueryCtx, paginationOptsValidator, type RegisteredMutation, type RegisteredQuery } from 'convex/server'
 import { v } from 'convex/values'
 import { vCampaignTouch, vRecordedEvent, vSourceView } from '../components/backend/schema.js'
 import type { Activation, ActivationLookup, ActivationView } from './activation.js'
@@ -8,7 +8,9 @@ import { type AppEventType, type BackendEventData, type BackendEventType, type E
 import { type CampaignTouch, isEventKind, SOURCE_DETAIL_MAX } from './funnel.js'
 import { logBackend } from '../core/log.js'
 import type { NotificationPlan, NotifyEvent } from '../email/notifications/rules.js'
-import { type AdapterFindOne, claimedSignInMethod, createAccessReads, hasAnyRole, passkeyOnlyAdminRefusal, refuseCaller } from '../core/policy.js'
+import { type AdapterFindOne, createAccessReads } from '../core/policy.js'
+import { callerId, packagedBuilders, type PackagedRateLimiter } from '../core/packaged.js'
+import { vActivationView, vAuditPage } from './validators.js'
 
 // The shared event path, for the app: one call records an event on the
 // audit trail, and the trail reads back as three pages of activity.
@@ -137,10 +139,10 @@ export interface AuditPage {
 export interface AuditApi {
   /** The caller's own activity: what happened to their account, and in it. `null` for a caller who has none to read (signed out). */
   listActivity: RegisteredQuery<'public', { paginationOpts: PaginationArgs }, Promise<AuditPage | null>>
-  /** The active workspace's activity, for its owners and admins (`workspaceRoles`). `null` for anyone else. */
+  /** The active workspace's activity, for its owners and admins (`workspaceRoles`), read fresh. `null` for anyone else. */
   listWorkspaceActivity: RegisteredQuery<'public', { paginationOpts: PaginationArgs }, Promise<AuditPage | null>>
-  /** Every event, for the app's administrators (`adminRoles`). `null` for anyone else. */
-  listAllActivity: RegisteredQuery<'public', { paginationOpts: PaginationArgs }, Promise<AuditPage | null>>
+  /** Every event, for the app's administrators (`adminRoles`), in person. Refused (`forbidden`) to anyone else. */
+  listAllActivity: RegisteredQuery<'public', { paginationOpts: PaginationArgs }, Promise<AuditPage>>
   /**
    * The activation checklist as the caller reads it: each task with whether its event landed, the progress and whether it was dismissed. `null` when nobody is signed in; with no `checklist` set up, a view with no tasks. While an administrator visits the account, the progress reads but `readOnly` is `true`.
    */
@@ -246,6 +248,8 @@ export interface SetupAuditOptions {
    * recorded while an administrator acts as the account never counts.
    */
   activation?: string
+  /** The backend's one rate limiter: `dismissActivation` and `recordSource` spend its `write` limit. */
+  rateLimiter?: PackagedRateLimiter
 }
 
 /** The `backend` component as the audit trail reads it. */
@@ -323,7 +327,7 @@ export function setupAudit(components: AuditComponents, options: SetupAuditOptio
   const refs = components.backend as AuditRefs
   const reads = createAccessReads(refs.adapter.findOne)
   const workspaceRoles = options.workspaceRoles ?? WORKSPACE_ROLES
-  const adminRoles = options.adminRoles ?? ['admin']
+  const fn = packagedBuilders({ components: components as never, administrators: { roles: options.adminRoles ?? ['admin'], userIds: [] }, rateLimiter: options.rateLimiter })
   if (options.activation !== undefined && !isEventKind(options.activation)) {
     throw new TypeError(`[nuxt-backend] setupAudit: \`activation\` ${options.activation} is no event kind: one of yours under \`app.\` (app.strip_published), or one the package records.`)
   }
@@ -360,93 +364,66 @@ export function setupAudit(components: AuditComponents, options: SetupAuditOptio
     return ctx.runMutation(refs.audit.record, { event: row, ...(forwardTo ? { forward: forwardTo } : {}), ...(notify ? { notify } : {}), ...(deliver ? { deliver } : {}), ...(activation ? { activation } : {}) })
   }
 
-  /** The caller's account id and claims, or `null` when nobody is asking. */
-  async function reader(ctx: GenericQueryCtx<GenericDataModel>) {
-    const identity = await ctx.auth.getUserIdentity()
-    if (!identity) return null
-    const claims = identity as unknown as Record<string, unknown>
-    return { userId: identity.subject, claims }
+  /** The caller's token claims: the policy let a signed-in caller through. */
+  async function claimsOf(ctx: GenericQueryCtx<GenericDataModel>): Promise<Record<string, unknown>> {
+    return ((await ctx.auth.getUserIdentity()) ?? {}) as Record<string, unknown>
   }
 
   const page = (ctx: GenericQueryCtx<GenericDataModel>, view: unknown, paginationOpts: PaginationArgs) =>
     ctx.runQuery(refs.audit.list, { view, paginationOpts })
 
-  const listActivity = queryGeneric({
+  const listActivity = fn.query('listActivity', {
+    policy: { access: 'user' },
     args: { paginationOpts: paginationOptsValidator },
-    handler: async (ctx, { paginationOpts }): Promise<AuditPage | null> => {
-      const caller = await reader(ctx)
-      return caller ? page(ctx, { kind: 'subject', userId: caller.userId }, paginationOpts) : null
+    returns: v.union(vAuditPage, v.null()),
+    handler: async (ctx, { paginationOpts }) => page(ctx, { kind: 'subject', userId: await callerId(ctx) }, paginationOpts),
+  })
+
+  // The active workspace's, its membership read fresh: a member removed or
+  // demoted since their token was minted reads nothing.
+  const listWorkspaceActivity = fn.query('listWorkspaceActivity', {
+    policy: { access: 'member', roles: workspaceRoles },
+    args: { paginationOpts: paginationOptsValidator },
+    returns: v.union(vAuditPage, v.null()),
+    handler: async (ctx, { paginationOpts }) => {
+      const workspaceId = (await claimsOf(ctx)).activeOrganizationId as string
+      return page(ctx, { kind: 'workspace', workspaceId, viewerId: await callerId(ctx) }, paginationOpts)
     },
   })
 
-  // The active workspace's, read fresh: a member removed or demoted since
-  // their token was minted reads nothing.
-  const listWorkspaceActivity = queryGeneric({
+  // Every event, for an administrator whose role is read fresh, in person,
+  // held on a sandbox to the package's admin rule (a passkey-only account,
+  // signed in to this session with a passkey).
+  const listAllActivity = fn.query('listAllActivity', {
+    policy: { access: 'admin' },
     args: { paginationOpts: paginationOptsValidator },
-    handler: async (ctx, { paginationOpts }): Promise<AuditPage | null> => {
-      const caller = await reader(ctx)
-      const workspaceId = caller?.claims.activeOrganizationId
-      if (!caller || typeof workspaceId !== 'string' || !workspaceId) return null
-      const role = await reads.memberRole(ctx, caller.userId, workspaceId)
-      if (!role || !hasAnyRole(role, workspaceRoles)) return null
-      return page(ctx, { kind: 'workspace', workspaceId, viewerId: caller.userId }, paginationOpts)
-    },
-  })
-
-  // Every event, for an administrator whose role is read fresh, held on a
-  // sandbox to the package's admin rule (a passkey-only account, signed in
-  // to this session with a passkey).
-  const listAllActivity = queryGeneric({
-    args: { paginationOpts: paginationOptsValidator },
-    handler: async (ctx, { paginationOpts }): Promise<AuditPage | null> => {
-      const caller = await reader(ctx)
-      const account = caller ? await reads.account(ctx, caller.userId) : null
-      if (!caller || !account || account.banned || !hasAnyRole(account.role, adminRoles)) return null
-      if (passkeyOnlyAdminRefusal(account, claimedSignInMethod(caller.claims), 'listAllActivity')) return null
-      return page(ctx, { kind: 'all', viewerId: caller.userId }, paginationOpts)
-    },
+    returns: vAuditPage,
+    handler: async (ctx, { paginationOpts }) => page(ctx, { kind: 'all', viewerId: await callerId(ctx) }, paginationOpts),
   })
 
   const checklist = options.checklist
 
-  const vTaskView = v.object({
-    key: v.string(),
-    label: v.string(),
-    to: v.union(v.string(), v.null()),
-    scope: v.union(v.literal('person'), v.literal('workspace')),
-    done: v.boolean(),
-    doneAt: v.union(v.number(), v.null()),
-  })
-  const vActivationView = v.object({
-    tasks: v.array(vTaskView),
-    done: v.number(),
-    total: v.number(),
-    progress: v.number(),
-    isComplete: v.boolean(),
-    isDismissed: v.boolean(),
-    readOnly: v.boolean(),
-  })
-
   // The checklist as its caller reads it. An administrator's visit reads the
   // account's progress (the token's subject is the account) and is told it
-  // is read-only; nobody signed in, and an app with no checklist, read nothing.
-  const getActivation = queryGeneric({
+  // is read-only; nobody signed in reads nothing, and an app with no checklist no tasks.
+  const getActivation = fn.query('getActivation', {
+    policy: { access: 'user' },
     args: {},
     returns: v.union(vActivationView, v.null()),
-    handler: async (ctx): Promise<ActivationView | null> => {
-      const caller = await reader(ctx)
-      if (!caller) return null
-      const active = caller.claims.activeOrganizationId
-      const readOnly = typeof caller.claims[IMPERSONATED_BY_CLAIM] === 'string'
+    handler: async (ctx): Promise<ActivationView> => {
+      const userId = await callerId(ctx)
+      const claims = await claimsOf(ctx)
+      const active = claims.activeOrganizationId
+      const readOnly = typeof claims[IMPERSONATED_BY_CLAIM] === 'string'
       // An app with no checklist has no tasks to list; nothing is read.
       if (!checklist) return { tasks: [], done: 0, total: 0, progress: 0, isComplete: false, isDismissed: false, readOnly }
       // The active workspace's tasks, for a member read fresh: one removed
       // since their token was minted reads them open.
-      const workspaceId = typeof active === 'string' && active && await reads.memberRole(ctx, caller.userId, active) ? active : undefined
+      const workspaceId = typeof active === 'string' && active && await reads.memberRole(ctx, userId, active) ? active : undefined
       const [marks, firsts] = await Promise.all([
-        ctx.runQuery(refs.onboarding.marks, { userId: caller.userId }),
+        ctx.runQuery(refs.onboarding.marks, { userId }),
         ctx.runQuery(refs.audit.firstEvents, {
-          userId: caller.userId,
+          userId,
           ...(workspaceId ? { workspaceId } : {}),
           tasks: checklist.tasks.map(task => ({ key: task.key, kind: task.done, scope: task.scope ?? 'person' })),
         }),
@@ -469,43 +446,38 @@ export function setupAudit(components: AuditComponents, options: SetupAuditOptio
     },
   })
 
-  const dismissActivation = mutationGeneric({
+  // The person's own: an administrator's visit may not dismiss it for them.
+  const dismissActivation = fn.mutation('dismissActivation', {
+    policy: { access: 'user', sensitive: true },
     args: {},
     returns: v.null(),
-    handler: async (ctx): Promise<null> => {
-      const caller = await reader(ctx)
-      if (!caller) throw backendError('unauthenticated', {}, '[nuxt-backend] dismissActivation: sign in first.')
-      refuseCaller(caller.claims, { impersonation: 'refused' }, 'dismissActivation')
-      if (checklist) await ctx.runMutation(refs.onboarding.dismissActivation, { userId: caller.userId })
+    handler: async (ctx) => {
+      if (checklist) await ctx.runMutation(refs.onboarding.dismissActivation, { userId: await callerId(ctx) })
       return null
     },
   })
 
-  const getSource = queryGeneric({
+  const getSource = fn.query('getSource', {
+    policy: { access: 'user' },
     args: {},
     returns: v.union(vSourceView, v.null()),
-    handler: async (ctx): Promise<SourceView | null> => {
-      const caller = await reader(ctx)
-      return caller ? ctx.runQuery(refs.funnel.source, { userId: caller.userId }) : null
-    },
+    handler: async ctx => ctx.runQuery(refs.funnel.source, { userId: await callerId(ctx) }),
   })
 
   // The person's own answer and the link they came through: an
   // administrator's visit may not answer for them, and nobody signed in has no account to attribute.
-  const recordSource = mutationGeneric({
+  const recordSource = fn.mutation('recordSource', {
+    policy: { access: 'user', sensitive: true },
     args: {
       answer: v.optional(v.union(v.string(), v.null())),
       detail: v.optional(v.string()),
       touch: v.optional(vCampaignTouch),
     },
     returns: vSourceView,
-    handler: async (ctx, { answer, detail, touch }): Promise<SourceView> => {
-      const caller = await reader(ctx)
-      if (!caller) throw backendError('unauthenticated', {}, '[nuxt-backend] recordSource: sign in first.')
-      refuseCaller(caller.claims, { impersonation: 'refused' }, 'recordSource')
+    handler: async (ctx, { answer, detail, touch }) => {
       if (detail !== undefined && detail.length > SOURCE_DETAIL_MAX * 4) throw backendError('invalid_input', { field: 'detail' }, '[nuxt-backend] recordSource: the answer is too long.')
       return ctx.runMutation(refs.funnel.recordSource, {
-        userId: caller.userId,
+        userId: await callerId(ctx),
         ...(answer !== undefined ? { answer } : {}),
         ...(detail !== undefined ? { detail } : {}),
         ...(touch ? { touch } : {}),

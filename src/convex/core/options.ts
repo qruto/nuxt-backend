@@ -27,10 +27,10 @@ export type AdminOptions = Omit<SetupAdminOptions<RegisteredDataModel>, 'email' 
 export type EmailOptions = Omit<SetupEmailOptions, 'paths' | 'brand' | 'labels'>
 
 /** Notifications, the `notifications` key of `defineBackend`: which events notify, and on which channels. */
-export type NotificationsOptions = Omit<SetupNotificationsOptions, 'email' | 'paths'>
+export type NotificationsOptions = Omit<SetupNotificationsOptions, 'email' | 'paths' | 'rateLimiter'>
 
 /** The event trail, the `events` key of `defineBackend`. */
-export type AuditOptions = Omit<SetupAuditOptions, 'notifications'>
+export type AuditOptions = Omit<SetupAuditOptions, 'notifications' | 'rateLimiter'>
 
 /** Files, the `storage` key of `defineBackend`: accepted types, sizes, quotas. */
 export type StorageOptions = Omit<SetupStorageOptions, 'billing' | 'rateLimiter'>

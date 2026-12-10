@@ -168,7 +168,7 @@ const ref = {
   retryJob: makeFunctionReference<'mutation', { jobId: string }, null>('jobs:retryJob'),
   runQueue: makeFunctionReference<'mutation', Record<string, unknown>, null>('jobs:runQueue'),
   listJobs: makeFunctionReference<'query', { paginationOpts: { numItems: number, cursor: string | null } }, { page: Array<Record<string, unknown>> }>('jobs:listJobs'),
-  listModerationFlags: makeFunctionReference<'query', { paginationOpts: { numItems: number, cursor: string | null } }, { page: Array<Record<string, unknown>> } | null>('ai:listModerationFlags'),
+  listModerationFlags: makeFunctionReference<'query', { paginationOpts: { numItems: number, cursor: string | null } }, { page: Array<Record<string, unknown>> }>('ai:listModerationFlags'),
 }
 
 async function balanceOf(t: App, entityId: string): Promise<number | undefined> {
@@ -585,6 +585,6 @@ describe('a step', () => {
     const [seen] = await rows(t, 'steps')
     expect(seen!.job as StepJob).toEqual({ id: jobId, attempt: 1, owner: ada.workspaceId, userId: ada.userId })
     const flags = await admin.query(ref.listModerationFlags, { paginationOpts: { numItems: 10, cursor: null } })
-    expect(flags?.page).toEqual([expect.objectContaining({ userId: ada.userId, owner: ada.workspaceId, subject: 'comic-5', stage: 'output:1', codes: ['S7'] })])
+    expect(flags.page).toEqual([expect.objectContaining({ userId: ada.userId, owner: ada.workspaceId, subject: 'comic-5', stage: 'output:1', codes: ['S7'] })])
   })
 })

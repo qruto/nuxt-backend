@@ -137,14 +137,15 @@ Deleting a workspace (Better Auth's `/organization/delete`, for its owners, afte
 
 ## Workspace functions
 
-The `workspace` tier checks membership with a fresh read on every call, and adds `ctx.workspace` (`{ id, slug, name, role }`):
+The `member` tier checks membership with a fresh read on every call, and adds `ctx.workspace` (`{ id, slug, name, role }`):
 
 ```ts [backend/strips.ts]
 import { v } from 'convex/values'
-import { workspace } from './functions'
+import { member } from './backend'
 
-export const create = workspace.mutation({
+export const create = member.mutation({
   args: { title: v.string() },
+  returns: v.id('strips'),
   handler: (ctx, { title }) =>
     ctx.db.insert('strips', { title, workspaceId: ctx.workspace.id }),
 })
@@ -156,5 +157,5 @@ A removed member's next call is refused. [Protect backend functions](/docs/build
 
 - [Invite people to a workspace](/docs/build/auth/workspaces/invitations): the invitation flow, from the email to `/accept-invitation`.
 - [Manage members](/docs/build/auth/workspaces/members): the members list, roles and removal.
-- [Protect backend functions](/docs/build/auth/access/functions): the `workspace` tier.
+- [Protect backend functions](/docs/build/auth/access/functions): the `member` tier.
 - [Workspace components](/docs/reference/components/workspaces#workspacesettings): `<WorkspaceSettings>` in full.

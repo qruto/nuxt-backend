@@ -56,7 +56,7 @@ The reads re-exported from your `backend/audit.ts`.
 | ------ | ------ |
 | <a id="listactivity"></a> `listActivity?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, [`AuditPageArgs`](#auditpageargs), [`AuditPage`](/docs/reference/api/events#auditpage) \| `null`\> |
 | <a id="listworkspaceactivity"></a> `listWorkspaceActivity?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, [`AuditPageArgs`](#auditpageargs), [`AuditPage`](/docs/reference/api/events#auditpage) \| `null`\> |
-| <a id="listallactivity"></a> `listAllActivity?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, [`AuditPageArgs`](#auditpageargs), [`AuditPage`](/docs/reference/api/events#auditpage) \| `null`\> |
+| <a id="listallactivity"></a> `listAllActivity?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, [`AuditPageArgs`](#auditpageargs), [`AuditPage`](/docs/reference/api/events#auditpage)\> |
 
 ***
 

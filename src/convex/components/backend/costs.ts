@@ -1,6 +1,7 @@
 import { v } from 'convex/values'
 import { PAUSE_FLAGS } from '../../flags/rules.js'
 import { logBackend } from '../../core/log.js'
+import { vAiCosts } from '../../ai/validators.js'
 import { internal } from './_generated/api.js'
 import type { Doc } from './_generated/dataModel.js'
 import { internalMutation, internalQuery, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
@@ -136,30 +137,6 @@ const SUMMARY_ROWS = 10_000
 /** How many people a summary lists, the costliest first. */
 const SUMMARY_PEOPLE = 100
 
-/** One person's costs over the window, as the Costs tab lists them. */
-const vPersonCost = v.object({
-  /** An account id, `guest` for visitors, or the billing entity a run was paid by without a member (`app` for the app's own). */
-  who: v.string(),
-  /** The account's name and address while it exists; absent for guests, workspaces and deleted accounts. */
-  name: v.optional(v.string()),
-  email: v.optional(v.string()),
-  usd: v.number(),
-  input: v.number(),
-  output: v.number(),
-  runs: v.number(),
-})
-
-const vSummary = v.object({
-  since: v.number(),
-  usd: v.number(),
-  runs: v.number(),
-  /** Day by day, oldest first: what the whole app's AI cost. A day without any is absent. */
-  days: v.array(v.object({ day: v.number(), usd: v.number(), runs: v.number() })),
-  people: v.array(vPersonCost),
-  /** `true` when the window held more person rows than one read takes: the people cover its newest days. The totals are whole. */
-  truncated: v.boolean(),
-})
-
 /** The person rows of the days from `since` on, newest first, at most `limit`. */
 async function rowsSince(ctx: QueryCtx, since: number, limit: number): Promise<Doc<'aiCosts'>[]> {
   return await ctx.db.query('aiCosts').withIndex('by_day_and_who', q => q.gte('day', dayOf(since))).order('desc').take(limit)
@@ -180,7 +157,7 @@ async function accountOf(ctx: QueryCtx, who: string): Promise<{ name?: string, e
  */
 export const summary = query({
   args: { since: v.number() },
-  returns: vSummary,
+  returns: vAiCosts,
   handler: async (ctx, { since }) => {
     const days = [...(await dayTotals(ctx, dayOf(since))).entries()].sort(([a], [b]) => a - b)
     const rows = await rowsSince(ctx, since, SUMMARY_ROWS)

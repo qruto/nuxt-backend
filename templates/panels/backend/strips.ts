@@ -7,6 +7,7 @@ import { internalMutation, internalQuery, type MutationCtx, query, type QueryCtx
 import { cannedIdea, cannedPanels, isDemo } from './demo'
 import { backend, member } from './backend'
 import { jobs } from './jobs'
+import schema from './schema'
 
 const { ai, events, notifications, storage } = backend
 
@@ -17,10 +18,23 @@ const DRAW_COST = 30
 
 // The strip functions. Each reads and writes only the caller's workspace:
 // `member` functions run for a signed-in member, and `ctx.workspace` is
-// the caller's active workspace, read fresh on every call.
+// the caller's active workspace, read fresh on every call. Each says what it
+// answers (`returns`): the page reads its type from there, and Convex
+// checks every answer against it.
+
+/** A strip as stored: the table's fields and the document's own. */
+const strip = v.object({ ...schema.tables.strips.validator.fields, _id: v.id('strips'), _creationTime: v.number() })
+
+/** A strip as its page reads it: each panel with its image's URL, and what drawing it costs (`null`: not yet). */
+const stripView = v.object({
+  ...strip.fields,
+  panels: v.array(v.object({ imageId: v.string(), caption: v.string(), url: v.union(v.string(), v.null()) })),
+  cost: v.union(v.number(), v.null()),
+})
 
 export const list = member.query({
   args: {},
+  returns: v.array(strip),
   handler: async (ctx) => {
     const strips = await ctx.db
       .query('strips')
@@ -33,6 +47,7 @@ export const list = member.query({
 
 export const get = member.query({
   args: { id: v.id('strips') },
+  returns: v.union(stripView, v.null()),
   handler: async (ctx, { id }) => {
     const strip = await ctx.db.get('strips', id)
     if (strip?.workspaceId !== ctx.workspace.id || strip.hidden) return null
@@ -73,6 +88,7 @@ async function withUrls(ctx: QueryCtx, panels: Doc<'strips'>['panels']) {
 // signed in with a passkey: `forbidden`, reason `passkey_required`.
 export const create = member.mutation({
   args: { idea: v.optional(v.string()), ideaId: v.optional(v.string()) },
+  returns: v.id('strips'),
   handler: async (ctx, { idea, ideaId }) => {
     if ((idea === undefined) === (ideaId === undefined)) throw backendError('invalid_input', { field: 'idea', reason: 'idea_or_ideaId' })
     let text: string
@@ -134,6 +150,7 @@ export const keepPhoto = internalMutation({
 // stays for a retry.
 export const attachPhoto = member.action({
   args: { id: v.id('strips'), photoId: v.string() },
+  returns: v.null(),
   handler: async (ctx, { id, photoId }) => {
     await storage.acceptUpload(ctx, photoId, {
       check: () => ctx.runQuery(internal.strips.checkPhoto, { id, photoId, workspaceId: ctx.workspace.id }),
@@ -275,6 +292,7 @@ export const savePanel = internalMutation({
 // is the cache's panels, so a photo on the strip plays no part in it.
 export const generate = member.mutation({
   args: { id: v.id('strips') },
+  returns: v.null(),
   handler: async (ctx, { id }) => {
     const strip = ownStrip(await ctx.db.get('strips', id), ctx.workspace.id)
     if (strip.status !== 'draft') throw backendError('invalid_input', { field: 'id', reason: 'already_generated' })
@@ -299,6 +317,7 @@ export const generate = member.mutation({
 // (`invalid_input`, reason `not_stopped`).
 export const retry = member.mutation({
   args: { id: v.id('strips') },
+  returns: v.null(),
   handler: async (ctx, { id }) => {
     const strip = ownStrip(await ctx.db.get('strips', id), ctx.workspace.id)
     if (strip.status !== 'queued' || !strip.jobId) throw backendError('invalid_input', { field: 'id', reason: 'not_stopped' })

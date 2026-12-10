@@ -7,7 +7,8 @@ import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { getBackendError } from '#hub/errors'
 import { setupAudit } from '#hub/audit'
 import { setupEmail } from '#hub/email'
-import { followSuppressionEvent, type Suppression, type SuppressionsPage } from '../../src/convex/email/suppressions'
+import { createSuppressions, followSuppressionEvent, type Suppression, type SuppressionsPage } from '../../src/convex/email/suppressions'
+import { packagedBuilders } from '../../src/convex/core/packaged'
 import { setupWebhooks } from '../../src/convex/auth/admin/webhooks'
 import { RECENT_SIGN_IN_TTL } from '#hub/constants'
 import { NEW_DEVICE_EMAIL_INTERVAL_MS } from '../../src/convex/components/backend/devices'
@@ -22,6 +23,9 @@ const components = componentsGeneric() as unknown as { backend: ComponentApi<'ba
 const audit = setupAudit(components as never)
 const email = setupEmail(components as never, { audit })
 const webhooks = setupWebhooks(components as never, { audit })
+
+// A backend component that keeps no suppression copy: the list answers `unavailable`, not an empty page.
+const bare = createSuppressions({ refs: undefined, findOne: components.backend.adapter.findOne as never, fn: packagedBuilders({ components: components as never }), audit: undefined })
 
 const follow = mutationGeneric({
   args: { type: v.string(), payload: v.any() },
@@ -50,6 +54,7 @@ const testApp = defineBackendTestApp(defineSchema({}), {
     return { listSignInAlerts }
   },
   './webhooks.js': () => Promise.resolve({ ...webhooks.api }),
+  './bare.js': () => Promise.resolve({ getSuppressions: bare.getSuppressions }),
   './test.js': () => Promise.resolve({ follow, suppressed, see, record }),
 })
 type App = ReturnType<typeof testApp>
@@ -58,10 +63,11 @@ const followRef = makeFunctionReference<'mutation', { type: string, payload: unk
 const suppressedRef = makeFunctionReference<'query', { email: string }, boolean>('test:suppressed')
 const seeRef = makeFunctionReference<'mutation', Record<string, unknown>, { alert: boolean, email: boolean }>('test:see')
 const recordRef = makeFunctionReference<'mutation', Record<string, unknown>, null>('test:record')
-const getSuppressions = makeFunctionReference<'query', { paginationOpts: { numItems: number, cursor: string | null } }, SuppressionsPage | null>('email:getSuppressions')
+const getSuppressions = makeFunctionReference<'query', { paginationOpts: { numItems: number, cursor: string | null } }, SuppressionsPage>('email:getSuppressions')
+const getBareSuppressions = makeFunctionReference<'query', { paginationOpts: { numItems: number, cursor: string | null } }, SuppressionsPage>('bare:getSuppressions')
 const liftSuppression = makeFunctionReference<'action', { email: string }, { lifted: boolean }>('email:liftSuppression')
 const listSignInAlerts = makeFunctionReference<'query', Record<string, never>, Array<Record<string, unknown>> | null>('auth:listSignInAlerts')
-const getWebhookDeliveries = makeFunctionReference<'query', { limit?: number }, Array<Record<string, unknown>> | null>('webhooks:getWebhookDeliveries')
+const getWebhookDeliveries = makeFunctionReference<'query', { limit?: number }, Array<Record<string, unknown>>>('webhooks:getWebhookDeliveries')
 const replayWebhookDelivery = makeFunctionReference<'action', { service: 'billing' | 'email', deliveryId: string }, { replayedAt: number }>('webhooks:replayWebhookDelivery')
 const listAllActivity = makeFunctionReference<'query', { paginationOpts: { numItems: number, cursor: string | null } }, { page: Array<{ type: string, data: Record<string, unknown> }> } | null>('audit:listAllActivity')
 
@@ -112,16 +118,23 @@ describe('the suppression copy', () => {
     expect(await t.query(suppressedRef, { email: 'ok@example.com' })).toBe(false)
   })
 
-  test('is listed to an administrator in person only, newest first', async () => {
+  test('is listed to an administrator in person only, newest first, and refused to anyone else', async () => {
     await t.mutation(followRef, { type: 'suppression.added', payload: added('first@example.com', 'bounce', '2026-10-28T09:00:00Z') })
     await t.mutation(followRef, { type: 'suppression.added', payload: added('second@example.com', 'complaint', '2026-10-28T10:00:00Z') })
 
-    expect(await t.query(getSuppressions, page)).toBeNull()
+    expect(await refusal(t.query(getSuppressions, page))).toMatchObject({ code: 'unauthenticated' })
     const member = await asUser(t, { email: 'member@example.com' })
-    expect(await member.query(getSuppressions, page)).toBeNull()
+    expect(await refusal(member.query(getSuppressions, page))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
     const admin = await administrator()
+    const visit = await asUser(t, { email: 'visited@example.com', impersonatedBy: admin.userId })
+    expect(await refusal(visit.query(getSuppressions, page))).toMatchObject({ code: 'forbidden', data: { reason: 'impersonating' } })
     const listed = await admin.query(getSuppressions, page)
-    expect(listed?.page.map((row: Suppression) => [row.email, row.origin])).toEqual([['second@example.com', 'complaint'], ['first@example.com', 'bounce']])
+    expect(listed.page.map((row: Suppression) => [row.email, row.origin])).toEqual([['second@example.com', 'complaint'], ['first@example.com', 'bounce']])
+  })
+
+  test('answers unavailable, not an empty page, where the backend component keeps no copy', async () => {
+    const admin = await administrator()
+    expect(await refusal(admin.query(getBareSuppressions, page))).toMatchObject({ code: 'unavailable', data: { service: 'email', reason: 'unconfigured' } })
   })
 
   test('lifts through the provider, then the copy, recorded on the trail without the address', async () => {
@@ -221,7 +234,7 @@ describe('the webhook log\'s replay', () => {
     vi.stubEnv('BILLING_ACCESS_TOKEN', 'polar_test_token')
     vi.stubGlobal('fetch', vi.fn(async () => new Response('null', { status: 202, headers: { 'content-type': 'application/json' } })))
 
-    expect(await t.query(getWebhookDeliveries, {})).toBeNull()
+    expect(await refusal(t.query(getWebhookDeliveries, {}))).toMatchObject({ code: 'unauthenticated' })
     const admin = await administrator()
     expect(await admin.query(getWebhookDeliveries, {})).toEqual([expect.objectContaining({ deliveryId: 'wh_1', outcome: 'handler_error' })])
 

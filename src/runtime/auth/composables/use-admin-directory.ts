@@ -8,7 +8,6 @@ import { type BackendError, failureOf } from '../../core/utils/backend-error'
 import { backendError } from '../../../convex/core/errors.js'
 import { useCursorPages } from '../../core/utils/cursor-pages'
 import { type LiveQuery, useLiveQuery } from '../../core/utils/live-query'
-import { useAdminQuery } from '../../core/utils/admin-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { useAuthSession } from '../utils/auth-session'
 
@@ -22,9 +21,9 @@ export type AdminPageArgs = { search?: string, paginationOpts: { numItems: numbe
 
 /** The reads re-exported from your `backend/admin.ts`. */
 export interface AdminApiRefs {
-  listUsers?: FunctionReference<'query', 'public', AdminPageArgs, AdminUserPage | null>
+  listUsers?: FunctionReference<'query', 'public', AdminPageArgs, AdminUserPage>
   getUser?: FunctionReference<'query', 'public', { userId: string }, AdminUserDetail | null>
-  listWorkspaces?: FunctionReference<'query', 'public', AdminPageArgs, AdminWorkspacePage | null>
+  listWorkspaces?: FunctionReference<'query', 'public', AdminPageArgs, AdminWorkspacePage>
   getWorkspace?: FunctionReference<'query', 'public', { workspaceId: string }, AdminWorkspaceDetail | null>
 }
 
@@ -197,8 +196,8 @@ export function useAdminDirectory(options: UseAdminDirectoryOptions = {}): UseAd
   const pageArgs = (which: AdminList) => () => signedOut.value || list.value !== which
     ? 'skip' as const
     : { ...(search.value ? { search: search.value } : {}), paginationOpts: { numItems: limit.value, cursor: pages.cursor.value } }
-  const users = useAdminQuery(api.listUsers, pageArgs('users'))
-  const workspaces = useAdminQuery(api.listWorkspaces, pageArgs('workspaces'))
+  const users = useLiveQuery(api.listUsers, pageArgs('users'))
+  const workspaces = useLiveQuery(api.listWorkspaces, pageArgs('workspaces'))
   const read: ComputedRef<LiveQuery<AdminUserPage | AdminWorkspacePage>> = computed(() => (list.value === 'users' ? users : workspaces))
   const data = computed(() => read.value.data.value)
 

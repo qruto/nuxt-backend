@@ -1,8 +1,9 @@
-import { type EmailId, Resend, type SendEmailOptions, vStatus } from '@convex-dev/resend'
+import { type EmailId, Resend, type SendEmailOptions, type vStatus } from '@convex-dev/resend'
 import { type Infer, v } from 'convex/values'
 import { isSandboxAddress } from '../../core/delivery.js'
 import { isLive } from '../../core/environment.js'
-import { sendArgs } from '../../email/validators.js'
+import { sendArgs, vSandboxMessage } from '../../email/validators.js'
+import { deliveryFields, vEmailStatus } from '../../email/status.js'
 import { backendError } from '../../core/errors.js'
 import { components, internal } from './_generated/api.js'
 import { action, env, internalAction, internalMutation, internalQuery, type MutationCtx, mutation, query } from './_generated/server.js'
@@ -421,13 +422,7 @@ const inboxCache = createSandboxInboxCache()
  */
 export const inbox = action({
   args: { address: v.string() },
-  returns: v.array(v.object({
-    from: v.string(),
-    subject: v.string(),
-    text: v.optional(v.string()),
-    html: v.optional(v.string()),
-    receivedAt: v.number(),
-  })),
+  returns: v.array(vSandboxMessage),
   handler: async (_ctx, { address }) => {
     // Only a deployment that says it is no production one: unset reads nothing either.
     if (env.BACKEND_ENVIRONMENT === undefined || isLive(env.BACKEND_ENVIRONMENT)) return []
@@ -441,23 +436,6 @@ export const inbox = action({
     }
   },
 })
-
-/**
- * A sent email's delivery state — what `status` returns and `get` includes.
- * Picked field by field rather than passed through from the provider
- * component, so a field it adds later cannot break these return validators,
- * and the provider's own identifiers stay behind this boundary.
- */
-const deliveryFields = {
-  status: vStatus,
-  errorMessage: v.union(v.string(), v.null()),
-  bounced: v.boolean(),
-  complained: v.boolean(),
-  failed: v.boolean(),
-  deliveryDelayed: v.boolean(),
-  opened: v.boolean(),
-  clicked: v.boolean(),
-}
 
 interface ProviderDelivery {
   status: Infer<typeof vStatus>
@@ -486,7 +464,7 @@ function delivery(email: ProviderDelivery) {
 /** Delivery status for a sent email (waiting → queued → sent → delivered/bounced/…). */
 export const status = query({
   args: { emailId: v.string() },
-  returns: v.union(v.object(deliveryFields), v.null()),
+  returns: vEmailStatus,
   handler: async (ctx, args) => {
     const email = await resendClient().status(ctx, args.emailId as EmailId)
     return email && delivery(email)

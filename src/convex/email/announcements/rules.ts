@@ -29,3 +29,26 @@ export const vAnnouncementInput = {
   expiresAt: v.number(),
   broadcast: v.optional(vBroadcastDraft),
 }
+
+/** One live announcement, as the notice shows it. */
+export const vLiveAnnouncement = v.object({ id: v.string(), message: v.string(), link: v.optional(vAnnouncementLink), expiresAt: v.number(), publishedAt: v.number() })
+
+/** One announcement as the console lists it. */
+export const vAnnouncementRow = v.object({
+  id: v.string(),
+  message: v.string(),
+  link: v.optional(vAnnouncementLink),
+  publishedAt: v.number(),
+  expiresAt: v.number(),
+  endedAt: v.optional(v.number()),
+  broadcast: v.optional(v.object({ ...vBroadcastDraft.fields, state: vBroadcastState, sendAt: v.optional(v.number()) })),
+})
+
+/** The Announcements tab's data. */
+export const vAnnouncementsConsole = v.object({
+  announcements: v.array(vAnnouncementRow),
+  topics: v.array(v.object({ key: v.string(), name: v.string() })),
+  audiences: v.object({ accounts: v.boolean(), waitlist: v.boolean() }),
+  canBroadcast: v.boolean(),
+  postalAddress: v.boolean(),
+})

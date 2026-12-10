@@ -96,7 +96,7 @@ export interface AuthorizationMember {
   role: string
 }
 
-/** A workspace the caller belongs to, as the `workspace` tier injects it as `ctx.workspace`. */
+/** A workspace the caller belongs to, as the `member` builder injects it as `ctx.workspace`. */
 export interface AuthorizationWorkspace {
   id: string
   slug: string

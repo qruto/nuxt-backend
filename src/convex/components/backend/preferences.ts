@@ -171,10 +171,30 @@ function emailHashOf(email: string): Promise<string> {
   return addressDigest(email)
 }
 
-/** Queue the write of a contact's choices to the provider. */
+/** Whether a scheduled write still waits or runs. */
+async function syncAlive(ctx: MutationCtx, job: Id<'_scheduled_functions'> | undefined): Promise<boolean> {
+  const state = job ? (await ctx.db.system.get('_scheduled_functions', job))?.state.kind : undefined
+  return state === 'pending' || state === 'inProgress'
+}
+
+/** Schedule the contact's one write, after `delay` ms, and remember it. */
+async function scheduleSync(ctx: MutationCtx, contactId: Id<'emailContacts'>, attempt: number, delay = 0): Promise<void> {
+  const syncJob = await ctx.scheduler.runAfter(delay, internal.preferences.writeContact, { contactId, attempt })
+  await ctx.db.patch('emailContacts', contactId, { syncJob })
+}
+
+/**
+ * Queue the write of a contact's choices to the provider. One write per
+ * contact waits at a time: a change while one waits or runs joins it, and
+ * the write reads the choices when it runs, so a run of toggles costs the
+ * provider one call, not one each. A write that read the choices before the
+ * latest change writes again once it is done.
+ */
 export async function queueProviderSync(ctx: MutationCtx, contactId: Id<'emailContacts'>): Promise<void> {
-  await ctx.db.patch('emailContacts', contactId, { pendingSync: true })
-  await ctx.scheduler.runAfter(0, internal.preferences.writeContact, { contactId, attempt: 1 })
+  const contact = await ctx.db.get('emailContacts', contactId)
+  if (!contact) return
+  await ctx.db.patch('emailContacts', contactId, { pendingSync: true, syncVersion: (contact.syncVersion ?? 0) + 1 })
+  if (!await syncAlive(ctx, contact.syncJob)) await scheduleSync(ctx, contactId, 1)
 }
 
 // ── Reading ───────────────────────────────────────────────────────────────
@@ -551,7 +571,7 @@ const alreadyGone = (error: { name?: string, statusCode?: number | null }) => er
 /** A contact as the provider is given it: the address, the accounts' segment for an account's contact (no other), and each topic with an id, opted in or out. */
 export const contactForProvider = internalQuery({
   args: { contactId: v.id('emailContacts') },
-  returns: v.union(v.null(), v.object({ email: v.string(), segmentId: v.union(v.string(), v.null()), topics: v.array(v.object({ id: v.string(), subscription: v.union(v.literal('opt_in'), v.literal('opt_out')) })) })),
+  returns: v.union(v.null(), v.object({ email: v.string(), version: v.number(), segmentId: v.union(v.string(), v.null()), topics: v.array(v.object({ id: v.string(), subscription: v.union(v.literal('opt_in'), v.literal('opt_out')) })) })),
   handler: async (ctx, { contactId }) => {
     const contact = await ctx.db.get('emailContacts', contactId)
     if (!contact || !contact.pendingSync) return null
@@ -563,16 +583,33 @@ export const contactForProvider = internalQuery({
     }
     // Only an account joins the accounts' segment, which announcements to every account reach.
     const segment = contact.userId ? await ctx.db.query('emailProviderIds').withIndex('kind_key', q => q.eq('kind', 'segment').eq('key', ACCOUNTS_SEGMENT)).first() : null
-    return { email: contact.email, segmentId: segment?.providerId ?? null, topics }
+    return { email: contact.email, version: contact.syncVersion ?? 0, segmentId: segment?.providerId ?? null, topics }
   },
 })
 
-/** The contact is written: nothing pending until the next change. */
+/**
+ * The contact is written as it stood at `version`: nothing pending until
+ * the next change, unless one came after the write read it, which is
+ * written next.
+ */
 export const contactWritten = internalMutation({
-  args: { contactId: v.id('emailContacts') },
+  args: { contactId: v.id('emailContacts'), version: v.number() },
   returns: v.null(),
-  handler: async (ctx, { contactId }) => {
-    if (await ctx.db.get('emailContacts', contactId)) await ctx.db.patch('emailContacts', contactId, { pendingSync: false })
+  handler: async (ctx, { contactId, version }) => {
+    const contact = await ctx.db.get('emailContacts', contactId)
+    if (!contact) return null
+    if ((contact.syncVersion ?? 0) !== version) await scheduleSync(ctx, contactId, 1)
+    else await ctx.db.patch('emailContacts', contactId, { pendingSync: false, syncJob: undefined })
+    return null
+  },
+})
+
+/** A write that failed tries again after `delay` ms, as the contact's one write. */
+export const retryContactWrite = internalMutation({
+  args: { contactId: v.id('emailContacts'), attempt: v.number(), delay: v.number() },
+  returns: v.null(),
+  handler: async (ctx, { contactId, attempt, delay }) => {
+    if (await ctx.db.get('emailContacts', contactId)) await scheduleSync(ctx, contactId, attempt, delay)
     return null
   },
 })
@@ -605,19 +642,19 @@ export const writeContact = internalAction({
     if (!contact) return null
     const key = env.EMAIL_API_KEY
     if (!key || undeliverableReason(contact.email)) {
-      await ctx.runMutation(internal.preferences.contactWritten, { contactId })
+      await ctx.runMutation(internal.preferences.contactWritten, { contactId, version: contact.version })
       return null
     }
     try {
       await writeToProvider(new Resend(key), contact)
-      await ctx.runMutation(internal.preferences.contactWritten, { contactId })
+      await ctx.runMutation(internal.preferences.contactWritten, { contactId, version: contact.version })
     }
     catch (error) {
       if (attempt >= PROVIDER_ATTEMPTS) {
         logBackend('warn', 'email.preferences_unsynced', 'An email contact\'s topic choices did not reach the email provider; the deployment\'s copy holds them, and the next change writes them again.', error)
         return null
       }
-      await ctx.scheduler.runAfter(2 ** attempt * 1000, internal.preferences.writeContact, { contactId, attempt: attempt + 1 })
+      await ctx.runMutation(internal.preferences.retryContactWrite, { contactId, attempt: attempt + 1, delay: 2 ** attempt * 1000 })
     }
     return null
   },

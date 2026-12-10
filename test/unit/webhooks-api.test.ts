@@ -6,9 +6,9 @@ import { RECENT_SIGN_IN_TTL } from '#hub/constants'
 // deployment-wide delivery log — every account's provider delivery ids,
 // event types, outcomes and handler errors —
 // so it answers an administrator now, in person, the role read fresh from
-// the user table, never from the token. Anyone else reads `null`, never an
-// error: the DevTools panel subscribes to it reactively, and a throwing
-// query would be retried on every reconnect. `replayWebhookDelivery` is an
+// the user table, never from the token. Anyone else is refused in words
+// (`unauthenticated`, `forbidden`), which the console and DevTools read
+// from the query's error. `replayWebhookDelivery` is an
 // administrator's write: in person, recently signed in, and only for a
 // delivery the log holds.
 
@@ -46,10 +46,10 @@ function read(claims: Record<string, unknown> | null, options: SetupWebhooksOpti
 }
 
 describe('getWebhookDeliveries — admin-only', () => {
-  it('answers a signed-out caller null, without reading the log', async () => {
+  it('refuses a signed-out caller, without reading the log', async () => {
     const { ctx, result } = read(null)
 
-    await expect(result).resolves.toBeNull()
+    await expect(result).rejects.toMatchObject({ data: { code: 'unauthenticated' } })
     expect(ctx.runQuery).not.toHaveBeenCalled()
   })
 
@@ -61,10 +61,10 @@ describe('getWebhookDeliveries — admin-only', () => {
     ['the admin role in a token, on an account demoted since', admin, { role: 'user' }],
     ['the admin role on a banned account', admin, { role: 'admin', banned: true }],
     ['the admin role in a token, on an account deleted since', admin, null],
-  ])('answers a signed-in member with %s null', async (_, claims, stored) => {
+  ])('refuses a signed-in member with %s', async (_, claims, stored) => {
     const { ctx, result } = read(claims, {}, {}, stored)
 
-    await expect(result).resolves.toBeNull()
+    await expect(result).rejects.toMatchObject({ data: { code: 'forbidden', reason: 'admin_only' } })
     expect(ctx.runQuery).toHaveBeenCalledWith(findOne, { model: 'user', where: [{ field: '_id', value: 'u1' }] })
     expect(ctx.runQuery).not.toHaveBeenCalledWith(listRecent, expect.anything())
   })
@@ -85,8 +85,8 @@ describe('getWebhookDeliveries — admin-only', () => {
     await expect(read(member, { adminUserIds: ['u1'] }, {}, {}).result).resolves.toBe(log)
   })
 
-  it('answers an admin acting as someone else null', async () => {
-    await expect(read({ ...admin, impersonatedBy: 'admin-2' }).result).resolves.toBeNull()
+  it('refuses an admin acting as someone else', async () => {
+    await expect(read({ ...admin, impersonatedBy: 'admin-2' }).result).rejects.toMatchObject({ data: { code: 'forbidden', reason: 'impersonating' } })
   })
 })
 

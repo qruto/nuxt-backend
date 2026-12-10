@@ -17,6 +17,18 @@ export const vDeliveryOutcome = v.union(
   v.literal('stale'),
 )
 
+/** One row of the webhook delivery log, as the log answers it: a delivery, or a tally of requests refused before any signature verified. */
+export const vWebhookDeliveryRow = v.object({
+  service: v.string(),
+  deliveryId: v.string(),
+  type: v.optional(v.string()),
+  outcome: vDeliveryOutcome,
+  note: v.optional(v.string()),
+  receivedAt: v.number(),
+  count: v.optional(v.number()),
+  replayedAt: v.optional(v.number()),
+})
+
 /**
  * The webhook delivery log (see `webhooks.ts`) — powers redelivery dedupe and
  * the DevTools Webhooks page, never a source of truth. A delivery whose
