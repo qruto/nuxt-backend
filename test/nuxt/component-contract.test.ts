@@ -37,6 +37,8 @@ testUtils.global.stubs = { ...testUtils.global.stubs, NuxtLink: { props: ['to'],
 
 type Failure = { code: string, data: Record<string, unknown>, message: string }
 const failure = (code = 'unavailable'): Failure => ({ code, data: { service: 'billing', reason: 'provider_refused' }, message: 'The provider refused.' })
+/** What an administrator's read holds for a caller it is not for. */
+const forbidden: Failure = { code: 'forbidden', data: { reason: 'admin_only' }, message: 'Only administrators can do this.' }
 /** An action that never settles: the component stays in its pending state. */
 const never = () => new Promise<never>(() => {})
 
@@ -295,17 +297,18 @@ const auth = {
   signOut: vi.fn(never),
 }
 const admin = {
-  users: computed(() => world.adminUsers.value),
-  workspaces: computed(() => world.adminWorkspaces.value),
+  // As the composable reads a refusal: empty lists, with `forbidden` in `error`.
+  users: computed(() => (world.adminRefused.value ? [] : world.adminUsers.value)),
+  workspaces: computed(() => (world.adminRefused.value ? [] : world.adminWorkspaces.value)),
   page: computed(() => 1),
   hasMore: computed(() => true),
   hasPrevious: computed(() => false),
   user: computed(() => undefined),
   workspace: computed(() => undefined),
   isLoading: computed(() => world.adminLoading.value),
-  isRefused: computed(() => world.adminRefused.value),
+  isReady: computed(() => !world.adminLoading.value && !world.adminRefused.value && !world.adminError.value),
   isPending: computed(() => false),
-  error: computed(() => world.adminError.value),
+  error: computed(() => (world.adminRefused.value ? forbidden : world.adminError.value)),
   next: vi.fn(never),
   previous: vi.fn(never),
   reset: vi.fn(),
@@ -361,8 +364,8 @@ const auditLog = {
   hasMore: computed(() => world.activity.value !== undefined && world.activity.value.length > 0),
   hasPrevious: computed(() => false),
   isLoading: computed(() => world.activityLoading.value),
-  isRefused: computed(() => world.activityRefused.value),
-  error: world.activityError,
+  isReady: computed(() => !world.activityLoading.value && !world.activityRefused.value && !world.activityError.value),
+  error: computed(() => (world.activityRefused.value ? forbidden : world.activityError.value)),
   // A page turn: the list loads until it settles, which it never does here.
   next: vi.fn(() => {
     world.activityLoading.value = true
@@ -760,7 +763,7 @@ vi.mock('../../src/runtime/auth/composables/use-deletion-notice', async (importO
   const { useLabels } = await import('../../src/runtime/core/composables/use-labels')
   return { ...await importOriginal<Record<string, unknown>>(), useDeletionNotice: () => ({ ...deletionNotice, labels: useLabels('deletion') }) }
 })
-vi.mock('../../src/runtime/auth/composables/use-admin', () => ({ useAdmin: () => admin }))
+vi.mock('../../src/runtime/auth/composables/use-admin-directory', () => ({ useAdminDirectory: () => admin }))
 vi.mock('../../src/runtime/billing/composables/use-gifts', () => ({ useGifts: () => gifts }))
 // The announcement notice of <BackendNotices>: what an administrator published.
 vi.mock('../../src/runtime/email/composables/use-announcements', async importOriginal => ({

@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { busyAttributes } from '../../../core/a11y'
 import { formatDate } from '../../../core/utils/format'
-import type { AdminSession } from '../../composables/use-admin'
+import type { AdminSession } from '../../composables/use-admin-directory'
 import { valueLabel } from '../../../core/composables/use-labels'
 import { parseUserAgent } from '../../composables/use-sessions'
 import type { AdminUserDrawerProps } from '../../../parts'

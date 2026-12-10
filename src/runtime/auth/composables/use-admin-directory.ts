@@ -4,15 +4,17 @@ import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
 import type { AdminUser, AdminUserDetail, AdminUserPage, AdminWorkspace, AdminWorkspaceDetail, AdminWorkspacePage } from '../../../convex/auth/admin/index'
 import { useActions } from '../../core/utils/actions'
 import { unwrapAuth } from '../utils/auth-result'
-import type { BackendError } from '../../core/utils/backend-error'
+import { type BackendError, failureOf } from '../../core/utils/backend-error'
+import { backendError } from '../../../convex/core/errors.js'
 import { useCursorPages } from '../../core/utils/cursor-pages'
 import { type LiveQuery, useLiveQuery } from '../../core/utils/live-query'
+import { useAdminQuery } from '../../core/utils/admin-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { useAuthSession } from '../utils/auth-session'
 
 export type { AdminSession, AdminUser, AdminUserDetail, AdminWorkspace, AdminWorkspaceDetail, AdminWorkspaceMember } from '../../../convex/auth/admin/index'
 
-/** Which list `useAdmin` pages through: every account, or every workspace. */
+/** Which list `useAdminDirectory` pages through: every account, or every workspace. */
 export type AdminList = 'users' | 'workspaces'
 
 /** A page request, as the list reads take it: the search, how many rows, and the cursor the page before ended at. */
@@ -34,7 +36,7 @@ export interface AdminBanOptions {
   expiresIn?: number
 }
 
-export interface UseAdminOptions {
+export interface UseAdminDirectoryOptions {
   /** Which list (reactive): `users`, the default, or `workspaces`. Changing it goes back to the first page. */
   list?: MaybeRefOrGetter<AdminList | undefined>
   /**
@@ -53,7 +55,7 @@ export interface UseAdminOptions {
   api?: AdminApiRefs
 }
 
-export interface UseAdminReturn {
+export interface UseAdminDirectoryReturn {
   /** The page of accounts in view, newest first, live; `[]` for a caller who is no administrator, `undefined` while it is read or while the list is `workspaces`. */
   users: ComputedRef<AdminUser[] | undefined>
   /** The page of workspaces in view, newest first, live; `[]` for a caller who is no administrator, `undefined` while it is read or while the list is `users`. */
@@ -70,11 +72,11 @@ export interface UseAdminReturn {
   workspace: ComputedRef<AdminWorkspaceDetail | null | undefined>
   /** `true` while the page in view, or a detail asked for, is being read. */
   isLoading: ComputedRef<boolean>
-  /** `true` once the list answered that this caller is no administrator. */
-  isRefused: ComputedRef<boolean>
+  /** `true` once the page in view, and each detail asked for, has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
   /** `true` while an action runs. */
   isPending: ComputedRef<boolean>
-  /** Why the last action failed, else why a read failed, else `null`. Reads never reject. */
+  /** Why the last action failed, else why a read failed (`forbidden` for a caller who is no administrator), else `null`. Reads never reject. */
   error: ComputedRef<BackendError | null>
   /** Show the next page once it is read (no-op on the last). */
   next: () => Promise<void>
@@ -99,9 +101,10 @@ export interface UseAdminReturn {
   /**
    * Act as an account: the browser's session becomes a visit of theirs,
    * thirty minutes at most, refused anything sensitive, until
-   * {@link UseAdminReturn.stopImpersonating}. With `workspaceId`, the visit opens in
+   * {@link UseAdminDirectoryReturn.stopImpersonating}. With `workspaceId`, the visit opens in
    * that workspace, where they are a member. An administrator's account is
-   * never visited (`forbidden`, reason `admin_target`). Takes a recent
+   * never visited (`invalid_input` on `userId`, reason
+   * `admin_target`). Takes a recent
    * sign-in. Resolves once the session is theirs, even when the workspace
    * could not be made active (why stays in `error`): reload or navigate
    * after it, so every live query reads as them. Rejects only when no visit
@@ -135,13 +138,13 @@ const MAX_LIMIT = 100
  *
  * Workspaces are read-only: an administrator acts inside one by
  * impersonating a member. Reads never reject; a caller who is no
- * administrator gets empty lists and `isRefused`.
+ * administrator gets empty lists and `forbidden` in `error`.
  *
  * @example
  * ```vue
  * <script setup lang="ts">
  * const search = ref('')
- * const admin = useAdmin({ search })
+ * const admin = useAdminDirectory({ search })
  * const { withReauthentication } = useReauthentication()
  * const ban = (id: string) => withReauthentication(() => admin.ban(id, { reason: 'Spam' }))
  * </script>
@@ -153,8 +156,8 @@ const MAX_LIMIT = 100
  * </template>
  * ```
  */
-export function useAdmin(options: UseAdminOptions = {}): UseAdminReturn {
-  const api = useBackendNamespace<AdminApiRefs>('admin', 'useAdmin', options.api)
+export function useAdminDirectory(options: UseAdminDirectoryOptions = {}): UseAdminDirectoryReturn {
+  const api = useBackendNamespace<AdminApiRefs>('admin', 'useAdminDirectory', options.api)
   const auth = inject(ConvexAuthStateKey, null)
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
   const authLoading = computed(() => auth != null && auth.isLoading.value)
@@ -162,6 +165,22 @@ export function useAdmin(options: UseAdminOptions = {}): UseAdminReturn {
   const actions = useActions({ signedOut: () => signedOut.value })
   const { isPending, run } = actions
   const failure = actions.error
+  // An action refused for its target, an administrator's account, is the
+  // input's fault, not the caller's: `forbidden` on this composable says only
+  // that the caller may not read the page.
+  const onAccount = (task: () => Promise<void>) => run(async () => {
+    try {
+      await task()
+    }
+    catch (cause) {
+      const refusal = failureOf(cause)
+      if (refusal.code === 'forbidden' && (refusal.data as { reason?: string }).reason === 'admin_target') {
+        // The refusal's own sentence goes with it: the catalog has none for this reason under `invalid_input` yet.
+        throw backendError('invalid_input', { field: 'userId', reason: 'admin_target', message: refusal.message })
+      }
+      throw cause
+    }
+  })
 
   const list = computed<AdminList>(() => toValue(options.list) ?? 'users')
   const search = computed(() => toValue(options.search)?.trim() ?? '')
@@ -178,9 +197,9 @@ export function useAdmin(options: UseAdminOptions = {}): UseAdminReturn {
   const pageArgs = (which: AdminList) => () => signedOut.value || list.value !== which
     ? 'skip' as const
     : { ...(search.value ? { search: search.value } : {}), paginationOpts: { numItems: limit.value, cursor: pages.cursor.value } }
-  const users = useLiveQuery(api.listUsers, pageArgs('users'))
-  const workspaces = useLiveQuery(api.listWorkspaces, pageArgs('workspaces'))
-  const read: ComputedRef<LiveQuery<AdminUserPage | AdminWorkspacePage | null>> = computed(() => (list.value === 'users' ? users : workspaces))
+  const users = useAdminQuery(api.listUsers, pageArgs('users'))
+  const workspaces = useAdminQuery(api.listWorkspaces, pageArgs('workspaces'))
+  const read: ComputedRef<LiveQuery<AdminUserPage | AdminWorkspacePage>> = computed(() => (list.value === 'users' ? users : workspaces))
   const data = computed(() => read.value.data.value)
 
   const userId = computed(() => toValue(options.userId) ?? null)
@@ -192,12 +211,10 @@ export function useAdmin(options: UseAdminOptions = {}): UseAdminReturn {
   const isLoading = computed(() => listLoading.value || user.isLoading.value || workspace.isLoading.value)
 
   /** A list's rows: `undefined` while read, `[]` signed out or refused. */
-  const rowsOf = <T>(which: AdminList, query: LiveQuery<{ page: T[] } | null>) => computed<T[] | undefined>(() => {
+  const rowsOf = <T>(which: AdminList, query: LiveQuery<{ page: T[] }>) => computed<T[] | undefined>(() => {
     if (list.value !== which || authLoading.value) return undefined
-    if (signedOut.value) return []
-    const value = query.data.value
-    if (value === null) return []
-    return value?.page
+    if (signedOut.value || query.error.value?.code === 'forbidden') return []
+    return query.data.value?.page
   })
 
   /** A detail: `null` signed out or when nothing is asked for, `undefined` while read. */
@@ -218,32 +235,37 @@ export function useAdmin(options: UseAdminOptions = {}): UseAdminReturn {
     user: detailOf(userId, user),
     workspace: detailOf(workspaceId, workspace),
     isLoading,
-    isRefused: computed(() => !signedOut.value && data.value === null),
+    isReady: computed(() => !authLoading.value && read.value.isReady.value && user.isReady.value && workspace.isReady.value),
     isPending,
-    error: computed(() => failure.value ?? (signedOut.value ? null : read.value.error.value ?? user.error.value ?? workspace.error.value)),
+    error: computed(() => {
+      if (signedOut.value) return failure.value
+      // The page's refusal first: `forbidden` says only that this caller may not read it.
+      const refusal = read.value.error.value?.code === 'forbidden' ? read.value.error.value : null
+      return refusal ?? failure.value ?? read.value.error.value ?? user.error.value ?? workspace.error.value
+    }),
     next: pages.next,
     previous: pages.previous,
     reset: pages.reset,
-    setRole: (id, role) => run(async () => {
+    setRole: (id, role) => onAccount(async () => {
       unwrapAuth(await client.admin.setRole({ userId: id, role: role as AppRole }))
     }),
-    ban: (id, ban = {}) => run(async () => {
+    ban: (id, ban = {}) => onAccount(async () => {
       unwrapAuth(await client.admin.banUser({
         userId: id,
         ...(ban.reason?.trim() ? { banReason: ban.reason.trim() } : {}),
         ...(ban.expiresIn && ban.expiresIn > 0 ? { banExpiresIn: ban.expiresIn } : {}),
       }))
     }),
-    unban: id => run(async () => {
+    unban: id => onAccount(async () => {
       unwrapAuth(await client.admin.unbanUser({ userId: id }))
     }),
-    allowSignInCodes: id => run(async () => {
+    allowSignInCodes: id => onAccount(async () => {
       unwrapAuth(await client.$fetch('/admin/disable-passkey-only', { method: 'POST', body: { userId: id } }))
     }),
-    revokeSessions: id => run(async () => {
+    revokeSessions: id => onAccount(async () => {
       unwrapAuth(await client.admin.revokeUserSessions({ userId: id }))
     }),
-    impersonate: (id, visit = {}) => run(async () => {
+    impersonate: (id, visit = {}) => onAccount(async () => {
       unwrapAuth(await client.admin.impersonateUser({ userId: id }))
       if (!visit.workspaceId) return
       // The visit has begun: the browser's session is the account's now.

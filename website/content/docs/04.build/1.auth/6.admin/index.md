@@ -1,6 +1,6 @@
 ---
 title: Run the admin console
-description: "Make the first administrator, then run /admin: every account and workspace, bans, roles, signed-out devices and impersonation, the activity trail, flags and system health, with useAdmin, <AdminUsers>, setupAdmin and tabs of your own."
+description: "Make the first administrator, then run /admin: every account and workspace, bans, roles, signed-out devices and impersonation, the activity trail, flags and system health, with useAdminDirectory, <AdminUsers>, setupAdmin and tabs of your own."
 kind: how-to
 capability: auth
 api: /docs/reference/api/admin
@@ -24,12 +24,12 @@ The open built-in tab is the address's `?tab=`. These are built in, ten apart in
 | Workspaces | Every workspace, read-only: its members and open invitations, and "Impersonate" on a member | `<AdminWorkspaces>` |
 | Activity | The whole [activity trail](/docs/build/auth/admin/audit-log) | `<AuditLog scope="all">` |
 | Reports | Content people reported and notices from the `/report` form, intimate-image requests first by their 48-hour deadline (those the app could not place on a thing among them), each author a link to their account, and appeals, once `backend/admin.ts` passes `reports` ([Keep content safe](/docs/build/ai/content-safety#review-reports)) | `getReports`, `decideReport`, `flagCrime`, `decideAppeal` |
-| Flags | The kill switches, then the app's feature flags, each with its override ([Roll out features and pause services](/docs/ship/operate/flags)) | `useFlagAdmin` |
-| Access | The launch phase, invite codes, access links, member tickets and invitations by address, once the app has `backend/access.ts` ([Invite codes and access links](/docs/build/growth/launch/invites)) | `useAccessAdmin` |
-| Waitlist | The waiting people, oldest first and filtered, admitted in waves, declined or removed as abuse, with the room a wave has, once the app has `backend/waitlist.ts` ([Run a waitlist](/docs/build/growth/launch/waitlist)) | `useWaitlistAdmin` |
-| Announcements | A notice every signed-in person sees until it expires or they dismiss it, and the email that may go with it to the people who opted into a topic or the waitlist's launch-news list: previewed, sent once (now or scheduled) or cancelled, once the app has `backend/email.ts` ([Announce product news](/docs/build/growth/engage/announcements)) | `useAnnouncementsAdmin` |
-| Inbox | What people sent through the contact form and by email, newest first: replies to a reply address, mail to a workspace's address and the support inbox. An administrator answers a thread of the support inbox from here, in person with a recent sign-in. Shown once `backend/email.ts` re-exports `getInboxConsole` ([Receive email](/docs/build/email/inbound)) | `useInboxAdmin` |
-| Referrals | The referral program's totals by state, its hold and caps, the top referrers and the flagged queue, where a reward is released or voided behind a recent sign-in, once the app has `backend/referrals.ts` ([Run a referral program](/docs/build/growth/offers/referrals)) | `useReferralAdmin` |
+| Flags | The kill switches, then the app's feature flags, each with its override ([Roll out features and pause services](/docs/ship/operate/flags)) | `useAdminFlags` |
+| Access | The launch phase, invite codes, access links, member tickets and invitations by address, once the app has `backend/access.ts` ([Invite codes and access links](/docs/build/growth/launch/invites)) | `useAdminAccess` |
+| Waitlist | The waiting people, oldest first and filtered, admitted in waves, declined or removed as abuse, with the room a wave has, once the app has `backend/waitlist.ts` ([Run a waitlist](/docs/build/growth/launch/waitlist)) | `useAdminWaitlist` |
+| Announcements | A notice every signed-in person sees until it expires or they dismiss it, and the email that may go with it to the people who opted into a topic or the waitlist's launch-news list: previewed, sent once (now or scheduled) or cancelled, once the app has `backend/email.ts` ([Announce product news](/docs/build/growth/engage/announcements)) | `useAdminAnnouncements` |
+| Inbox | What people sent through the contact form and by email, newest first: replies to a reply address, mail to a workspace's address and the support inbox. An administrator answers a thread of the support inbox from here, in person with a recent sign-in. Shown once `backend/email.ts` re-exports `getInboxConsole` ([Receive email](/docs/build/email/inbound)) | `useAdminInbox` |
+| Referrals | The referral program's totals by state, its hold and caps, the top referrers and the flagged queue, where a reward is released or voided behind a recent sign-in, once the app has `backend/referrals.ts` ([Run a referral program](/docs/build/growth/offers/referrals)) | `useAdminReferrals` |
 | Billing | The billing lifecycle's records, newest first: the save offers the cancel flow made and whether each was taken, the EU withdrawals, whose refund is yours to send, and the renewal consent proofs, all of them or one billing entity's. Read-only. Shown once `backend/billing.ts` re-exports `getBillingConsole` ([Follow subscription law](/docs/ship/compliance/subscriptions#what-an-administrator-sees)) | `getBillingConsole` |
 | Queue | The job queue, once `backend/jobs.ts` defines one: what runs and waits, guest jobs among them, its tiers and models, its jobs and dead letters ([Operate the queue](/docs/build/ai/jobs/operate)) | `getQueue`, `listJobs`, `setQueue` |
 | Costs | What AI cost over the last 7, 30 or 90 days, in total and for the 100 people whose calls cost the most: queued jobs, metered actions, streams, chat replies and knowledge. It reads when it opens, and again on Refresh. Shown once `backend/ai.ts` re-exports `getCosts` from `ai.api` ([AI cost per person](/docs/ship/operate/monitoring#ai-cost-per-person)) | `getCosts` |
@@ -82,7 +82,7 @@ The console's writes are Better Auth's admin routes, which the package holds to 
 - **A ban** signs the account out everywhere and refuses its sign-ins until it ends or is lifted. The refusal tells the person when a ban with a length ends (`forbidden`, reason `banned`, with `until`). To word it, override the `errors.forbidden_banned` and `errors.forbidden_banned_until` [labels](/docs/build/ui/customize/labels): the person never reads Better Auth's sentence, so an `admin.bannedUserMessage` of your own changes nothing they see, and drops `until`. The reason stays on the account. The trail records the ban (`admin.user_banned`, with how long it lasts) and its end, never the reason.
 - **Never on yourself.** An administrator manages neither their own role nor their own ban, and an administrator's account is never impersonated ([Impersonation](/docs/build/auth/admin/impersonation)).
 - **Workspaces are read-only.** An administrator acts inside one only by impersonating a member.
-- **Passkey-only, off.** For a person who lost every passkey and their recovery code, the account's drawer turns passkey-only off, so a sign-in code works again. Check who asks first, out of band. It is `useAdmin().allowSignInCodes(userId)` (`/admin/disable-passkey-only`), it asks for a recent sign-in, and it spends the `admin` limit ([Passkey-only accounts](/docs/build/auth/sign-in#passkey-only-accounts)). Another administrator's account is refused as `forbidden` (`admin_target`), as a visit to one is. The person gets an email, and the change lands on their activity as `auth.passkey_only_changed`, as it does when they turn codes off or on themselves.
+- **Passkey-only, off.** For a person who lost every passkey and their recovery code, the account's drawer turns passkey-only off, so a sign-in code works again. Check who asks first, out of band. It is `useAdminDirectory().allowSignInCodes(userId)` (`/admin/disable-passkey-only`), it asks for a recent sign-in, and it spends the `admin` limit ([Passkey-only accounts](/docs/build/auth/sign-in#passkey-only-accounts)). Another administrator's account is refused with reason `admin_target` (`invalid_input` on `userId` in `useAdminDirectory()`'s `error`), as a visit to one is. The person gets an email, and the change lands on their activity as `auth.passkey_only_changed`, as it does when they turn codes off or on themselves.
 
 ## Review reports
 
@@ -110,7 +110,7 @@ import { components } from './_generated/api'
 
 const admin = setupAdmin(components)
 
-// The reads behind useAdmin, <AdminUsers> and <AdminWorkspaces>.
+// The reads behind useAdminDirectory, <AdminUsers> and <AdminWorkspaces>.
 export const { listUsers, getUser, listWorkspaces, getWorkspace } = admin.api
 ```
 
@@ -134,16 +134,16 @@ export const { listUsers, getUser, listWorkspaces, getWorkspace } = admin.api
 
 Each read answers `null` to anyone who is not an administrator now. The role is read fresh on every call, so a demoted or banned administrator reads nothing on their next call. A visit to someone's account reads nothing either. Give `setupAdmin` the same `adminRoles` you give `setupAuth({ admin })` when you name more administrator roles.
 
-## Your own page: `useAdmin`
+## Your own page: `useAdminDirectory`
 
-`<AdminUsers>` and `<AdminWorkspaces>` work on any page of yours, and `useAdmin()` is the same data for your own markup:
+`<AdminUsers>` and `<AdminWorkspaces>` work on any page of yours, and `useAdminDirectory()` is the same data for your own markup:
 
 ```vue [app/pages/admin/spam.vue]
 <script setup lang="ts">
 definePageMeta({ auth: { role: 'admin' } })
 
 const search = ref('')
-const admin = useAdmin({ search, limit: 25 })
+const admin = useAdminDirectory({ search, limit: 25 })
 const { withReauthentication } = useReauthentication()
 const ban = (id: string) => withReauthentication(() => admin.ban(id, { reason: 'Spam', expiresIn: 86_400 }))
 </script>
@@ -160,7 +160,7 @@ const ban = (id: string) => withReauthentication(() => admin.ban(id, { reason: '
 - **The list.** `list` is `users` (the default) or `workspaces`. `next()` and `previous()` page by cursor, and a new `search` or `limit` goes back to the first page.
 - **One in full.** `userId` makes `user` the account with its workspaces and sessions. `workspaceId` makes `workspace` the workspace with its members and invitations.
 - **The actions.** `setRole`, `ban`, `unban`, `revokeSessions`, `impersonate(userId, { workspaceId })` and `stopImpersonating()` resolve, or reject with the refusal, which `error` also holds. Wrap the ones that ask for a recent sign-in in `withReauthentication`.
-- **Refused.** A caller who is no administrator gets empty lists and `isRefused`. Reads never reject.
+- **Refused.** A caller who is no administrator gets empty lists, with `forbidden` in `error` and `isReady` false. Reads never reject.
 
 `<AdminUsers>` takes `limit`, `roles` (the roles its role select offers), `landing` (where an impersonation lands), `confirm` and `labels`. Without `confirm`, a ban asks in the component's own styled dialog, as every console tab's change that asks first does, never the browser's `confirm()`: focus moves to Cancel, and Escape or Cancel answers no. Pass `confirm` to ask in your own. `<AdminWorkspaces>` takes `limit`, `landing` and `labels`. Both render nothing for a caller who is no administrator, and their words are the `admin` label group.
 

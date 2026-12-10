@@ -24,7 +24,7 @@ const { t, errorMessage, costs, data } = tab
     :aria-busy="costs.isLoading.value || undefined"
   >
     <p
-      v-if="costs.isRefused.value"
+      v-if="costs.error.value?.code === 'forbidden'"
       data-admin="refused"
       role="status"
     >

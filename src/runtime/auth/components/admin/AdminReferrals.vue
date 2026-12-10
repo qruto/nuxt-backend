@@ -6,14 +6,14 @@
  * sign-in through the tab's own `<ReauthenticateDialog>`. The console shows
  * the tab once the app has `backend/referrals.ts`.
  *
- * Internal: the console's tab, built on `useReferralAdmin`.
+ * Internal: the console's tab, built on `useAdminReferrals`.
  *
  * @internal
  */
 import { computed, ref, useId } from 'vue'
 import { formatDate } from '../../../core/utils/format'
 import type { BackendLabels, LabelKey } from '../../../core/composables/use-labels'
-import { useReferralAdmin } from '../../../billing/composables/use-referral-admin'
+import { useAdminReferrals } from '../../../billing/composables/use-admin-referrals'
 import { useAdminChanges } from '../../utils/admin-changes'
 import ConfirmDialog from '../../../core/components/ConfirmDialog.vue'
 
@@ -23,7 +23,7 @@ const props = defineProps<{
 }>()
 
 const referrerId = ref<string | undefined>(undefined)
-const referrals = useReferralAdmin({ referrerId })
+const referrals = useAdminReferrals({ referrerId })
 const { t, errorMessage, locale, message, confirmation, confirmed, change, busy } = useAdminChanges(() => props.confirm)
 const id = useId()
 
@@ -48,7 +48,7 @@ async function voidIt(rowId: string) {
     :aria-busy="referrals.isLoading.value || undefined"
   >
     <p
-      v-if="referrals.isRefused.value"
+      v-if="referrals.error.value?.code === 'forbidden'"
       data-admin="refused"
       role="status"
     >

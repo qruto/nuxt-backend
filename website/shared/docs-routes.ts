@@ -453,6 +453,9 @@ export const DOCS_REDIRECTS: DocsRedirect[] = [
   { from: OLD_REFERENCE, to: REFERENCE_ROUTE },
   // 0.7.0 renamed `useBackendPagePath` to `usePagePath`, and its page with it.
   { from: `${REFERENCE_ROUTE}/use-backend-page-path`, to: `${REFERENCE_ROUTE}/use-page-path` },
+  // It named the administrator's composables `useAdmin<Noun>`, and their pages with them.
+  { from: `${REFERENCE_ROUTE}/use-admin`, to: `${REFERENCE_ROUTE}/use-admin-directory` },
+  { from: `${REFERENCE_ROUTE}/use-waitlist-admin`, to: `${REFERENCE_ROUTE}/use-admin-waitlist` },
   ...Object.entries(REFERENCE_SLUGS).flatMap(([source, slug]) => [
     { from: `${OLD_REFERENCE}/${source}`, to: `${REFERENCE_ROUTE}/${slug}` },
     ...(source === slug ? [] : [{ from: `${OLD_REFERENCE}/${slug}`, to: `${REFERENCE_ROUTE}/${slug}` }]),

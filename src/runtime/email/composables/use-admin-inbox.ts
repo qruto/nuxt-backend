@@ -4,7 +4,7 @@ import { ConvexAuthStateKey, useAction } from 'nuxt-convex-module/client'
 import type { InboxConsole, InboxRow } from '../../../convex/email/inbound/index.js'
 import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
-import { useLiveQuery } from '../../core/utils/live-query'
+import { useAdminQuery } from '../../core/utils/admin-query'
 import { combineState } from '../../core/utils/state'
 import { useBackendNamespace } from '../../core/utils/namespace'
 
@@ -16,23 +16,21 @@ export interface InboxApiRefs {
   replyToInbox?: FunctionReference<'action', 'public', { kind: 'contact' | 'inbound', id: string, text: string }, null>
 }
 
-export interface UseInboxAdminOptions {
+export interface UseAdminInboxOptions {
   /** Override the injected `api.email` namespace. */
   api?: InboxApiRefs
 }
 
-export interface UseInboxAdminReturn {
+export interface UseAdminInboxReturn {
   /** The Inbox tab's data, live. `null` for a caller who is no administrator, `undefined` while it is read. */
   console: ComputedRef<InboxConsole | null | undefined>
   /** `true` while it is first read. */
   isLoading: ComputedRef<boolean>
   /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
   isReady: ComputedRef<boolean>
-  /** `true` once the read answered that this caller is no administrator. */
-  isRefused: ComputedRef<boolean>
   /** `true` while a reply is sent. */
   isPending: ComputedRef<boolean>
-  /** Why the last reply failed, else why the read failed, else `null`. */
+  /** Why the last reply failed, else why the read failed (`forbidden` for a caller who is no administrator), else `null`. */
   error: ComputedRef<BackendError | null>
   /** Answer a row of the support inbox: it goes out from the support address and stays on the thread. Takes a recent sign-in. Rejects on failure. */
   reply: (row: Pick<InboxRow, 'id' | 'kind'>, text: string) => Promise<void>
@@ -48,31 +46,30 @@ export interface UseInboxAdminReturn {
  *
  * @experimental
  */
-export function useInboxAdmin(options: UseInboxAdminOptions = {}): UseInboxAdminReturn {
-  const api = useBackendNamespace<InboxApiRefs>('email', 'useInboxAdmin', options.api)
+export function useAdminInbox(options: UseAdminInboxOptions = {}): UseAdminInboxReturn {
+  const api = useBackendNamespace<InboxApiRefs>('email', 'useAdminInbox', options.api)
   const auth = inject(ConvexAuthStateKey, null)
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
   const authLoading = computed(() => auth != null && auth.isLoading.value)
-  const read = useLiveQuery(api.getInboxConsole, () => (signedOut.value ? 'skip' : {}))
+  const read = useAdminQuery(api.getInboxConsole, () => (signedOut.value ? 'skip' : {}))
   const send = api.replyToInbox ? useAction(api.replyToInbox) : null
   const actions = useActions({ signedOut: () => signedOut.value })
   const { isPending, run } = actions
 
-  const state = combineState({ reads: [read], session: { isLoading: authLoading }, actions: actions })
+  const state = combineState({ reads: [read], session: { isLoading: authLoading }, actions: actions, refusalFirst: true })
   return {
     console: computed(() => {
       if (authLoading.value) return undefined
-      if (signedOut.value) return null
+      if (signedOut.value || read.error.value?.code === 'forbidden') return null
       return read.data.value
     }),
     isLoading: state.isLoading,
     isReady: state.isReady,
-    isRefused: computed(() => !signedOut.value && read.data.value === null),
     isPending,
     error: state.error,
     reply: async (row, text) => {
       await run(async () => {
-        if (!send) throw new Error('[nuxt-backend] The Inbox tab needs `replyToInbox` re-exported from setupEmail() in backend/email.ts (`export const { getInboxConsole, replyToInbox } = email.api`), or pass `{ api }` to useInboxAdmin().')
+        if (!send) throw new Error('[nuxt-backend] The Inbox tab needs `replyToInbox` re-exported from setupEmail() in backend/email.ts (`export const { getInboxConsole, replyToInbox } = email.api`), or pass `{ api }` to useAdminInbox().')
         await send({ kind: row.kind === 'contact' ? 'contact' : 'inbound', id: row.id, text })
       })
     },

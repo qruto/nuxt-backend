@@ -2,7 +2,7 @@
 import { computed, ref, useId, watch } from 'vue'
 import { reloadNuxtApp } from '#imports'
 import { formatDate } from '../../../core/utils/format'
-import { type AdminUser, useAdmin } from '../../composables/use-admin'
+import { type AdminUser, useAdminDirectory } from '../../composables/use-admin-directory'
 import { useLabels, valueLabel, type BackendLabels, type LabelOverrides } from '../../../core/composables/use-labels'
 import { useReauthentication } from '../../composables/use-reauthentication'
 import { useAuthSession } from '../../utils/auth-session'
@@ -24,7 +24,7 @@ import { type AdminUsersSlotContext, type AdminUsersSlots, BAN_DURATIONS, provid
  *
  * `data-admin` attributes for styling, a slot for every region, and its copy
  * from the `admin` labels. Renders nothing for a caller who is no
- * administrator. Built on `useAdmin`.
+ * administrator. Built on `useAdminDirectory`.
  *
  * @example
  * ```vue
@@ -65,7 +65,7 @@ const { withReauthentication } = useReauthentication()
 const id = useId()
 const list = useAdminList({ labels, onError: message => emit('error', message) })
 const { selected, act } = list
-const admin = useAdmin({ search: list.search, limit: () => props.limit, userId: selected })
+const admin = useAdminDirectory({ search: list.search, limit: () => props.limit, userId: selected })
 const items = computed(() => admin.users.value ?? [])
 const date = (value: number) => formatDate(value, { dateStyle: 'medium' }, locale.value)
 const roleWord = (role: string) => role.split(',').map(part => valueLabel(labels, 'admin', 'roles', part.trim())).join(', ')
@@ -167,7 +167,7 @@ const busyList = computed(() => admin.isLoading.value || pages.turning.value !==
 
 <template>
   <section
-    v-if="!admin.isRefused.value"
+    v-if="admin.error.value?.code !== 'forbidden'"
     data-backend
     data-admin="users"
     :aria-busy="busyList ? 'true' : undefined"

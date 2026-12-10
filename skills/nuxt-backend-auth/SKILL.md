@@ -114,14 +114,16 @@ exact paths only.
 
 - `/admin` is the console: accounts (`<AdminUsers>`: search, ban, role, sign devices out,
   impersonate), workspaces read-only (`<AdminWorkspaces>`), all activity and the layers' health.
-  `useAdmin({ search, userId, list: 'workspaces' })` is its data; its reads are
-  `backend/admin.ts` (`setupAdmin`), `null` for anyone who is not an administrator now.
+  `useAdminDirectory({ search, userId, list: 'workspaces' })` is its data; its reads are
+  `backend/admin.ts` (`setupAdmin`), `null` for anyone who is not an administrator now, which
+  the composable holds as `forbidden` in `error`.
 - Role, ban and impersonation take a recent sign-in: wrap them in
   `useReauthentication().withReauthentication`. After `impersonate()`, reload the app.
 - An administrator acts inside a workspace only by impersonating a member. A visit lasts thirty
-  minutes at most, never of an administrator (`forbidden`, reason `admin_target`), and refuses
+  minutes at most, never of an administrator (reason `admin_target`; `invalid_input` on `userId`
+  in `useAdminDirectory().error`), and refuses
   anything sensitive. `useAuth().impersonating` says so; put `<BackendNotices />` in the
-  layout, and `useAdmin().stopImpersonating()` ends a visit. Refuse visits in your functions with `{ impersonation: 'refused' }`.
+  layout, and `useAdminDirectory().stopImpersonating()` ends a visit. Refuse visits in your functions with `{ impersonation: 'refused' }`.
 - The first admin: `npx nuxt-backend doctor --fix` asks for the address (`admin-bootstrap`):
   https://nuxt-backend.dev/docs/build/auth/admin.
 
@@ -131,8 +133,8 @@ exact paths only.
   removals and role changes, administrator impersonations and role changes, and agent approvals
   are recorded already, kept 365 days. `<AuditLog scope="mine">` (also `workspace` for its owners
   and admins, `all` for administrators) and `useAuditLog({ scope })` read them; `/security` and
-  `/settings` show them. A scope the caller may not read renders nothing (`isRefused`), never an
-  error.
+  `/settings` show them. A scope the caller may not read renders nothing, never an error on the
+  page; `useAuditLog` holds `forbidden` in `error`.
 - Record your own from a mutation or action with `audit.recordBackendEvent(ctx, { type:
   'app.project_archived', entityId, targetId })` from `backend/audit.ts`: a type under `app.`,
   ids and flat values only, never an address in `data`. The actor comes from the caller's token.
@@ -161,7 +163,7 @@ exact paths only.
 - [Create and switch workspaces](https://nuxt-backend.dev/docs/build/auth/workspaces): Workspaces are how people share an app: a personal workspace for everyone, more on demand, the active one carried on the session, one composable for the list, the switch and the members, `<WorkspaceSettings>` on /settings and the workspace function tier. Reach for `useWorkspace()`.
 - [Record and review activity](https://nuxt-backend.dev/docs/build/auth/admin/audit-log): The activity trail: what the package records, who reads which part of it, events of your own with recordBackendEvent, onEvent, a year of retention and erasure. Reach for `nuxt-backend/audit`.
 - [Add your own admin tabs](https://nuxt-backend.dev/docs/build/auth/admin/custom-tabs): Put the tools your team runs the app with inside the admin console: a page under app/pages/admin/ becomes a tab beside the built-in ones, guarded like the console, hidden from everyone else, and backed by admin-tier functions.
-- [Run the admin console](https://nuxt-backend.dev/docs/build/auth/admin): Make the first administrator, then run /admin: every account and workspace, bans, roles, signed-out devices and impersonation, the activity trail, flags and system health, with useAdmin, `<AdminUsers>`, setupAdmin and tabs of your own. Reach for `nuxt-backend/admin`.
+- [Run the admin console](https://nuxt-backend.dev/docs/build/auth/admin): Make the first administrator, then run /admin: every account and workspace, bans, roles, signed-out devices and impersonation, the activity trail, flags and system health, with useAdminDirectory, `<AdminUsers>`, setupAdmin and tabs of your own. Reach for `nuxt-backend/admin`.
 - [Sign in with Convex auth](https://nuxt-backend.dev/docs/build/auth/convex-auth): Run Convex Auth in place of Better Auth: sign-in only, through the base module's @convex-dev/auth integration, with the package's pages, page guard, workspaces, billing, AI credits and account features off.
 - [Run a waitlist](https://nuxt-backend.dev/docs/build/growth/launch/waitlist): A verified waitlist for early access: joins proven by an email code, a public position with a referral boost, launch news only for those who opted in, admission in waves from the admin console, and a launch that opens the doors. Reach for `setupWaitlist()` from `nuxt-backend/access`.
 - [Hand out invite codes and access links](https://nuxt-backend.dev/docs/build/growth/launch/invites): While your app is in early access or invite only, administrators admit people from the console's Access tab: invite codes to share, access links for a whole cohort, invitations by address with no email unless asked, and useInvite to redeem them. Reach for `nuxt-backend/access`.

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { busyAttributes } from '../../../core/a11y'
-import type { AdminWorkspaceMember } from '../../composables/use-admin'
+import type { AdminWorkspaceMember } from '../../composables/use-admin-directory'
 import { valueLabel } from '../../../core/composables/use-labels'
 import type { AdminWorkspaceDrawerProps } from '../../../parts'
 import AdminDrawerFrame from './AdminDrawerFrame.vue'

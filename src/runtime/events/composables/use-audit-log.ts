@@ -4,7 +4,8 @@ import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
 import type { AuditEntry, AuditPage } from '../../../convex/events/index'
 import type { BackendError } from '../../core/utils/backend-error'
 import { useCursorPages } from '../../core/utils/cursor-pages'
-import { type LiveQuery, useLiveQuery } from '../../core/utils/live-query'
+import type { LiveQuery } from '../../core/utils/live-query'
+import { useAdminQuery } from '../../core/utils/admin-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { useReaderKey } from '../../core/utils/reader'
 
@@ -59,9 +60,9 @@ export interface UseAuditLogReturn {
   hasPrevious: ComputedRef<boolean>
   /** `true` while the page in view is being read. */
   isLoading: ComputedRef<boolean>
-  /** `true` once the read answered that this caller may not read the scope: a member who manages nothing, or someone who is no administrator. */
-  isRefused: ComputedRef<boolean>
-  /** Why the page could not be read, else `null`. Reads never reject. */
+  /** `true` once the page in view has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
+  /** Why the page could not be read, else `null`: `forbidden` for a scope this caller may not read, a member who manages nothing or someone who is no administrator. Reads never reject. */
   error: ComputedRef<BackendError | null>
   /** Show the next, older page once it is read (no-op on the last). */
   next: () => Promise<void>
@@ -89,7 +90,7 @@ const QUERIES = { mine: 'listActivity', workspace: 'listWorkspaceActivity', all:
  * an unnamed `administrator` in an account's own activity, the `app`, or an
  * `erased` account), the account it is about and the workspace.
  * Reads never throw: a failed read shows in `error`, and a scope the caller
- * may not read is empty, with `isRefused` set.
+ * may not read is empty, with `forbidden` in `error`.
  *
  * @example
  * ```vue
@@ -120,8 +121,8 @@ export function useAuditLog(options: UseAuditLogOptions = {}): UseAuditLogReturn
   const args = (which: AuditScope) => () => signedOut.value || scope.value !== which
     ? 'skip' as const
     : { paginationOpts: { numItems: limit.value, cursor: pages.cursor.value } }
-  const read = (which: AuditScope): LiveQuery<AuditPage | null> => useLiveQuery(api[QUERIES[which]], args(which))
-  const reads: Record<AuditScope, LiveQuery<AuditPage | null>> = { mine: read('mine'), workspace: read('workspace'), all: read('all') }
+  const read = (which: AuditScope): LiveQuery<AuditPage> => useAdminQuery(api[QUERIES[which]], args(which))
+  const reads: Record<AuditScope, LiveQuery<AuditPage>> = { mine: read('mine'), workspace: read('workspace'), all: read('all') }
   const current = computed(() => reads[scope.value])
 
   const isLoading = computed(() => authLoading.value || (!signedOut.value && Boolean(api[QUERIES[scope.value]]) && current.value.isLoading.value))
@@ -132,15 +133,14 @@ export function useAuditLog(options: UseAuditLogOptions = {}): UseAuditLogReturn
     events: computed(() => {
       if (authLoading.value) return undefined
       if (signedOut.value || !api[QUERIES[scope.value]]) return []
-      // `null`: a scope this caller may not read.
-      if (data.value === null) return []
+      if (current.value.error.value?.code === 'forbidden') return []
       return data.value?.page
     }),
     page: pages.page,
     hasMore: pages.hasMore,
     hasPrevious: pages.hasPrevious,
     isLoading,
-    isRefused: computed(() => !signedOut.value && data.value === null),
+    isReady: computed(() => !authLoading.value && current.value.isReady.value),
     error: computed(() => (signedOut.value ? null : current.value.error.value)),
     next: pages.next,
     previous: pages.previous,

@@ -10,7 +10,7 @@
  * lands on the activity trail. The console shows it once the app has
  * `backend/email.ts`.
  *
- * Internal: the console's tab, built on `useAnnouncementsAdmin`.
+ * Internal: the console's tab, built on `useAdminAnnouncements`.
  *
  * @internal
  */
@@ -35,7 +35,7 @@ const { t, admin, data, message, id } = tab
     :aria-busy="admin.isLoading.value || undefined"
   >
     <p
-      v-if="admin.isRefused.value"
+      v-if="admin.error.value?.code === 'forbidden'"
       data-admin="refused"
       role="status"
     >

@@ -17,7 +17,7 @@ export const contact: readonly Composable[] = [
 
 /** The support inbox, for an administrator. */
 export const support: readonly Composable[] = [
-  { name: 'useInboxAdmin', from: './runtime/email/composables/use-inbox-admin' },
+  { name: 'useAdminInbox', from: './runtime/email/composables/use-admin-inbox' },
 ]
 
 /** Delivery status, and the development inbox. */

@@ -9,7 +9,7 @@
  * `<ReauthenticateDialog>`. The console shows it once `backend/email.ts`
  * re-exports `getInboxConsole`.
  *
- * Internal: the console's tab, built on `useInboxAdmin`.
+ * Internal: the console's tab, built on `useAdminInbox`.
  *
  * @internal
  */
@@ -26,7 +26,7 @@ const { t, errorMessage, inbox, data, message, rows } = tab
     :aria-busy="inbox.isLoading.value || undefined"
   >
     <p
-      v-if="inbox.isRefused.value"
+      v-if="inbox.error.value?.code === 'forbidden'"
       data-admin="refused"
       role="status"
     >

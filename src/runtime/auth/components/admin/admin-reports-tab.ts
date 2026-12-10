@@ -6,7 +6,7 @@ import type { ReportReason } from '../../../../convex/ai/reports/rules'
 import { formatDate } from '../../../core/utils/format'
 import { useAdminChanges } from '../../utils/admin-changes'
 import type { ConfirmFn } from '../../../core/utils/confirmation'
-import { useLiveQuery } from '../../../core/utils/live-query'
+import { useAdminQuery } from '../../../core/utils/admin-query'
 import { useBackendNamespace } from '../../../core/utils/namespace'
 
 // The Reports tab's state and actions, headless: `AdminReports.vue` renders
@@ -65,7 +65,7 @@ export function useReportsTab(confirm?: () => ConfirmFn | undefined) {
   const api = useBackendNamespace<ReportsAdminRefs>('admin', 'AdminReports')
   const auth = inject(ConvexAuthStateKey, null)
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
-  const read = useLiveQuery(api.getReports, () => (signedOut.value ? 'skip' : {}))
+  const read = useAdminQuery(api.getReports, () => (signedOut.value ? 'skip' : {}))
   const decideReport = api.decideReport ? useMutation(api.decideReport) : null
   const flagCrime = api.flagCrime ? useMutation(api.flagCrime) : null
   const decideAppeal = api.decideAppeal ? useMutation(api.decideAppeal) : null
@@ -125,7 +125,6 @@ export function useReportsTab(confirm?: () => ConfirmFn | undefined) {
     confirmation,
     isLoading: read.isLoading,
     isReady: read.isReady,
-    isRefused: computed(() => !signedOut.value && read.data.value === null),
     error: read.error,
     data: computed(() => read.data.value ?? null),
     /** The queue, deadlines first, and the notices left on their own. */

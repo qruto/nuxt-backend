@@ -15,5 +15,5 @@ export const devices: readonly Composable[] = [
   { name: 'usePushSubscription', from: './runtime/email/composables/use-push-subscription' },
   { name: 'useInstallPrompt', from: './runtime/email/composables/use-install-prompt' },
   { name: 'useAnnouncements', from: './runtime/email/composables/use-announcements' },
-  { name: 'useAnnouncementsAdmin', from: './runtime/email/composables/use-announcements' },
+  { name: 'useAdminAnnouncements', from: './runtime/email/composables/use-announcements' },
 ]

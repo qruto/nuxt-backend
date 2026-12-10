@@ -8,7 +8,7 @@
  * phase and revoking ask first (`confirm`). The console shows it once the
  * app has `backend/access.ts`.
  *
- * Internal: the console's tab, built on `useAccessAdmin`.
+ * Internal: the console's tab, built on `useAdminAccess`.
  *
  * @internal
  */
@@ -35,7 +35,7 @@ const { t, access, data, message } = tab
     :aria-busy="access.isLoading.value || undefined"
   >
     <p
-      v-if="access.isRefused.value"
+      v-if="access.error.value?.code === 'forbidden'"
       data-admin="refused"
       role="status"
     >

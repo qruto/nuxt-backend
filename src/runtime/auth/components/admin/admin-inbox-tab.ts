@@ -1,6 +1,6 @@
 import { computed, ref, useId } from 'vue'
 import { formatDate } from '../../../core/utils/format'
-import { type InboxRow, useInboxAdmin } from '../../../email/composables/use-inbox-admin'
+import { type InboxRow, useAdminInbox } from '../../../email/composables/use-admin-inbox'
 import { useAdminChanges } from '../../utils/admin-changes'
 
 // The Inbox tab's state and actions, headless: `AdminInbox.vue` renders it.
@@ -17,7 +17,7 @@ export const INBOX_KINDS = ['contact', 'support', 'reply', 'workspace'] as const
  * @internal
  */
 export function useInboxTab() {
-  const inbox = useInboxAdmin()
+  const inbox = useAdminInbox()
   const changes = useAdminChanges()
   const { t, errorMessage, locale, message, running, change, busy } = changes
   const id = useId()

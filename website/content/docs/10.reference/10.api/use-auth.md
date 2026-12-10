@@ -27,7 +27,7 @@ What `useAuth()` returns: the session, the role, an administrator's visit, and s
 | <a id="issignedin"></a> `isSignedIn` | `ComputedRef`\<`boolean`\> | Whether someone is signed in, read from the base module's auth state. |
 | <a id="isauthenticated"></a> `isAuthenticated` | `ComputedRef`\<`boolean`\> | Whether a signed-in read can go: someone is signed in, and the backend connection holds their token. On every page load `isSignedIn` turns `true` a moment sooner, from the session, while the token is still on its way, and a query of a signed-in tier (`authed`, `workspace`, `admin`) started in that moment is refused `unauthenticated`. Skip such a query until this is `true`: `useQuery(api.strips.list, () => (isAuthenticated.value ? {} : 'skip'))`. |
 | <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` while the session is still resolving. |
-| <a id="impersonating"></a> `impersonating` | `ComputedRef`\<`boolean`\> | `true` while an administrator is visiting the account: `user` is the account visited, and every sensitive action is refused. The `impersonation` notice of `<BackendNotices>` says so on every page, and `useAdmin().stopImpersonating()` ends the visit. |
+| <a id="impersonating"></a> `impersonating` | `ComputedRef`\<`boolean`\> | `true` while an administrator is visiting the account: `user` is the account visited, and every sensitive action is refused. The `impersonation` notice of `<BackendNotices>` says so on every page, and `useAdminDirectory().stopImpersonating()` ends the visit. |
 | <a id="signout"></a> `signOut` | () => `Promise`\<`void`\> | Sign this browser out. Rejects on failure. The app navigates after it on its own: a sign-out made here never sends the person to the sign-in page with `?redirect=`, as a session that ends elsewhere does. |
 
 ## Type Aliases
@@ -69,7 +69,7 @@ function useAuth(): UseAuthReturn;
 Who is signed in: the session, the app-wide role, whether an
 administrator is visiting, and signing out. Nothing else: sign-in is
 `useLoginFlow`'s, passkeys are `usePasskeys`', the profile, the export and
-the deletion are `useAccount`'s, and ending a visit is `useAdmin`'s.
+the deletion are `useAccount`'s, and ending a visit is `useAdminDirectory`'s.
 
 #### Returns
 

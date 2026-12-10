@@ -2,7 +2,7 @@
 import { computed, useId } from 'vue'
 import { reloadNuxtApp } from '#imports'
 import { formatDate } from '../../../core/utils/format'
-import { useAdmin } from '../../composables/use-admin'
+import { useAdminDirectory } from '../../composables/use-admin-directory'
 import { useLabels, type BackendLabels, type LabelOverrides } from '../../../core/composables/use-labels'
 import { useReauthentication } from '../../composables/use-reauthentication'
 import { usePageTurns } from '../../../core/utils/page-turns'
@@ -19,7 +19,7 @@ import { type AdminWorkspacesSlotContext, type AdminWorkspacesSlots, provideAdmi
  *
  * `data-admin` attributes, a slot for every region, and its copy from the
  * `admin` labels. Renders nothing for a caller who is no administrator.
- * Built on `useAdmin({ list: 'workspaces' })`.
+ * Built on `useAdminDirectory({ list: 'workspaces' })`.
  *
  * @example
  * ```vue
@@ -49,13 +49,13 @@ const { withReauthentication } = useReauthentication()
 const id = useId()
 const list = useAdminList({ labels, onError: message => emit('error', message) })
 const { selected } = list
-const admin = useAdmin({ list: 'workspaces', search: list.search, limit: () => props.limit, workspaceId: selected })
+const admin = useAdminDirectory({ list: 'workspaces', search: list.search, limit: () => props.limit, workspaceId: selected })
 const items = computed(() => admin.workspaces.value ?? [])
 
 /** Act inside a workspace by impersonating a member: the visit opens there, then the app reloads as them. */
 async function impersonate(userId: string, workspaceId: string): Promise<void> {
   // The visit has begun once this resolves, even when the workspace could
-  // not be made active (useAdmin keeps that in `error`).
+  // not be made active (useAdminDirectory keeps that in `error`).
   const done = await list.act(userId, async () => {
     await withReauthentication(() => admin.impersonate(userId, { workspaceId }))
   })
@@ -90,7 +90,7 @@ const busyList = computed(() => admin.isLoading.value || pages.turning.value !==
 
 <template>
   <section
-    v-if="!admin.isRefused.value"
+    v-if="admin.error.value?.code !== 'forbidden'"
     data-backend
     data-admin="workspaces"
     :aria-busy="busyList ? 'true' : undefined"

@@ -25,7 +25,7 @@ const { t, data, entity, id } = tab
     :aria-busy="tab.isLoading.value || undefined"
   >
     <p
-      v-if="tab.isRefused.value"
+      v-if="tab.error.value?.code === 'forbidden'"
       data-admin="refused"
       role="status"
     >

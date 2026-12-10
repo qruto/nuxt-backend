@@ -1,6 +1,6 @@
 import { useId } from 'vue'
 import { formatDate } from '../../../core/utils/format'
-import { type Suppression, useSuppressionsAdmin } from '../../../email/composables/use-suppressions-admin'
+import { type Suppression, useAdminSuppressions } from '../../../email/composables/use-admin-suppressions'
 import { useAdminChanges } from '../../utils/admin-changes'
 import type { ConfirmFn } from '../../../core/utils/confirmation'
 
@@ -15,7 +15,7 @@ import type { ConfirmFn } from '../../../core/utils/confirmation'
  * @internal
  */
 export function useSuppressionsTab(confirm?: () => ConfirmFn | undefined) {
-  const admin = useSuppressionsAdmin()
+  const admin = useAdminSuppressions()
   const changes = useAdminChanges(confirm)
   const { t, errorMessage, locale, message, running, change, busy, confirmation, confirmed } = changes
   const id = useId()

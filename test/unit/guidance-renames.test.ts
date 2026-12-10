@@ -121,6 +121,18 @@ describe('the client field renames', () => {
       finds: [sfc('const inbox = useNotifications({ limit: 10 })', '<button v-if="inbox.canLoadMore.value" />')],
       skips: ['useInfiniteScroll(list, more, { canLoadMore: () => inbox.hasMore.value })'],
     },
+    'useAdmin()': {
+      finds: ['const admin = useAdmin({ search })', 'const { users, ban } = useAdmin()'],
+      skips: ['const flags = useAdminFlags()', 'const admin = useAdminDirectory({ search })', 'const role = isAdmin(user)'],
+    },
+    'useFlagAdmin()': {
+      finds: ['const { flags, setFlag } = useFlagAdmin()'],
+      skips: ['const flags = useAdminFlags()', 'const on = useFlag(\'beta\')'],
+    },
+    'isRefused': {
+      finds: [sfc('const access = useAccessAdmin()', '<p v-if="access.isRefused.value" />'), 'const { console, isRefused } = useWaitlistAdmin()'],
+      skips: [sfc('const access = useAdminAccess()', '<p v-if="access.error.value?.code === \'forbidden\'" />')],
+    },
   }
 
   it.each(Object.entries(SHAPES))('`%s` finds each shape it is read in, and nothing else', (from, { finds, skips }) => {

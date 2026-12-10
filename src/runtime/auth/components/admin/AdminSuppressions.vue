@@ -7,7 +7,7 @@
  * recent sign-in through the tab's own `<ReauthenticateDialog>`. The console
  * shows it once `backend/email.ts` re-exports `getSuppressions`.
  *
- * Internal: the console's tab, built on `useSuppressionsAdmin`.
+ * Internal: the console's tab, built on `useAdminSuppressions`.
  *
  * @internal
  */
@@ -25,7 +25,7 @@ const { t, admin, message } = tab
     :aria-busy="admin.isLoading.value || undefined"
   >
     <p
-      v-if="admin.isRefused.value"
+      v-if="admin.error.value?.code === 'forbidden'"
       data-admin="refused"
       role="status"
     >

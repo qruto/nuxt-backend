@@ -5,7 +5,7 @@ import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { clearNuxtData } from '#app'
 import { backendError } from '#hub/errors'
 import { createBackendMock, resetBackendMock, unawaited } from 'nuxt-backend/test-utils'
-import { useAccessAdmin, useAccessPhase, useInvite, useMemberTicket } from '../../src/runtime/access/composables/use-access'
+import { useAdminAccess, useAccessPhase, useInvite, useMemberTicket } from '../../src/runtime/access/composables/use-access'
 import { forgetInvite, keepInvite, keptInvite } from '../../src/runtime/access/utils/kept-invite'
 import { diagnostics } from '../../src/runtime/core/utils/diagnostics'
 
@@ -124,10 +124,10 @@ describe('useInvite', () => {
   })
 })
 
-describe('useAccessAdmin', () => {
+describe('useAdminAccess', () => {
   it('rejects each change the backend does not export, naming the function to re-export', async () => {
     createBackendMock({ user: { role: 'admin' } })
-    const admin = await inPage(() => useAccessAdmin({ api: {} }))
+    const admin = await inPage(() => useAdminAccess({ api: {} }))
     await expect(admin.setPhase('public')).rejects.toThrow('`setAccessPhase`')
     await expect(admin.createInvite({ kind: 'code', label: 'x', maxUses: 1 })).rejects.toThrow('`createInvite`')
     await expect(admin.revoke('i1')).rejects.toThrow('`revokeInvite`')
@@ -144,7 +144,7 @@ describe('useAccessAdmin', () => {
   it('waits on the session, then shows a visitor no console, no refusal and no error', async () => {
     const backend = createBackendMock({ isLoading: true })
     backend.state.queries['access:getAccessConsole'] = null
-    const admin = await inPage(() => useAccessAdmin())
+    const admin = await inPage(() => useAdminAccess())
     expect(admin.console.value).toBeUndefined()
     expect(admin.isLoading.value).toBe(true)
 
@@ -152,7 +152,6 @@ describe('useAccessAdmin', () => {
     await flushPromises()
     expect(admin.console.value).toBeNull()
     expect(admin.isLoading.value).toBe(false)
-    expect(admin.isRefused.value).toBe(false)
     expect(admin.error.value).toBeNull()
   })
 })

@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, useId } from 'vue'
 import { isTargeted, MAINTENANCE_MESSAGE_MAX } from '../../../../convex/flags/rules'
 import { formatDate } from '../../../core/utils/format'
-import { type AdminFlag, type FlagOverride, useFlagAdmin } from '../../../flags/composables/use-flags'
+import { type AdminFlag, type FlagOverride, useAdminFlags } from '../../../flags/composables/use-flags'
 import { useLabels, type BackendLabels, type LabelKey } from '../../../core/composables/use-labels'
 import { useReauthentication } from '../../composables/use-reauthentication'
 import { focusedIn, focusStranded, returnFocus } from '../../../core/utils/focus-return'
@@ -75,7 +75,7 @@ function draftOf(flag: AdminFlag): Draft {
 
 const labels = useLabels('admin')
 const { t, errorMessage, locale } = labels
-const flags = useFlagAdmin()
+const flags = useAdminFlags()
 const { withReauthentication } = useReauthentication()
 const id = useId()
 const { note, message } = useSettingsMessage()
@@ -213,14 +213,14 @@ const listFields = ['users', 'workspaces', 'plans'] as const
       {{ t('loading') }}
     </p>
     <p
-      v-if="flags.isRefused.value"
+      v-if="flags.error.value?.code === 'forbidden'"
       data-admin="error"
       role="alert"
     >
       {{ t('flags.refused') }}
     </p>
     <p
-      v-if="!flags.isRefused.value && flags.error.value && !message"
+      v-if="flags.error.value && flags.error.value.code !== 'forbidden' && !message"
       data-admin="error"
       role="alert"
     >

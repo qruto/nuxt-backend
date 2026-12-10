@@ -7,6 +7,7 @@ import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
 import { diagnostics } from '../../core/utils/diagnostics'
 import { useLiveQuery } from '../../core/utils/live-query'
+import { useAdminQuery } from '../../core/utils/admin-query'
 import { combineState } from '../../core/utils/state'
 import { useApiNamespace, useBackendNamespace } from '../../core/utils/namespace'
 
@@ -91,23 +92,21 @@ export function useMaintenanceNotice(): ComputedRef<{ message: string } | null> 
   return computed(() => read.data.value?.maintenance ?? null)
 }
 
-export interface UseFlagAdminOptions {
+export interface UseAdminFlagsOptions {
   /** Override the injected `api.flags` namespace. */
   api?: FlagsApiRefs
 }
 
-export interface UseFlagAdminReturn {
+export interface UseAdminFlagsReturn {
   /** Every flag with its default and override, the package's own first, live: `[]` for a caller who is no administrator, `undefined` while it is read. */
   flags: ComputedRef<AdminFlag[] | undefined>
   /** `true` while the list is first read. */
   isLoading: ComputedRef<boolean>
   /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
   isReady: ComputedRef<boolean>
-  /** `true` once the list answered that this caller is no administrator. */
-  isRefused: ComputedRef<boolean>
   /** `true` while a change is saved. */
   isPending: ComputedRef<boolean>
-  /** Why the last change failed, else why the list could not be read, else `null`. Reads never reject. */
+  /** Why the last change failed, else why the list could not be read (`forbidden` for a caller who is no administrator), else `null`. Reads never reject. */
   error: ComputedRef<BackendError | null>
   /**
    * Store a flag's override: on or off for everyone, its targets and its
@@ -124,42 +123,41 @@ export interface UseFlagAdminReturn {
  * `listFlags` and `setFlag` of `backend/flags.ts`. Every change is an
  * administrator's in person, takes a recent sign-in, and is recorded on the
  * activity trail. A caller who is no administrator reads an empty list and
- * `isRefused`.
+ * `forbidden` in `error`.
  *
  * @example
  * ```vue
  * <script setup lang="ts">
- * const { flags, setFlag } = useFlagAdmin()
+ * const { flags, setFlag } = useAdminFlags()
  * const { withReauthentication } = useReauthentication()
  * const pauseCheckout = (on: boolean) => withReauthentication(() => setFlag('pause_checkout', { enabled: on }))
  * </script>
  * ```
  */
-export function useFlagAdmin(options: UseFlagAdminOptions = {}): UseFlagAdminReturn {
-  const api = useBackendNamespace<FlagsApiRefs>('flags', 'useFlagAdmin', options.api)
+export function useAdminFlags(options: UseAdminFlagsOptions = {}): UseAdminFlagsReturn {
+  const api = useBackendNamespace<FlagsApiRefs>('flags', 'useAdminFlags', options.api)
   const auth = inject(ConvexAuthStateKey, null)
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
   const authLoading = computed(() => auth != null && auth.isLoading.value)
-  const read = useLiveQuery(api.listFlags, () => (signedOut.value ? 'skip' : {}))
+  const read = useAdminQuery(api.listFlags, () => (signedOut.value ? 'skip' : {}))
   const runSet = api.setFlag ? useMutation(api.setFlag) : null
   const actions = useActions({ signedOut: () => signedOut.value })
   const { isPending, run } = actions
-  if (!api.setFlag && diagnostics.enabled) console.warn('[nuxt-backend] useFlagAdmin(): the backend exports no `setFlag`: re-export it from backend/flags.ts with the rest of `flags.api`.')
+  if (!api.setFlag && diagnostics.enabled) console.warn('[nuxt-backend] useAdminFlags(): the backend exports no `setFlag`: re-export it from backend/flags.ts with the rest of `flags.api`.')
 
-  const combined = combineState({ reads: [read], session: { isLoading: authLoading }, actions: actions })
+  const combined = combineState({ reads: [read], session: { isLoading: authLoading }, actions: actions, refusalFirst: true })
   return {
     flags: computed(() => {
       if (authLoading.value) return undefined
-      if (signedOut.value || read.data.value === null) return []
+      if (signedOut.value || read.error.value?.code === 'forbidden') return []
       return read.data.value
     }),
     isLoading: combined.isLoading,
     isReady: combined.isReady,
-    isRefused: computed(() => !signedOut.value && read.data.value === null),
     isPending,
     error: combined.error,
     setFlag: (key, override) => run(async () => {
-      if (!runSet) throw new Error('[nuxt-backend] Changing a flag needs `setFlag` re-exported from setupFlags() in backend/flags.ts, or pass `{ api }` to useFlagAdmin().')
+      if (!runSet) throw new Error('[nuxt-backend] Changing a flag needs `setFlag` re-exported from setupFlags() in backend/flags.ts, or pass `{ api }` to useAdminFlags().')
       await runSet({ key, override })
     }),
   }

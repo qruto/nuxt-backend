@@ -8,7 +8,7 @@
  * own `<ReauthenticateDialog>` and lands on the activity trail. The console
  * shows it once the app has `backend/waitlist.ts`.
  *
- * Internal: the console's tab, built on `useWaitlistAdmin`.
+ * Internal: the console's tab, built on `useAdminWaitlist`.
  *
  * @internal
  */
@@ -38,7 +38,7 @@ onMounted(() => void tab.loadCaps())
     :aria-busy="waitlist.isLoading.value || undefined"
   >
     <p
-      v-if="waitlist.isRefused.value"
+      v-if="waitlist.error.value?.code === 'forbidden'"
       data-admin="refused"
       role="status"
     >

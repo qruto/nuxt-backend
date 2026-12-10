@@ -76,7 +76,7 @@ export interface RegisterPasskeyOptions {
  * passwordless actions the packaged composables and components are built
  * on. Internal: apps read the session with `useAuth`, sign in with
  * `useLoginFlow`, manage passkeys with `usePasskeys`, the account with
- * `useAccount` and a visit with `useAdmin`.
+ * `useAccount` and a visit with `useAdminDirectory`.
  *
  * @internal
  */

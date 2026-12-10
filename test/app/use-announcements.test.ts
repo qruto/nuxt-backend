@@ -6,12 +6,12 @@ import { makeFunctionReference } from 'convex/server'
 import { backendError } from '#hub/errors'
 import type { LiveAnnouncement } from '../../src/convex/email/announcements/index'
 import { createBackendMock, resetBackendMock } from 'nuxt-backend/test-utils'
-import { useAnnouncements, useAnnouncementsAdmin, type AnnouncementsApiRefs, type UseAnnouncementsReturn } from '../../src/runtime/email/composables/use-announcements'
+import { useAnnouncements, useAdminAnnouncements, type AnnouncementsApiRefs, type UseAnnouncementsReturn } from '../../src/runtime/email/composables/use-announcements'
 
 // useAnnouncements over the backend mock: the notices an administrator
 // published that the signed-in person sees, live, and their dismissal,
 // which takes a notice away at once and puts it back when the backend
-// refuses; and useAnnouncementsAdmin without the functions it calls.
+// refuses; and useAdminAnnouncements without the functions it calls.
 
 enableAutoUnmount(afterEach)
 afterEach(() => resetBackendMock())
@@ -103,10 +103,10 @@ describe('useAnnouncements', () => {
   })
 })
 
-describe('useAnnouncementsAdmin', () => {
+describe('useAdminAnnouncements', () => {
   it('rejects each change the backend does not export, naming the function to re-export', async () => {
     createBackendMock({ user: { role: 'admin' } })
-    const admin = await inPage(() => useAnnouncementsAdmin({ api: {} }))
+    const admin = await inPage(() => useAdminAnnouncements({ api: {} }))
     await expect(admin.publish({ message: 'x', expiresAt: Date.now() + DAY })).rejects.toThrow('`publishAnnouncement`')
     await expect(admin.end('a')).rejects.toThrow('`endAnnouncement`')
     await expect(admin.preview('a')).rejects.toThrow('`previewAnnouncement`')
@@ -121,9 +121,8 @@ describe('useAnnouncementsAdmin', () => {
   it('reads nothing for a visitor: no console, no refusal, no error', async () => {
     const backend = createBackendMock()
     backend.state.queries['email:getAnnouncementsConsole'] = null
-    const admin = await inPage(() => useAnnouncementsAdmin())
+    const admin = await inPage(() => useAdminAnnouncements())
     expect(admin.console.value).toBeNull()
-    expect(admin.isRefused.value).toBe(false)
     expect(admin.isLoading.value).toBe(false)
     expect(admin.error.value).toBeNull()
   })
@@ -134,7 +133,7 @@ describe('useAnnouncementsAdmin', () => {
     backend.stub('email:endAnnouncement', () => ({ ended: false }))
     backend.stub('email:sendAnnouncement', () => ({ sendAt: null }))
     backend.stub('email:cancelAnnouncement', () => ({ cancelled: true }))
-    const admin = await inPage(() => useAnnouncementsAdmin())
+    const admin = await inPage(() => useAdminAnnouncements())
     expect(admin.console.value).toBeUndefined()
     expect(admin.isLoading.value).toBe(true)
 

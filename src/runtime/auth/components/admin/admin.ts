@@ -1,6 +1,6 @@
 import { inject, nextTick, provide, ref, watch, type ComputedRef, type InjectionKey, type Ref } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
-import type { AdminUser, AdminWorkspace, UseAdminReturn } from '../../composables/use-admin'
+import type { AdminUser, AdminWorkspace, UseAdminDirectoryReturn } from '../../composables/use-admin-directory'
 import type { UseLabelsReturn } from '../../../core/composables/use-labels'
 import { focusedIn, returnFocus } from '../../../core/utils/focus-return'
 import { type SettingsMessage, useSettingsMessage } from '../../utils/settings-message'
@@ -12,7 +12,7 @@ export type AdminUserRow = AdminUser
 export type AdminWorkspaceRow = AdminWorkspace
 
 export interface AdminUsersSlotContext {
-  admin: UseAdminReturn
+  admin: UseAdminDirectoryReturn
   /** The page of accounts in view (empty while loading or when none match). */
   items: AdminUser[]
   isLoading: boolean
@@ -40,7 +40,7 @@ export interface AdminUsersSlots {
 }
 
 export interface AdminWorkspacesSlotContext {
-  admin: UseAdminReturn
+  admin: UseAdminDirectoryReturn
   /** The page of workspaces in view (empty while loading or when none match). */
   items: AdminWorkspace[]
   isLoading: boolean
@@ -130,7 +130,7 @@ export function provideAdminUsersView(view: AdminUsersView): AdminUsersView {
 /** @internal */
 export function useAdminUsersView(part: string): AdminUsersView {
   const view = inject(ADMIN_USERS_VIEW, null)
-  if (!view) throw new Error(`[nuxt-backend] <${part}> renders inside <AdminUsers>. To build one of your own, use useAdmin().`)
+  if (!view) throw new Error(`[nuxt-backend] <${part}> renders inside <AdminUsers>. To build one of your own, use useAdminDirectory().`)
   return view
 }
 
@@ -143,7 +143,7 @@ export function provideAdminWorkspacesView(view: AdminWorkspacesView): AdminWork
 /** @internal */
 export function useAdminWorkspacesView(part: string): AdminWorkspacesView {
   const view = inject(ADMIN_WORKSPACES_VIEW, null)
-  if (!view) throw new Error(`[nuxt-backend] <${part}> renders inside <AdminWorkspaces>. To build one of your own, use useAdmin({ list: 'workspaces' }).`)
+  if (!view) throw new Error(`[nuxt-backend] <${part}> renders inside <AdminWorkspaces>. To build one of your own, use useAdminDirectory({ list: 'workspaces' }).`)
   return view
 }
 

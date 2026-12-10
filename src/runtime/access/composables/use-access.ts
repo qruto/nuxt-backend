@@ -11,6 +11,7 @@ import { forgetInvite, keepInvite, keptInvite, takeInviteFromAddress } from '../
 import { onPageOpen } from '../../core/utils/page-open'
 import { diagnostics } from '../../core/utils/diagnostics'
 import { awaitable, useLiveQuery } from '../../core/utils/live-query'
+import { useAdminQuery } from '../../core/utils/admin-query'
 import { combineState } from '../../core/utils/state'
 import { useApiNamespace, useBackendNamespace } from '../../core/utils/namespace'
 import { usePageOrigin } from '../../core/utils/page-origin'
@@ -260,23 +261,21 @@ export function useInvite(options: UseInviteOptions = {}): UseInviteReturn {
   }
 }
 
-export interface UseAccessAdminOptions {
+export interface UseAdminAccessOptions {
   /** Override the injected `api.access` namespace. */
   api?: AccessApiRefs
 }
 
-export interface UseAccessAdminReturn {
+export interface UseAdminAccessReturn {
   /** The Access tab's data, live: the phase, the codes and links, the member tickets, the invitations by address. `null` for a caller who is no administrator, `undefined` while it is read. */
   console: ComputedRef<AccessConsole | null | undefined>
   /** `true` while it is first read. */
   isLoading: ComputedRef<boolean>
   /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
   isReady: ComputedRef<boolean>
-  /** `true` once the read answered that this caller is no administrator. */
-  isRefused: ComputedRef<boolean>
   /** `true` while a change is saved. */
   isPending: ComputedRef<boolean>
-  /** Why the last change failed, else why the read failed, else `null`. */
+  /** Why the last change failed, else why the read failed (`forbidden` for a caller who is no administrator), else `null`. */
   error: ComputedRef<BackendError | null>
   /** Move the app to a phase. Takes a recent sign-in. Rejects on failure. */
   setPhase: (phase: AccessPhase) => Promise<void>
@@ -293,21 +292,22 @@ export interface UseAccessAdminReturn {
  * change, the invite codes and access links, the member tickets, and
  * the invitations by address, through `backend/access.ts`. Every change is an
  * administrator's in person and takes a recent sign-in
- * (`useReauthentication().withReauthentication` asks for one).
+ * (`useReauthentication().withReauthentication` asks for one). A caller
+ * who is no administrator reads `null` and `forbidden` in `error`.
  */
-export function useAccessAdmin(options: UseAccessAdminOptions = {}): UseAccessAdminReturn {
-  const api = useBackendNamespace<AccessApiRefs>('access', 'useAccessAdmin', options.api)
+export function useAdminAccess(options: UseAdminAccessOptions = {}): UseAdminAccessReturn {
+  const api = useBackendNamespace<AccessApiRefs>('access', 'useAdminAccess', options.api)
   const auth = inject(ConvexAuthStateKey, null)
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
   const authLoading = computed(() => auth != null && auth.isLoading.value)
-  const read = useLiveQuery(api.getAccessConsole, () => (signedOut.value ? 'skip' : {}))
+  const read = useAdminQuery(api.getAccessConsole, () => (signedOut.value ? 'skip' : {}))
   const actions = useActions({ signedOut: () => signedOut.value })
   const { isPending, run } = actions
   const call = <A extends DefaultFunctionArgs, R>(ref: FunctionReference<'mutation', 'public', A, R> | undefined, name: string) => {
-    if (!ref && diagnostics.enabled) console.warn(`[nuxt-backend] useAccessAdmin(): the backend exports no \`${name}\`: re-export it from backend/access.ts with the rest of \`access.api\`.`)
+    if (!ref && diagnostics.enabled) console.warn(`[nuxt-backend] useAdminAccess(): the backend exports no \`${name}\`: re-export it from backend/access.ts with the rest of \`access.api\`.`)
     const mutate = ref ? useMutation(ref) : null
     return (args: A) => run(async () => {
-      if (!mutate) throw new Error(`[nuxt-backend] The Access tab needs \`${name}\` re-exported from setupAccess() in backend/access.ts, or pass \`{ api }\` to useAccessAdmin().`)
+      if (!mutate) throw new Error(`[nuxt-backend] The Access tab needs \`${name}\` re-exported from setupAccess() in backend/access.ts, or pass \`{ api }\` to useAdminAccess().`)
       return await mutate(args as never) as R
     })
   }
@@ -316,16 +316,15 @@ export function useAccessAdmin(options: UseAccessAdminOptions = {}): UseAccessAd
   const revoke = call(api.revokeInvite, 'revokeInvite')
   const admit = call(api.admitEmails, 'admitEmails')
 
-  const combined = combineState({ reads: [read], session: { isLoading: authLoading }, actions: actions })
+  const combined = combineState({ reads: [read], session: { isLoading: authLoading }, actions: actions, refusalFirst: true })
   return {
     console: computed(() => {
       if (authLoading.value) return undefined
-      if (signedOut.value) return null
+      if (signedOut.value || read.error.value?.code === 'forbidden') return null
       return read.data.value
     }),
     isLoading: combined.isLoading,
     isReady: combined.isReady,
-    isRefused: computed(() => !signedOut.value && read.data.value === null),
     isPending,
     error: combined.error,
     setPhase: async (phase) => {
