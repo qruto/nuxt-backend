@@ -116,7 +116,7 @@
       "to": "useLoginFlow()",
       "change": "reshaped",
       "section": "Composables take their subject first, and billing reads one query",
-      "note": "a step machine's `error` and `retryAfter` are read-only, `ComputedRef`s where 0.6 returned writable `Ref`s: call `reset()` or `goTo(step)` where a form set `error` to `null`",
+      "note": "a step machine's `error` and `retryAfter` are read-only, `ComputedRef`s where 0.6 returned writable `Ref`s: call `clearError()` where a form set `error` to `null`",
       "scope": [
         "app/**/*.{vue,ts}",
         "components/**/*.vue",
@@ -134,7 +134,7 @@
       "to": "useEmailChange()",
       "change": "reshaped",
       "section": "Composables take their subject first, and billing reads one query",
-      "note": "a step machine's `error` and `retryAfter` are read-only, `ComputedRef`s where 0.6 returned writable `Ref`s: call `reset()` where a form set `error` to `null`",
+      "note": "a step machine's `error` and `retryAfter` are read-only, `ComputedRef`s where 0.6 returned writable `Ref`s: call `clearError()` where a form set `error` to `null`",
       "scope": [
         "app/**/*.{vue,ts}",
         "components/**/*.vue",
@@ -152,7 +152,7 @@
       "to": "useWaitlist()",
       "change": "reshaped",
       "section": "Composables take their subject first, and billing reads one query",
-      "note": "a step machine's `error` and `retryAfter` are read-only, `ComputedRef`s where 0.6 returned writable `Ref`s: call `back()` where a form set `error` to `null`",
+      "note": "a step machine's `error` and `retryAfter` are read-only, `ComputedRef`s where 0.6 returned writable `Ref`s: call `clearError()` where a form set `error` to `null`",
       "scope": [
         "app/**/*.{vue,ts}",
         "components/**/*.vue",
@@ -170,7 +170,7 @@
       "to": "useReauthentication()",
       "change": "reshaped",
       "section": "Composables take their subject first, and billing reads one query",
-      "note": "a step machine's `error` and `retryAfter` are read-only, `ComputedRef`s where 0.6 returned writable `Ref`s: call `back()` where a form set `error` to `null`",
+      "note": "a step machine's `error` and `retryAfter` are read-only, `ComputedRef`s where 0.6 returned writable `Ref`s: call `clearError()` where a form set `error` to `null`",
       "scope": [
         "app/**/*.{vue,ts}",
         "components/**/*.vue",
@@ -196,7 +196,7 @@
         "composables/**/*.ts",
         "layouts/**/*.vue"
       ],
-      "match": "\\bbind\\.\\w+\\.value\\b",
+      "match": "v-bind=\"[^\"]*\\bbind\\.\\w+\\.value\"",
       "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
     }
   ]

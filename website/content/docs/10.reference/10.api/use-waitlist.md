@@ -215,9 +215,10 @@ The attributes and handlers custom markup spreads on its elements.
 | <a id="verify"></a> `verify` | () => `Promise`\<[`WaitlistPlace`](#waitlistplace) \| `null`\> | Check the code → `status` with the person's place (the address is on the list now). Resolves with the place, or `null` when the code failed (see `error`, `invalid_input` on `otp` for a wrong or expired code) or signed the person in. Never rejects. |
 | <a id="status-3"></a> `status` | (`token`) => `void` | Read the place behind a status link's token (the `/waitlist` page's fragment) → `status`. Live: it follows the list. |
 | <a id="leave"></a> `leave` | () => `Promise`\<`void`\> | Leave the list: the entry and the launch-news contact are removed → `join`. Never rejects. |
-| <a id="back"></a> `back` | () => `void` | Back from `verify` to `join`. |
+| <a id="back"></a> `back` | () => `void` | Back from `verify` to `join`; a step on its way is dropped. |
+| <a id="clearerror"></a> `clearError` | () => `void` | Forget the last failure, where a form clears it as the person types. |
 | <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while a step's call runs. |
-| <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last step failed, or `null`. |
+| <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last step failed, or `null`. Read-only: `clearError()` or `back()` clears it. |
 | <a id="retryafter"></a> `retryAfter` | `ComputedRef`\<`number` \| `null`\> | Seconds until a rate-limited step can be retried; `null` for any other failure. |
 | <a id="bind"></a> `bind` | [`WaitlistBindings`](#waitlistbindings) | The attributes and handlers for markup of your own. |
 

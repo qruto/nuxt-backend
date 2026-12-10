@@ -45,7 +45,7 @@ navigation:
 | <a id="trustdevice"></a> `trustDevice` | `Ref`\<`boolean`\> | Whether this browser skips the `two-factor` step for thirty days once the code checks. |
 | <a id="passkeyrequired"></a> `passkeyRequired` | `ComputedRef`\<`boolean`\> | `true` on `passkey-offer` after a recovery: a passkey must be saved, and `skipPasskey()` does nothing. |
 | <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while a step's call runs. |
-| <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last step failed, or `null`: `invalid_input` on `email` for an address `validateEmail` refused, `rate_limited`, `forbidden` with reason `banned` for a banned account, … `reset()` clears it. |
+| <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last step failed, or `null`: `invalid_input` on `email` for an address `validateEmail` refused, `rate_limited`, `forbidden` with reason `banned` for a banned account, … Read-only: `clearError()`, `goTo()` or `reset()` clears it. |
 | <a id="retryafter"></a> `retryAfter` | `ComputedRef`\<`number` \| `null`\> | Seconds until a rate-limited step can be retried, for a countdown next to `error`; `null` when the last failure was not a rate limit or gave no wait. |
 | <a id="emailvalid"></a> `emailValid` | `ComputedRef`\<`boolean`\> | Whether the current email passes `validateEmail`. |
 | <a id="signinwithpasskey"></a> `signInWithPasskey` | () => `Promise`\<`void`\> | Sign in with a passkey already saved on this device, through the browser's passkey prompt. |
@@ -59,7 +59,8 @@ navigation:
 | <a id="recover"></a> `recover` | () => `Promise`\<`void`\> | Check `email` and `recoveryCode` for a passkey-only account → `passkey-offer` with `passkeyRequired`: the new passkey is saved before anything else. |
 | <a id="goto"></a> `goTo` | (`step`) => `void` | - |
 | <a id="bind"></a> `bind` | [`LoginBindings`](#loginbindings) | Attribute and handler bags for markup of your own, one per element: `emailInput`, `codeInput`, `submit`, `passkeyButton`, `back` and `status`. Spread each with `v-bind`; they carry the accessibility attributes the packaged form has. |
-| <a id="reset"></a> `reset` | () => `void` | Back to the opening step (`choose`, or the one `preferLastMethod` picks) with every field cleared. |
+| <a id="clearerror"></a> `clearError` | () => `void` | Forget the last failure, where a form clears it as the person types. |
+| <a id="reset"></a> `reset` | () => `void` | Back to the opening step (`choose`, or the one `preferLastMethod` picks) with every field cleared; a step on its way is dropped. |
 
 ***
 

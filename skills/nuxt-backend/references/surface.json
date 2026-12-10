@@ -1101,7 +1101,8 @@
         "backendTestAliases",
         "createBackendMock",
         "renderEmail",
-        "resetBackendMock"
+        "resetBackendMock",
+        "unawaited"
       ],
       "types": [
         "BackendMock",

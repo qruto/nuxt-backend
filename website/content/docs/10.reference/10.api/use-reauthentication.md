@@ -33,12 +33,13 @@ navigation:
 | <a id="email"></a> `email` | `ComputedRef`\<`string` \| `null`\> | The address the code goes to: the signed-in account's own, never one typed in. |
 | <a id="otp"></a> `otp` | `Ref`\<`string`\> | The code the person typed, for `verifyCode`. |
 | <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while a step's call runs. |
-| <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last step failed, or `null`: a closed passkey prompt (`invalid_input` on `passkey`), a wrong code, another account's passkey (`forbidden`, reason `other_account`), a rate limit. |
+| <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last step failed, or `null`: a closed passkey prompt (`invalid_input` on `passkey`), a wrong code, another account's passkey (`forbidden`, reason `other_account`), a rate limit. Read-only: `clearError()` or `back()` clears it. |
 | <a id="retryafter"></a> `retryAfter` | `ComputedRef`\<`number` \| `null`\> | Seconds until a rate-limited step can be retried; `null` otherwise. |
 | <a id="withpasskey"></a> `withPasskey` | () => `Promise`\<`void`\> | Sign in again with a passkey on this device. Never rejects: a failure stays in `error`. |
 | <a id="sendcode"></a> `sendCode` | () => `Promise`\<`void`\> | Email a code to the account's own address → `verify-code`. Never rejects. |
 | <a id="verifycode"></a> `verifyCode` | () => `Promise`\<`void`\> | Sign in again with the code. Never rejects. |
-| <a id="back"></a> `back` | () => `void` | Back to `choose`, the code cleared. |
+| <a id="back"></a> `back` | () => `void` | Back to `choose`, the code cleared; a step on its way is dropped. |
+| <a id="clearerror"></a> `clearError` | () => `void` | Forget the last failure, where a form clears it as the person types. |
 | <a id="cancel"></a> `cancel` | () => `void` | Stop waiting: what waits rejects with the `reauthentication_required` refusal, and the session stays as it was. |
 | <a id="reauthenticate"></a> `reauthenticate` | () => `Promise`\<`void`\> | Ask the person to sign in again now. Resolves once they did, with a fresh session and the token that names it; rejects with the `reauthentication_required` refusal when they cancel, and at once when no prompt is mounted to ask them (`<ReauthenticateDialog>`, or a component of your own with `prompt: true`). One request at a time: a second call waits on the same sign-in. |
 | <a id="withreauthentication"></a> `withReauthentication` | \<`T`\>(`action`) => `Promise`\<`T`\> | Run `action`. When the server refuses it as `reauthentication_required` (a sensitive action, and a sign-in older than it takes), ask the person to sign in again, then run it once more and settle with that. A cancelled sign-in rejects with the first refusal; any other failure rejects as it came. |
