@@ -53,7 +53,7 @@ run('Type resolution (arethetypeswrong)', 'pnpm', [
 // a build that silently did not happen would ship TypeScript sources instead
 // of declarations. The Convex half is different on purpose: `src/convex` ships
 // (the `./test` export is a Vite-only source file, like every official
-// component's) and `dist/convex` carries sourcemaps that resolve into it.
+// component's). No sourcemap ships anywhere.
 console.log('── Tarball contents ───────────────────────────')
 const files = execFileSync('tar', ['-tzf', tarball], { encoding: 'utf8' })
   .split('\n')
@@ -133,7 +133,7 @@ for (const file of files) {
   if (file.startsWith('package/src/runtime/') && !/^package\/src\/runtime\/(?:[a-z]+\/components\/.+\.(?:vue|css)|pages\/[^/]+\.vue)$/.test(file)) {
     problems.push(`src/runtime must not ship beyond the packaged .vue/.css components and pages (the module runtime is built into dist/runtime): ${file}`)
   }
-  if (file.endsWith('.map') && !file.startsWith('package/dist/convex/')) problems.push(`sourcemap outside dist/convex: ${file}`)
+  if (file.endsWith('.map')) problems.push(`ships a sourcemap: ${file}`)
   if (/\/\.env(?:\.|$)/.test(file) || file.endsWith('.log') || file.endsWith('.tgz')) problems.push(`must never ship: ${file}`)
 }
 
@@ -210,7 +210,7 @@ try {
     for (const p of problems) console.error(`  ✗ ${p}`)
     process.exit(1)
   }
-  console.log(`  ✓ ${files.length} entries · sources only under src/convex · maps only under dist/convex · no tests, no lifecycle scripts · devtools-client built (${devtools.length} assets, icons included)\n`)
+  console.log(`  ✓ ${files.length} entries · sources only under src/convex · no sourcemaps · no tests, no lifecycle scripts · devtools-client built (${devtools.length} assets, icons included)\n`)
 
   // ── Size ─────────────────────────────────────────────────────────────────────
   //
