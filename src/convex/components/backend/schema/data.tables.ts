@@ -1,0 +1,87 @@
+import { defineTable } from 'convex/server'
+import { v } from 'convex/values'
+
+/** A file's owner, as `storage.store` and `storage.claim` record it: an account, and the workspace whose members read it. */
+export const vFileOwner = v.object({ userId: v.string(), workspaceId: v.optional(v.string()) })
+
+/**
+ * Files (see `storage.ts`). `files` holds one owner record per file the
+ * app keeps: who owns it, whose quota counts it, its size and the type read
+ * from its bytes, and, while a claimed upload is still being checked, what
+ * the check looks for. `fileUsage` counts each quota holder's files and
+ * bytes in one row, so a check and a claim read and write the same document.
+ * `shareLinks` holds one link per shared row of the app's: the SHA-256 of
+ * its token, never the token.
+ */
+export const storageTables = {
+  files: defineTable({
+    /** The id the app holds and passes back. */
+    storageId: v.id('_storage'),
+    /** The copy served in its place once its metadata was stripped; absent while it is the file itself. */
+    servedId: v.optional(v.id('_storage')),
+    userId: v.string(),
+    workspaceId: v.optional(v.string()),
+    /** Whose quota counts it: the billing entity, or the workspace (else the account) the owner names. */
+    holder: v.string(),
+    /** Its size in bytes, after stripping once the check ran. */
+    size: v.number(),
+    /** The type read from its bytes; absent while a claimed upload waits for its check. */
+    contentType: v.optional(v.string()),
+    /** `checking` from a claim until the type check and stripping ran; `ready` once its URL may be served. */
+    status: v.union(v.literal('checking'), v.literal('ready')),
+    /** What the check of a claimed upload looks for. */
+    check: v.optional(v.object({ accept: v.array(v.string()), strip: v.boolean() })),
+    /** The SHA-256 of the bytes served, hex, once known: what a removed intimate image's identical copies are found by. */
+    sha256: v.optional(v.string()),
+    /** Set when an intimate-image removal named it while it was checked: the check blocks its stripped bytes and removes it with their copies. */
+    removal: v.optional(v.object({ decision: v.optional(v.id('reportDecisions')) })),
+    createdAt: v.number(),
+    /** When the app said it goes (`storage.expire`), epoch ms: the component's maintenance deletes it within the hour after. */
+    expiresAt: v.optional(v.number()),
+  })
+    .index('storageId', ['storageId'])
+    .index('expiresAt', ['expiresAt'])
+    .index('servedId', ['servedId'])
+    .index('sha256', ['sha256'])
+    .index('userId_workspaceId', ['userId', 'workspaceId'])
+    .index('workspaceId', ['workspaceId']),
+  fileUsage: defineTable({
+    holder: v.string(),
+    files: v.number(),
+    bytes: v.number(),
+  })
+    .index('holder', ['holder']),
+  /**
+   * The billing quota keys the file counts are registered under: `setupStorage`
+   * names them with each store and claim, so billing's quota reads (which run
+   * where storage's module may not be loaded) find the count by key.
+   */
+  quotaCounters: defineTable({
+    key: v.string(),
+    source: v.union(v.literal('files'), v.literal('bytes')),
+  })
+    .index('key', ['key']),
+  /**
+   * The URL clock: one row its cron moves every half hour. A query that
+   * signs a URL shorter than a day reads it and counts the expiry from it,
+   * so a live query runs again and its page holds fresh URLs before the old
+   * ones expire, and answers the same URL between steps.
+   */
+  urlClock: defineTable({
+    tickedAt: v.number(),
+  }),
+  shareLinks: defineTable({
+    /** The app's table the shared row is in. */
+    table: v.string(),
+    /** The shared row's id. */
+    rowId: v.string(),
+    /** The SHA-256 of the link's token, hex. */
+    tokenHash: v.string(),
+    /** Who turned it on. */
+    sharedBy: v.string(),
+    sharedAt: v.number(),
+  })
+    .index('table_rowId', ['table', 'rowId'])
+    .index('tokenHash', ['tokenHash'])
+    .index('sharedBy', ['sharedBy']),
+}

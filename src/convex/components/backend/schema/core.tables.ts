@@ -1,0 +1,103 @@
+import { defineTable } from 'convex/server'
+import { v } from 'convex/values'
+
+/** How a webhook delivery ended, as the delivery log records it. */
+export const vDeliveryOutcome = v.union(
+  v.literal('ok'),
+  v.literal('invalid_signature'),
+  v.literal('unknown_type'),
+  v.literal('handler_error'),
+  v.literal('duplicate'),
+  v.literal('oversized'),
+  v.literal('missing_secret'),
+)
+
+/**
+ * The webhook delivery log (see `webhooks.ts`) — powers redelivery dedupe and
+ * the DevTools Webhooks page, never a source of truth. A delivery whose
+ * signature verified gets a row in the `webhookDeliveries` ring; a request
+ * answered before any signature verified is counted in `webhookTallies`, one
+ * row per service and outcome; `webhookTrims` holds the ring's next trim.
+ */
+export const webhookTables = {
+  webhookDeliveries: defineTable({
+    service: v.string(),
+    /** The provider delivery id (webhook-id / svix-id header), truncated. */
+    deliveryId: v.string(),
+    type: v.optional(v.string()),
+    // The tallied outcomes stay in the union for rows written before they
+    // were tallied; the trim ages them out with the rest.
+    outcome: vDeliveryOutcome,
+    note: v.optional(v.string()),
+    receivedAt: v.number(),
+    /** When an administrator last asked the provider to send this delivery again (`replayWebhookDelivery`). */
+    replayedAt: v.optional(v.number()),
+  })
+    .index('receivedAt', ['receivedAt'])
+    .index('service_deliveryId', ['service', 'deliveryId'])
+    // Dedupe's lookup: the delivery's `ok` row, whatever else it holds.
+    .index('service_deliveryId_outcome', ['service', 'deliveryId', 'outcome']),
+  webhookTallies: defineTable({
+    service: v.string(),
+    outcome: v.union(
+      v.literal('invalid_signature'),
+      v.literal('duplicate'),
+      v.literal('oversized'),
+      v.literal('missing_secret'),
+    ),
+    /** The latest such request's delivery id header, truncated. */
+    deliveryId: v.string(),
+    type: v.optional(v.string()),
+    note: v.optional(v.string()),
+    /** Requests counted since the tally last went a day without one. */
+    count: v.number(),
+    /** When the latest one arrived. */
+    receivedAt: v.number(),
+  })
+    .index('service_outcome', ['service', 'outcome'])
+    .index('receivedAt', ['receivedAt']),
+  webhookTrims: defineTable({
+    /** When the scheduled trim runs; the first delivery after it schedules the next. */
+    dueAt: v.number(),
+  }),
+}
+
+/**
+ * The component's own housekeeping (see `maintenance.ts`): one row per
+ * maintenance task, with when its latest pass started and finished and how
+ * many rows it deleted. Health for DevTools, never a log.
+ */
+export const maintenanceTables = {
+  maintenanceTasks: defineTable({
+    task: v.string(),
+    /** When the latest pass started. */
+    startedAt: v.number(),
+    /** When the latest finished pass finished; absent until one has. */
+    finishedAt: v.optional(v.number()),
+    /** Rows the latest finished pass deleted; absent for a task that cannot count them. */
+    pruned: v.optional(v.number()),
+    /** Rows deleted since the task first ran. */
+    totalPruned: v.number(),
+    /** The error that ended the latest pass early; absent when it ran to the end. */
+    error: v.optional(v.string()),
+    /** Where a task that walks a table in order stopped, for the next pass to go on from (the orphan sweep's `_creationTime`). */
+    cursor: v.optional(v.number()),
+  })
+    .index('task', ['task']),
+}
+
+/**
+ * The alerts the backend raised (`alerts.ts`): one row per alert and period,
+ * so each fires once a day, or once a month for a monthly quota.
+ */
+export const monitoringTables = {
+  monitoringAlerts: defineTable({
+    /** The alert and its threshold: `email_quota:80`, `ai_spend`. */
+    alert: v.string(),
+    /** The period it fired for: `2026-10-27`, `2026-10`. */
+    period: v.string(),
+    at: v.number(),
+  })
+    .index('by_alert_and_period', ['alert', 'period'])
+    .index('by_at', ['at']),
+}
