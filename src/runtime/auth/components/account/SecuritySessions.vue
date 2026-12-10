@@ -87,3 +87,5 @@ const failed = computed(() => (props.sessions.sessions.value === undefined ? pro
     </button>
   </section>
 </template>
+
+<style src="./SecuritySessions.css"></style>

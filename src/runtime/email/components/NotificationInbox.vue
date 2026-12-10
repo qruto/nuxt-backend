@@ -103,3 +103,5 @@ const { t, errorMessage } = inbox.labels
     </div>
   </div>
 </template>
+
+<style src="./NotificationInbox.css"></style>

@@ -216,3 +216,7 @@ const { t, errorMessage, funnel, report, steps, breakdown, cohorts } = tab
     </template>
   </section>
 </template>
+
+<style src="./admin.css"></style>
+
+<style src="./AdminGrowth.css"></style>

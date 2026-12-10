@@ -93,11 +93,13 @@ export interface ModuleOptions {
    */
   devtools?: boolean
   /**
-   * The package's stylesheets (default `true`): the `--bk-*` tokens on
-   * `:root` and the styles of each detected capability's components, inside
-   * `@layer nuxt-backend`, so any rule of the app's wins. `false` loads no
-   * package CSS: the components keep their markup, `data-*` hooks and
-   * accessibility attributes, unstyled.
+   * The package's stylesheets (default `true`): the `--bk-*` tokens and
+   * the shared rules on every page, and each component's own styles in its
+   * chunk, for the capabilities the build detects; all inside
+   * `@layer nuxt-backend`, so any rule of the app's wins. `false` drops
+   * every package stylesheet from the client and server builds: the
+   * components keep their markup, `data-*` hooks and accessibility
+   * attributes, unstyled.
    */
   css?: boolean
   /**

@@ -81,3 +81,5 @@ const titleId = `${props.view.id}-title`
     </p>
   </dialog>
 </template>
+
+<style src="./admin.css"></style>

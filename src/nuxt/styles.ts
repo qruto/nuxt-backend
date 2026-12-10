@@ -1,16 +1,19 @@
-import { existsSync } from 'node:fs'
+import { existsSync, realpathSync } from 'node:fs'
 import { join } from 'node:path'
-import type { Resolver } from '@nuxt/kit'
+import { addVitePlugin, type Resolver } from '@nuxt/kit'
 import type { Nuxt } from '@nuxt/schema'
 import { resolveFunctionsDir } from '../aliases'
 import { BACKEND_FILE, backendFileOf, setsOption } from '../backend-file'
 import { UI_ENTRIES, UI_INTERNALS, UI_SHARED_STYLES, uiPath, type UiCapability } from '../ui/registry'
 
-// The package's stylesheets: the tokens, the shared rules, then one file per
-// component and part (src/ui/registry.ts), each inside `@layer nuxt-backend`
-// so any rule of the app's wins. Only the capabilities the app uses load
-// their files, a part the app swapped loads none, and `css: false` loads
-// nothing at all.
+// The package's stylesheets. The tokens and the shared rules load globally,
+// first in line; every other stylesheet belongs to one `.vue` file, which
+// loads it with `<style src>`, so it travels in that component's chunk and a
+// page carries only the rules of what it renders. A part the app swapped is
+// never imported, so its rules never load. Every rule sits inside
+// `@layer nuxt-backend`, so any rule of the app's wins. A Vite plugin empties
+// the stylesheets of the capabilities the app does not use, and every one
+// with `css: false`.
 
 /**
  * The capabilities whose stylesheets load, as the build sees the app: every
@@ -29,41 +32,51 @@ export async function styledCapabilities(rootDir: string): Promise<Set<UiCapabil
   return capabilities.add('notifications')
 }
 
+/** Each packaged file's capability, by its path under the runtime folder without the extension. */
+const CAPABILITIES = new Map([...UI_ENTRIES, ...UI_INTERNALS].map(entry => [uiPath(entry), entry.capability]))
+
+const slashed = (path: string) => path.replaceAll('\\', '/')
+
 /**
- * The stylesheets to load, by path under the runtime folder
- * (`core/components/tokens.css`, `billing/components/PricingPlanCard.css`), each with the registered
- * name it styles (shared ones have none). Only files that exist: a part with
- * no rules of its own has no stylesheet.
+ * Whether the build drops a module: a stylesheet under the runtime folder
+ * (a `.css` file, or a `.vue` file's style block) of a capability not in
+ * `styled`, or any of them when `styled` is `false` (`css: false`). A
+ * stylesheet with no row of its own (the admin family's) goes only with
+ * `css: false`.
  *
  * @internal
  */
-export function packageStylesheets(runtimeDir: string, capabilities: ReadonlySet<UiCapability>): Array<{ file: string, name?: string }> {
-  const shared = UI_SHARED_STYLES.filter(style => capabilities.has(style.capability)).map(style => ({ file: style.file }))
-  const own = [...UI_ENTRIES, ...UI_INTERNALS]
-    .filter(entry => capabilities.has(entry.capability))
-    .map(entry => ({ file: `${uiPath(entry)}.css`, name: entry.kind === 'internal' ? undefined : entry.name }))
-  return [...shared, ...own].filter(style => existsSync(join(runtimeDir, style.file)))
+export function dropsStylesheet(runtimeDirs: readonly string[], styled: ReadonlySet<UiCapability> | false): (id: string) => boolean {
+  const roots = runtimeDirs.map(dir => `${slashed(dir).replace(/\/$/, '')}/`)
+  return (id) => {
+    const [path = '', query = ''] = slashed(id).split('?')
+    const root = roots.find(candidate => path.startsWith(candidate))
+    if (!root) return false
+    if (!path.endsWith('.css') && !(path.endsWith('.vue') && /(?:^|&)type=style(?:&|$)/.test(query))) return false
+    if (styled === false) return true
+    const capability = CAPABILITIES.get(path.slice(root.length).replace(/\.(?:css|vue)$/, ''))
+    return capability !== undefined && !styled.has(capability)
+  }
 }
 
 /**
- * Add the package's stylesheets ahead of the app's own CSS, unless
- * `css: false`. Once the components resolve, a registered name the app
- * replaced with a component of its own (a swapped or ejected part) drops
- * its packaged stylesheet: the app's file styles it, and an ejected copy
- * brings its own.
+ * Load the tokens and the shared rules ahead of the app's own CSS, and empty
+ * the stylesheets the app does not use: those of an undetected capability,
+ * and every one with `css: false`, in the client and the server build alike.
  */
 export async function registerStyles(css: boolean | undefined, resolver: Resolver, nuxt: Nuxt): Promise<void> {
-  if (css === false) return
   const runtimeDir = resolver.resolve('./runtime')
-  const styles = packageStylesheets(runtimeDir, await styledCapabilities(nuxt.options.rootDir))
-  const paths = new Map(styles.map(style => [join(runtimeDir, style.file), style.name]))
-  nuxt.options.css.unshift(...paths.keys())
-  nuxt.hook('components:extend', (components) => {
-    const ours = runtimeDir.replaceAll('\\', '/')
-    const replaced = new Set(components
-      .filter(component => !component.filePath.replaceAll('\\', '/').startsWith(ours) && !component.filePath.includes('nuxt-backend/lazy/'))
-      .map(component => component.pascalName))
-    const dropped = [...paths].filter(([, name]) => name !== undefined && replaced.has(name)).map(([path]) => path)
-    if (dropped.length) nuxt.options.css = nuxt.options.css.filter(path => !dropped.includes(path))
+  // A linked package: Vite names its modules by their real path.
+  const real = existsSync(runtimeDir) ? realpathSync(runtimeDir) : runtimeDir
+  const drops = dropsStylesheet([...new Set([runtimeDir, real])], css === false ? false : await styledCapabilities(nuxt.options.rootDir))
+  // Before Vite's CSS plugin compiles it, so an emptied stylesheet leaves nothing behind.
+  addVitePlugin({
+    name: 'nuxt-backend:styles',
+    enforce: 'pre',
+    transform(_code, id) {
+      if (drops(id)) return { code: '', map: null }
+    },
   })
+  if (css === false) return
+  nuxt.options.css.unshift(...UI_SHARED_STYLES.map(style => join(runtimeDir, style.file)))
 }

@@ -30,3 +30,5 @@ const { t } = useLabels('pricing')
     </label>
   </p>
 </template>
+
+<style src="./PricingEmailOptOut.css"></style>

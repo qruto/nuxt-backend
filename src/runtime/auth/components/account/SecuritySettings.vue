@@ -225,3 +225,5 @@ provideSecuritySettingsContext({
     />
   </div>
 </template>
+
+<style src="./SecuritySettings.css"></style>

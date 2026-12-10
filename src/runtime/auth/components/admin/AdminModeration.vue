@@ -146,3 +146,5 @@ const filters = computed(() => [
     />
   </section>
 </template>
+
+<style src="./admin.css"></style>

@@ -49,3 +49,5 @@ const others = computed(() => data.value?.phases.filter(phase => phase !== data.
     </div>
   </section>
 </template>
+
+<style src="./admin.css"></style>

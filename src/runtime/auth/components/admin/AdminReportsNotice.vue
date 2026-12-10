@@ -55,3 +55,5 @@ const { t } = props.tab
     </p>
   </div>
 </template>
+
+<style src="./admin.css"></style>

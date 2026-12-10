@@ -132,3 +132,5 @@ const { t, errorMessage } = form.labels
     </p>
   </div>
 </template>
+
+<style src="./ContactForm.css"></style>

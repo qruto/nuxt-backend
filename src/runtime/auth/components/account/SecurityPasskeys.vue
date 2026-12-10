@@ -158,3 +158,5 @@ function keydown(event: KeyboardEvent, row: Passkey) {
     </div>
   </section>
 </template>
+
+<style src="./SecurityPasskeys.css"></style>

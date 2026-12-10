@@ -112,3 +112,5 @@ const { t } = withdrawal.labels
     </p>
   </div>
 </template>
+
+<style src="./WithdrawalButton.css"></style>

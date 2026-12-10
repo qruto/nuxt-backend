@@ -304,3 +304,5 @@ const { t, details, app, paths } = legal
     </nav>
   </article>
 </template>
+
+<style src="./LegalDocument.css"></style>

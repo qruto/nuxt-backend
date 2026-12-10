@@ -40,7 +40,8 @@ describe('eject', () => {
     expect(copy).toContain('from \'#backend/a11y\'')
     expect(copy).toContain('from \'#backend/runtime/billing/components/pricing-table\'')
     expect(copy).not.toMatch(/from '\.{1,2}\//)
-    expect(copy.trimEnd().endsWith('<style src="./PricingPlanCard.css"></style>')).toBe(true)
+    // The source's own <style src>, once: the copy beside it is the one it loads.
+    expect(copy.match(/<style src=[^>]*>/g)).toEqual(['<style src="./PricingPlanCard.css">'])
     const css = read('app/components/PricingPlanCard.css')
     expect(css.split('\n')[0]).toBe(`/* nuxt-backend eject: PricingPlanCard@${version} */`)
     expect(css).toContain('@layer nuxt-backend {')
@@ -48,6 +49,12 @@ describe('eject', () => {
 
   it('copies a part with no stylesheet of its own as its .vue alone', () => {
     expect(eject(root, 'AuthFormCode').written).toEqual(['app/components/AuthFormCode.vue'])
+    expect(read('app/components/AuthFormCode.vue')).not.toContain('<style')
+  })
+
+  it('keeps an admin part on the admin family\'s stylesheet, read from the package', () => {
+    expect(eject(root, 'AdminUserDrawer').written).toEqual(['app/components/AdminUserDrawer.vue'])
+    expect(read('app/components/AdminUserDrawer.vue').match(/<style src=[^>]*>/g)).toEqual(['<style src="#backend/runtime/auth/components/admin/admin.css">'])
   })
 
   it('copies a page to its path with the guard the module puts on it', () => {

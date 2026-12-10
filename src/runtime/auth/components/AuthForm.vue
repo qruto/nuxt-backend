@@ -233,3 +233,5 @@ provideAuthFormContext({
     />
   </div>
 </template>
+
+<style src="./AuthForm.css"></style>

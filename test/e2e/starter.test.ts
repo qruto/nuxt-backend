@@ -1,8 +1,10 @@
+import { existsSync, readFileSync } from 'node:fs'
 import { request as httpRequest } from 'node:http'
+import { join } from 'node:path'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
-import { $fetch, createPage, fetch, setup, url } from '@nuxt/test-utils/e2e'
+import { $fetch, createPage, fetch, setup, url, useTestContext } from '@nuxt/test-utils/e2e'
 import type { NuxtConfig } from '@nuxt/schema'
 import type { Page } from 'playwright-core'
 import type { BackendAppConfigInput } from '../../src/runtime/config'
@@ -516,6 +518,56 @@ describe('templates/starter, checked by axe-core (WCAG 2.2 A and AA)', { timeout
       await act?.(page)
       await page.waitForSelector(ready, { timeout: 15_000 })
       expect(await axeViolations(page)).toEqual([])
+    }
+    finally {
+      await page.close()
+    }
+  })
+})
+
+/** Every rule a page's HTML brings: its inline styles and the stylesheets it links. */
+async function pageCss(path: string): Promise<string> {
+  const html = await (await fetch(path)).text()
+  const publicDir = join(useTestContext().nuxt!.options.nitro.output!.dir!, 'public')
+  const inline = [...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(match => match[1]!)
+  const linked = [...html.matchAll(/<link[^>]+rel="stylesheet"[^>]*href="([^"]+)"/g)].map(match => join(publicDir, match[1]!)).filter(existsSync).map(file => readFileSync(file, 'utf8'))
+  return [...inline, ...linked].join('\n')
+}
+
+// Each component loads its own stylesheet (`<style src>`), so its rules
+// travel in its chunk: a page carries the tokens, the shared rules and what
+// it renders, and a client-side navigation brings the next page's rules
+// before its markup shows.
+describe('templates/starter, the package CSS per page', { timeout: 90_000 }, () => {
+  it('sends the sign-in page the tokens and the form\'s rules, and none of the pricing table\'s', async () => {
+    const login = await pageCss('/login')
+    expect(login).toContain('--bk-accent')
+    expect(login).toMatch(/\[data-auth=["']?form["']?\]/)
+    expect(login).not.toMatch(/\[data-pricing=["']?plan["']?\]/)
+    expect(await pageCss('/pricing')).toMatch(/\[data-pricing=["']?plan["']?\]/)
+  })
+
+  it('styles the plan cards the moment a client-side navigation puts them in the page', async () => {
+    const page = await createPage()
+    try {
+      await page.goto(url('/login'), { waitUntil: 'hydration' })
+      expect(await page.evaluate(() => [...document.styleSheets].some(sheet => [...sheet.cssRules].some(rule => rule.cssText.includes('data-pricing="plan"'))))).toBe(false)
+      // Read the card's padding in the same task that inserts it, before any paint.
+      await page.evaluate(() => {
+        const seen = window as unknown as { firstCard?: string }
+        new MutationObserver((_, observer) => {
+          const card = document.querySelector('[data-pricing="plan"]')
+          if (!card) return
+          seen.firstCard = getComputedStyle(card).paddingTop
+          observer.disconnect()
+        }).observe(document.body, { childList: true, subtree: true })
+        const app = (document.querySelector('#__nuxt') as unknown as { __vue_app__: { config: { globalProperties: { $router: { push: (to: string) => Promise<unknown> } } } } }).__vue_app__
+        void app.config.globalProperties.$router.push('/pricing')
+      })
+      await page.waitForFunction(() => (window as unknown as { firstCard?: string }).firstCard !== undefined, undefined, { timeout: 15_000 })
+      const settled = await page.$eval('[data-pricing="plan"]', card => getComputedStyle(card).paddingTop)
+      expect(settled).not.toBe('0px')
+      expect(await page.evaluate(() => (window as unknown as { firstCard?: string }).firstCard)).toBe(settled)
     }
     finally {
       await page.close()

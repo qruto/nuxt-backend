@@ -165,6 +165,8 @@ agent files and skills.
 | `<AccessDenied> #title, #message, #actions` | `<AccessDenied> #header, #default, #footer` | renamed | the heading, why, and the ways on |
 | `<SecuritySettings> #twoFactor` | `<SecuritySettings> #two-factor` | renamed | the authenticator app, kebab-case like every other slot |
 | `<SecuritySettings :sections> 'twoFactor'` | `<SecuritySettings :sections> 'two-factor'` | renamed | the section has its slot's name. It lists every `'twoFactor'` string in a file that renders `<SecuritySettings>` or names `SecuritySection`, wherever the list is built; a list built in another file needs a search of your own |
+| `every component's CSS on every page` | `a component's CSS with the component` | reshaped | a component loads its own stylesheet, in its chunk; the tokens and the shared rules stay on every page. Markup of your own that reuses a component's `data-*` hooks gets that component's rules only on a page that renders the component: style the hooks in your own CSS. Hooks in a stylesheet of yours are listed; markup that relies on the package rules needs a search of your own |
+| `an ejected admin component` | `<style src="#backend/runtime/auth/components/admin/admin.css">` | reshaped | the admin family's rules load with the packaged admin files: a copy that renders `data-admin` hooks outside one adds this line, which `eject` now writes |
 | `useWaitlistFormView()` | `injectWaitlistFormContext` | renamed |  |
 | `provideWaitlistFormView(context)` | `provideWaitlistFormContext` | renamed | the same argument |
 | `useAuthFormView(part)` | `injectAuthFormContext` | renamed | the same argument |

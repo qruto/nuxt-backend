@@ -49,3 +49,5 @@ const role = () => valueLabel(view.labels, 'profile', 'roles', view.context.valu
     </div>
   </div>
 </template>
+
+<style src="./ProfileIdentity.css"></style>

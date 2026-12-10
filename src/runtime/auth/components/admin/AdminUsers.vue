@@ -150,3 +150,5 @@ const busyList = computed(() => admin.isLoading.value || pages.turning.value !==
     />
   </section>
 </template>
+
+<style src="./admin.css"></style>

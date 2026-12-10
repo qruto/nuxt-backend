@@ -70,3 +70,5 @@ defineProps<{ tab: WaitlistTab, data: WaitlistConsole }>()
     </p>
   </section>
 </template>
+
+<style src="./admin.css"></style>

@@ -74,3 +74,5 @@ const context = computed<PastDueNoticeContext>(() => ({ message: t('message'), p
     </p>
   </aside>
 </template>
+
+<style src="./NoticePastDue.css"></style>

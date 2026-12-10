@@ -298,3 +298,5 @@ const statusText = computed(() => {
     </p>
   </div>
 </template>
+
+<style src="./WorkspaceSettings.css"></style>

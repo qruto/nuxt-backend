@@ -260,3 +260,7 @@ async function voidIt(rowId: string) {
     />
   </section>
 </template>
+
+<style src="./admin.css"></style>
+
+<style src="./AdminReferrals.css"></style>

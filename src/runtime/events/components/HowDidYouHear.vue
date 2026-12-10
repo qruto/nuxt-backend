@@ -184,3 +184,5 @@ async function finish(skip: boolean): Promise<void> {
     </p>
   </form>
 </template>
+
+<style src="./HowDidYouHear.css"></style>

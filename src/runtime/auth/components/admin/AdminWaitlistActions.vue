@@ -108,3 +108,5 @@ const state = (key: string) => props.tab.busy(key) ?? (selected.value.length ? u
     </button>
   </div>
 </template>
+
+<style src="./admin.css"></style>

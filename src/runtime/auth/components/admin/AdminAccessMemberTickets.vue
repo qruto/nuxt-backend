@@ -49,3 +49,5 @@ const rows = computed(() => (data.value?.memberTickets ?? []).map((ticket) => {
     />
   </section>
 </template>
+
+<style src="./admin.css"></style>

@@ -210,3 +210,7 @@ const { t, errorMessage, revenue, report, charts, reasons, costs } = tab
     </template>
   </section>
 </template>
+
+<style src="./admin.css"></style>
+
+<style src="./AdminRevenue.css"></style>

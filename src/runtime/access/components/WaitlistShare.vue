@@ -69,3 +69,5 @@ async function copy() {
     </p>
   </section>
 </template>
+
+<style src="./WaitlistShare.css"></style>

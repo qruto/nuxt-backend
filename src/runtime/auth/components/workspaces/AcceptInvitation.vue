@@ -156,3 +156,5 @@ const invited = computed(() => {
     </slot>
   </SingleRoot>
 </template>
+
+<style src="./AcceptInvitation.css"></style>

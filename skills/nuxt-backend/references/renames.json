@@ -1416,6 +1416,39 @@
     },
     {
       "release": "0.7.0",
+      "kind": "component",
+      "from": "every component's CSS on every page",
+      "to": "a component's CSS with the component",
+      "change": "reshaped",
+      "section": "Components say what happened, and `error` carries the failure",
+      "note": "a component loads its own stylesheet, in its chunk; the tokens and the shared rules stay on every page. Markup of your own that reuses a component's `data-*` hooks gets that component's rules only on a page that renders the component: style the hooks in your own CSS. Hooks in a stylesheet of yours are listed; markup that relies on the package rules needs a search of your own",
+      "scope": [
+        "app/**/*.{vue,ts,css}",
+        "components/**/*.{vue,css}",
+        "pages/**/*.vue",
+        "layouts/**/*.vue",
+        "assets/**/*.css"
+      ],
+      "match": "\\[data-(?:auth|pricing|account|security|profile|settings|workspace|billing|gift|notifications|admin|shell|legal)\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "component",
+      "from": "an ejected admin component",
+      "to": "<style src=\"#backend/runtime/auth/components/admin/admin.css\">",
+      "change": "reshaped",
+      "section": "Components say what happened, and `error` carries the failure",
+      "note": "the admin family's rules load with the packaged admin files: a copy that renders `data-admin` hooks outside one adds this line, which `eject` now writes",
+      "scope": [
+        "app/components/**/*.vue",
+        "components/**/*.vue"
+      ],
+      "match": "data-admin=",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
       "kind": "export",
       "from": "useWaitlistFormView()",
       "to": "injectWaitlistFormContext",

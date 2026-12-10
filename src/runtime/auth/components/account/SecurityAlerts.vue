@@ -77,3 +77,5 @@ const sentence = (alert: SignInAlert) => t(alert.recovery ? 'alertRecovery' : 'a
     </ul>
   </section>
 </template>
+
+<style src="./SecurityAlerts.css"></style>

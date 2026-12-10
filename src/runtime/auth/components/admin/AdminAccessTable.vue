@@ -63,3 +63,5 @@ defineProps<{ tab: AccessTab, hook: string, headers: string[], rows: AccessTable
     </tbody>
   </table>
 </template>
+
+<style src="./admin.css"></style>

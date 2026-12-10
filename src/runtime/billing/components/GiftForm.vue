@@ -250,3 +250,5 @@ async function submit() {
     </form>
   </div>
 </template>
+
+<style src="./GiftForm.css"></style>

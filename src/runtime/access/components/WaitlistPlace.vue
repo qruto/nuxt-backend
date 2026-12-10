@@ -124,3 +124,5 @@ const headline = computed(() => {
     </button>
   </section>
 </template>
+
+<style src="./WaitlistPlace.css"></style>

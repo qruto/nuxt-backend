@@ -132,3 +132,5 @@ const waitingFor = computed(() => (pending.value ? t('invoiceOpening') : pages.t
     </PagedList>
   </div>
 </template>
+
+<style src="./BillingHistory.css"></style>

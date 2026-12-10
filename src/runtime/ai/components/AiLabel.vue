@@ -66,3 +66,5 @@ const { t } = label.labels
     ><slot>{{ t('label') }}</slot></span>
   </span>
 </template>
+
+<style src="./AiLabel.css"></style>

@@ -87,3 +87,5 @@ const { t, data, sendAt, running, busy, id } = props.tab
     </div>
   </li>
 </template>
+
+<style src="./admin.css"></style>

@@ -123,3 +123,5 @@ const state = computed(() => (shell.isLoading.value ? 'loading' : 'ready'))
     </main>
   </div>
 </template>
+
+<style src="./AppShell.css"></style>

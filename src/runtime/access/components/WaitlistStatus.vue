@@ -186,3 +186,5 @@ const state = computed(() => {
     </template>
   </section>
 </template>
+
+<style src="./WaitlistStatus.css"></style>

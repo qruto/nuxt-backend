@@ -117,3 +117,5 @@ provideWaitlistFormContext({
     </slot>
   </div>
 </template>
+
+<style src="./WaitlistForm.css"></style>

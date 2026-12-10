@@ -9,9 +9,10 @@
 //   parent renders it by name, and Nuxt resolves the name to the app's.
 // - An `internal` file is a piece of a component or page, never registered.
 //
-// Every file has its stylesheet beside it (`<Name>.css`, its rules inside
-// `@layer nuxt-backend`), loaded when its capability is detected, unless
-// the app shadows the name (src/nuxt/styles.ts).
+// A file with rules of its own has its stylesheet beside it (`<Name>.css`,
+// its rules inside `@layer nuxt-backend`), which it loads with
+// `<style src>`, so the rules travel in its chunk. A capability the app
+// does not use has its stylesheets emptied (src/nuxt/styles.ts).
 
 /** The folder a file sits in, under src/runtime/. */
 export type UiFolder
@@ -28,7 +29,7 @@ export type UiFolder
     | 'events/components'
     | 'shell/components'
 
-/** What loads a file's stylesheet: `auth` is every app's, `billing` an app with a billing catalog, `notifications` an app with an inbox (`backend/notifications.ts`). */
+/** What keeps a file's stylesheet: `auth` is every app's, `billing` an app with a billing catalog, `notifications` an app with an inbox (`backend/notifications.ts`). */
 export type UiCapability = 'auth' | 'billing' | 'notifications'
 
 /** One packaged `.vue` file. */
@@ -42,8 +43,6 @@ export interface UiEntry {
   parent?: string
   /** Registered lazily: its code is fetched when one first renders (src/nuxt/registry/ui.ts, `lazily`). */
   lazy?: true
-  /** It has no stylesheet of its own. */
-  unstyled?: true
   /** Registered globally, so Markdown in a Content page renders it by name (`::legal-processors`). */
   global?: true
   /**
@@ -60,7 +59,7 @@ export interface UiEntry {
 // shape the docs and the surface tests read every registered name in.
 const component = (entry: Omit<UiEntry, 'kind'>): UiEntry => ({ ...entry, kind: 'component' })
 const part = (entry: Omit<UiEntry, 'kind'>): UiEntry => ({ ...entry, kind: 'part' })
-const internal = (name: string, folder: UiFolder, capability: UiCapability, extra: Partial<UiEntry> = {}): UiEntry => ({ name, folder, kind: 'internal', capability, ...extra })
+const internal = (name: string, folder: UiFolder, capability: UiCapability): UiEntry => ({ name, folder, kind: 'internal', capability })
 
 /** Every packaged `.vue` file, components before their parts. */
 export const UI_ENTRIES: readonly UiEntry[] = [
@@ -128,18 +127,18 @@ export const UI_ENTRIES: readonly UiEntry[] = [
   part({ name: 'PricingCancelConfirm', parent: 'PricingTable', folder: 'billing/components', capability: 'billing' }),
   part({ name: 'PricingChangeConfirm', parent: 'PricingTable', folder: 'billing/components', capability: 'billing' }),
   part({ name: 'PricingEmailOptOut', parent: 'PricingTable', folder: 'billing/components', capability: 'billing' }),
-  component({ name: 'BillingCheckoutLink', folder: 'billing/components', capability: 'billing', unstyled: true }),
-  component({ name: 'BillingPortalLink', folder: 'billing/components', capability: 'billing', unstyled: true }),
+  component({ name: 'BillingCheckoutLink', folder: 'billing/components', capability: 'billing' }),
+  component({ name: 'BillingPortalLink', folder: 'billing/components', capability: 'billing' }),
   component({ name: 'BillingHistory', folder: 'billing/components', capability: 'billing', headless: 'useOrders' }),
   part({ name: 'BillingHistoryOrder', parent: 'BillingHistory', folder: 'billing/components', capability: 'billing' }),
   component({ name: 'UsageHistory', folder: 'billing/components', capability: 'billing', headless: 'useUsage' }),
   part({ name: 'UsageHistoryEvent', parent: 'UsageHistory', folder: 'billing/components', capability: 'billing' }),
   component({ name: 'UpgradePrompt', folder: 'billing/components', capability: 'billing' }),
   component({ name: 'CancelFlow', folder: 'billing/components', capability: 'billing' }),
-  part({ name: 'CancelFlowQuestion', parent: 'CancelFlow', folder: 'billing/components', capability: 'billing', unstyled: true }),
-  part({ name: 'CancelFlowOffer', parent: 'CancelFlow', folder: 'billing/components', capability: 'billing', unstyled: true }),
-  part({ name: 'CancelFlowConfirm', parent: 'CancelFlow', folder: 'billing/components', capability: 'billing', unstyled: true }),
-  part({ name: 'CancelFlowEnd', parent: 'CancelFlow', folder: 'billing/components', capability: 'billing', unstyled: true }),
+  part({ name: 'CancelFlowQuestion', parent: 'CancelFlow', folder: 'billing/components', capability: 'billing' }),
+  part({ name: 'CancelFlowOffer', parent: 'CancelFlow', folder: 'billing/components', capability: 'billing' }),
+  part({ name: 'CancelFlowConfirm', parent: 'CancelFlow', folder: 'billing/components', capability: 'billing' }),
+  part({ name: 'CancelFlowEnd', parent: 'CancelFlow', folder: 'billing/components', capability: 'billing' }),
   component({ name: 'WithdrawalButton', folder: 'billing/components', capability: 'billing' }),
   component({ name: 'GiftForm', folder: 'billing/components', capability: 'billing' }),
   component({ name: 'GiftList', folder: 'billing/components', capability: 'billing' }),
@@ -174,21 +173,21 @@ export const UI_ENTRIES: readonly UiEntry[] = [
   component({ name: 'ConnectionStatus', folder: 'data/components', capability: 'auth' }),
   component({ name: 'UploadField', folder: 'data/components', capability: 'auth' }),
   component({ name: 'NotificationInbox', folder: 'email/components', capability: 'notifications' }),
-  part({ name: 'NotificationInboxBell', parent: 'NotificationInbox', folder: 'email/components', capability: 'notifications', unstyled: true }),
-  part({ name: 'NotificationInboxItem', parent: 'NotificationInbox', folder: 'email/components', capability: 'notifications', unstyled: true }),
+  part({ name: 'NotificationInboxBell', parent: 'NotificationInbox', folder: 'email/components', capability: 'notifications' }),
+  part({ name: 'NotificationInboxItem', parent: 'NotificationInbox', folder: 'email/components', capability: 'notifications' }),
   component({ name: 'ContactForm', folder: 'email/components', capability: 'auth' }),
   component({ name: 'AppShell', folder: 'shell/components', capability: 'auth' }),
   part({ name: 'AccountMenu', parent: 'AppShell', folder: 'shell/components', capability: 'auth' }),
   part({ name: 'WorkspaceSwitcher', parent: 'AppShell', folder: 'shell/components', capability: 'auth' }),
   component({ name: 'AiLabel', folder: 'ai/components', capability: 'auth' }),
   // The legal pages' public parts, for a Content page of the app's: the tables read src/convex/auth/account/legal.ts, styled by LegalDocument.css.
-  component({ name: 'LegalProcessors', folder: 'shell/components', capability: 'auth', unstyled: true, global: true }),
-  component({ name: 'LegalStorage', folder: 'shell/components', capability: 'auth', unstyled: true, global: true }),
-  component({ name: 'LegalDetail', folder: 'shell/components', capability: 'auth', unstyled: true, global: true }),
-  component({ name: 'LegalVersion', folder: 'shell/components', capability: 'auth', unstyled: true, global: true }),
-  component({ name: 'LegalContactPoints', folder: 'shell/components', capability: 'auth', unstyled: true, global: true }),
-  component({ name: 'LegalModeration', folder: 'shell/components', capability: 'auth', unstyled: true, global: true }),
-  internal('ErrorPage', 'shell/components', 'auth', { unstyled: true }),
+  component({ name: 'LegalProcessors', folder: 'shell/components', capability: 'auth', global: true }),
+  component({ name: 'LegalStorage', folder: 'shell/components', capability: 'auth', global: true }),
+  component({ name: 'LegalDetail', folder: 'shell/components', capability: 'auth', global: true }),
+  component({ name: 'LegalVersion', folder: 'shell/components', capability: 'auth', global: true }),
+  component({ name: 'LegalContactPoints', folder: 'shell/components', capability: 'auth', global: true }),
+  component({ name: 'LegalModeration', folder: 'shell/components', capability: 'auth', global: true }),
+  internal('ErrorPage', 'shell/components', 'auth'),
   internal('PageFrame', 'shell/components', 'auth'),
 ]
 
@@ -208,7 +207,7 @@ export function uiEntry(name: string): UiEntry | undefined {
   return UI_ENTRIES.find(entry => entry.name === name)
 }
 
-/** The internals other files render, never registered: their stylesheets load with their component's. */
+/** The internals other files render, never registered: their stylesheets travel with their component's. */
 export const UI_INTERNALS: readonly UiEntry[] = [
   internal('NoticeImpersonation', 'shell/components', 'auth'),
   internal('NoticeMaintenance', 'shell/components', 'auth'),
@@ -216,8 +215,8 @@ export const UI_INTERNALS: readonly UiEntry[] = [
   internal('NoticeGift', 'shell/components', 'billing'),
   internal('NoticeAnnouncement', 'shell/components', 'auth'),
   internal('NoticePastDue', 'shell/components', 'billing'),
-  internal('GiftReceived', 'billing/components', 'billing', { unstyled: true }),
-  internal('GiftSent', 'billing/components', 'billing', { unstyled: true }),
+  internal('GiftReceived', 'billing/components', 'billing'),
+  internal('GiftSent', 'billing/components', 'billing'),
   internal('GateQuota', 'shell/components', 'billing'),
   internal('ListPager', 'core/components', 'auth'),
   internal('ConfirmDialog', 'core/components', 'auth'),
@@ -240,14 +239,14 @@ export const UI_INTERNALS: readonly UiEntry[] = [
   internal('ReportNotice', 'ai/components', 'auth'),
   internal('ReportAppeal', 'ai/components', 'auth'),
   internal('LegalDocument', 'shell/components', 'auth'),
-  internal('LegalDataMap', 'shell/components', 'auth', { unstyled: true }),
-  internal('LegalCompany', 'shell/components', 'auth', { unstyled: true }),
+  internal('LegalDataMap', 'shell/components', 'auth'),
+  internal('LegalCompany', 'shell/components', 'auth'),
   internal('ReferralLanding', 'billing/components', 'billing'),
   internal('ConsentPromptDialog', 'auth/components/account', 'auth'),
   internal('ConsentPromptItem', 'auth/components/account', 'auth'),
   internal('ConsentPromptAge', 'auth/components/account', 'auth'),
   internal('ConsentPromptStorage', 'auth/components/account', 'auth'),
-  internal('OnboardingStepActions', 'auth/components/account', 'auth', { unstyled: true }),
+  internal('OnboardingStepActions', 'auth/components/account', 'auth'),
   internal('KeepAccount', 'auth/components/account', 'auth'),
   internal('EmailUnsubscribe', 'email/components', 'auth'),
   internal('AdminAccessAdmissions', 'auth/components/admin', 'auth'),
@@ -281,12 +280,13 @@ export const UI_INTERNALS: readonly UiEntry[] = [
 ]
 
 /**
- * The stylesheets every packaged component reads, under
- * src/runtime/, in load order: the tokens first (they declare
- * the layer order), then the shared rules, then the admin family's.
+ * The stylesheets every page loads, under src/runtime/, in load order: the
+ * tokens first (they declare the layer order), then the rules every
+ * component shares. Every other stylesheet travels with its component; the
+ * admin family's (`auth/components/admin/admin.css`) with each admin file
+ * that renders a `data-admin` hook.
  */
-export const UI_SHARED_STYLES: ReadonlyArray<{ file: string, capability: UiCapability }> = [
-  { file: 'core/components/tokens.css', capability: 'auth' },
-  { file: 'core/components/shared.css', capability: 'auth' },
-  { file: 'auth/components/admin/admin.css', capability: 'auth' },
+export const UI_SHARED_STYLES: ReadonlyArray<{ file: string }> = [
+  { file: 'core/components/tokens.css' },
+  { file: 'core/components/shared.css' },
 ]

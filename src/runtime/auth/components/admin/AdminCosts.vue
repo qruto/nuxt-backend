@@ -131,3 +131,7 @@ const { t, errorMessage, costs, data } = tab
     </p>
   </section>
 </template>
+
+<style src="./admin.css"></style>
+
+<style src="./AdminCosts.css"></style>

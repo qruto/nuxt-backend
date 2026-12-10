@@ -168,3 +168,5 @@ const invalid = (field: string) => (notice.invalidField.value === field ? true :
     </button>
   </form>
 </template>
+
+<style src="./ReportNotice.css"></style>

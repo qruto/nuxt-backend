@@ -61,3 +61,5 @@ const { remember } = useOutcomeFocus(root, note, () => state.value === 'kept' ||
     <span v-bind="bind.status">{{ announcement }}</span>
   </div>
 </template>
+
+<style src="./KeepAccount.css"></style>

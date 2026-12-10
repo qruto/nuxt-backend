@@ -61,7 +61,7 @@
     font-size: 0.88rem;
   }
 
-  [data-gift='hint'],
+  :where([data-gift='form-root']) [data-gift='hint'],
   [data-gift='pass-hint'],
   [data-gift='pay-hint'] {
     margin: 0;

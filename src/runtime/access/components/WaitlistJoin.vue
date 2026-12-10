@@ -97,3 +97,5 @@ const question = (key: string) => view.questionLabels()?.[key] ?? key.charAt(0).
     </p>
   </form>
 </template>
+
+<style src="./WaitlistJoin.css"></style>

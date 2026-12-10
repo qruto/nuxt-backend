@@ -71,3 +71,5 @@ const { emails, label, email } = props.tab.admitForm
     </li>
   </ul>
 </template>
+
+<style src="./admin.css"></style>

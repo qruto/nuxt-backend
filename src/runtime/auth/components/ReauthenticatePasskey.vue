@@ -35,3 +35,5 @@ const { t } = view.labels
     </button>
   </section>
 </template>
+
+<style src="./ReauthenticatePasskey.css"></style>

@@ -220,3 +220,5 @@ const message = computed(() => context.value ? rich('low', { balance: h('span', 
     </p>
   </div>
 </template>
+
+<style src="./NoticeLowCredits.css"></style>

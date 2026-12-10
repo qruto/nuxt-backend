@@ -17,3 +17,5 @@ const view = injectAuthFormContext('AuthFormError')
     {{ view.errorText.value }}
   </p>
 </template>
+
+<style src="./AuthFormError.css"></style>

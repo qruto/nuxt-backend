@@ -93,3 +93,5 @@ const named = (id: string) => [view.partId(id, 'name'), view.partId(id, 'slug')]
     </form>
   </section>
 </template>
+
+<style src="./WorkspaceList.css"></style>

@@ -78,3 +78,7 @@ onMounted(() => void tab.loadCaps())
     <AdminTabDialogs :confirmation="tab.confirmation" />
   </section>
 </template>
+
+<style src="./admin.css"></style>
+
+<style src="./AdminWaitlist.css"></style>

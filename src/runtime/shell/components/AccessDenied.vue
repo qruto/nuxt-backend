@@ -164,3 +164,5 @@ const signedInAs = computed(() => (email.value ? rich('signedInAs', { email: h('
     </p>
   </section>
 </template>
+
+<style src="./AccessDenied.css"></style>

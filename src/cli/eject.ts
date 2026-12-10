@@ -92,16 +92,23 @@ export function closeMatches(target: string, names: readonly string[]): string[]
  * A packaged `.vue` file's imports as an app's copy reads them: the part
  * types and the accessibility helpers by their aliases (`#backend/parts`,
  * `#backend/a11y`), and every other file of the package's runtime through
- * `#backend/runtime`, which the module points at it.
+ * `#backend/runtime`, which the module points at it. A stylesheet it loads
+ * (`<style src>`) is read the same way, but for its own, copied beside it
+ * as `ownStylesheet`.
  */
-export function rewriteImports(text: string, source: string): string {
+export function rewriteImports(text: string, source: string, ownStylesheet?: string): string {
   const from = posix.dirname(source.replace(/^src\/runtime\//, ''))
-  return text.replace(/from '(\.{1,2}\/[^']+)'/g, (match, specifier: string) => {
-    const target = posix.normalize(posix.join(from, specifier))
-    if (target === 'parts') return 'from \'#backend/parts\''
-    if (target === 'core/a11y') return 'from \'#backend/a11y\''
-    return `from '#backend/runtime/${target}'`
-  })
+  const runtime = (specifier: string) => posix.normalize(posix.join(from, specifier))
+  return text
+    .replace(/from '(\.{1,2}\/[^']+)'/g, (match, specifier: string) => {
+      const target = runtime(specifier)
+      if (target === 'parts') return 'from \'#backend/parts\''
+      if (target === 'core/a11y') return 'from \'#backend/a11y\''
+      return `from '#backend/runtime/${target}'`
+    })
+    .replace(/<style src="(\.{1,2}\/[^"]+)"/g, (match, specifier: string) => ownStylesheet && posix.basename(specifier) === posix.basename(ownStylesheet)
+      ? match
+      : `<style src="#backend/runtime/${runtime(specifier)}"`)
 }
 
 /** The `definePageMeta` a packaged page's copy needs: the guard the module puts on its own page. */
@@ -178,13 +185,12 @@ function copyEmail(rootDir: string, found: Ejectable, stamp: string, write: Writ
   return undefined
 }
 
-/** A packaged `.vue` file as the app's copy holds it: stamped, its imports on the package's aliases, a page with its guard, and its stylesheet beside it. */
+/** A packaged `.vue` file as the app's copy holds it: stamped, its imports on the package's aliases, and a page with its guard. Its own `<style src>` names the stylesheet copied beside it. */
 function vueCopy(found: Ejectable, source: string, text: string, stamp: string): string {
-  let copy = `<!-- ${stamp} -->\n${rewriteImports(text, source)}`
+  let copy = `<!-- ${stamp} -->\n${rewriteImports(text, source, found.files.find(other => other.source.endsWith('.css'))?.destination)}`
   const meta = found.kind === 'page' ? pageMeta(found.target.slice('page:'.length)) : null
   if (meta) copy = copy.replace(/\ndefineOptions\(/, `\n${meta}\ndefineOptions(`)
-  const css = found.files.find(other => other.source.endsWith('.css'))
-  return css ? `${copy.trimEnd()}\n\n<style src="./${posix.basename(css.destination)}"></style>\n` : copy
+  return copy
 }
 
 /** The ejectable a target names, or the error that names the close matches. */

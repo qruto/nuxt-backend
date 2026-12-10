@@ -26,3 +26,5 @@ const view = injectAuthFormContext('AuthFormHeader')
     {{ view.title.value }}
   </h1>
 </template>
+
+<style src="./AuthFormHeader.css"></style>

@@ -33,3 +33,5 @@ const { t } = view.labels
     </button>
   </section>
 </template>
+
+<style src="./AuthFormUndeliverable.css"></style>

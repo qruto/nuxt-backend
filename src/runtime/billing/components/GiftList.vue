@@ -135,3 +135,5 @@ const id = (...parts: string[]) => [uid, ...parts].join('-')
     </section>
   </div>
 </template>
+
+<style src="./GiftList.css"></style>

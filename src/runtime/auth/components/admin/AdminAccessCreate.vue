@@ -84,3 +84,5 @@ const { kind, label, maxUses, expires } = props.tab.form
     </button>
   </div>
 </template>
+
+<style src="./admin.css"></style>

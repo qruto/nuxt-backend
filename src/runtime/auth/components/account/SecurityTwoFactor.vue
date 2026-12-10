@@ -111,3 +111,5 @@ const { twoFactorCode } = view
     </div>
   </section>
 </template>
+
+<style src="./SecurityTwoFactor.css"></style>
