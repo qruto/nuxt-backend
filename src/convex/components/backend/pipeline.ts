@@ -442,7 +442,7 @@ export const markEffectStep = mutation({
  * canceled for this one; a run that already started is no waiting run, so
  * a delivery during it schedules the next.
  */
-async function scheduleRunner(ctx: MutationCtx, handle: string, at: number): Promise<void> {
+export async function scheduleRunner(ctx: MutationCtx, handle: string, at: number): Promise<void> {
   const marker = await ctx.db.query('billingEffectRunners').first()
   const waiting = marker ? await ctx.db.system.get('_scheduled_functions', marker.scheduledId) : null
   if (marker && waiting?.state.kind === 'pending') {

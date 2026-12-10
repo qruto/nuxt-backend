@@ -852,14 +852,48 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         expect((await deliver(events.updated({ ...subscription, status: 'past_due' }))).status).toBe(200)
         await runScheduledNow()
         expect(await credits(ada)).toBe(397)
-        // February's month is not granted while it is past due.
-        vi.setSystemTime(Date.UTC(2027, 1, 1, 0, 1))
+        // The year's second month, from 10 February, is not granted while it is past due.
+        vi.setSystemTime(Date.UTC(2027, 1, 10, 12, 1))
         await t.action(internalFn('billing:startFreePlan'), { entityId: ada.workspaceId! })
         expect(await credits(ada)).toBe(397)
         // Paid again: the month's credits land.
         expect((await deliver(events.updated(subscription))).status).toBe(200)
         await runScheduledNow()
         expect(await credits(ada)).toBe(400)
+      }
+      finally {
+        vi.useRealTimers()
+      }
+    })
+
+    test('grants a yearly plan started on the 31st its twelve months, each once by its own start, never by the calendar\'s', async () => {
+      const start = Date.UTC(2027, 0, 31, 12)
+      vi.useFakeTimers({ toFake: ['setTimeout', 'Date'], now: start })
+      try {
+        const ada = await freeAda()
+        const subscription = events.yearly(ada.workspaceId!)
+        api.subscriptions[String(subscription.id ?? subscription.subscription_id)] = subscription
+        expect((await deliver(events.created(subscription))).status).toBe(200)
+        await runScheduledNow()
+        const cycle = () => t.action(internalFn('billing:startFreePlan'), { entityId: ada.workspaceId! })
+        for (let month = 1; month <= 12; month++) {
+          await spend(ada, 3)
+          // The 1st of a calendar month falls inside the period's month that began on the last day of the one before: nothing new.
+          vi.setSystemTime(Date.UTC(2027, month, 1, 0, 30))
+          await cycle()
+          await cycle()
+          expect(await credits(ada)).toBe(397)
+          if (month === 12) break
+          // The period's next month starts on the month's last day (28 February, 31 March, 30 April...), an hour later than the period did.
+          vi.setSystemTime(Date.UTC(2027, month + 1, 0, 13))
+          await cycle()
+          await cycle()
+          expect(await credits(ada)).toBe(400)
+        }
+        // Twelve months granted; the year's end grants none until its renewal lands.
+        vi.setSystemTime(Date.UTC(2028, 0, 31, 13))
+        await cycle()
+        expect(await credits(ada)).toBe(397)
       }
       finally {
         vi.useRealTimers()

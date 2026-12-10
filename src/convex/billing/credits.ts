@@ -2,6 +2,7 @@ import { eventsIngest } from '@polar-sh/sdk/funcs/eventsIngest.js'
 import type { Auth } from 'convex/server'
 import { BILLING_ACCESS, type BillingContext } from './context.js'
 import type { BillingEntitlements } from './entitlements.js'
+import { createLedgerMirror } from './ledger-mirror.js'
 import type { EventsIngestRequest, RunWriteCtx } from './types/base.js'
 import type { SpendReservation } from './types/records.js'
 import type { Billing } from './types/surface.js'
@@ -27,9 +28,11 @@ function holdArgs(hold: number | undefined): { hold?: number } {
 
 /** Prepaid credits: reserve, settle, release, spend and refund. */
 export function createCredits(
-  { provider, adapter, reads, components, cache, resolveMeter, requireEntity, unwrapProvider }: BillingContext,
+  context: BillingContext,
   { refreshEntitlements }: BillingEntitlements,
 ) {
+  const { provider, adapter, reads, components, cache, resolveMeter, requireEntity, unwrapProvider } = context
+  const mirror = createLedgerMirror(context)
   /**
    * The caller's billing entity, for a spend or refund without an explicit
    * `userId`, or the refusal: `unauthenticated` when nobody is signed in
@@ -157,7 +160,7 @@ export function createCredits(
     // Where the backend keeps the records the cache is the record: closing the reservation is the spend, and the usage history keeps it.
     if (!adapter) await ingestSpend(ctx, reservation, { name, value, property: meter?.property }, options)
     if (reservation.reserved) await closeSpent(ctx, reservation, value)
-    if (adapter && reservation.meterId) await ctx.runMutation(components.backend.records.recordUsage, { userId: reservation.entityId, meterId: reservation.meterId, name, amount: value, externalId: reservation.externalId })
+    if (adapter && reservation.meterId) await mirror.recordSpend(ctx, { userId: reservation.entityId, meterId: reservation.meterId, name, amount: value, externalId: reservation.externalId })
   }
 
   /**

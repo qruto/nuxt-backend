@@ -466,8 +466,20 @@ function orderFacts(row: OrderRow | null, next: OrderRow, incoming: IncomingOrde
   return { write: { kind: 'row', row: next }, ledger: [], effects: [], outcome: 'applied' }
 }
 
-/** Whether the stored subscription is behind an order of it: the order's own lines start where the row's period ends, or later. */
-const behind = (subscription: SubscriptionRow, order: OrderRow): boolean => subscription.currentPeriodEnd !== null && order.periodStart !== null && order.periodStart >= subscription.currentPeriodEnd
+/** How far an order's period s and its subscription's may differ and still be of one period. */
+const PERIOD_SKEW_MS = 60 * 60_000
+
+/**
+ * Whether the stored subscription is behind an order of it: the order's own
+ * lines start where the row's period ends, or later (a renewal); or they end
+ * past it, or name another product (a plan change paid before its own
+ * delivery: the year's charge while the row is still on the month). Granted
+ * under the row as it is, the credits would show the old period's end.
+ */
+const behind = (subscription: SubscriptionRow, order: OrderRow): boolean =>
+  (subscription.currentPeriodEnd !== null && order.periodStart !== null && order.periodStart >= subscription.currentPeriodEnd)
+  || (subscription.currentPeriodEnd !== null && order.periodEnd !== null && order.periodEnd > subscription.currentPeriodEnd + PERIOD_SKEW_MS)
+  || (order.productId !== null && order.productId !== subscription.productId)
 
 /**
  * Apply a paid order. `subscription` is the stored row of the order's
@@ -515,9 +527,6 @@ function subscriptionToRead(order: OrderRow, subscription: SubscriptionRow | nul
   if (order.subscriptionId === null) return null
   return subscription === null || behind(subscription, order) ? order.subscriptionId : null
 }
-
-/** How far an order's period may start before its subscription's and still be of that period. */
-const PERIOD_SKEW_MS = 60 * 60_000
 
 /**
  * What a paid order grants: a pack's credits, or a plan's under its

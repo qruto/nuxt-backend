@@ -6659,6 +6659,20 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         null | { email: string; kind: "user" | "workspace" },
         Name
       >;
+      markMirrored: FunctionReference<
+        "mutation",
+        "internal",
+        { externalIds: Array<string> },
+        null,
+        Name
+      >;
+      mirrorDrift: FunctionReference<
+        "query",
+        "internal",
+        { before: number },
+        { oldestAt: number | null; pending: number },
+        Name
+      >;
       orderOf: FunctionReference<
         "query",
         "internal",
@@ -6758,6 +6772,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           amount: number;
           externalId: string;
           meterId: string;
+          mirror?: { customerId: string; runner: string };
           name: string;
           userId: string;
         },
@@ -6829,6 +6844,19 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             | "ended";
           subscriptionId: string;
           trialEnd: null | number;
+        }>,
+        Name
+      >;
+      unmirroredUsage: FunctionReference<
+        "query",
+        "internal",
+        { limit: number },
+        Array<{
+          amount: number;
+          at: number;
+          customerId: string;
+          externalId: string;
+          name: string;
         }>,
         Name
       >;

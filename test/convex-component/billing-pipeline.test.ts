@@ -23,6 +23,7 @@ const catalog: Args['catalog'] = {
   credits: [
     { productId: 'prod_pro', meterId: 'credits', units: 100, source: 'plan', rollover: false },
     { productId: 'prod_pack', meterId: 'credits', units: 50, source: 'pack', rollover: true },
+    { productId: 'prod_pro_year', meterId: 'credits', units: 1200, source: 'plan', rollover: false },
   ],
 }
 
@@ -311,6 +312,34 @@ describe('applyDelivery: the ledger, in the same transaction', () => {
     const next = subscription({ currentPeriodStart: T0 + 30 * DAY, currentPeriodEnd: T0 + 60 * DAY, updatedAt: T0 + 30 * DAY })
     await apply('wh_2', [updated(next, T0 + 30 * DAY), paid(order({ id: 'ord_2', reason: 'subscription_cycle', periodStart: T0 + 30 * DAY, periodEnd: T0 + 60 * DAY, paidAt: T0 + 30 * DAY }), T0 + 30 * DAY)])
     expect(await balance()).toBe(100)
+  })
+
+  // Decided 2026-12-08: a prorated change from the month to the year grants the year's credits in full, and what is left of the month's lapses, on every provider.
+  test.each(['polar', 'stripe', 'dodo', 'creem'] as const)('%s: a prorated upgrade to the year grants the year\'s credits in full; the month\'s leftover lapses', async (provider) => {
+    await known('wh_1', subscription(), T0, [paid(order(), T0, provider)], provider)
+    await t.run(async (ctx) => {
+      const row = (await ctx.db.query('billingEntitlements').first())!
+      await ctx.db.patch('billingEntitlements', row._id, { meters: row.meters.map(meter => ({ ...meter, consumedUnits: 30, balance: meter.balance - 30 })) })
+    })
+    expect(await balance()).toBe(70)
+    // Changed ten days in: a new yearly period from the change, its charge prorated by the month's unused part.
+    const change = T0 + 10 * DAY
+    const year = subscription({ productId: 'prod_pro_year', currentPeriodStart: change, currentPeriodEnd: change + 365 * DAY, amount: 10000, updatedAt: change })
+    await apply('wh_2', [updated(year, change, provider), paid(order({ id: 'ord_change', productId: 'prod_pro_year', reason: 'subscription_update', amount: 9667, periodStart: change, periodEnd: change + 365 * DAY, paidAt: change }), change, provider)], { provider })
+    expect(await balance()).toBe(1200)
+    expect(await openGrants()).toEqual([[expect.stringContaining('ord_change'), 1200]])
+  })
+
+  // #281: the year's charge before the change's own delivery, the row still on the month. The order is read past the row's period, so the credits show the year's end.
+  test.each(['polar', 'stripe', 'dodo', 'creem'] as const)('%s: an upgrade\'s charge that lands before its change reads the subscription first, so the credits show the new period\'s end', async (provider) => {
+    await known('wh_1', subscription(), T0, [paid(order(), T0, provider)], provider)
+    const change = T0 + 10 * DAY
+    const year = subscription({ productId: 'prod_pro_year', currentPeriodStart: change, currentPeriodEnd: change + 365 * DAY, amount: 10000, updatedAt: change })
+    const charge = paid(order({ id: 'ord_change', productId: 'prod_pro_year', reason: 'subscription_update', amount: 9667, periodStart: change, periodEnd: change + 365 * DAY, paidAt: change }), change, provider)
+    expect(await apply('wh_2', [charge], { provider })).toMatchObject({ claimed: false, refetch: [{ kind: 'subscription', id: 'sub_1' }] })
+    await apply('wh_2', [charge], { provider, reads: [asRead(updated(year, change, provider))] })
+    const meter = await t.run(async ctx => (await ctx.db.query('billingEntitlements').first())?.meters.find(entry => entry.meterId === 'credits'))
+    expect(meter).toMatchObject({ balance: 1200, cycleStart: change, cycleEnd: change + 365 * DAY })
   })
 
   test('the end of a paid plan lapses what is left of its credits', async () => {

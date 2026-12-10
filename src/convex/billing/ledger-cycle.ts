@@ -19,7 +19,7 @@ const LIVE_STATUSES = new Set(['active', 'trialing', 'past_due', 'paused'])
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-/** The month an instant falls in, `YYYY-MM` in UTC: the cycle's key. */
+/** The month an instant falls in, `YYYY-MM` in UTC: the free plan's key. */
 function monthOf(at: number): string {
   return new Date(at).toISOString().slice(0, 7)
 }
@@ -29,6 +29,40 @@ function nextMonth(at: number): number {
   const date = new Date(at)
   return Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1)
 }
+
+/**
+ * `months` whole months after `anchor`, in UTC, at the same time of day.
+ * A day the month lacks becomes its last: a year started on 31 January
+ * steps through 28 (or 29) February and 31 March, as the providers bill.
+ */
+export function addMonths(anchor: number, months: number): number {
+  const date = new Date(anchor)
+  const year = date.getUTCFullYear()
+  const month = date.getUTCMonth() + months
+  const last = new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
+  return Date.UTC(year, month, Math.min(date.getUTCDate(), last), date.getUTCHours(), date.getUTCMinutes(), date.getUTCSeconds(), date.getUTCMilliseconds())
+}
+
+/**
+ * The month of a subscription's period that `at` falls in: whole months
+ * stepped from the period's start, the last one cut at the period's end.
+ * `null` outside the period: before it starts, or once it ended and its
+ * renewal has not landed (the renewal's delivery starts the cycle again).
+ * A year holds twelve, whatever day it started on.
+ */
+export function monthOfPeriod(periodStart: number, periodEnd: number | null, at: number): { start: number, end: number } | null {
+  if (at < periodStart || (periodEnd !== null && at >= periodEnd)) return null
+  const from = new Date(periodStart)
+  const to = new Date(at)
+  let months = (to.getUTCFullYear() - from.getUTCFullYear()) * 12 + to.getUTCMonth() - from.getUTCMonth()
+  while (months > 0 && addMonths(periodStart, months) > at) months--
+  while (addMonths(periodStart, months + 1) <= at) months++
+  const end = addMonths(periodStart, months + 1)
+  return { start: addMonths(periodStart, months), end: periodEnd === null ? end : Math.min(end, periodEnd) }
+}
+
+/** One month the cycle grants: the plan's credits, the grant's key and the month's bounds, and for a subscription's month the order that pays for it. */
+type CycleMonth = NonNullable<ReturnType<typeof monthOfPlan>> & { externalId: string, start: number, end: number, paidBy?: { subscriptionId: string, since: number } }
 
 /** A yearly plan whose credits renew monthly: the cycle grants its months, its order grants none. */
 export function monthlyCycleOf(product: CatalogProduct): boolean {
@@ -89,52 +123,54 @@ export function createLedgerCycle(context: BillingContext, adapter: BillingAdapt
    * its subscription's order of this period, which the grant reads as it
    * lands.
    */
-  const monthlyCredits = async (ctx: RunWriteCtx, entityId: string): Promise<Array<NonNullable<ReturnType<typeof monthOfPlan>> & { paidBy?: { subscriptionId: string, since: number } }>> => {
+  const monthlyCredits = async (ctx: RunWriteCtx, entityId: string, now: number): Promise<CycleMonth[]> => {
     const live = (await reads.subscriptions(ctx, entityId)).filter(subscription => subscription.endedAt == null && LIVE_STATUSES.has(subscription.status))
     if (live.length === 0) {
       const free = context.catalogIds?.free ? monthOfPlan(productOf(freePlan?.productId)) : null
-      return free ? [free] : []
+      return free ? [{ ...free, externalId: `cycle:${entityId}:${free.key}:${monthOf(now)}`, start: Date.UTC(new Date(now).getUTCFullYear(), new Date(now).getUTCMonth(), 1), end: nextMonth(now) }] : []
     }
     return live.filter(subscription => subscription.status !== 'past_due' && monthlyCycleOf(productOf(subscription.productId))).flatMap((subscription) => {
       const month = monthOfPlan(productOf(subscription.productId))
-      const start = Date.parse(subscription.currentPeriodStart)
-      const since = (Number.isFinite(start) && start <= Date.now() ? start : Date.now()) - DAY_MS
-      return month ? [{ ...month, paidBy: { subscriptionId: subscription.id, since } }] : []
+      const periodStart = Date.parse(subscription.currentPeriodStart)
+      const periodEnd = subscription.currentPeriodEnd ? Date.parse(subscription.currentPeriodEnd) : null
+      const window = month && Number.isFinite(periodStart) ? monthOfPeriod(periodStart, periodEnd !== null && Number.isFinite(periodEnd) ? periodEnd : null, now) : null
+      // Keyed by the subscription and the month's start: the same month whenever the cycle runs, and a new one only where the period moved.
+      return month && window ? [{ ...month, ...window, externalId: `cycle:${subscription.id}:${window.start}`, paidBy: { subscriptionId: subscription.id, since: periodStart - DAY_MS } }] : []
     })
   }
 
   /**
-   * One month of the cycle for one entity, once per month by its key. The
-   * next month is scheduled before the grants, so a run that stops between
-   * them still has a successor; a run that grants nothing new (a second
-   * chain for the same entity meets the same keys) takes its successor
-   * back. Answers what the free plan's start answers: `started` the first
+   * One month of the cycle for one entity, once per month by its key: the
+   * free plan's calendar month, or a yearly plan's month of its own period
+   * (`cycle:<subscriptionId>:<month start>`). The next month is scheduled
+   * before the grants, at the earliest month's end, so a run that stops
+   * between them still has a successor; a run that grants nothing new (a
+   * second chain for the same entity meets the same keys) takes its
+   * successor back. Answers what the free plan's start answers: `started` the first
    * time (`first` runs then: the welcome credits), else `subscribed`.
    */
   const cycle = async (ctx: RunWriteCtx, entityId: string, first: () => Promise<void>): Promise<FreePlanStart> => {
     const isNew = (await ctx.runQuery(cache.getByUser, { userId: entityId })) === null
     await refreshEntitlements(ctx, entityId)
     if (isNew) await first()
-    const months = await monthlyCredits(ctx, entityId)
+    const now = Date.now()
+    const months = await monthlyCredits(ctx, entityId, now)
     if (months.length > 0) {
-      const now = Date.now()
       const { scheduler } = ctx as QueueCtx
-      const successor = await scheduler.runAt(nextMonth(now), cycleReference, { entityId })
-      const cycleStart = Date.UTC(new Date(now).getUTCFullYear(), new Date(now).getUTCMonth(), 1)
-      const keyOf = (month: { key: string }) => `cycle:${entityId}:${month.key}:${monthOf(now)}`
+      const successor = await scheduler.runAt(Math.min(...months.map(month => month.end)), cycleReference, { entityId })
       let granted = false
       for (const month of months) {
         const grant = await ctx.runMutation(ledger.grantCredits, {
           userId: entityId,
           meterId: month.meter,
           amount: month.units,
-          externalId: keyOf(month),
+          externalId: month.externalId,
           source: 'plan',
           rollover: month.rollover,
-          cycleStart,
-          cycleEnd: nextMonth(now),
+          cycleStart: month.start,
+          cycleEnd: month.end,
           // Each plan's month lapses the months before it, never another live plan's of this one.
-          keep: months.map(keyOf),
+          keep: months.map(each => each.externalId),
           ...(month.paidBy ? { paidBy: month.paidBy } : {}),
         })
         granted ||= grant.granted

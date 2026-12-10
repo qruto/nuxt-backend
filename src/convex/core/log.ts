@@ -77,6 +77,7 @@ export const LOG_CODES = {
   'billing.withdrawal_receipt_failed': 'An EU withdrawal went through at the provider, but its receipt email could not be sent; the activity trail holds its date and time.',
   'billing.consent_unrecorded': 'A renewing checkout was created, but the proof of its renewal consent could not be kept.',
   'billing.reverse_trial_failed': 'A new workspace stayed on the free plan: its reverse trial could not start.',
+  'billing.meter_mirror_failed': 'The provider\'s usage meter did not take spends of the credit ledger: a refusal it may lift is sent again in 10 minutes, one it will not leaves the spends pending, which `nuxt-backend doctor` reports. The ledger is the record, so balances stand.',
   'billing.effect_failed': 'What a billing delivery owes the rest of the app (the activity trail, an email, a gift, the app\'s billing:event hook) failed five times, or the runner that works it is not exported; the delivery itself is kept. `nuxt-backend doctor` lists the effects.',
   'billing.welcome_credits_unqueued': 'A new billing entity started on the free plan, but its welcome credits could not be queued.',
   'billing.welcome_credits_unsynced': 'Welcome credits were granted, but the balance could not be read back yet.',
