@@ -1,5 +1,5 @@
 import type { StoragePurpose } from '../convex/auth/account/consent.js'
-import type { SubprocessorKey } from '../convex/core/legal.js'
+import type { SubprocessorKey } from '../convex/auth/account/legal.js'
 import type { AppLabels } from '../convex/labels/index.js'
 
 /**

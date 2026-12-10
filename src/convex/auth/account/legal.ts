@@ -5,9 +5,9 @@
 // Convex runtime), so the pages, the labels they read and the docs lookups
 // read one table. Brand names live here as prose; every key is neutral.
 
-import { ACCOUNT_DATA_SOURCES, type AccountDataRecord, type AccountDataSourceKey } from '../auth/account/data.js'
-import type { StoragePurpose } from '../auth/account/consent.js'
-import { PUSH_WORKER_URL } from '../email/notifications/web-push.js'
+import { ACCOUNT_DATA_SOURCES, type AccountDataRecord, type AccountDataSourceKey } from './data.js'
+import type { StoragePurpose } from './consent.js'
+import { PUSH_WORKER_URL } from '../../email/notifications/web-push.js'
 
 // The capability names and states as the data registry and the health route carry them:
 // this file ships as source under src/convex, which src/capabilities does not.

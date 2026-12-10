@@ -16,7 +16,7 @@
  *
  * @internal
  */
-import type { LegalPageKey } from '../../../../convex/core/legal'
+import type { LegalPageKey } from '../../../../convex/auth/account/legal'
 import LegalCompany from './LegalCompany.vue'
 import LegalDataMap from './LegalDataMap.vue'
 import { useLegalDocument, useLegalHealth } from './legal'

@@ -1,5 +1,5 @@
 import { ACCOUNT_DATA_SOURCES, type AccountDataRecord } from '../../auth/account/data.js'
-import { BROWSER_STORAGE, type BrowserStorageItem, plainText, SUBPROCESSORS, type Subprocessor } from '../../core/legal.js'
+import { BROWSER_STORAGE, type BrowserStorageItem, plainText, SUBPROCESSORS, type Subprocessor } from '../../auth/account/legal.js'
 import type { LabelTree } from '../format.js'
 
 /** One label per key of a registry, each from its row: the registry's own words, plain. */
@@ -12,7 +12,7 @@ function rowLabels<K extends string, R, L extends Record<string, string>>(regist
  * `/legal/subprocessors`, `/legal/accessibility`), filled from
  * `appConfig.backend.legal`, the brand and the capabilities the app uses.
  * `data`, `processors` and `storage` are the registries' own words
- * (src/convex/auth/account/data.ts, src/convex/core/legal.ts) without their asides
+ * (src/convex/auth/account/data.ts, src/convex/auth/account/legal.ts) without their asides
  * on code: override a row like any other label.
  */
 const LEGAL_LABELS = {
@@ -153,7 +153,7 @@ const LEGAL_LABELS = {
   },
   // What each store of personal data holds, and how long, from the account-data registry.
   data: rowLabels(ACCOUNT_DATA_SOURCES, (source: AccountDataRecord) => ({ holds: plainText(source.holds), kept: plainText(source.retention) })),
-  // What each processor handles and where, from src/convex/core/legal.ts; its name is its own, never a label.
+  // What each processor handles and where, from src/convex/auth/account/legal.ts; its name is its own, never a label.
   processors: rowLabels(SUBPROCESSORS, (processor: Subprocessor) => ({ processes: plainText(processor.processes), location: plainText(processor.location) })),
   storageName: 'Name',
   storageKind: 'Kind',
@@ -173,7 +173,7 @@ const LEGAL_LABELS = {
     replay: 'Only once you allow session replay',
     analytics: 'Only once you allow analytics',
   },
-  // Each cookie and storage key the package sets, from src/convex/core/legal.ts.
+  // Each cookie and storage key the package sets, from src/convex/auth/account/legal.ts.
   storage: rowLabels(BROWSER_STORAGE, (item: BrowserStorageItem) => ({ why: plainText(item.why), lasts: plainText(item.lasts) })),
 } satisfies LabelTree
 

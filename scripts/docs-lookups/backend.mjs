@@ -15,7 +15,7 @@ import { ALL_BILLING_EVENTS, refreshesEntitlements } from '../../src/convex/bill
 import { ALL_EMAIL_EVENTS } from '../../src/convex/email/index.ts'
 import { BACKEND_EVENTS, deriveDeliveries, eventReaders } from '../../src/convex/events/catalog.ts'
 import { ACCOUNT_DATA_SOURCES, NO_PERSONAL_DATA } from '../../src/convex/auth/account/data.ts'
-import { BROWSER_STORAGE, dataMap, SUBPROCESSORS } from '../../src/convex/core/legal.ts'
+import { BROWSER_STORAGE, dataMap, SUBPROCESSORS } from '../../src/convex/auth/account/legal.ts'
 import { CAPABILITIES } from '../../src/capabilities/registry.ts'
 import { DEFAULT_LIMITS } from '../../src/convex/core/rate-limit.ts'
 import { UNSUBSCRIBE_ROUTE } from '../../src/convex/email/preferences/index.ts'
