@@ -7,7 +7,7 @@ import { BROWSER_STORAGE, browserStorageInUse, capabilityInUse, dataMap, type Da
 import { useBackendConfig } from '../../core/composables/use-backend-config'
 import { usePagePath } from '../../core/composables/use-page-path'
 import { type LabelGroupOverrides, useLabels } from '../../core/composables/use-labels'
-import { displayName } from '../../core/utils/format'
+import { type BackendError, failureOf } from '../../core/utils/backend-error'
 import { useLiveQuery } from '../../core/utils/live-query'
 import { useApiNamespace } from '../../core/utils/namespace'
 
@@ -171,6 +171,8 @@ export function useLegalDocument(page: LegalPageKey, health: Ref<Health | null |
 
   return {
     ...labels,
+    /** The words, as one `useLabels` return. */
+    labels,
     page,
     details,
     app,
@@ -226,6 +228,7 @@ export function useConsentVersions() {
     version: (kind: string): string | null => read.data.value?.documents?.find(document => document.kind === kind)?.version ?? null,
     isLoading: read.isLoading,
     isReady: read.isReady,
+    error: read.error,
   }
 }
 
@@ -238,13 +241,15 @@ export function useConsentVersions() {
  *
  * @internal
  */
-export function useLegalTable(labels: () => LabelGroupOverrides<'legal'> | undefined): LegalDocument {
-  const { data } = useLegalHealth()
-  return useLegalDocument('privacy', data, labels)
+export function useLegalTable(labels: () => LabelGroupOverrides<'legal'> | undefined): { document: LegalDocument, isLoading: ComputedRef<boolean>, isReady: ComputedRef<boolean>, error: ComputedRef<BackendError | null> } {
+  const health = useLegalHealth()
+  return {
+    document: useLegalDocument('privacy', health.data, labels),
+    isLoading: computed(() => health.status.value === 'pending' || health.status.value === 'idle'),
+    isReady: computed(() => health.status.value === 'success'),
+    error: computed(() => (health.error.value ? failureOf(health.error.value) : null)),
+  }
 }
-
-/** A detail `<LegalDetail>` prints. */
-export type LegalDetailField = 'company' | 'address' | 'contact' | 'dpo' | 'registration' | 'vat' | 'phone' | 'director' | 'capital' | 'mediator' | 'host'
 
 /** The host's name, address and phone in one line, once the app gives an address or a phone; `null` otherwise. */
 export function hostLineOf(host: { name?: string, address?: string, phone?: string } | undefined): string | null {
@@ -253,113 +258,7 @@ export function hostLineOf(host: { name?: string, address?: string, phone?: stri
 }
 
 /** A contact as a link: an address as `mailto:`, a URL as itself, anything else none. */
-function contactHref(contact: string): string | null {
+export function contactHref(contact: string): string | null {
   if (!/[\s/:]/.test(contact) && contact.indexOf('@') > 0 && contact.lastIndexOf('.') > contact.indexOf('@')) return `mailto:${contact}`
   return /^https?:\/\//i.test(contact) ? contact : null
-}
-
-/** What `<LegalDetail>` shows: the text, the link it is, and in development the note for an unset field. */
-export interface LegalDetailView {
-  text: string | null
-  href: string | null
-  /** The link leaves the site: it opens in a new tab. */
-  external: boolean
-  unsetNote: string | null
-}
-
-/**
- * One company detail from `appConfig.backend.legal`, as `<LegalDetail>`
- * prints it: the contact and the data protection officer as links when
- * they are an address or a URL, the mediator as its name, linking its site.
- *
- * @internal
- */
-export function useLegalDetail(field: () => LegalDetailField, overrides: () => LabelGroupOverrides<'legal'> | undefined): ComputedRef<LegalDetailView> {
-  const config = useBackendConfig()
-  const { t } = useLabels('legal', overrides)
-  return computed(() => {
-    const legal = config.legal ?? {}
-    const key = field()
-    const unset: LegalDetailView = { text: null, href: null, external: false, unsetNote: import.meta.dev ? t('unset', { fields: key }) : null }
-    if (key === 'host') {
-      const text = hostLineOf(legal.host)
-      return text ? { text, href: null, external: false, unsetNote: null } : unset
-    }
-    if (key === 'mediator') {
-      const name = legal.mediator?.name?.trim()
-      const url = legal.mediator?.url?.trim() || null
-      return name ? { text: name, href: url, external: Boolean(url), unsetNote: null } : unset
-    }
-    const text = legal[key]?.trim()
-    if (!text) return unset
-    const href = key === 'contact' || key === 'dpo' ? contactHref(text) : key === 'phone' ? `tel:${text.replace(/[^+\d]/g, '')}` : null
-    return { text, href, external: Boolean(href?.startsWith('http')), unsetNote: null }
-  })
-}
-
-/**
- * The version of one consent kind, as `<LegalVersion>` prints it, with the
- * development note for a kind the app does not declare.
- *
- * @internal
- */
-export function useLegalVersion(kind: () => string, overrides: () => LabelGroupOverrides<'legal'> | undefined): ComputedRef<{ text: string | null, unsetNote: string | null }> {
-  const versions = useConsentVersions()
-  const { t } = useLabels('legal', overrides)
-  return computed(() => {
-    const text = versions.version(kind())
-    return { text, unsetNote: !text && import.meta.dev && !versions.isLoading.value ? t('versionUnset', { kind: kind() }) : null }
-  })
-}
-
-/** One point of contact as `<LegalContactPoints>` lists it. */
-export interface LegalContactPoint {
-  /** Who it is for. */
-  key: 'authorities' | 'users'
-  contact: string
-  /** The contact as a link: `mailto:` for an address, the URL itself, or none. */
-  href: string | null
-}
-
-/**
- * The single points of contact the Digital Services Act asks every host to
- * name (Art. 11 for authorities, Art. 12 for the people who use the app),
- * from `appConfig.backend.legal.contactPoints`, the users' falling back to
- * `legal.contact`, with the languages answered in by name in the reader's
- * language.
- *
- * @internal
- */
-export function useLegalContactPoints(overrides: () => LabelGroupOverrides<'legal'> | undefined, except: () => ReadonlyArray<LegalContactPoint['key']> = () => []) {
-  const config = useBackendConfig()
-  const labels = useLabels('legal', overrides)
-  const points = computed<LegalContactPoint[]>(() => {
-    const declared = config.legal?.contactPoints
-    // A blank users' point is `legal.contact`, as `usersIsContact` reads it.
-    const found: Array<[LegalContactPoint['key'], string | undefined]> = [['authorities', declared?.authorities], ['users', declared?.users?.trim() || config.legal?.contact]]
-    return found.flatMap(([key, value]) => {
-      const contact = value?.trim()
-      return contact && !except().includes(key) ? [{ key, contact, href: contactHref(contact) }] : []
-    })
-  })
-  const languages = computed(() => (config.legal?.contactPoints?.languages ?? []).flatMap((code) => {
-    const tag = code.trim()
-    return tag ? [displayName(tag, 'language', labels.locale.value)] : []
-  }))
-  const app = computed(() => config.brand?.name || labels.t('thisApp'))
-  return { ...labels, points, languages, app }
-}
-
-/**
- * The automated tools that check content, from
- * `appConfig.backend.legal.moderation`, each with whether its verdict takes
- * effect on its own or waits for a person (DSA Art. 14).
- *
- * @internal
- */
-export function useLegalModeration(overrides: () => LabelGroupOverrides<'legal'> | undefined) {
-  const config = useBackendConfig()
-  const labels = useLabels('legal', overrides)
-  const tools = computed(() => (config.legal?.moderation ?? []).filter(tool => tool.name?.trim() && tool.checks?.trim()).map((tool, index) => ({ key: `tool:${index}`, name: tool.name.trim(), checks: tool.checks.trim(), decides: tool.decides === true })))
-  return { ...labels, tools }
 }

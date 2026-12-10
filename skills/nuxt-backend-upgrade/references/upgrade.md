@@ -35,6 +35,7 @@ agent files and skills.
 | `useReferralAdmin()` | `useAdminReferrals` |
 | `useAnnouncementsAdmin()` | `useAdminAnnouncements` |
 | `useInboxAdmin()` | `useAdminInbox` |
+| `LegalDetailView` | `UseLegalDetailReturn` |
 
 ## [The package requires Convex 1.49, and the workflow component moves to 0.5](https://nuxt-backend.dev/docs/ship/releases/upgrade#the-package-requires-convex-149-and-the-workflow-component-moves-to-05)
 
@@ -155,8 +156,16 @@ agent files and skills.
 | `provideBillingHistoryView(context)` | `provideBillingHistoryContext` | renamed | the same argument |
 | `usePricingView(part)` | `injectPricingTableContext` | renamed | the same argument |
 | `providePricingView(context)` | `providePricingTableContext` | renamed | the same argument |
-| `useContactPoints(labels, except)` | `useLegalContactPoints` | renamed | the same arguments |
-| `useModerationTools(labels)` | `useLegalModeration` | renamed | the same argument |
+| `useContactPoints(labels, except)` | `useLegalContactPoints` | reshaped | auto-imported now, so drop its import: it takes one options object, `useLegalContactPoints({ labels, except })`, each a value, ref or getter, and returns the words as `labels` beside `points`, `languages` and `app` |
+| `useModerationTools(labels)` | `useLegalModeration` | reshaped | auto-imported now, so drop its import: it takes `{ labels }`, a value, ref or getter, and returns the words as `labels` beside `tools` |
+| `useLegalDetail(field, labels)` | `useLegalDetail` | reshaped | auto-imported now, so drop its import: the labels go in an options object, `useLegalDetail(field, { labels })`, and the field may be a value, ref or getter |
+| `useLegalVersion(kind, labels)` | `useLegalVersion` | reshaped | auto-imported now, so drop its import: the labels go in an options object, `useLegalVersion(kind, { labels })`, the kind may be a value, ref or getter, and it returns `{ text, unsetNote, isLoading, isReady, error }`, each a ref, with `text` `undefined` while the versions load |
+| `LegalDetailView` | `UseLegalDetailReturn` | renamed |  |
+| `useClickSession(open, emit)` | — | removed | an ejected `<BillingCheckoutLink>` or `<BillingPortalLink>` calls `useBillingCheckoutLink(productIds, options)` or `useBillingPortalLink(options)`, whose `open` is the click handler and rejects on a failure, with `isPending` and `error` beside it |
+| `CancelFlowOptions` | `UseCancelFlowOptions` | renamed |  |
+| `useCancelFlow().running` | `useCancelFlow().action` | reshaped | `isPending` says whether an action runs, and `action` which one (`continue`, `cancel`, `accept` or `keep`, or `null`) |
+| `useCancelFlow().error` | `useCancelFlow().errorText` | reshaped | the sentence to show is `errorText`; `error` is the `BackendError`, `{ code, data, message }` |
+| `useWithdrawalButton().error` | `useWithdrawalButton().errorText` | reshaped | the sentence to show is `errorText`; `error` is the `BackendError`, `{ code, data, message }` |
 | `useInvitationLabels(part)` | `injectAcceptInvitationContext` | renamed | the same argument |
 | `provideInvitationLabels(labels)` | `provideAcceptInvitationContext` | renamed | the same argument |
 | `useUsageLabels()` | `injectUsageHistoryContext` | renamed |  |

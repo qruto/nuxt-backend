@@ -745,6 +745,12 @@
   },
   {
     "addImports": {
+      "name": "useConnectionStatus",
+      "from": "<src>/runtime/data/composables/use-connection-status"
+    }
+  },
+  {
+    "addImports": {
       "name": "useLoginFlow",
       "from": "<src>/runtime/auth/composables/use-login-flow"
     }
@@ -861,6 +867,36 @@
     "addImports": {
       "name": "useAdminReferrals",
       "from": "<src>/runtime/billing/composables/use-admin-referrals"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useBillingCheckoutLink",
+      "from": "<src>/runtime/billing/composables/use-billing-links"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useBillingPortalLink",
+      "from": "<src>/runtime/billing/composables/use-billing-links"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useUpgradePrompt",
+      "from": "<src>/runtime/billing/composables/use-upgrade-prompt"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useCancelFlow",
+      "from": "<src>/runtime/billing/components/cancel-flow"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useWithdrawalButton",
+      "from": "<src>/runtime/billing/components/withdrawal-button"
     }
   },
   {
@@ -1081,8 +1117,68 @@
   },
   {
     "addImports": {
+      "name": "useHowDidYouHear",
+      "from": "<src>/runtime/events/composables/use-how-did-you-hear"
+    }
+  },
+  {
+    "addImports": {
       "name": "useAppShell",
       "from": "<src>/runtime/shell/composables/use-app-shell"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useGate",
+      "from": "<src>/runtime/shell/composables/use-gate"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useBackendNotices",
+      "from": "<src>/runtime/shell/composables/use-backend-notices"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useAccessDenied",
+      "from": "<src>/runtime/shell/composables/use-access-denied"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useLegalProcessors",
+      "from": "<src>/runtime/shell/composables/use-legal"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useLegalStorage",
+      "from": "<src>/runtime/shell/composables/use-legal"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useLegalDetail",
+      "from": "<src>/runtime/shell/composables/use-legal"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useLegalVersion",
+      "from": "<src>/runtime/shell/composables/use-legal"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useLegalContactPoints",
+      "from": "<src>/runtime/shell/composables/use-legal"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useLegalModeration",
+      "from": "<src>/runtime/shell/composables/use-legal"
     }
   },
   {

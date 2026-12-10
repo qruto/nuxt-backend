@@ -1,10 +1,19 @@
-import { computed, type ComputedRef, ref, type Ref, useId } from 'vue'
+import { computed, type ComputedRef, type MaybeRefOrGetter, ref, type Ref, shallowRef, toValue, useId } from 'vue'
 import { busyAttributes } from '../../core/a11y'
 import { formatDate } from '../../core/utils/format'
 import { useBilling, type WithdrawalPeriod } from '../composables/use-billing'
 import { useLabels, type BackendLabels, type LabelOverrides, type UseLabelsReturn } from '../../core/composables/use-labels'
 import { useWithdrawal } from '../composables/use-withdrawal'
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
+
+export interface UseWithdrawalButtonOptions {
+  /** Copy, over `appConfig.backend.labels.withdrawal` and the translations. */
+  labels?: MaybeRefOrGetter<LabelOverrides<BackendLabels['withdrawal']> | undefined>
+  /** Called once the withdrawal was received, with when (epoch ms). */
+  onWithdrawn?: (at: number) => void
+  /** Called when the withdrawal failed. */
+  onError?: (error: BackendError) => void
+}
 
 /** `useWithdrawalButton()`: the EU withdrawal button's state, its actions and what its controls carry. */
 export interface UseWithdrawalButtonReturn {
@@ -16,8 +25,10 @@ export interface UseWithdrawalButtonReturn {
   isPending: ComputedRef<boolean>
   /** When the withdrawal was received, epoch ms, once it was. */
   withdrawnAt: Ref<number | null>
-  /** Why it failed, in the reader's words, or `null`. */
-  error: Ref<string | null>
+  /** Why the withdrawal failed, or `null`; when it has not, why the period could not be read. */
+  error: ComputedRef<BackendError | null>
+  /** Why the withdrawal failed, in the reader's words, or `null`. */
+  errorText: ComputedRef<string | null>
   /** The plan's name, the period's end and the receipt's time, in the reader's words. */
   text: ComputedRef<{ plan: string, until: string, at: string }>
   /** Open the confirm step: "Withdraw from contract here". */
@@ -38,16 +49,19 @@ export interface UseWithdrawalButtonReturn {
  * `useWithdrawal()`:
  * shown for a purchase inside its 14 days, to a billing manager, while
  * `setupBilling({ lifecycle: { withdrawal: true } })` is on. A confirm step,
- * then the server ends the plan and emails the receipt.
+ * then the server ends the plan and emails the receipt. A step machine:
+ * `confirm` never rejects, and a failed withdrawal stays on the confirm
+ * step with the reason in `error`.
  */
-export function useWithdrawalButton(options: { labels?: () => LabelOverrides<BackendLabels['withdrawal']> | undefined, onWithdrawn?: (at: number) => void, onError?: (error: BackendError) => void } = {}): UseWithdrawalButtonReturn {
+export function useWithdrawalButton(options: UseWithdrawalButtonOptions = {}): UseWithdrawalButtonReturn {
   const withdrawal = useWithdrawal()
   const { products } = useBilling()
-  const labels = useLabels('withdrawal', () => options.labels?.())
+  const labels = useLabels('withdrawal', () => toValue(options.labels))
   const { t, locale } = labels
   const base = useId()
   const confirming = ref(false)
-  const error = ref<string | null>(null)
+  // The thrown value, kept so its words come from the labels with the button's fallback.
+  const failure = shallowRef<unknown>(null)
   const period = withdrawal.period
 
   // In the app's language, else English, as the labels around it: never the visitor's runtime default.
@@ -58,14 +72,15 @@ export function useWithdrawalButton(options: { labels?: () => LabelOverrides<Bac
     confirming,
     isPending: withdrawal.isPending,
     withdrawnAt: withdrawal.withdrawnAt,
-    error,
+    error: computed(() => (failure.value !== null ? failureOf(failure.value) : withdrawal.error.value)),
+    errorText: computed(() => (failure.value === null ? null : labels.errorMessage(failure.value, t('failed')))),
     text: computed(() => ({
       plan: (period.value?.plan ? products.value?.[period.value.plan]?.name : undefined) ?? period.value?.plan ?? '',
       until: format(period.value?.endsAt),
       at: withdrawal.withdrawnAt.value === null ? '' : format(withdrawal.withdrawnAt.value, true),
     })),
     open: () => {
-      error.value = null
+      failure.value = null
       confirming.value = true
     },
     back: () => {
@@ -73,15 +88,15 @@ export function useWithdrawalButton(options: { labels?: () => LabelOverrides<Bac
     },
     confirm: async () => {
       if (withdrawal.isPending.value) return
-      error.value = null
+      failure.value = null
       try {
         const at = await withdrawal.withdraw()
         confirming.value = false
         options.onWithdrawn?.(at)
       }
-      catch (failure) {
-        error.value = labels.errorMessage(failure, t('failed'))
-        options.onError?.(failureOf(failure))
+      catch (thrown) {
+        failure.value = thrown
+        options.onError?.(failureOf(thrown))
       }
     },
     labels,

@@ -11,6 +11,7 @@ import { provideUsageHistoryContext, type UsageHistorySlotContext, type UsageHis
  * Metered consumption, event by event, straight from the provider's events
  * API — the same records that drew the credit balance down. Nothing is
  * mirrored locally, so this cannot disagree with what the customer is billed.
+ * The logic is `useUsage`, so markup of your own can do the same.
  *
  * `data-usage` attributes for styling, each event a `UsageHistoryEvent`
  * part, a slot for every region (each receives {@link UsageHistorySlotContext}),

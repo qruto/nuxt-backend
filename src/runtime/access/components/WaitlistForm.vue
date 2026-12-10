@@ -15,6 +15,7 @@ import type { BackendError } from '../../core/utils/backend-error'
  * replaced everywhere by a same-named component of the app's. A friend's
  * link the visitor came through is shown beside the form, and can be
  * dropped.
+ * The logic is `useWaitlist`, so markup of your own can do the same.
  *
  * The same steps run on the sign-in page, where a new address in early
  * access lands on `<AuthForm>`'s `waitlisted` step. The `/waitlist` page

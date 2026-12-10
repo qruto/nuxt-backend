@@ -1,4 +1,5 @@
 import { computed, type ComputedRef } from 'vue'
+import type { BackendError } from '../../core/utils/backend-error'
 import type { BillingApi } from '../composables/use-billing'
 import { usePagePath } from '../../core/composables/use-page-path'
 import { usePricing, type PricedPlan } from '../composables/use-pricing'
@@ -18,6 +19,10 @@ export interface UpgradeOffer {
   canManage: ComputedRef<boolean>
   /** `true` while the pricing loads. */
   isLoading: ComputedRef<boolean>
+  /** `true` once the pricing has been read. */
+  isReady: ComputedRef<boolean>
+  /** Why the pricing could not be read, or `null`: the action still opens the pricing page. */
+  error: ComputedRef<BackendError | null>
 }
 
 /**
@@ -35,7 +40,7 @@ export function useUpgradeOffer(offers: (plan: PricedPlan) => boolean, component
   const plan = computed(() => plans.value[0])
   // No pricing page (`pages.pricing: false`): no link, `''`.
   const href = computed(() => !pricingPath.value ? '' : plan.value ? `${pricingPath.value}?plan=${encodeURIComponent(plan.value.key)}` : pricingPath.value)
-  return { plans, plan, href, canManage, isLoading: pricing.isLoading }
+  return { plans, plan, href, canManage, isLoading: pricing.isLoading, isReady: pricing.isReady, error: pricing.error }
 }
 
 /** "Pro or Ultra": the plans' names joined in the locale's words (English without `@nuxtjs/i18n`). */

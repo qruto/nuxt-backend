@@ -207,6 +207,14 @@ describe('the client field renames', () => {
       finds: ['const { flags, setFlag } = useFlagAdmin()'],
       skips: ['const flags = useAdminFlags()', 'const on = useFlag(\'beta\')'],
     },
+    'useLegalDetail(field, labels)': {
+      finds: ['const detail = useLegalDetail(() => props.field, () => props.labels)', 'useLegalDetail(field, overrides)'],
+      skips: ['const detail = useLegalDetail(() => props.field, { labels: () => props.labels })', 'useLegalDetail(\'contact\')'],
+    },
+    'useLegalVersion(kind, labels)': {
+      finds: ['const version = useLegalVersion(() => props.kind, () => props.labels)'],
+      skips: ['const { text } = useLegalVersion(() => props.kind, { labels: () => props.labels })', 'useLegalVersion(\'terms\')'],
+    },
     'isRefused': {
       finds: [sfc('const access = useAccessAdmin()', '<p v-if="access.isRefused.value" />'), 'const { console, isRefused } = useWaitlistAdmin()'],
       skips: [sfc('const access = useAdminAccess()', '<p v-if="access.error.value?.code === \'forbidden\'" />')],

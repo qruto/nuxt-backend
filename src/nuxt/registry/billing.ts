@@ -21,6 +21,11 @@ export const commerce: readonly Composable[] = [
   { name: 'useReferrals', from: './runtime/billing/composables/use-referrals' },
   { name: 'useReferralInvite', from: './runtime/billing/composables/use-referral-invite' },
   { name: 'useAdminReferrals', from: './runtime/billing/composables/use-admin-referrals' },
+  { name: 'useBillingCheckoutLink', from: './runtime/billing/composables/use-billing-links' },
+  { name: 'useBillingPortalLink', from: './runtime/billing/composables/use-billing-links' },
+  { name: 'useUpgradePrompt', from: './runtime/billing/composables/use-upgrade-prompt' },
+  { name: 'useCancelFlow', from: './runtime/billing/components/cancel-flow' },
+  { name: 'useWithdrawalButton', from: './runtime/billing/components/withdrawal-button' },
 ]
 
 /** An amount as the billing pages show it. */

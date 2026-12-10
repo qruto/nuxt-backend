@@ -46,6 +46,14 @@ export interface UiEntry {
   unstyled?: true
   /** Registered globally, so Markdown in a Content page renders it by name (`::legal-processors`). */
   global?: true
+  /**
+   * A component's headless composable, when it is not `use<ComponentName>`:
+   * the public domain composable its logic already is (`<WaitlistForm>`
+   * runs `useWaitlist`).
+   */
+  headless?: string
+  /** Why a component has no registered headless composable yet, such as the shapes it waits for. */
+  pending?: string
 }
 
 // A component and a part are written as one object, its `name` first: the
@@ -56,7 +64,7 @@ const internal = (name: string, folder: UiFolder, capability: UiCapability, extr
 
 /** Every packaged `.vue` file, components before their parts. */
 export const UI_ENTRIES: readonly UiEntry[] = [
-  component({ name: 'AuthForm', folder: 'auth/components', capability: 'auth' }),
+  component({ name: 'AuthForm', folder: 'auth/components', capability: 'auth', pending: 'account and admin views' }),
   part({ name: 'AuthFormHeader', parent: 'AuthForm', folder: 'auth/components', capability: 'auth' }),
   part({ name: 'AuthFormChoose', parent: 'AuthForm', folder: 'auth/components', capability: 'auth' }),
   part({ name: 'AuthFormPasskey', parent: 'AuthForm', folder: 'auth/components', capability: 'auth' }),
@@ -71,48 +79,48 @@ export const UI_ENTRIES: readonly UiEntry[] = [
   part({ name: 'AuthFormPasskeyOffer', parent: 'AuthForm', folder: 'auth/components', capability: 'auth' }),
   part({ name: 'AuthFormAgreement', parent: 'AuthForm', folder: 'auth/components', capability: 'auth' }),
   part({ name: 'AuthFormError', parent: 'AuthForm', folder: 'auth/components', capability: 'auth' }),
-  component({ name: 'WaitlistForm', folder: 'access/components', capability: 'auth' }),
+  component({ name: 'WaitlistForm', folder: 'access/components', capability: 'auth', headless: 'useWaitlist' }),
   part({ name: 'WaitlistJoin', parent: 'WaitlistForm', folder: 'access/components', capability: 'auth' }),
   part({ name: 'WaitlistCode', parent: 'WaitlistForm', folder: 'access/components', capability: 'auth' }),
   part({ name: 'WaitlistPlace', parent: 'WaitlistForm', folder: 'access/components', capability: 'auth' }),
   part({ name: 'WaitlistShare', parent: 'WaitlistForm', folder: 'access/components', capability: 'auth' }),
-  component({ name: 'ReauthenticateDialog', folder: 'auth/components', capability: 'auth' }),
+  component({ name: 'ReauthenticateDialog', folder: 'auth/components', capability: 'auth', pending: 'account and admin views' }),
   part({ name: 'ReauthenticatePasskey', parent: 'ReauthenticateDialog', folder: 'auth/components', capability: 'auth' }),
   part({ name: 'ReauthenticateCode', parent: 'ReauthenticateDialog', folder: 'auth/components', capability: 'auth' }),
 
-  component({ name: 'ProfileSettings', folder: 'auth/components/account', capability: 'auth' }),
+  component({ name: 'ProfileSettings', folder: 'auth/components/account', capability: 'auth', pending: 'account and admin views' }),
   part({ name: 'ProfileIdentity', parent: 'ProfileSettings', folder: 'auth/components/account', capability: 'auth' }),
   part({ name: 'ProfileNameSection', parent: 'ProfileSettings', folder: 'auth/components/account', capability: 'auth' }),
   part({ name: 'ProfileEmailSection', parent: 'ProfileSettings', folder: 'auth/components/account', capability: 'auth' }),
   part({ name: 'ProfileLanguageSection', parent: 'ProfileSettings', folder: 'auth/components/account', capability: 'auth' }),
   part({ name: 'ProfilePreferencesSection', parent: 'ProfileSettings', folder: 'auth/components/account', capability: 'auth' }),
-  component({ name: 'SecuritySettings', folder: 'auth/components/account', capability: 'auth' }),
+  component({ name: 'SecuritySettings', folder: 'auth/components/account', capability: 'auth', pending: 'account and admin views' }),
   part({ name: 'SecurityPasskeys', parent: 'SecuritySettings', folder: 'auth/components/account', capability: 'auth' }),
   part({ name: 'SecurityTwoFactor', parent: 'SecuritySettings', folder: 'auth/components/account', capability: 'auth' }),
   part({ name: 'SecuritySessions', parent: 'SecuritySettings', folder: 'auth/components/account', capability: 'auth' }),
   part({ name: 'SecurityAlerts', parent: 'SecuritySettings', folder: 'auth/components/account', capability: 'auth' }),
-  component({ name: 'ConsentPrompt', folder: 'auth/components/account', capability: 'auth' }),
-  component({ name: 'OnboardingFlow', folder: 'auth/components/account', capability: 'auth' }),
+  component({ name: 'ConsentPrompt', folder: 'auth/components/account', capability: 'auth', pending: 'account and admin views' }),
+  component({ name: 'OnboardingFlow', folder: 'auth/components/account', capability: 'auth', pending: 'account and admin views' }),
   part({ name: 'OnboardingProfile', parent: 'OnboardingFlow', folder: 'auth/components/account', capability: 'auth' }),
   part({ name: 'OnboardingWorkspace', parent: 'OnboardingFlow', folder: 'auth/components/account', capability: 'auth' }),
   part({ name: 'OnboardingTeammates', parent: 'OnboardingFlow', folder: 'auth/components/account', capability: 'auth' }),
   part({ name: 'OnboardingPlan', parent: 'OnboardingFlow', folder: 'auth/components/account', capability: 'auth' }),
-  component({ name: 'ActivationChecklist', folder: 'events/components', capability: 'auth' }),
+  component({ name: 'ActivationChecklist', folder: 'events/components', capability: 'auth', headless: 'useActivation' }),
   component({ name: 'HowDidYouHear', folder: 'events/components', capability: 'auth' }),
-  component({ name: 'AccountData', folder: 'auth/components/account', capability: 'auth' }),
+  component({ name: 'AccountData', folder: 'auth/components/account', capability: 'auth', pending: 'account and admin views' }),
   part({ name: 'AccountExport', parent: 'AccountData', folder: 'auth/components/account', capability: 'auth' }),
   part({ name: 'AccountDeletion', parent: 'AccountData', folder: 'auth/components/account', capability: 'auth' }),
 
-  component({ name: 'WorkspaceSettings', folder: 'auth/components/workspaces', capability: 'auth' }),
+  component({ name: 'WorkspaceSettings', folder: 'auth/components/workspaces', capability: 'auth', pending: 'billing shapes' }),
   part({ name: 'WorkspaceList', parent: 'WorkspaceSettings', folder: 'auth/components/workspaces', capability: 'auth' }),
   part({ name: 'WorkspaceBilling', parent: 'WorkspaceSettings', folder: 'billing/components', capability: 'billing' }),
   part({ name: 'WorkspaceCredits', parent: 'WorkspaceSettings', folder: 'billing/components', capability: 'billing' }),
-  component({ name: 'AcceptInvitation', folder: 'auth/components/workspaces', capability: 'auth' }),
+  component({ name: 'AcceptInvitation', folder: 'auth/components/workspaces', capability: 'auth', pending: 'account and admin views' }),
   part({ name: 'AcceptInvitationActions', parent: 'AcceptInvitation', folder: 'auth/components/workspaces', capability: 'auth' }),
   component({ name: 'AuditLog', folder: 'events/components', capability: 'auth' }),
   part({ name: 'AuditLogEvent', parent: 'AuditLog', folder: 'events/components', capability: 'auth' }),
 
-  component({ name: 'PricingTable', folder: 'billing/components', capability: 'billing' }),
+  component({ name: 'PricingTable', folder: 'billing/components', capability: 'billing', pending: 'billing shapes' }),
   part({ name: 'PricingPeriodSwitch', parent: 'PricingTable', folder: 'billing/components', capability: 'billing' }),
   part({ name: 'PricingCurrencySelect', parent: 'PricingTable', folder: 'billing/components', capability: 'billing' }),
   part({ name: 'PricingPlanCard', parent: 'PricingTable', folder: 'billing/components', capability: 'billing' }),
@@ -122,9 +130,9 @@ export const UI_ENTRIES: readonly UiEntry[] = [
   part({ name: 'PricingEmailOptOut', parent: 'PricingTable', folder: 'billing/components', capability: 'billing' }),
   component({ name: 'BillingCheckoutLink', folder: 'billing/components', capability: 'billing', unstyled: true }),
   component({ name: 'BillingPortalLink', folder: 'billing/components', capability: 'billing', unstyled: true }),
-  component({ name: 'BillingHistory', folder: 'billing/components', capability: 'billing' }),
+  component({ name: 'BillingHistory', folder: 'billing/components', capability: 'billing', headless: 'useOrders' }),
   part({ name: 'BillingHistoryOrder', parent: 'BillingHistory', folder: 'billing/components', capability: 'billing' }),
-  component({ name: 'UsageHistory', folder: 'billing/components', capability: 'billing' }),
+  component({ name: 'UsageHistory', folder: 'billing/components', capability: 'billing', headless: 'useUsage' }),
   part({ name: 'UsageHistoryEvent', parent: 'UsageHistory', folder: 'billing/components', capability: 'billing' }),
   component({ name: 'UpgradePrompt', folder: 'billing/components', capability: 'billing' }),
   component({ name: 'CancelFlow', folder: 'billing/components', capability: 'billing' }),
@@ -135,12 +143,12 @@ export const UI_ENTRIES: readonly UiEntry[] = [
   component({ name: 'WithdrawalButton', folder: 'billing/components', capability: 'billing' }),
   component({ name: 'GiftForm', folder: 'billing/components', capability: 'billing' }),
   component({ name: 'GiftList', folder: 'billing/components', capability: 'billing' }),
-  component({ name: 'ReferralCard', folder: 'billing/components', capability: 'billing' }),
+  component({ name: 'ReferralCard', folder: 'billing/components', capability: 'billing', headless: 'useReferrals' }),
 
-  component({ name: 'AdminUsers', folder: 'auth/components/admin', capability: 'auth', lazy: true }),
+  component({ name: 'AdminUsers', folder: 'auth/components/admin', capability: 'auth', lazy: true, pending: 'account and admin views' }),
   part({ name: 'AdminUsersTable', parent: 'AdminUsers', folder: 'auth/components/admin', capability: 'auth' }),
   part({ name: 'AdminUserDrawer', parent: 'AdminUsers', folder: 'auth/components/admin', capability: 'auth' }),
-  component({ name: 'AdminWorkspaces', folder: 'auth/components/admin', capability: 'auth', lazy: true }),
+  component({ name: 'AdminWorkspaces', folder: 'auth/components/admin', capability: 'auth', lazy: true, pending: 'account and admin views' }),
   part({ name: 'AdminWorkspacesTable', parent: 'AdminWorkspaces', folder: 'auth/components/admin', capability: 'auth' }),
   part({ name: 'AdminWorkspaceDrawer', parent: 'AdminWorkspaces', folder: 'auth/components/admin', capability: 'auth' }),
   internal('AdminConsole', 'auth/components/admin', 'auth'),
@@ -213,7 +221,6 @@ export const UI_INTERNALS: readonly UiEntry[] = [
   internal('GateQuota', 'shell/components', 'billing'),
   internal('ListPager', 'core/components', 'auth'),
   internal('ConfirmDialog', 'core/components', 'auth'),
-  internal('AccessDeniedPage', 'shell/components', 'auth'),
   internal('FrameConnectionStatus', 'shell/components', 'auth'),
   internal('CancelConfirmGroup', 'billing/components', 'billing'),
   internal('PlanChangeConfirmGroup', 'billing/components', 'billing'),
@@ -221,10 +228,10 @@ export const UI_INTERNALS: readonly UiEntry[] = [
   internal('WorkspaceBillingPause', 'billing/components', 'billing'),
   internal('PricingPromotion', 'billing/components', 'billing'),
   internal('PagedList', 'core/components', 'auth'),
+  internal('ListTail', 'core/components', 'auth'),
   internal('FrameMain', 'shell/components', 'auth'),
   internal('AdminListFrame', 'auth/components/admin', 'auth'),
   internal('AdminDrawerFrame', 'auth/components/admin', 'auth'),
-  internal('AdminListTail', 'auth/components/admin', 'auth'),
   internal('AdminTabStatus', 'auth/components/admin', 'auth'),
   internal('AdminTabDialogs', 'auth/components/admin', 'auth'),
   internal('NoticeDeletion', 'shell/components', 'auth'),

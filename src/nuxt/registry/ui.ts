@@ -21,6 +21,15 @@ export function registerComponents(resolver: Resolver): void {
 /** The app shell every page sits in. */
 export const shell: readonly Composable[] = [
   { name: 'useAppShell', from: './runtime/shell/composables/use-app-shell' },
+  { name: 'useGate', from: './runtime/shell/composables/use-gate' },
+  { name: 'useBackendNotices', from: './runtime/shell/composables/use-backend-notices' },
+  { name: 'useAccessDenied', from: './runtime/shell/composables/use-access-denied' },
+  { name: 'useLegalProcessors', from: './runtime/shell/composables/use-legal' },
+  { name: 'useLegalStorage', from: './runtime/shell/composables/use-legal' },
+  { name: 'useLegalDetail', from: './runtime/shell/composables/use-legal' },
+  { name: 'useLegalVersion', from: './runtime/shell/composables/use-legal' },
+  { name: 'useLegalContactPoints', from: './runtime/shell/composables/use-legal' },
+  { name: 'useLegalModeration', from: './runtime/shell/composables/use-legal' },
 ]
 
 /** A backend error in words. */

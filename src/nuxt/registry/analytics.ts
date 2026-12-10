@@ -7,4 +7,5 @@ import type { Composable } from './shared'
 export const activation: readonly Composable[] = [
   { name: 'useOnboarding', from: './runtime/auth/composables/use-onboarding' },
   { name: 'useActivation', from: './runtime/events/composables/use-activation' },
+  { name: 'useHowDidYouHear', from: './runtime/events/composables/use-how-did-you-hear' },
 ]

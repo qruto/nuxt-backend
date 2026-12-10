@@ -38,7 +38,7 @@ const unit = useMeterUnit()
         v-bind="flow.busy('keep')"
         @click="flow.keep()"
       >
-        {{ flow.running.value === 'keep' ? t('keeping') : t('keep') }}
+        {{ flow.action.value === 'keep' ? t('keeping') : t('keep') }}
       </button>
     </template>
   </div>

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
-import { h } from 'vue'
+import { defineComponent, h, ref } from 'vue'
 import { ConvexError } from 'convex/values'
 import { createBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
 import Gate from '../../src/runtime/shell/components/Gate.vue'
@@ -37,7 +37,7 @@ async function mountBoundary(props: { feature?: string | string[] }, extra: Reco
   })
 }
 
-const shown = (wrapper: Awaited<ReturnType<typeof mountBoundary>>) => wrapper.find('[data-slot]').attributes('data-slot')
+const shown = (wrapper: { find: Awaited<ReturnType<typeof mountBoundary>>['find'] }) => wrapper.find('[data-slot]').attributes('data-slot')
 
 beforeEach(() => {
   backend = createBackendMock({ user: {} })
@@ -90,5 +90,22 @@ describe('<Gate feature>', () => {
     })
     expect(shown(withError)).toBe('error')
     expect(withError.find('[data-slot]').text()).toBe('unauthenticated')
+  })
+})
+
+describe('<Gate> given a feature after it was set up', () => {
+  it('stays closed: nothing was set up to read it', async () => {
+    backend.state.queries['billing:getFeatures'] = features
+    const feature = ref<string>()
+    const wrapper = await mountSuspended(defineComponent({
+      setup: () => () => h(Gate, { feature: feature.value }, {
+        default: () => h('p', { 'data-slot': 'allowed' }, 'allowed'),
+        fallback: () => h('p', { 'data-slot': 'fallback' }, 'fallback'),
+      }),
+    }))
+    expect(shown(wrapper)).toBe('allowed')
+    feature.value = 'premium'
+    await flushPromises()
+    expect(shown(wrapper)).toBe('fallback')
   })
 })

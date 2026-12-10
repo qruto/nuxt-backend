@@ -16,6 +16,7 @@ export const client: readonly Composable[] = [
   // Backend-neutral names over the base module's brand-named surface.
   { name: 'useConnectionState', from: './runtime/data/composables/base-aliases' },
   { name: 'useBackendClient', from: './runtime/data/composables/base-aliases' },
+  { name: 'useConnectionStatus', from: './runtime/data/composables/use-connection-status' },
 ]
 
 /** Full-text search over the app's own tables. */

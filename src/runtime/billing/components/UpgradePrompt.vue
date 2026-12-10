@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import { useAuth } from '../../auth/composables/use-auth'
-import { useLabels, type BackendLabels, type LabelOverrides } from '../../core/composables/use-labels'
-import { planNames, useUpgradeOffer } from '../utils/upgrade-offer'
+import { computed } from 'vue'
+import type { BackendLabels, LabelOverrides } from '../../core/composables/use-labels'
+import { useUpgradePrompt } from '../composables/use-upgrade-prompt'
+import { planNames } from '../utils/upgrade-offer'
 import { SingleRoot } from '../../core/utils/vnodes'
-import { coolingDown, coolDown, type UpgradePromptSlotContext, type UpgradePromptSlots } from './upgrade-prompt'
+import type { UpgradePromptSlotContext, UpgradePromptSlots } from './upgrade-prompt'
 
 /**
  * What someone whose plan lacks a feature sees: a sentence naming the plans
@@ -15,6 +15,7 @@ import { coolingDown, coolDown, type UpgradePromptSlotContext, type UpgradePromp
  * `feature_required` refusal's own `plans` can be handed over as they are.
  * A workspace member who manages none of its billing gets no link, and is
  * asked to ask an owner or admin instead.
+ * The logic is `useUpgradePrompt`, so markup of your own can do the same.
  *
  * The `fallback` of `<Gate feature>`: the gate decides whether the feature
  * is there, the prompt says how to get it. `data-upgrade` attributes for
@@ -59,28 +60,16 @@ const emit = defineEmits({
 })
 defineSlots<UpgradePromptSlots>()
 
-// The plans on sale that include the feature (or the ones named), in the
-// pricing's own order. A pricing that could not be read offers none: the
-// action still opens the pricing page.
-const offer = useUpgradeOffer((plan) => {
-  if (props.plans) return props.plans.includes(plan.key)
-  // A backend older than the app answers no keys: it offers no plan then, never fails.
-  return props.feature !== undefined && props.feature !== '' && (plan.featureKeys as string[] | undefined)?.includes(props.feature) === true
-}, 'UpgradePrompt')
-const { t, locale } = useLabels('upgrade', () => props.labels)
-const auth = useAuth()
-/** What the cool-down is kept under: the person, and the feature or the plans offered. */
-const coolKey = () => `${auth.user.value?.id ?? 'visitor'}:${props.feature ?? props.plans?.join(',') ?? ''}`
-// Read in the browser only: with a cool-down the prompt waits for it, so it never flashes before hiding.
-const cooled = ref(props.cooldown !== undefined)
-onMounted(() => {
-  cooled.value = props.cooldown !== undefined && coolingDown(coolKey(), props.cooldown)
+const offer = useUpgradePrompt({
+  feature: () => props.feature,
+  plans: () => props.plans,
+  cooldown: () => props.cooldown,
+  labels: () => props.labels,
+  onDismissed: () => emit('dismissed'),
 })
-function dismiss(): void {
-  coolDown(coolKey())
-  cooled.value = true
-  emit('dismissed')
-}
+const { t, locale } = offer.labels
+const { dismiss } = offer
+const cooled = offer.isHidden
 const context = computed<UpgradePromptSlotContext>(() => ({
   feature: props.feature,
   plans: offer.plans.value,

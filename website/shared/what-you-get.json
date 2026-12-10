@@ -331,6 +331,14 @@
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
+          "name": "useHowDidYouHear",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useAccessDenied",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
           "name": "useReturnPath",
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
@@ -614,6 +622,26 @@
         },
         {
           "name": "useReferralInvite",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useBillingCheckoutLink",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useBillingPortalLink",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useUpgradePrompt",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useCancelFlow",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useWithdrawalButton",
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
@@ -1155,6 +1183,10 @@
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
+          "name": "useConnectionStatus",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
           "name": "useSearch",
           "to": "/docs/reference/api/use-search"
         },
@@ -1469,6 +1501,14 @@
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
+          "name": "useGate",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useBackendNotices",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
           "name": "useBackendConfig",
           "to": "/docs/reference/api/use-backend-config"
         },
@@ -1552,6 +1592,30 @@
         {
           "name": "useReportAppeal",
           "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useLegalProcessors",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useLegalStorage",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useLegalDetail",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useLegalVersion",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useLegalContactPoints",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useLegalModeration",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
         }
       ]
     },
@@ -1615,9 +1679,9 @@
       "kind": "Composables",
       "items": [
         {
-          "name": "75 in all",
+          "name": "91 in all",
           "to": "/docs/reference/nuxt/composables",
-          "label": "75 composables in all"
+          "label": "91 composables in all"
         }
       ]
     },
@@ -1833,6 +1897,10 @@
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
+          "name": "useConnectionStatus",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
           "name": "useLoginFlow",
           "to": "/docs/reference/api/use-login-flow"
         },
@@ -1910,6 +1978,26 @@
         },
         {
           "name": "useAdminReferrals",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useBillingCheckoutLink",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useBillingPortalLink",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useUpgradePrompt",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useCancelFlow",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useWithdrawalButton",
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
@@ -2057,7 +2145,47 @@
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
+          "name": "useHowDidYouHear",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
           "name": "useAppShell",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useGate",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useBackendNotices",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useAccessDenied",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useLegalProcessors",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useLegalStorage",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useLegalDetail",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useLegalVersion",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useLegalContactPoints",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useLegalModeration",
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {

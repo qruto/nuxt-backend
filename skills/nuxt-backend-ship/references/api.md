@@ -15,6 +15,12 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 | `useAdminFlags()` | The admin console's Flags tab, as data: every flag with its default and its override, and the change an administrator makes, through `listFlags` and `setFlag` of `backend/flags.ts`. |
 | `useReportForm()` | A report about content of the app's, without its markup. |
 | `useReportAppeal()` | The appeal of a content decision, without its markup: the decision a `#appeal=<token>` link names, the appeal's state, and sending it once. |
+| `useLegalProcessors()` | `<LegalProcessors>` without its markup: the processors an app hands personal data to, each with what it handles, where, and its agreement. |
+| `useLegalStorage()` | `<LegalStorage>` without its markup: the cookies and the browser storage an app keeps, for its cookie notice. |
+| `useLegalDetail()` | `<LegalDetail>` without its markup: one company detail from `appConfig.backend.legal`, the contact and the data protection officer as links when they are an address or a URL, the mediator as its name, linking its site. |
+| `useLegalVersion()` | `<LegalVersion>` without its markup: the version of one consent kind, the one the consent ledger records when someone agrees. |
+| `useLegalContactPoints()` | `<LegalContactPoints>` without its markup: the single points of contact the Digital Services Act asks every host to name (Art. 11 for authorities, Art. 12 for the people who use the app), from `appConfig.backend.legal.contactPoints`. |
+| `useLegalModeration()` | `<LegalModeration>` without its markup: the automated tools that check content, from `appConfig.backend.legal.moderation`, each with whether its verdict takes effect on its own or waits for a person (DSA Art. 14). |
 
 ## Components
 

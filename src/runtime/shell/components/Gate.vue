@@ -1,12 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useFeatures, type UseFeaturesReturn } from '../../billing/composables/use-features'
+import { computed, watch } from 'vue'
 import { useLabels, type BackendLabels, type LabelOverrides } from '../../core/composables/use-labels'
-import { useWorkspace, type UseWorkspaceReturn } from '../../auth/composables/use-workspace'
-import { useAuthSession } from '../../auth/utils/auth-session'
-import { useHydrated } from '../../core/utils/hydrated'
-import { hasAnyRole } from '../../auth/utils/roles'
-import type { GateContent, GateSlots, GateVerdict } from './gate'
+import { useGate } from '../composables/use-gate'
+import type { GateSlots, GateVerdict } from './gate'
 import { SingleRoot } from '../../core/utils/vnodes'
 import GateQuota from './GateQuota.vue'
 
@@ -21,6 +17,7 @@ import GateQuota from './GateQuota.vue'
  * `error` when the plan's features or quotas could not be read: never the
  * content, and never the `fallback`, which would tell a subscriber to buy
  * what they have.
+ * The logic is `useGate`, so markup of your own can do the same.
  *
  * Without a `fallback`, a failed check renders nothing, except `quota`: it
  * says how many are used of how many, names the plans on sale that allow
@@ -30,7 +27,8 @@ import GateQuota from './GateQuota.vue'
  *
  * It decides what the screen shows, never what a person may do: the
  * function behind the content checks the same rule. The checks it reads
- * are the ones named when it mounts; their values follow the props.
+ * are the ones named when it mounts; their values follow the props, and a
+ * check set only later keeps it closed.
  *
  * @example
  * ```vue
@@ -64,89 +62,38 @@ const props = withDefaults(defineProps<{
 defineEmits({})
 const slots = defineSlots<GateSlots>()
 
-const auth = useAuthSession()
-const hydrated = useHydrated()
-// Read only what a named check needs: a role gate subscribes to no plan.
-const workspaces: UseWorkspaceReturn | null = props.workspace !== undefined && props.workspace !== false ? useWorkspace() : null
-const features: UseFeaturesReturn | null = props.feature !== undefined || props.quota !== undefined ? useFeatures() : null
+// The workspace and the plan are read only for a gate set up with those
+// checks, so a role gate subscribes to no plan. A check whose prop is set
+// only later has nothing to read it, and keeps the gate closed.
+const named = (value: unknown) => value !== undefined && value !== false
+const reads = { workspace: named(props.workspace), feature: named(props.feature), quota: named(props.quota) }
+const late = computed(() => (['workspace', 'feature', 'quota'] as const).find(check => !reads[check] && named(props[check])))
+if (import.meta.dev) {
+  const stop = watch(late, (check) => {
+    if (!check) return
+    console.warn(`[nuxt-backend] <Gate>: \`${check}\` was set after the gate was mounted, so nothing reads it and the gate stays closed. Set it from the start, or key the gate on it.`)
+    stop()
+  })
+}
+const gate = useGate({
+  signedIn: () => props.signedIn,
+  role: () => props.role,
+  workspace: reads.workspace ? () => props.workspace : undefined,
+  feature: reads.feature ? () => props.feature : undefined,
+  quota: reads.quota ? () => props.quota : undefined,
+  amount: () => props.amount,
+  name: () => props.name,
+})
 const { t } = useLabels('quota', () => props.labels)
 
-/** Whether any of `value` passes `check`: one name or a list, any match. */
-const anyOf = (value: string | readonly string[], check: (entry: string) => boolean) =>
-  (typeof value === 'string' ? [value] : value).some(check)
-/** A quota's key as words when neither the app nor the catalog names it: `team_projects` → `team projects`. */
-const wordsOf = (quota: string) => quota.replace(/[_-]+/g, ' ')
-/** How many the content needs room for: a whole number, at least one, whatever the app passed. */
-const neededOf = (amount: number) => Math.max(1, Number.isFinite(amount) ? Math.ceil(amount) : 1)
-const named = () => props.signedIn || props.role !== undefined || (props.workspace !== undefined && props.workspace !== false) || props.feature !== undefined || props.quota !== undefined
-
-const LOADING: GateVerdict = { kind: 'loading' }
-const FALLBACK: GateVerdict = { kind: 'fallback' }
-
-/** Who is signed in, and the app-wide role. */
-function session(): GateVerdict | undefined {
-  if (!hydrated.value || auth.isLoading.value) return LOADING
-  if (named() && (!auth.isAuthenticated.value || auth.banned.value)) return FALLBACK
-  if (props.role !== undefined && !auth.hasRole(props.role)) return FALLBACK
-  return undefined
-}
-
-/** The active workspace, and a built-in role in it. */
-function workspaceCheck(content: GateContent): GateVerdict | undefined {
-  if (!workspaces) return undefined
-  if (workspaces.isLoading.value) return LOADING
-  const current = workspaces.current.value
-  if (!current) return FALLBACK
-  const required = props.workspace
-  if (typeof required !== 'boolean' && required !== undefined && !anyOf(required, role => hasAnyRole(workspaces.role.value, role))) return FALLBACK
-  content.workspace = current
-  return undefined
-}
-
-/** The plan, read: loading and a failed read, each in its own words. */
-function planRead(plan: UseFeaturesReturn): GateVerdict | undefined {
-  if (plan.isLoading.value) {
-    if (slots.loading !== undefined) return LOADING
-    return props.quota !== undefined ? { kind: 'quota-loading' } : { kind: 'nothing' }
-  }
-  const error = plan.error.value
-  if (!error) return undefined
-  if (slots.error !== undefined) return { kind: 'error', error }
-  return props.quota !== undefined ? { kind: 'quota-error' } : { kind: 'nothing' }
-}
-
-/** The plan's feature and quota: room left, or the refusal. */
-function planCheck(content: GateContent): GateVerdict | undefined {
-  if (!features) return undefined
-  const read = planRead(features)
-  if (read !== undefined) return read
-  if (props.feature !== undefined && !anyOf(props.feature, feature => features.has(feature))) return FALLBACK
-  if (props.quota === undefined) return undefined
-  const usage = features.quota(props.quota) ?? { limit: 0, used: 0 }
-  const remaining = features.remaining(props.quota)
-  const amount = neededOf(props.amount)
-  if (remaining >= amount) {
-    Object.assign(content, { limit: usage.limit, used: usage.used, remaining })
-    return undefined
-  }
-  return {
-    kind: 'quota',
-    quota: props.quota,
-    name: props.name ?? (usage as { description?: string }).description ?? wordsOf(props.quota),
-    // No room left: the limit is a number.
-    limit: usage.limit === 'unlimited' ? 0 : usage.limit,
-    used: usage.used,
-    amount,
-  }
-}
-
+// The gate's state, as the slots it has: without a `loading` or an `error`
+// slot, a plan that loads or fails says so in the quota's words, or nothing.
 const verdict = computed<GateVerdict>(() => {
-  const content: GateContent = {}
-  for (const step of [session, () => workspaceCheck(content), () => planCheck(content)]) {
-    const refused = step()
-    if (refused !== undefined) return refused
-  }
-  return { kind: 'content', content }
+  if (late.value) return { kind: 'fallback' }
+  const state = gate.state.value
+  if (state.kind === 'loading' && state.reading === 'plan' && slots.loading === undefined) return props.quota !== undefined ? { kind: 'quota-loading' } : { kind: 'nothing' }
+  if (state.kind === 'error' && slots.error === undefined) return props.quota !== undefined ? { kind: 'quota-error' } : { kind: 'nothing' }
+  return state.kind === 'loading' ? { kind: 'loading' } : state
 })
 </script>
 

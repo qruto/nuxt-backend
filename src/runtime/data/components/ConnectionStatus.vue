@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useOnline } from '@vueuse/core'
-import { useLabels, type BackendLabels, type LabelOverrides } from '../../core/composables/use-labels'
-import { IN_FRAME, placedByApp, useOpenedConnection, type ConnectionStatusSlotContext, type ConnectionStatusSlots, type ConnectionStatusState } from './connection-status'
+import { computed } from 'vue'
+import type { BackendLabels, LabelOverrides } from '../../core/composables/use-labels'
+import { useConnectionStatus } from '../composables/use-connection-status'
+import type { ConnectionStatusSlotContext, ConnectionStatusSlots } from './connection-status'
 
 /**
  * The live connection's state, in words, for a person: nothing while it is
@@ -10,6 +10,7 @@ import { IN_FRAME, placedByApp, useOpenedConnection, type ConnectionStatusSlotCo
  * soon as the browser is; and how many changes wait to be sent meanwhile.
  * Display only: the client reconnects and sends the waiting changes on its
  * own, and the browser asks before a tab with unsent changes closes.
+ * The logic is `useConnectionStatus`, so markup of your own can do the same.
  *
  * Every ready-made page shows it in its status region, and says nothing
  * there while the app shows one of its own, in a layout around the page.
@@ -38,46 +39,9 @@ const props = withDefaults(defineProps<{
 defineEmits({})
 defineSlots<ConnectionStatusSlots>()
 
-const { t } = useLabels('connection', () => props.labels)
-const connection = useOpenedConnection()
-const online = useOnline()
-const mounted = ref(false)
-// The frame's own status steps aside for one the app placed: one set of
-// words, announced once.
-const inFrame = inject(IN_FRAME, false)
-onMounted(() => {
-  mounted.value = true
-  if (!inFrame) placedByApp.value++
-})
-onBeforeUnmount(() => {
-  if (!inFrame) placedByApp.value--
-})
-const now = computed<ConnectionStatusState>(() => {
-  if (!mounted.value) return 'online'
-  if (!online.value) return 'offline'
-  const state = connection.value
-  if (!state || state.isWebSocketConnected) return 'online'
-  // A first connection on its first try is no outage.
-  return state.hasEverConnected || state.connectionRetries > 0 ? 'reconnecting' : 'online'
-})
-// A drop shows once it has lasted `delay`, so a blip says nothing; going
-// offline shows at once, and so does coming back.
-const status = ref<ConnectionStatusState>('online')
-let timer: ReturnType<typeof setTimeout> | undefined
-watch(now, (next) => {
-  clearTimeout(timer)
-  if (next === 'reconnecting' && status.value === 'online' && props.delay > 0) {
-    timer = setTimeout(() => {
-      status.value = now.value
-    }, props.delay)
-    return
-  }
-  status.value = next
-}, { immediate: true })
-onBeforeUnmount(() => clearTimeout(timer))
-const pendingChanges = computed(() => (status.value === 'online' ? 0 : connection.value?.inflightMutations ?? 0))
-const shown = computed<ConnectionStatusState>(() => (inFrame && placedByApp.value > 0 ? 'online' : status.value))
-const context = computed<ConnectionStatusSlotContext>(() => ({ status: shown.value, pendingChanges: shown.value === 'online' ? 0 : pendingChanges.value }))
+const connection = useConnectionStatus({ delay: () => props.delay, labels: () => props.labels })
+const { t } = connection.labels
+const context = computed<ConnectionStatusSlotContext>(() => ({ status: connection.status.value, pendingChanges: connection.pendingChanges.value }))
 
 // In the template: The live region stays mounted, empty while the connection
 // is up, so a drop is announced when its words appear in it.

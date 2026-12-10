@@ -1641,8 +1641,8 @@
       "kind": "export",
       "from": "useContactPoints(labels, except)",
       "to": "useLegalContactPoints",
-      "note": "the same arguments",
-      "change": "renamed",
+      "note": "auto-imported now, so drop its import: it takes one options object, `useLegalContactPoints({ labels, except })`, each a value, ref or getter, and returns the words as `labels` beside `points`, `languages` and `app`",
+      "change": "reshaped",
       "section": "Components say what happened, and `error` carries the failure",
       "scope": [
         "app/**/*.{vue,ts}",
@@ -1652,7 +1652,6 @@
         "layouts/**/*.vue"
       ],
       "match": "\\buseContactPoints\\b",
-      "auto": true,
       "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
     },
     {
@@ -1660,8 +1659,8 @@
       "kind": "export",
       "from": "useModerationTools(labels)",
       "to": "useLegalModeration",
-      "note": "the same argument",
-      "change": "renamed",
+      "note": "auto-imported now, so drop its import: it takes `{ labels }`, a value, ref or getter, and returns the words as `labels` beside `tools`",
+      "change": "reshaped",
       "section": "Components say what happened, and `error` carries the failure",
       "scope": [
         "app/**/*.{vue,ts}",
@@ -1671,7 +1670,141 @@
         "layouts/**/*.vue"
       ],
       "match": "\\buseModerationTools\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "useLegalDetail(field, labels)",
+      "to": "useLegalDetail",
+      "note": "auto-imported now, so drop its import: the labels go in an options object, `useLegalDetail(field, { labels })`, and the field may be a value, ref or getter",
+      "change": "reshaped",
+      "section": "Components say what happened, and `error` carries the failure",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\buseLegalDetail\\([^,]*,\\s*[^\\s{]",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "useLegalVersion(kind, labels)",
+      "to": "useLegalVersion",
+      "note": "auto-imported now, so drop its import: the labels go in an options object, `useLegalVersion(kind, { labels })`, the kind may be a value, ref or getter, and it returns `{ text, unsetNote, isLoading, isReady, error }`, each a ref, with `text` `undefined` while the versions load",
+      "change": "reshaped",
+      "section": "Components say what happened, and `error` carries the failure",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\buseLegalVersion\\([^,]*,\\s*[^\\s{]",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "LegalDetailView",
+      "to": "UseLegalDetailReturn",
+      "change": "renamed",
+      "section": "Components say what happened, and `error` carries the failure",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bLegalDetailView\\b",
       "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "useClickSession(open, emit)",
+      "to": null,
+      "change": "removed",
+      "section": "Components say what happened, and `error` carries the failure",
+      "note": "an ejected `<BillingCheckoutLink>` or `<BillingPortalLink>` calls `useBillingCheckoutLink(productIds, options)` or `useBillingPortalLink(options)`, whose `open` is the click handler and rejects on a failure, with `isPending` and `error` beside it",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\buseClickSession\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "CancelFlowOptions",
+      "to": "UseCancelFlowOptions",
+      "change": "renamed",
+      "section": "Components say what happened, and `error` carries the failure",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bCancelFlowOptions\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "composable",
+      "from": "useCancelFlow().running",
+      "to": "useCancelFlow().action",
+      "change": "reshaped",
+      "section": "Components say what happened, and `error` carries the failure",
+      "note": "`isPending` says whether an action runs, and `action` which one (`continue`, `cancel`, `accept` or `keep`, or `null`)",
+      "scope": [
+        "app/**/CancelFlow*.vue",
+        "components/**/CancelFlow*.vue"
+      ],
+      "match": "\\bflow\\.running\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "composable",
+      "from": "useCancelFlow().error",
+      "to": "useCancelFlow().errorText",
+      "change": "reshaped",
+      "section": "Components say what happened, and `error` carries the failure",
+      "note": "the sentence to show is `errorText`; `error` is the `BackendError`, `{ code, data, message }`",
+      "scope": [
+        "app/**/CancelFlow*.vue",
+        "components/**/CancelFlow*.vue"
+      ],
+      "match": "\\bflow\\.error\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "composable",
+      "from": "useWithdrawalButton().error",
+      "to": "useWithdrawalButton().errorText",
+      "change": "reshaped",
+      "section": "Components say what happened, and `error` carries the failure",
+      "note": "the sentence to show is `errorText`; `error` is the `BackendError`, `{ code, data, message }`",
+      "scope": [
+        "app/**/WithdrawalButton*.vue",
+        "components/**/WithdrawalButton*.vue"
+      ],
+      "match": "\\bwithdrawal\\.error\\b",
       "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
     },
     {

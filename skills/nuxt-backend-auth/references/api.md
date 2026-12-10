@@ -32,6 +32,7 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 | `useAccount()` | The account itself: its profile, its export and its deletion. |
 | `useConsents()` | What a signed-in person agreed to, and the consent manager for optional storage. |
 | `useAdminDirectory()` | The admin console's data and actions: a paged, searchable list of every account or every workspace, one account or workspace in full, and the administrator's actions on an account. |
+| `useAccessDenied()` | `<AccessDenied>` without its markup: why the page was refused, where the person asked to go, and the ways on (home, another workspace, another account). |
 
 ## Components
 

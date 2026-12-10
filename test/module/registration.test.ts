@@ -137,6 +137,22 @@ const COMPOSABLE_NAMES = [
   'useOnboarding',
   'useActivation',
   'useAppShell',
+  'useLegalProcessors',
+  'useLegalStorage',
+  'useLegalDetail',
+  'useLegalVersion',
+  'useLegalContactPoints',
+  'useLegalModeration',
+  'useGate',
+  'useBackendNotices',
+  'useAccessDenied',
+  'useConnectionStatus',
+  'useBillingCheckoutLink',
+  'useBillingPortalLink',
+  'useUpgradePrompt',
+  'useCancelFlow',
+  'useWithdrawalButton',
+  'useHowDidYouHear',
 ]
 
 /** In the registry's order: its page files sorted by name. */

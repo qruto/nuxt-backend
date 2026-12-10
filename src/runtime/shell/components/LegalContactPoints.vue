@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { LabelGroupOverrides } from '../../core/composables/use-labels'
-import { useLegalContactPoints } from './legal'
+import { useLegalContactPoints } from '../composables/use-legal'
 
 /**
  * The single points of contact the EU Digital Services Act asks every host
@@ -10,6 +10,7 @@ import { useLegalContactPoints } from './legal'
  * in, from `appConfig.backend.legal.contactPoints`. The terms page shows
  * it; a Content page of your own does too, globally registered for
  * Markdown. With no contact set, it renders nothing.
+ * The logic is `useLegalContactPoints`, so markup of your own can do the same.
  *
  * @example
  * ```md
@@ -28,8 +29,8 @@ const props = defineProps<{
   except?: ReadonlyArray<'authorities' | 'users'>
 }>()
 
-const contacts = useLegalContactPoints(() => props.labels, () => props.except ?? [])
-const { t } = contacts
+const contacts = useLegalContactPoints({ labels: () => props.labels, except: () => props.except })
+const { t } = contacts.labels
 </script>
 
 <template>

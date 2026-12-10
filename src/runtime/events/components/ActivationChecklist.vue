@@ -12,7 +12,8 @@ import type { ActivationChecklistSlots } from './activation-checklist'
  * checklist stays dismissed for that person. It renders nothing for a
  * signed-out visitor, an app with no checklist, and a checklist that was
  * dismissed. An administrator visiting the account sees its progress
- * read-only. Separate from `<OnboardingFlow>`. The logic is `useActivation`.
+ * read-only. Separate from `<OnboardingFlow>`.
+ * The logic is `useActivation`, so markup of your own can do the same.
  *
  * @example
  * ```vue

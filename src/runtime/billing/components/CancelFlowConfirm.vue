@@ -22,7 +22,7 @@ const { t } = props.flow.labels
       v-bind="flow.busy('cancel')"
       @click="flow.cancelNow()"
     >
-      {{ flow.running.value === 'cancel' ? t('canceling') : t('confirmCancel') }}
+      {{ flow.action.value === 'cancel' ? t('canceling') : t('confirmCancel') }}
     </button>
     <button
       data-cancel-flow="back"

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { LabelGroupOverrides } from '../../core/composables/use-labels'
-import { useLegalVersion } from './legal'
+import { useLegalVersion } from '../composables/use-legal'
 
 /**
  * The version of one of your documents, as `setupAccount({ consents })`
@@ -10,6 +10,7 @@ import { useLegalVersion } from './legal'
  * included: it is globally registered for Markdown. Until the deployment
  * answers, and for a kind it does not declare, it renders nothing; in
  * development it marks a kind it does not declare.
+ * The logic is `useLegalVersion`, so markup of your own can do the same.
  *
  * @example
  * ```md
@@ -25,20 +26,20 @@ const props = defineProps<{
   labels?: LabelGroupOverrides<'legal'>
 }>()
 
-const version = useLegalVersion(() => props.kind, () => props.labels)
+const { text, unsetNote } = useLegalVersion(() => props.kind, { labels: () => props.labels })
 </script>
 
 <template>
   <span
-    v-if="version.text"
+    v-if="text"
     data-backend
     data-legal="version"
     :data-kind="kind"
-  >{{ version.text }}</span>
+  >{{ text }}</span>
   <mark
-    v-else-if="version.unsetNote"
+    v-else-if="unsetNote"
     data-backend
     data-legal="version-unset"
     :data-kind="kind"
-  >{{ version.unsetNote }}</mark>
+  >{{ unsetNote }}</mark>
 </template>
