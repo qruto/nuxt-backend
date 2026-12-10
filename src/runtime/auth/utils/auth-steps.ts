@@ -1,4 +1,4 @@
-import { computed, type ComputedRef } from 'vue'
+import { computed, ref, type ComputedRef } from 'vue'
 import { backendError } from '../../../convex/core/errors.js'
 import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
@@ -62,25 +62,68 @@ export interface StepState {
    * person where they were, with the wait beside the message for a
    * countdown. The composable calls a step makes report to `error`, not to
    * the app's `backend:error` hook: the flow shows them itself.
+   *
+   * The step awaits each call through `live`: once the flow moved on
+   * (`restart`) while the call was on its way, `live` never hands its
+   * answer back, so a late answer neither writes the flow's state nor
+   * advances its step, and its failure lands nowhere.
    */
-  run: (step: () => Promise<void>) => Promise<void>
+  run: (step: (live: <T>(call: PromiseLike<T>) => Promise<T>) => Promise<void>) => Promise<void>
   /** Forget the last failure. */
   clearError: () => void
+  /** Drop the step on its way, if any: `isPending` clears at once, and the failure with it. */
+  restart: () => void
   /** Refuse without a step: what `cause` says lands in `error`, and nothing waits. */
   refuse: (cause: unknown) => Promise<void>
 }
 
+/** What `live` throws for an answer that came back after the flow moved on; the step's runner swallows it. */
+class DroppedStep extends Error {}
+
 /** The state of a flow's steps, on the one action engine. */
 export function stepState(): StepState {
   const actions = useActions()
+  // Each restart starts a generation: a step belongs to the one it started in.
+  let generation = 0
+  const running = ref(0)
   return {
-    isPending: actions.isPending,
+    isPending: computed(() => running.value > 0),
     error: actions.error,
     retryAfter: computed(() => (actions.error.value ? secondsToWait(actions.error.value) : null)),
     run: async (step) => {
-      await actions.attempt(step)
+      const mine = generation
+      const dropped = () => mine !== generation
+      const live = async <T>(call: PromiseLike<T>): Promise<T> => {
+        try {
+          const answer = await call
+          if (dropped()) throw new DroppedStep()
+          return answer
+        }
+        catch (cause) {
+          throw dropped() ? new DroppedStep() : cause
+        }
+      }
+      running.value++
+      try {
+        await actions.attempt(async () => {
+          try {
+            await step(live)
+          }
+          catch (cause) {
+            if (!(cause instanceof DroppedStep) && !dropped()) throw cause
+          }
+        })
+      }
+      finally {
+        if (!dropped()) running.value--
+      }
     },
     clearError: actions.clear,
+    restart: () => {
+      generation++
+      running.value = 0
+      actions.clear()
+    },
     refuse: async (cause) => {
       await actions.run(() => Promise.reject(cause), { silent: true, background: true }).catch(() => undefined)
     },

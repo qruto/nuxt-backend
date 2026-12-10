@@ -144,11 +144,13 @@ export interface UseWaitlistReturn {
   status: (token: string) => void
   /** Leave the list: the entry and the launch-news contact are removed → `join`. Never rejects. */
   leave: () => Promise<void>
-  /** Back from `verify` to `join`. */
+  /** Back from `verify` to `join`; a step on its way is dropped. */
   back: () => void
+  /** Forget the last failure, where a form clears it as the person types. */
+  clearError: () => void
   /** `true` while a step's call runs. */
   isPending: ComputedRef<boolean>
-  /** Why the last step failed, or `null`. */
+  /** Why the last step failed, or `null`. Read-only: `clearError()` or `back()` clears it. */
   error: ComputedRef<BackendError | null>
   /** Seconds until a rate-limited step can be retried; `null` for any other failure. */
   retryAfter: ComputedRef<number | null>
@@ -238,7 +240,7 @@ export function useWaitlist(options: UseWaitlistOptions = {}): UseWaitlistReturn
   let joinKey: string | undefined
   const ref_ = ref<string | null>(options.ref === undefined ? referralFromAddress(route) : options.ref)
   const signedIn = ref(false)
-  const { isPending: pending, error, retryAfter, run, clearError, refuse } = stepState()
+  const { isPending: pending, error, retryAfter, run, clearError, refuse, restart } = stepState()
 
   // The person's own standing: what the code's check showed, then the live
   // read behind their status token.
@@ -267,13 +269,13 @@ export function useWaitlist(options: UseWaitlistOptions = {}): UseWaitlistReturn
     clearError()
     const verdict = checkEmail(options.validateEmail, email.value)
     if (verdict !== true) return refuse(invalidInput('email', verdict))
-    await run(async () => {
+    await run(async (current) => {
       if (!runJoin) throw new Error('[nuxt-backend] Joining needs `joinWaitlist` re-exported from setupWaitlist() in backend/waitlist.ts, or pass `{ api }` to useWaitlist().')
       const address = trimmed()
       const locale = activeLocale()
       const source = sourceOf()
       const filled = Object.fromEntries(Object.entries(answers).filter(([, answer]) => answer))
-      const started = await runJoin({
+      const started = await current(runJoin({
         email: address,
         ...(Object.keys(filled).length ? { answers: filled } : {}),
         // The words the person saw beside the box are the words they agreed to.
@@ -281,11 +283,11 @@ export function useWaitlist(options: UseWaitlistOptions = {}): UseWaitlistReturn
         ...(source ? { source } : {}),
         ...(ref_.value ? { ref: ref_.value } : {}),
         ...(locale ? { locale } : {}),
-        human: await human.token('waitlist', address),
-      })
+        human: await current(human.token('waitlist', address)),
+      }))
       joinKey = started?.join
       // The code is the sign-in code: a new address in early access gets one like anyone.
-      await auth.sendOtp(address, 'sign-in', { locale })
+      await current(auth.sendOtp(address, 'sign-in', { locale }))
       code.value = ''
       step.value = 'verify'
     })
@@ -293,9 +295,9 @@ export function useWaitlist(options: UseWaitlistOptions = {}): UseWaitlistReturn
 
   const verify = async (): Promise<WaitlistPlace | null> => {
     let result: WaitlistPlace | null = null
-    await run(async () => {
+    await run(async (current) => {
       try {
-        await auth.signInWithOtp({ email: trimmed(), otp: code.value.trim(), ...(joinKey ? { waitlistJoin: joinKey } : {}), locale: activeLocale() })
+        await current(auth.signInWithOtp({ email: trimmed(), otp: code.value.trim(), ...(joinKey ? { waitlistJoin: joinKey } : {}), locale: activeLocale() }))
       }
       catch (cause) {
         const failure = failureOf(cause)
@@ -313,7 +315,7 @@ export function useWaitlist(options: UseWaitlistOptions = {}): UseWaitlistReturn
       }
       // A ticket, or an app that opened: the code signed the person in.
       signedIn.value = true
-      await auth.session.value.refetch()
+      await current(auth.session.value.refetch())
     })
     return result
   }
@@ -337,9 +339,9 @@ export function useWaitlist(options: UseWaitlistOptions = {}): UseWaitlistReturn
   }
 
   const leave = async () => {
-    await run(async () => {
+    await run(async (current) => {
       if (!runLeave || !token.value) throw new Error('[nuxt-backend] Leaving needs `leaveWaitlist` re-exported from setupWaitlist() in backend/waitlist.ts, and a place to leave.')
-      await runLeave({ token: token.value })
+      await current(runLeave({ token: token.value }))
       token.value = null
       kept?.drop()
       left.value = true
@@ -374,10 +376,11 @@ export function useWaitlist(options: UseWaitlistOptions = {}): UseWaitlistReturn
     status,
     leave,
     back: () => {
-      clearError()
+      restart()
       code.value = ''
       step.value = 'join'
     },
+    clearError,
     isPending: computed(() => pending.value || human.isPending.value),
     error,
     retryAfter,

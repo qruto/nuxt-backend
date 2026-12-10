@@ -72,8 +72,7 @@ function keyState(name: Action) {
 
 function pick(address: string) {
   email.value = address
-  // Where it is, with the refusal cleared: the flow's `error` is read-only.
-  flow.goTo(step.value)
+  flow.clearError()
 }
 
 function anotherAddress() {

@@ -43,7 +43,8 @@ export interface UseReauthenticationReturn {
   /**
    * Why the last step failed, or `null`: a closed passkey prompt
    * (`invalid_input` on `passkey`), a wrong code, another account's passkey
-   * (`forbidden`, reason `other_account`), a rate limit.
+   * (`forbidden`, reason `other_account`), a rate limit. Read-only:
+   * `clearError()` or `back()` clears it.
    */
   error: ComputedRef<BackendError | null>
   /** Seconds until a rate-limited step can be retried; `null` otherwise. */
@@ -54,8 +55,10 @@ export interface UseReauthenticationReturn {
   sendCode: () => Promise<void>
   /** Sign in again with the code. Never rejects. */
   verifyCode: () => Promise<void>
-  /** Back to `choose`, the code cleared. */
+  /** Back to `choose`, the code cleared; a step on its way is dropped. */
   back: () => void
+  /** Forget the last failure, where a form clears it as the person types. */
+  clearError: () => void
   /** Stop waiting: what waits rejects with the `reauthentication_required` refusal, and the session stays as it was. */
   cancel: () => void
   /**
@@ -133,7 +136,8 @@ function settle(state: Coordinator, outcome: 'confirmed' | 'cancelled'): void {
   state.required.value = false
   state.step.value = 'choose'
   state.otp.value = ''
-  state.steps.clearError()
+  // A step still on its way, the sign-in a cancel interrupted, is dropped.
+  state.steps.restart()
   for (const waiter of waiting) {
     if (outcome === 'confirmed') waiter.resolve()
     else waiter.reject(cancelled())
@@ -224,7 +228,7 @@ export function useReauthentication(options: UseReauthenticationOptions = {}): U
   if (options.prompt) registerPrompt(state)
   const connection = inject(ConvexAuthStateKey, null)
   const lastMethod = useLastSignInState()
-  const { run, clearError } = state.steps
+  const { run, clearError, restart } = state.steps
 
   const email = computed(() => {
     const address = (auth.user.value as { email?: unknown } | null)?.email
@@ -236,12 +240,12 @@ export function useReauthentication(options: UseReauthenticationOptions = {}): U
    * token (the session's change sets it off), so the action that runs next
    * carries the new sign-in.
    */
-  async function confirmed(method: SignInMethod): Promise<void> {
-    await auth.session.value.refetch()
+  async function confirmed(live: <T>(call: PromiseLike<T>) => Promise<T>, method: SignInMethod): Promise<void> {
+    await live(auth.session.value.refetch())
     lastMethod.value = method
-    await nextTick()
+    await live(nextTick())
     if (connection?.isLoading.value) {
-      await new Promise<void>((resolve) => {
+      await live(new Promise<void>((resolve) => {
         const timer = setTimeout(done, TOKEN_WAIT_MS)
         const stop = watch(() => connection.isLoading.value, (loading) => {
           if (!loading) done()
@@ -251,27 +255,27 @@ export function useReauthentication(options: UseReauthenticationOptions = {}): U
           stop()
           resolve()
         }
-      })
+      }))
     }
     settle(state, 'confirmed')
   }
 
-  const withPasskey = () => run(async () => {
-    unwrapAuth(await auth.client.signIn.passkey({ fetchOptions: MARKED }))
-    await confirmed('passkey')
+  const withPasskey = () => run(async (live) => {
+    unwrapAuth(await live(auth.client.signIn.passkey({ fetchOptions: MARKED })))
+    await confirmed(live, 'passkey')
   })
 
-  const sendCode = () => run(async () => {
+  const sendCode = () => run(async (live) => {
     if (!email.value) throw backendError('unauthenticated')
-    unwrapAuth(await auth.client.emailOtp.sendVerificationOtp({ email: email.value, type: 'sign-in', fetchOptions: MARKED }))
+    unwrapAuth(await live(auth.client.emailOtp.sendVerificationOtp({ email: email.value, type: 'sign-in', fetchOptions: MARKED })))
     state.otp.value = ''
     state.step.value = 'verify-code'
   })
 
-  const verifyCode = () => run(async () => {
+  const verifyCode = () => run(async (live) => {
     if (!email.value) throw backendError('unauthenticated')
-    unwrapAuth(await auth.client.signIn.emailOtp({ email: email.value, otp: state.otp.value.trim(), fetchOptions: MARKED }))
-    await confirmed('email-otp')
+    unwrapAuth(await live(auth.client.signIn.emailOtp({ email: email.value, otp: state.otp.value.trim(), fetchOptions: MARKED })))
+    await confirmed(live, 'email-otp')
   })
 
   const reauthenticate = () => new Promise<void>((resolve, reject) => {
@@ -328,10 +332,11 @@ export function useReauthentication(options: UseReauthenticationOptions = {}): U
     sendCode,
     verifyCode,
     back: () => {
-      clearError()
+      restart()
       state.otp.value = ''
       state.step.value = 'choose'
     },
+    clearError,
     cancel: () => settle(state, 'cancelled'),
     reauthenticate,
     withReauthentication,

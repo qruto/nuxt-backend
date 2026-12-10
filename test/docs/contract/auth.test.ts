@@ -101,16 +101,18 @@ describe('composable actions are never unwrapped again', () => {
     ...['website/pages', 'website/components', 'website/layouts', 'website/utils', 'examples', 'templates']
       .flatMap(dir => walk(dir, ['.vue', '.ts', '.md'], built)),
   ]
-  /** What each `unwrapAuth(await X)` awaits, where X is not a raw client call. */
+  /** What each `unwrapAuth(await X)` awaits, where X is not a raw client call (a step machine's `live(…)` around one included). */
   const unwrappedActions = (text: string) => [...text.matchAll(/\bunwrapAuth\s*(?:<(?:[^<>]|<[^<>]*>)*>)?\(\s*await\s+([^\n]{0,60})/g)]
     .map(([, awaited]) => awaited!.trim())
-    .filter(awaited => !/^\(?\s*(?:client|authClient|auth\.client|useAuth\(\)\.client)\b/.test(awaited))
+    .filter(awaited => !/^\(?\s*(?:live\(\s*)?(?:client|authClient|auth\.client|useAuth\(\)\.client)\b/.test(awaited))
 
   it('reads what an unwrap awaits', () => {
     expect(unwrappedActions('unwrapAuth(await auth.deleteAccount())')).toEqual(['auth.deleteAccount())'])
     expect(unwrappedActions('const w = unwrapAuth<Workspace>(await workspace.create({ name }))')).toEqual(['workspace.create({ name }))'])
     expect(unwrappedActions('unwrapAuth<{ users: Row[] }>(await (client as never).admin.listUsers())')).toEqual([])
     expect(unwrappedActions('unwrapAuth(await client.signOut())')).toEqual([])
+    expect(unwrappedActions('unwrapAuth(await live(client.signOut()))')).toEqual([])
+    expect(unwrappedActions('unwrapAuth(await live(auth.deleteAccount()))')).toEqual(['live(auth.deleteAccount()))'])
   })
 
   it('no file unwraps a composable\'s action', () => {

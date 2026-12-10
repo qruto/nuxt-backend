@@ -473,6 +473,33 @@ describe('useEmailChange', () => {
     expect(onChanged).toHaveBeenCalledWith('ada@new.example')
   })
 
+  it('drops a step on its way on reset: no longer pending, and its late answer moves nothing', async () => {
+    const change = inSetup(() => useEmailChange())
+    change.newEmail.value = 'ada@new.example'
+    await change.start()
+    let release!: (answer: { data: unknown, error: unknown }) => void
+    client.emailOtp.requestEmailChange.mockImplementationOnce(() => new Promise((resolve) => {
+      release = resolve
+    }))
+    change.otp.value = '111111'
+    const confirming = change.confirmCurrent()
+    expect(change.isPending.value).toBe(true)
+    change.reset()
+    expect(change.isPending.value).toBe(false)
+    release({ data: { status: true }, error: null })
+    await confirming
+    expect([change.step.value, change.isPending.value, change.error.value]).toEqual(['enter-email', false, null])
+  })
+
+  it('clears a failure on clearError(), where the form clears it as the person types', async () => {
+    const change = inSetup(() => useEmailChange())
+    change.newEmail.value = 'ADA@example.com'
+    await change.start()
+    expect(change.error.value?.code).toBe('invalid_input')
+    change.clearError()
+    expect(change.error.value).toBeNull()
+  })
+
   it('sends nothing for the current address or one validateEmail refuses', async () => {
     const change = inSetup(() => useEmailChange({ validateEmail: email => email.endsWith('@acme.com') || 'Use your Acme address.' }))
     change.newEmail.value = 'ADA@example.com'

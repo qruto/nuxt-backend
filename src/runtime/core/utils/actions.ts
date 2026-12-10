@@ -32,8 +32,8 @@ export interface Actions {
   /**
    * Run one step of a step machine: as `run`, but it never rejects (a
    * failure resolves `undefined` and stays in `error`), and neither the step
-   * nor the composable calls it makes tell the `backend:error` hook, since
-   * the machine shows its own `error`.
+   * nor the composable calls it makes until it settles tell the
+   * `backend:error` hook, since the machine shows its own `error`.
    */
   attempt: <T>(call: () => Promise<T>) => Promise<T | undefined>
   /** Forget the last failure. */
@@ -51,14 +51,29 @@ let quiet = 0
 
 /**
  * Start actions that report their own failures: every `run` that begins
- * while `start` runs is silent, however long it then takes. A step machine
- * wraps the composable calls it makes in this, since its `error` already
- * says why a step failed.
+ * while `start` runs is silent, however long it then takes. Only the
+ * synchronous start counts: a call that waits on the person (a passkey
+ * offered in autofill) must not hush the page while it waits.
  */
 export function quietly<T>(start: () => T): T {
   quiet++
   try {
     return start()
+  }
+  finally {
+    quiet--
+  }
+}
+
+/**
+ * Run a step whose failures the caller shows itself: every `run` that
+ * begins before `step` settles is silent, the ones after an `await` in it
+ * included, such as a refusal a step machine handles as its next step.
+ */
+async function hushed<T>(step: () => Promise<T>): Promise<T> {
+  quiet++
+  try {
+    return await step()
   }
   finally {
     quiet--
@@ -107,7 +122,7 @@ export function useActions(options: ActionsOptions = {}): Actions {
     isPending: computed(() => pending.value > 0),
     error: computed(() => failure.value),
     run,
-    attempt: call => run(() => quietly(call), { silent: true }).catch(() => undefined),
+    attempt: call => run(() => hushed(call), { silent: true }).catch(() => undefined),
     clear: () => {
       failure.value = null
     },

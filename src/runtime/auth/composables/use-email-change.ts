@@ -37,7 +37,8 @@ export interface UseEmailChangeReturn {
   isPending: ComputedRef<boolean>
   /**
    * Why the last step failed, or `null`: `invalid_input` on `email` for an
-   * address that does not pass, `rate_limited`, … `reset()` clears it.
+   * address that does not pass, `rate_limited`, … Read-only: `clearError()`
+   * or `reset()` clears it.
    */
   error: ComputedRef<BackendError | null>
   /** Seconds until a rate-limited step can be retried; `null` otherwise. */
@@ -50,7 +51,9 @@ export interface UseEmailChangeReturn {
   confirmCurrent: () => Promise<void>
   /** Check the new address's code: the account moves to it → `done`. */
   verifyNew: () => Promise<void>
-  /** Back to `enter-email`, everything cleared. */
+  /** Forget the last failure, where a form clears it as the person types. */
+  clearError: () => void
+  /** Back to `enter-email`, everything cleared; a step on its way is dropped. */
   reset: () => void
 }
 
@@ -72,7 +75,7 @@ export function useEmailChange(options: UseEmailChangeOptions = {}): UseEmailCha
   const step = ref<EmailChangeStep>('enter-email')
   const newEmail = ref('')
   const otp = ref('')
-  const { isPending, error, retryAfter, run, clearError, refuse } = stepState()
+  const { isPending, error, retryAfter, run, clearError, refuse, restart } = stepState()
 
   const currentEmail = () => auth.user.value?.email ?? ''
   const target = () => newEmail.value.trim()
@@ -87,23 +90,23 @@ export function useEmailChange(options: UseEmailChangeOptions = {}): UseEmailCha
     clearError()
     const verdict = validate(target())
     if (verdict !== true) return refuse(invalidInput('email', verdict))
-    await run(async () => {
+    await run(async (live) => {
       if (!currentEmail()) throw backendError('unauthenticated')
-      await auth.sendOtp(currentEmail(), 'email-verification')
+      await live(auth.sendOtp(currentEmail(), 'email-verification'))
       otp.value = ''
       step.value = 'confirm-current'
     })
   }
 
-  const confirmCurrent = () => run(async () => {
-    unwrapAuth(await client.emailOtp.requestEmailChange({ newEmail: target(), otp: otp.value.trim() }))
+  const confirmCurrent = () => run(async (live) => {
+    unwrapAuth(await live(client.emailOtp.requestEmailChange({ newEmail: target(), otp: otp.value.trim() })))
     otp.value = ''
     step.value = 'verify-new'
   })
 
-  const verifyNew = () => run(async () => {
-    unwrapAuth(await client.emailOtp.changeEmail({ newEmail: target(), otp: otp.value.trim() }))
-    await auth.session.value.refetch()
+  const verifyNew = () => run(async (live) => {
+    unwrapAuth(await live(client.emailOtp.changeEmail({ newEmail: target(), otp: otp.value.trim() })))
+    await live(auth.session.value.refetch())
     // The passkeys on this device show the new address (the WebAuthn Signal API).
     const user = auth.user.value
     if (user) void signalUserDetails({ id: user.id, email: target(), name: user.name })
@@ -113,7 +116,7 @@ export function useEmailChange(options: UseEmailChangeOptions = {}): UseEmailCha
   })
 
   const reset = () => {
-    clearError()
+    restart()
     step.value = 'enter-email'
     newEmail.value = ''
     otp.value = ''
@@ -130,6 +133,7 @@ export function useEmailChange(options: UseEmailChangeOptions = {}): UseEmailCha
     start,
     confirmCurrent,
     verifyNew,
+    clearError,
     reset,
   }
 }
