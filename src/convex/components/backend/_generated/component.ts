@@ -6501,6 +6501,31 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         },
         Name
       >;
+      pendingEffects: FunctionReference<
+        "query",
+        "internal",
+        { limit?: number },
+        Array<{
+          attempts: number;
+          createdAt: number;
+          data: Record<string, string | number | boolean | null>;
+          effectId: string;
+          entityId: string;
+          kind: string;
+          orderId?: string;
+          provider: "polar" | "stripe" | "dodo" | "creem";
+          refundId?: string;
+          subscriptionId?: string;
+        }>,
+        Name
+      >;
+      settleEffect: FunctionReference<
+        "mutation",
+        "internal",
+        { effectId: string; error?: string },
+        boolean,
+        Name
+      >;
       unreadableDeliveries: FunctionReference<
         "query",
         "internal",

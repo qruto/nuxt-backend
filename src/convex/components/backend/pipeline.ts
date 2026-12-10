@@ -317,3 +317,56 @@ export const unreadableDeliveries = query({
     return found
   },
 })
+
+/** How often the outbox runs an effect before it is marked `failed` for the doctor. */
+const EFFECT_ATTEMPTS = 5
+
+const vEffectRow = v.object({
+  effectId: v.string(),
+  kind: v.string(),
+  provider: vBillingProvider,
+  entityId: v.string(),
+  subscriptionId: v.optional(v.string()),
+  orderId: v.optional(v.string()),
+  refundId: v.optional(v.string()),
+  data: v.record(v.string(), v.union(v.string(), v.number(), v.boolean(), v.null())),
+  attempts: v.number(),
+  createdAt: v.number(),
+})
+
+/** The outbox's pending effects, oldest first: what the app's runner runs next. */
+export const pendingEffects = query({
+  args: { limit: v.optional(v.number()) },
+  returns: v.array(vEffectRow),
+  handler: async (ctx, { limit = 50 }) => {
+    const rows = await ctx.db.query('billingEffects').withIndex('status_createdAt', q => q.eq('status', 'pending')).take(Math.min(Math.max(Math.trunc(limit), 1), 100))
+    return rows.map(({ effectId, kind, provider, entityId, subscriptionId, orderId, refundId, data, attempts, createdAt }) => ({
+      effectId, kind, provider, entityId, data, attempts, createdAt,
+      ...(subscriptionId === undefined ? {} : { subscriptionId }),
+      ...(orderId === undefined ? {} : { orderId }),
+      ...(refundId === undefined ? {} : { refundId }),
+    }))
+  },
+})
+
+/**
+ * Settle one run of an effect: `done`, or one more attempt counted, and
+ * `failed` once {@link EFFECT_ATTEMPTS} ran. Answers whether it is still
+ * pending. An effect already settled is left as it is: two runners that
+ * ran it at once settle it once.
+ */
+export const settleEffect = mutation({
+  args: { effectId: v.string(), error: v.optional(v.string()) },
+  returns: v.boolean(),
+  handler: async (ctx, { effectId, error }) => {
+    const row = await ctx.db.query('billingEffects').withIndex('effectId', q => q.eq('effectId', effectId)).first()
+    if (!row || row.status !== 'pending') return false
+    if (error === undefined) {
+      await ctx.db.patch('billingEffects', row._id, { status: 'done', attempts: row.attempts + 1, doneAt: Date.now() })
+      return false
+    }
+    const attempts = row.attempts + 1
+    await ctx.db.patch('billingEffects', row._id, { attempts, ...(attempts >= EFFECT_ATTEMPTS ? { status: 'failed' as const } : {}) })
+    return attempts < EFFECT_ATTEMPTS
+  },
+})

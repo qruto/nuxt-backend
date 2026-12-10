@@ -6,6 +6,7 @@ import type { FunctionArgs } from 'convex/server'
 import component from 'nuxt-backend/test'
 import schema from '#hub/component-schema'
 import { api } from '#hub/component-api'
+import { activityOf, type EffectOutbox, runEffects } from '../../src/convex/billing/pipeline/effects'
 import type { Order, Refund, Subscription } from '../../src/convex/billing/providers/records'
 
 // The one mutation of the billing pipeline (components/backend/pipeline.ts)
@@ -269,5 +270,50 @@ describe('applyDelivery: what the delivery says of customers and checkouts', () 
     await t.run(async ctx => ctx.db.insert('billingCustomers', { provider: 'polar', customerId: 'cus_1', entityId: entity, kind: 'user', createdAt: T0 }))
     expect((await apply('wh_1', [{ type: 'customer.deleted', provider: 'polar', customerId: 'cus_1' }])).claimed).toBe(true)
     expect((await t.run(async ctx => ctx.db.query('billingCustomers').first()))?.deletedAt).toBeGreaterThan(T0)
+  })
+})
+
+describe('the outbox runner', () => {
+  const outbox: EffectOutbox = {
+    pending: limit => t.query(api.pipeline.pendingEffects, { limit }),
+    settle: (effectId, error) => t.mutation(api.pipeline.settleEffect, { effectId, ...(error === undefined ? {} : { error }) }),
+  }
+  const status = () => t.run(async ctx => Object.fromEntries((await ctx.db.query('billingEffects').collect()).map(row => [row.effectId, [row.status, row.attempts]])))
+
+  test('runs each pending effect through its kind\'s handlers and the ones for any kind, once, oldest first', async () => {
+    await known('wh_1', subscription(), T0, [paid(order(), T0)])
+    const seen: string[] = []
+    const run = await runEffects(outbox, { 'order.paid': [async effect => void seen.push(`paid ${effect.orderId}`)], '*': [async effect => void seen.push(effect.kind)] })
+    expect(run).toMatchObject({ retried: 0, more: false })
+    expect(seen).toContain('paid ord_1')
+    expect(seen.indexOf('paid ord_1')).toBeLessThan(seen.lastIndexOf('order.paid'))
+    expect(Object.values(await status()).every(([state]) => state === 'done')).toBe(true)
+    // A second run finds nothing to do.
+    expect(await runEffects(outbox, { '*': [async () => void seen.push('again')] })).toEqual({ done: 0, retried: 0, more: false })
+    expect(seen).not.toContain('again')
+  })
+
+  test('a throw counts an attempt and the effect runs again; five attempts leave it `failed`', async () => {
+    await known('wh_1', subscription(), T0, [paid(order(), T0)])
+    let calls = 0
+    const failing = { 'order.paid': [async () => {
+      calls += 1
+      throw new Error('mail down')
+    }] }
+    for (let run = 0; run < 4; run++) expect((await runEffects(outbox, failing)).more).toBe(true)
+    expect((await status())['order:polar:ord_1:paid']).toEqual(['pending', 4])
+    expect((await runEffects(outbox, failing)).retried).toBe(0)
+    expect((await status())['order:polar:ord_1:paid']).toEqual(['failed', 5])
+    expect(calls).toBe(5)
+    // A settle of what is no longer pending changes nothing.
+    expect(await t.mutation(api.pipeline.settleEffect, { effectId: 'order:polar:ord_1:paid' })).toBe(false)
+    expect((await status())['order:polar:ord_1:paid']).toEqual(['failed', 5])
+  })
+
+  test('the activity trail\'s event of an effect', () => {
+    expect(activityOf('order.paid')).toBe('billing.order_paid')
+    expect(activityOf('subscription.ended')).toBe('billing.subscription_revoked')
+    expect(activityOf('subscription.resumed')).toBe('billing.subscription_updated')
+    expect(activityOf('order.dispute_won')).toBeNull()
   })
 })
