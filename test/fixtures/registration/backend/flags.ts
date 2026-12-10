@@ -13,10 +13,7 @@ import { billing } from './billing'
 // tab; every change takes a recent sign-in and is recorded on the
 // activity trail. Declare yours here, then read one on the server:
 //   await flags.requireFlag(ctx, 'newEditor')
-// and in a page: const { isEnabled } = useFlag('newEditor')
-// A flag with variants is an experiment: read it with useExperiment(key)
-// in a page and flags.variant(ctx, key) on the server, and compare the
-// variants in the admin console's Analytics tab.
+// and in a page: const isNewEditor = useFlag('newEditor')
 export const flags = setupFlags(components, {
   flags: defineFlags({
     // newEditor: { default: false, description: 'The rewritten editor.' },
@@ -26,6 +23,5 @@ export const flags = setupFlags(components, {
   billing,
 })
 
-// The reads behind useFlag, useExperiment, useFlagAdmin, <BackendNotices>,
-// the Flags tab and the Experiments view.
+// The reads behind useFlag, useAdminFlags, <BackendNotices> and the Flags tab.
 export const { getFlags, listFlags, setFlag, exposeExperiment, getExperiments } = flags.api

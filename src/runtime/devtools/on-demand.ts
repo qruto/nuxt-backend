@@ -99,7 +99,7 @@ export function createOnDemandSections(run: <T>(fn: () => T) => T, patch: Patch)
     lookupEmail(id) {
       if (!email) {
         run(() => {
-          const status = useEmailStatus({ emailId })
+          const status = useEmailStatus(emailId)
           email = status
           watchEffect(() => {
             if (!emailId.value) return

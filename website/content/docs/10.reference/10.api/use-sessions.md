@@ -64,8 +64,7 @@ The session functions re-exported from your `backend/auth.ts`.
 | <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` while the session is still being read and until the first read lands (always `false` when signed out). |
 | <a id="isready"></a> `isReady` | `ComputedRef`\<`boolean`\> | `true` once the first read has landed without an error, telling "nothing yet" from "nothing". |
 | <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while `revoke` or `revokeOthers` runs. |
-| <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last action failed, else why the list could not be read, else `null`. An action clears its own failure when the next one starts, and signing out clears it. |
-| <a id="listerror"></a> `listError` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the list could not be read, else `null`: the read's own failure, never an action's, for a list that shows why it is empty. |
+| <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | The latest failure: why the last action failed, else why the list could not be read, else `null`. An action clears its own failure when the next one starts, a read that fails after it clears it too, and signing out clears it. |
 | <a id="revoke"></a> `revoke` | (`id`) => `Promise`\<`void`\> | Sign a session out by id. The list updates on its own. Rejects with the failure, which `error` also holds. |
 | <a id="revokeothers"></a> `revokeOthers` | () => `Promise`\<`void`\> | Sign out every session except this one. The list updates on its own. Rejects with the failure, which `error` also holds. |
 

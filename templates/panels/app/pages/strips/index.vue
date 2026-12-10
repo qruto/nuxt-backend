@@ -14,8 +14,6 @@ const strips = useQuery(api.strips.list, () => (isAuthenticated.value ? {} : 'sk
 // copy once drawn, and its button waits until then; elsewhere it is a
 // suggestion, drawn like any other idea.
 const demo = useQuery(api.demo.status, {})
-// An experiment (backend/flags.ts): half of the people see example ideas.
-const { variant } = useExperiment('ideaExamples')
 const EXAMPLES = ['A cat learns to surf', 'The last bus on the moon', 'A robot bakes bread']
 const create = useMutation(api.strips.create)
 // A refusal in the reader's language. `passkey_required` is Panels' own
@@ -91,10 +89,7 @@ async function start(args: { idea: string } | { ideaId: string }) {
         {{ refusal }}
       </p>
     </form>
-    <div
-      v-if="variant === 'examples'"
-      class="row"
-    >
+    <div class="row">
       <span class="muted">Try:</span>
       <button
         v-for="example in EXAMPLES"

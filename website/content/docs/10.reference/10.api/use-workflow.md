@@ -12,16 +12,6 @@ navigation:
 
 ## Interfaces
 
-### UseWorkflowStatusOptions
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="workflowid"></a> `workflowId` | `MaybeRefOrGetter`\<`string` \| `null` \| `undefined`\> | The workflow to watch (a value, ref or getter). The subscription pauses while it is `null`, `undefined` or blank. |
-
-***
-
 ### UseWorkflowStatusReturn
 
 #### Type Parameters
@@ -36,6 +26,7 @@ navigation:
 | ------ | ------ | ------ |
 | <a id="data"></a> `data` | `ComputedRef`\<`FunctionReturnType`\<`Query`\> \| `undefined`\> | The status your query returns: `undefined` until the first read lands, while paused, and after a failed read. |
 | <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` until the first read for the current id lands; `false` while paused. |
+| <a id="isready"></a> `isReady` | `ComputedRef`\<`boolean`\> | `true` once the read for the current id has landed without an error, telling "nothing yet" from "nothing"; at once while no id is given. |
 | <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the read failed, or `null`. |
 
 ## Functions
@@ -43,14 +34,14 @@ navigation:
 ### useWorkflowStatus()
 
 ```ts
-function useWorkflowStatus<Query>(query, options): UseWorkflowStatusReturn<Query>;
+function useWorkflowStatus<Query>(query, workflowId): UseWorkflowStatusReturn<Query>;
 ```
 
 **`Experimental`**
 
 Reactively track a durable [Workflow](https://www.convex.dev/components/workflow)'s status. Pass a query that takes `{ workflowId }` (wrapping
-`workflow.status`) and the id to watch; the subscription pauses while the id
-is empty and updates live as the workflow progresses. It never throws: a
+`workflow.status`) and the id to watch (a value, ref or getter); the
+subscription pauses while the id is `null`, `undefined` or blank and updates live as the workflow progresses. It never throws: a
 failed read shows in `error`.
 
 #### Type Parameters
@@ -64,7 +55,7 @@ failed read shows in `error`.
 | Parameter | Type |
 | ------ | ------ |
 | `query` | `Query` |
-| `options` | [`UseWorkflowStatusOptions`](#useworkflowstatusoptions) |
+| `workflowId` | `MaybeRefOrGetter`\<`string` \| `null` \| `undefined`\> |
 
 #### Returns
 
@@ -77,7 +68,7 @@ failed read shows in `error`.
 import { useWorkflowStatus } from '#imports'
 import { api } from '#backend/api'
 
-const status = useWorkflowStatus(api.workflows.status, { workflowId })
+const status = useWorkflowStatus(api.workflows.status, workflowId)
 // status.data.value?.type: 'inProgress' | 'completed' | 'failed' | 'canceled'
 </script>
 ```

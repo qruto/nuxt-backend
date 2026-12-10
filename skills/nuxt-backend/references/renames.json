@@ -486,6 +486,150 @@
       ],
       "match": "\\bisRefused\\b",
       "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "composable",
+      "from": "useSearch(query, { term, ...options })",
+      "to": "useSearch(query, term, options)",
+      "change": "reshaped",
+      "section": "Composables take their subject first, and billing reads one query",
+      "note": "the subject is positional: the term leaves the options and follows the query, as an input follows its function",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\buseSearch\\([^,()]*,\\s*\\{",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "composable",
+      "from": "useEmailStatus({ emailId, ...options })",
+      "to": "useEmailStatus(emailId, options)",
+      "change": "reshaped",
+      "section": "Composables take their subject first, and billing reads one query",
+      "note": "the subject is positional: the id leaves the options and comes first",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\buseEmailStatus\\(\\s*\\{",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "composable",
+      "from": "useSandboxInbox({ address, ...options })",
+      "to": "useSandboxInbox(address, options)",
+      "change": "reshaped",
+      "section": "Composables take their subject first, and billing reads one query",
+      "note": "the subject is positional: the address leaves the options and comes first",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\buseSandboxInbox\\(\\s*\\{",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "composable",
+      "from": "useWorkflowStatus(query, { workflowId })",
+      "to": "useWorkflowStatus(query, workflowId)",
+      "change": "reshaped",
+      "section": "Composables take their subject first, and billing reads one query",
+      "note": "the subject is positional: the id leaves its object and follows the query",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\buseWorkflowStatus\\([^,()]*,\\s*\\{",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "composable",
+      "from": "useUploadField({ claim, ...options })",
+      "to": "useUploadField(claim, options)",
+      "change": "reshaped",
+      "section": "Composables take their subject first, and billing reads one query",
+      "note": "the subject is positional: the claim leaves the options and comes first",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\buseUploadField\\(\\s*\\{",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "composable",
+      "from": "useFlag(key, options)",
+      "to": "useFlag(key, options)",
+      "change": "reshaped",
+      "section": "Composables take their subject first, and billing reads one query",
+      "note": "returns one `ComputedRef<boolean>` where 0.6 returned `{ isEnabled, isLoading, error }`: read the ref itself",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\{[^}]*\\b(?:isEnabled|isLoading|error)\\b[^}]*\\}\\s*=\\s*(?:await\\s+)?useFlag\\(|\\bawait\\s+useFlag\\(|\\buseFlag\\([^()]*(?:\\([^()]*\\)[^()]*)*\\)\\.(?:isEnabled|isLoading|error)\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "composable",
+      "from": "listError",
+      "to": "error",
+      "change": "removed",
+      "section": "Composables take their subject first, and billing reads one query",
+      "note": "`useSessions()` returns one `error`, the latest failure: a read that fails after an action did takes it over",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\blistError\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "composable",
+      "from": "useExperiment()",
+      "to": null,
+      "change": "removed",
+      "section": "Composables take their subject first, and billing reads one query",
+      "note": "A/B experiments are cut",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\buseExperiment\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
     }
   ]
 }

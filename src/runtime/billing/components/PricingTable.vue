@@ -8,7 +8,6 @@ import { usePagePath } from '../../core/composables/use-page-path'
 import { useBilling } from '../composables/use-billing'
 import { useCampaign } from '../composables/use-campaign'
 import { useCredits } from '../composables/use-credits'
-import { useExperimentDiscount } from '../../flags/composables/use-experiment'
 import { useLabels, type BackendLabels, type LabelKey, type LabelOverrides } from '../../core/composables/use-labels'
 import { usePlanChange } from '../composables/use-plan-change'
 import { usePricing, type PricedOffer, type PricedPlan, type PricingInterval, type PricingSuccessUrls, type UsePricingReturn } from '../composables/use-pricing'
@@ -89,8 +88,7 @@ const props = withDefaults(defineProps<{
    * $10/mo") and its real end date, from its start to its end, and its
    * checkout applies it. Not shown to a paying subscriber, whose plan
    * change takes no discount. Default: the campaign link's code
-   * (`?discount=`), when it is a promotion's, else the promotion a price
-   * test shows the person (an experiment's `discounts`).
+   * (`?discount=`), when it is a promotion's.
    */
   discount?: string
   /**
@@ -130,10 +128,8 @@ const slots = defineSlots<PricingTableSlots>()
 const billing = useBilling()
 const credits = useCredits()
 const campaign = useCampaign()
-// A price test's promotion for the person's variant, when the address carries no campaign code.
-const experimentDiscount = useExperimentDiscount()
-/** The promotion the table shows: the prop's, else the campaign link's code, else a price test's. */
-const asked = () => props.discount ?? campaign.discountCode.value ?? experimentDiscount.value
+/** The promotion the table shows: the prop's, else the campaign link's code. */
+const asked = () => props.discount ?? campaign.discountCode.value
 const pricing = usePricing({
   discount: asked,
   actions: false,
@@ -304,8 +300,8 @@ const planByKey = (key: string) => resolvedPlans.value.find(plan => plan.key ===
 /**
  * A checkout with the address's campaign, its discount code and UTM, in the
  * currency the card's price shows in (`usePricing().checkout`'s rules): the
- * table's own promotion (`discount`, else a price test's for a link with no
- * code) goes in the code's place on a product it is offered on, one discount
+ * table's own promotion (`discount`, else the campaign link's code) goes in
+ * the code's place on a product it is offered on, one discount
  * per checkout, and a discount the server refuses never blocks the purchase.
  */
 const { payIn, withCampaign } = pricingCheckout({

@@ -49,7 +49,6 @@ The `email` function group re-exported from your `backend/email.ts`.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="emailid"></a> `emailId` | `MaybeRefOrGetter`\<`string` \| `null` \| `undefined`\> | The email to track (a value, ref or getter), as `send` returned it. Tracking pauses while it is `null`, `undefined` or blank. |
 | <a id="api"></a> `api?` | [`EmailApi`](#emailapi) | Override the injected `api.email` namespace (or the `getEmailStatus` ref). |
 
 ***
@@ -73,10 +72,12 @@ The `email` function group re-exported from your `backend/email.ts`.
 ### useEmailStatus()
 
 ```ts
-function useEmailStatus(options): UseEmailStatusReturn;
+function useEmailStatus(emailId, options?): UseEmailStatusReturn;
 ```
 
-Reactive delivery status for a sent email. Updates live as delivery webhooks
+Reactive delivery status for a sent email, by the id `send` returned (a
+value, ref or getter; tracking pauses while it is `null`, `undefined` or
+blank). Updates live as delivery webhooks
 advance the status (queued → sent → delivered/bounced). Reads through the
 auto-provided `api.email` namespace; pass `{ api }` to override. It never
 throws: a failed read shows in `error`.
@@ -85,7 +86,8 @@ throws: a failed read shows in `error`.
 
 | Parameter | Type |
 | ------ | ------ |
-| `options` | [`UseEmailStatusOptions`](#useemailstatusoptions) |
+| `emailId` | `MaybeRefOrGetter`\<`string` \| `null` \| `undefined`\> |
+| `options?` | [`UseEmailStatusOptions`](#useemailstatusoptions) |
 
 #### Returns
 
@@ -96,7 +98,7 @@ throws: a failed read shows in `error`.
 ```vue
 <script setup lang="ts">
 const emailId = ref<string>()
-const delivery = useEmailStatus({ emailId })
+const delivery = useEmailStatus(emailId)
 </script>
 <template>
   <p v-if="delivery.isFailed.value">Not delivered: {{ delivery.status.value }}</p>

@@ -58,7 +58,7 @@ import { api } from '#backend/api'
 
 const send = useAction(api.strips.emailMeMyStrip)
 const emailId = ref<string>()
-const delivery = useEmailStatus({ emailId })
+const delivery = useEmailStatus(emailId)
 
 async function emailMe() {
   emailId.value = (await send({ title: 'The lighthouse' })) ?? undefined
@@ -75,7 +75,7 @@ async function emailMe() {
 </template>
 ```
 
-`useEmailStatus({ emailId })` returns:
+`useEmailStatus(emailId)` returns:
 
 ::field-group
   :::field{name="data" type="ComputedRef<EmailStatus | null | undefined>"}

@@ -124,7 +124,6 @@
     { "file": "src/runtime/data/composables/base-aliases.ts", "exports": ["useConnectionState", "useBackendClient"] },
     { "file": "src/runtime/ai/composables/use-ai-stream.ts", "exports": ["useAiStream"] },
     { "file": "src/runtime/access/composables/use-access.ts", "exports": ["useAccessPhase"] },
-    { "file": "src/runtime/flags/composables/use-experiment.ts", "exports": ["useExperiment"] },
     { "file": "src/runtime/core/utils/backend-error.ts", "exports": ["getBackendError"] }
   ],
 

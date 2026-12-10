@@ -12,9 +12,10 @@ const view = useSecurityView('SecuritySessions')
 const { t, errorMessage } = view.labels
 
 const list = computed(() => props.sessions.sessions.value ?? [])
-// A list that failed to load says why, with the read's own failure; an
-// action's failure shows in the message region.
-const failed = computed(() => (props.sessions.sessions.value === undefined ? props.sessions.listError.value : null))
+// A list that failed to load says why: a read that fails after an action
+// did takes `error` over. An action's failure on a list that is there shows
+// in the message region.
+const failed = computed(() => (props.sessions.sessions.value === undefined ? props.sessions.error.value : null))
 </script>
 
 <template>

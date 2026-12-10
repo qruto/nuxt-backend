@@ -39,7 +39,6 @@ const COMPOSERS = [
   'useCancelFlow',
   'useContactForm',
   'useCostsTab',
-  'useExperimentsTab',
   'useFrameNotices',
   'useGiftForm',
   'useGiftList',

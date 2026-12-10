@@ -251,7 +251,6 @@ const sessions = {
   isLoading: ref(false),
   isPending: computed(() => false),
   error: ref<{ code: string, data: Record<string, unknown>, message: string } | null>(null),
-  listError: ref<{ code: string, data: Record<string, unknown>, message: string } | null>(null),
   revoke: vi.fn(async () => {}),
   revokeOthers: vi.fn(async () => {}),
 }
@@ -2518,8 +2517,7 @@ describe('SecuritySettings', () => {
       expect(wrapper.find('[data-security="section-sessions"]').attributes('aria-busy')).toBe('true')
 
       sessions.isLoading.value = false
-      sessions.listError.value = { code: 'unauthenticated', data: {}, message: 'Sign in to continue.' }
-      sessions.error.value = sessions.listError.value
+      sessions.error.value = { code: 'unauthenticated', data: {}, message: 'Sign in to continue.' }
       await flushPromises()
       expect(wrapper.find('[data-security="sessions-loading"]').exists()).toBe(false)
       const failed = wrapper.find('[data-security="sessions-error"]')
@@ -2530,26 +2528,6 @@ describe('SecuritySettings', () => {
       sessions.sessions.value = rows
       sessions.isLoading.value = false
       sessions.error.value = null
-      sessions.listError.value = null
-    }
-  })
-
-  // A revoke refused earlier still heads `error` when the live read fails
-  // later: the list says why it did not load, not why the revoke was refused.
-  it('says why the list did not load with the read\'s own failure, never an earlier action\'s', async () => {
-    const rows = sessions.sessions.value
-    try {
-      sessions.sessions.value = undefined as never
-      sessions.error.value = { code: 'rate_limited', data: {}, message: 'Too many requests. Try again in a moment.' }
-      sessions.listError.value = { code: 'unavailable', data: { service: 'backend', reason: 'unexpected' }, message: 'Something went wrong.' }
-      const wrapper = mount(SecuritySettings)
-      await flushPromises()
-      expect(wrapper.find('[data-security="sessions-error"]').text()).toBe('Something went wrong.')
-    }
-    finally {
-      sessions.sessions.value = rows
-      sessions.error.value = null
-      sessions.listError.value = null
     }
   })
 

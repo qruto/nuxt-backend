@@ -26,8 +26,8 @@ this one covers reading, writing and background work.
 
 ## Data composables
 
-`useSearch(query, { term })` and `useWorkflowStatus(query, { workflowId })`
-take an options object of values, refs or getters and return a plain object to destructure:
+`useSearch(query, term, { debounce?, args? })` and `useWorkflowStatus(query, workflowId)`
+take the term or the id after the query (a value, ref or getter) and return a plain object to destructure:
 `data` (or `results`), `isLoading`, `isPending` for actions, and `error` as
 `{ code, data, message } | null`. A read never throws, so bind `error` instead of wrapping it in
 `try`; an action rejects and fills `error` too. `data` is `undefined` until the first read lands.

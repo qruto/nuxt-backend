@@ -66,7 +66,6 @@ export const COMPOSABLE_AREAS = {
   useAdminWaitlist: 'auth',
   useAdminDirectory: 'auth',
   useFlag: 'ship',
-  useExperiment: 'ship',
   useAdminFlags: 'ship',
   getBackendError: 'data',
   useBackendConfig: 'ui',

@@ -1,5 +1,5 @@
 import type { FunctionReference } from 'convex/server'
-import { computed, inject, type ComputedRef } from 'vue'
+import { computed, inject, watch, type ComputedRef } from 'vue'
 import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
 import { useAuthSession } from '../utils/auth-session'
 import { unwrapAuth } from '../utils/auth-result'
@@ -54,10 +54,8 @@ export interface UseSessionsReturn {
   isReady: ComputedRef<boolean>
   /** `true` while `revoke` or `revokeOthers` runs. */
   isPending: ComputedRef<boolean>
-  /** Why the last action failed, else why the list could not be read, else `null`. An action clears its own failure when the next one starts, and signing out clears it. */
+  /** The latest failure: why the last action failed, else why the list could not be read, else `null`. An action clears its own failure when the next one starts, a read that fails after it clears it too, and signing out clears it. */
   error: ComputedRef<BackendError | null>
-  /** Why the list could not be read, else `null`: the read's own failure, never an action's, for a list that shows why it is empty. */
-  listError: ComputedRef<BackendError | null>
   /** Sign a session out by id. The list updates on its own. Rejects with the failure, which `error` also holds. */
   revoke: (id: string) => Promise<void>
   /** Sign out every session except this one. The list updates on its own. Rejects with the failure, which `error` also holds. */
@@ -118,6 +116,13 @@ export function useSessions(options: UseSessionsOptions = {}): UseSessionsReturn
   const actions = useActions({ signedOut: () => signedOut.value })
   const { isPending, run } = actions
 
+  // The latest failure wins: a read that starts failing after an action did
+  // says why the list is gone, not why the action was refused. Only the
+  // turn from no failure to one counts: the read re-emits its failure as a
+  // new object, which must not clear an action's newer one.
+  watch(() => read.error.value !== null, (failing) => {
+    if (failing) actions.clear()
+  })
   const combined = combineState({ reads: [read], session: { isLoading: authLoading }, actions: actions })
   return {
     sessions,
@@ -126,7 +131,6 @@ export function useSessions(options: UseSessionsOptions = {}): UseSessionsReturn
     isReady: combined.isReady,
     isPending,
     error: combined.error,
-    listError: computed(() => (signedOut.value ? null : read.error.value)),
     revoke: id => run(async () => {
       if (!runRevoke) {
         throw new Error(

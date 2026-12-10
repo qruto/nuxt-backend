@@ -10,7 +10,7 @@ navigation:
   icon: i-lucide-filter
 ---
 
-See where customers come from and where people drop off. The admin console's **Analytics** tab has a **Growth** view that shows your app's funnel, counted inside your deployment from the events it already records. It is the `analytics` [capability](/docs/start/concepts/capabilities), with the [Revenue](/docs/build/growth/measure/revenue) and [Experiments](/docs/build/growth/measure/experiments) views beside it.
+See where customers come from and where people drop off. The admin console's **Analytics** tab has a **Growth** view that shows your app's funnel, counted inside your deployment from the events it already records. It is the `analytics` [capability](/docs/start/concepts/capabilities), with the [Revenue](/docs/build/growth/measure/revenue) view beside it.
 
 **What powers it natively:** the event path every feature records on, and Convex's aggregate component, which keeps counts current as rows arrive (checked on 2026-10-25). There is no hosted analytics product and no tracking script.
 
@@ -151,7 +151,6 @@ test('a published strip counts as activation', async () => {
 
 ## Related
 
-- [Run an experiment](/docs/build/growth/measure/experiments): compare two versions on one funnel step.
 - [Read revenue and usage](/docs/build/growth/measure/revenue): Polar's metrics in the same console.
 - [Guide people to their first result](/docs/build/growth/engage/activation): the checklist that leads to activation.
 - [Record and review activity](/docs/build/auth/admin/audit-log): the events the funnel counts.

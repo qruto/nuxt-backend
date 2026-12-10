@@ -290,7 +290,6 @@ describe('useSessions', () => {
     expect(sessions.sessions.value).toBeUndefined()
     expect(sessions.isLoading.value).toBe(true)
     expect(sessions.error.value).toBeNull()
-    expect(sessions.listError.value).toBeNull()
     authLoading.value = false
     await nextTick()
     expect(sessions.sessions.value?.map(session => session.id)).toEqual(['s-current', 's-other'])
@@ -324,10 +323,47 @@ describe('useSessions', () => {
     revokeSessionMutation.mockRejectedValueOnce(new ConvexError({ code: 'rate_limited', retryAfter: 1000 }))
     await sessions.revoke('s-other').catch(() => {})
     expect(sessions.error.value?.code).toBe('rate_limited')
-    // The read's own failure stays apart, for a list that says why it is empty.
-    expect(sessions.listError.value?.code).toBe('unauthenticated')
     await sessions.revoke('s-other')
     expect(sessions.error.value?.code).toBe('unauthenticated')
+  })
+
+  it('says why the list is gone once its read fails after an action did, never the older failure', async () => {
+    const sessions = withSessions()
+    revokeSessionMutation.mockRejectedValueOnce(new ConvexError({ code: 'rate_limited', retryAfter: 1000 }))
+    await sessions.revoke('s-other').catch(() => {})
+    expect(sessions.error.value?.code).toBe('rate_limited')
+    sessionRows.value = new ConvexError({ code: 'unavailable', service: 'backend', reason: 'unexpected' })
+    await nextTick()
+    expect(sessions.sessions.value).toBeUndefined()
+    expect(sessions.error.value?.code).toBe('unavailable')
+  })
+
+  it('keeps an action\'s newer failure while the read re-emits the failure it already had', async () => {
+    sessionRows.value = new ConvexError({ code: 'unauthenticated' })
+    const sessions = withSessions()
+    revokeSessionMutation.mockRejectedValueOnce(new ConvexError({ code: 'rate_limited', retryAfter: 1000 }))
+    await sessions.revoke('s-other').catch(() => {})
+    expect(sessions.error.value?.code).toBe('rate_limited')
+    // The same failure again, as a new object: the read is still failing, nothing new happened to it.
+    sessionRows.value = new ConvexError({ code: 'unauthenticated' })
+    await nextTick()
+    expect(sessions.error.value?.code).toBe('rate_limited')
+  })
+
+  it('clears the read\'s failure once it recovers, and takes over again only when it fails anew', async () => {
+    sessionRows.value = new ConvexError({ code: 'unauthenticated' })
+    const sessions = withSessions()
+    expect(sessions.error.value?.code).toBe('unauthenticated')
+    sessionRows.value = rows
+    await nextTick()
+    expect(sessions.error.value).toBeNull()
+    expect(sessions.sessions.value?.map(session => session.id)).toEqual(['s-current', 's-other'])
+    revokeSessionMutation.mockRejectedValueOnce(new ConvexError({ code: 'rate_limited', retryAfter: 1000 }))
+    await sessions.revoke('s-other').catch(() => {})
+    expect(sessions.error.value?.code).toBe('rate_limited')
+    sessionRows.value = new ConvexError({ code: 'unavailable', service: 'backend', reason: 'unexpected' })
+    await nextTick()
+    expect(sessions.error.value?.code).toBe('unavailable')
   })
 
   it('says what to export when revokeSession is missing', async () => {

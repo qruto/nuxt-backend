@@ -1081,12 +1081,6 @@
   },
   {
     "addImports": {
-      "name": "useExperiment",
-      "from": "<src>/runtime/flags/composables/use-experiment"
-    }
-  },
-  {
-    "addImports": {
       "name": "useAppShell",
       "from": "<src>/runtime/shell/composables/use-app-shell"
     }

@@ -112,7 +112,6 @@ const COMPOSABLE_NAMES = [
   'usePagePath',
   'useReturnPath',
   'useEmailStatus',
-  'useExperiment',
   'useSandboxInbox',
   'useWorkflowStatus',
   'useAiStream',

@@ -1,11 +1,9 @@
 import type { FunctionArgs, FunctionReference, FunctionReference_future, FunctionReturnType } from 'convex/server'
 import { computed, onScopeDispose, ref, toValue, watch, type ComputedRef, type MaybeRefOrGetter } from 'vue'
 import type { BackendError } from '../../core/utils/backend-error'
-import { useLiveQuery, warnCallShape } from '../../core/utils/live-query'
+import { useLiveQuery, warnSubjectFirst } from '../../core/utils/live-query'
 
 export interface UseSearchOptions<Query extends FunctionReference<'query'> | FunctionReference_future<'query'>> {
-  /** The search term (a value, ref or getter). A blank, whitespace-only, `null` or `undefined` term skips the query. */
-  term: MaybeRefOrGetter<string | null | undefined>
   /** Debounce, in milliseconds, before the term is sent to the server (a value, ref or getter; default 200). */
   debounce?: MaybeRefOrGetter<number | undefined>
   /** Extra arguments merged with `{ query }` (e.g. `{ limit }` or filter fields). */
@@ -27,9 +25,11 @@ export interface UseSearchReturn<Query extends FunctionReference<'query'> | Func
 
 /**
  * Reactive, debounced full-text search. Pairs with a query created by
- * `defineSearch` (or any query taking `{ query: string }`): as the term
- * changes it debounces, skips the round-trip while blank, and returns the live
- * results. It never throws: a failed search shows in `error`.
+ * `defineSearch` (or any query taking `{ query: string }`), and the term
+ * that follows it (a value, ref or getter): as the term changes it
+ * debounces, skips the round-trip while the term is blank, `null` or
+ * `undefined`, and returns the live results. It never throws: a failed
+ * search shows in `error`.
  *
  * @example
  * ```vue
@@ -38,16 +38,20 @@ export interface UseSearchReturn<Query extends FunctionReference<'query'> | Func
  * import { api } from '#backend/api'
  *
  * const term = ref('')
- * const { results, isLoading } = useSearch(api.search.searchMessages, { term, debounce: 200 })
+ * const { results, isLoading } = useSearch(api.search.searchMessages, term, { debounce: 200 })
  * </script>
  * ```
  */
 export function useSearch<Query extends FunctionReference<'query'> | FunctionReference_future<'query'>>(
   query: Query,
-  options: UseSearchOptions<Query>,
+  term: MaybeRefOrGetter<string | null | undefined>,
+  options: UseSearchOptions<Query> = {},
 ): UseSearchReturn<Query> {
-  warnCallShape('useSearch', options, 'useSearch(query, { term })')
-  const termOf = () => toValue(options?.term) ?? ''
+  warnSubjectFirst('useSearch', term, 'term', 'useSearch(query, term, options)')
+  const termOf = () => {
+    const value = toValue(term)
+    return typeof value === 'string' ? value : ''
+  }
   const debounced = ref(termOf())
   let handle: ReturnType<typeof setTimeout> | undefined
 

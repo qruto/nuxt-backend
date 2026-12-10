@@ -156,7 +156,7 @@ export const CAPABILITIES = {
     findings: [],
     docs: '/docs/ship/operate/flags',
     devtools: 'overview',
-    playground: ['/playground/strips', '/playground/admin'],
+    playground: ['/playground/admin'],
     // Always live: nothing to configure, and nothing it waits on but the
     // deployment its overrides are stored on. Without one, each flag is its
     // default from code.

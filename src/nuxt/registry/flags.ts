@@ -11,5 +11,4 @@ export const rollout: readonly Composable[] = [
 
 /** An experiment's variant. */
 export const experiments: readonly Composable[] = [
-  { name: 'useExperiment', from: './runtime/flags/composables/use-experiment' },
 ]

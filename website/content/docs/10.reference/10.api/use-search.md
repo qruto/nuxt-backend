@@ -24,7 +24,6 @@ navigation:
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="term"></a> `term` | `MaybeRefOrGetter`\<`string` \| `null` \| `undefined`\> | The search term (a value, ref or getter). A blank, whitespace-only, `null` or `undefined` term skips the query. |
 | <a id="debounce"></a> `debounce?` | `MaybeRefOrGetter`\<`number` \| `undefined`\> | Debounce, in milliseconds, before the term is sent to the server (a value, ref or getter; default 200). |
 | <a id="args"></a> `args?` | `MaybeRefOrGetter`\<`Omit`\<`FunctionArgs`\<`Query`\>, `"query"`\>\> | Extra arguments merged with `{ query }` (e.g. `{ limit }` or filter fields). |
 
@@ -46,20 +45,26 @@ navigation:
 | <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | True while a non-empty term is in flight and no result has arrived yet. |
 | <a id="isready"></a> `isReady` | `ComputedRef`\<`boolean`\> | `true` once the first read has landed without an error, telling "nothing yet" from "nothing". |
 | <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the search failed, or `null`. Clears once a later term reads. |
-| <a id="term-1"></a> `term` | `ComputedRef`\<`string`\> | The debounced term currently driving the query. |
+| <a id="term"></a> `term` | `ComputedRef`\<`string`\> | The debounced term currently driving the query. |
 
 ## Functions
 
 ### useSearch()
 
 ```ts
-function useSearch<Query>(query, options): UseSearchReturn<Query>;
+function useSearch<Query>(
+   query, 
+   term, 
+   options?
+): UseSearchReturn<Query>;
 ```
 
 Reactive, debounced full-text search. Pairs with a query created by
-`defineSearch` (or any query taking `{ query: string }`): as the term
-changes it debounces, skips the round-trip while blank, and returns the live
-results. It never throws: a failed search shows in `error`.
+`defineSearch` (or any query taking `{ query: string }`), and the term
+that follows it (a value, ref or getter): as the term changes it
+debounces, skips the round-trip while the term is blank, `null` or
+`undefined`, and returns the live results. It never throws: a failed
+search shows in `error`.
 
 #### Type Parameters
 
@@ -72,7 +77,8 @@ results. It never throws: a failed search shows in `error`.
 | Parameter | Type |
 | ------ | ------ |
 | `query` | `Query` |
-| `options` | [`UseSearchOptions`](#usesearchoptions)\<`Query`\> |
+| `term` | `MaybeRefOrGetter`\<`string` \| `null` \| `undefined`\> |
+| `options?` | [`UseSearchOptions`](#usesearchoptions)\<`Query`\> |
 
 #### Returns
 
@@ -86,6 +92,6 @@ import { useSearch } from '#imports'
 import { api } from '#backend/api'
 
 const term = ref('')
-const { results, isLoading } = useSearch(api.search.searchMessages, { term, debounce: 200 })
+const { results, isLoading } = useSearch(api.search.searchMessages, term, { debounce: 200 })
 </script>
 ```

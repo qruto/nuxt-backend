@@ -74,3 +74,11 @@ agent files and skills.
 | `useAnnouncementsAdmin()` | `useAdminAnnouncements()` | renamed |  |
 | `useInboxAdmin()` | `useAdminInbox()` | renamed |  |
 | `isRefused` | `error.code === 'forbidden'` | removed | an administrator's composable, and `useAuditLog()`, return no `isRefused`: `forbidden` in `error` means only that this caller may not read the page, before any action's failure; the read shows nothing and is not `isReady`. An action refused for its target, an administrator's account, is `invalid_input` on `userId`, reason `admin_target` |
+| `useSearch(query, { term, ...options })` | `useSearch(query, term, options)` | reshaped | the subject is positional: the term leaves the options and follows the query, as an input follows its function |
+| `useEmailStatus({ emailId, ...options })` | `useEmailStatus(emailId, options)` | reshaped | the subject is positional: the id leaves the options and comes first |
+| `useSandboxInbox({ address, ...options })` | `useSandboxInbox(address, options)` | reshaped | the subject is positional: the address leaves the options and comes first |
+| `useWorkflowStatus(query, { workflowId })` | `useWorkflowStatus(query, workflowId)` | reshaped | the subject is positional: the id leaves its object and follows the query |
+| `useUploadField({ claim, ...options })` | `useUploadField(claim, options)` | reshaped | the subject is positional: the claim leaves the options and comes first |
+| `useFlag(key, options)` | `useFlag(key, options)` | reshaped | returns one `ComputedRef<boolean>` where 0.6 returned `{ isEnabled, isLoading, error }`: read the ref itself |
+| `listError` | `error` | removed | `useSessions()` returns one `error`, the latest failure: a read that fails after an action did takes it over |
+| `useExperiment()` | — | removed | A/B experiments are cut |

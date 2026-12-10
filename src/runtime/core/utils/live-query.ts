@@ -171,3 +171,16 @@ export function warnCallShape(composable: string, options: unknown, example: str
   const plain = typeof options === 'object' && options !== null && !isRef(options) && !Array.isArray(options)
   if (!plain) console.warn(`[nuxt-backend] ${composable}() takes an options object, such as ${example}.`)
 }
+
+/**
+ * Warn in development when a composable that takes its subject first is
+ * handed the 0.6 options object in its place (`{ term }`, `{ emailId }`):
+ * the subject would read as an object, and the composable as paused with no
+ * hint why.
+ */
+export function warnSubjectFirst(composable: string, subject: unknown, key: string, example: string): void {
+  if (!diagnostics.enabled) return
+  if (typeof subject === 'object' && subject !== null && !isRef(subject) && key in subject) {
+    console.warn(`[nuxt-backend] ${composable}() takes its subject first, as ${example}: pass \`${key}\` on its own, not inside an object.`)
+  }
+}
