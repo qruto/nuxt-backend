@@ -1,9 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { globSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
 import { packageStylesheets, styledCapabilities } from '../../src/nuxt/styles'
+import { UI_ENTRIES, UI_INTERNALS, uiPath } from '../../src/ui/registry'
 
 // The package's stylesheets as the module adds them: the tokens first, then
 // the shared rules, then each component's and part's, only for the
@@ -12,6 +13,17 @@ import { packageStylesheets, styledCapabilities } from '../../src/nuxt/styles'
 const runtimeDir = fileURLToPath(new URL('../../src/runtime', import.meta.url))
 let root: string | undefined
 afterEach(() => root && rmSync(root, { recursive: true, force: true }))
+
+describe('the UI registry', () => {
+  // A component file with no row is missed by eject and by the stylesheet
+  // loader, which reach every file through the registry.
+  it('has a row for every component file under src/runtime', () => {
+    const rows = new Set([...UI_ENTRIES, ...UI_INTERNALS].map(uiPath))
+    const files = globSync('*/components/**/*.vue', { cwd: runtimeDir }).map(file => file.replaceAll('\\', '/').replace(/\.vue$/, ''))
+    expect(files.length).toBeGreaterThan(100)
+    expect(files.filter(file => !rows.has(file))).toEqual([])
+  })
+})
 
 describe('the package stylesheets', () => {
   it('load the tokens first, then the shared rules', () => {

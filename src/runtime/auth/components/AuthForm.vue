@@ -18,7 +18,7 @@ import { provideAuthFormView, useAuthTitle, type AuthFormSlots } from './auth-fo
  *
  * @example
  * ```vue
- * <AuthForm title="Sign in" @success="navigateTo('/app')" />
+ * <AuthForm title="Sign in" @signed-in="navigateTo('/app')" />
  * ```
  */
 defineOptions({ name: 'AuthForm' })
@@ -36,10 +36,10 @@ const props = withDefaults(defineProps<{
 }>(), { title: undefined, labels: undefined, validateEmail: undefined })
 
 const emit = defineEmits({
-  success: () => true,
+  'signed-in': () => true,
   /** A step failed: the sentence `error.message` holds. */
-  error: (_message: string) => true,
-  step: (_step: LoginStep) => true,
+  'error': (_message: string) => true,
+  'step-changed': (_step: LoginStep) => true,
 })
 const slots = defineSlots<AuthFormSlots>()
 
@@ -50,7 +50,7 @@ const flow = useLoginFlow({
   validateEmail: props.validateEmail,
   autofill: true,
   preferLastMethod: true,
-  onSuccess: () => emit('success'),
+  onSuccess: () => emit('signed-in'),
 })
 
 // Whether this browser can run a passkey ceremony at all, read after mount
@@ -87,7 +87,7 @@ const byPerson = <A extends unknown[]>(action: (...args: A) => unknown) => async
   }
 }
 watch(flow.step, (value) => {
-  emit('step', value)
+  emit('step-changed', value)
   if (!personMoved) return
   void nextTick(() => {
     root.value?.querySelector<HTMLElement>('[data-auth^="step-"] input, [data-auth^="step-"] button')?.focus()

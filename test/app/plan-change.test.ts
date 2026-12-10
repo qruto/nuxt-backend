@@ -257,7 +257,7 @@ describe('<PricingTable>\'s switch confirmation', () => {
     await flushPromises()
     expect(backend.callsTo('billing:updateSubscription')).toEqual([])
     expect(backend.callsTo('billing:generateCheckoutLink')).toEqual([expect.objectContaining({ productIds: ['prod_team'] })])
-    expect(wrapper.emitted('checkout')).toEqual([['https://checkout.example.com/team']])
+    expect(wrapper.emitted('checkout-opened')).toEqual([['https://checkout.example.com/team']])
     expect(part(wrapper, 'pricing', 'change-confirm').exists()).toBe(false)
   })
 

@@ -38,7 +38,7 @@ const props = withDefaults(defineProps<{
 }>(), { title: undefined, limit: undefined, invoices: true, redirect: false, labels: undefined })
 
 const emit = defineEmits({
-  invoice: (_url: string) => true,
+  'invoice-opened': (_url: string) => true,
   error: (_message: string) => true,
 })
 const slots = defineSlots<BillingHistorySlots>()
@@ -56,7 +56,7 @@ async function invoice(orderId: string): Promise<void> {
   pending.value = orderId
   try {
     const url = await orders.invoice(orderId, { redirect: props.redirect })
-    if (url) emit('invoice', url)
+    if (url) emit('invoice-opened', url)
   }
   catch {
     // `orders.error` holds the failure the panel shows.

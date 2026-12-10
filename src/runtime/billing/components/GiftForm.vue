@@ -30,9 +30,9 @@ const props = withDefaults(defineProps<{
 }>(), { successUrl: undefined, redirect: true, labels: undefined })
 const emit = defineEmits({
   /** The purchaser's checkout opened for the gift. */
-  checkout: () => true,
+  'checkout-opened': () => true,
   /** It failed: the words the form shows. */
-  error: (_message: string) => true,
+  'error': (_message: string) => true,
 })
 defineSlots<Record<string, never>>()
 
@@ -48,7 +48,7 @@ const invalid = (field: GiftField): { 'aria-invalid'?: 'true', 'aria-describedby
 
 async function submit() {
   if (form.isPending.value) return
-  if (await form.send()) emit('checkout')
+  if (await form.send()) emit('checkout-opened')
   else if (problem.value) emit('error', problem.value)
 }
 </script>

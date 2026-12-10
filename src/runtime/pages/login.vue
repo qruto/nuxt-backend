@@ -25,7 +25,7 @@ const title = useAuthTitle()
 const back = useReturnPath()
 const destination = () => back.value
 
-// One way out, taken once: the session watcher and the form's `success` can
+// One way out, taken once: the session watcher and the form's `signed-in` can
 // both fire for the same sign-in.
 let leaving = false
 function leave(to: string): void {
@@ -35,7 +35,7 @@ function leave(to: string): void {
 }
 
 // A sign-in made with the form is the form's to finish: after a code it
-// offers to save a passkey, and only its `success` sends the visitor on.
+// offers to save a passkey, and only its `signed-in` sends the visitor on.
 let signingIn = false
 const step = (value: LoginStep) => {
   signingIn = value !== 'choose'
@@ -58,8 +58,8 @@ watch([isAuthenticated, isLoading], ([authed, loading]) => {
     noindex
   >
     <AuthForm
-      @step="step"
-      @success="leave(destination())"
+      @step-changed="step"
+      @signed-in="leave(destination())"
     />
   </PageFrame>
 </template>

@@ -120,7 +120,7 @@ describe('<CancelFlow>', () => {
     // The end has no "Cancel my plan": only a way out.
     expect(part(wrapper, 'cancel').exists()).toBe(false)
     await part(wrapper, 'close').trigger('click')
-    expect(wrapper.emitted('close')).toHaveLength(1)
+    expect(wrapper.emitted('closed')).toHaveLength(1)
   })
 
   it('cancels at once past the offer, says when the plan ends, and undoes it with "Keep my plan"', async () => {
@@ -248,14 +248,14 @@ describe('<CancelFlow>', () => {
     await part(wrapper, 'cancel').trigger('click')
     await part(wrapper, 'root').trigger('keydown', { key: 'Escape' })
     expect(backend.callsTo('billing:cancelSubscription')).toHaveLength(1)
-    expect(wrapper.emitted('close')).toBeUndefined()
+    expect(wrapper.emitted('closed')).toBeUndefined()
 
     land()
     await flushPromises()
     expect(part(wrapper, 'root').attributes('aria-busy')).toBeUndefined()
     await part(wrapper, 'root').trigger('keydown', { key: 'Enter' })
-    expect(wrapper.emitted('close')).toBeUndefined()
+    expect(wrapper.emitted('closed')).toBeUndefined()
     await part(wrapper, 'root').trigger('keydown', { key: 'Escape' })
-    expect(wrapper.emitted('close')).toHaveLength(1)
+    expect(wrapper.emitted('closed')).toHaveLength(1)
   })
 })

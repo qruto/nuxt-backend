@@ -39,12 +39,12 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits({
   /** The person signed in again: the waiting action runs once more. */
-  reauthenticated: () => true,
+  'reauthenticated': () => true,
   /** The person closed it: the waiting action rejects. */
-  cancelled: () => true,
+  'canceled': () => true,
   /** A step failed: the sentence `error.message` holds. */
-  error: (_message: string) => true,
-  step: (_step: ReauthenticationStep) => true,
+  'error': (_message: string) => true,
+  'step-changed': (_step: ReauthenticationStep) => true,
 })
 const slots = defineSlots<ReauthenticateDialogSlots>()
 
@@ -73,7 +73,7 @@ const show = () => modal.show('[data-reauthenticate^="step-"] button, [data-reau
 
 async function hide(): Promise<void> {
   if (turn.outcome() === 'confirmed') emit('reauthenticated')
-  else emit('cancelled')
+  else emit('canceled')
   await modal.hide()
 }
 
@@ -89,7 +89,7 @@ onMounted(() => {
 // Each step replaces the markup that held focus: move it to the new step's first control.
 watch(reauth.step, (step) => {
   if (!open.value) return
-  emit('step', step)
+  emit('step-changed', step)
   void nextTick(() => {
     dialog.value?.querySelector<HTMLElement>('[data-reauthenticate^="step-"] input, [data-reauthenticate^="step-"] button')?.focus()
   })

@@ -41,7 +41,7 @@ export function returnPathFrom(redirect: unknown, fallback: string, loginPaths: 
  * </script>
  *
  * <template>
- *   <OnboardingFlow @done="navigateTo(back, { replace: true })" />
+ *   <OnboardingFlow @completed="navigateTo(back, { replace: true })" />
  * </template>
  * ```
  */

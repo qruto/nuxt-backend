@@ -116,7 +116,7 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits({
   'update:interval': (_interval: PricingInterval) => true,
-  'checkout': (_url: string) => true,
+  'checkout-opened': (_url: string) => true,
   'plan-changed': (_key: string) => true,
   'canceled': () => true,
   'uncanceled': () => true,
@@ -321,7 +321,7 @@ const subscribe = (key: string) => run(key, () => t('checkingOut'), async () => 
   const plan = planByKey(key)
   if (!plan) return
   const url = await withCampaign(Boolean(plan.promotion), options => billing.checkout(plan.priceAt.productId, { redirect: props.redirect, ...payIn(plan.priceAt.currency), ...optOut(), ...returnTo('plan', key), ...options }))
-  if (!props.redirect && url) emit('checkout', url)
+  if (!props.redirect && url) emit('checkout-opened', url)
 })
 /** A gifted plan's holder moves to another plan by checking it out: the checkout replaces the pass in place. */
 async function checkOutFromPass(key: string): Promise<void> {
@@ -388,7 +388,7 @@ const buyPack = (key: string) => run(key, () => t('checkingOut'), async () => {
   const pack = resolvedPacks.value.find(item => item.key === key)
   if (!pack) return
   const url = await withCampaign(Boolean(pack.promotion), options => credits.topUp(pack.offer.productId, { redirect: props.redirect, ...payIn(pack.offer.currency), ...optOut(), ...returnTo('pack', key), ...options }))
-  if (!props.redirect && url) emit('checkout', url)
+  if (!props.redirect && url) emit('checkout-opened', url)
   emit('topped-up', key)
 })
 const openPortal = () => run('portal', () => t('openingPortal'), async () => {

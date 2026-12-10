@@ -158,6 +158,7 @@ export const UI_ENTRIES: readonly UiEntry[] = [
   internal('AdminWebhooks', 'auth/components/admin', 'auth'),
   internal('AdminSuppressions', 'auth/components/admin', 'auth'),
   internal('AdminSystem', 'auth/components/admin', 'auth'),
+  internal('AdminModeration', 'auth/components/admin', 'auth'),
 
   component({ name: 'Gate', folder: 'shell/components', capability: 'auth' }),
   component({ name: 'BackendNotices', folder: 'shell/components', capability: 'auth' }),
@@ -246,6 +247,7 @@ export const UI_INTERNALS: readonly UiEntry[] = [
   internal('AdminAccessAdmit', 'auth/components/admin', 'auth'),
   internal('AdminAccessCreate', 'auth/components/admin', 'auth'),
   internal('AdminAccessInvites', 'auth/components/admin', 'auth'),
+  internal('AdminAccessMemberTickets', 'auth/components/admin', 'auth'),
   internal('AdminAccessPhase', 'auth/components/admin', 'auth'),
   internal('AdminAccessRevoke', 'auth/components/admin', 'auth'),
   internal('AdminAccessTable', 'auth/components/admin', 'auth'),

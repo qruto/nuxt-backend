@@ -1219,7 +1219,7 @@ describe('BillingHistory', () => {
     await rows[0]!.find('[data-history="invoice"]').trigger('click')
     await flushPromises()
     expect(orders.invoice).toHaveBeenCalledWith('ord_1', { redirect: false })
-    expect(wrapper.emitted('invoice')).toEqual([['https://billing.example/invoice.pdf']])
+    expect(wrapper.emitted('invoice-opened')).toEqual([['https://billing.example/invoice.pdf']])
   })
 
   it('pages through the history', async () => {
