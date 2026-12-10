@@ -5,14 +5,14 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { backendError } from '#hub/errors'
 import type { ReferralConsole, ReferralConsoleRow } from '../../src/convex/billing/referrals/index'
 import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
-import { useReferralAdmin } from '../../src/runtime/billing/composables/use-referral-admin'
+import { useAdminReferrals } from '../../src/runtime/billing/composables/use-referral-admin'
 import { registerComponents } from '../helpers/register-components'
 
 await registerComponents('AdminReferrals')
 const { default: AdminReferrals } = await import('../../src/runtime/auth/components/admin/AdminReferrals.vue')
 
 // The admin console's Referrals tab over the backend mock, built on
-// useReferralAdmin: the program's totals, the flagged queue an
+// useAdminReferrals: the program's totals, the flagged queue an
 // administrator releases or voids (a void after a confirmation), and one
 // referrer's history, read with the console when they are picked.
 
@@ -155,7 +155,7 @@ describe('the Referrals tab', () => {
   })
 })
 
-describe('useReferralAdmin', () => {
+describe('useAdminReferrals', () => {
   async function inPage<T>(composable: () => T): Promise<T> {
     let result!: T
     await mountSuspended(defineComponent({
@@ -170,10 +170,10 @@ describe('useReferralAdmin', () => {
   it('answers whether a decision went through, and names what is missing without resolveReferral', async () => {
     const backend = administrator()
     backend.stub('referrals:resolveReferral', () => ({ resolved: false }))
-    const admin = await inPage(() => useReferralAdmin())
+    const admin = await inPage(() => useAdminReferrals())
     expect(await admin.resolve('r1', 'release')).toBe(false)
 
-    const bare = await inPage(() => useReferralAdmin({ api: {} }))
+    const bare = await inPage(() => useAdminReferrals({ api: {} }))
     await expect(bare.resolve('r1', 'void')).rejects.toThrow('`resolveReferral`')
     expect(bare.isLoading.value).toBe(false)
   })
@@ -181,11 +181,11 @@ describe('useReferralAdmin', () => {
   it('waits on the session, and shows a visitor no console, no refusal and no error', async () => {
     const backend = createBackendMock({ isLoading: true })
     backend.stub(CONSOLE, () => null)
-    const admin = await inPage(() => useReferralAdmin())
+    const admin = await inPage(() => useAdminReferrals())
     expect(admin.console.value).toBeUndefined()
     expect(admin.isLoading.value).toBe(true)
     backend.state.isLoading = false
     await flushPromises()
-    expect([admin.console.value, admin.isLoading.value, admin.isRefused.value, admin.error.value]).toEqual([null, false, false, null])
+    expect([admin.console.value, admin.isLoading.value, admin.error.value]).toEqual([null, false, null])
   })
 })

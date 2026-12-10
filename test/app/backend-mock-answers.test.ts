@@ -7,7 +7,7 @@ import { createBackendMock, resetBackendMock } from 'nuxt-backend/test-utils'
 import { useAuthSession as useAuth } from '#hub/auth-session'
 import { useWorkspace } from '../../src/runtime/auth/composables/use-workspace'
 import { useSessions } from '../../src/runtime/auth/composables/use-sessions'
-import { useAdmin } from '../../src/runtime/auth/composables/use-admin'
+import { useAdminDirectory } from '../../src/runtime/auth/composables/use-admin-directory'
 
 // The answers the backend mock (nuxt-backend/test-utils) gives an auth
 // client method nobody stubbed, beyond backend-mock.test.ts: the rest of the
@@ -162,7 +162,7 @@ describe('the mock\'s account answers', () => {
 
   it('lets an administrator turn an account\'s passkey-only off, and answers a route it does not know with nothing', async () => {
     const backend = createBackendMock({ user: { role: 'admin' } })
-    const admin = inSetup(() => useAdmin())
+    const admin = inSetup(() => useAdminDirectory())
     await admin.allowSignInCodes('u2')
     expect(backend.callsTo('$fetch')).toEqual([['/admin/disable-passkey-only', { method: 'POST', body: { userId: 'u2' } }]])
 

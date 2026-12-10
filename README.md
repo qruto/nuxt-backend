@@ -117,15 +117,19 @@ Listing `nuxt-backend` in `modules` registers everything below — nothing needs
 
 <!-- generated:readme-composables (pnpm docs:lookups, from src/nuxt/registry/) -->
 
-- `useAccessAdmin` — the admin console's Access tab, as data: the launch phase and its change, the invite codes and access links, the member tickets, and the invitations by address, through `backend/access.ts`
 - `useAccessPhase` — the app's launch phase, so a page offers what a visitor can do now: join the waitlist in early access, bring an invite code while invite only, sign up once public
 - `useAccount` — the account itself: its profile, its export and its deletion
 - `useActivation` — the activation checklist without its markup: the first tasks `defineActivation` declares, which of them are done, the progress, and dismissing it
-- `useAdmin` — the admin console's data and actions: a paged, searchable list of every account or every workspace, one account or workspace in full, and the administrator's actions on an account
+- `useAdminAccess` — the admin console's Access tab, as data: the launch phase and its change, the invite codes and access links, the member tickets, and the invitations by address, through `backend/access.ts`
+- `useAdminAnnouncements` — the admin console's Announcements tab, as data: every announcement with its notice and its broadcast, and the changes an administrator makes, through `backend/email.ts`
+- `useAdminDirectory` — the admin console's data and actions: a paged, searchable list of every account or every workspace, one account or workspace in full, and the administrator's actions on an account
+- `useAdminFlags` — the admin console's Flags tab, as data: every flag with its default and its override, and the change an administrator makes, through `listFlags` and `setFlag` of `backend/flags.ts`
+- `useAdminInbox` — the admin console's Inbox tab, as data: what people sent through the contact form and by email (reply addresses, workspace addresses, the support inbox), newest first, and the replies an administrator sends to the support inbox's threads, through `backend/email.ts` (experimental)
+- `useAdminReferrals` — the admin console's Referrals tab, as data: the program's totals, the top referrers, the flagged queue and one referrer's history, through `backend/referrals.ts`, and the decision an administrator makes on a flagged referral
+- `useAdminWaitlist` — the admin console's Waitlist tab, as data: the waiting people (the oldest first, narrowed by a filter) with a count per status, and the changes an administrator makes, through `backend/waitlist.ts`
 - `useAiLabel` — the AI-generated label without its markup: its words, and with a provenance record the details it opens — the models, the date and a link to check the content credentials — as state and bindings
 - `useAiStream` — drive a metered, persisted AI text stream (an `ai.stream(...)` definition from `nuxt-backend/ai`) (experimental)
 - `useAnnouncements` — the announcements an administrator published that the signed-in person has not dismissed, live: what `<BackendNotices>`' `announcement` notice shows
-- `useAnnouncementsAdmin` — the admin console's Announcements tab, as data: every announcement with its notice and its broadcast, and the changes an administrator makes, through `backend/email.ts`
 - `useAppShell` — the app shell without its markup: who is signed in, the links of the account menu, signing out, and the workspace switcher
 - `useAuditLog` — the activity trail, a page at a time: the signed-in account's own (sign-ins, passkeys, email and session changes, workspaces joined, an administrator's actions on it), the active workspace's for its owners and admins, or every event for administrators
 - `useAuth` — who is signed in: the session, the app-wide role, whether an administrator is visiting, and signing out
@@ -144,12 +148,10 @@ Listing `nuxt-backend` in `modules` registers everything below — nothing needs
 - `useExperiment` — the variant of an experiment, a `defineFlags` flag with `variants`, for whoever is looking
 - `useFeatures` — reactive feature-gating for the current user — the SaaS access primitive
 - `useFlag` — whether a feature flag is on for whoever is looking: their account, their active workspace and their plan, as `backend/flags.ts` declares the flag and the admin console overrides it
-- `useFlagAdmin` — the admin console's Flags tab, as data: every flag with its default and its override, and the change an administrator makes, through `listFlags` and `setFlag` of `backend/flags.ts`
 - `useGiftForm` — the gift form without its markup: a credit pack or a plan pass with its length (the lengths the plan is gifted for, at their live prices), the recipient, a note and a delivery day, and the send, which signs a visitor in and brings them back, then opens the purchaser's checkout over `useGifts().send` (experimental)
 - `useGiftList` — the gift lists without their markup: what a person received and sent, with names, dates and states in their language, and every action over `useGifts()`, a cancel behind a recent sign-in
 - `useGifts` — gifts, from both sides
 - `useHumanCheck` — proof that a person makes a call: the client half of `verifyHuman`, for the calls that reach the deployment over the live connection and never pass through the app's server (a waitlist join, a contact form, a referral claim)
-- `useInboxAdmin` — the admin console's Inbox tab, as data: what people sent through the contact form and by email (reply addresses, workspace addresses, the support inbox), newest first, and the replies an administrator sends to the support inbox's threads, through `backend/email.ts` (experimental)
 - `useInstallPrompt` — offer the install of the app from a button of its own: whether the browser handed over its install dialog, whether the app is installed, and the action that opens the dialog
 - `useInvite` — redeem an invite code or an access link on a page of your own: check it before anyone signs in, and keep it for the tab so the sign-in hands it over with the code
 - `useJob` — one queued job, live: its status, what holds it and its place in line while it waits, its progress while it runs, and its result or the reason it failed (experimental)
@@ -166,7 +168,6 @@ Listing `nuxt-backend` in `modules` registers everything below — nothing needs
 - `usePricing` — the app's plans and credit packs as a pricing page shows them — every plan with its monthly and yearly price, what a year saves, its trial and the credits it grants per cycle; every pack with its price per credit and which is the best value — read through the scaffolded `getPricing`, in the visitor's currency where the catalog prices it
 - `usePushSubscription` — web push on this device, for the signed-in person: whether the browser can take it, whether this device is subscribed, the permission, and the actions that subscribe and unsubscribe it
 - `useReauthentication` — asking the person to confirm it is them before a sensitive action: the client half of `requireRecentSignIn` and of the routes that take a recent sign-in
-- `useReferralAdmin` — the admin console's Referrals tab, as data: the program's totals, the top referrers, the flagged queue and one referrer's history, through `backend/referrals.ts`, and the decision an administrator makes on a flagged referral
 - `useReferralInvite` — the state of the page a referral link (`/r/<code>`) opens, headless: what the link offers, the sign-in that returns to the page, and the claim
 - `useReferrals` — a person's referral code, link and rewards: the data behind `<ReferralCard>`, for a page of your own
 - `useReportAppeal` — the appeal of a content decision, without its markup: the decision a `#appeal=<token>` link names, the appeal's state, and sending it once
@@ -182,7 +183,6 @@ Listing `nuxt-backend` in `modules` registers everything below — nothing needs
 - `useUploadField` — the upload field without its markup: pick a file (by the button or by dropping it), run your `prepare` on it, upload it with the base module's `useUploadQueue` through the upload URL `setupStorage` mints, then hand the storage id to your `claim`, where the deployment checks it
 - `useUsage` — consumption history for a credit meter, read from the provider's events API — the events your server ingested when it spent credits
 - `useWaitlist` — join the waitlist, and read a place in it, on markup of your own: the steps `<WaitlistForm>` runs
-- `useWaitlistAdmin` — the admin console's Waitlist tab, as data: the waiting people (the oldest first, narrowed by a filter) with a count per status, and the changes an administrator makes, through `backend/waitlist.ts`
 - `useWithdrawal` — the EU withdrawal window: whether the signed-in billing manager's purchase is still inside the 14 days of the Consumer Rights Directive's Art. 9, until when, and the withdrawal itself, the withdrawal function of its Art. 11a — what `<WithdrawalButton>` is built on, for a section of your own around it
 - `useWorkflowStatus` — reactively track a durable [Workflow](https://www.convex.dev/components/workflow)'s status (experimental)
 - `useWorkspace` — workspace state and actions: the list, the switch, the members and the full invitation flow (invite / accept / decline / cancel — the packaged `AcceptInvitation` component and `/accept-invitation` page build on these)

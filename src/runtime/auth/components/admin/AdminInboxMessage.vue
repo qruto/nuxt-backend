@@ -8,7 +8,7 @@
  *
  * @internal
  */
-import type { InboxRow } from '../../../email/composables/use-inbox-admin'
+import type { InboxRow } from '../../../email/composables/use-admin-inbox'
 import type { InboxTab } from './admin-inbox-tab'
 
 const props = defineProps<{ tab: InboxTab, row: InboxRow }>()

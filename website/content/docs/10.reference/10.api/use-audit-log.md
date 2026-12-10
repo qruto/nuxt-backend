@@ -49,8 +49,8 @@ The reads re-exported from your `backend/audit.ts`.
 | <a id="hasmore"></a> `hasMore` | `ComputedRef`\<`boolean`\> | Whether an older page exists. |
 | <a id="hasprevious"></a> `hasPrevious` | `ComputedRef`\<`boolean`\> | Whether a newer page exists. |
 | <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` while the page in view is being read. |
-| <a id="isrefused"></a> `isRefused` | `ComputedRef`\<`boolean`\> | `true` once the read answered that this caller may not read the scope: a member who manages nothing, or someone who is no administrator. |
-| <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the page could not be read, else `null`. Reads never reject. |
+| <a id="isready"></a> `isReady` | `ComputedRef`\<`boolean`\> | `true` once the page in view has landed without an error, telling "nothing yet" from "nothing". |
+| <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the page could not be read, else `null`: `forbidden` for a scope this caller may not read, a member who manages nothing or someone who is no administrator. Reads never reject. |
 | <a id="next"></a> `next` | () => `Promise`\<`void`\> | Show the next, older page once it is read (no-op on the last). |
 | <a id="previous"></a> `previous` | () => `Promise`\<`void`\> | Show the previous, newer page once it is read (no-op on the first). |
 | <a id="reset"></a> `reset` | () => `void` | Back to the first page, the newest events. |
@@ -110,7 +110,7 @@ Entries carry names, never addresses: who acted (`you`, another account,
 an unnamed `administrator` in an account's own activity, the `app`, or an
 `erased` account), the account it is about and the workspace.
 Reads never throw: a failed read shows in `error`, and a scope the caller
-may not read is empty, with `isRefused` set.
+may not read is empty, with `forbidden` in `error`.
 
 #### Parameters
 

@@ -8,7 +8,7 @@
  * own `<ReauthenticateDialog>` and lands on the activity trail. The console
  * shows it once the app has `backend/waitlist.ts`.
  *
- * Internal: the console's tab, built on `useWaitlistAdmin`.
+ * Internal: the console's tab, built on `useAdminWaitlist`.
  *
  * @internal
  */
@@ -20,6 +20,7 @@ import AdminWaitlistFilter from './AdminWaitlistFilter.vue'
 import AdminWaitlistSummary from './AdminWaitlistSummary.vue'
 import AdminWaitlistTable from './AdminWaitlistTable.vue'
 import { useWaitlistTab } from './admin-waitlist-tab'
+import { isRefusal } from '../../../core/utils/backend-error'
 
 const props = defineProps<{
   /** Ask before entries are declined or removed; resolves `true` to go ahead. Default: the tab's own confirmation dialog. */
@@ -38,7 +39,7 @@ onMounted(() => void tab.loadCaps())
     :aria-busy="waitlist.isLoading.value || undefined"
   >
     <p
-      v-if="waitlist.isRefused.value"
+      v-if="isRefusal(waitlist.error.value, waitlist.console.value)"
       data-admin="refused"
       role="status"
     >

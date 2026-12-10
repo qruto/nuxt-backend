@@ -40,7 +40,7 @@ export interface UseAuthReturn {
    * `true` while an administrator is visiting the account: `user` is the
    * account visited, and every sensitive action is refused. The
    * `impersonation` notice of `<BackendNotices>` says so on every page, and
-   * `useAdmin().stopImpersonating()` ends the visit.
+   * `useAdminDirectory().stopImpersonating()` ends the visit.
    */
   impersonating: ComputedRef<boolean>
   /**
@@ -55,7 +55,7 @@ export interface UseAuthReturn {
  * Who is signed in: the session, the app-wide role, whether an
  * administrator is visiting, and signing out. Nothing else: sign-in is
  * `useLoginFlow`'s, passkeys are `usePasskeys`', the profile, the export and
- * the deletion are `useAccount`'s, and ending a visit is `useAdmin`'s.
+ * the deletion are `useAccount`'s, and ending a visit is `useAdminDirectory`'s.
  *
  * @example
  * ```vue

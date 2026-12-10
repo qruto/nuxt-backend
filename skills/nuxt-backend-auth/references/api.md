@@ -25,13 +25,13 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 | `useAccessPhase()` | The app's launch phase, so a page offers what a visitor can do now: join the waitlist in early access, bring an invite code while invite only, sign up once public. |
 | `useInvite()` | Redeem an invite code or an access link on a page of your own: check it before anyone signs in, and keep it for the tab so the sign-in hands it over with the code. |
 | `useMemberTicket()` | A member's ticket (`access.memberTickets`), on markup of your own: the access link a member shares while the app is closed, admitting a few friends past the waitlist. |
-| `useAccessAdmin()` | The admin console's Access tab, as data: the launch phase and its change, the invite codes and access links, the member tickets, and the invitations by address, through `backend/access.ts`. |
+| `useAdminAccess()` | The admin console's Access tab, as data: the launch phase and its change, the invite codes and access links, the member tickets, and the invitations by address, through `backend/access.ts`. |
 | `useWaitlist()` | Join the waitlist, and read a place in it, on markup of your own: the steps `<WaitlistForm>` runs. |
-| `useWaitlistAdmin()` | The admin console's Waitlist tab, as data: the waiting people (the oldest first, narrowed by a filter) with a count per status, and the changes an administrator makes, through `backend/waitlist.ts`. |
+| `useAdminWaitlist()` | The admin console's Waitlist tab, as data: the waiting people (the oldest first, narrowed by a filter) with a count per status, and the changes an administrator makes, through `backend/waitlist.ts`. |
 | `useAuditLog()` | The activity trail, a page at a time: the signed-in account's own (sign-ins, passkeys, email and session changes, workspaces joined, an administrator's actions on it), the active workspace's for its owners and admins, or every event for administrators. |
 | `useAccount()` | The account itself: its profile, its export and its deletion. |
 | `useConsents()` | What a signed-in person agreed to, and the consent manager for optional storage. |
-| `useAdmin()` | The admin console's data and actions: a paged, searchable list of every account or every workspace, one account or workspace in full, and the administrator's actions on an account. |
+| `useAdminDirectory()` | The admin console's data and actions: a paged, searchable list of every account or every workspace, one account or workspace in full, and the administrator's actions on an account. |
 
 ## Components
 

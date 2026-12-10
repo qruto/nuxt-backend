@@ -63,7 +63,7 @@ export const account: readonly Composable[] = [
   { name: 'useAuditLog', from: './runtime/events/composables/use-audit-log' },
   { name: 'useAccount', from: './runtime/auth/composables/use-account' },
   { name: 'useConsents', from: './runtime/auth/composables/use-consents' },
-  { name: 'useAdmin', from: './runtime/auth/composables/use-admin' },
+  { name: 'useAdminDirectory', from: './runtime/auth/composables/use-admin-directory' },
 ]
 
 /** Launch phases, invitations and the waitlist. */
@@ -71,9 +71,9 @@ export const access: readonly Composable[] = [
   { name: 'useAccessPhase', from: './runtime/access/composables/use-access' },
   { name: 'useInvite', from: './runtime/access/composables/use-access' },
   { name: 'useMemberTicket', from: './runtime/access/composables/use-access' },
-  { name: 'useAccessAdmin', from: './runtime/access/composables/use-access' },
+  { name: 'useAdminAccess', from: './runtime/access/composables/use-access' },
   { name: 'useWaitlist', from: './runtime/access/composables/use-waitlist' },
-  { name: 'useWaitlistAdmin', from: './runtime/access/composables/use-waitlist-admin' },
+  { name: 'useAdminWaitlist', from: './runtime/access/composables/use-admin-waitlist' },
 ]
 
 /** Where sign-in returns to. */

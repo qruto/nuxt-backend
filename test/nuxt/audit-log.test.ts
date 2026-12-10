@@ -80,7 +80,7 @@ describe('useAuditLog', () => {
     const log = inSetup(() => useAuditLog({ api, scope, limit: 2 }))
 
     expect(log.events.value?.map(event => event.id)).toEqual(['e2', 'e1'])
-    expect([log.page.value, log.hasMore.value, log.hasPrevious.value]).toEqual([1, true, false])
+    expect([log.page.value, log.hasMore.value, log.hasPrevious.value, log.isReady.value]).toEqual([1, true, false, true])
     await log.next()
     expect(log.events.value?.map(event => event.id)).toEqual(['e0'])
     expect([log.page.value, log.hasMore.value, log.hasPrevious.value]).toEqual([2, false, true])
@@ -124,14 +124,13 @@ describe('useAuditLog', () => {
     const log = inSetup(() => useAuditLog({ api, scope }))
     expect(log.events.value).toEqual([])
     expect(asked).toEqual([])
-
-    expect(log.isRefused.value).toBe(false)
+    expect(log.error.value).toBeNull()
 
     authenticated.value = true
     await nextTick()
     expect(log.events.value).toEqual([])
-    expect(log.isRefused.value).toBe(true)
-    expect(log.error.value).toBeNull()
+    expect(log.error.value).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
+    expect(log.isReady.value).toBe(false)
 
     pages.set('audit:listActivity@', new Error('read failed'))
     scope.value = 'mine'

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { UseAdminReturn } from '../../composables/use-admin'
+import type { UseAdminDirectoryReturn } from '../../composables/use-admin-directory'
 import { VNodes } from '../../../core/utils/vnodes'
 import type { AdminListView } from './admin'
 
@@ -14,7 +14,7 @@ import type { AdminListView } from './admin'
 defineOptions({ name: 'AdminListTail' })
 const props = defineProps<{
   view: AdminListView<unknown, { error?: unknown, footer?: unknown }>
-  admin: UseAdminReturn
+  admin: UseAdminDirectoryReturn
   /** Whether a drawer is open: its failures show there. */
   open: boolean
 }>()

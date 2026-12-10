@@ -9,12 +9,13 @@
  * `<ReauthenticateDialog>`. The console shows it once `backend/email.ts`
  * re-exports `getInboxConsole`.
  *
- * Internal: the console's tab, built on `useInboxAdmin`.
+ * Internal: the console's tab, built on `useAdminInbox`.
  *
  * @internal
  */
 import AdminInboxMessage from './AdminInboxMessage.vue'
 import { useInboxTab } from './admin-inbox-tab'
+import { isRefusal } from '../../../core/utils/backend-error'
 
 const tab = useInboxTab()
 const { t, errorMessage, inbox, data, message, rows } = tab
@@ -26,7 +27,7 @@ const { t, errorMessage, inbox, data, message, rows } = tab
     :aria-busy="inbox.isLoading.value || undefined"
   >
     <p
-      v-if="inbox.isRefused.value"
+      v-if="isRefusal(inbox.error.value, inbox.console.value)"
       data-admin="refused"
       role="status"
     >

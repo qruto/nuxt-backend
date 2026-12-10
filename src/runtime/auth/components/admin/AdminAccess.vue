@@ -8,7 +8,7 @@
  * phase and revoking ask first (`confirm`). The console shows it once the
  * app has `backend/access.ts`.
  *
- * Internal: the console's tab, built on `useAccessAdmin`.
+ * Internal: the console's tab, built on `useAdminAccess`.
  *
  * @internal
  */
@@ -19,6 +19,7 @@ import AdminAccessInvites from './AdminAccessInvites.vue'
 import AdminAccessMemberTickets from './AdminAccessMemberTickets.vue'
 import AdminAccessPhase from './AdminAccessPhase.vue'
 import { useAccessTab } from './admin-access-tab'
+import { isRefusal } from '../../../core/utils/backend-error'
 
 const props = defineProps<{
   /** Ask before the phase moves or something is revoked; resolves `true` to go ahead. Default: the tab's own confirmation dialog. */
@@ -35,7 +36,7 @@ const { t, access, data, message } = tab
     :aria-busy="access.isLoading.value || undefined"
   >
     <p
-      v-if="access.isRefused.value"
+      v-if="isRefusal(access.error.value, access.console.value)"
       data-admin="refused"
       role="status"
     >

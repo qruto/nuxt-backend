@@ -1,0 +1,102 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import { defineComponent, h, nextTick } from 'vue'
+import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
+import { mountSuspended } from '@nuxt/test-utils/runtime'
+import { makeFunctionReference } from 'convex/server'
+import { createBackendMock, resetBackendMock } from 'nuxt-backend/test-utils'
+import { useAdminQuery } from '../../src/runtime/core/utils/admin-query'
+import { isRefusal } from '../../src/runtime/core/utils/backend-error'
+import { useAdminAccess } from '../../src/runtime/access/composables/use-access'
+import { useAdminWaitlist } from '../../src/runtime/access/composables/use-admin-waitlist'
+import { useAdminFlags } from '../../src/runtime/flags/composables/use-flags'
+import { useAdminReferrals } from '../../src/runtime/billing/composables/use-referral-admin'
+import { useAdminAnnouncements } from '../../src/runtime/email/composables/use-announcements'
+import { useAdminInbox } from '../../src/runtime/email/composables/use-admin-inbox'
+import { useAdminSuppressions } from '../../src/runtime/email/composables/use-admin-suppressions'
+import { useWebhookLog } from '../../src/runtime/auth/composables/use-webhook-log'
+
+// An administrator's read answers `null` to a caller who is no
+// administrator. Until the server refuses in words, `useAdminQuery` turns
+// that `null` into `forbidden` in `error`, and each administrator's
+// composable reads it from there: nothing to show, no error to a visitor
+// who is signed out, and not ready.
+
+enableAutoUnmount(afterEach)
+afterEach(() => resetBackendMock())
+
+/** Run a composable inside a page of the test's Nuxt app. */
+async function inPage<T>(composable: () => T): Promise<T> {
+  let result!: T
+  await mountSuspended(defineComponent({
+    setup() {
+      result = composable()
+      return () => h('div')
+    },
+  }))
+  return result
+}
+
+const FORBIDDEN = { code: 'forbidden', data: { reason: 'admin_only' } }
+
+describe('useAdminQuery', () => {
+  const listFlags = makeFunctionReference<'query', Record<string, never>, { key: string }[] | null>('flags:listFlags')
+
+  it('reads a null answer as forbidden, with nothing in data and not ready, and an answer as it is', async () => {
+    const backend = createBackendMock({ user: {}, queries: { 'flags:listFlags': null } })
+    const read = await inPage(() => useAdminQuery(listFlags, {}))
+    expect([read.data.value, read.isLoading.value, read.isReady.value]).toEqual([undefined, false, false])
+    expect(read.error.value).toMatchObject(FORBIDDEN)
+
+    // The role changes: the same read now answers.
+    backend.state.queries['flags:listFlags'] = [{ key: 'pause_checkout' }]
+    await nextTick()
+    expect([read.data.value, read.isReady.value, read.error.value]).toEqual([[{ key: 'pause_checkout' }], true, null])
+  })
+
+  it('keeps a failure the read itself reports', async () => {
+    const backend = createBackendMock({ user: {} })
+    backend.fail('flags:listFlags', new Error('read failed'))
+    const read = await inPage(() => useAdminQuery(listFlags, {}))
+    await flushPromises()
+    expect(read.error.value?.code).not.toBe('forbidden')
+    expect(read.isReady.value).toBe(false)
+  })
+})
+
+describe('isRefusal', () => {
+  const forbidden = { code: 'forbidden', data: { reason: 'admin_only' }, message: 'No.' } as const
+
+  it('is a refused read: forbidden with nothing to show, never an action refused beside a read that shows something', () => {
+    expect([isRefusal(forbidden, null), isRefusal(forbidden, [])]).toEqual([true, true])
+    expect([isRefusal(forbidden, { flagged: [] }), isRefusal(forbidden, [{ id: 'a' }]), isRefusal(forbidden, undefined)]).toEqual([false, false, false])
+    expect([isRefusal(null, null), isRefusal({ code: 'unavailable', data: {}, message: 'Down.' } as never, null)]).toEqual([false, false])
+  })
+})
+
+describe('an administrator\'s composable for someone who is no administrator', () => {
+  const cases = [
+    { name: 'useAdminAccess', query: 'access:getAccessConsole', run: () => useAdminAccess(), shown: (r: ReturnType<typeof useAdminAccess>) => r.console.value, empty: null },
+    { name: 'useAdminWaitlist', query: 'waitlist:getWaitlistConsole', run: () => useAdminWaitlist(), shown: (r: ReturnType<typeof useAdminWaitlist>) => r.console.value, empty: null },
+    { name: 'useAdminFlags', query: 'flags:listFlags', run: () => useAdminFlags(), shown: (r: ReturnType<typeof useAdminFlags>) => r.flags.value, empty: [] },
+    { name: 'useAdminReferrals', query: 'referrals:getReferralConsole', run: () => useAdminReferrals(), shown: (r: ReturnType<typeof useAdminReferrals>) => r.console.value, empty: null },
+    { name: 'useAdminAnnouncements', query: 'email:getAnnouncementsConsole', run: () => useAdminAnnouncements(), shown: (r: ReturnType<typeof useAdminAnnouncements>) => r.console.value, empty: null },
+    { name: 'useAdminInbox', query: 'email:getInboxConsole', run: () => useAdminInbox(), shown: (r: ReturnType<typeof useAdminInbox>) => r.console.value, empty: null },
+    { name: 'useAdminSuppressions', query: 'email:getSuppressions', run: () => useAdminSuppressions(), shown: (r: ReturnType<typeof useAdminSuppressions>) => r.suppressions.value, empty: null },
+    { name: 'useWebhookLog', query: 'webhooks:getWebhookDeliveries', run: () => useWebhookLog(), shown: (r: ReturnType<typeof useWebhookLog>) => r.deliveries.value, empty: null },
+  ] as const
+
+  for (const { name, query, run, shown, empty } of cases) {
+    it(`${name}: shows nothing, with forbidden in error, and is not ready; a visitor signed out sees no error`, async () => {
+      const backend = createBackendMock({ user: {}, queries: { [query]: null } })
+      const result = await inPage(run)
+      expect(shown(result as never)).toEqual(empty)
+      expect(result.error.value).toMatchObject(FORBIDDEN)
+      expect(result.isReady.value).toBe(false)
+
+      backend.signOut()
+      await nextTick()
+      expect(result.error.value).toBeNull()
+      expect(result.isReady.value).toBe(true)
+    })
+  }
+})

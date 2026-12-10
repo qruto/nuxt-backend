@@ -13,6 +13,7 @@
  * @internal
  */
 import { useWebhooksTab } from './admin-webhooks-tab'
+import { isRefusal } from '../../../core/utils/backend-error'
 
 const tab = useWebhooksTab()
 const { t, errorMessage, log, message, rows } = tab
@@ -24,7 +25,7 @@ const { t, errorMessage, log, message, rows } = tab
     :aria-busy="log.isLoading.value || undefined"
   >
     <p
-      v-if="log.isRefused.value"
+      v-if="isRefusal(log.error.value, log.deliveries.value)"
       data-admin="refused"
       role="status"
     >

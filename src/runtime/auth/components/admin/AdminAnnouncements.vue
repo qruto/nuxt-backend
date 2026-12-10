@@ -10,7 +10,7 @@
  * lands on the activity trail. The console shows it once the app has
  * `backend/email.ts`.
  *
- * Internal: the console's tab, built on `useAnnouncementsAdmin`.
+ * Internal: the console's tab, built on `useAdminAnnouncements`.
  *
  * @internal
  */
@@ -19,6 +19,7 @@ import AdminTabStatus from './AdminTabStatus.vue'
 import AdminAnnouncementsCompose from './AdminAnnouncementsCompose.vue'
 import AdminAnnouncementsItem from './AdminAnnouncementsItem.vue'
 import { useAnnouncementsTab } from './admin-announcements-tab'
+import { isRefusal } from '../../../core/utils/backend-error'
 
 const props = defineProps<{
   /** Ask before a notice is ended or an email sent; resolves `true` to go ahead. Default: the tab's own confirmation dialog. */
@@ -35,7 +36,7 @@ const { t, admin, data, message, id } = tab
     :aria-busy="admin.isLoading.value || undefined"
   >
     <p
-      v-if="admin.isRefused.value"
+      v-if="isRefusal(admin.error.value, admin.console.value)"
       data-admin="refused"
       role="status"
     >

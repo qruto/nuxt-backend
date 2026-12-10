@@ -1,6 +1,6 @@
 import { computed, reactive, useId } from 'vue'
 import { formatDate } from '../../../core/utils/format'
-import { type AnnouncementAudience, type AnnouncementRow, useAnnouncementsAdmin } from '../../../email/composables/use-announcements'
+import { type AnnouncementAudience, type AnnouncementRow, useAdminAnnouncements } from '../../../email/composables/use-announcements'
 import { useAdminChanges } from '../../utils/admin-changes'
 import type { ConfirmFn } from '../../../core/utils/confirmation'
 
@@ -34,7 +34,7 @@ function epochOf(value: string): number | undefined {
  * @internal
  */
 export function useAnnouncementsTab(confirm?: () => ConfirmFn | undefined) {
-  const admin = useAnnouncementsAdmin()
+  const admin = useAdminAnnouncements()
   const changes = useAdminChanges(confirm)
   const { t, locale, confirmed, change } = changes
   const id = useId()

@@ -342,6 +342,150 @@
       ],
       "match": "\\buseNotifications\\((?:[^()]|\\([^()]*\\))*\\)\\.canLoadMore\\b|\\{[^}]*\\bcanLoadMore\\b[^}]*\\}\\s*=\\s*useNotifications\\(|\\b(\\w+)\\s*=\\s*useNotifications\\([\\s\\S]*?\\b\\1\\.canLoadMore\\b",
       "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "composable",
+      "from": "useAdmin()",
+      "to": "useAdminDirectory()",
+      "change": "renamed",
+      "section": "Composables take their subject first, and billing reads one query",
+      "note": "admin composables are `useAdmin<Noun>`; not rewritten for you, since an app may have a `useAdmin` of its own",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\buseAdmin\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "composable",
+      "from": "useAccessAdmin()",
+      "to": "useAdminAccess()",
+      "change": "renamed",
+      "section": "Composables take their subject first, and billing reads one query",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\buseAccessAdmin\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "composable",
+      "from": "useWaitlistAdmin()",
+      "to": "useAdminWaitlist()",
+      "change": "renamed",
+      "section": "Composables take their subject first, and billing reads one query",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\buseWaitlistAdmin\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "composable",
+      "from": "useFlagAdmin()",
+      "to": "useAdminFlags()",
+      "change": "renamed",
+      "section": "Composables take their subject first, and billing reads one query",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\buseFlagAdmin\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "composable",
+      "from": "useReferralAdmin()",
+      "to": "useAdminReferrals()",
+      "change": "renamed",
+      "section": "Composables take their subject first, and billing reads one query",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\buseReferralAdmin\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "composable",
+      "from": "useAnnouncementsAdmin()",
+      "to": "useAdminAnnouncements()",
+      "change": "renamed",
+      "section": "Composables take their subject first, and billing reads one query",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\buseAnnouncementsAdmin\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "composable",
+      "from": "useInboxAdmin()",
+      "to": "useAdminInbox()",
+      "change": "renamed",
+      "section": "Composables take their subject first, and billing reads one query",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\buseInboxAdmin\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "composable",
+      "from": "isRefused",
+      "to": "error.code === 'forbidden'",
+      "change": "removed",
+      "section": "Composables take their subject first, and billing reads one query",
+      "note": "an administrator's composable, and `useAuditLog()`, return no `isRefused`: a read refused to this caller has `forbidden` in `error`, shows nothing and is not `isReady`",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bisRefused\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
     }
   ]
 }

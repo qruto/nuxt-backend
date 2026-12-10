@@ -1,6 +1,6 @@
 import { computed, reactive, ref, useId, watch } from 'vue'
 import { formatDate } from '../../../core/utils/format'
-import { useWaitlistAdmin, type WaitlistCaps, type WaitlistEntryRow, type WaitlistStatus } from '../../../access/composables/use-waitlist-admin'
+import { useAdminWaitlist, type WaitlistCaps, type WaitlistEntryRow, type WaitlistStatus } from '../../../access/composables/use-admin-waitlist'
 import { useAdminChanges } from '../../utils/admin-changes'
 import type { ConfirmFn } from '../../../core/utils/confirmation'
 
@@ -24,7 +24,7 @@ export function useWaitlistTab(confirm?: () => ConfirmFn | undefined) {
   const filter = reactive({ status: 'waiting' as WaitlistStatus, domain: '', source: '', question: '', answer: '' })
   // The filter applies when the form is sent, not on every key.
   const applied = ref({ ...filter })
-  const waitlist = useWaitlistAdmin({ filter: () => applied.value })
+  const waitlist = useAdminWaitlist({ filter: () => applied.value })
   const changes = useAdminChanges(confirm)
   const { t, errorMessage, locale, message, running, confirmation, confirmed, change, busy } = changes
   const id = useId()

@@ -2,13 +2,14 @@
 import { computed, nextTick, ref, useId } from 'vue'
 import { isTargeted, MAINTENANCE_MESSAGE_MAX } from '../../../../convex/flags/rules'
 import { formatDate } from '../../../core/utils/format'
-import { type AdminFlag, type FlagOverride, useFlagAdmin } from '../../../flags/composables/use-flags'
+import { type AdminFlag, type FlagOverride, useAdminFlags } from '../../../flags/composables/use-flags'
 import { useLabels, type BackendLabels, type LabelKey } from '../../../core/composables/use-labels'
 import { useReauthentication } from '../../composables/use-reauthentication'
 import { focusedIn, focusStranded, returnFocus } from '../../../core/utils/focus-return'
 import { useConfirmation } from '../../../core/utils/confirmation'
 import { useSettingsMessage } from '../../utils/settings-message'
 import ConfirmDialog from '../../../core/components/ConfirmDialog.vue'
+import { isRefusal } from '../../../core/utils/backend-error'
 
 /**
  * The admin console's Flags tab: the package's kill switches (pause
@@ -75,7 +76,7 @@ function draftOf(flag: AdminFlag): Draft {
 
 const labels = useLabels('admin')
 const { t, errorMessage, locale } = labels
-const flags = useFlagAdmin()
+const flags = useAdminFlags()
 const { withReauthentication } = useReauthentication()
 const id = useId()
 const { note, message } = useSettingsMessage()
@@ -213,14 +214,14 @@ const listFields = ['users', 'workspaces', 'plans'] as const
       {{ t('loading') }}
     </p>
     <p
-      v-if="flags.isRefused.value"
+      v-if="isRefusal(flags.error.value, flags.flags.value)"
       data-admin="error"
       role="alert"
     >
       {{ t('flags.refused') }}
     </p>
     <p
-      v-if="!flags.isRefused.value && flags.error.value && !message"
+      v-if="flags.error.value && !isRefusal(flags.error.value, flags.flags.value) && !message"
       data-admin="error"
       role="alert"
     >

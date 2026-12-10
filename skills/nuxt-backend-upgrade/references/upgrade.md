@@ -28,6 +28,13 @@ agent files and skills.
 |---|---|
 | `formatBillingAmount()` | `formatMoney()` |
 | `useBackendPagePath()` | `usePagePath()` |
+| `useAdmin()` | `useAdminDirectory()` |
+| `useAccessAdmin()` | `useAdminAccess()` |
+| `useWaitlistAdmin()` | `useAdminWaitlist()` |
+| `useFlagAdmin()` | `useAdminFlags()` |
+| `useReferralAdmin()` | `useAdminReferrals()` |
+| `useAnnouncementsAdmin()` | `useAdminAnnouncements()` |
+| `useInboxAdmin()` | `useAdminInbox()` |
 
 ## [The package requires Convex 1.49, and the workflow component moves to 0.5](https://nuxt-backend.dev/docs/ship/releases/upgrade#the-package-requires-convex-149-and-the-workflow-component-moves-to-05)
 
@@ -59,3 +66,11 @@ agent files and skills.
 | `useRoomPresence().ready` | `useRoomPresence().isReady` | renamed | and, as every `isReady`, `true` at once where nothing is sent: signed out once the session is known, or no room named |
 | `useChat().canLoadMore` | `hasMore` | renamed | a list that grows reads `hasMore`, `loadMore` and `isLoadingMore`, which `useChat()` now returns too; the match reads only what `useChat()` returns, so Convex's `usePaginatedQuery_experimental` and VueUse's `useInfiniteScroll` keep their `canLoadMore` |
 | `useNotifications().canLoadMore` | `hasMore` | renamed | a list that grows reads `hasMore`, `loadMore` and `isLoadingMore`; the match reads only what `useNotifications()` returns, so Convex's `usePaginatedQuery_experimental` and VueUse's `useInfiniteScroll` keep their `canLoadMore` |
+| `useAdmin()` | `useAdminDirectory()` | renamed | admin composables are `useAdmin<Noun>`; not rewritten for you, since an app may have a `useAdmin` of its own |
+| `useAccessAdmin()` | `useAdminAccess()` | renamed |  |
+| `useWaitlistAdmin()` | `useAdminWaitlist()` | renamed |  |
+| `useFlagAdmin()` | `useAdminFlags()` | renamed |  |
+| `useReferralAdmin()` | `useAdminReferrals()` | renamed |  |
+| `useAnnouncementsAdmin()` | `useAdminAnnouncements()` | renamed |  |
+| `useInboxAdmin()` | `useAdminInbox()` | renamed |  |
+| `isRefused` | `error.code === 'forbidden'` | removed | an administrator's composable, and `useAuditLog()`, return no `isRefused`: a read refused to this caller has `forbidden` in `error`, shows nothing and is not `isReady` |

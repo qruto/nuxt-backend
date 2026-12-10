@@ -16,7 +16,7 @@ import { type FunnelReport, WEEK_MS, weekOf } from '../../src/convex/events/funn
 import type { BillingConsole } from 'nuxt-backend/billing'
 
 // The admin console over a stand-in for `backend/admin.ts` and the auth
-// client: useAdmin's pages, search and actions; <AdminUsers> and its drawer,
+// client: useAdminDirectory's pages, search and actions; <AdminUsers> and its drawer,
 // by keyboard; <AdminWorkspaces>, read-only with "impersonate a member";
 // the console's tabs; its Flags tab over `backend/flags.ts`; and
 // <ImpersonationBanner>, the way out of a visit.
@@ -107,7 +107,7 @@ vi.mock('../../src/runtime/auth/composables/use-reauthentication', () => ({
 const { reload } = vi.hoisted(() => ({ reload: vi.fn() }))
 mockNuxtImport('reloadNuxtApp', () => reload)
 
-const { useAdmin } = await import('../../src/runtime/auth/composables/use-admin')
+const { useAdminDirectory } = await import('../../src/runtime/auth/composables/use-admin-directory')
 const { registerComponents } = await import('../helpers/register-components')
 await registerComponents('AdminUsers', 'AdminWorkspaces', 'AdminConsole', 'NoticeImpersonation', 'AdminFlags', 'AdminAccess', 'AdminWaitlist', 'AdminInbox', 'AdminCosts', 'AdminWebhooks', 'AdminSuppressions', 'AdminBilling')
 const { default: AdminUsers } = await import('../../src/runtime/auth/components/admin/AdminUsers.vue')
@@ -196,13 +196,13 @@ afterEach(() => {
   while (mounted.length) mounted.pop()!.unmount()
 })
 
-describe('useAdmin', () => {
+describe('useAdminDirectory', () => {
   it('reads every account a page at a time, searches, and goes back to the first page on a new search', async () => {
     answers.set(key('admin:listUsers', firstPage(undefined, 2)), page([account('b'), account('a')], false, 'c1'))
     answers.set(key('admin:listUsers', { paginationOpts: { numItems: 2, cursor: 'c1' } }), page([account('root')]))
     answers.set(key('admin:listUsers', firstPage('ada', 2)), page([account('ada')]))
     const search = ref('')
-    const admin = inSetup(() => useAdmin({ api, search, limit: 2 }))
+    const admin = inSetup(() => useAdminDirectory({ api, search, limit: 2 }))
     expect(admin.users.value?.map(user => user.id)).toEqual(['b', 'a'])
     expect([admin.hasMore.value, admin.hasPrevious.value]).toEqual([true, false])
     await admin.next()
@@ -218,21 +218,23 @@ describe('useAdmin', () => {
   it('reads one account in full, and the workspaces list', async () => {
     answers.set(key('admin:getUser', { userId: 'ada' }), detail(account('ada')))
     answers.set(key('admin:listWorkspaces', firstPage()), { page: [{ id: 'w1', name: 'Acme', slug: 'acme', logo: null, createdAt: AT }], isDone: true, continueCursor: 'e' } satisfies AdminWorkspacePage)
-    const admin = inSetup(() => useAdmin({ api, list: 'workspaces', userId: 'ada' }))
+    const admin = inSetup(() => useAdminDirectory({ api, list: 'workspaces', userId: 'ada' }))
     expect(admin.user.value?.user.id).toBe('ada')
     expect(admin.workspaces.value?.map(workspace => workspace.name)).toEqual(['Acme'])
     expect(admin.users.value).toBeUndefined()
+    expect(admin.isReady.value).toBe(true)
   })
 
-  it('answers a caller who is no administrator with empty lists and isRefused', () => {
+  it('answers a caller who is no administrator with empty lists and forbidden in error, not ready', () => {
     answers.set(key('admin:listUsers', firstPage()), null)
-    const admin = inSetup(() => useAdmin({ api }))
+    const admin = inSetup(() => useAdminDirectory({ api }))
     expect(admin.users.value).toEqual([])
-    expect(admin.isRefused.value).toBe(true)
+    expect(admin.error.value).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
+    expect(admin.isReady.value).toBe(false)
   })
 
   it('runs the admin routes with their own arguments, and opens a visit in a workspace', async () => {
-    const admin = inSetup(() => useAdmin({ api }))
+    const admin = inSetup(() => useAdminDirectory({ api }))
     await admin.setRole('ada', 'admin')
     await admin.ban('ada', { reason: '  Spam ', expiresIn: 86_400 })
     await admin.ban('grace')
@@ -249,7 +251,7 @@ describe('useAdmin', () => {
 
   it('resolves once a visit began, even when its workspace could not be made active', async () => {
     client.organization.setActive.mockResolvedValueOnce({ data: null, error: { status: 403, code: 'USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION', message: 'Not a member' } })
-    const admin = inSetup(() => useAdmin({ api }))
+    const admin = inSetup(() => useAdminDirectory({ api }))
     await expect(admin.impersonate('ada', { workspaceId: 'w1' })).resolves.toBeUndefined()
     expect(client.admin.impersonateUser).toHaveBeenCalledOnce()
     expect(admin.error.value).not.toBeNull()
@@ -257,7 +259,7 @@ describe('useAdmin', () => {
 
   it('rejects a refused route and keeps why in error', async () => {
     client.admin.impersonateUser.mockResolvedValueOnce({ data: null, error: { status: 403, code: 'YOU_CANNOT_IMPERSONATE_ADMINS', message: 'You cannot impersonate admins' } })
-    const admin = inSetup(() => useAdmin({ api }))
+    const admin = inSetup(() => useAdminDirectory({ api }))
     await expect(admin.impersonate('other_admin')).rejects.toBeTruthy()
     expect(admin.error.value).toMatchObject({ code: 'forbidden', data: { reason: 'admin_target' } })
     expect(admin.isPending.value).toBe(false)

@@ -61,7 +61,7 @@ const empty = computed(() => !firstLoad.value && items.value.length === 0 && log
 
 <template>
   <section
-    v-if="!log.isRefused.value"
+    v-if="log.error.value?.code !== 'forbidden'"
     data-backend
     data-audit="root"
     :aria-busy="busy ? 'true' : undefined"

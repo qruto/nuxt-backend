@@ -275,7 +275,7 @@
           "to": "/docs/reference/api/use-workspace"
         },
         {
-          "name": "useReferralAdmin",
+          "name": "useAdminReferrals",
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
@@ -311,8 +311,8 @@
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
-          "name": "useAdmin",
-          "to": "/docs/reference/api/use-admin"
+          "name": "useAdminDirectory",
+          "to": "/docs/reference/api/use-admin-directory"
         },
         {
           "name": "useAccessPhase",
@@ -327,7 +327,7 @@
           "to": "/docs/reference/api/use-access"
         },
         {
-          "name": "useAccessAdmin",
+          "name": "useAdminAccess",
           "to": "/docs/reference/api/use-access"
         },
         {
@@ -335,8 +335,8 @@
           "to": "/docs/reference/api/use-waitlist"
         },
         {
-          "name": "useWaitlistAdmin",
-          "to": "/docs/reference/api/use-waitlist-admin"
+          "name": "useAdminWaitlist",
+          "to": "/docs/reference/api/use-admin-waitlist"
         },
         {
           "name": "useOnboarding",
@@ -906,7 +906,7 @@
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
-          "name": "useAnnouncementsAdmin",
+          "name": "useAdminAnnouncements",
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
@@ -914,7 +914,7 @@
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
-          "name": "useInboxAdmin",
+          "name": "useAdminInbox",
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
@@ -1602,7 +1602,7 @@
           "to": "/docs/reference/api/use-flags"
         },
         {
-          "name": "useFlagAdmin",
+          "name": "useAdminFlags",
           "to": "/docs/reference/api/use-flags"
         },
         {
@@ -1985,7 +1985,7 @@
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
-          "name": "useReferralAdmin",
+          "name": "useAdminReferrals",
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
@@ -2025,15 +2025,15 @@
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
-          "name": "useAdmin",
-          "to": "/docs/reference/api/use-admin"
+          "name": "useAdminDirectory",
+          "to": "/docs/reference/api/use-admin-directory"
         },
         {
           "name": "useFlag",
           "to": "/docs/reference/api/use-flags"
         },
         {
-          "name": "useFlagAdmin",
+          "name": "useAdminFlags",
           "to": "/docs/reference/api/use-flags"
         },
         {
@@ -2049,7 +2049,7 @@
           "to": "/docs/reference/api/use-access"
         },
         {
-          "name": "useAccessAdmin",
+          "name": "useAdminAccess",
           "to": "/docs/reference/api/use-access"
         },
         {
@@ -2057,8 +2057,8 @@
           "to": "/docs/reference/api/use-waitlist"
         },
         {
-          "name": "useWaitlistAdmin",
-          "to": "/docs/reference/api/use-waitlist-admin"
+          "name": "useAdminWaitlist",
+          "to": "/docs/reference/api/use-admin-waitlist"
         },
         {
           "name": "useShareLink",
@@ -2109,7 +2109,7 @@
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
-          "name": "useAnnouncementsAdmin",
+          "name": "useAdminAnnouncements",
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
@@ -2141,7 +2141,7 @@
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
-          "name": "useInboxAdmin",
+          "name": "useAdminInbox",
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {

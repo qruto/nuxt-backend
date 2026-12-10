@@ -4,6 +4,7 @@ import { useAsyncState } from '@vueuse/core'
 import { ConvexAuthStateKey, useConvex } from 'nuxt-convex-module/client'
 import type { AiCosts, PersonCost } from '../../../convex/ai/config'
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
+import { adminRefusal } from '../../core/utils/admin-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
 
 export type { AiCosts, PersonCost } from '../../../convex/ai/config'
@@ -35,9 +36,7 @@ export interface UseAiCostsReturn {
   isLoading: ComputedRef<boolean>
   /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
   isReady: ComputedRef<boolean>
-  /** `true` once the read answered that this caller is no administrator. */
-  isRefused: ComputedRef<boolean>
-  /** Why the last read failed, else `null`. */
+  /** Why the last read failed (`forbidden` for a caller who is no administrator), else `null`. */
   error: ComputedRef<BackendError | null>
   /** Read the window again. */
   refresh: () => Promise<void>
@@ -79,14 +78,21 @@ export function useAiCosts(options: UseAiCostsOptions = {}): UseAiCostsReturn {
     await read.execute()
   }
   watch([days, signedOut], refresh, { immediate: true })
+  // DELETE WITH B2: `getCosts` answers `null` to a caller who is no
+  // administrator, until the server refuses with `forbidden` itself.
+  const refused = computed(() => !signedOut.value && read.state.value === null)
+  const error = computed(() => {
+    if (signedOut.value) return null
+    if (read.error.value !== undefined) return failureOf(read.error.value)
+    return refused.value ? adminRefusal() : null
+  })
 
   return {
     days,
-    costs: computed(() => (signedOut.value ? null : read.state.value)),
+    costs: computed(() => (signedOut.value || error.value?.code === 'forbidden' ? null : read.state.value)),
     isLoading: computed(() => !signedOut.value && read.isLoading.value),
-    isReady: computed(() => (signedOut.value ? auth?.isLoading.value !== true : !api.getCosts || (read.isReady.value && !read.isLoading.value && read.error.value === undefined))),
-    isRefused: computed(() => !signedOut.value && read.state.value === null),
-    error: computed(() => (signedOut.value || read.error.value === undefined ? null : failureOf(read.error.value))),
+    isReady: computed(() => (signedOut.value ? auth?.isLoading.value !== true : !api.getCosts || (read.isReady.value && !read.isLoading.value && error.value === null))),
+    error,
     refresh,
   }
 }

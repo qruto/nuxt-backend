@@ -7,7 +7,7 @@
 import type { UseAccountReturn } from './auth/composables/use-account'
 import type { UseTwoFactorReturn } from './auth/composables/use-two-factor'
 import type { UseAppShellReturn } from './shell/composables/use-app-shell'
-import type { UseAdminReturn } from './auth/composables/use-admin'
+import type { UseAdminDirectoryReturn } from './auth/composables/use-admin-directory'
 import type { AuditEntry } from './events/composables/use-audit-log'
 import type { UseBillingReturn, BillingOrder, UsageEvent } from './billing/composables/use-billing'
 import type { UseCreditsReturn } from './billing/composables/use-credits'
@@ -206,8 +206,8 @@ export interface AuditLogEventProps {
 
 /** `AdminUsersTable` and `AdminWorkspacesTable`. */
 export interface AdminTablePartProps {
-  /** `useAdmin()`. */
-  admin: UseAdminReturn
+  /** `useAdminDirectory()`. */
+  admin: UseAdminDirectoryReturn
 }
 export type AdminUsersTableProps = AdminTablePartProps
 export type AdminWorkspacesTableProps = AdminTablePartProps

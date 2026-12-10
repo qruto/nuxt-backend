@@ -5,7 +5,7 @@ import type { WebhookService } from '../../../convex/core/webhook-guard.js'
 import type { WebhookDeliveryRow, WebhookReplay } from '../../../convex/auth/admin/webhooks.js'
 import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
-import { useLiveQuery } from '../../core/utils/live-query'
+import { useAdminQuery } from '../../core/utils/admin-query'
 import { combineState } from '../../core/utils/state'
 import { useBackendNamespace } from '../../core/utils/namespace'
 
@@ -32,11 +32,9 @@ export interface UseWebhookLogReturn {
   isLoading: ComputedRef<boolean>
   /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
   isReady: ComputedRef<boolean>
-  /** `true` once the read answered that this caller is no administrator. */
-  isRefused: ComputedRef<boolean>
   /** `true` while a replay runs. */
   isPending: ComputedRef<boolean>
-  /** Why the last replay failed, else why the log could not be read, else `null`. */
+  /** Why the last replay failed, else why the log could not be read (`forbidden` for a caller who is no administrator), else `null`. */
   error: ComputedRef<BackendError | null>
   /** Ask the delivery's provider to send it again. Rejects with the failure, which `error` holds too. */
   replay: (row: Pick<WebhookDeliveryRow, 'service' | 'deliveryId'>) => Promise<WebhookReplay>
@@ -56,7 +54,7 @@ export function useWebhookLog(options: UseWebhookLogOptions = {}): UseWebhookLog
   const auth = inject(ConvexAuthStateKey, null)
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
   const authLoading = computed(() => auth != null && auth.isLoading.value)
-  const read = useLiveQuery(api?.getWebhookDeliveries, () => (signedOut.value ? 'skip' : { limit: LOG_SIZE }))
+  const read = useAdminQuery(api?.getWebhookDeliveries, () => (signedOut.value ? 'skip' : { limit: LOG_SIZE }))
   const send = api?.replayWebhookDelivery ? useAction(api.replayWebhookDelivery) : null
   const actions = useActions({ signedOut: () => signedOut.value })
   const { isPending, run } = actions
@@ -65,12 +63,11 @@ export function useWebhookLog(options: UseWebhookLogOptions = {}): UseWebhookLog
   return {
     deliveries: computed(() => {
       if (authLoading.value) return undefined
-      if (signedOut.value) return null
+      if (signedOut.value || read.error.value?.code === 'forbidden') return null
       return read.data.value
     }),
     isLoading: state.isLoading,
     isReady: state.isReady,
-    isRefused: computed(() => !signedOut.value && read.data.value === null),
     isPending,
     error: state.error,
     replay: row => run(async () => {

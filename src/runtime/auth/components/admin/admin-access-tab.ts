@@ -2,7 +2,7 @@ import { computed, ref, useId } from 'vue'
 import type { AccessPhase, InviteKind, InviteStatus } from '../../../../convex/access/tickets'
 import type { AdmitResult } from '../../../../convex/access/index'
 import { formatDate } from '../../../core/utils/format'
-import { useAccessAdmin } from '../../../access/composables/use-access'
+import { useAdminAccess } from '../../../access/composables/use-access'
 import { usePagePath } from '../../../core/composables/use-page-path'
 import type { BackendLabels, LabelKey } from '../../../core/composables/use-labels'
 import { useAdminChanges } from '../../utils/admin-changes'
@@ -39,7 +39,7 @@ const pasted = (text: string): string[] => text.split(/[\n,;]/).map(entry => ent
  * @internal
  */
 export function useAccessTab(confirm?: () => ConfirmFn | undefined) {
-  const access = useAccessAdmin()
+  const access = useAdminAccess()
   const { t, errorMessage, locale, message, running, confirmation, confirmed, change, busy } = useAdminChanges(confirm)
   const invitePath = usePagePath('invite')
   const origin = usePageOrigin()

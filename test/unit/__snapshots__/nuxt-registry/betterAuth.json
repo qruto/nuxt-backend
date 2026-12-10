@@ -865,7 +865,7 @@
   },
   {
     "addImports": {
-      "name": "useReferralAdmin",
+      "name": "useAdminReferrals",
       "from": "<src>/runtime/billing/composables/use-referral-admin"
     }
   },
@@ -925,8 +925,8 @@
   },
   {
     "addImports": {
-      "name": "useAdmin",
-      "from": "<src>/runtime/auth/composables/use-admin"
+      "name": "useAdminDirectory",
+      "from": "<src>/runtime/auth/composables/use-admin-directory"
     }
   },
   {
@@ -937,7 +937,7 @@
   },
   {
     "addImports": {
-      "name": "useFlagAdmin",
+      "name": "useAdminFlags",
       "from": "<src>/runtime/flags/composables/use-flags"
     }
   },
@@ -961,7 +961,7 @@
   },
   {
     "addImports": {
-      "name": "useAccessAdmin",
+      "name": "useAdminAccess",
       "from": "<src>/runtime/access/composables/use-access"
     }
   },
@@ -973,8 +973,8 @@
   },
   {
     "addImports": {
-      "name": "useWaitlistAdmin",
-      "from": "<src>/runtime/access/composables/use-waitlist-admin"
+      "name": "useAdminWaitlist",
+      "from": "<src>/runtime/access/composables/use-admin-waitlist"
     }
   },
   {
@@ -1051,7 +1051,7 @@
   },
   {
     "addImports": {
-      "name": "useAnnouncementsAdmin",
+      "name": "useAdminAnnouncements",
       "from": "<src>/runtime/email/composables/use-announcements"
     }
   },
@@ -1099,8 +1099,8 @@
   },
   {
     "addImports": {
-      "name": "useInboxAdmin",
-      "from": "<src>/runtime/email/composables/use-inbox-admin"
+      "name": "useAdminInbox",
+      "from": "<src>/runtime/email/composables/use-admin-inbox"
     }
   },
   {

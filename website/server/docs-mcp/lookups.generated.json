@@ -1190,7 +1190,7 @@
       "summary": "The state of the page a referral link (`/r/<code>`) opens, headless: what the link offers, the sign-in that returns to the page, and the claim.",
       "url": "/docs/reference/nuxt/composables"
     },
-    "useReferralAdmin": {
+    "useAdminReferrals": {
       "tab": "Auth",
       "tier": "stable",
       "summary": "The admin console's Referrals tab, as data: the program's totals, the top referrers, the flagged queue and one referrer's history, through `backend/referrals.ts`, and the decision an administrator makes on a flagged referral.",
@@ -1255,11 +1255,11 @@
       "summary": "What a signed-in person agreed to, and the consent manager for optional storage.",
       "url": "/docs/reference/nuxt/composables"
     },
-    "useAdmin": {
+    "useAdminDirectory": {
       "tab": "Auth",
       "tier": "stable",
       "summary": "The admin console's data and actions: a paged, searchable list of every account or every workspace, one account or workspace in full, and the administrator's actions on an account.",
-      "api": "/docs/reference/api/use-admin",
+      "api": "/docs/reference/api/use-admin-directory",
       "url": "/docs/reference/nuxt/composables"
     },
     "useFlag": {
@@ -1269,7 +1269,7 @@
       "api": "/docs/reference/api/use-flags",
       "url": "/docs/reference/nuxt/composables"
     },
-    "useFlagAdmin": {
+    "useAdminFlags": {
       "tab": "Ship",
       "tier": "stable",
       "summary": "The admin console's Flags tab, as data: every flag with its default and its override, and the change an administrator makes, through `listFlags` and `setFlag` of `backend/flags.ts`.",
@@ -1297,7 +1297,7 @@
       "api": "/docs/reference/api/use-access",
       "url": "/docs/reference/nuxt/composables"
     },
-    "useAccessAdmin": {
+    "useAdminAccess": {
       "tab": "Auth",
       "tier": "stable",
       "summary": "The admin console's Access tab, as data: the launch phase and its change, the invite codes and access links, the member tickets, and the invitations by address, through `backend/access.ts`.",
@@ -1311,11 +1311,11 @@
       "api": "/docs/reference/api/use-waitlist",
       "url": "/docs/reference/nuxt/composables"
     },
-    "useWaitlistAdmin": {
+    "useAdminWaitlist": {
       "tab": "Auth",
       "tier": "stable",
       "summary": "The admin console's Waitlist tab, as data: the waiting people (the oldest first, narrowed by a filter) with a count per status, and the changes an administrator makes, through `backend/waitlist.ts`.",
-      "api": "/docs/reference/api/use-waitlist-admin",
+      "api": "/docs/reference/api/use-admin-waitlist",
       "url": "/docs/reference/nuxt/composables"
     },
     "useShareLink": {
@@ -1390,7 +1390,7 @@
       "summary": "The announcements an administrator published that the signed-in person has not dismissed, live: what `<BackendNotices>`' `announcement` notice shows.",
       "url": "/docs/reference/nuxt/composables"
     },
-    "useAnnouncementsAdmin": {
+    "useAdminAnnouncements": {
       "tab": "Email",
       "tier": "stable",
       "summary": "The admin console's Announcements tab, as data: every announcement with its notice and its broadcast, and the changes an administrator makes, through `backend/email.ts`.",
@@ -1438,7 +1438,7 @@
       "summary": "The app shell without its markup: who is signed in, the links of the account menu, signing out, and the workspace switcher.",
       "url": "/docs/reference/nuxt/composables"
     },
-    "useInboxAdmin": {
+    "useAdminInbox": {
       "tab": "Email",
       "tier": "experimental",
       "summary": "The admin console's Inbox tab, as data: what people sent through the contact form and by email (reply addresses, workspace addresses, the support inbox), newest first, and the replies an administrator sends to the support inbox's threads, through `backend/email.ts`.",

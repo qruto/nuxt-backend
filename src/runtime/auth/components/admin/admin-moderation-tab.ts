@@ -4,7 +4,7 @@ import type { ModerationFlag } from '../../../../convex/ai/moderation'
 import { formatDate } from '../../../core/utils/format'
 import { useLabels } from '../../../core/composables/use-labels'
 import { useCursorPages } from '../../../core/utils/cursor-pages'
-import { useLiveQuery } from '../../../core/utils/live-query'
+import { useAdminQuery } from '../../../core/utils/admin-query'
 import { useBackendNamespace } from '../../../core/utils/namespace'
 
 // The Moderation tab's state, headless: `AdminModeration.vue` renders it.
@@ -31,10 +31,10 @@ export function useModerationTab() {
   const id = useId()
   const escalated = ref(false)
   // The page is read after `pages` exists: it reads its cursor from it.
-  let list = useLiveQuery<NonNullable<ModerationApiRefs['listModerationFlags']>>(undefined, 'skip')
+  let list = useAdminQuery<NonNullable<ModerationApiRefs['listModerationFlags']>>(undefined, 'skip')
   const pages = useCursorPages(() => `${escalated.value}:${PAGE_SIZE}`, () => list.data.value, () => list.isLoading.value)
   if (api.listModerationFlags) {
-    list = useLiveQuery(api.listModerationFlags, () => ({ paginationOpts: { numItems: PAGE_SIZE, cursor: pages.cursor.value }, ...(escalated.value ? { escalated: true } : {}) }))
+    list = useAdminQuery(api.listModerationFlags, () => ({ paginationOpts: { numItems: PAGE_SIZE, cursor: pages.cursor.value }, ...(escalated.value ? { escalated: true } : {}) }))
   }
 
   return {
@@ -45,7 +45,6 @@ export function useModerationTab() {
     pages,
     flags: computed(() => list.data.value?.page),
     /** The read answered that this caller is no administrator. */
-    isRefused: computed(() => list.data.value === null),
     isLoading: list.isLoading,
     isReady: list.isReady,
     error: list.error,
