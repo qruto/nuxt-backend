@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { convexConfigFinding, fixConvexConfig, readConvexConfigDrift } from '../../src/convex-config'
+import { FORWARDED_ENV } from '../../src/convex/core/forwarded-env'
 import { readBackendHealth } from '../../src/devtools/health'
 import { MANAGED_FILE_TEMPLATES } from '../../src/templates'
 
@@ -17,8 +18,8 @@ const MANAGED_CONFIG = MANAGED_FILE_TEMPLATES['convex.config.ts']
 const MANAGED_HTTP = MANAGED_FILE_TEMPLATES['http.ts']
 const CONFIG = MANAGED_CONFIG.slice(MANAGED_CONFIG.indexOf('\n') + 1)
 const HTTP = MANAGED_HTTP
-/** An app's own file that forwards the component's env by name, as 0.6 wrote it. */
-const FORWARDING = CONFIG.replace('app.use(backend, { env: forwardEnv(app.env) })', 'app.use(backend, {\n  env: {\n    EMAIL_API_KEY: app.env.EMAIL_API_KEY,\n  },\n})')
+/** An app's own file that forwards the component's env by name, as 0.6 wrote it: every name the component declares. */
+const FORWARDING = CONFIG.replace('app.use(backend, { env: forwardEnv(app.env) })', `app.use(backend, {\n  env: {\n${FORWARDED_ENV.map(name => `    ${name}: app.env.${name},\n`).join('')}  },\n})`)
 
 /** The mounts the file lacks after a fix: none, once it restored them. */
 async function missingMountsAfterFix() {
@@ -236,11 +237,36 @@ describe('convex-config of an app\'s own', () => {
     await expect(readBackendHealth(root)).resolves.toMatchObject({ mounts: [] })
   })
 
+  it('names a name the component declares that an env object written out by name lacks, and doctor --fix forwards it in its place', async () => {
+    const without = FORWARDING.replace('    MONITORING_DSN: app.env.MONITORING_DSN,\n', '')
+    write('convex.config.ts', without)
+    write('http.ts', HTTP)
+    expect(await readConvexConfigDrift(root)).toMatchObject({ missingForwards: ['MONITORING_DSN'], staleForwards: [] })
+    expect(await convexConfigFinding(root)).toMatchObject({ status: 'warn', message: expect.stringContaining('does not forward MONITORING_DSN to the backend component') })
+    expect(await fixConvexConfig(root)).toEqual(['backend/convex.config.ts: forwarded MONITORING_DSN'])
+    expect(read('convex.config.ts')).toBe(FORWARDING)
+    expect(await convexConfigFinding(root)).toMatchObject({ status: 'pass' })
+  })
+
+  it('forwards several missing names on the app\'s own name, each after the one before it', async () => {
+    const config = FORWARDING.replace(/\bapp\b/g, 'project')
+    write('convex.config.ts', config.replace('    EMAIL_FROM: project.env.EMAIL_FROM,\n', '').replace('    BACKEND_ENVIRONMENT: project.env.BACKEND_ENVIRONMENT,\n', ''))
+    write('http.ts', HTTP)
+    expect(await fixConvexConfig(root)).toEqual(['backend/convex.config.ts: forwarded BACKEND_ENVIRONMENT, EMAIL_FROM'])
+    expect(read('convex.config.ts')).toBe(config)
+  })
+
+  it('asks nothing of a mount that forwards through forwardEnv', async () => {
+    write('convex.config.ts', CONFIG)
+    write('http.ts', HTTP)
+    expect(await readConvexConfigDrift(root)).toMatchObject({ missingForwards: [], staleForwards: [] })
+  })
+
   it('names a forward 0.2.0 removed, which the push fails on, and doctor --fix deletes the scaffold\'s own line', async () => {
     const stale = '    EMAIL_TEST_MODE: app.env.EMAIL_TEST_MODE,\n'
     write('convex.config.ts', FORWARDING.replace('    EMAIL_API_KEY:', stale + '    EMAIL_API_KEY:'))
     write('http.ts', HTTP)
-    expect(await readConvexConfigDrift(root)).toMatchObject({ staleForwards: ['EMAIL_TEST_MODE'] })
+    expect(await readConvexConfigDrift(root)).toMatchObject({ missingForwards: [], staleForwards: ['EMAIL_TEST_MODE'] })
     const reported = await convexConfigFinding(root)
     expect(reported).toMatchObject({ status: 'fail', fixHint: expect.stringContaining('doctor --fix` to delete the EMAIL_TEST_MODE line') })
     expect(reported.message).toContain('still forwards EMAIL_TEST_MODE, which 0.2.0 removed (BACKEND_ENVIRONMENT replaces them)')

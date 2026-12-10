@@ -22,8 +22,8 @@ move each file's options into `defineBackend` first.
 1. **Install the new version** with the project's package manager, and nothing else at the same
    time. Read `version` in `node_modules/nuxt-backend/package.json` to confirm it.
 2. **Run `npx nuxt-backend upgrade --dry-run --json`**, then `npx nuxt-backend upgrade --json`.
-   It makes the repairs `doctor --fix` makes (`scaffold`: the files and mounts the new version
-   adds; with `--dry-run`, each as a diff), rewrites the lock
+   It makes the repairs `doctor --fix` makes (`scaffold`: the files, mounts and forwarded env names
+   the new version adds; with `--dry-run`, each as a diff), rewrites the lock
    (`lock`: each public function the version adds, removes or changes; show it to the user, since
    `doctor` fails until the new lock is committed) and runs the
    package's own data migrations on the dev deployment (`data`). It writes only project files and
