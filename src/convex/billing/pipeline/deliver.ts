@@ -1,5 +1,5 @@
 import type { BillingProvider } from '../providers/provider.js'
-import type { BillingDelivery, BillingEvent, Order, Subscription } from '../providers/records.js'
+import type { BillingDelivery, ProviderEvent, Order, Subscription } from '../providers/records.js'
 import type { BillingProviderName } from '../providers/types.js'
 import { applyOrder, applyRefund, applySubscription, entityOf, heldRefund, objectKey } from './apply.js'
 import type { ApplicableEvent, Applied, ApplyDeliveryArgs, ApplyDeliveryResult, DeliveredEvent, DeliveredOutcome, Effect, IncomingRefund, LedgerMove, OrderRow, Refetch, RefundRow, SubscriptionRow, UnreadableEvent } from './apply.js'
@@ -249,19 +249,19 @@ export interface DeliveredEvents {
 }
 
 /** The product an event names, for an object the mutation may not need to read: one of the catalog's free product (rule 8). */
-function productOf(event: Extract<BillingEvent, { type: 'subscription.updated' | 'order.paid' }>): string | null {
+function productOf(event: Extract<ProviderEvent, { type: 'subscription.updated' | 'order.paid' }>): string | null {
   return event.type === 'subscription.updated' ? event.subscription.productId : event.order.productId
 }
 
 /** A verified event with no state the mutation can apply as it is: the object it names, to read. */
-function namedOf(provider: BillingProviderName, event: Exclude<BillingEvent, { type: 'ignored' | 'unreadable' | 'customer.deleted' | 'checkout.expired' }>): DeliveredEvent {
+function namedOf(provider: BillingProviderName, event: Exclude<ProviderEvent, { type: 'ignored' | 'unreadable' | 'customer.deleted' | 'checkout.expired' }>): DeliveredEvent {
   if (!event.refetch) throw new TypeError(`The ${event.providerType} carries no version and names nothing to read.`)
   const product = event.type === 'subscription.updated' || event.type === 'order.paid' ? productOf(event) : null
   return { type: 'refetch', provider, ...event.refetch, ...(product ? { productId: product } : {}) }
 }
 
 /** One verified event as the mutation takes it: the adapter's version and the entity its object claims, or what to read where it has no version. */
-function deliveredOf(provider: BillingProviderName, event: Exclude<BillingEvent, { type: 'ignored' | 'unreadable' }>): DeliveredEvent {
+function deliveredOf(provider: BillingProviderName, event: Exclude<ProviderEvent, { type: 'ignored' | 'unreadable' }>): DeliveredEvent {
   if (event.type === 'customer.deleted') return { type: event.type, provider, customerId: event.customerId }
   if (event.type === 'checkout.expired') return { type: event.type, provider, checkoutId: event.checkoutId }
   if (event.version === null) return namedOf(provider, event)

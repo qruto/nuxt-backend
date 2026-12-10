@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { Webhook } from 'standardwebhooks'
 import { describe, expect, it } from 'vitest'
 import { createDodoProvider, DODO_WEBHOOK_EVENTS } from '../../src/convex/billing/providers/dodo/index'
-import type { BillingEvent, Order, Refund, Subscription } from '../../src/convex/billing/providers/records'
+import type { ProviderEvent, Order, Refund, Subscription } from '../../src/convex/billing/providers/records'
 import { ProviderAnswerError, ProviderHttpError, ProviderUnsupportedError } from '../../src/convex/billing/providers/types'
 import { fakeCredential, signingSecret } from '../helpers/secrets'
 import { describeProvider, memoryPipeline, refundState, subscriptionState } from './billing-provider-suite'
@@ -256,6 +256,7 @@ function api(request: SentRequest, world: World): unknown {
     case 'GET payments': return pages({ ...paymentData(world.order), tax: undefined, product_cart: undefined, updated_at: undefined, is_update_payment_method: undefined }, world, request)
     case 'GET payments/:id': return { ...paymentData(world.order), invoice_id: world.invoiceReady ? 'inv_1' : null }
     case 'GET payments/:id/line-items': return lineItemsData(world.order)
+    case 'GET invoices/payments/:id': return pdf()
     case 'POST refunds': return refundData(world.refund)
     case 'GET refunds/:id': return world.refund.kind === 'refund' ? refundData(world.refund) : refused(404)
     case 'GET disputes/:id': return world.refund.kind === 'dispute' ? disputeData(world.refund) : refused(404)
@@ -334,6 +335,9 @@ const matching = (items: Json[], request: SentRequest): Json[] => {
 }
 
 /** The test host as it was read on 2026-12-10: every recorded object, under the path it was read from. */
+/** An invoice as Dodo's API serves it: the PDF's bytes (here only its magic number). */
+const pdf = () => new Response(new Uint8Array([0x25, 0x50, 0x44, 0x46]), { status: 200, headers: { 'content-type': 'application/pdf' } })
+
 function recordedHost(route: string, request: SentRequest): unknown {
   switch (route) {
     case 'GET subscriptions/:id': return byId(subscriptions.read, 'subscription_id', request)
@@ -343,6 +347,7 @@ function recordedHost(route: string, request: SentRequest): unknown {
     case 'GET payments': return page(matching(payments.list, request), request)
     case 'GET refunds/:id': return byId(refunds.read, 'refund_id', request)
     case 'GET disputes/:id': return refused(404)
+    case 'GET invoices/payments/:id': return pdf()
     case 'GET products': return page(catalog.products, request)
     default: throw new Error(`Nothing was recorded for ${route}.`)
   }
@@ -358,7 +363,7 @@ async function delivered(adapter: ReturnType<typeof dodo>['adapter'], type: stri
   if (!delivery) throw new Error('The delivery did not verify.')
   return delivery
 }
-const eventOf = async (type: string, data: Json): Promise<BillingEvent> => (await delivered(dodo(recordedHost).adapter, type, data)).events[0]!
+const eventOf = async (type: string, data: Json): Promise<ProviderEvent> => (await delivered(dodo(recordedHost).adapter, type, data)).events[0]!
 const subscriptionOf = async (data: Json): Promise<Subscription> => {
   const event = await eventOf('subscription.updated', data)
   if (event.type !== 'subscription.updated') throw new Error(`Read as ${event.type}.`)
@@ -805,8 +810,10 @@ describe('dodo, on the wire', () => {
   it('answers an invoice as the PDF the API serves under the key, once the payment has one', async () => {
     const { adapter, calls } = host()
     const id = text(pay.renewal.payment_id)
-    expect(await adapter.getInvoice(id)).toEqual({ state: 'ready', url: `https://test.dodopayments.com/invoices/payments/${id}`, kind: 'pdf' })
-    expect(calls()).toEqual([`GET /payments/${id}`])
+    const invoice = await adapter.getInvoice(id)
+    expect(invoice).toMatchObject({ state: 'ready', kind: 'pdf' })
+    expect(new Uint8Array((invoice as { bytes: ArrayBuffer }).bytes)).toEqual(new Uint8Array([0x25, 0x50, 0x44, 0x46]))
+    expect(calls()).toEqual([`GET /payments/${id}`, `GET /invoices/payments/${id}`])
   })
 
   it('subscribes the endpoint it finds on a later page of the list, and reads its secret', async () => {

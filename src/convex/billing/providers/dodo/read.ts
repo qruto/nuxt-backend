@@ -1,6 +1,6 @@
 import { ENTITY_METADATA_KEY, loggableId, millis, num, str, stringMetadata } from '../http.js'
 import type { ProviderProduct } from '../provider.js'
-import type { BillingEvent, Order, OrderReason, Refund, Subscription, SubscriptionStatus } from '../records.js'
+import type { ProviderEvent, Order, OrderReason, Refund, Subscription, SubscriptionStatus } from '../records.js'
 
 // Dodo's payloads read into the package's records. A webhook's `data` is
 // the object as the API returns it (plus `payload_type`), so one reader
@@ -272,11 +272,11 @@ export function readDodoProduct(value: unknown): ProviderProduct | null {
 }
 
 /** A billing event before it is named: each member of the union that carries an object, without the provider's name for it. */
-type Reading = BillingEvent extends infer Event ? Event extends { type: 'subscription.updated' | 'order.paid' | 'order.refunded' | 'order.disputed' } ? Omit<Event, 'providerType' | 'refetch'> : never : never
+type Reading = ProviderEvent extends infer Event ? Event extends { type: 'subscription.updated' | 'order.paid' | 'order.refunded' | 'order.disputed' } ? Omit<Event, 'providerType' | 'refetch'> : never : never
 
 /** How one kind of Dodo object is read from an event: what the pipeline reads in its place, the field its id is in, and the reader. `'nothing'` for a payload that is whole and nothing the package keeps. */
 interface Reader {
-  kind: NonNullable<BillingEvent['refetch']>['kind']
+  kind: NonNullable<ProviderEvent['refetch']>['kind']
   id: string
   read: (data: Raw) => Reading | 'nothing' | null
 }
@@ -360,7 +360,7 @@ export const DODO_WEBHOOK_EVENTS: readonly string[] = Object.keys(READERS)
  * Every other names the object the pipeline reads before it applies
  * anything, with no version of its own.
  */
-export function dodoEvent(payload: unknown): BillingEvent {
+export function dodoEvent(payload: unknown): ProviderEvent {
   const envelope = raw(payload)
   const providerType = str(envelope?.type) ?? 'unknown'
   if (!Object.hasOwn(READERS, providerType)) return { type: 'ignored', providerType }

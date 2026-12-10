@@ -1,6 +1,6 @@
 import { loggableId, millis, num, str, stringMetadata } from '../http.js'
 import type { ProviderProduct } from '../provider.js'
-import type { BillingEvent, Order, OrderReason, Refund, Subscription, SubscriptionStatus } from '../records.js'
+import type { ProviderEvent, Order, OrderReason, Refund, Subscription, SubscriptionStatus } from '../records.js'
 
 // Polar's payloads read into the package's records. The same readers serve
 // a webhook's `data` and an API answer: Polar sends one shape for both.
@@ -186,7 +186,7 @@ export function polarProduct(value: unknown): ProviderProduct | null {
 }
 
 /** A billing event before it is named: each member of the union without the provider's name for it. */
-type Reading = BillingEvent extends infer Event ? Event extends { type: 'ignored' | 'unreadable' } ? never : Omit<Event, 'providerType' | 'refetch'> : never
+type Reading = ProviderEvent extends infer Event ? Event extends { type: 'ignored' | 'unreadable' } ? never : Omit<Event, 'providerType' | 'refetch'> : never
 
 type Read = (data: unknown) => Reading | null
 
@@ -256,7 +256,7 @@ export const POLAR_WEBHOOK_EVENTS: readonly string[] = Object.keys(READERS)
  * paid; one it reads and cannot read whole is `unreadable`, with the
  * object's id.
  */
-export function polarEvent(payload: unknown): BillingEvent {
+export function polarEvent(payload: unknown): ProviderEvent {
   const envelope = raw(payload)
   const providerType = str(envelope?.type) ?? 'unknown'
   if (!Object.hasOwn(READERS, providerType)) return { type: 'ignored', providerType }
