@@ -121,6 +121,11 @@ describe('presence behind the sign-in', () => {
     expect(await grace.query(refs.list, { roomToken: theirs.roomToken })).toHaveLength(2)
   })
 
+  test('hands out its presence client as a plain object, which awaiting does not hold up', async () => {
+    expect((open.presence as unknown as { then?: unknown }).then).toBeUndefined()
+    await expect(Promise.resolve(open.presence)).resolves.toBe(open.presence)
+  })
+
   test('takes a limit from 1 to 200 only', () => {
     expect(() => setupPresence(components, { limit: 0 })).toThrow(/limit/)
     expect(() => setupPresence(components, { limit: 201 })).toThrow(/limit/)

@@ -102,10 +102,13 @@ function loadedPresence(component: PresenceComponent): Presence {
     }
   }
   return new Proxy({} as Presence, {
-    get: (_target, key) => async (...args: unknown[]) => {
-      const loaded = await (client ??= load())
-      return (loaded[key as keyof Presence] as (...params: unknown[]) => unknown).apply(loaded, args)
-    },
+    // No `then`: the client is no promise, so `await setup.presence` answers it at once.
+    get: (_target, key) => key === 'then'
+      ? undefined
+      : async (...args: unknown[]) => {
+        const loaded = await (client ??= load())
+        return (loaded[key as keyof Presence] as (...params: unknown[]) => unknown).apply(loaded, args)
+      },
   })
 }
 

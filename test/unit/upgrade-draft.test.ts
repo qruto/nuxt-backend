@@ -52,7 +52,8 @@ describe('the draft of the 0.7.0 rename map', () => {
   })
 
   it('renames an export to a name the 0.7.0 surface promises', () => {
-    const renamed = ENTRIES.filter(entry => entry.kind === 'export' && entry.change !== 'removed')
+    // The draft only: a landed row may name a component's own helper the spec's surface does not list (the rename gate holds those).
+    const renamed = DRAFT_RENAMES.filter(entry => entry.kind === 'export' && entry.change !== 'removed')
     expect(renamed.filter(entry => !anywhere(promised, entry.to!)).map(entry => entry.to)).toEqual([])
   })
 

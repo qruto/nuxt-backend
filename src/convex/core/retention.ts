@@ -162,8 +162,7 @@ function checkRule(options: { fn: string, table: string, index: string, match?: 
  * @example
  * ```ts
  * // backend/retention.ts
- * import { defineRetention } from 'nuxt-backend/server'
- * import { DAY } from 'nuxt-backend/server'
+ * import { DAY, defineRetention } from 'nuxt-backend/server'
  * import { internalMutation } from './_generated/server'
  *
  * export const pruneDrafts = defineRetention(internalMutation, {
