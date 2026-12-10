@@ -265,7 +265,13 @@ describe('a charge the provider refuses for now', () => {
     expect(kinds).not.toContain('job.retried')
   })
 
-  test('given up while the job still ran, is dropped as the job fails: its retry runs the job again, never charges and refunds it', async () => {
+  // Every clock in it is fake: what it costs is CPU, about 690 scheduled
+  // functions for two and a half hours of a job's life (eight tries of its
+  // charge, a minute doubling, under forty tries of a busy step, each wait
+  // capped at five minutes). That count is fixed, so the drains are held to
+  // it (`maxSteps`): a change that schedules more fails here by name, not
+  // as a timeout. The time it may take is a full suite's, not one file's.
+  test('given up while the job still ran, is dropped as the job fails: its retry runs the job again, never charges and refunds it', { timeout: 60_000 }, async () => {
     const t = testApp()
     const ada = await asUser(t)
     await seedBilling(t, ada.workspaceId!, { customer: true, credits: { [METER_ID]: 10 } })
@@ -275,9 +281,9 @@ describe('a charge the provider refuses for now', () => {
 
     const jobId = await ada.mutation(ref.start, { kind: 'longPrint', comicId: 'comic-8', pages: 3 })
     // Its charge's tries give up about two hours in, while it still binds.
-    await drain(t, vi, { until: async () => (await rows(t, 'owedCharges')).length > 0 })
+    await drain(t, vi, { maxSteps: 650, until: async () => (await rows(t, 'owedCharges')).length > 0 })
     expect(await job(t, jobId)).toMatchObject({ status: 'running', owed: { credits: 3, givenUp: true } })
-    await drain(t, vi)
+    await drain(t, vi, { maxSteps: 150 })
 
     // Failed: it made nothing it is charged for, so it owes nothing, and only Retry is offered.
     expect(await job(t, jobId)).toMatchObject({ status: 'failed', charged: 0 })
