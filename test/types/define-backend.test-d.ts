@@ -1,0 +1,122 @@
+import type { HttpRouter } from 'convex/server'
+import { describe, expectTypeOf, test } from 'vitest'
+import type { AuthCreatedUser, AuthDeletedUser } from '../../src/convex/auth/types'
+import type { Backend, BackendHookCtx, BackendHooks, BackendOptions, PackagedApi, RegisteredDataModel } from 'nuxt-backend/server'
+import { defineBackend } from 'nuxt-backend/server'
+import { forwardEnv } from 'nuxt-backend/app'
+import router from 'nuxt-backend/http'
+import { api, internal } from '../fixtures/zero-scaffold/backend/_generated/api'
+import type { DataModel, Doc, Id } from '../fixtures/zero-scaffold/backend/_generated/dataModel'
+import authConfig from '../fixtures/zero-scaffold/backend/auth.config'
+import { admin, backend, member, user } from '../fixtures/zero-scaffold/backend/backend'
+import app from '../fixtures/zero-scaffold/backend/convex.config'
+import '../fixtures/zero-scaffold/backend/notes'
+
+// The zero-scaffold layout, as an app's TypeScript sees it: this file brings
+// test/fixtures/zero-scaffold/backend into the program, so every file of
+// that app type-checks here, its `backend.ts` included: a `defineBackend`
+// call whose hooks read `backend` and `internal`, which the same call types.
+// A cycle through that inference would fail here as TS7022 or TS7023.
+
+describe('nuxt-backend/server', () => {
+  test('Register carries the app\'s data model to every builder', () => {
+    expectTypeOf<RegisteredDataModel>().toEqualTypeOf<DataModel>()
+    user.query({
+      args: {},
+      handler: async (ctx) => {
+        const first = await ctx.db.query('notes').first()
+        expectTypeOf(first).toEqualTypeOf<Doc<'notes'> | null>()
+        expectTypeOf(ctx.user.id).toBeString()
+        // @ts-expect-error not a table of this app
+        await ctx.db.query('nope').collect()
+        // @ts-expect-error not a field of the index
+        await ctx.db.query('notes').withIndex('by_author', q => q.eq('nope', 1)).collect()
+        return first?._id satisfies Id<'notes'> | undefined
+      },
+    })
+    member.mutation({ args: {}, handler: async ctx => expectTypeOf(ctx.workspace.id).toBeString() })
+    admin.query({ args: {}, handler: async ctx => expectTypeOf(ctx.user.id).toBeString() })
+  })
+
+  test('a hook takes the event\'s ctx and may return anything', () => {
+    expectTypeOf<Parameters<NonNullable<BackendHooks['user:created']>>>().toEqualTypeOf<[ctx: BackendHookCtx, user: AuthCreatedUser]>()
+    expectTypeOf<Parameters<NonNullable<BackendHooks['user:deleted']>>>().toEqualTypeOf<[ctx: BackendHookCtx, user: AuthDeletedUser]>()
+    expectTypeOf<ReturnType<NonNullable<BackendHooks['user:created']>>>().toBeUnknown()
+    // Expression-bodied, block-bodied, sync and async all fit.
+    const hooks = {
+      'user:created': (ctx, created) => ctx.runMutation(internal.backend.forgetNotes, { userId: created.id }),
+      'user:deleted': async (_ctx, deleted) => {
+        expectTypeOf(deleted.id).toBeString()
+      },
+    } satisfies BackendHooks
+    expectTypeOf(hooks['user:created']).returns.resolves.toBeNumber()
+    // @ts-expect-error no such hook
+    void ({ 'user:renamed': () => {} } satisfies BackendHooks)
+  })
+
+  test('infers nothing from its options, so a flag key and a limit name are strings', () => {
+    // A signature that inferred the keys would close a cycle through any hook
+    // that returns what it reads from `backend` or `internal` (TS7022): the
+    // fixture's `user:created` is one. The keys are checked at runtime.
+    expectTypeOf(backend).toEqualTypeOf<Backend>()
+    expectTypeOf<Parameters<typeof backend.flags.requireFlag>[1]>().toBeString()
+    user.mutation({
+      args: {},
+      handler: async (ctx) => {
+        await backend.flags.isEnabled(ctx, 'betaNotes')
+        await backend.limits.limit(ctx, 'noteWrite', { key: ctx.user.id })
+        // A limit the package ships.
+        await backend.limits.limit(ctx, 'write', { key: ctx.user.id })
+      },
+    })
+  })
+
+  test('every domain is on the instance, the optional ones included', () => {
+    expectTypeOf(backend.billing.api.getPricing).toEqualTypeOf<PackagedApi['getPricing']>()
+    expectTypeOf(backend.ai.api).toHaveProperty('getCosts')
+    expectTypeOf(backend.referrals.api).toHaveProperty('runReferralSweep')
+    expectTypeOf(backend.access.waitlist.api).toHaveProperty('joinWaitlist')
+    expectTypeOf(backend.email.defineSequence).toBeFunction()
+    expectTypeOf(backend.auth).toHaveProperty('createAuth')
+  })
+
+  test('takes no option a domain is handed by the package', () => {
+    expectTypeOf<BackendOptions>().not.toHaveProperty('components')
+    expectTypeOf<NonNullable<BackendOptions['billing']>>().not.toHaveProperty('email')
+    // Content duties take the app's own code and nothing the call already holds.
+    expectTypeOf<NonNullable<BackendOptions['admin']>>().toHaveProperty('reports')
+    expectTypeOf<NonNullable<BackendOptions['admin']>>().not.toHaveProperty('email')
+    expectTypeOf<NonNullable<BackendOptions['admin']>>().not.toHaveProperty('paths')
+    expectTypeOf<NonNullable<BackendOptions['auth']>>().not.toHaveProperty('onUserCreated')
+    expectTypeOf<NonNullable<BackendOptions['ai']>>().not.toHaveProperty('billing')
+    expectTypeOf(defineBackend).toBeCallableWith()
+  })
+})
+
+describe('nuxt-backend/api', () => {
+  test('the star puts every packaged function under the one namespace', () => {
+    expectTypeOf(api.backend.getAuthUser._visibility).toEqualTypeOf<'public'>()
+    expectTypeOf(internal.backend.resyncEntitlements._visibility).toEqualTypeOf<'internal'>()
+    expectTypeOf(api.backend.getPricing._args).toEqualTypeOf<{ currency?: string, discount?: string }>()
+    expectTypeOf(api.backend.getAccessPhase._returnType).toHaveProperty('phase')
+    // @ts-expect-error an internal function is not in the public api
+    void api.backend.resyncEntitlements
+    // @ts-expect-error a public function is not in internal
+    void internal.backend.getAuthUser
+  })
+
+  test('the app\'s own exports sit beside them', () => {
+    expectTypeOf(internal.backend.onSignup._visibility).toEqualTypeOf<'internal'>()
+    expectTypeOf(internal.backend.forgetNotes._args).toEqualTypeOf<{ userId: string }>()
+    expectTypeOf(api.notes.addNote._returnType).toEqualTypeOf<Id<'notes'>>()
+  })
+})
+
+describe('the managed files', () => {
+  test('http, auth.config and convex.config type-check as written', () => {
+    expectTypeOf(router).toEqualTypeOf<HttpRouter>()
+    expectTypeOf(authConfig.providers).toBeArray()
+    expectTypeOf(forwardEnv(app.env)).toHaveProperty('EMAIL_API_KEY')
+    expectTypeOf(forwardEnv(app.env)).not.toHaveProperty('AUTH_SECRET')
+  })
+})

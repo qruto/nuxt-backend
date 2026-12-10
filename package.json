@@ -53,6 +53,14 @@
       "types": "./dist/convex/auth/index.d.ts",
       "default": "./dist/convex/auth/index.js"
     },
+    "./server": {
+      "types": "./dist/convex/server.d.ts",
+      "default": "./dist/convex/server.js"
+    },
+    "./api": {
+      "types": "./dist/convex/api.d.ts",
+      "default": "./dist/convex/api.js"
+    },
     "./http": {
       "types": "./dist/convex/http.d.ts",
       "default": "./dist/convex/http.js"
@@ -180,10 +188,11 @@
     "check:manifest": "installed-check -d --no-workspaces",
     "check:rulesets": "node scripts/check-rulesets.mjs",
     "check:consumer-types": "node scripts/check-consumer-types.mjs",
-    "generate": "pnpm run pages:registry && pnpm run labels:messages && pnpm run design:gamut && pnpm run docs:reference && pnpm run docs:includes && pnpm run docs:lookups && pnpm run docs:style && pnpm run design:contrast && pnpm run panels:sync && pnpm run agents:generate",
+    "generate": "pnpm run pages:registry && pnpm run api:generate && pnpm run labels:messages && pnpm run design:gamut && pnpm run docs:reference && pnpm run docs:includes && pnpm run docs:lookups && pnpm run docs:style && pnpm run design:contrast && pnpm run panels:sync && pnpm run agents:generate",
     "docs:includes": "node scripts/docs-includes.mjs",
     "docs:lookups": "node scripts/docs-lookups.mjs",
     "agents:generate": "node --import ./scripts/lib/ts-resolve.mjs scripts/agent-guidance.mjs",
+    "api:generate": "node --import ./scripts/lib/ts-resolve.mjs scripts/packaged-api.mjs",
     "panels:sync": "node scripts/sync-panels.mjs",
     "docs:reference": "typedoc && node scripts/typedoc-postprocess.mjs",
     "icons:generate": "node scripts/generate-icons.mjs",

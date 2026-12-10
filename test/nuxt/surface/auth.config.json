@@ -4,6 +4,7 @@
   "kind": "convex",
   "exports": [
     "default",
+    "defineAuthConfig",
     "defineBackendAuthConfig"
   ]
 }

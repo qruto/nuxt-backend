@@ -568,6 +568,10 @@ so a change applies from the next email sent.
 
 ### Email
 
+#### Extended by
+
+- [`BackendEmail`](/docs/reference/api/server#backendemail)
+
 #### Properties
 
 | Property | Type | Description |

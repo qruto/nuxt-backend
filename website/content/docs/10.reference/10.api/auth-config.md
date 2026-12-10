@@ -64,6 +64,37 @@ import { paths } from './paths.generated'
 export default defineBackendAuthConfig({ paths })
 ```
 
+***
+
+### defineAuthConfig()
+
+```ts
+function defineAuthConfig(config?): AuthConfig;
+```
+
+The Convex auth config of an app `defineBackend` wires: the managed
+`backend/auth.config.ts` hands it the generated config, whose paths name
+the auth route.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `config?` | [`DefineBackendAuthConfigOptions`](#definebackendauthconfigoptions) | The generated `config`; `jwks` beside it pins the signing keys. |
+
+#### Returns
+
+`AuthConfig`
+
+#### Example
+
+```ts [backend/auth.config.ts]
+import { defineAuthConfig } from 'nuxt-backend/auth.config'
+import { config } from './config.generated'
+
+export default defineAuthConfig(config)
+```
+
 ## References
 
 ### BackendPaths

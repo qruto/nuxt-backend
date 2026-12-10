@@ -51,6 +51,31 @@ outcome lands in the component's delivery log.
 | <a id="aipath"></a> `aiPath?` | `string` | Route for the AI stream endpoint. Default `/ai/stream`. |
 | <a id="adminroles"></a> `adminRoles?` | readonly `string`[] | The roles that count as admin for the backend's health: a session whose account holds one reads the detail (each layer's reason, the env it lacks). Default `['admin']`, as `createFunctions` takes them. |
 
+## Variables
+
+### default
+
+```ts
+const default: HttpRouter;
+```
+
+The router of an app `defineBackend` wires: the auth routes, the billing
+and email webhooks, the AI stream, the file route and the health, mounted
+from the instance in `backend/backend.ts`. The managed `backend/http.ts`
+exports it as it is.
+
+The routes are mounted when Convex first reads them, not when this module
+loads: it is loaded before `backend.ts` has run, and by apps that mount
+their routes themselves with [registerBackendRoutes](#registerbackendroutes).
+
+#### Example
+
+```ts [backend/http.ts]
+import './backend'
+
+export { default } from 'nuxt-backend/http'
+```
+
 ## Functions
 
 ### registerBackendRoutes()

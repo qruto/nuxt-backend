@@ -3,10 +3,10 @@ import { v } from 'convex/values'
 import { readEnv } from '../../core/delivery.js'
 import type { EmailMessage, EmailRenderContext, EmailTemplateData, EmailTemplateName } from '../templates.js'
 import { backendError } from '../../core/errors.js'
+import { NOTIFICATION_DELIVERY_FUNCTION, whereExported } from '../../core/function-names.js'
 import { logBackend } from '../../core/log.js'
 import {
   declaredChannels,
-  NOTIFICATION_DELIVERY_FUNCTION,
   NOTIFICATION_KINDS,
   type NotificationChannel,
   choosableChannels,
@@ -569,7 +569,7 @@ export function setupNotifications(components: NotificationsComponents, options:
     }
     catch (error) {
       handle = undefined
-      logBackend('warn', 'notifications.deliver_failed', `No handle for deliverNotification: re-export it from backend/notifications.ts. Notifications reach the inbox alone.`, error)
+      logBackend('warn', 'notifications.deliver_failed', `No handle for deliverNotification: ${whereExported(NOTIFICATION_DELIVERY_FUNCTION)}. Notifications reach the inbox alone.`, error)
       return undefined
     }
   }

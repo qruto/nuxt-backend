@@ -35,6 +35,8 @@ Every `nuxt-backend/<subpath>` in the package `exports` map, and every value and
   - `nuxt-backend/search`
   - `nuxt-backend/storage`
   - `nuxt-backend/workflows`
+- `nuxt-backend/server` — `defineBackend`, the whole backend from one call in `backend/backend.ts`
+- `nuxt-backend/api` — every packaged function, which `backend/backend.ts` re-exports and deploys as `backend:<name>`
 - `nuxt-backend/ai`, `nuxt-backend/monitoring` and `nuxt-backend/presence` — experimental, see below
 - `nuxt-backend/convex.config` · `nuxt-backend/_generated/component` — the all-in-one `backend` component and the types of its API
 - `nuxt-backend/test` — the convex-test registration helper (`register`); the test app and its callers are experimental, see below

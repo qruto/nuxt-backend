@@ -160,7 +160,9 @@ export const PAGE_AREAS = {
 
 /** The Convex-side setup helpers (Reference › Backend › Setup helpers), by name. */
 export const HELPER_AREAS = {
+  defineBackend: 'start',
   setupAuth: 'auth',
+  defineAuthConfig: 'auth',
   defineBackendAuthConfig: 'auth',
   createFunctions: 'auth',
   setupAudit: 'auth',

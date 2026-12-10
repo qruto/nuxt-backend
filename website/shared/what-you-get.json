@@ -4,6 +4,10 @@
       "kind": "Setup helpers",
       "items": [
         {
+          "name": "defineBackend",
+          "to": "/docs/reference/api/server"
+        },
+        {
           "name": "registerBackendRoutes",
           "to": "/docs/reference/api/http"
         }
@@ -384,6 +388,10 @@
         {
           "name": "setupAdmin",
           "to": "/docs/reference/api/admin"
+        },
+        {
+          "name": "defineAuthConfig",
+          "to": "/docs/reference/api/auth-config"
         },
         {
           "name": "defineBackendAuthConfig",
@@ -1693,9 +1701,9 @@
       "kind": "Setup helpers",
       "items": [
         {
-          "name": "29 in all",
+          "name": "31 in all",
           "to": "/docs/reference/backend",
-          "label": "29 setup helpers in all"
+          "label": "31 setup helpers in all"
         }
       ]
     },

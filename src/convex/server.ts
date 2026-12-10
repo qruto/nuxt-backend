@@ -1,0 +1,476 @@
+import {
+  actionGeneric,
+  type ActionBuilder,
+  componentsGeneric,
+  type GenericActionCtx,
+  type GenericDataModel,
+  type GenericMutationCtx,
+  httpActionGeneric,
+  type HttpRouter,
+  mutationGeneric,
+  type MutationBuilder,
+  queryGeneric,
+  type QueryBuilder,
+} from 'convex/server'
+import type { ObjectType, PropertyValidators } from 'convex/values'
+import { type Access, type AccessComponents, setupAccess, type SetupAccessOptions } from './access/index.js'
+import { setupWaitlist, type SetupWaitlistOptions, type Waitlist } from './access/waitlist/index.js'
+import * as packaged from './api.js'
+import type { Ai, AiComponents, SetupAiConfig } from './ai/config.js'
+import { setupAi } from './ai/setup.js'
+import { type Account, type AccountComponents, setupAccount, type SetupAccountOptions } from './auth/account/index.js'
+import { type Admin, type AdminComponents, type ReportsApi, setupAdmin, type SetupAdminOptions } from './auth/admin/index.js'
+import { setupWebhooks, type Webhooks, type WebhooksComponents } from './auth/admin/webhooks.js'
+import { onEntityCreated } from './auth/entities.js'
+import { setupAuth } from './auth/index.js'
+import type { AuthCreatedUser, AuthDeletedUser, AuthSetupComponents, SetupAuthOptions } from './auth/types.js'
+import { setupBilling } from './billing/index.js'
+import { type ReferralComponents, type Referrals, setupReferrals, type SetupReferralsOptions } from './billing/referrals/index.js'
+import type { BillingComponents, SetupBillingConfig } from './billing/types/setup.js'
+import type { Billing } from './billing/types/surface.js'
+import { unconfigured } from './core/forward.js'
+import { nameFunctionsUnderBackend } from './core/function-names.js'
+import { createFunctions, type FunctionsComponents } from './core/functions.js'
+import type { BackendPaths } from './core/paths.js'
+import { type RateLimitConfig, type RateLimiterComponents, setupRateLimiter } from './core/rate-limit.js'
+import { claimBackend, type ForwardedFunction, isRegisteredFunction, type OptionalDomain, setBackend } from './core/registry.js'
+import { setupStorage, type SetupStorageOptions, type Storage, type StorageComponents } from './data/storage.js'
+import { defineEmailSequence, type EmailSequenceStep, setupWorkflows, type WorkflowComponents } from './data/workflows.js'
+import { type Email, type EmailComponents, setupEmail, type SetupEmailOptions } from './email/index.js'
+import { type Notifications, type NotificationsComponents, setupNotifications, type SetupNotificationsOptions } from './email/notifications/index.js'
+import { type Audit, type AuditComponents, setupAudit, type SetupAuditOptions } from './events/index.js'
+import { type Flags, type FlagsComponents, setupFlags } from './flags/index.js'
+import { defineFlags, type FlagDefinitions } from './flags/rules.js'
+import { registerBackendRoutes } from './http.js'
+
+// `nuxt-backend/server`: the whole backend from one call in the app's
+// `backend/backend.ts`. No type argument and no `components`: the component
+// handles come from `componentsGeneric()`, by the names the managed
+// `convex.config.ts` mounts them under, and the app's types from `Register`.
+//
+// The domains are still built by their `setup*` factories, in dependency
+// order; the functions those build are collected under one namespace and
+// reached through `nuxt-backend/api` (core/forward.ts). A domain whose
+// functions become module-level definitions drops out of `collect` below.
+
+/**
+ * The app's types, with no type argument on the call. The generated
+ * `backend/config.generated.ts` augments it with the app's data model:
+ *
+ * ```ts
+ * declare module 'nuxt-backend/server' {
+ *   interface Register { dataModel: DataModel }
+ * }
+ * ```
+ */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
+export interface Register {}
+
+/** The app's data model, or the generic one before `Register` names it. */
+export type RegisteredDataModel = Register extends { dataModel: infer DM extends GenericDataModel } ? DM : GenericDataModel
+
+/** What the generated `config.generated.ts` exports as `config`: the paths, the brand and the labels. */
+export interface BackendConfig {
+  /** The app's paths, from nuxt.config. */
+  paths?: Partial<BackendPaths>
+  /** The brand every email carries. */
+  brand?: SetupEmailOptions['brand']
+  /** The app's own labels, by locale. */
+  labels?: SetupEmailOptions['labels']
+}
+
+/** The ctx a hook runs with: the mutation or the action the event happened in. */
+export type BackendHookCtx = GenericMutationCtx<RegisteredDataModel> | GenericActionCtx<RegisteredDataModel>
+
+/**
+ * Every callback the package calls after something happened, by name. A
+ * hook may return anything: what it returns is awaited and dropped.
+ */
+export interface BackendHooks {
+  /** After an account is created, after its welcome email. It can run twice: key what it starts on `user.id`. */
+  'user:created'?: (ctx: BackendHookCtx, user: AuthCreatedUser) => unknown
+  /** After an account is deleted. Make what it erases safe to run again. */
+  'user:deleted'?: (ctx: BackendHookCtx, user: AuthDeletedUser) => unknown
+}
+
+/** Query, mutation and action builders of the app's own: triggers, a custom ctx. */
+export interface BackendBuilders {
+  query: QueryBuilder<RegisteredDataModel, 'public'>
+  mutation: MutationBuilder<RegisteredDataModel, 'public'>
+  action: ActionBuilder<RegisteredDataModel, 'public'>
+}
+
+/** Limit definitions, in the rate limiter's own shape. */
+export type BackendLimits = Record<string, RateLimitConfig>
+
+/** The options of the access domain, the waitlist's under `waitlist`. */
+export interface BackendAccessOptions extends Omit<SetupAccessOptions, 'audit' | 'email' | 'paths' | 'rateLimiter' | 'waitlist'> {
+  /** The waitlist of the `early-access` phase: the rule its line runs on, and the questions asked beside the address. */
+  waitlist?: NonNullable<SetupAccessOptions['waitlist']> & Pick<SetupWaitlistOptions, 'questions'>
+}
+
+/**
+ * The options of {@link defineBackend}: the generated config, the hooks, the
+ * limits, and each domain's own options under its name, without the
+ * dependencies the package now hands over itself.
+ */
+export interface BackendOptions extends BackendConfig {
+  /** Every callback the package calls after something happened. */
+  hooks?: BackendHooks
+  /** Your limit definitions, merged over `DEFAULT_LIMITS`. Checked when `backend.ts` is evaluated: one that cannot work fails the push, naming the limit. */
+  limits?: BackendLimits
+  /** Sign-in: methods, gates, workspaces. */
+  auth?: Omit<SetupAuthOptions<RegisteredDataModel>, 'paths' | 'email' | 'rateLimiter' | 'audit' | 'account' | 'access' | 'onUserCreated' | 'onUserDeleted'>
+  /** Account data: export, erasure, consents. */
+  account?: Omit<SetupAccountOptions, 'audit' | 'billing' | 'email' | 'paths'>
+  /** The admin console. With `reports`, the content duties: the report functions exist once it is set. */
+  admin?: Omit<SetupAdminOptions<RegisteredDataModel>, 'email' | 'paths'>
+  /** Email: templates, topics, the theme. */
+  email?: Omit<SetupEmailOptions, 'paths' | 'brand' | 'labels'>
+  /** Notifications: which events notify, and on which channels. */
+  notifications?: Omit<SetupNotificationsOptions, 'email' | 'paths'>
+  /** The event trail. */
+  events?: Omit<SetupAuditOptions, 'notifications'>
+  /** Launch phases, invites, the waitlist. Without it the app is open: the one phase `public`. */
+  access?: BackendAccessOptions
+  /** The app's flags, by key. Checked when `backend.ts` is evaluated: a key or a definition that cannot work fails the push, naming the flag. */
+  flags?: FlagDefinitions
+  /** Files: accepted types, sizes, quotas. */
+  storage?: Omit<SetupStorageOptions, 'billing' | 'rateLimiter'>
+  /** Billing. Optional: without it billing is not built, and its functions and its webhook answer `unavailable`. */
+  billing?: Omit<SetupBillingConfig, 'email' | 'audit' | 'paths'>
+  /** AI. Optional, and needs `billing` beside it: without it, AI's functions and its stream answer `unavailable`. */
+  ai?: Omit<SetupAiConfig, 'billing' | 'rateLimiter'>
+  /** Referrals. Optional, and needs `billing` beside it: without it, the referral functions answer `unavailable`. */
+  referrals?: Omit<SetupReferralsOptions, 'billing'>
+  /** Only query, mutation and action builders of your own. */
+  builders?: BackendBuilders
+}
+
+/** The app's own function builders, each named for who may call what it builds. */
+export interface BackendFunctions {
+  /** A signed-in person: `ctx.user`. */
+  user: ReturnType<typeof createFunctions<RegisteredDataModel>>['authed']
+  /** A member of the active workspace: `ctx.user` and `ctx.workspace`. */
+  member: ReturnType<typeof createFunctions<RegisteredDataModel>>['workspace']
+  /** A person with the `admin` role. */
+  admin: ReturnType<typeof createFunctions<RegisteredDataModel>>['admin']
+}
+
+/** The auth instance and the factory of its Better Auth server, for an HTTP action of your own. */
+export type BackendAuth = Pick<ReturnType<typeof setupAuth<RegisteredDataModel>>, 'authComponent' | 'createAuth'>
+
+/** The email domain, with the sequences it sends. */
+export interface BackendEmail extends Email {
+  /** A durable email drip: an internal workflow of this app. Export what it returns from `backend.ts`. */
+  defineSequence: <Args extends PropertyValidators>(options: { args: Args, steps: EmailSequenceStep<ObjectType<Args>>[] }) => ReturnType<typeof defineEmailSequence<Args>>
+}
+
+/** The access domain, with its waitlist. */
+export interface BackendAccess extends Access {
+  /** The waitlist of the `early-access` phase. */
+  waitlist: Waitlist
+}
+
+/**
+ * What {@link defineBackend} returns: every domain, by name. An optional
+ * domain is always here; while its key is out of the options it is not
+ * built, and every member of it reads as a function that throws
+ * `unavailable`, reason `unconfigured`.
+ */
+export interface Backend {
+  /** The app's own function builders: `user`, `member`, `admin`. */
+  functions: BackendFunctions
+  /** The one rate limiter: the defaults and your `limits`. */
+  limits: ReturnType<typeof setupRateLimiter<BackendLimits>>
+  /** The workflow manager durable work runs on. */
+  workflows: ReturnType<typeof setupWorkflows>
+  auth: BackendAuth
+  account: Account
+  admin: Admin
+  email: BackendEmail
+  notifications: Notifications
+  events: Audit
+  access: BackendAccess
+  flags: Flags<FlagDefinitions>
+  storage: Storage<RegisteredDataModel>
+  webhooks: Webhooks
+  billing: Billing
+  ai: Ai
+  referrals: Referrals
+}
+
+/** Every component handle the packaged code reads, by its fixed mount name. */
+type AppComponents = AuthSetupComponents & AccountComponents & AdminComponents & AiComponents & AuditComponents
+  & BillingComponents & EmailComponents & FlagsComponents & FunctionsComponents & NotificationsComponents
+  & RateLimiterComponents & WebhooksComponents & WorkflowComponents & AccessComponents & StorageComponents & ReferralComponents
+
+/**
+ * The packaged functions by name: what `nuxt-backend/api` exports, and what
+ * types `api.backend.*` and `internal.backend.*` in an app.
+ */
+export type PackagedApi
+  = & Omit<ReturnType<typeof setupAuth<GenericDataModel>>, 'authComponent' | 'createAuth'>
+    & Pick<ReturnType<typeof createFunctions<GenericDataModel>>, 'setUserRole'>
+    & Account['api'] & Admin['api'] & ReportsApi & Webhooks['api'] & Email['api'] & Notifications['api'] & Audit['api']
+    & Access['api'] & Waitlist['api'] & Flags<FlagDefinitions>['api'] & Storage<GenericDataModel>['api']
+    & Billing['api'] & Ai['api'] & Referrals['api']
+
+/**
+ * Collect one domain's functions under the one namespace. A name two
+ * domains share is an error here, not a function lost at the push, and so
+ * is a member that is no function: an `api` holds what is deployed, and
+ * nothing in it is skipped.
+ */
+function collect(into: Map<string, ForwardedFunction>, domain: string, functions: object): void {
+  for (const [name, fn] of Object.entries(functions)) {
+    if (!isRegisteredFunction(fn)) throw new TypeError(`[nuxt-backend] ${domain}'s \`${name}\` is no Convex function: a domain's \`api\` holds only what is deployed.`)
+    const taken = into.get(name)
+    if (taken) throw new Error(`[nuxt-backend] two packaged functions are named ${name}: ${taken.domain}'s and ${domain}'s. A name is unique across the package.`)
+    into.set(name, { domain, fn })
+  }
+}
+
+/** The optional domains: each is built only once its key is in the options. */
+const OPTIONAL_DOMAINS = ['billing', 'ai', 'referrals'] as const satisfies readonly OptionalDomain[]
+
+/**
+ * An optional domain the options left out, as the app's code sees it. It
+ * was never built, so there is nothing to read: every member is a function
+ * that throws `unavailable`, reason `unconfigured`, naming the key to add.
+ */
+function dormant<T extends object>(domain: OptionalDomain): T {
+  return new Proxy({}, {
+    get(_target, key) {
+      // A promise check, a serializer and an inspector ask for these of anything.
+      if (typeof key !== 'string' || key === 'then' || key === 'toJSON') return undefined
+      return () => {
+        throw unconfigured(domain, `backend.${domain}.${key}`)
+      }
+    },
+  }) as T
+}
+
+/** What a route of a domain the options left out answers: 503 and the refusal's fields, nothing read and nothing done. */
+function unconfiguredResponse(domain: OptionalDomain, headers: Record<string, string> = {}): Response {
+  return Response.json({ code: 'unavailable', service: domain, reason: 'unconfigured' }, { status: 503, headers })
+}
+
+/**
+ * The app's flags, checked when `backend.ts` is evaluated. `defineFlags`
+ * names the flag; the message says where this app declared it.
+ */
+function checkedFlags(flags: FlagDefinitions = {}): FlagDefinitions {
+  try {
+    return defineFlags(flags)
+  }
+  catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    throw new Error(message.replace('defineFlags: `', 'defineBackend: `flags.'), { cause: error })
+  }
+}
+
+/**
+ * The app's limits, checked when `backend.ts` is evaluated. The names are
+ * plain strings in the types (see {@link defineBackend}), so a definition
+ * that cannot work is refused here, by name, and fails the push.
+ */
+function checkedLimits(limits: BackendLimits = {}): BackendLimits {
+  for (const [name, limit] of Object.entries(limits)) {
+    const config: Partial<RateLimitConfig> | undefined = limit
+    const problem = config?.kind !== 'token bucket' && config?.kind !== 'fixed window'
+      ? 'needs a `kind`: \'token bucket\' or \'fixed window\''
+      : !(config.rate! > 0) || !(config.period! > 0)
+          ? 'needs a `rate` and a `period` above zero'
+          : undefined
+    if (problem) throw new TypeError(`[nuxt-backend] defineBackend: \`limits.${name}\` ${problem}.`)
+  }
+  return limits
+}
+
+/** The limiter as the domains' own option types name it: each asks for the names it spends. */
+type AnyLimiter = never
+
+/**
+ * The optional domains this call asks for. AI is metered in credits and a
+ * referral is rewarded through billing, so either without `billing` is
+ * refused here, when `backend.ts` is evaluated.
+ */
+function configuredDomains(options: BackendOptions): Set<OptionalDomain> {
+  const configured = new Set<OptionalDomain>(OPTIONAL_DOMAINS.filter(domain => options[domain] !== undefined))
+  const why = { ai: 'AI is metered in credits', referrals: 'a referral is rewarded through billing' } as const
+  for (const domain of ['ai', 'referrals'] as const) {
+    if (configured.has(domain) && !configured.has('billing')) throw new TypeError(`[nuxt-backend] defineBackend: \`${domain}\` needs the \`billing\` key beside it: ${why[domain]}.`)
+  }
+  return configured
+}
+
+/** The two hooks as auth takes them: what a hook returns is dropped, and a hook left out leaves auth its default. */
+function authHooks(hooks: BackendHooks): Pick<SetupAuthOptions<RegisteredDataModel>, 'onUserCreated' | 'onUserDeleted'> {
+  const created = hooks['user:created']
+  const deleted = hooks['user:deleted']
+  return {
+    ...(created ? { onUserCreated: async (ctx, user) => void await created(ctx, user) } : {}),
+    ...(deleted ? { onUserDeleted: async (ctx, user) => void await deleted(ctx, user) } : {}),
+  }
+}
+
+/**
+ * What the access domain is built with. Access is always on here, so its
+ * default must not close an app that never asked: no `access` key is the
+ * one phase `public`. `access.waitlist` holds the rule and the questions.
+ */
+function accessParts(options: BackendOptions['access']) {
+  const { waitlist: { questions, ...waitlistRule } = {}, ...rest } = options ?? {}
+  return { questions, rule: options ? { ...rest, waitlist: waitlistRule } : { phases: ['public'] as const } }
+}
+
+/** The routes of a domain the options left out: mounted, and refusing every request before reading it. */
+const DORMANT_ROUTES = {
+  billing: { webhookHandler: async () => unconfiguredResponse('billing') },
+  ai: {
+    corsOrigin: '*',
+    httpHandler: httpActionGeneric(async () => unconfiguredResponse('ai', { 'Access-Control-Allow-Origin': '*', 'Vary': 'Origin' })),
+  },
+}
+
+/**
+ * The whole backend, from one call in `backend/backend.ts`. With no options:
+ * sign-in by email code and passkey, accounts, the admin console, email
+ * (codes print in the dev console without a key), events, notifications,
+ * flags, files, and open sign-up. Billing, AI and referrals are built once
+ * their key is in the options, and AI and referrals need billing beside them.
+ *
+ * An app calls it once: a second call throws.
+ *
+ * It registers the instance the packaged functions (`nuxt-backend/api`) and
+ * the packaged router (`nuxt-backend/http`) read, so every other entry file
+ * imports `./backend` as a value.
+ *
+ * The call infers nothing from its options, on purpose: a hook reads
+ * `backend` and `internal`, which this call's own result types, and a
+ * signature that inferred from the options would close that cycle (TS7022).
+ * So a flag key and a limit name are strings to the compiler, and are
+ * checked when they are declared and when they are read.
+ *
+ * @example
+ * ```ts [backend/backend.ts]
+ * import { defineBackend } from 'nuxt-backend/server'
+ * import { config } from './config.generated'
+ *
+ * export * from 'nuxt-backend/api'
+ *
+ * export const backend = defineBackend(config)
+ * export const { user, member, admin } = backend.functions
+ * ```
+ *
+ * @param options - The generated config, and what you set beside it.
+ */
+export function defineBackend(options: BackendOptions = {}): Backend {
+  // One backend per app: the packaged functions and the packaged router read one instance.
+  claimBackend()
+  // The package calls its own functions by name, and every one is `backend:<name>` here.
+  nameFunctionsUnderBackend()
+  // The mount names are fixed: the managed convex.config.ts mounts them, so no handle is passed in.
+  const components = componentsGeneric() as unknown as AppComponents
+  const builders: BackendBuilders = options.builders ?? { query: queryGeneric, mutation: mutationGeneric, action: actionGeneric }
+  const { paths, brand, labels } = options
+  const configured = configuredDomains(options)
+
+  const limits = setupRateLimiter(components, checkedLimits(options.limits))
+  const limiter = limits as AnyLimiter
+  const workflows = setupWorkflows(components)
+  const email = setupEmail(components, { ...options.email, paths, brand, labels })
+  const notifications = setupNotifications(components, { ...options.notifications, email, paths })
+  const events = setupAudit(components, { ...options.events, notifications })
+  // An optional domain is built only once its key is here. Building billing
+  // reads the deployment's env (`BILLING_PROVIDER`, the provider's keys), and
+  // an app without billing must not fail its push over a variable it never uses.
+  const billing = configured.has('billing') ? setupBilling(components, { ...options.billing, email, audit: events, paths } as SetupBillingConfig) : undefined
+  // Left out as a key, not passed as undefined: a factory reads an undefined dependency as an import cycle.
+  const ownBilling = billing ? { billing } : {}
+  const account = setupAccount(components, { ...options.account, audit: events, ...ownBilling, email, paths })
+  const { questions, rule } = accessParts(options.access)
+  const access = setupAccess(components, { ...rule, audit: events, email, paths, rateLimiter: limiter })
+  const waitlist = setupWaitlist(components, { questions, access, email, paths, rateLimiter: limiter })
+  const { authComponent, createAuth, ...authApi } = setupAuth<RegisteredDataModel>(components, builders.query, {
+    ...options.auth,
+    paths,
+    email,
+    rateLimiter: limiter,
+    audit: events,
+    account,
+    access,
+    ...authHooks(options.hooks ?? {}),
+  })
+  // One shared limiter: a `user` or a `member` write spends `write`.
+  const { authed, workspace, admin: adminTier, setUserRole } = createFunctions<RegisteredDataModel>(builders, { components, ...ownBilling, rateLimiter: limits, limits: { authed: 'write', workspace: 'write' } })
+  // The report emails and the appeal link of `admin.reports` go through this call's email and paths.
+  const admin = setupAdmin<RegisteredDataModel>(components, { ...options.admin, email, paths })
+  const webhooks = setupWebhooks(components)
+  const flags = setupFlags(components, { flags: checkedFlags(options.flags), audit: events, ...ownBilling })
+  const storage = setupStorage<RegisteredDataModel>(components, { ...options.storage, ...ownBilling, rateLimiter: limiter })
+  const ai = billing && configured.has('ai') ? setupAi(components, { ...options.ai, billing, rateLimiter: limits } as SetupAiConfig) : undefined
+  const referrals = billing && configured.has('referrals') ? setupReferrals(components, { ...options.referrals, billing }) : undefined
+  // With no billing nothing starts a free plan: an entity made outside the auth routes queues no function by name.
+  if (!billing) onEntityCreated(createAuth, async () => {})
+
+  const forwarded = new Map<string, ForwardedFunction>()
+  collect(forwarded, 'auth', { ...authApi, setUserRole })
+  collect(forwarded, 'account', account.api)
+  collect(forwarded, 'admin', admin.api)
+  collect(forwarded, 'webhooks', webhooks.api)
+  collect(forwarded, 'email', email.api)
+  collect(forwarded, 'notifications', notifications.api)
+  collect(forwarded, 'events', events.api)
+  collect(forwarded, 'access', access.api)
+  collect(forwarded, 'waitlist', waitlist.api)
+  collect(forwarded, 'flags', flags.api)
+  collect(forwarded, 'storage', storage.api)
+  if (billing) collect(forwarded, 'billing', billing.api)
+  if (ai) collect(forwarded, 'ai', ai.api)
+  if (referrals) collect(forwarded, 'referrals', referrals.api)
+
+  setBackend({
+    forwarded,
+    registerRoutes(http: HttpRouter) {
+      registerBackendRoutes(http, {
+        auth: { authComponent, createAuth },
+        // Billing left out: its webhook is mounted and refuses every delivery, signed or not, before reading it.
+        billing: billing ?? DORMANT_ROUTES.billing,
+        email,
+        ai: ai ?? DORMANT_ROUTES.ai,
+        storage,
+      })
+    },
+  // What `nuxt-backend/api` exports is what deploys: a function built here and missing there is refused.
+  }, new Set(Object.keys(packaged)))
+
+  return {
+    functions: { user: authed, member: workspace, admin: adminTier },
+    limits,
+    workflows,
+    auth: { authComponent, createAuth },
+    account,
+    admin,
+    email: Object.assign(email, {
+      defineSequence: ((sequence: { args: PropertyValidators, steps: EmailSequenceStep<Record<string, unknown>>[] }) => defineEmailSequence(workflows, components, { ...sequence, email })) as unknown as BackendEmail['defineSequence'],
+    }),
+    notifications,
+    events,
+    access: Object.assign(access, { waitlist }),
+    flags,
+    storage,
+    webhooks,
+    billing: billing ?? dormant<Billing>('billing'),
+    ai: ai ?? dormant<Ai>('ai'),
+    referrals: referrals ?? dormant<Referrals>('referrals'),
+  }
+}
+
+// What a function of the app's own reaches for beside the instance.
+export { BACKEND_ERRORS, backendError, getBackendError } from './core/errors.js'
+export { verifyHuman } from './core/functions.js'
+export { checkIn, isReportable, MONITORING_TAGS, reportError } from './core/monitoring/index.js'
+export { DEFAULT_LIMITS } from './core/rate-limit.js'
+export { DAY, HOUR, MINUTE, SECOND } from '@convex-dev/rate-limiter'

@@ -372,6 +372,3 @@ export const vScheduledDelivery = v.object({
   attempt: v.optional(v.number()),
   deviceId: v.optional(v.string()),
 })
-
-/** The app function the component schedules a notification's email and push through: `deliverNotification` in `backend/notifications.ts`. */
-export const NOTIFICATION_DELIVERY_FUNCTION = 'notifications:deliverNotification'

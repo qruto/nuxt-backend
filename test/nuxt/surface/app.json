@@ -4,6 +4,9 @@
   "kind": "convex",
   "exports": [
     "backendEnv",
-    "backendEnvironment"
+    "backendEnvironment",
+    "env",
+    "forwardEnv",
+    "stage"
   ]
 }

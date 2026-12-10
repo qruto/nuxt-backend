@@ -190,11 +190,191 @@ Types: `BackendAuthOptions`, `BackendAuthService`, `AccessDeniedData`, `AccessDe
 
 Types: `BackendPaths`, `AuthMutationCtx`, `AuthEmail`, `AuthRateLimitName`, `AuthRateLimiter`, `AuthCreatedUser`, `OnUserCreated`, `AuthDeletedUser`, `OnUserDeleted`, `CanSignInPurpose`, `CanSignInInput`, `CanSignInVerdict`, `CanSignIn`, `AuthAccount`, `AuthAudit`, `AuthIntegrations`, `AdminPluginOptions`, `WorkspaceOptions`, `WorkspaceHook`, `WorkspaceHookWorkspace`, `WorkspaceCreatedEvent`, `WorkspaceMemberEvent`, `WorkspaceInviteInput`, `AuthAccess`, `SetupAuthOptions`, `AuthSetupComponents`, `DeviceSession`, `SignInAlert`.
 
+### `nuxt-backend/server`
+
+| Export | What it is |
+|---|---|
+| `defineBackend()` | The whole backend, from one call in `backend/backend.ts`. |
+| `BACKEND_ERRORS` | Every code the package throws, with the HTTP status an auth route answers it with and the validator its data is checked against where it is thrown. |
+| `backendError()` | Build the error for a refusal: `throw backendError('forbidden', { reason: 'role' })`. |
+| `getBackendError()` | Read a refusal out of anything a call threw or resolved with: a `backendError()` from a Convex function, the rate limiter's own `RateLimited` error, an auth client's `{ data, error }` result or its `error`, a Better Auth `APIError`, and any of these as an `Error`'s `cause`. |
+| `verifyHuman()` | Check that a call comes from a person, in a function of your own: a waitlist join, a contact form, a referral claim, any call that reaches the deployment over the live connection and never through the app's server. |
+| `checkIn()` | Check a scheduled job in to its monitor, from an action: the job named `send weekly digest` checks in to `send-weekly-digest`. |
+| `isReportable()` | Whether a failure is worth a report: a crash or an app's own error (no catalog code), or a service that cannot serve the call (`unavailable`). |
+| `MONITORING_TAGS` | The tags an event about a backend call carries. |
+| `reportError()` | Report an error to the monitoring service, from an action. |
+| `DEFAULT_LIMITS` | The package's default rate limits — `emailOtp`, `emailOtpGlobal`, `emailOtpAttempt`, `emailChange`, `billingSync`, `ai`, `aiBudget`, `aiGlobal`, `admin`, `invitation`, `invitationGlobal`, `workspaceCreate`, `accountDelete`, `passkeySignIn`, `passkeySignInGlobal`, `signUpOtpGlobal`, `inviteCheck`, `inviteCheckGlobal`, `waitlistJoin`, `waitlistJoinGlobal`, `contact`, `contactGlobal`, `inboundMail`, `inboundMailGlobal`, `report`, `reportGlobal`, `write` and `upload` — guarding the flows the package itself drives. |
+| `DAY` | Re-exported from `@convex-dev/rate-limiter`. |
+| `HOUR` | Re-exported from `@convex-dev/rate-limiter`. |
+| `MINUTE` | Re-exported from `@convex-dev/rate-limiter`. |
+| `SECOND` | Re-exported from `@convex-dev/rate-limiter`. |
+
+Types: `Register`, `RegisteredDataModel`, `BackendConfig`, `BackendHookCtx`, `BackendHooks`, `BackendBuilders`, `BackendLimits`, `BackendAccessOptions`, `BackendOptions`, `BackendFunctions`, `BackendAuth`, `BackendEmail`, `BackendAccess`, `Backend`, `PackagedApi`.
+
+### `nuxt-backend/api`
+
+| Export | What it is |
+|---|---|
+| `acceptSaveOffer` | `backend:acceptSaveOffer`: a public action of billing, with the `billing` key. |
+| `admitEmails` | `backend:admitEmails`: a public mutation of access. |
+| `admitWaitlist` | `backend:admitWaitlist`: a public mutation of waitlist. |
+| `appealDecision` | `backend:appealDecision`: a public mutation of admin, with the `admin.reports` key. |
+| `authConfig` | `backend:authConfig`: a public query of auth. |
+| `cancelAccountDeletion` | `backend:cancelAccountDeletion`: a public mutation of account. |
+| `cancelAnnouncement` | `backend:cancelAnnouncement`: a public action of email. |
+| `cancelGift` | `backend:cancelGift`: a public action of billing, with the `billing` key. |
+| `cancelPendingChange` | `backend:cancelPendingChange`: a public action of billing, with the `billing` key. |
+| `cancelSubscription` | `backend:cancelSubscription`: a public action of billing, with the `billing` key. |
+| `changeGiftRecipient` | `backend:changeGiftRecipient`: a public action of billing, with the `billing` key. |
+| `checkInvite` | `backend:checkInvite`: a public mutation of access. |
+| `chooseStorage` | `backend:chooseStorage`: a public mutation of account. |
+| `claimGift` | `backend:claimGift`: a public action of billing, with the `billing` key. |
+| `claimReferral` | `backend:claimReferral`: a public mutation of referrals, with the `referrals` key. |
+| `completeOnboarding` | `backend:completeOnboarding`: a public mutation of account. |
+| `confirmEmailTopic` | `backend:confirmEmailTopic`: a public mutation of email. |
+| `createInvite` | `backend:createInvite`: a public mutation of access. |
+| `decideAppeal` | `backend:decideAppeal`: a public mutation of admin, with the `admin.reports` key. |
+| `decideReport` | `backend:decideReport`: a public mutation of admin, with the `admin.reports` key. |
+| `declineWaitlist` | `backend:declineWaitlist`: a public mutation of waitlist. |
+| `deliverNotification` | `backend:deliverNotification`: an internal action of notifications. |
+| `dismissActivation` | `backend:dismissActivation`: a public mutation of events. |
+| `dismissAnnouncement` | `backend:dismissAnnouncement`: a public mutation of email. |
+| `emailInvitations` | `backend:emailInvitations`: an internal action of access. |
+| `enableShareLink` | `backend:enableShareLink`: a public mutation of storage. |
+| `endAnnouncement` | `backend:endAnnouncement`: a public mutation of email. |
+| `eraseAccountData` | `backend:eraseAccountData`: an internal action of account. |
+| `exportAccountData` | `backend:exportAccountData`: a public action of account. |
+| `exposeExperiment` | `backend:exposeExperiment`: a public mutation of flags. |
+| `flagCrime` | `backend:flagCrime`: a public mutation of admin, with the `admin.reports` key. |
+| `generateCheckoutLink` | `backend:generateCheckoutLink`: a public action of billing, with the `billing` key. |
+| `generateCustomerPortalUrl` | `backend:generateCustomerPortalUrl`: a public action of billing, with the `billing` key. |
+| `generateUploadUrl` | `backend:generateUploadUrl`: a public mutation of storage. |
+| `getAccessConsole` | `backend:getAccessConsole`: a public query of access. |
+| `getAccessPhase` | `backend:getAccessPhase`: a public query of access. |
+| `getAccountDeletion` | `backend:getAccountDeletion`: a public query of account. |
+| `getAccountExport` | `backend:getAccountExport`: a public query of account. |
+| `getActivation` | `backend:getActivation`: a public query of events. |
+| `getAnnouncements` | `backend:getAnnouncements`: a public query of email. |
+| `getAnnouncementsConsole` | `backend:getAnnouncementsConsole`: a public query of email. |
+| `getAppeal` | `backend:getAppeal`: a public query of admin, with the `admin.reports` key. |
+| `getAuthUser` | `backend:getAuthUser`: a public query of auth. |
+| `getBillingAccess` | `backend:getBillingAccess`: a public query of billing, with the `billing` key. |
+| `getBillingConsole` | `backend:getBillingConsole`: a public query of billing, with the `billing` key. |
+| `getCancelFlow` | `backend:getCancelFlow`: a public query of billing, with the `billing` key. |
+| `getConfiguredProducts` | `backend:getConfiguredProducts`: a public query of billing, with the `billing` key. |
+| `getConsentTerms` | `backend:getConsentTerms`: a public query of account. |
+| `getConsents` | `backend:getConsents`: a public query of account. |
+| `getCosts` | `backend:getCosts`: a public query of ai, with the `ai` key. |
+| `getCredits` | `backend:getCredits`: a public query of billing, with the `billing` key. |
+| `getCurrentSubscription` | `backend:getCurrentSubscription`: a public query of billing, with the `billing` key. |
+| `getEmailLink` | `backend:getEmailLink`: a public query of email. |
+| `getEmailPreferences` | `backend:getEmailPreferences`: a public query of email. |
+| `getEmailStatus` | `backend:getEmailStatus`: a public query of email. |
+| `getExperiments` | `backend:getExperiments`: a public query of flags. |
+| `getFeatures` | `backend:getFeatures`: a public query of billing, with the `billing` key. |
+| `getFileUrl` | `backend:getFileUrl`: a public query of storage. |
+| `getFlags` | `backend:getFlags`: a public query of flags. |
+| `getFunnel` | `backend:getFunnel`: a public query of admin. |
+| `getInboxConsole` | `backend:getInboxConsole`: a public query of email. |
+| `getInvoiceUrl` | `backend:getInvoiceUrl`: a public action of billing, with the `billing` key. |
+| `getModerationStatement` | `backend:getModerationStatement`: a public query of ai, with the `ai` key. |
+| `getNotificationChannels` | `backend:getNotificationChannels`: a public query of notifications. |
+| `getOnboarding` | `backend:getOnboarding`: a public query of account. |
+| `getOrders` | `backend:getOrders`: a public action of billing, with the `billing` key. |
+| `getPricing` | `backend:getPricing`: a public query of billing, with the `billing` key. |
+| `getPushConfig` | `backend:getPushConfig`: a public query of notifications. |
+| `getReceivedGifts` | `backend:getReceivedGifts`: a public query of billing, with the `billing` key. |
+| `getReferralCode` | `backend:getReferralCode`: a public mutation of referrals, with the `referrals` key. |
+| `getReferralConsole` | `backend:getReferralConsole`: a public query of referrals, with the `referrals` key. |
+| `getReferrals` | `backend:getReferrals`: a public query of referrals, with the `referrals` key. |
+| `getReports` | `backend:getReports`: a public query of admin, with the `admin.reports` key. |
+| `getRevenue` | `backend:getRevenue`: a public action of billing, with the `billing` key. |
+| `getSandboxInbox` | `backend:getSandboxInbox`: a public action of email. |
+| `getSentGifts` | `backend:getSentGifts`: a public query of billing, with the `billing` key. |
+| `getShareLink` | `backend:getShareLink`: a public query of storage. |
+| `getSource` | `backend:getSource`: a public query of events. |
+| `getSuppressions` | `backend:getSuppressions`: a public query of email. |
+| `getUnreadCount` | `backend:getUnreadCount`: a public query of notifications. |
+| `getUsageHistory` | `backend:getUsageHistory`: a public action of billing, with the `billing` key. |
+| `getUser` | `backend:getUser`: a public query of admin. |
+| `getWaitlistCaps` | `backend:getWaitlistCaps`: a public action of waitlist. |
+| `getWaitlistConsole` | `backend:getWaitlistConsole`: a public query of waitlist. |
+| `getWaitlistQuestions` | `backend:getWaitlistQuestions`: a public query of waitlist. |
+| `getWebhookDeliveries` | `backend:getWebhookDeliveries`: a public query of webhooks. |
+| `getWithdrawal` | `backend:getWithdrawal`: a public query of billing, with the `billing` key. |
+| `getWorkspace` | `backend:getWorkspace`: a public query of admin. |
+| `giftCheckout` | `backend:giftCheckout`: a public action of billing, with the `billing` key. |
+| `grantConsent` | `backend:grantConsent`: a public mutation of account. |
+| `joinWaitlist` | `backend:joinWaitlist`: a public action of waitlist. |
+| `leaveWaitlist` | `backend:leaveWaitlist`: a public mutation of waitlist. |
+| `liftSuppression` | `backend:liftSuppression`: a public action of email. |
+| `listActivity` | `backend:listActivity`: a public query of events. |
+| `listAllActivity` | `backend:listAllActivity`: a public query of events. |
+| `listAllSubscriptions` | `backend:listAllSubscriptions`: a public query of billing, with the `billing` key. |
+| `listFlags` | `backend:listFlags`: a public query of flags. |
+| `listModerationFlags` | `backend:listModerationFlags`: a public query of ai, with the `ai` key. |
+| `listNotifications` | `backend:listNotifications`: a public query of notifications. |
+| `listSessions` | `backend:listSessions`: a public query of auth. |
+| `listSignInAlerts` | `backend:listSignInAlerts`: a public query of auth. |
+| `listUsers` | `backend:listUsers`: a public query of admin. |
+| `listWorkspaceActivity` | `backend:listWorkspaceActivity`: a public query of events. |
+| `listWorkspaces` | `backend:listWorkspaces`: a public query of admin. |
+| `markNotificationsRead` | `backend:markNotificationsRead`: a public mutation of notifications. |
+| `noteWaitlist` | `backend:noteWaitlist`: a public mutation of waitlist. |
+| `pauseSubscription` | `backend:pauseSubscription`: a public action of billing, with the `billing` key. |
+| `planWaitlistWave` | `backend:planWaitlistWave`: a public mutation of waitlist. |
+| `previewAnnouncement` | `backend:previewAnnouncement`: a public mutation of email. |
+| `previewEmails` | `backend:previewEmails`: an internal query of email. |
+| `previewReferral` | `backend:previewReferral`: a public query of referrals, with the `referrals` key. |
+| `publishAnnouncement` | `backend:publishAnnouncement`: a public mutation of email. |
+| `recordSource` | `backend:recordSource`: a public mutation of events. |
+| `recordTimeZone` | `backend:recordTimeZone`: a public mutation of email. |
+| `refundOrder` | `backend:refundOrder`: a public action of billing, with the `billing` key. |
+| `replayWebhookDelivery` | `backend:replayWebhookDelivery`: a public action of webhooks. |
+| `replyToInbox` | `backend:replyToInbox`: a public action of email. |
+| `reportContent` | `backend:reportContent`: a public mutation of admin, with the `admin.reports` key. |
+| `rescheduleGift` | `backend:rescheduleGift`: a public action of billing, with the `billing` key. |
+| `resendGift` | `backend:resendGift`: a public action of billing, with the `billing` key. |
+| `resolveReferral` | `backend:resolveReferral`: a public mutation of referrals, with the `referrals` key. |
+| `resumeSubscription` | `backend:resumeSubscription`: a public action of billing, with the `billing` key. |
+| `resyncEntitlements` | `backend:resyncEntitlements`: an internal action of billing, with the `billing` key. |
+| `revokeInvite` | `backend:revokeInvite`: a public mutation of access. |
+| `revokeSession` | `backend:revokeSession`: a public mutation of auth. |
+| `revokeShareLink` | `backend:revokeShareLink`: a public mutation of storage. |
+| `runGiftSweep` | `backend:runGiftSweep`: an internal action of billing, with the `billing` key. |
+| `runReferralSweep` | `backend:runReferralSweep`: an internal action of referrals, with the `referrals` key. |
+| `sendAnnouncement` | `backend:sendAnnouncement`: a public action of email. |
+| `sendEmailPreview` | `backend:sendEmailPreview`: an internal mutation of email. |
+| `sendNotice` | `backend:sendNotice`: a public action of admin, with the `admin.reports` key. |
+| `setAccessPhase` | `backend:setAccessPhase`: a public mutation of access. |
+| `setEmailTopic` | `backend:setEmailTopic`: a public mutation of email. |
+| `setFlag` | `backend:setFlag`: a public mutation of flags. |
+| `setNotificationChannel` | `backend:setNotificationChannel`: a public mutation of notifications. |
+| `setReferralSharing` | `backend:setReferralSharing`: a public mutation of referrals, with the `referrals` key. |
+| `setUserRole` | `backend:setUserRole`: an internal mutation of auth. |
+| `startFreePlan` | `backend:startFreePlan`: an internal action of billing, with the `billing` key. |
+| `submitContactMessage` | `backend:submitContactMessage`: a public action of email. |
+| `subscribePush` | `backend:subscribePush`: a public mutation of notifications. |
+| `syncEmail` | `backend:syncEmail`: an internal action of email. |
+| `syncEntitlements` | `backend:syncEntitlements`: a public action of billing, with the `billing` key. |
+| `syncInbound` | `backend:syncInbound`: an internal action of email. |
+| `syncProducts` | `backend:syncProducts`: an internal action of billing, with the `billing` key. |
+| `uncancelSubscription` | `backend:uncancelSubscription`: a public action of billing, with the `billing` key. |
+| `unsubscribeAllTopics` | `backend:unsubscribeAllTopics`: a public mutation of email. |
+| `unsubscribeByLink` | `backend:unsubscribeByLink`: a public mutation of email. |
+| `unsubscribePush` | `backend:unsubscribePush`: a public mutation of notifications. |
+| `updateProfile` | `backend:updateProfile`: a public mutation of auth. |
+| `updateSubscription` | `backend:updateSubscription`: a public action of billing, with the `billing` key. |
+| `waitlistStatus` | `backend:waitlistStatus`: a public query of waitlist. |
+| `withdraw` | `backend:withdraw`: a public action of billing, with the `billing` key. |
+| `withdrawConsent` | `backend:withdrawConsent`: a public mutation of account. |
+
 ### `nuxt-backend/http`
 
 | Export | What it is |
 |---|---|
 | `registerBackendRoutes()` | Mount every route the backend serves on the app's HTTP router: the auth routes, the billing and email webhooks, the metered AI stream, and the health. |
+| `default` | The router of an app `defineBackend` wires: the auth routes, the billing and email webhooks, the AI stream, the file route and the health, mounted from the instance in `backend/backend.ts`. |
 
 Types: `RegisterBackendRoutesOptions`.
 
@@ -223,8 +403,11 @@ Types: `BackendError`, `BackendErrorArgs`, `BackendErrorCode`, `BackendErrorData
 |---|---|
 | `backendEnv` | Environment variables the backend reads, in two tiers. |
 | `backendEnvironment()` | The kind of deployment your functions run on, as its `BACKEND_ENVIRONMENT` says: `development`, `preview`, `sandbox` or `production`. |
+| `env` | `backendEnv` by the name the managed `convex.config.ts` of an app `defineBackend` wires imports it under: `defineApp({ env })`. |
+| `stage` | `backendEnvironment` by the name the managed `convex.config.ts` reads the deployment's stage under. |
+| `forwardEnv()` | The app's env references the `backend` component reads, for the managed `convex.config.ts`: `app.use(backend, { env: forwardEnv(app.env) })`. |
 
-Types: `BackendEnv`, `BackendEnvironment`.
+Types: `BackendEnv`, `BackendEnvironment`, `ForwardedEnv`.
 
 ### `nuxt-backend/billing`
 
@@ -427,6 +610,7 @@ Types only: the generated API of the `backend` component.
 | Export | What it is |
 |---|---|
 | `defineBackendAuthConfig()` | The Convex auth config that trusts the backend's tokens: the session JWTs the `backend` component signs, verified against its JWKS on the deployment's site URL, under the auth route nuxt.config names (`backend.authRoute`). |
+| `defineAuthConfig()` | The Convex auth config of an app `defineBackend` wires: the managed `backend/auth.config.ts` hands it the generated config, whose paths name the auth route. |
 | `default` | The default export. |
 
 Types: `BackendPaths`, `DefineBackendAuthConfigOptions`.
