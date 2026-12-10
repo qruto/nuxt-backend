@@ -8,7 +8,6 @@ import type { BillingCatalog } from '#hub/catalog'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { AUTH_TIME_CLAIM } from '#hub/constants'
 import { getBackendError } from '#hub/errors'
-import type { Billing } from '../../src/convex/billing/types/surface'
 import type { ReferralConsole, ReferralsView } from '../../src/convex/billing/referrals/index'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
@@ -61,6 +60,21 @@ vi.mock('../fixtures/registration/backend/billing.generated', async () => {
   }
 })
 
+// The app's referral program, as its backend.ts turns it on: the `referrals` key beside the generated config.
+vi.mock('../fixtures/registration/backend/config.generated', async (original) => {
+  const { config } = await original<{ config: object }>()
+  return {
+    config: {
+      ...config,
+      referrals: {
+        rewards: { referred: { discount: 'friend' }, referrer: { pack: 'credits500' } },
+        hold: 14 * 24 * 60 * 60 * 1000,
+        caps: { perReferrer: 2 },
+      },
+    },
+  }
+})
+
 vi.stubEnv('BILLING_ACCESS_TOKEN', 'polar_oat_fake')
 vi.stubEnv('BILLING_WEBHOOK_SECRET', SECRET)
 vi.stubEnv('SITE_URL', SITE)
@@ -72,20 +86,6 @@ const scaffold = import.meta.glob(['../fixtures/registration/backend/*.ts', '!**
 const testApp = defineBackendTestApp(defineSchema({}), {
   ...scaffold,
   [`${SCAFFOLD}_generated/api.js`]: () => Promise.resolve({}),
-  // The app's own backend/referrals.ts.
-  [`${SCAFFOLD}referrals.ts`]: async () => {
-    // The package as an app imports it: the scaffold's billing and this program share one build.
-    const { setupReferrals } = await import('#dist/billing')
-    // The fixture runs the build; its `billing` is typed as the sources' `Billing`, as every `nuxt-backend/*` import is here.
-    const { billing } = await import('../fixtures/registration/backend/billing') as unknown as { billing: Billing }
-    const referrals = setupReferrals(components as never, {
-      billing,
-      rewards: { referred: { discount: 'friend' }, referrer: { pack: 'credits500' } },
-      hold: 14 * DAY,
-      caps: { perReferrer: 2 },
-    })
-    return { ...referrals.api }
-  },
 })
 
 const fn = <Kind extends 'query' | 'mutation' | 'action'>(path: string) => makeFunctionReference<Kind>(path) as FunctionReference<Kind, 'public'>
@@ -133,10 +133,10 @@ type Caller = Awaited<ReturnType<typeof asUser>>
 type Claim = { claimed: true } | { claimed: false, reason: string }
 
 const refusal = (promise: Promise<unknown>) => promise.then(() => null, (error: unknown) => getBackendError(error))
-const codeOf = async (caller: Caller) => (await caller.mutation(fn<'mutation'>('referrals:getReferralCode'), {}) as { code: string }).code
-const claim = (caller: Caller, code: string) => caller.mutation(fn<'mutation'>('referrals:claimReferral'), { code }) as Promise<Claim>
-const mine = (caller: Caller) => caller.query(fn<'query'>('referrals:getReferrals'), {}) as Promise<ReferralsView | null>
-const sweep = () => t.action(internalFn('referrals:runReferralSweep'), { op: 'sweep' })
+const codeOf = async (caller: Caller) => (await caller.mutation(fn<'mutation'>('backend:getReferralCode'), {}) as { code: string }).code
+const claim = (caller: Caller, code: string) => caller.mutation(fn<'mutation'>('backend:claimReferral'), { code }) as Promise<Claim>
+const mine = (caller: Caller) => caller.query(fn<'query'>('backend:getReferrals'), {}) as Promise<ReferralsView | null>
+const sweep = () => t.action(internalFn('backend:runReferralSweep'), { op: 'sweep' })
 
 /** The fake provider's checkout behind a checkout URL. */
 const checkoutAt = (url: string) => Object.values(fake.state.checkouts).find(entry => url.endsWith(entry.id))!
@@ -156,7 +156,7 @@ async function friendOf(code: string, email: string) {
 
 /** The friend's first paid checkout of Pro: the checkout it opened, and the order it paid. */
 async function payPro(friend: Caller) {
-  const { url } = await friend.action(fn<'action'>('billing:generateCheckoutLink'), { productIds: [ids.products.pro!], origin: SITE, successUrl: `${SITE}/billing` }) as { url: string }
+  const { url } = await friend.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [ids.products.pro!], origin: SITE, successUrl: `${SITE}/billing` }) as { url: string }
   const checkout = checkoutAt(url)
   await pay(url)
   await fake.idle()
@@ -169,24 +169,24 @@ const freePacks = () => Object.values(fake.state.orders).filter(order => order.p
 describe('a person\'s code', () => {
   test('is made on the first ask, stays the same, and a stranger previews it by first name and program', async () => {
     const ada = await asUser(t, { email: 'ada@example.com', name: 'Ada Lovelace' })
-    const first = await ada.mutation(fn<'mutation'>('referrals:getReferralCode'), {}) as { code: string, sharePages: boolean, program: { referred: unknown, referrer: unknown, holdDays: number } }
+    const first = await ada.mutation(fn<'mutation'>('backend:getReferralCode'), {}) as { code: string, sharePages: boolean, program: { referred: unknown, referrer: unknown, holdDays: number } }
     expect(first.code).toMatch(/^[0-9A-HJKMNP-TV-Z]{8}$/)
     expect(first).toMatchObject({ sharePages: true, program: { holdDays: 14, referred: { kind: 'discount', name: 'A friend\'s welcome', percentOff: 25 }, referrer: { kind: 'pack', name: '500 credits' } } })
     expect(await codeOf(ada)).toBe(first.code)
     // A visitor with no account reads it, a pasted link and a lower-case code included.
     for (const typed of [first.code, first.code.toLowerCase(), `${SITE}/r/${first.code}`]) {
-      expect(await t.query(fn<'query'>('referrals:previewReferral'), { code: typed })).toMatchObject({ inviter: 'Ada' })
+      expect(await t.query(fn<'query'>('backend:previewReferral'), { code: typed })).toMatchObject({ inviter: 'Ada' })
     }
-    expect(await t.query(fn<'query'>('referrals:previewReferral'), { code: 'NOSUCHCD' })).toBeNull()
+    expect(await t.query(fn<'query'>('backend:previewReferral'), { code: 'NOSUCHCD' })).toBeNull()
     // The code is the person's own: a signed-out caller has no referrals.
-    expect(await t.query(fn<'query'>('referrals:getReferrals'), {})).toBeNull()
+    expect(await t.query(fn<'query'>('backend:getReferrals'), {})).toBeNull()
   })
 
   test('is turned off for share pages by its owner, while the program keeps working', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
     const code = await codeOf(ada)
-    await ada.mutation(fn<'mutation'>('referrals:setReferralSharing'), { share: false })
-    expect(await ada.mutation(fn<'mutation'>('referrals:getReferralCode'), {})).toMatchObject({ code, sharePages: false })
+    await ada.mutation(fn<'mutation'>('backend:setReferralSharing'), { share: false })
+    expect(await ada.mutation(fn<'mutation'>('backend:getReferralCode'), {})).toMatchObject({ code, sharePages: false })
     expect(await claim(await asUser(t, { email: 'bob@example.com' }), code)).toEqual({ claimed: true })
   })
 })
@@ -221,12 +221,12 @@ describe('claiming', () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
     const code = await codeOf(ada)
     const earlier = await asUser(t, { email: 'grace@example.com', signedInAt: Date.now() - 2 * 60 * 60 * 1000 })
-    expect(await refusal(earlier.mutation(fn<'mutation'>('referrals:claimReferral'), { code, fromSignIn: true }))).toMatchObject({ code: 'reauthentication_required' })
+    expect(await refusal(earlier.mutation(fn<'mutation'>('backend:claimReferral'), { code, fromSignIn: true }))).toMatchObject({ code: 'reauthentication_required' })
     expect(await mine(ada)).toMatchObject({ claimed: 0 })
     // The button is the person's own choice, whenever they signed in.
-    expect(await earlier.mutation(fn<'mutation'>('referrals:claimReferral'), { code })).toEqual({ claimed: true })
+    expect(await earlier.mutation(fn<'mutation'>('backend:claimReferral'), { code })).toEqual({ claimed: true })
     const fresh = await asUser(t, { email: 'linus@example.com' })
-    expect(await fresh.mutation(fn<'mutation'>('referrals:claimReferral'), { code, fromSignIn: true })).toEqual({ claimed: true })
+    expect(await fresh.mutation(fn<'mutation'>('backend:claimReferral'), { code, fromSignIn: true })).toEqual({ claimed: true })
   })
 
   test('is on the referrer\'s activity as the app\'s, never naming who signed up', async () => {
@@ -241,10 +241,10 @@ describe('claiming', () => {
   test('is refused to a signed-out caller and to an administrator acting as the account', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
     const code = await codeOf(ada)
-    expect(await refusal(t.mutation(fn<'mutation'>('referrals:claimReferral'), { code }))).toMatchObject({ code: 'unauthenticated' })
+    expect(await refusal(t.mutation(fn<'mutation'>('backend:claimReferral'), { code }))).toMatchObject({ code: 'unauthenticated' })
     const admin = await asUser(t, { email: 'root@example.com', role: 'admin' })
     const visiting = await asUser(t, { email: 'grace@example.com', impersonatedBy: admin.userId })
-    expect(await refusal(visiting.mutation(fn<'mutation'>('referrals:claimReferral'), { code }))).toMatchObject({ code: 'forbidden', data: { reason: 'impersonating' } })
+    expect(await refusal(visiting.mutation(fn<'mutation'>('backend:claimReferral'), { code }))).toMatchObject({ code: 'forbidden', data: { reason: 'impersonating' } })
   })
 })
 
@@ -269,7 +269,7 @@ describe('the first paid order', () => {
     const stranger = await asUser(t, { email: 'linus@example.com' })
     const { checkout } = await payPro(stranger)
     expect(checkout.discountId ?? null).toBeNull()
-    expect(await refusal(stranger.action(fn<'action'>('billing:generateCheckoutLink'), { productIds: [ids.products.pro!], origin: SITE, successUrl: `${SITE}/billing`, discountId: ids.discounts!.friend!.id }))).toMatchObject({ code: 'invalid_input', data: { field: 'discountId' } })
+    expect(await refusal(stranger.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [ids.products.pro!], origin: SITE, successUrl: `${SITE}/billing`, discountId: ids.discounts!.friend!.id }))).toMatchObject({ code: 'invalid_input', data: { field: 'discountId' } })
   })
 
   test('is refunded during the hold: the referral is voided and the referrer gets nothing', async () => {
@@ -348,15 +348,15 @@ describe('abuse checks', () => {
     // The fifth claim in the hour was flagged: held, not rewarded.
     expect(await mine(ada)).toMatchObject({ held: 1, rewarded: 0 })
     const admin = await asUser(t, { email: 'root@example.com', role: 'admin' })
-    const view = await admin.query(fn<'query'>('referrals:getReferralConsole'), {}) as ReferralConsole
+    const view = await admin.query(fn<'query'>('backend:getReferralConsole'), {}) as ReferralConsole
     expect(view.totals).toMatchObject({ claimed: 4, held: 1, flagged: 1 })
     expect(view.flagged[0]).toMatchObject({ flags: ['burst'], state: 'held' })
     // Anyone else sees no console, and cannot resolve a flag.
-    expect(await ada.query(fn<'query'>('referrals:getReferralConsole'), {})).toBeNull()
+    expect(await ada.query(fn<'query'>('backend:getReferralConsole'), {})).toBeNull()
     const stale = t.withIdentity({ subject: admin.userId, issuer: 'https://convex.test', email: admin.email, emailVerified: true, sessionId: admin.sessionId, [AUTH_TIME_CLAIM]: Date.now() - 2 * 60 * 60 * 1000 })
-    expect(await refusal(stale.mutation(fn<'mutation'>('referrals:resolveReferral'), { id: view.flagged[0]!.id, resolution: 'release' }))).toMatchObject({ code: 'reauthentication_required' })
+    expect(await refusal(stale.mutation(fn<'mutation'>('backend:resolveReferral'), { id: view.flagged[0]!.id, resolution: 'release' }))).toMatchObject({ code: 'reauthentication_required' })
     const fresh = t.withIdentity({ subject: admin.userId, issuer: 'https://convex.test', email: admin.email, emailVerified: true, sessionId: admin.sessionId, [AUTH_TIME_CLAIM]: Date.now() })
-    expect(await fresh.mutation(fn<'mutation'>('referrals:resolveReferral'), { id: view.flagged[0]!.id, resolution: 'release' })).toEqual({ resolved: true })
+    expect(await fresh.mutation(fn<'mutation'>('backend:resolveReferral'), { id: view.flagged[0]!.id, resolution: 'release' })).toEqual({ resolved: true })
     await sweep()
     await fake.idle()
     expect(await mine(ada)).toMatchObject({ held: 0, rewarded: 1 })
@@ -389,7 +389,7 @@ describe('the account\'s data', () => {
     await t.mutation(components.backend.account.forget, { userId: ada.userId })
     await t.finishAllScheduledFunctions(() => vi.runAllTimers())
     expect(await t.query(components.backend.referrals.peekCode, { userId: ada.userId })).toBeNull()
-    expect(await t.query(fn<'query'>('referrals:previewReferral'), { code })).toBeNull()
+    expect(await t.query(fn<'query'>('backend:previewReferral'), { code })).toBeNull()
     // The friend's own side goes with it: nothing is left to claim.
     const grace = await asUser(t, { email: 'linus@example.com' })
     expect(await claim(grace, code)).toEqual({ claimed: false, reason: 'invalid' })

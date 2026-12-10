@@ -1,6 +1,7 @@
 // The authorization policy of every public function the scaffold ships
-// (test/fixtures/registration/backend, a verbatim copy of templates/starter),
-// keyed `module:export` as the client calls it. `authorization-probes.test.ts`
+// (test/fixtures/registration/backend, one defineBackend call), keyed
+// `module:export` as the client calls it: `backend:<name>` for each packaged
+// function, which backend.ts deploys under its one name. `authorization-probes.test.ts`
 // fails when a public function has no policy here, when a policy names a
 // function the scaffold no longer exports, when a probe gets through where
 // the policy says it must not — unless the gap is in the ratchet
@@ -28,9 +29,11 @@
 // `ADMIN_WRITE`, each auth function's own); this registry mirrors them, and
 // the probes hold the two together.
 //
-// One file per module of the scaffold (and per setup an app opts into), so a
-// change to one module's functions edits its own policies; this index
-// composes them, in the order the probes run them.
+// One file per domain of the package (and per setup an app opts into), so a
+// change to one domain's functions edits its own policies; this index
+// composes them, in the order the probes run them. `ai:transform` is the
+// app's own metered action (`backend/ai.ts` in the probe suite), the row the
+// sensitive-action table keeps for an app's metered action.
 
 import { aiPolicies, aiOptInPolicies } from './ai'
 import { auditPolicies } from './audit'
@@ -65,14 +68,13 @@ export const POLICIES: Record<string, Policy> = {
 }
 
 /**
- * Every public function an app gets from a setup's `api` beyond what the
- * scaffold exports: content reports (`setupAdmin({ reports })`), launch
- * phases and invitations (`setupAccess`), the waitlist, files and share
- * links (`setupStorage`), referrals, and the contact form and support
- * inbox every `setupEmail` carries. The probes call them the same way, on
- * an app that re-exports each setup's whole `api`
- * (`authorization-probes.test.ts`), so a function a setup adds is probed
- * once an app could export it, scaffold or not.
+ * Every public function beyond what the scaffold exported before
+ * defineBackend: content reports (`admin.reports`), launch phases and
+ * invitations (`access`), the waitlist, files and share links, referrals
+ * (`referrals`), and the contact form (`email.contact`) and support inbox.
+ * The probes call them the same way, on the same app with each option on
+ * (`authorization-probes.test.ts`), its principal's world seeded with what
+ * they act on.
  */
 export const OPT_IN_POLICIES: Record<string, Policy> = {
   ...aiOptInPolicies,

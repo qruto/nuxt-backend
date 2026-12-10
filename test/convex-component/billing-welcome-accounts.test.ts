@@ -32,6 +32,9 @@ const CATALOG: BillingCatalog = {
 // The scaffold's `nuxt-backend/billing` is the sources', billing per account.
 vi.mock('#dist/billing', async () => {
   const source = await import('nuxt-backend/billing')
+  // The sources schedule the package's functions by name, and defineBackend names the build's: every one is `backend:<name>`.
+  const { nameFunctionsUnderBackend } = await import('../../src/convex/core/function-names')
+  nameFunctionsUnderBackend()
   const setupBilling: typeof source.setupBilling = (components, config) => source.setupBilling(components, { ...config, billTo: 'user' })
   return { ...source, setupBilling }
 })
@@ -105,8 +108,8 @@ afterEach(async () => {
 })
 
 type Caller = Awaited<ReturnType<typeof asUser>>
-const balance = async (caller: Caller) => (await caller.query(fn<'query'>('billing:getCredits'), {}) as { meters: Array<{ balance: number }> } | null)?.meters[0]?.balance
-const start = (userId: string) => t.action(internalFn('billing:startFreePlan'), { entityId: userId, kind: 'user' })
+const balance = async (caller: Caller) => (await caller.query(fn<'query'>('backend:getCredits'), {}) as { meters: Array<{ balance: number }> } | null)?.meters[0]?.balance
+const start = (userId: string) => t.action(internalFn('backend:startFreePlan'), { entityId: userId, kind: 'user' })
 const welcomeEvents = (entityId: string) => fake.state.events.filter(event => event.externalId === `welcome:${entityId}`)
 
 /** Run the queue for a while, short of the check five and a half minutes after a grant, then let the deliveries land. */
@@ -140,7 +143,7 @@ describe('welcome credits for accounts billed on their own', () => {
     await runQueue()
     // The provider lists no meter for the account yet: the cache holds the one the grant made.
     expect(await balance(ada)).toBe(8)
-    await ada.action(fn<'action'>('billing:syncEntitlements'), {})
+    await ada.action(fn<'action'>('backend:syncEntitlements'), {})
     expect(await balance(ada)).toBe(8)
     fake.state.lagEvents = false
     applyPendingEvents(fake.state, Date.now())

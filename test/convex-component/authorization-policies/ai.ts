@@ -6,13 +6,13 @@ export const aiPolicies: Record<string, Policy> = {
   // person is for an administrator whose role is read fresh; anyone else,
   // an administrator acting as someone included, reads `null`.
   'ai:transform': { access: 'member', impersonation: 'refused' },
-  'ai:getCosts': { access: 'admin', impersonation: 'refused' },
-  'ai:listModerationFlags': { access: 'admin', impersonation: 'refused' },
+  'backend:getCosts': { access: 'admin', impersonation: 'refused' },
+  'backend:listModerationFlags': { access: 'admin', impersonation: 'refused' },
 }
 
 /** What an app gets from `ai:` beyond the scaffold (index.ts, `OPT_IN_POLICIES`). */
 export const aiOptInPolicies: Record<string, Policy> = {
   // ai.ts with providers: a decision's statement of reasons (DSA Art. 17),
   // for the person it was about or an administrator; `null` to anyone else.
-  'ai:getModerationStatement': { access: 'authed', owned: true },
+  'backend:getModerationStatement': { access: 'authed', owned: true },
 }

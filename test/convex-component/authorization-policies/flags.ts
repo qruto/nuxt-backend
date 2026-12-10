@@ -6,14 +6,14 @@ export const flagsPolicies: Record<string, Policy> = {
   // renders too; the admin console's list, `null` to anyone who is not an
   // administrator now; and a change, an administrator's in person with a
   // recent sign-in.
-  'flags:getFlags': {
+  'backend:getFlags': {
     access: 'public',
     byDesign: 'Each flag\'s value for the caller and the maintenance notice: what the page renders for them, never whom a flag targets.',
   },
-  'flags:listFlags': { access: 'admin', impersonation: 'refused' },
-  'flags:setFlag': { access: 'admin', impersonation: 'refused', recentSignIn: true },
+  'backend:listFlags': { access: 'admin', impersonation: 'refused' },
+  'backend:setFlag': { access: 'admin', impersonation: 'refused', recentSignIn: true },
   // An experiment's variant for whoever reads it: the control for a visitor,
   // signed out, with nothing recorded; a visit reads the variant and records no exposure.
-  'flags:exposeExperiment': { access: 'public', byDesign: 'It answers the caller\'s own variant and records only the caller\'s own exposure: a visitor and a visit record nothing.' },
-  'flags:getExperiments': { access: 'admin', impersonation: 'refused' },
+  'backend:exposeExperiment': { access: 'public', byDesign: 'It answers the caller\'s own variant and records only the caller\'s own exposure: a visitor and a visit record nothing.' },
+  'backend:getExperiments': { access: 'admin', impersonation: 'refused' },
 }

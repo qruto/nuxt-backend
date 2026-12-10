@@ -1,12 +1,10 @@
 /// <reference types="vite/client" />
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
-import { componentsGeneric, defineSchema, makeFunctionReference, type FunctionReference } from 'convex/server'
+import { defineSchema, makeFunctionReference, type FunctionReference } from 'convex/server'
 import type { TestConvex } from 'convex-test'
 import { syncBillingCatalog } from '#hub/billing-sync'
 import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-fake/server'
 import type { BillingCatalog } from '#hub/catalog'
-import type { ComponentApi } from 'nuxt-backend/_generated/component'
-import type { Billing } from '../../src/convex/billing/types/surface'
 import type { ReferralsView } from '../../src/convex/billing/referrals/index'
 import { addMonths } from '../../src/convex/billing/passes'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
@@ -50,22 +48,21 @@ vi.mock('../fixtures/registration/backend/billing.generated', async () => {
   }
 })
 
+// The app's referral program, as its backend.ts turns it on: the `referrals` key beside the generated config.
+vi.mock('../fixtures/registration/backend/config.generated', async (original) => {
+  const { config } = await original<{ config: object }>()
+  return { config: { ...config, referrals: { rewards: { referred: { trialDays: 14 }, referrer: { months: 1 } }, hold: 14 * 24 * 60 * 60 * 1000 } } }
+})
+
 vi.stubEnv('BILLING_ACCESS_TOKEN', 'polar_oat_fake')
 vi.stubEnv('BILLING_WEBHOOK_SECRET', SECRET)
 vi.stubEnv('SITE_URL', SITE)
 vi.stubEnv('AUTH_SECRET', 'referrals-months-secret-0123456789abcdefghijklmn')
 
-const components = componentsGeneric() as unknown as { backend: ComponentApi<'backend'> }
 const scaffold = import.meta.glob(['../fixtures/registration/backend/*.ts', '!**/convex.config.ts', '!**/auth.config.ts'])
 const testApp = defineBackendTestApp(defineSchema({}), {
   ...scaffold,
   [`${SCAFFOLD}_generated/api.js`]: () => Promise.resolve({}),
-  [`${SCAFFOLD}referrals.ts`]: async () => {
-    const { setupReferrals } = await import('#dist/billing')
-    // The fixture runs the build; its `billing` is typed as the sources' `Billing`, as every `nuxt-backend/*` import is here.
-    const { billing } = await import('../fixtures/registration/backend/billing') as unknown as { billing: Billing }
-    return { ...setupReferrals(components as never, { billing, rewards: { referred: { trialDays: 14 }, referrer: { months: 1 } }, hold: 14 * DAY }).api }
-  },
 })
 
 const fn = <Kind extends 'query' | 'mutation' | 'action'>(path: string) => makeFunctionReference<Kind>(path) as FunctionReference<Kind, 'public'>
@@ -110,9 +107,9 @@ afterEach(async () => {
 
 type Caller = Awaited<ReturnType<typeof asUser>>
 
-const codeOf = async (caller: Caller) => (await caller.mutation(fn<'mutation'>('referrals:getReferralCode'), {}) as { code: string }).code
-const mine = (caller: Caller) => caller.query(fn<'query'>('referrals:getReferrals'), {}) as Promise<ReferralsView | null>
-const sweep = () => t.action(internalFn('referrals:runReferralSweep'), { op: 'sweep' })
+const codeOf = async (caller: Caller) => (await caller.mutation(fn<'mutation'>('backend:getReferralCode'), {}) as { code: string }).code
+const mine = (caller: Caller) => caller.query(fn<'query'>('backend:getReferrals'), {}) as Promise<ReferralsView | null>
+const sweep = () => t.action(internalFn('backend:runReferralSweep'), { op: 'sweep' })
 const checkoutAt = (url: string) => Object.values(fake.state.checkouts).find(entry => url.endsWith(entry.id))!
 
 async function pay(url: string): Promise<void> {
@@ -120,12 +117,12 @@ async function pay(url: string): Promise<void> {
   await fake.idle()
 }
 
-const link = (caller: Caller, productId: string) => caller.action(fn<'action'>('billing:generateCheckoutLink'), { productIds: [productId], origin: SITE, successUrl: `${SITE}/billing` }) as Promise<{ url: string }>
+const link = (caller: Caller, productId: string) => caller.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [productId], origin: SITE, successUrl: `${SITE}/billing` }) as Promise<{ url: string }>
 
 /** A friend who signs up through the code and pays for a pack: a paid order, which starts the hold. */
 async function friendWhoPays(code: string, email: string) {
   const friend = await asUser(t, { email })
-  expect(await friend.mutation(fn<'mutation'>('referrals:claimReferral'), { code })).toEqual({ claimed: true })
+  expect(await friend.mutation(fn<'mutation'>('backend:claimReferral'), { code })).toEqual({ claimed: true })
   await pay((await link(friend, ids.products.credits500!)).url)
 }
 
@@ -133,7 +130,7 @@ describe('the person referred', () => {
   test('opens a plan checkout with the program\'s trial days, and a pack checkout with none', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
     const grace = await asUser(t, { email: 'grace@example.com' })
-    await grace.mutation(fn<'mutation'>('referrals:claimReferral'), { code: await codeOf(ada) })
+    await grace.mutation(fn<'mutation'>('backend:claimReferral'), { code: await codeOf(ada) })
     const plan = checkoutAt((await link(grace, ids.products.pro!)).url)
     expect(plan).toMatchObject({ trialInterval: 'day', trialIntervalCount: 14 })
     const pack = checkoutAt((await link(grace, ids.products.credits500!)).url)
@@ -159,21 +156,21 @@ describe('free months for the referrer', () => {
 
   test('on the free plan start the plan\'s pass for the months', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
-    await t.action(internalFn('billing:startFreePlan'), { entityId: ada.workspaceId })
+    await t.action(internalFn('backend:startFreePlan'), { entityId: ada.workspaceId })
     await fake.idle()
     await friendWhoPays(await codeOf(ada), 'grace@example.com')
     vi.setSystemTime(Date.now() + 15 * DAY)
     await sweep()
     await fake.idle()
     expect(await mine(ada)).toMatchObject({ rewarded: 1 })
-    const current = await ada.query(fn<'query'>('billing:getCurrentSubscription'), {}) as { pass?: { plan: string, endsAt: number } } | null
+    const current = await ada.query(fn<'query'>('backend:getCurrentSubscription'), {}) as { pass?: { plan: string, endsAt: number } } | null
     expect(current?.pass).toMatchObject({ plan: 'pro' })
     expect(current!.pass!.endsAt).toBe(addMonths(Date.now(), 1))
   })
 
   test('on a workspace that holds a pass wait for it to end: never stacked on it, nor lost', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
-    await t.action(internalFn('billing:startFreePlan'), { entityId: ada.workspaceId })
+    await t.action(internalFn('backend:startFreePlan'), { entityId: ada.workspaceId })
     await fake.idle()
     const code = await codeOf(ada)
     await friendWhoPays(code, 'grace@example.com')
@@ -183,18 +180,18 @@ describe('free months for the referrer', () => {
     await fake.idle()
     // The first reward is a month's pass; the second waits for it.
     expect(await mine(ada)).toMatchObject({ rewarded: 1, held: 1 })
-    const pass = (await ada.query(fn<'query'>('billing:getCurrentSubscription'), {}) as { pass?: { endsAt: number } } | null)?.pass
+    const pass = (await ada.query(fn<'query'>('backend:getCurrentSubscription'), {}) as { pass?: { endsAt: number } } | null)?.pass
     expect(pass).toBeDefined()
     await sweep()
     expect(await mine(ada)).toMatchObject({ rewarded: 1, held: 1 })
     // The pass ends and the workspace is back on the free plan: the second month starts a pass of its own.
     vi.setSystemTime(pass!.endsAt + 1000)
-    await t.action(internalFn('billing:runGiftSweep'), { op: 'sweep' })
+    await t.action(internalFn('backend:runGiftSweep'), { op: 'sweep' })
     await fake.idle()
     await sweep()
     await fake.idle()
     expect(await mine(ada)).toMatchObject({ rewarded: 2, held: 0 })
-    const next = (await ada.query(fn<'query'>('billing:getCurrentSubscription'), {}) as { pass?: { endsAt: number } } | null)?.pass
+    const next = (await ada.query(fn<'query'>('backend:getCurrentSubscription'), {}) as { pass?: { endsAt: number } } | null)?.pass
     expect(next!.endsAt).toBe(addMonths(Date.now(), 1))
   })
 })

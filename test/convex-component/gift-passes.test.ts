@@ -115,13 +115,13 @@ type Received = { id: string, status: string, plan?: string, months?: number }
 type Current = { id: string, productId: string, status: string, free?: true, pass?: { plan: string, endsAt: number } } | null
 
 const refusal = (promise: Promise<unknown>) => promise.then(() => null, (error: unknown) => getBackendError(error))
-const sent = (caller: Caller) => caller.query(fn<'query'>('billing:getSentGifts'), {}) as Promise<Sent[] | null>
-const received = (caller: Caller) => caller.query(fn<'query'>('billing:getReceivedGifts'), {}) as Promise<Received[] | null>
-const current = (caller: Caller) => caller.query(fn<'query'>('billing:getCurrentSubscription'), {}) as Promise<Current>
-const sweep = () => t.action(internalFn('billing:runGiftSweep'), { op: 'sweep' })
-const startFree = (entityId: string) => t.action(internalFn('billing:startFreePlan'), { entityId })
+const sent = (caller: Caller) => caller.query(fn<'query'>('backend:getSentGifts'), {}) as Promise<Sent[] | null>
+const received = (caller: Caller) => caller.query(fn<'query'>('backend:getReceivedGifts'), {}) as Promise<Received[] | null>
+const current = (caller: Caller) => caller.query(fn<'query'>('backend:getCurrentSubscription'), {}) as Promise<Current>
+const sweep = () => t.action(internalFn('backend:runGiftSweep'), { op: 'sweep' })
+const startFree = (entityId: string) => t.action(internalFn('backend:startFreePlan'), { entityId })
 const features = async (caller: Caller): Promise<string[]> => {
-  const read = await caller.query(fn<'query'>('billing:getFeatures'), {}) as { benefits: Array<{ metadata: { key?: string } }> } | null
+  const read = await caller.query(fn<'query'>('backend:getFeatures'), {}) as { benefits: Array<{ metadata: { key?: string } }> } | null
   return (read?.benefits ?? []).flatMap(benefit => benefit.metadata.key ?? []).sort()
 }
 const gift = (item: Record<string, unknown>) => ({ ...item, origin: SITE, successUrl: `${SITE}/gifts` })
@@ -144,14 +144,14 @@ const signedInAgo = (caller: Caller, ago: number) => t.withIdentity({ subject: c
 /** A purchaser who has paid for something already, as a gift needs. */
 async function purchaser() {
   const ada = await asUser(t, { email: 'ada@example.com' })
-  const { url } = await ada.action(fn<'action'>('billing:generateCheckoutLink'), { productIds: [ids.products.credits500!], origin: SITE, successUrl: `${SITE}/billing` })
+  const { url } = await ada.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [ids.products.credits500!], origin: SITE, successUrl: `${SITE}/billing` })
   await pay(url)
   return ada
 }
 
 /** Send a gift and pay for it. */
 async function send(ada: Caller, item: Record<string, unknown>) {
-  const { url } = await ada.action(fn<'action'>('billing:giftCheckout'), gift(item))
+  const { url } = await ada.action(fn<'action'>('backend:giftCheckout'), gift(item))
   await pay(url)
   const [sentGift] = (await sent(ada))!
   return sentGift!
@@ -178,7 +178,7 @@ describe('a gift dated for later', () => {
     expect(bought).toMatchObject({ status: 'scheduled', item: 'credits500', deliverAt })
     const recipient = await asUser(t, { email: 'delivered+later@resend.dev' })
     expect(await received(recipient)).toEqual([])
-    expect(await refusal(recipient.action(fn<'action'>('billing:claimGift'), { giftId: bought.id }))).toMatchObject({ code: 'not_ready', data: { reason: 'not_delivered' } })
+    expect(await refusal(recipient.action(fn<'action'>('backend:claimGift'), { giftId: bought.id }))).toMatchObject({ code: 'not_ready', data: { reason: 'not_delivered' } })
     // The sweep does nothing before the date, and delivers it on it.
     await sweep()
     expect((await sent(ada))![0]).toMatchObject({ status: 'scheduled' })
@@ -186,14 +186,14 @@ describe('a gift dated for later', () => {
     await sweep()
     expect((await sent(ada))![0]).toMatchObject({ status: 'delivered', deliveredAt: expect.any(Number) })
     expect((await received(recipient))!.map(entry => entry.status)).toEqual(['paid'])
-    expect(await recipient.action(fn<'action'>('billing:claimGift'), { giftId: bought.id })).toEqual({ url: null })
+    expect(await recipient.action(fn<'action'>('backend:claimGift'), { giftId: bought.id })).toEqual({ url: null })
     await fake.idle()
     expect((await sent(ada))![0]).toMatchObject({ status: 'claimed' })
   })
 
   test('is refused past a year ahead, and a date nearly now is no date', async () => {
     const ada = await purchaser()
-    expect(await refusal(ada.action(fn<'action'>('billing:giftCheckout'), gift({ pack: 'credits500', recipientEmail: 'delivered+far@resend.dev', deliverAt: Date.now() + 400 * DAY }))))
+    expect(await refusal(ada.action(fn<'action'>('backend:giftCheckout'), gift({ pack: 'credits500', recipientEmail: 'delivered+far@resend.dev', deliverAt: Date.now() + 400 * DAY }))))
       .toMatchObject({ code: 'invalid_input', data: { field: 'deliverAt' } })
     const now = await send(ada, { pack: 'credits500', recipientEmail: 'delivered+now@resend.dev', deliverAt: Date.now() + 1000 })
     expect(now.status).toBe('delivered')
@@ -203,24 +203,24 @@ describe('a gift dated for later', () => {
     const ada = await purchaser()
     const bought = await send(ada, { pack: 'credits500', recipientEmail: 'delivered+typo@resend.dev', deliverAt: Date.now() + 5 * DAY })
     const later = Date.now() + 9 * DAY
-    await ada.action(fn<'action'>('billing:rescheduleGift'), { giftId: bought.id, deliverAt: later })
-    await ada.action(fn<'action'>('billing:changeGiftRecipient'), { giftId: bought.id, recipientEmail: 'delivered+right@resend.dev' })
+    await ada.action(fn<'action'>('backend:rescheduleGift'), { giftId: bought.id, deliverAt: later })
+    await ada.action(fn<'action'>('backend:changeGiftRecipient'), { giftId: bought.id, recipientEmail: 'delivered+right@resend.dev' })
     expect((await sent(ada))![0]).toMatchObject({ status: 'scheduled', deliverAt: later, recipientEmail: 'delivered+right@resend.dev' })
     // Not delivered yet: nothing to resend.
-    expect(await refusal(ada.action(fn<'action'>('billing:resendGift'), { giftId: bought.id }))).toMatchObject({ code: 'not_ready', data: { reason: 'not_delivered' } })
+    expect(await refusal(ada.action(fn<'action'>('backend:resendGift'), { giftId: bought.id }))).toMatchObject({ code: 'not_ready', data: { reason: 'not_delivered' } })
     // A date now delivers it at once.
-    await ada.action(fn<'action'>('billing:rescheduleGift'), { giftId: bought.id, deliverAt: Date.now() })
+    await ada.action(fn<'action'>('backend:rescheduleGift'), { giftId: bought.id, deliverAt: Date.now() })
     expect((await sent(ada))![0]).toMatchObject({ status: 'delivered' })
-    expect(await refusal(ada.action(fn<'action'>('billing:resendGift'), { giftId: bought.id }))).toMatchObject({ code: 'rate_limited', data: { limit: 'giftNotice' } })
+    expect(await refusal(ada.action(fn<'action'>('backend:resendGift'), { giftId: bought.id }))).toMatchObject({ code: 'rate_limited', data: { limit: 'giftNotice' } })
     vi.setSystemTime(Date.now() + 2 * 60 * 60 * 1000)
-    await ada.action(fn<'action'>('billing:resendGift'), { giftId: bought.id })
+    await ada.action(fn<'action'>('backend:resendGift'), { giftId: bought.id })
     // The old address no longer claims it; the new one does.
     const old = await asUser(t, { email: 'delivered+typo@resend.dev' })
-    expect(await refusal(old.action(fn<'action'>('billing:claimGift'), { giftId: bought.id }))).toMatchObject({ code: 'forbidden', data: { reason: 'not_recipient' } })
+    expect(await refusal(old.action(fn<'action'>('backend:claimGift'), { giftId: bought.id }))).toMatchObject({ code: 'forbidden', data: { reason: 'not_recipient' } })
     const right = await asUser(t, { email: 'delivered+right@resend.dev' })
-    expect(await right.action(fn<'action'>('billing:claimGift'), { giftId: bought.id })).toEqual({ url: null })
+    expect(await right.action(fn<'action'>('backend:claimGift'), { giftId: bought.id })).toEqual({ url: null })
     // A claimed gift can be neither changed nor cancelled.
-    expect(await refusal(signedInAgo(ada, 0).action(fn<'action'>('billing:cancelGift'), { giftId: bought.id }))).toMatchObject({ code: 'forbidden', data: { reason: 'gift_claimed' } })
+    expect(await refusal(signedInAgo(ada, 0).action(fn<'action'>('backend:cancelGift'), { giftId: bought.id }))).toMatchObject({ code: 'forbidden', data: { reason: 'gift_claimed' } })
   })
 
   test('is cancelled for a full refund behind a recent sign-in, and its recipient is refused', async () => {
@@ -228,15 +228,15 @@ describe('a gift dated for later', () => {
     const bought = await send(ada, { pack: 'credits500', recipientEmail: 'delivered+cancel@resend.dev' })
     // The same account on a session signed in two hours ago.
     const stale = signedInAgo(ada, 2 * 60 * 60 * 1000)
-    expect(await refusal(stale.action(fn<'action'>('billing:cancelGift'), { giftId: bought.id }))).toMatchObject({ code: 'reauthentication_required' })
-    await signedInAgo(ada, 0).action(fn<'action'>('billing:cancelGift'), { giftId: bought.id })
+    expect(await refusal(stale.action(fn<'action'>('backend:cancelGift'), { giftId: bought.id }))).toMatchObject({ code: 'reauthentication_required' })
+    await signedInAgo(ada, 0).action(fn<'action'>('backend:cancelGift'), { giftId: bought.id })
     await fake.idle()
     expect((await sent(ada))![0]).toMatchObject({ status: 'refunded' })
     const order = Object.values(fake.state.orders).find(entry => entry.productId === ids.gifts!.credits500)!
     expect(Object.values(fake.state.refunds).some(entry => entry.orderId === order.id && entry.amount === 2000)).toBe(true)
     const recipient = await asUser(t, { email: 'delivered+cancel@resend.dev' })
     expect(await received(recipient)).toEqual([])
-    expect(await refusal(recipient.action(fn<'action'>('billing:claimGift'), { giftId: bought.id }))).toMatchObject({ code: 'forbidden', data: { reason: 'gift_refunded' } })
+    expect(await refusal(recipient.action(fn<'action'>('backend:claimGift'), { giftId: bought.id }))).toMatchObject({ code: 'forbidden', data: { reason: 'gift_refunded' } })
   })
 
   test('is the recipient\'s once a claim started, and no claim starts while the purchaser cancels it', async () => {
@@ -245,20 +245,20 @@ describe('a gift dated for later', () => {
     const recipient = await asUser(t, { email: 'delivered+race@resend.dev' })
     // The purchaser's cancellation holds the gift: the recipient's claim opens no checkout meanwhile.
     expect(await t.mutation(components.backend.gifts.beginCancel, { giftId: bought.id, until: Date.now() + 60_000 })).toBe(true)
-    expect(await refusal(recipient.action(fn<'action'>('billing:claimGift'), { giftId: bought.id }))).toMatchObject({ code: 'forbidden', data: { reason: 'gift_refunded' } })
+    expect(await refusal(recipient.action(fn<'action'>('backend:claimGift'), { giftId: bought.id }))).toMatchObject({ code: 'forbidden', data: { reason: 'gift_refunded' } })
     expect(Object.values(fake.state.checkouts).filter(entry => entry.productId === ids.products.credits500 && entry.discountId)).toEqual([])
     await t.mutation(components.backend.gifts.endCancel, { giftId: bought.id })
     // A claim the recipient opened (a hosted checkout, say) makes the gift theirs: it can be neither cancelled nor re-addressed.
     await t.mutation(components.backend.gifts.startClaim, { giftId: bought.id, userId: recipient.userId, entityId: recipient.workspaceId! })
-    expect(await refusal(signedInAgo(ada, 0).action(fn<'action'>('billing:cancelGift'), { giftId: bought.id }))).toMatchObject({ code: 'forbidden', data: { reason: 'gift_claimed' } })
-    expect(await refusal(ada.action(fn<'action'>('billing:changeGiftRecipient'), { giftId: bought.id, recipientEmail: 'delivered+other@resend.dev' }))).toMatchObject({ code: 'forbidden', data: { reason: 'gift_claimed' } })
+    expect(await refusal(signedInAgo(ada, 0).action(fn<'action'>('backend:cancelGift'), { giftId: bought.id }))).toMatchObject({ code: 'forbidden', data: { reason: 'gift_claimed' } })
+    expect(await refusal(ada.action(fn<'action'>('backend:changeGiftRecipient'), { giftId: bought.id, recipientEmail: 'delivered+other@resend.dev' }))).toMatchObject({ code: 'forbidden', data: { reason: 'gift_claimed' } })
     expect(Object.values(fake.state.refunds)).toEqual([])
   })
 
   test('is limited to five a day for one address', async () => {
     const ada = await purchaser()
     for (let n = 0; n < 5; n++) await send(ada, { pack: 'credits500', recipientEmail: 'delivered+flood@resend.dev' })
-    expect(await refusal(ada.action(fn<'action'>('billing:giftCheckout'), gift({ pack: 'credits500', recipientEmail: 'delivered+flood@resend.dev' }))))
+    expect(await refusal(ada.action(fn<'action'>('backend:giftCheckout'), gift({ pack: 'credits500', recipientEmail: 'delivered+flood@resend.dev' }))))
       .toMatchObject({ code: 'forbidden', data: { reason: 'gift_refused' } })
   })
 })
@@ -270,7 +270,7 @@ describe('a plan pass', () => {
 
   test('is refused for a length the plan does not offer, a plan that is not giftable, and months on a pack', async () => {
     const ada = await purchaser()
-    const attempt = (item: Record<string, unknown>) => refusal(ada.action(fn<'action'>('billing:giftCheckout'), gift({ recipientEmail: 'delivered+x@resend.dev', ...item })))
+    const attempt = (item: Record<string, unknown>) => refusal(ada.action(fn<'action'>('backend:giftCheckout'), gift({ recipientEmail: 'delivered+x@resend.dev', ...item })))
     expect(await attempt({ plan: 'pro', months: 2 })).toMatchObject({ code: 'invalid_input', data: { field: 'months' } })
     expect(await attempt({ plan: 'free', months: 1 })).toMatchObject({ code: 'invalid_input', data: { field: 'plan' } })
     expect(await attempt({ plan: 'pro' })).toMatchObject({ code: 'invalid_input', data: { field: 'months' } })
@@ -287,7 +287,7 @@ describe('a plan pass', () => {
     expect(await features(recipient)).not.toContain('priority')
     expect((await received(recipient))![0]).toMatchObject({ plan: 'pro', months: 3, status: 'paid' })
     const claimedAt = Date.now()
-    await recipient.action(fn<'action'>('billing:claimGift'), { giftId: bought.id, workspaceId: recipient.workspaceId })
+    await recipient.action(fn<'action'>('backend:claimGift'), { giftId: bought.id, workspaceId: recipient.workspaceId })
     await fake.idle()
     const row = await current(recipient)
     expect(row).toMatchObject({ productId: ids.passes!.pro!.pass, status: 'active' })
@@ -310,9 +310,9 @@ describe('a plan pass', () => {
     const recipient = await asUser(t, { email: 'delivered+paid@resend.dev' })
     await startFree(recipient.workspaceId!)
     await drain()
-    const { url } = await recipient.action(fn<'action'>('billing:generateCheckoutLink'), { productIds: [ids.products.pro!], origin: SITE, successUrl: `${SITE}/billing` })
+    const { url } = await recipient.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [ids.products.pro!], origin: SITE, successUrl: `${SITE}/billing` })
     await pay(url)
-    expect(await refusal(recipient.action(fn<'action'>('billing:claimGift'), { giftId: bought.id }))).toMatchObject({ code: 'forbidden', data: { reason: 'already_subscribed' } })
+    expect(await refusal(recipient.action(fn<'action'>('backend:claimGift'), { giftId: bought.id }))).toMatchObject({ code: 'forbidden', data: { reason: 'already_subscribed' } })
     expect((await received(recipient))![0]).toMatchObject({ status: 'paid' })
   })
 
@@ -325,13 +325,13 @@ describe('a plan pass', () => {
     // A claim into another workspace holds the gift right now.
     const elsewhere = { giftId: bought.id, userId: recipient.userId, entityId: 'org-elsewhere', until: Date.now() + 60_000 }
     expect(await t.mutation(components.backend.gifts.reservePass, elsewhere)).toBe('reserved')
-    expect(await refusal(recipient.action(fn<'action'>('billing:claimGift'), { giftId: bought.id }))).toMatchObject({ code: 'forbidden', data: { reason: 'gift_claimed' } })
-    expect(await refusal(signedInAgo(ada, 0).action(fn<'action'>('billing:cancelGift'), { giftId: bought.id }))).toMatchObject({ code: 'forbidden', data: { reason: 'gift_claimed' } })
+    expect(await refusal(recipient.action(fn<'action'>('backend:claimGift'), { giftId: bought.id }))).toMatchObject({ code: 'forbidden', data: { reason: 'gift_claimed' } })
+    expect(await refusal(signedInAgo(ada, 0).action(fn<'action'>('backend:cancelGift'), { giftId: bought.id }))).toMatchObject({ code: 'forbidden', data: { reason: 'gift_claimed' } })
     expect(await current(recipient)).toMatchObject({ productId: ids.products.free, free: true })
     expect(Object.values(fake.state.refunds)).toEqual([])
     // That claim did not finish and let go: this one goes through.
     await t.mutation(components.backend.gifts.releasePass, elsewhere)
-    await recipient.action(fn<'action'>('billing:claimGift'), { giftId: bought.id })
+    await recipient.action(fn<'action'>('backend:claimGift'), { giftId: bought.id })
     await fake.idle()
     expect(await current(recipient)).toMatchObject({ productId: ids.passes!.pro!.pass })
   })
@@ -345,7 +345,7 @@ describe('a plan pass', () => {
     await startFree(recipient.workspaceId!)
     await drain()
     const claimedAt = Date.now()
-    await recipient.action(fn<'action'>('billing:claimGift'), { giftId: bought.id })
+    await recipient.action(fn<'action'>('backend:claimGift'), { giftId: bought.id })
     await fake.idle()
     const subscription = Object.values(fake.state.subscriptions).find(entry => entry.productId === ids.passes!.pro!.pass)!
     /** The provider turns the pass's billing cycle over at `at`. */
@@ -379,7 +379,7 @@ describe('a plan pass', () => {
     await startFree(recipient.workspaceId!)
     await drain()
     const claimedAt = Date.now()
-    await recipient.action(fn<'action'>('billing:claimGift'), { giftId: bought.id })
+    await recipient.action(fn<'action'>('backend:claimGift'), { giftId: bought.id })
     await fake.idle()
     const endsAt = (await current(recipient))!.pass!.endsAt
     expect(Math.abs(endsAt - addMonths(claimedAt, 1))).toBeLessThan(5000)
@@ -413,7 +413,7 @@ describe('a plan pass', () => {
     const recipient = await asUser(t, { email: 'delivered+missed@resend.dev' })
     await startFree(recipient.workspaceId!)
     await drain()
-    await recipient.action(fn<'action'>('billing:claimGift'), { giftId: bought.id })
+    await recipient.action(fn<'action'>('backend:claimGift'), { giftId: bought.id })
     await fake.idle()
     const endsAt = (await current(recipient))!.pass!.endsAt
     vi.setSystemTime(endsAt + 1000)
@@ -428,13 +428,13 @@ describe('a plan pass', () => {
     const recipient = await asUser(t, { email: 'delivered+keep@resend.dev' })
     await startFree(recipient.workspaceId!)
     await drain()
-    await recipient.action(fn<'action'>('billing:claimGift'), { giftId: bought.id })
+    await recipient.action(fn<'action'>('backend:claimGift'), { giftId: bought.id })
     await fake.idle()
     await sweep()
     await fake.idle()
     const pass = Object.values(fake.state.subscriptions).find(entry => entry.productId === ids.passes!.pro!.pass)!
     expect(pass.pendingUpdate).not.toBeNull()
-    const { url } = await recipient.action(fn<'action'>('billing:generateCheckoutLink'), { productIds: [ids.products.pro!], origin: SITE, successUrl: `${SITE}/billing` })
+    const { url } = await recipient.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [ids.products.pro!], origin: SITE, successUrl: `${SITE}/billing` })
     await pay(url)
     await fake.idle()
     // The same subscription, now the paid plan, with nothing scheduled to undo it.
@@ -458,7 +458,7 @@ describe('a gift bought on a deployment the provider sends no webhooks to', () =
   }
   /** Buy a gift and pay for it; answers the checkout id its return carries back. */
   async function buy(ada: Caller, item: Record<string, unknown>): Promise<string> {
-    const { url } = await ada.action(fn<'action'>('billing:giftCheckout'), gift(item))
+    const { url } = await ada.action(fn<'action'>('backend:giftCheckout'), gift(item))
     const paid = await fake.handle(new Request(`${url}/pay`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'origin': FAKE } }))
     await fake.idle()
     const back = new URL(paid.headers.get('location')!)
@@ -467,7 +467,7 @@ describe('a gift bought on a deployment the provider sends no webhooks to', () =
   }
   /** The purchaser's return from checkout, as the client's checkout-return plugin makes it. */
   const comeBack = async (caller: Caller, checkoutId: string) => {
-    await caller.action(fn<'action'>('billing:syncEntitlements'), { checkoutId })
+    await caller.action(fn<'action'>('backend:syncEntitlements'), { checkoutId })
     await drain()
   }
   const orderOf = (checkoutId: string) => Object.values(fake.state.orders).find(order => order.checkoutId === checkoutId)!
@@ -532,7 +532,7 @@ describe('a gift bought on a deployment the provider sends no webhooks to', () =
     webhooks(false)
     const checkoutId = await buy(ada, { pack: 'credits500', recipientEmail: 'delivered+mine@resend.dev' })
     const other = await asUser(t, { email: 'grace@example.com' })
-    await other.action(fn<'action'>('billing:syncEntitlements'), { checkoutId })
+    await other.action(fn<'action'>('backend:syncEntitlements'), { checkoutId })
     await drain()
     expect(await sent(ada)).toEqual([])
     await comeBack(ada, checkoutId)

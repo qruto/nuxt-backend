@@ -54,30 +54,30 @@ afterAll(() => {
 describe('billing not launched on production', () => {
   test('the instance names the state and why', async () => {
     // The fixture runs the build; its `billing` is typed as the sources' `Billing`, as every `nuxt-backend/*` import is here.
-    const { billing } = await import('../fixtures/registration/backend/billing') as unknown as { billing: Billing }
+    const { billing } = (await import('../fixtures/registration/backend/backend') as unknown as { backend: { billing: Billing } }).backend
     expect(billing.launch).toEqual({ launched: false, reason: 'no_access_token' })
   })
 
   test('the pricing answers launched: false, for anyone', async () => {
     const t = testApp()
-    expect(await t.query(fn<'query'>('billing:getPricing'), {}) as Pricing).toMatchObject({ plans: [], packs: [], launched: false })
+    expect(await t.query(fn<'query'>('backend:getPricing'), {}) as Pricing).toMatchObject({ plans: [], packs: [], launched: false })
   })
 
   test('a checkout is refused as not launched, before the provider is asked', async () => {
     const ada = await asUser(testApp(), { email: 'ada@example.com' })
-    expect(await refusal(ada.action(fn<'action'>('billing:generateCheckoutLink'), { productIds: ['prod_live_pro'], origin: SITE, successUrl: `${SITE}/pricing` })))
+    expect(await refusal(ada.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: ['prod_live_pro'], origin: SITE, successUrl: `${SITE}/pricing` })))
       .toMatchObject(notLaunched)
   })
 
   test('a gift checkout is refused as not launched too', async () => {
     const ada = await asUser(testApp(), { email: 'ada@example.com' })
-    expect(await refusal(ada.action(fn<'action'>('billing:giftCheckout'), { pack: 'credits500', recipientEmail: 'grace@example.org', origin: SITE, successUrl: `${SITE}/gifts` })))
+    expect(await refusal(ada.action(fn<'action'>('backend:giftCheckout'), { pack: 'credits500', recipientEmail: 'grace@example.org', origin: SITE, successUrl: `${SITE}/gifts` })))
       .toMatchObject(notLaunched)
   })
 
   test('a signed-out caller is still asked to sign in first', async () => {
     const t = testApp()
-    expect(await refusal(t.action(fn<'action'>('billing:generateCheckoutLink'), { productIds: ['prod_live_pro'], origin: SITE, successUrl: `${SITE}/pricing` })))
+    expect(await refusal(t.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: ['prod_live_pro'], origin: SITE, successUrl: `${SITE}/pricing` })))
       .toMatchObject({ code: 'unauthenticated' })
   })
 })

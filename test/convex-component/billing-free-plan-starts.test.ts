@@ -31,7 +31,7 @@ const CATALOG: BillingCatalog = {
   },
 }
 
-/** The billing setups the scaffold's billing.ts built. */
+/** The billing setups the scaffold's backend.ts built. */
 const built = vi.hoisted(() => ({ instances: {} as Record<'billing' | 'noFree' | 'unconfigured' | 'bare', Billing> }))
 
 // The scaffold's `nuxt-backend/billing` (the built package) is the
@@ -40,6 +40,9 @@ const built = vi.hoisted(() => ({ instances: {} as Record<'billing' | 'noFree' |
 // no free plan, one with no access token, and one passed no workpool.
 vi.mock('#dist/billing', async () => {
   const source = await import('nuxt-backend/billing')
+  // The sources schedule the package's functions by name, and defineBackend names the build's: every one is `backend:<name>`.
+  const { nameFunctionsUnderBackend } = await import('../../src/convex/core/function-names')
+  nameFunctionsUnderBackend()
   const setupBilling: typeof source.setupBilling = (components, config) => {
     const { free: _free, ...noFree } = config.catalog!.sandbox!
     // The generic components resolve any name, the workpool's included: an app without it passes only these.
@@ -77,7 +80,7 @@ vi.stubEnv('SITE_URL', 'http://localhost:3000')
 vi.stubEnv('AUTH_SECRET', 'free-plan-starts-suite-secret-0123456789abcdefgh')
 
 const instances = async () => {
-  await import('../fixtures/registration/backend/billing')
+  await import('../fixtures/registration/backend/backend')
   return built.instances
 }
 
@@ -112,8 +115,8 @@ beforeAll(async () => {
   // The clock too: the workpool's loop schedules itself by it, and drains only while it stands still.
   vi.useFakeTimers({ toFake: ['setTimeout', 'setInterval', 'Date'] })
   for (const level of ['log', 'info', 'warn', 'error'] as const) vi.spyOn(console, level).mockImplementation(() => {})
-  // Loaded once, before any function runs: every module of the scaffold then imports this one billing.
-  const { billing } = await import('../fixtures/registration/backend/billing') as { billing: unknown }
+  // Loaded once, before any function runs: defineBackend builds the one billing every packaged function reads.
+  const { billing } = (await import('../fixtures/registration/backend/backend') as unknown as { backend: { billing: unknown } }).backend
   expect(billing).toBe(built.instances.billing)
 })
 
@@ -147,7 +150,7 @@ afterEach(async () => {
 type Caller = Awaited<ReturnType<typeof asUser>>
 type Current = { id: string, productId: string, status: string, free?: true } | null
 
-const current = (caller: Caller) => caller.query(fn<'query'>('billing:getCurrentSubscription'), {}) as Promise<Current>
+const current = (caller: Caller) => caller.query(fn<'query'>('backend:getCurrentSubscription'), {}) as Promise<Current>
 const live = () => Object.values(fake.state.subscriptions).filter(subscription => subscription.status === 'active')
 
 /** Run the queue (the workpool and the scheduler) until nothing is left, then let the deliveries land. */
@@ -170,7 +173,7 @@ describe('the free plan, where the app is set up short of the scaffold', { timeo
   test('asks the provider nothing on a deployment with no access token, nor for the kind of entity billing does not bill', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
     expect(await t.action(internalFn('variants:startUnconfigured'), { entityId: ada.workspaceId! })).toBe('not_configured')
-    expect(await t.action(internalFn('billing:startFreePlan'), { entityId: ada.userId, kind: 'user' })).toBe('not_billed')
+    expect(await t.action(internalFn('backend:startFreePlan'), { entityId: ada.userId, kind: 'user' })).toBe('not_billed')
     expect(Object.values(fake.state.customers)).toEqual([])
   })
 
@@ -189,7 +192,7 @@ describe('the free plan at scale and at its end', { timeout: 30_000 }, () => {
     const first = await asUser(t, { email: 'first@example.com', workspace: workspaces[0], workspaceRole: 'owner' })
     const last = await asUser(t, { email: 'last@example.com', workspace: workspaces.at(-1), workspaceRole: 'owner' })
 
-    expect(await t.action(internalFn('billing:startFreePlan'), {})).toBeNull()
+    expect(await t.action(internalFn('backend:startFreePlan'), {})).toBeNull()
     await drain()
 
     // The workspaces nobody owns can hold no customer; one of the two owned is on each page.
@@ -200,7 +203,7 @@ describe('the free plan at scale and at its end', { timeout: 30_000 }, () => {
 
   test('is not started again when the plan of a workspace no one owns any more is revoked', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
-    expect(await t.action(internalFn('billing:startFreePlan'), { entityId: ada.workspaceId! })).toBe('started')
+    expect(await t.action(internalFn('backend:startFreePlan'), { entityId: ada.workspaceId! })).toBe('started')
     await fake.idle()
     const [free] = live()
     await t.mutation(components.backend.adapter.deleteOne, { input: { model: 'member', where: [{ field: 'organizationId', value: ada.workspaceId! }, { field: 'userId', value: ada.userId }] } } as never)

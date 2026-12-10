@@ -12,7 +12,6 @@ import type { BillingCatalog } from '#hub/catalog'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { getBackendError } from '#hub/errors'
 import type { Billing } from '../../src/convex/billing/types/surface'
-import type { createFunctions } from 'nuxt-backend/functions'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
 
@@ -80,14 +79,17 @@ const testApp = defineBackendTestApp(defineSchema({}), {
   [`${SCAFFOLD}_generated/api.js`]: () => Promise.resolve({}),
   // A metered feature of the app's own: spends credits through the scaffold's billing.
   [`${SCAFFOLD}metered.ts`]: async () => {
-    const { billing } = await import('../fixtures/registration/backend/billing') as { billing: { spendCredits: (ctx: unknown, event: { meter: string, value: number }) => Promise<void> } }
+    const { billing } = (await import('../fixtures/registration/backend/backend') as unknown as { backend: { billing: { spendCredits: (ctx: unknown, event: { meter: string, value: number }) => Promise<void> } } }).backend
     return { spend: actionGeneric({ args: { value: v.number() }, handler: (ctx, { value }) => billing.spendCredits(ctx, { meter: 'credits', value }) }) }
   },
-  // Functions behind a plan's feature, on the withFeature tier the scaffold's functions.ts ships.
+  // Functions behind a plan's feature, on the withFeature tier, built on the scaffold's billing and limits.
   [`${SCAFFOLD}gated.ts`]: async () => {
     // The fixture runs the build; its `billing` is typed as the sources' `Billing`, as every `nuxt-backend/*` import is here.
-    const { billing } = await import('../fixtures/registration/backend/billing') as unknown as { billing: Billing }
-    const { withFeature } = await import('../fixtures/registration/backend/functions') as { withFeature: ReturnType<typeof createFunctions>['withFeature'] }
+    const { billing, limits } = (await import('../fixtures/registration/backend/backend') as unknown as { backend: { billing: Billing, limits: unknown } }).backend
+    // The package as the app runs it: the scaffold's backend and this tier share one build.
+    const { createFunctions } = await import('#dist/functions')
+    const builders = { query: queryGeneric, mutation: mutationGeneric, action: actionGeneric }
+    const { withFeature } = createFunctions(builders, { components: componentsGeneric() as never, billing: billing as never, rateLimiter: limits as never, limits: { authed: 'write', workspace: 'write' } })
     return {
       sso: withFeature('sso').query({ args: {}, handler: async ctx => ctx.workspace.id }),
       prioritySupport: withFeature('priority').action({ args: {}, handler: async () => 'ran' }),
@@ -107,7 +109,7 @@ const testApp = defineBackendTestApp(defineSchema({}), {
   // A plan's quotas, counted where an app makes and removes the thing.
   [`${SCAFFOLD}projects.ts`]: async () => {
     // The fixture runs the build; its `billing` is typed as the sources' `Billing`, as every `nuxt-backend/*` import is here.
-    const { billing } = await import('../fixtures/registration/backend/billing') as unknown as { billing: Billing }
+    const { billing } = (await import('../fixtures/registration/backend/backend') as unknown as { backend: { billing: Billing } }).backend
     const vQuota = { quota: v.optional(v.string()), amount: v.optional(v.number()) }
     return {
       create: mutationGeneric({ args: vQuota, handler: (ctx, { quota, amount }) => billing.requireQuota(ctx, quota ?? 'projects', amount) }),
@@ -130,7 +132,7 @@ const testApp = defineBackendTestApp(defineSchema({}), {
   },
   // A plan change the app's server schedules for the period's end: a client may not pick that proration.
   [`${SCAFFOLD}plans.ts`]: async () => {
-    const { billing } = await import('../fixtures/registration/backend/billing') as { billing: { updateSubscription: (ctx: unknown, options: { productId: string, proration: 'next_period' }) => Promise<unknown> } }
+    const { billing } = (await import('../fixtures/registration/backend/backend') as unknown as { backend: { billing: { updateSubscription: (ctx: unknown, options: { productId: string, proration: 'next_period' }) => Promise<unknown> } } }).backend
     return { changeAtPeriodEnd: actionGeneric({ args: { productId: v.string() }, handler: async (ctx, { productId }) => {
       await billing.updateSubscription(ctx, { productId, proration: 'next_period' })
       return null
@@ -189,20 +191,20 @@ type Caller = Awaited<ReturnType<typeof asUser>>
 
 /** The feature keys the caller's plan grants, as `useFeatures` reads them. */
 async function features(caller: Caller): Promise<string[]> {
-  const read = await caller.query(fn<'query'>('billing:getFeatures'), {}) as { benefits: Array<{ metadata: { key?: string } }> } | null
+  const read = await caller.query(fn<'query'>('backend:getFeatures'), {}) as { benefits: Array<{ metadata: { key?: string } }> } | null
   return (read?.benefits ?? []).flatMap(benefit => benefit.metadata.key ?? []).sort()
 }
 
 /** The caller's credit balance, as `useCredits` reads it. */
 async function balance(caller: Caller): Promise<number | undefined> {
-  return (await caller.query(fn<'query'>('billing:getCredits'), {}) as { meters: Array<{ balance: number }> } | null)?.meters[0]?.balance
+  return (await caller.query(fn<'query'>('backend:getCredits'), {}) as { meters: Array<{ balance: number }> } | null)?.meters[0]?.balance
 }
 
 const checkout = (productId: string) => ({ productIds: [productId], origin: SITE, successUrl: `${SITE}/billing?checkout_id={CHECKOUT_ID}` })
 
 async function subscribed(productId = ids.products.pro!) {
   const ada = await asUser(t, { email: 'ada@example.com' })
-  const { url } = await ada.action(fn<'action'>('billing:generateCheckoutLink'), checkout(productId))
+  const { url } = await ada.action(fn<'action'>('backend:generateCheckoutLink'), checkout(productId))
   expect(url).toMatch(`${FAKE}/checkout/`)
   expect(await pay(url)).toMatch(`${SITE}/billing?checkout_id=`)
   return ada
@@ -212,19 +214,19 @@ describe('billing on the fake provider, end to end', () => {
   test('a catalog synced to the fake provider is the generated `sandbox` entry, and its products reach the deployment as webhooks', async () => {
     const { catalog } = await import('../fixtures/registration/backend/billing.generated') as { catalog: { sandbox: unknown } }
     expect(ids).toEqual(catalog.sandbox)
-    const products = await t.query(fn<'query'>('billing:getConfiguredProducts'), {}) as Record<string, { name: string } | undefined>
+    const products = await t.query(fn<'query'>('backend:getConfiguredProducts'), {}) as Record<string, { name: string } | undefined>
     expect(products.pro?.name).toBe('Pro')
     expect(products.credits500?.name).toBe('500 credits')
     // The product sync reads the provider's sandbox, which here is the fake provider: every product comes back.
-    await t.action(makeFunctionReference<'action'>('billing:syncProducts'), {})
-    const synced = await t.query(fn<'query'>('billing:getConfiguredProducts'), {}) as Record<string, { name: string } | undefined>
+    await t.action(makeFunctionReference<'action'>('backend:syncProducts'), {})
+    const synced = await t.query(fn<'query'>('backend:getConfiguredProducts'), {}) as Record<string, { name: string } | undefined>
     expect(synced.pro?.name).toBe('Pro')
     expect(synced.credits500?.name).toBe('500 credits')
   })
 
   test('a paid checkout fills the entitlement cache: the plan, its features and its credits', async () => {
     const ada = await subscribed()
-    const subscription = await ada.query(fn<'query'>('billing:getCurrentSubscription'), {}) as { productId: string, status: string }
+    const subscription = await ada.query(fn<'query'>('backend:getCurrentSubscription'), {}) as { productId: string, status: string }
     expect(subscription).toMatchObject({ productId: ids.products.pro, status: 'active' })
     // The plan's feature, and its credits' own benefit key.
     expect(await features(ada)).toEqual(['priority', 'pro-credits', 'pro-quotas'])
@@ -238,7 +240,7 @@ describe('billing on the fake provider, end to end', () => {
     const meter = Object.values(fake.state.customerMeters)[0]!
     expect(fake.state.events).toEqual([expect.objectContaining({ name: 'credits', metadata: expect.objectContaining({ amount: 7 }) })])
     // A refresh reads the provider's truth back: the same balance.
-    await ada.action(fn<'action'>('billing:syncEntitlements'), {})
+    await ada.action(fn<'action'>('backend:syncEntitlements'), {})
     expect(await balance(ada)).toBe(493)
     expect(meter.credited).toBe(500)
     // More than the balance is refused before anything reaches the provider.
@@ -248,14 +250,14 @@ describe('billing on the fake provider, end to end', () => {
 
   test('a gift is bought, paid and claimed: the recipient holds the credits through a $0 checkout the server confirms', async () => {
     const ada = await subscribed()
-    const { url } = await ada.action(fn<'action'>('billing:giftCheckout'), { pack: 'credits500', recipientEmail: 'delivered+gift@resend.dev', origin: SITE, successUrl: `${SITE}/gifts` })
+    const { url } = await ada.action(fn<'action'>('backend:giftCheckout'), { pack: 'credits500', recipientEmail: 'delivered+gift@resend.dev', origin: SITE, successUrl: `${SITE}/gifts` })
     await pay(url)
     const recipient = await asUser(t, { email: 'delivered+gift@resend.dev' })
-    const [gift] = await recipient.query(fn<'query'>('billing:getReceivedGifts'), {}) as Array<{ id: string, status: string }>
+    const [gift] = await recipient.query(fn<'query'>('backend:getReceivedGifts'), {}) as Array<{ id: string, status: string }>
     expect(gift).toMatchObject({ status: 'paid' })
-    expect(await recipient.action(fn<'action'>('billing:claimGift'), { giftId: gift!.id })).toEqual({ url: null })
+    expect(await recipient.action(fn<'action'>('backend:claimGift'), { giftId: gift!.id })).toEqual({ url: null })
     await fake.idle()
-    expect((await recipient.query(fn<'query'>('billing:getReceivedGifts'), {}) as Array<{ status: string }>)[0]?.status).toBe('claimed')
+    expect((await recipient.query(fn<'query'>('backend:getReceivedGifts'), {}) as Array<{ status: string }>)[0]?.status).toBe('claimed')
     expect(await balance(recipient)).toBe(500)
     // The single-use discount is spent: the provider counted its one redemption.
     expect(Object.values(fake.state.discounts)).toEqual([expect.objectContaining({ basisPoints: 10_000, redemptionsCount: 1 })])
@@ -263,53 +265,53 @@ describe('billing on the fake provider, end to end', () => {
 
   test('a refund before the claim voids the gift: its discount ends, and the recipient is refused', async () => {
     const ada = await subscribed()
-    const { url } = await ada.action(fn<'action'>('billing:giftCheckout'), { pack: 'credits500', recipientEmail: 'delivered+refund@resend.dev', origin: SITE, successUrl: `${SITE}/gifts` })
+    const { url } = await ada.action(fn<'action'>('backend:giftCheckout'), { pack: 'credits500', recipientEmail: 'delivered+refund@resend.dev', origin: SITE, successUrl: `${SITE}/gifts` })
     await pay(url)
     const giftOrder = Object.values(fake.state.orders).find(order => order.productId === ids.gifts!.credits500)!
     const admin = await asUser(t, { email: 'admin@example.com', role: 'admin' })
-    await admin.action(fn<'action'>('billing:refundOrder'), { orderId: giftOrder.id, reason: 'customer_request' })
+    await admin.action(fn<'action'>('backend:refundOrder'), { orderId: giftOrder.id, reason: 'customer_request' })
     await fake.idle()
     expect(Object.values(fake.state.discounts)).toEqual([expect.objectContaining({ deleted: true })])
     const recipient = await asUser(t, { email: 'delivered+refund@resend.dev' })
-    const [gift] = await recipient.query(fn<'query'>('billing:getReceivedGifts'), {}) as Array<{ id: string }>
+    const [gift] = await recipient.query(fn<'query'>('backend:getReceivedGifts'), {}) as Array<{ id: string }>
     // A refunded gift no longer shows as one to receive.
     expect(gift).toBeUndefined()
-    const refused = await recipient.action(fn<'action'>('billing:claimGift'), { giftId: String(giftOrder.metadata.giftId) }).catch((error: unknown) => getBackendError(error))
+    const refused = await recipient.action(fn<'action'>('backend:claimGift'), { giftId: String(giftOrder.metadata.giftId) }).catch((error: unknown) => getBackendError(error))
     expect(refused).toMatchObject({ code: 'forbidden', data: { reason: 'gift_refunded' } })
   })
 
   test('a plan change and a cancellation reach the cache through the subscription webhooks', async () => {
     const ada = await subscribed()
-    await ada.action(fn<'action'>('billing:updateSubscription'), { productId: ids.products.team })
+    await ada.action(fn<'action'>('backend:updateSubscription'), { productId: ids.products.team })
     await fake.idle()
-    expect(await ada.query(fn<'query'>('billing:getCurrentSubscription'), {})).toMatchObject({ productId: ids.products.team })
+    expect(await ada.query(fn<'query'>('backend:getCurrentSubscription'), {})).toMatchObject({ productId: ids.products.team })
     expect(await features(ada)).toEqual(['priority', 'sso', 'team-quotas'])
-    await ada.action(fn<'action'>('billing:cancelSubscription'), {})
+    await ada.action(fn<'action'>('backend:cancelSubscription'), {})
     await fake.idle()
-    expect(await ada.query(fn<'query'>('billing:getCurrentSubscription'), {})).toMatchObject({ cancelAtPeriodEnd: true })
-    await ada.action(fn<'action'>('billing:uncancelSubscription'), {})
-    await ada.action(fn<'action'>('billing:cancelSubscription'), { atPeriodEnd: false })
+    expect(await ada.query(fn<'query'>('backend:getCurrentSubscription'), {})).toMatchObject({ cancelAtPeriodEnd: true })
+    await ada.action(fn<'action'>('backend:uncancelSubscription'), {})
+    await ada.action(fn<'action'>('backend:cancelSubscription'), { atPeriodEnd: false })
     await fake.idle()
     expect(await features(ada)).toEqual([])
   })
 
   test('a trial ends on the fake provider\'s clock: the subscription turns active and its first period is charged', async () => {
     const ada = await subscribed(ids.products.starter!)
-    expect(await ada.query(fn<'query'>('billing:getCurrentSubscription'), {})).toMatchObject({ status: 'trialing' })
+    expect(await ada.query(fn<'query'>('backend:getCurrentSubscription'), {})).toMatchObject({ status: 'trialing' })
     const response = await fake.handle(new Request(`${FAKE}/_fake/clock`, { method: 'POST', body: JSON.stringify({ action: 'end-trial' }) }))
     expect(await response.json()).toEqual({ changed: 1 })
     await fake.idle()
-    expect(await ada.query(fn<'query'>('billing:getCurrentSubscription'), {})).toMatchObject({ status: 'active' })
+    expect(await ada.query(fn<'query'>('backend:getCurrentSubscription'), {})).toMatchObject({ status: 'active' })
     expect(Object.values(fake.state.orders).map(order => [order.billingReason, order.subtotalAmount])).toEqual(expect.arrayContaining([['subscription_create', 0], ['subscription_cycle', 900]]))
   })
 
   test('the portal opens on the fake provider, and an invoice is there the second time it is asked for', async () => {
     const ada = await subscribed()
-    const { url } = await ada.action(fn<'action'>('billing:generateCustomerPortalUrl'), { returnUrl: `${SITE}/billing` }) as { url: string }
+    const { url } = await ada.action(fn<'action'>('backend:generateCustomerPortalUrl'), { returnUrl: `${SITE}/billing` }) as { url: string }
     expect(url).toMatch(`${FAKE}/portal/`)
-    const { items } = await ada.action(fn<'action'>('billing:getOrders'), {}) as { items: Array<{ id: string }> }
-    expect(await ada.action(fn<'action'>('billing:getInvoiceUrl'), { orderId: items[0]!.id })).toBeNull()
-    expect(await ada.action(fn<'action'>('billing:getInvoiceUrl'), { orderId: items[0]!.id })).toEqual({ url: `${FAKE}/invoices/${items[0]!.id}` })
+    const { items } = await ada.action(fn<'action'>('backend:getOrders'), {}) as { items: Array<{ id: string }> }
+    expect(await ada.action(fn<'action'>('backend:getInvoiceUrl'), { orderId: items[0]!.id })).toBeNull()
+    expect(await ada.action(fn<'action'>('backend:getInvoiceUrl'), { orderId: items[0]!.id })).toEqual({ url: `${FAKE}/invoices/${items[0]!.id}` })
   })
 })
 
@@ -320,19 +322,19 @@ async function clock(action: 'renew' | 'end-trial' | 'fail-payment'): Promise<vo
 }
 
 /** The caller's current subscription, as `useBilling` reads it. */
-const current = (caller: Caller) => caller.query(fn<'query'>('billing:getCurrentSubscription'), {}) as Promise<Record<string, unknown> | null>
+const current = (caller: Caller) => caller.query(fn<'query'>('backend:getCurrentSubscription'), {}) as Promise<Record<string, unknown> | null>
 
 describe('the billing section\'s states, on the fake provider', () => {
   test('a checkout comes back with its id, whatever success URL the caller sent', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
-    const { url } = await ada.action(fn<'action'>('billing:generateCheckoutLink'), { productIds: [ids.products.pro!], origin: SITE, successUrl: `${SITE}/settings#plan` })
+    const { url } = await ada.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [ids.products.pro!], origin: SITE, successUrl: `${SITE}/settings#plan` })
     const checkoutId = url.split('/').at(-1)
     expect(await pay(url)).toBe(`${SITE}/settings?checkout_return=${checkoutId}#plan`)
   })
 
   test('an app\'s own checkout_id comes back filled in beside the package\'s', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
-    const { url } = await ada.action(fn<'action'>('billing:generateCheckoutLink'), { productIds: [ids.products.pro!], origin: SITE, successUrl: `${SITE}/thanks?checkout_id={CHECKOUT_ID}` })
+    const { url } = await ada.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [ids.products.pro!], origin: SITE, successUrl: `${SITE}/thanks?checkout_id={CHECKOUT_ID}` })
     const checkoutId = url.split('/').at(-1)
     expect(await pay(url)).toBe(`${SITE}/thanks?checkout_id=${checkoutId}&checkout_return=${checkoutId}`)
   })
@@ -350,18 +352,18 @@ describe('the billing section\'s states, on the fake provider', () => {
 
   test('a cancellation carries the provider\'s own reason, once, and keeping the plan clears it', async () => {
     const ada = await subscribed()
-    await ada.action(fn<'action'>('billing:cancelSubscription'), { reason: 'too_expensive', comment: 'Over budget this quarter' })
+    await ada.action(fn<'action'>('backend:cancelSubscription'), { reason: 'too_expensive', comment: 'Over budget this quarter' })
     await fake.idle()
     expect(await current(ada)).toMatchObject({ cancelAtPeriodEnd: true, customerCancellationReason: 'too_expensive', customerCancellationComment: 'Over budget this quarter' })
     // The provider takes one cancellation: a second, with another reason, is refused, and says so
     // rather than as an outage to retry.
-    const again = await ada.action(fn<'action'>('billing:cancelSubscription'), { reason: 'unused' }).catch((error: unknown) => getBackendError(error))
+    const again = await ada.action(fn<'action'>('backend:cancelSubscription'), { reason: 'unused' }).catch((error: unknown) => getBackendError(error))
     expect(again).toMatchObject({ code: 'invalid_input', data: { field: 'subscriptionId', reason: 'cancel_scheduled' } })
-    await ada.action(fn<'action'>('billing:uncancelSubscription'), {})
+    await ada.action(fn<'action'>('backend:uncancelSubscription'), {})
     await fake.idle()
     expect(await current(ada)).toMatchObject({ cancelAtPeriodEnd: false, customerCancellationReason: null })
     // Nothing left to undo.
-    const none = await ada.action(fn<'action'>('billing:uncancelSubscription'), {}).catch((error: unknown) => getBackendError(error))
+    const none = await ada.action(fn<'action'>('backend:uncancelSubscription'), {}).catch((error: unknown) => getBackendError(error))
     expect(none).toMatchObject({ code: 'invalid_input', data: { field: 'subscriptionId', reason: 'no_cancel_scheduled' } })
   })
 
@@ -370,11 +372,11 @@ describe('the billing section\'s states, on the fake provider', () => {
     await ada.action(fn<'action'>('plans:changeAtPeriodEnd'), { productId: ids.products.team! })
     await fake.idle()
     expect((await current(ada))?.pendingChange).toMatchObject({ productId: ids.products.team })
-    await ada.action(fn<'action'>('billing:cancelPendingChange'), {})
+    await ada.action(fn<'action'>('backend:cancelPendingChange'), {})
     await fake.idle()
     expect(await current(ada)).toMatchObject({ productId: ids.products.pro, pendingChange: null })
     // Nothing left to cancel: refused before the provider is asked.
-    const none = await ada.action(fn<'action'>('billing:cancelPendingChange'), {}).catch((error: unknown) => getBackendError(error))
+    const none = await ada.action(fn<'action'>('backend:cancelPendingChange'), {}).catch((error: unknown) => getBackendError(error))
     expect(none).toMatchObject({ code: 'invalid_input', data: { field: 'subscriptionId', reason: 'no_change_scheduled' } })
     // The period ends on the plan it had.
     await clock('renew')
@@ -383,11 +385,11 @@ describe('the billing section\'s states, on the fake provider', () => {
 
   test('a pause takes effect when the period ends, and resuming starts a new, charged period', async () => {
     const ada = await subscribed()
-    await ada.action(fn<'action'>('billing:pauseSubscription'), {})
+    await ada.action(fn<'action'>('backend:pauseSubscription'), {})
     await clock('renew')
     expect(await current(ada)).toMatchObject({ status: 'paused' })
     const charges = Object.keys(fake.state.orders).length
-    await ada.action(fn<'action'>('billing:resumeSubscription'), {})
+    await ada.action(fn<'action'>('backend:resumeSubscription'), {})
     await fake.idle()
     expect(await current(ada)).toMatchObject({ status: 'active' })
     expect(Object.keys(fake.state.orders)).toHaveLength(charges + 1)
@@ -406,7 +408,7 @@ describe('the billing section\'s states, on the fake provider', () => {
     await productsUpdateBenefits(polar, { id: pro, productBenefitsUpdate: { benefits: [...fake.state.products[pro]!.benefitIds, ...native] } })
     await fake.idle()
     const ada = await subscribed()
-    const { benefits } = await ada.query(fn<'query'>('billing:getFeatures'), {}) as { benefits: Array<Record<string, unknown>> }
+    const { benefits } = await ada.query(fn<'query'>('backend:getFeatures'), {}) as { benefits: Array<Record<string, unknown>> }
     const byKind = Object.fromEntries(benefits.map(benefit => [benefit.kind, benefit]))
     expect(Object.keys(byKind).sort()).toEqual(['community', 'credits', 'download', 'feature', 'license_key', 'repository'])
     // The provider's own type stays beside the neutral kind.
@@ -449,7 +451,7 @@ describe('feature gates on the server, on the fake provider', () => {
     const grace = await asUser(t, { email: 'grace@example.com', workspace: ada.workspaceId })
     expect(await grace.action(fn<'action'>('gated:prioritySupport'), {})).toBe('ran')
 
-    await ada.action(fn<'action'>('billing:updateSubscription'), { productId: ids.products.team })
+    await ada.action(fn<'action'>('backend:updateSubscription'), { productId: ids.products.team })
     await fake.idle()
     expect(await ada.query(fn<'query'>('gated:sso'), {})).toBe(ada.workspaceId)
   })
@@ -511,7 +513,7 @@ describe('feature gates on the server, on the fake provider', () => {
 
 describe('plan quotas, on the fake provider', () => {
   const refusal = (promise: Promise<unknown>) => promise.then(() => null, (error: unknown) => getBackendError(error))
-  const quotas = async (caller: Caller) => (await caller.query(fn<'query'>('billing:getFeatures'), {}) as { quotas: Record<string, unknown> } | null)?.quotas
+  const quotas = async (caller: Caller) => (await caller.query(fn<'query'>('backend:getFeatures'), {}) as { quotas: Record<string, unknown> } | null)?.quotas
   /** The projects quota as every read answers it: named as the catalog's description says. */
   const projects = (limit: number | 'unlimited', used: number) => ({ limit, used, description: 'projects' })
   const exports = (limit: number, used: number) => ({ limit, used, description: 'exports' })
@@ -550,13 +552,13 @@ describe('plan quotas, on the fake provider', () => {
   test('a plan change moves the limit, and unlimited allows any number, only where the catalog says so', async () => {
     const ada = await subscribed()
     await ada.mutation(fn<'mutation'>('projects:create'), { amount: 10 })
-    await ada.action(fn<'action'>('billing:updateSubscription'), { productId: ids.products.team })
+    await ada.action(fn<'action'>('backend:updateSubscription'), { productId: ids.products.team })
     await fake.idle()
     expect(await ada.mutation(fn<'mutation'>('projects:create'), { amount: 500 })).toEqual(projects('unlimited', 510))
     // Its other quota is still a number.
     expect(await refusal(ada.mutation(fn<'mutation'>('projects:create'), { quota: 'exports', amount: 6 }))).toMatchObject({ code: 'quota_exceeded', data: { limit: 5, plans: [] } })
     // Back down below what is held: nothing more fits until enough is released.
-    await ada.action(fn<'action'>('billing:updateSubscription'), { productId: ids.products.pro })
+    await ada.action(fn<'action'>('backend:updateSubscription'), { productId: ids.products.pro })
     await fake.idle()
     expect(await quotas(ada)).toMatchObject({ projects: { limit: 10, used: 510 } })
     expect(await refusal(ada.mutation(fn<'mutation'>('projects:create'), {}))).toMatchObject({ code: 'quota_exceeded', data: { limit: 10, used: 510, plans: ['team'] } })
@@ -598,7 +600,7 @@ describe('plan quotas, on the fake provider', () => {
     expect(await t.mutation(fn<'mutation'>('projects:createFor'), { userId: ada.workspaceId! })).toEqual(projects(10, 1))
     expect(await ada.query(fn<'query'>('projects:quota'), { quota: 'projects' })).toEqual(projects(10, 1))
     await t.mutation(fn<'mutation'>('projects:forget'), { userId: ada.workspaceId! })
-    await ada.action(fn<'action'>('billing:syncEntitlements'), {})
+    await ada.action(fn<'action'>('backend:syncEntitlements'), {})
     expect(await ada.query(fn<'query'>('projects:quota'), { quota: 'projects' })).toEqual(projects(10, 0))
   })
 
@@ -620,7 +622,7 @@ describe('plan quotas, on the fake provider', () => {
     // Granted once more, it starts from nothing: the count went with the entity.
     await sync({ projects: 10, exports: 2, sites: 3 })
     await fake.idle()
-    await ada.action(fn<'action'>('billing:syncEntitlements'), {})
+    await ada.action(fn<'action'>('backend:syncEntitlements'), {})
     expect(await ada.query(fn<'query'>('projects:quota'), { quota: 'sites' })).toEqual({ limit: 3, used: 0 })
   })
 
@@ -649,7 +651,7 @@ describe('plan quotas, on the fake provider', () => {
   })
 
   test('getPricing lists each plan\'s quotas, and keeps the benefit carrying them out of its features', async () => {
-    const { plans } = await t.query(fn<'query'>('billing:getPricing'), {}) as { plans: Array<{ key: string, quotas: unknown, features: string[] }> }
+    const { plans } = await t.query(fn<'query'>('backend:getPricing'), {}) as { plans: Array<{ key: string, quotas: unknown, features: string[] }> }
     expect(plans.map(plan => [plan.key, plan.quotas, plan.features])).toEqual([
       ['pro', { projects: 10, exports: 2 }, ['Priority support']],
       ['team', { projects: 'unlimited', exports: 5 }, ['Priority support', 'Single sign-on']],

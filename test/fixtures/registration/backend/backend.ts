@@ -1,9 +1,12 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment */
 // @ts-nocheck
-// What the module reads: backend.ts turns billing on, so the registration
-// test sees the billing pages and stylesheets. The 0.6 files beside it stay
-// for the component tests that still run the package's setup* entry points.
-// Never built or typechecked (no codegen here).
+// The app the scaffold gives, on the one-file layout: the module reads it
+// (backend.ts turns billing on, so the registration test sees the billing
+// pages and stylesheets), and the component suites run it, each packaged
+// function as `backend:<name>` (test/helpers/scaffold-backend.ts resolves its
+// imports to the build). A suite that needs another option mocks
+// config.generated.ts or billing.generated.ts beside it. Never built or
+// typechecked here (no codegen).
 import { defineBackend } from 'nuxt-backend/server'
 import { catalog } from './billing.generated'
 import { config } from './config.generated'

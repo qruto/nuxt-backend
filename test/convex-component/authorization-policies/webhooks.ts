@@ -4,6 +4,6 @@ import type { Policy } from './types'
 export const webhooksPolicies: Record<string, Policy> = {
   // webhooks.ts: the delivery log is deployment-wide, and a replay changes
   // state as the first delivery did: an administrator's, in person.
-  'webhooks:getWebhookDeliveries': { access: 'admin', impersonation: 'refused' },
-  'webhooks:replayWebhookDelivery': { access: 'admin', impersonation: 'refused', recentSignIn: true },
+  'backend:getWebhookDeliveries': { access: 'admin', impersonation: 'refused' },
+  'backend:replayWebhookDelivery': { access: 'admin', impersonation: 'refused', recentSignIn: true },
 }
