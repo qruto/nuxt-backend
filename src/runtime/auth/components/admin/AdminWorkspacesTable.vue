@@ -2,12 +2,12 @@
 import type { AdminWorkspacesTableProps } from '../../../parts'
 import { VNodes } from '../../../core/utils/vnodes'
 import AdminListFrame from './AdminListFrame.vue'
-import { useAdminWorkspacesView } from './admin'
+import { injectAdminWorkspacesContext } from './admin'
 
 /** `<AdminWorkspaces>`' list: the search in a `search` landmark, the workspaces as a table, each with its "View", and the pager. */
 defineOptions({ name: 'AdminWorkspacesTable' })
 defineProps<AdminWorkspacesTableProps>()
-const view = useAdminWorkspacesView('AdminWorkspacesTable')
+const view = injectAdminWorkspacesContext('AdminWorkspacesTable')
 const { t } = view.labels
 </script>
 

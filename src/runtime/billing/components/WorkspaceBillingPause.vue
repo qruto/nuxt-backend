@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { busyAttributes } from '../../core/a11y'
 import { closesOnEscape } from '../utils/confirm-group'
-import { useWorkspaceSettingsView } from '../../auth/components/workspaces/workspace-settings'
+import { injectWorkspaceSettingsContext } from '../../auth/components/workspaces/workspace-settings'
 
 /**
  * The plan section's pause, while it is open: what a pause does, from the
@@ -12,7 +12,7 @@ import { useWorkspaceSettingsView } from '../../auth/components/workspaces/works
  * @internal
  */
 defineOptions({ name: 'WorkspaceBillingPause' })
-const view = useWorkspaceSettingsView('WorkspaceBillingPause')
+const view = injectWorkspaceSettingsContext('WorkspaceBillingPause')
 const { section } = view
 const { t } = view.labels
 const escape = closesOnEscape(() => section.closePause())

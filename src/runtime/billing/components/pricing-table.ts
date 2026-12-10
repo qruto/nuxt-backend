@@ -159,7 +159,7 @@ export type PlanAction
     | { kind: 'button', intent: string, idle: string, busy: string, run: () => unknown, trial?: boolean, unavailable?: boolean }
 
 /** What `<PricingTable>` hands its packaged parts beside their props. */
-export interface PricingView {
+export interface PricingTableContext {
   labels: UseLabelsReturn<'pricing'>
   context: ComputedRef<PricingSlotContext>
   /** The table's slots a packaged part renders through when the app fills them. */
@@ -188,16 +188,16 @@ export interface PricingView {
   offersTrial: (plan: ResolvedPlan) => boolean
 }
 
-const PRICING_VIEW: InjectionKey<PricingView> = Symbol('nuxt-backend:pricing')
+const PRICING_TABLE_CONTEXT: InjectionKey<PricingTableContext> = Symbol('nuxt-backend:pricing')
 
 /** @internal */
-export function providePricingView(view: PricingView): void {
-  provide(PRICING_VIEW, view)
+export function providePricingTableContext(view: PricingTableContext): void {
+  provide(PRICING_TABLE_CONTEXT, view)
 }
 
 /** @internal */
-export function usePricingView(part: string): PricingView {
-  const view = inject(PRICING_VIEW, null)
+export function injectPricingTableContext(part: string): PricingTableContext {
+  const view = inject(PRICING_TABLE_CONTEXT, null)
   if (!view) throw new Error(`[nuxt-backend] <${part}> renders inside <PricingTable>. To build pricing of your own, use usePricing() and its bindings.`)
   return view
 }

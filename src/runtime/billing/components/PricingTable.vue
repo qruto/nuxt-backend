@@ -20,7 +20,7 @@ import { useMeterUnit } from '../utils/meter-unit'
 import { pricingBindings, shownInterval } from '../utils/pricing-bindings'
 import { pricingCheckout } from '../utils/pricing-checkout'
 import type { CreditPack, PricingContact, PricingPlan } from '../../config'
-import { providePricingView, type PlanAction, type PlanTrial, type PricingSlotContext, type PricingTableSlots, type ResolvedPack, type ResolvedPlan } from './pricing-table'
+import { providePricingTableContext, type PlanAction, type PlanTrial, type PricingSlotContext, type PricingTableSlots, type ResolvedPack, type ResolvedPlan } from './pricing-table'
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
 
 /**
@@ -506,7 +506,7 @@ function promotionOff(offer: PricedOffer, currency: string): string {
   return formatPercent(percent / 100, 2, locale.value)
 }
 
-providePricingView({
+providePricingTableContext({
   labels,
   context,
   slots,

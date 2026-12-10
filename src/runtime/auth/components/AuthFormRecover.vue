@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { AuthFormRecoverProps } from '../../parts'
-import { fieldState, useAuthFormView } from './auth-form'
+import { fieldState, injectAuthFormContext } from './auth-form'
 
 /**
  * `<AuthForm>`'s recovery step, for a passkey-only account that lost its
@@ -9,7 +9,7 @@ import { fieldState, useAuthFormView } from './auth-form'
  */
 defineOptions({ name: 'AuthFormRecover' })
 defineProps<AuthFormRecoverProps>()
-const view = useAuthFormView('AuthFormRecover')
+const view = injectAuthFormContext('AuthFormRecover')
 const { t } = view.labels
 </script>
 

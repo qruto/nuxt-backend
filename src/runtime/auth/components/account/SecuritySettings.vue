@@ -13,7 +13,7 @@ import { DATE_AND_TIME, formatDate } from '../../../core/utils/format'
 import { useSettingsMessage } from '../../utils/settings-message'
 import ConfirmDialog from '../../../core/components/ConfirmDialog.vue'
 import { useSignInAlertsState } from './security-alerts'
-import { provideSecurityView, type SecuritySection, type SecuritySettingsSlots, type SecuritySlotContext } from './security-settings'
+import { provideSecuritySettingsContext, type SecuritySection, type SecuritySettingsSlots, type SecuritySlotContext } from './security-settings'
 import { type BackendError, failureOf } from '../../../core/utils/backend-error'
 
 /**
@@ -173,7 +173,7 @@ async function forSameAccount<T>(action: () => Promise<T>): Promise<T | undefine
   return accountId() === askedFor ? answer : undefined
 }
 
-provideSecurityView({
+provideSecuritySettingsContext({
   labels,
   context,
   slots,

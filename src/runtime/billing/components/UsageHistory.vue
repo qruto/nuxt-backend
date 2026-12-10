@@ -5,7 +5,7 @@ import { useUsage } from '../composables/use-usage'
 import { usePageTurns } from '../../core/utils/page-turns'
 import { VNodes } from '../../core/utils/vnodes'
 import PagedList from '../../core/components/PagedList.vue'
-import { provideUsageLabels, type UsageHistorySlotContext, type UsageHistorySlots } from './usage-history'
+import { provideUsageHistoryContext, type UsageHistorySlotContext, type UsageHistorySlots } from './usage-history'
 
 /**
  * Metered consumption, event by event, straight from the provider's events
@@ -40,7 +40,7 @@ const slots = defineSlots<UsageHistorySlots>()
 const usage = useUsage({ meter: () => props.meter, limit: () => props.limit })
 const labels = useLabels('usage', () => props.labels)
 const { t, errorMessage } = labels
-provideUsageLabels(labels)
+provideUsageHistoryContext(labels)
 const items = computed(() => usage.events.value ?? [])
 const context = computed<UsageHistorySlotContext>(() => ({
   usage,

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { PricingChangeConfirmProps } from '../../parts'
 import PlanChangeConfirmGroup from './PlanChangeConfirmGroup.vue'
-import { usePricingView } from './pricing-table'
+import { injectPricingTableContext } from './pricing-table'
 
 /**
  * A subscriber's switch to one plan's price, confirmed in one step: the
@@ -11,7 +11,7 @@ import { usePricingView } from './pricing-table'
  */
 defineOptions({ name: 'PricingChangeConfirm' })
 const props = defineProps<PricingChangeConfirmProps>()
-const view = usePricingView('PricingChangeConfirm')
+const view = injectPricingTableContext('PricingChangeConfirm')
 </script>
 
 <template>

@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { busyAttributes } from '../../../core/a11y'
 import type { SecurityAlertsProps } from '../../../parts'
 import { alertDevice, type SignInAlert } from './security-alerts'
-import { useSecurityView } from './security-settings'
+import { injectSecuritySettingsContext } from './security-settings'
 
 /**
  * `<SecuritySettings>`'s Alerts section: the account's latest sign-ins from
@@ -13,7 +13,7 @@ import { useSecurityView } from './security-settings'
  */
 defineOptions({ name: 'SecurityAlerts' })
 const props = defineProps<SecurityAlertsProps>()
-const view = useSecurityView('SecurityAlerts')
+const view = injectSecuritySettingsContext('SecurityAlerts')
 const { t, errorMessage } = view.labels
 
 const list = computed(() => props.alerts.alerts.value ?? [])

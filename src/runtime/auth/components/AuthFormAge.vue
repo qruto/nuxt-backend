@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { AuthFormAgeProps } from '../../parts'
-import { fieldState, useAuthFormView } from './auth-form'
+import { fieldState, injectAuthFormContext } from './auth-form'
 
 /**
  * `<AuthForm>`'s age step, for a new address when the app sets a minimum
@@ -8,7 +8,7 @@ import { fieldState, useAuthFormView } from './auth-form'
  */
 defineOptions({ name: 'AuthFormAge' })
 defineProps<AuthFormAgeProps>()
-const view = useAuthFormView('AuthFormAge')
+const view = injectAuthFormContext('AuthFormAge')
 const { t } = view.labels
 </script>
 

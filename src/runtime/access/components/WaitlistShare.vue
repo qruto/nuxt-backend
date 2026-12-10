@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { useLabels } from '../../core/composables/use-labels'
 import type { WaitlistShareProps } from '../../parts'
-import { useWaitlistFormView } from './waitlist-form'
+import { injectWaitlistFormContext } from './waitlist-form'
 
 /**
  * A waiting person's share link, inside `WaitlistPlace`: what it does for
@@ -13,7 +13,7 @@ import { useWaitlistFormView } from './waitlist-form'
  */
 defineOptions({ name: 'WaitlistShare' })
 const props = defineProps<WaitlistShareProps>()
-const view = useWaitlistFormView()
+const view = injectWaitlistFormContext()
 
 const { t } = useLabels('waitlist', view.labels)
 const copied = ref(false)

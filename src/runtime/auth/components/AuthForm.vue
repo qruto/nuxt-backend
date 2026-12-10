@@ -4,7 +4,7 @@ import { useLabels, type BackendLabels, type LabelOverrides } from '../../core/c
 import { useLoginFlow, type LoginStep, type UseLoginFlowReturn } from '../composables/use-login-flow'
 import { preparePasskeyPrompt } from '../utils/passkey-prompt'
 import { loginBindings } from '../utils/login-bindings'
-import { provideAuthFormView, useAuthTitle, type AuthFormSlots } from './auth-form'
+import { provideAuthFormContext, useAuthTitle, type AuthFormSlots } from './auth-form'
 import type { BackendError } from '../../core/utils/backend-error'
 
 /**
@@ -132,7 +132,7 @@ const slotFlow: UseLoginFlowReturn = {
   }),
 }
 
-provideAuthFormView({
+provideAuthFormContext({
   labels,
   title,
   passkeys,

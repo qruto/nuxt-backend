@@ -34,7 +34,7 @@ export interface BillingHistorySlots {
 }
 
 /** What `<BillingHistory>` hands `BillingHistoryOrder` beside the order. */
-export interface BillingHistoryView {
+export interface BillingHistoryContext {
   labels: UseLabelsReturn<'history'>
   context: ComputedRef<BillingHistorySlotContext>
   /** Whether a row offers its invoice. */
@@ -43,16 +43,16 @@ export interface BillingHistoryView {
   partId: (key: string, part: string) => string
 }
 
-const HISTORY_VIEW: InjectionKey<BillingHistoryView> = Symbol('nuxt-backend:billing-history')
+const BILLING_HISTORY_CONTEXT: InjectionKey<BillingHistoryContext> = Symbol('nuxt-backend:billing-history')
 
 /** @internal */
-export function provideBillingHistoryView(view: BillingHistoryView): void {
-  provide(HISTORY_VIEW, view)
+export function provideBillingHistoryContext(view: BillingHistoryContext): void {
+  provide(BILLING_HISTORY_CONTEXT, view)
 }
 
 /** @internal */
-export function useBillingHistoryView(part: string): BillingHistoryView {
-  const view = inject(HISTORY_VIEW, null)
+export function injectBillingHistoryContext(part: string): BillingHistoryContext {
+  const view = inject(BILLING_HISTORY_CONTEXT, null)
   if (!view) throw new Error(`[nuxt-backend] <${part}> renders inside <BillingHistory>. To build one of your own, use useOrders().`)
   return view
 }

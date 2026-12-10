@@ -2,12 +2,12 @@
 import { busyAttributes } from '../../../core/a11y'
 import { formatDate } from '../../../core/utils/format'
 import type { AccountExportProps } from '../../../parts'
-import { useAccountDataView } from './account-data'
+import { injectAccountDataContext } from './account-data'
 
 /** `<AccountData>`'s export: what it holds, the newest download link and when it expires, the account's files as zip parts behind links that end with it, and the button that makes one. */
 defineOptions({ name: 'AccountExport' })
 defineProps<AccountExportProps>()
-const view = useAccountDataView('AccountExport')
+const view = injectAccountDataContext('AccountExport')
 const { t, locale } = view.labels
 const { link } = view
 const titleId = `${view.id}-export`

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { LabelGroupOverrides } from '../../core/composables/use-labels'
-import { useModerationTools } from './legal'
+import { useLegalModeration } from './legal'
 
 /**
  * How content is moderated, as the EU Digital Services Act asks a host's
@@ -26,7 +26,7 @@ const props = defineProps<{
   labels?: LabelGroupOverrides<'legal'>
 }>()
 
-const moderation = useModerationTools(() => props.labels)
+const moderation = useLegalModeration(() => props.labels)
 const { t } = moderation
 </script>
 

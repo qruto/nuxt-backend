@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { busyAttributes } from '../../core/a11y'
 import type { AuthFormUndeliverableProps } from '../../parts'
-import { useAuthFormView } from './auth-form'
+import { injectAuthFormContext } from './auth-form'
 
 /**
  * `<AuthForm>`'s step for an address the email provider stopped delivering
@@ -11,7 +11,7 @@ import { useAuthFormView } from './auth-form'
  */
 defineOptions({ name: 'AuthFormUndeliverable' })
 defineProps<AuthFormUndeliverableProps>()
-const view = useAuthFormView('AuthFormUndeliverable')
+const view = injectAuthFormContext('AuthFormUndeliverable')
 const { t } = view.labels
 </script>
 

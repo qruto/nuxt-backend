@@ -4,7 +4,7 @@ import { useLabels, type BackendLabels, type LabelOverrides } from '../../core/c
 import { type ReauthenticationStep, useDialogTurn, useReauthentication } from '../composables/use-reauthentication'
 import { preparePasskeyPrompt } from '../utils/passkey-prompt'
 import { useModalFocus } from '../../core/utils/focus-return'
-import { provideReauthenticateView, type ReauthenticateDialogSlots } from './reauthenticate'
+import { provideReauthenticateDialogContext, type ReauthenticateDialogSlots } from './reauthenticate'
 import type { BackendError } from '../../core/utils/backend-error'
 
 /**
@@ -101,7 +101,7 @@ watch(reauth.error, (failure) => {
   if (failure && open.value) emit('error', failure)
 })
 
-provideReauthenticateView({
+provideReauthenticateDialogContext({
   labels,
   passkeys,
   byPerson: action => () => {

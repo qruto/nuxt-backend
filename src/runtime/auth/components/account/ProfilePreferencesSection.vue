@@ -5,7 +5,7 @@ import { useLabels } from '../../../core/composables/use-labels'
 import type { NotificationChannel } from '../../../../convex/email/notifications/rules'
 import { notificationLabelKey } from '../../../../convex/email/notifications/rules'
 import { useMeterUnit } from '../../../billing/utils/meter-unit'
-import { useProfileView } from './profile-settings'
+import { injectProfileSettingsContext } from './profile-settings'
 
 /**
  * `<ProfileSettings>`'s Email section: the email topics the app declares,
@@ -17,7 +17,7 @@ import { useProfileView } from './profile-settings'
  */
 defineOptions({ name: 'ProfilePreferencesSection' })
 const props = defineProps<ProfilePreferencesSectionProps>()
-const view = useProfileView('ProfilePreferencesSection')
+const view = injectProfileSettingsContext('ProfilePreferencesSection')
 const { t, errorMessage } = useLabels('preferences')
 const notificationWords = useLabels('notifications')
 const unit = useMeterUnit()

@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import type { UseAdminDirectoryReturn } from '../../composables/use-admin-directory'
 import { VNodes } from '../../../core/utils/vnodes'
 import ListPager from '../../../core/components/ListPager.vue'
-import type { AdminListView } from './admin'
+import type { AdminListContext } from './admin'
 
 /**
  * What both admin lists put around their table: the search in a `search`
@@ -14,7 +14,7 @@ import type { AdminListView } from './admin'
  */
 defineOptions({ name: 'AdminListFrame' })
 const props = defineProps<{
-  view: AdminListView<unknown, { loading?: unknown, empty?: unknown, pager?: unknown }>
+  view: AdminListContext<unknown, { loading?: unknown, empty?: unknown, pager?: unknown }>
   admin: UseAdminDirectoryReturn
   /** The rows the list read, `undefined` until the first page lands. */
   rows: readonly unknown[] | undefined

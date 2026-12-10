@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import type { AuthFormEmailProps } from '../../parts'
-import { useAuthFormView } from './auth-form'
+import { injectAuthFormContext } from './auth-form'
 
 /** `<AuthForm>`'s email step: the email field and the button that sends a code. The name is asked once the account exists, at `/welcome`. */
 defineOptions({ name: 'AuthFormEmail' })
 defineProps<AuthFormEmailProps>()
-const view = useAuthFormView('AuthFormEmail')
+const view = injectAuthFormContext('AuthFormEmail')
 const { t } = view.labels
 </script>
 

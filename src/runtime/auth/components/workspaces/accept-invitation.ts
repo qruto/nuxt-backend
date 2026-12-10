@@ -17,23 +17,26 @@ export interface InvitationSlotContext {
 }
 
 /** What `AcceptInvitationActions` receives as `invitation`: the slot context, and which answer is on its way. */
-export interface InvitationView extends InvitationSlotContext {
+export interface AcceptInvitationActionsContext extends InvitationSlotContext {
   answering: 'accept' | 'decline' | null
 }
 
 /** `<AcceptInvitation>`'s slots: one per state, each replacing that state's markup. */
 export type AcceptInvitationSlots = { [State in InvitationState]: (context: InvitationSlotContext) => unknown }
 
-const INVITATION_LABELS: InjectionKey<UseLabelsReturn<'invitation'>> = Symbol('nuxt-backend:invitation')
+/** What `<AcceptInvitation>` hands its packaged parts: its words. */
+export type AcceptInvitationContext = UseLabelsReturn<'invitation'>
+
+const ACCEPT_INVITATION_CONTEXT: InjectionKey<AcceptInvitationContext> = Symbol('nuxt-backend:invitation')
 
 /** @internal */
-export function provideInvitationLabels(labels: UseLabelsReturn<'invitation'>): void {
-  provide(INVITATION_LABELS, labels)
+export function provideAcceptInvitationContext(labels: AcceptInvitationContext): void {
+  provide(ACCEPT_INVITATION_CONTEXT, labels)
 }
 
 /** @internal */
-export function useInvitationLabels(part: string): UseLabelsReturn<'invitation'> {
-  const labels = inject(INVITATION_LABELS, null)
+export function injectAcceptInvitationContext(part: string): AcceptInvitationContext {
+  const labels = inject(ACCEPT_INVITATION_CONTEXT, null)
   if (!labels) throw new Error(`[nuxt-backend] <${part}> renders inside <AcceptInvitation>. To build one of your own, use useWorkspace().`)
   return labels
 }

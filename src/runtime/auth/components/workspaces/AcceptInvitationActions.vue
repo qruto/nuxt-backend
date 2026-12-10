@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { busyAttributes } from '../../../core/a11y'
 import type { AcceptInvitationActionsProps } from '../../../parts'
-import { useInvitationLabels } from './accept-invitation'
+import { injectAcceptInvitationContext } from './accept-invitation'
 
 /** `<AcceptInvitation>`'s answer: accept and decline, each saying so while it is on its way. */
 defineOptions({ name: 'AcceptInvitationActions' })
 defineProps<AcceptInvitationActionsProps>()
-const { t } = useInvitationLabels('AcceptInvitationActions')
+const { t } = injectAcceptInvitationContext('AcceptInvitationActions')
 </script>
 
 <template>

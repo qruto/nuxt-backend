@@ -19,7 +19,7 @@ export interface ReauthenticateDialogSlots {
 }
 
 /** What the dialog hands its packaged parts beside the `flow` prop. */
-export interface ReauthenticateView {
+export interface ReauthenticateDialogContext {
   labels: UseLabelsReturn<'reauthenticate'>
   /** Whether this browser can run a passkey ceremony; `null` until mounted. */
   passkeys: Ref<boolean | null>
@@ -32,16 +32,16 @@ export interface ReauthenticateView {
   errorText: ComputedRef<string | null>
 }
 
-const REAUTHENTICATE_VIEW: InjectionKey<ReauthenticateView> = Symbol('nuxt-backend:reauthenticate')
+const REAUTHENTICATE_DIALOG_CONTEXT: InjectionKey<ReauthenticateDialogContext> = Symbol('nuxt-backend:reauthenticate')
 
 /** @internal */
-export function provideReauthenticateView(view: ReauthenticateView): void {
-  provide(REAUTHENTICATE_VIEW, view)
+export function provideReauthenticateDialogContext(view: ReauthenticateDialogContext): void {
+  provide(REAUTHENTICATE_DIALOG_CONTEXT, view)
 }
 
 /** @internal */
-export function useReauthenticateView(part: string): ReauthenticateView {
-  const view = inject(REAUTHENTICATE_VIEW, null)
+export function injectReauthenticateDialogContext(part: string): ReauthenticateDialogContext {
+  const view = inject(REAUTHENTICATE_DIALOG_CONTEXT, null)
   if (!view) throw new Error(`[nuxt-backend] <${part}> renders inside <ReauthenticateDialog>, which gives it the re-authentication. To build one of your own, use useReauthentication().`)
   return view
 }

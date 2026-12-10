@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { UseAdminDirectoryReturn } from '../../composables/use-admin-directory'
 import { VNodes } from '../../../core/utils/vnodes'
-import type { AdminListView } from './admin'
+import type { AdminListContext } from './admin'
 
 /**
  * What both admin lists put after their table: why the list could not be
@@ -13,7 +13,7 @@ import type { AdminListView } from './admin'
  */
 defineOptions({ name: 'AdminListTail' })
 const props = defineProps<{
-  view: AdminListView<unknown, { error?: unknown, footer?: unknown }>
+  view: AdminListContext<unknown, { error?: unknown, footer?: unknown }>
   admin: UseAdminDirectoryReturn
   /** Whether a drawer is open: its failures show there. */
   open: boolean

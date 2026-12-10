@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { valueLabel } from '../../../core/composables/use-labels'
 import type { ProfileIdentityProps } from '../../../parts'
-import { useProfileView } from './profile-settings'
+import { injectProfileSettingsContext } from './profile-settings'
 
 /** `<ProfileSettings>`'s identity: the avatar's initials, the name and address, and the verification, role and workspace badges. */
 defineOptions({ name: 'ProfileIdentity' })
 defineProps<ProfileIdentityProps>()
-const view = useProfileView('ProfileIdentity')
+const view = injectProfileSettingsContext('ProfileIdentity')
 const { t } = view.labels
 const role = () => valueLabel(view.labels, 'profile', 'roles', view.context.value.role)
 </script>

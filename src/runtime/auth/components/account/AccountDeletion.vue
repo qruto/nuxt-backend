@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { formatDate } from '../../../core/utils/format'
 import type { AccountDeletionProps } from '../../../parts'
-import { useAccountDataView } from './account-data'
+import { injectAccountDataContext } from './account-data'
 
 /**
  * `<AccountData>`'s deletion: the warning, the field to type the account's
@@ -12,7 +12,7 @@ import { useAccountDataView } from './account-data'
  */
 defineOptions({ name: 'AccountDeletion' })
 const props = defineProps<AccountDeletionProps>()
-const view = useAccountDataView('AccountDeletion')
+const view = injectAccountDataContext('AccountDeletion')
 const { t, locale } = view.labels
 const { typed } = view
 const titleId = `${view.id}-delete`

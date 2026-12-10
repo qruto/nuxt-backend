@@ -2,12 +2,12 @@
 import type { AdminUsersTableProps } from '../../../parts'
 import { VNodes } from '../../../core/utils/vnodes'
 import AdminListFrame from './AdminListFrame.vue'
-import { useAdminUsersView } from './admin'
+import { injectAdminUsersContext } from './admin'
 
 /** `<AdminUsers>`' list: the search in a `search` landmark, the accounts as a table, each with its "View", and the pager. */
 defineOptions({ name: 'AdminUsersTable' })
 defineProps<AdminUsersTableProps>()
-const view = useAdminUsersView('AdminUsersTable')
+const view = injectAdminUsersContext('AdminUsersTable')
 const { t } = view.labels
 const nameOf = (user: { name?: string | null, email: string }) => user.name || user.email
 </script>

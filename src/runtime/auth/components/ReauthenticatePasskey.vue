@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { busyAttributes } from '../../core/a11y'
 import type { ReauthenticatePasskeyProps } from '../../parts'
-import { useReauthenticateView } from './reauthenticate'
+import { injectReauthenticateDialogContext } from './reauthenticate'
 
 /** `<ReauthenticateDialog>`'s first step: the passkey button, and the button that emails a code. */
 defineOptions({ name: 'ReauthenticatePasskey' })
 defineProps<ReauthenticatePasskeyProps>()
-const view = useReauthenticateView('ReauthenticatePasskey')
+const view = injectReauthenticateDialogContext('ReauthenticatePasskey')
 const { t } = view.labels
 </script>
 

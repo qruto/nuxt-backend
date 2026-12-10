@@ -14,7 +14,7 @@ import { useSettingsMessage } from '../../utils/settings-message'
 import { workspaceSlug } from '../../utils/slug'
 import type { CreditPack } from '../../../config'
 import { createBillingSection, type PlanSwitchOption } from '../../../billing/components/workspace-billing'
-import { provideWorkspaceSettingsView, type WorkspaceSettingsSection, type WorkspaceSettingsSlotContext, type WorkspaceSettingsSlots } from './workspace-settings'
+import { provideWorkspaceSettingsContext, type WorkspaceSettingsSection, type WorkspaceSettingsSlotContext, type WorkspaceSettingsSlots } from './workspace-settings'
 import { type BackendError, failureOf } from '../../../core/utils/backend-error'
 
 /**
@@ -231,7 +231,7 @@ const context = computed<WorkspaceSettingsSlotContext>(() => ({
   refreshCredits,
 }))
 
-provideWorkspaceSettingsView({ labels, context, slots, newName, partId, section, products, productName })
+provideWorkspaceSettingsContext({ labels, context, slots, newName, partId, section, products, productName })
 
 const loading = computed(() => (billing.subscription.value === undefined && !billing.error.value) || credits.isLoading.value)
 /** What the status announces: what an action waits for, then how it went, and that the plan or the credits are loading. */

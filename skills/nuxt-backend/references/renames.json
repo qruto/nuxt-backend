@@ -41,7 +41,7 @@
       "release": "0.7.0",
       "kind": "function",
       "from": "formatBillingAmount()",
-      "to": "formatMoney()",
+      "to": "formatMoney",
       "change": "renamed",
       "section": "Composables take their subject first, and billing reads one query",
       "scope": [
@@ -203,7 +203,7 @@
       "release": "0.7.0",
       "kind": "composable",
       "from": "useBackendPagePath()",
-      "to": "usePagePath()",
+      "to": "usePagePath",
       "change": "renamed",
       "section": "Composables take their subject first, and billing reads one query",
       "scope": [
@@ -365,7 +365,7 @@
       "release": "0.7.0",
       "kind": "composable",
       "from": "useAccessAdmin()",
-      "to": "useAdminAccess()",
+      "to": "useAdminAccess",
       "change": "renamed",
       "section": "Composables take their subject first, and billing reads one query",
       "scope": [
@@ -383,7 +383,7 @@
       "release": "0.7.0",
       "kind": "composable",
       "from": "useWaitlistAdmin()",
-      "to": "useAdminWaitlist()",
+      "to": "useAdminWaitlist",
       "change": "renamed",
       "section": "Composables take their subject first, and billing reads one query",
       "scope": [
@@ -401,7 +401,7 @@
       "release": "0.7.0",
       "kind": "composable",
       "from": "useFlagAdmin()",
-      "to": "useAdminFlags()",
+      "to": "useAdminFlags",
       "change": "renamed",
       "section": "Composables take their subject first, and billing reads one query",
       "scope": [
@@ -419,7 +419,7 @@
       "release": "0.7.0",
       "kind": "composable",
       "from": "useReferralAdmin()",
-      "to": "useAdminReferrals()",
+      "to": "useAdminReferrals",
       "change": "renamed",
       "section": "Composables take their subject first, and billing reads one query",
       "scope": [
@@ -437,7 +437,7 @@
       "release": "0.7.0",
       "kind": "composable",
       "from": "useAnnouncementsAdmin()",
-      "to": "useAdminAnnouncements()",
+      "to": "useAdminAnnouncements",
       "change": "renamed",
       "section": "Composables take their subject first, and billing reads one query",
       "scope": [
@@ -455,7 +455,7 @@
       "release": "0.7.0",
       "kind": "composable",
       "from": "useInboxAdmin()",
-      "to": "useAdminInbox()",
+      "to": "useAdminInbox",
       "change": "renamed",
       "section": "Composables take their subject first, and billing reads one query",
       "scope": [
@@ -824,6 +824,611 @@
         "layouts/**/*.vue"
       ],
       "match": "<(?:AccessDenied|access-denied)(?:\\s(?:[^>\"']|\"[^\"]*\"|'[^']*')*)?(?<!/)>(?:(?!</(?:AccessDenied|access-denied)>)[\\s\\S])*?(?:#|v-slot:)(?:title|message|actions)\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "useWaitlistFormView()",
+      "to": "injectWaitlistFormContext",
+      "change": "renamed",
+      "section": "Components say what happened, and `error` carries the failure",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\buseWaitlistFormView\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "provideWaitlistFormView(context)",
+      "to": "provideWaitlistFormContext",
+      "note": "the same argument",
+      "change": "renamed",
+      "section": "Components say what happened, and `error` carries the failure",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bprovideWaitlistFormView\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "useAuthFormView(part)",
+      "to": "injectAuthFormContext",
+      "note": "the same argument",
+      "change": "renamed",
+      "section": "Components say what happened, and `error` carries the failure",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\buseAuthFormView\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "provideAuthFormView(context)",
+      "to": "provideAuthFormContext",
+      "note": "the same argument",
+      "change": "renamed",
+      "section": "Components say what happened, and `error` carries the failure",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bprovideAuthFormView\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "useReauthenticateView(part)",
+      "to": "injectReauthenticateDialogContext",
+      "note": "the same argument",
+      "change": "renamed",
+      "section": "Components say what happened, and `error` carries the failure",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\buseReauthenticateView\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "provideReauthenticateView(context)",
+      "to": "provideReauthenticateDialogContext",
+      "note": "the same argument",
+      "change": "renamed",
+      "section": "Components say what happened, and `error` carries the failure",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bprovideReauthenticateView\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "useAccountDataView(part)",
+      "to": "injectAccountDataContext",
+      "note": "the same argument",
+      "change": "renamed",
+      "section": "Components say what happened, and `error` carries the failure",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\buseAccountDataView\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "provideAccountDataView(context)",
+      "to": "provideAccountDataContext",
+      "note": "the same argument",
+      "change": "renamed",
+      "section": "Components say what happened, and `error` carries the failure",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bprovideAccountDataView\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "useProfileView(part)",
+      "to": "injectProfileSettingsContext",
+      "note": "the same argument",
+      "change": "renamed",
+      "section": "Components say what happened, and `error` carries the failure",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\buseProfileView\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "provideProfileView(context)",
+      "to": "provideProfileSettingsContext",
+      "note": "the same argument",
+      "change": "renamed",
+      "section": "Components say what happened, and `error` carries the failure",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bprovideProfileView\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "useSecurityView(part)",
+      "to": "injectSecuritySettingsContext",
+      "note": "the same argument",
+      "change": "renamed",
+      "section": "Components say what happened, and `error` carries the failure",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\buseSecurityView\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "provideSecurityView(context)",
+      "to": "provideSecuritySettingsContext",
+      "note": "the same argument",
+      "change": "renamed",
+      "section": "Components say what happened, and `error` carries the failure",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bprovideSecurityView\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "useAdminUsersView(part)",
+      "to": "injectAdminUsersContext",
+      "note": "the same argument",
+      "change": "renamed",
+      "section": "Components say what happened, and `error` carries the failure",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\buseAdminUsersView\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "provideAdminUsersView(context)",
+      "to": "provideAdminUsersContext",
+      "note": "the same argument",
+      "change": "renamed",
+      "section": "Components say what happened, and `error` carries the failure",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bprovideAdminUsersView\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "useAdminWorkspacesView(part)",
+      "to": "injectAdminWorkspacesContext",
+      "note": "the same argument",
+      "change": "renamed",
+      "section": "Components say what happened, and `error` carries the failure",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\buseAdminWorkspacesView\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "provideAdminWorkspacesView(context)",
+      "to": "provideAdminWorkspacesContext",
+      "note": "the same argument",
+      "change": "renamed",
+      "section": "Components say what happened, and `error` carries the failure",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bprovideAdminWorkspacesView\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "useWorkspaceSettingsView(part)",
+      "to": "injectWorkspaceSettingsContext",
+      "note": "the same argument",
+      "change": "renamed",
+      "section": "Components say what happened, and `error` carries the failure",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\buseWorkspaceSettingsView\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "provideWorkspaceSettingsView(context)",
+      "to": "provideWorkspaceSettingsContext",
+      "note": "the same argument",
+      "change": "renamed",
+      "section": "Components say what happened, and `error` carries the failure",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bprovideWorkspaceSettingsView\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "useBillingHistoryView(part)",
+      "to": "injectBillingHistoryContext",
+      "note": "the same argument",
+      "change": "renamed",
+      "section": "Components say what happened, and `error` carries the failure",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\buseBillingHistoryView\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "provideBillingHistoryView(context)",
+      "to": "provideBillingHistoryContext",
+      "note": "the same argument",
+      "change": "renamed",
+      "section": "Components say what happened, and `error` carries the failure",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bprovideBillingHistoryView\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "usePricingView(part)",
+      "to": "injectPricingTableContext",
+      "note": "the same argument",
+      "change": "renamed",
+      "section": "Components say what happened, and `error` carries the failure",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\busePricingView\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "providePricingView(context)",
+      "to": "providePricingTableContext",
+      "note": "the same argument",
+      "change": "renamed",
+      "section": "Components say what happened, and `error` carries the failure",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bprovidePricingView\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "useContactPoints(labels, except)",
+      "to": "useLegalContactPoints",
+      "note": "the same arguments",
+      "change": "renamed",
+      "section": "Components say what happened, and `error` carries the failure",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\buseContactPoints\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "useModerationTools(labels)",
+      "to": "useLegalModeration",
+      "note": "the same argument",
+      "change": "renamed",
+      "section": "Components say what happened, and `error` carries the failure",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\buseModerationTools\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "useInvitationLabels(part)",
+      "to": "injectAcceptInvitationContext",
+      "change": "renamed",
+      "section": "Components say what happened, and `error` carries the failure",
+      "note": "the same argument",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\buseInvitationLabels\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "provideInvitationLabels(labels)",
+      "to": "provideAcceptInvitationContext",
+      "change": "renamed",
+      "section": "Components say what happened, and `error` carries the failure",
+      "note": "the same argument",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bprovideInvitationLabels\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "useUsageLabels()",
+      "to": "injectUsageHistoryContext",
+      "change": "renamed",
+      "section": "Components say what happened, and `error` carries the failure",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\buseUsageLabels\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "provideUsageLabels(labels)",
+      "to": "provideUsageHistoryContext",
+      "change": "renamed",
+      "section": "Components say what happened, and `error` carries the failure",
+      "note": "the same argument",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bprovideUsageLabels\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "useAuditLabels()",
+      "to": "injectAuditLogContext",
+      "change": "renamed",
+      "section": "Components say what happened, and `error` carries the failure",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\buseAuditLabels\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "provideAuditLabels(labels)",
+      "to": "provideAuditLogContext",
+      "change": "renamed",
+      "section": "Components say what happened, and `error` carries the failure",
+      "note": "the same argument",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bprovideAuditLabels\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "InvitationView",
+      "to": "AcceptInvitationActionsContext",
+      "change": "renamed",
+      "section": "Components say what happened, and `error` carries the failure",
+      "note": "the type of `AcceptInvitationActions`'s `invitation` prop",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bInvitationView\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "AdminListView",
+      "to": "AdminListContext",
+      "change": "renamed",
+      "section": "Components say what happened, and `error` carries the failure",
+      "note": "what `<AdminUsers>` and `<AdminWorkspaces>` hand their parts",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bAdminListView\\b",
+      "auto": true,
       "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
     }
   ]

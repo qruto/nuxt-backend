@@ -5,7 +5,7 @@ import type { LoginStep } from '../composables/use-login-flow'
 import type { AuthFormAgreementProps } from '../../parts'
 import { formatListParts } from '../../core/utils/format'
 import { VNodes } from '../../core/utils/vnodes'
-import { useAuthFormView } from './auth-form'
+import { injectAuthFormContext } from './auth-form'
 
 /**
  * `<AuthForm>`'s agreement line, under the steps that can create an
@@ -15,7 +15,7 @@ import { useAuthFormView } from './auth-form'
  */
 defineOptions({ name: 'AuthFormAgreement' })
 const props = defineProps<AuthFormAgreementProps>()
-const view = useAuthFormView('AuthFormAgreement')
+const view = injectAuthFormContext('AuthFormAgreement')
 const { t, rich, locale } = view.labels
 const { terms } = useConsents()
 

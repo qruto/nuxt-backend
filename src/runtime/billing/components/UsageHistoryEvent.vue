@@ -3,12 +3,12 @@ import { formatDate } from '../../core/utils/format'
 import { useLabels } from '../../core/composables/use-labels'
 import type { UsageHistoryEventProps } from '../../parts'
 import { useMeterUnit } from '../utils/meter-unit'
-import { useUsageLabels } from './usage-history'
+import { injectUsageHistoryContext } from './usage-history'
 
 /** One metered event of `<UsageHistory>`: its time, its name, and the units the meter priced it at. */
 defineOptions({ name: 'UsageHistoryEvent' })
 defineProps<UsageHistoryEventProps>()
-const { t, locale } = useUsageLabels() ?? useLabels('usage')
+const { t, locale } = injectUsageHistoryContext() ?? useLabels('usage')
 const unit = useMeterUnit()
 </script>
 

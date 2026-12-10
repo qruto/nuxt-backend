@@ -382,14 +382,25 @@ export function knownNames(data) {
  * called each one. A plain rename whose new name the package does not have
  * stops the generator, since it would send an agent to a name that isn't
  * there: mark an option or a field `reshaped`, or spell it with its call.
+ * A rename to what a component hands its parts (`injectAuthFormContext`)
+ * is no public name: only a part an app ejected imports it, through
+ * `#backend/runtime`, so it stays out of the list.
  */
 export function renamedNames(data) {
   const plain = /^(?:<\w+>|[a-z_]\w*(?:\(\))?)$/i
   const known = knownNames(data)
-  const renamed = RENAMES.filter(entry => entry.change === 'renamed' && plain.test(entry.from) && entry.to && plain.test(entry.to))
+  const ejected = partNames()
+  const renamed = RENAMES.filter(entry => entry.change === 'renamed' && plain.test(entry.from) && entry.to && plain.test(entry.to) && !ejected.has(bareName(entry.to)))
   const unknown = renamed.filter(entry => !known.has(bareName(entry.to)))
   if (unknown.length > 0) throw new Error(`agent-guidance: a plain rename must lead to a public name, and ${unknown.map(entry => `${entry.from} → ${entry.to}`).join(', ')} does not`)
   return renamed.map(entry => ({ wrong: entry.from, right: entry.to, note: entry.note }))
+}
+
+/** What the runtime's component folders export: the names an ejected part imports through `#backend/runtime`. */
+function partNames() {
+  const runtime = 'src/runtime'
+  const folders = readdirSync(runtime, { recursive: true }).filter(path => /(?:^|[\\/])components(?:[\\/]|$)/.test(path) && statSync(join(runtime, path)).isDirectory())
+  return new Set(folders.flatMap(folder => readdirSync(join(runtime, folder)).filter(name => name.endsWith('.ts')).flatMap(name => [...readFileSync(join(runtime, folder, name), 'utf8').matchAll(/^export (?:function|const|type|interface) (\w+)/gm)].map(match => match[1]))))
 }
 
 /** SKILL.md's wrong-name list: the guesses, one line per kind. */

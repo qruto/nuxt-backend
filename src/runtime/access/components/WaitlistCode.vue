@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { useWaitlistStep } from '../composables/use-waitlist-step'
 import type { WaitlistCodeProps } from '../../parts'
-import { useWaitlistFormView } from './waitlist-form'
+import { injectWaitlistFormContext } from './waitlist-form'
 
 /** `<WaitlistForm>`'s second step: the sign-in code that proves the address (the double opt-in), and the way back to another address. */
 defineOptions({ name: 'WaitlistCode' })
 const props = defineProps<WaitlistCodeProps>()
-const view = useWaitlistFormView()
+const view = injectWaitlistFormContext()
 
 const { t, id, errorText, busy } = useWaitlistStep(props.waitlist, view.labels)
 </script>

@@ -5,12 +5,12 @@ import { formatDate } from '../../core/utils/format'
 import { formatMoney } from '../composables/use-billing'
 import { valueLabel } from '../../core/composables/use-labels'
 import type { BillingHistoryOrderProps } from '../../parts'
-import { useBillingHistoryView } from './billing-history'
+import { injectBillingHistoryContext } from './billing-history'
 
 /** One charge of `<BillingHistory>`: its date, description, amount and status, and its invoice once the provider finalized one. */
 defineOptions({ name: 'BillingHistoryOrder' })
 const props = defineProps<BillingHistoryOrderProps>()
-const view = useBillingHistoryView('BillingHistoryOrder')
+const view = injectBillingHistoryContext('BillingHistoryOrder')
 const { labels } = view
 const { t, locale } = labels
 const busy = computed(() => view.context.value.pending === props.order.id)

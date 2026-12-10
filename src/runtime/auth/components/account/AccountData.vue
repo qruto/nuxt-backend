@@ -4,7 +4,7 @@ import { type AccountExport, useAccount } from '../../composables/use-account'
 import { type BackendLabels, type LabelOverrides, useLabels } from '../../../core/composables/use-labels'
 import { useReauthentication } from '../../composables/use-reauthentication'
 import { useAuthSession } from '../../utils/auth-session'
-import { type AccountDataSection, type AccountDataSlotContext, type AccountDataSlots, provideAccountDataView } from './account-data'
+import { type AccountDataSection, type AccountDataSlotContext, type AccountDataSlots, provideAccountDataContext } from './account-data'
 import { type BackendError, failureOf } from '../../../core/utils/backend-error'
 
 /**
@@ -118,7 +118,7 @@ const context = computed<AccountDataSlotContext>(() => ({
   keepAccount,
 }))
 
-provideAccountDataView({ labels, context, id, typed, mismatched, link })
+provideAccountDataContext({ labels, context, id, typed, mismatched, link })
 
 // In the template: An administrator's visit: neither control is theirs.
 </script>

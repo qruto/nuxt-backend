@@ -2,7 +2,7 @@
 import { watch } from 'vue'
 import type { LabelGroupOverrides } from '../../core/composables/use-labels'
 import { useWaitlist, type UseWaitlistReturn, type WaitlistPlace } from '../composables/use-waitlist'
-import { provideWaitlistFormView, type WaitlistFormSlots } from './waitlist-form'
+import { provideWaitlistFormContext, type WaitlistFormSlots } from './waitlist-form'
 import type { BackendError } from '../../core/utils/backend-error'
 
 /**
@@ -80,7 +80,7 @@ const steps: UseWaitlistReturn = {
   },
 }
 
-provideWaitlistFormView({
+provideWaitlistFormContext({
   labels: () => props.labels,
   questionLabels: () => props.questionLabels,
 })

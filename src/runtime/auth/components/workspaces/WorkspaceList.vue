@@ -2,12 +2,12 @@
 import { busyAttributes } from '../../../core/a11y'
 import type { WorkspaceListProps } from '../../../parts'
 import { VNodes } from '../../../core/utils/vnodes'
-import { useWorkspaceSettingsView } from './workspace-settings'
+import { injectWorkspaceSettingsContext } from './workspace-settings'
 
 /** `<WorkspaceSettings>`'s workspaces: the list, each row with its switch button, and the form that creates one. */
 defineOptions({ name: 'WorkspaceList' })
 defineProps<WorkspaceListProps>()
-const view = useWorkspaceSettingsView('WorkspaceList')
+const view = injectWorkspaceSettingsContext('WorkspaceList')
 const { t } = view.labels
 const { newName } = view
 // The row is named by the workspace's name and slug (two workspaces may

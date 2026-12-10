@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { busyAttributes } from '../../../core/a11y'
 import type { ProfileEmailSectionProps } from '../../../parts'
-import { useProfileView } from './profile-settings'
+import { injectProfileSettingsContext } from './profile-settings'
 
 /**
  * `<ProfileSettings>`'s email change, by a code from each address: the new
@@ -11,7 +11,7 @@ import { useProfileView } from './profile-settings'
  */
 defineOptions({ name: 'ProfileEmailSection' })
 const props = defineProps<ProfileEmailSectionProps>()
-const view = useProfileView('ProfileEmailSection')
+const view = injectProfileSettingsContext('ProfileEmailSection')
 const { t } = view.labels
 const hintId = `${view.id}-hint`
 

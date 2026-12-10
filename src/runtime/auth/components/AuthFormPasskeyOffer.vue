@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { busyAttributes } from '../../core/a11y'
 import type { AuthFormPasskeyOfferProps } from '../../parts'
-import { useAuthFormView } from './auth-form'
+import { injectAuthFormContext } from './auth-form'
 
 /**
  * `<AuthForm>`'s offer to save a passkey after a code sign-in: the person is
@@ -11,7 +11,7 @@ import { useAuthFormView } from './auth-form'
  */
 defineOptions({ name: 'AuthFormPasskeyOffer' })
 defineProps<AuthFormPasskeyOfferProps>()
-const view = useAuthFormView('AuthFormPasskeyOffer')
+const view = injectAuthFormContext('AuthFormPasskeyOffer')
 const { t } = view.labels
 </script>
 
