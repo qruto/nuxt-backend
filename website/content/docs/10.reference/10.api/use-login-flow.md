@@ -45,8 +45,8 @@ navigation:
 | <a id="trustdevice"></a> `trustDevice` | `Ref`\<`boolean`\> | Whether this browser skips the `two-factor` step for thirty days once the code checks. |
 | <a id="passkeyrequired"></a> `passkeyRequired` | `ComputedRef`\<`boolean`\> | `true` on `passkey-offer` after a recovery: a passkey must be saved, and `skipPasskey()` does nothing. |
 | <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while a step's call runs. |
-| <a id="error"></a> `error` | `Ref`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last step failed, or `null`: `invalid_input` on `email` for an address `validateEmail` refused, `rate_limited`, `forbidden` with reason `banned` for a banned account, … Set it to `null` to clear it. |
-| <a id="retryafter"></a> `retryAfter` | `Ref`\<`number` \| `null`\> | Seconds until a rate-limited step can be retried, for a countdown next to `error`; `null` when the last failure was not a rate limit or gave no wait. |
+| <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last step failed, or `null`: `invalid_input` on `email` for an address `validateEmail` refused, `rate_limited`, `forbidden` with reason `banned` for a banned account, … `reset()` clears it. |
+| <a id="retryafter"></a> `retryAfter` | `ComputedRef`\<`number` \| `null`\> | Seconds until a rate-limited step can be retried, for a countdown next to `error`; `null` when the last failure was not a rate limit or gave no wait. |
 | <a id="emailvalid"></a> `emailValid` | `ComputedRef`\<`boolean`\> | Whether the current email passes `validateEmail`. |
 | <a id="signinwithpasskey"></a> `signInWithPasskey` | () => `Promise`\<`void`\> | Sign in with a passkey already saved on this device, through the browser's passkey prompt. |
 | <a id="sendcode"></a> `sendCode` | () => `Promise`\<`void`\> | Email an OTP code to `email` → `verify-code`, or `undeliverable` when the email provider stopped delivering to the address. |

@@ -207,6 +207,7 @@ The attributes and handlers custom markup spreads on its elements.
 | <a id="place"></a> `place` | `ComputedRef`\< \| [`WaitlistStatusView`](#waitliststatusview) \| [`WaitlistPlace`](#waitlistplace) \| `undefined`\> | The person's standing once their code checked (or a status link was opened), live: `undefined` before that. |
 | <a id="sharelink"></a> `shareLink` | `ComputedRef`\<`string` \| `null`\> | The link a waiting person shares: `shareTo` on the page's own origin (on the server, the request's own host, never a forwarded one), with their code as `?ref=<shareCode>`, which a join there carries. `null` until the place is a waiting one with a code. |
 | <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` while a status token's place is first read. |
+| <a id="isready"></a> `isReady` | `ComputedRef`\<`boolean`\> | `true` once the first read has landed without an error, telling "nothing yet" from "nothing". |
 | <a id="linkchecked"></a> `linkChecked` | `Readonly`\<`Ref`\<`boolean`\>\> | `true` once the page has looked for a status link: on mount with `statusLink`, as only the browser reads the fragment, so the server renders a wait; from the start without it. |
 | <a id="left"></a> `left` | `Readonly`\<`Ref`\<`boolean`\>\> | `true` once `leave` took the person off the list, until a code checks or a status link is read again. |
 | <a id="signedin"></a> `signedIn` | `Ref`\<`boolean`\> | `true` once the code signed the person in instead: they hold a ticket, or the app is no longer in early access. |
@@ -216,8 +217,8 @@ The attributes and handlers custom markup spreads on its elements.
 | <a id="leave"></a> `leave` | () => `Promise`\<`void`\> | Leave the list: the entry and the launch-news contact are removed → `join`. Never rejects. |
 | <a id="back"></a> `back` | () => `void` | Back from `verify` to `join`. |
 | <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while a step's call runs. |
-| <a id="error"></a> `error` | `Ref`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last step failed, or `null`. |
-| <a id="retryafter"></a> `retryAfter` | `Ref`\<`number` \| `null`\> | Seconds until a rate-limited step can be retried; `null` for any other failure. |
+| <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last step failed, or `null`. |
+| <a id="retryafter"></a> `retryAfter` | `ComputedRef`\<`number` \| `null`\> | Seconds until a rate-limited step can be retried; `null` for any other failure. |
 | <a id="bind"></a> `bind` | [`WaitlistBindings`](#waitlistbindings) | The attributes and handlers for markup of your own. |
 
 ## Type Aliases

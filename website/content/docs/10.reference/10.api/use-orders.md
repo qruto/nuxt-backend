@@ -50,6 +50,7 @@ Per-call options for [UseOrdersReturn.invoice](#invoice).
 | <a id="hasmore"></a> `hasMore` | `ComputedRef`\<`boolean`\> | Whether a further page exists. |
 | <a id="hasprevious"></a> `hasPrevious` | `ComputedRef`\<`boolean`\> | Whether an earlier page exists. |
 | <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | Whether a load is in flight. |
+| <a id="isready"></a> `isReady` | `ComputedRef`\<`boolean`\> | `true` once the first read has landed without an error, telling "nothing yet" from "nothing". |
 | <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while `invoice` runs. |
 | <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last `invoice` failed, else why the last load failed, else `null`. Loads never reject. |
 | <a id="refresh"></a> `refresh` | () => `Promise`\<`void`\> | Reload the current page. |

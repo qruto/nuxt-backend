@@ -69,6 +69,7 @@ Per-call options for [UseGiftsReturn.send](#send).
 | <a id="unclaimed"></a> `unclaimed` | `ComputedRef`\<[`ReceivedGift`](/docs/reference/api/use-billing#receivedgift)[]\> | Gifts that are delivered but not yet claimed (ready to receive). |
 | <a id="sent"></a> `sent` | `ComputedRef`\<[`SentGift`](/docs/reference/api/use-billing#sentgift)[] \| `undefined`\> | The gifts the signed-in user sent, newest first: scheduled, delivered, claimed or refunded. `undefined` while loading. |
 | <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` until the gift lists have loaded (always `false` when signed out, and once a read failed). |
+| <a id="isready"></a> `isReady` | `ComputedRef`\<`boolean`\> | `true` once the first read has landed without an error, telling "nothing yet" from "nothing". |
 | <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while a send, a claim or a change to a sent gift runs. |
 | <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last action failed, else why a gift list could not be read, else `null`. |
 | <a id="send"></a> `send` | (`item`, `options`) => `Promise`\<`string`\> | Buy a gift for someone else and open the purchaser's checkout, resolving with its URL: a credit pack by its catalog key, or a plan as a pass with `months`. Rejects on failure, which `error` also holds. |

@@ -64,6 +64,7 @@ The functions re-exported from your `backend/flags.ts`.
 | ------ | ------ | ------ |
 | <a id="isenabled"></a> `isEnabled` | `ComputedRef`\<`boolean`\> | Whether the flag is on for the signed-in person (or the visitor), live. `false` until it is read, and for a flag the app does not declare. |
 | <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` until the flags are first read. |
+| <a id="isready"></a> `isReady` | `ComputedRef`\<`boolean`\> | `true` once the first read has landed without an error, telling "nothing yet" from "nothing". |
 | <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the flags could not be read, else `null`. The read never throws. |
 
 ***
@@ -86,6 +87,7 @@ The functions re-exported from your `backend/flags.ts`.
 | ------ | ------ | ------ |
 | <a id="flags"></a> `flags` | `ComputedRef`\<[`AdminFlag`](/docs/reference/api/flags#adminflag)[] \| `undefined`\> | Every flag with its default and override, the package's own first, live: `[]` for a caller who is no administrator, `undefined` while it is read. |
 | <a id="isloading-1"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` while the list is first read. |
+| <a id="isready-1"></a> `isReady` | `ComputedRef`\<`boolean`\> | `true` once the first read has landed without an error, telling "nothing yet" from "nothing". |
 | <a id="isrefused"></a> `isRefused` | `ComputedRef`\<`boolean`\> | `true` once the list answered that this caller is no administrator. |
 | <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while a change is saved. |
 | <a id="error-1"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last change failed, else why the list could not be read, else `null`. Reads never reject. |

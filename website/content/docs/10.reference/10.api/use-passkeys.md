@@ -30,6 +30,7 @@ navigation:
 | ------ | ------ | ------ |
 | <a id="passkeys"></a> `passkeys` | `ComputedRef`\<[`Passkey`](#passkey)[] \| `undefined`\> | The user's passkeys — `undefined` until the first (client-only) load lands, and after a failed one. |
 | <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` while the list loads. |
+| <a id="isready"></a> `isReady` | `ComputedRef`\<`boolean`\> | `true` once the first read has landed without an error, telling "nothing yet" from "nothing". |
 | <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while `add`, `rename` or `remove` runs. |
 | <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/functions#backenderror) \| `null`\> | Why the last action failed, else why the list could not be loaded, else `null`. An action clears its own failure when the next one starts, and signing out clears it. |
 | <a id="refresh"></a> `refresh` | () => `Promise`\<`void`\> | Reload the list. A load never rejects: a failed one shows in `error`. |
