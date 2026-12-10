@@ -381,7 +381,7 @@ jobs:
           save-cache: ${{ github.ref == 'refs/heads/main' }}
 
       # `pnpm test` without the projects `static` already runs once (`docs`,
-      # `types`): their results do not depend on the OS or the Node version.
+      # `types`, `types-app`): their results do not depend on the OS or the Node version.
       # Coverage, and the thresholds in vitest.config.ts with it, on Linux
       # only: instrumenting the Windows run would measure the same lines again,
       # slower.
@@ -391,7 +391,7 @@ jobs:
           if [ "$RUNNER_OS" = Linux ]; then
             pnpm run test:coverage
           else
-            pnpm exec vitest --run --project '!e2e' --project '!docs' --project '!types'
+            pnpm exec vitest --run --project '!e2e' --project '!docs' --project '!types' --project '!types-app'
           fi
 
       # Handed to the `coverage` job, which holds the upload credential. This

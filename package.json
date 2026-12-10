@@ -223,7 +223,7 @@
     "typecheck:convex": "tsc --noEmit -p tsconfig.convex.json",
     "typecheck:devtools-client": "nuxt typecheck devtools-client-app",
     "test": "vitest --run --project \"!e2e\"",
-    "test:coverage": "vitest --run --coverage --project \"!e2e\" --project \"!docs\" --project \"!types\"",
+    "test:coverage": "vitest --run --coverage --project \"!e2e\" --project \"!docs\" --project \"!types\" --project \"!types-app\"",
     "test:watch": "vitest --watch --project \"!e2e\"",
     "test:types": "pnpm run test:types:lib && node scripts/typecheck-website.mjs && pnpm run typecheck:devtools-client",
     "test:types:lib": "pnpm run dev:prepare:lib && pnpm run typecheck && pnpm run typecheck:convex",
