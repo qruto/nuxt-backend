@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { BackendLabels, LabelOverrides } from '../../core/composables/use-labels'
 import { useWithdrawalButton } from './withdrawal-button'
+import type { BackendError } from '../../core/utils/backend-error'
 
 /**
  * The EU withdrawal button (Consumer Rights Directive Art. 11a,
@@ -25,14 +26,14 @@ const emit = defineEmits({
   /** The withdrawal was received, at this time (epoch ms). */
   withdrawn: (_at: number) => true,
   /** It failed: the words the button shows. */
-  error: (_message: string) => true,
+  error: (_error: BackendError) => true,
 })
 defineSlots<Record<string, never>>()
 
 const withdrawal = useWithdrawalButton({
   labels: () => props.labels,
   onWithdrawn: at => emit('withdrawn', at),
-  onError: message => emit('error', message),
+  onError: failure => emit('error', failure),
 })
 const { t } = withdrawal.labels
 </script>

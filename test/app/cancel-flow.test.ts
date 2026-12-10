@@ -162,7 +162,7 @@ describe('<CancelFlow>', () => {
     const error = part(wrapper, 'error')
     expect(error.attributes('role')).toBe('alert')
     expect(error.text()).not.toBe('')
-    expect(wrapper.emitted('error')).toEqual([[error.text()]])
+    expect(wrapper.emitted('error')).toEqual([[expect.objectContaining({ message: error.text() })]])
     expect(part(wrapper, 'root').attributes('data-step')).toBe('question')
 
     // Something that is no error at all reads as the flow's own sentence.

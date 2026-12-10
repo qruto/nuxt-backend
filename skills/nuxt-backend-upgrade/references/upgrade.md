@@ -82,3 +82,19 @@ agent files and skills.
 | `useFlag(key, options)` | `useFlag(key, options)` | reshaped | returns one `ComputedRef<boolean>` where 0.6 returned `{ isEnabled, isLoading, error }`: read the ref itself |
 | `listError` | `error` | removed | `useSessions()` returns one `error`, the latest failure: a read that fails after an action did takes it over |
 | `useExperiment()` | — | removed | A/B experiments are cut |
+
+## [Components say what happened, and `error` carries the failure](https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `<AuthForm @success>` | `<AuthForm @signed-in>` | renamed |  |
+| `@step` | `@step-changed` | renamed | on `<AuthForm>`, `<ReauthenticateDialog>` and `<OnboardingFlow>` |
+| `<ReauthenticateDialog @cancelled>` | `<ReauthenticateDialog @canceled>` | renamed | American spelling, as `<CancelFlow>`'s `canceled` |
+| `<OnboardingFlow @done>` | `<OnboardingFlow @completed>` | renamed |  |
+| `<HowDidYouHear @done>` | `<HowDidYouHear @answered>` | renamed | it still carries the answer, `null` when skipped |
+| `<CancelFlow @close>` | `<CancelFlow @closed>` | renamed |  |
+| `@checkout` | `@checkout-opened` | renamed | on `<PricingTable>` (with the URL) and `<GiftForm>` |
+| `<BillingHistory @invoice>` | `<BillingHistory @invoice-opened>` | renamed | it still carries the URL |
+| `@error` | `@error` | reshaped | a component's `error` event carries the `BackendError`, `{ code, data, message }`, where it carried the sentence: read `error.message` for the words |
+| `<Gate> #placeholder` | `<Gate> #loading` | renamed | the slot for while the checks load |
+| `<AccessDenied> #title, #message, #actions` | `<AccessDenied> #header, #default, #footer` | renamed | the heading, why, and the ways on |

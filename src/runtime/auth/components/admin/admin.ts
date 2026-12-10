@@ -5,6 +5,7 @@ import type { UseLabelsReturn } from '../../../core/composables/use-labels'
 import { focusedIn, returnFocus } from '../../../core/utils/focus-return'
 import { type SettingsMessage, useSettingsMessage } from '../../utils/settings-message'
 import type { PageTurns } from '../../../core/utils/page-turns'
+import { type BackendError, failureOf } from '../../../core/utils/backend-error'
 
 /** One account in `<AdminUsers>`' list, as `AdminUserDrawer` receives it. */
 export type AdminUserRow = AdminUser
@@ -161,7 +162,7 @@ export const BAN_DURATIONS = { day: 86_400, week: 604_800, month: 2_592_000, for
 export interface AdminListOptions {
   labels: UseLabelsReturn<'admin'>
   /** Tell the component's \`error\` listener why an action failed. */
-  onError: (message: string) => void
+  onError: (error: BackendError) => void
 }
 
 /**
@@ -226,7 +227,7 @@ export function useAdminList(options: AdminListOptions) {
     }
     catch (cause) {
       note.value = { ok: false, text: () => options.labels.errorMessage(cause) }
-      options.onError(message.value!.text)
+      options.onError(failureOf(cause))
       return false
     }
     finally {

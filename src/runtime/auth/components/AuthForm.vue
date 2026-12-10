@@ -5,6 +5,7 @@ import { useLoginFlow, type LoginStep, type UseLoginFlowReturn } from '../compos
 import { preparePasskeyPrompt } from '../utils/passkey-prompt'
 import { loginBindings } from '../utils/login-bindings'
 import { provideAuthFormView, useAuthTitle, type AuthFormSlots } from './auth-form'
+import type { BackendError } from '../../core/utils/backend-error'
 
 /**
  * The complete passwordless sign-in flow (passkeys + email OTP) in one
@@ -37,8 +38,8 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits({
   'signed-in': () => true,
-  /** A step failed: the sentence `error.message` holds. */
-  'error': (_message: string) => true,
+  /** A step failed: its `BackendError`, whose `message` the form shows. */
+  'error': (_error: BackendError) => true,
   'step-changed': (_step: LoginStep) => true,
 })
 const slots = defineSlots<AuthFormSlots>()
@@ -95,8 +96,8 @@ watch(flow.step, (value) => {
 })
 // The sentence the form shows, in the reader's language.
 const errorText = computed(() => (flow.error.value ? labels.errorMessage(flow.error.value) : null))
-watch(errorText, (value) => {
-  if (value) emit('error', value)
+watch(flow.error, (failure) => {
+  if (failure) emit('error', failure)
 })
 
 const ids = { error: `${id}-error`, sent: `${id}-sent`, lastUsed: `${id}-last-used` }

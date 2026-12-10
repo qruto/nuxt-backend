@@ -8,6 +8,7 @@ import { useReauthentication } from '../../composables/use-reauthentication'
 import { usePageTurns } from '../../../core/utils/page-turns'
 import AdminListTail from './AdminListTail.vue'
 import { type AdminWorkspacesSlotContext, type AdminWorkspacesSlots, provideAdminWorkspacesView, useAdminList } from './admin'
+import type { BackendError } from '../../../core/utils/backend-error'
 
 /**
  * Every workspace of the app, read-only, for its administrators: a search
@@ -39,7 +40,7 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits({
   impersonated: (_userId: string, _workspaceId: string) => true,
-  error: (_message: string) => true,
+  error: (_error: BackendError) => true,
 })
 const slots = defineSlots<AdminWorkspacesSlots>()
 
@@ -47,7 +48,7 @@ const labels = useLabels('admin', () => props.labels)
 const { t, errorMessage, locale } = labels
 const { withReauthentication } = useReauthentication()
 const id = useId()
-const list = useAdminList({ labels, onError: message => emit('error', message) })
+const list = useAdminList({ labels, onError: failure => emit('error', failure) })
 const { selected } = list
 const admin = useAdminDirectory({ list: 'workspaces', search: list.search, limit: () => props.limit, workspaceId: selected })
 const items = computed(() => admin.workspaces.value ?? [])

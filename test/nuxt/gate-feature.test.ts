@@ -36,7 +36,7 @@ async function mountBoundary(props: { feature?: string | string[] }, extra: Reco
       return () => h(Gate, props, {
         default: () => h('p', { 'data-slot': 'allowed' }, 'allowed'),
         fallback: () => h('p', { 'data-slot': 'fallback' }, 'fallback'),
-        placeholder: () => h('p', { 'data-slot': 'placeholder' }, 'loading'),
+        loading: () => h('p', { 'data-slot': 'loading' }, 'loading'),
         ...extra,
       })
     },
@@ -56,7 +56,7 @@ afterEach(() => {
 
 describe('<Gate feature>', () => {
   it('shows the placeholder until the features load', async () => {
-    expect(shown(await mountBoundary({ feature: 'premium' }))).toBe('placeholder')
+    expect(shown(await mountBoundary({ feature: 'premium' }))).toBe('loading')
   })
 
   it('shows neither the content nor the upsell when the features cannot be read: nothing, else the error slot', async () => {

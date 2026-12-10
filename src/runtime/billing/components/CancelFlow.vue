@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import type { BackendLabels, LabelOverrides } from '../../core/composables/use-labels'
 import { type CancelFlowSlots, useCancelFlow } from './cancel-flow'
+import type { BackendError } from '../../core/utils/backend-error'
 
 /**
  * Cancelling takes one step; a save offer is one optional step.
@@ -40,8 +41,8 @@ const emit = defineEmits({
   canceled: (_endsAt: number | null) => true,
   /** The plan stays: the offer was accepted, or the cancellation undone. */
   kept: () => true,
-  /** A step failed: the words the flow shows. */
-  error: (_message: string) => true,
+  /** A step failed: its `BackendError`, also on screen. */
+  error: (_error: BackendError) => true,
 })
 defineSlots<CancelFlowSlots>()
 
@@ -50,7 +51,7 @@ const flow = useCancelFlow({
   subscriptionId: () => props.subscriptionId,
   onCanceled: endsAt => emit('canceled', endsAt),
   onKept: () => emit('kept'),
-  onError: message => emit('error', message),
+  onError: failure => emit('error', failure),
 })
 const { t } = flow.labels
 const step = computed(() => flow.step.value)

@@ -141,6 +141,50 @@ describe('the client field renames', () => {
       finds: ['const { isEnabled } = useFlag(\'beta\')', 'const { isEnabled, isLoading } = await useFlag(key, { server: false })', 'await useFlag(\'beta\')', 'if (useFlag(\'beta\').isEnabled.value) open()'],
       skips: ['const flags = useAdminFlags()', 'const isBeta = useFlag(\'beta\')', 'const isBeta = useFlag(key, { server: false })', 'if (useFlag(\'beta\').value) open()', 'const { error } = useSessions()'],
     },
+    '<AuthForm @success>': {
+      finds: ['<AuthForm title="Sign in" @success="go" />', '<AuthForm\n  v-on:success="go"\n/>'],
+      skips: ['<AuthForm @signed-in="go" />', '<UploadField @success="go" />'],
+    },
+    '@step': {
+      finds: ['<AuthForm @step="track" />', '<OnboardingFlow :steps="steps" @step="track" />'],
+      skips: ['<AuthForm @step-changed="track" />', '<Wizard @step="track" />'],
+    },
+    '<ReauthenticateDialog @cancelled>': {
+      finds: ['<ReauthenticateDialog @cancelled="close" />'],
+      skips: ['<ReauthenticateDialog @canceled="close" />'],
+    },
+    '<OnboardingFlow @done>': {
+      finds: ['<OnboardingFlow @done="next" />'],
+      skips: ['<OnboardingFlow @completed="next" />', '<HowDidYouHear @done="next" />'],
+    },
+    '<HowDidYouHear @done>': {
+      finds: ['<HowDidYouHear @done="next" />'],
+      skips: ['<HowDidYouHear @answered="next" />', '<OnboardingFlow @done="next" />'],
+    },
+    '<CancelFlow @close>': {
+      finds: ['<CancelFlow v-if="open" @close="open = false" />'],
+      skips: ['<CancelFlow @closed="open = false" />', '<UModal @close="open = false" />'],
+    },
+    '@checkout': {
+      finds: ['<PricingTable @checkout="open" />', '<GiftForm @checkout="done" />'],
+      skips: ['<PricingTable @checkout-opened="open" />', '<Cart @checkout="pay" />'],
+    },
+    '<BillingHistory @invoice>': {
+      finds: ['<BillingHistory @invoice="open" />'],
+      skips: ['<BillingHistory @invoice-opened="open" />'],
+    },
+    '@error': {
+      finds: ['<AuthForm @error="show" />', '<PricingTable :plans="plans" @error="(message) => toast(message)" />'],
+      skips: ['<UploadField @error="show" />', '<ContactForm @error="show" />'],
+    },
+    '<Gate> #placeholder': {
+      finds: ['<Gate feature="export">\n  <Export />\n  <template #placeholder><Spinner /></template>\n</Gate>'],
+      skips: ['<Gate feature="export">\n  <template #loading><Spinner /></template>\n</Gate>', '<ClientOnly><template #placeholder>…</template></ClientOnly>'],
+    },
+    '<AccessDenied> #title, #message, #actions': {
+      finds: ['<AccessDenied>\n  <template #title>Owners only</template>\n</AccessDenied>', '<AccessDenied reason="workspace">\n  <template v-slot:actions>…</template>\n</AccessDenied>'],
+      skips: ['<AccessDenied>\n  <template #header>Owners only</template>\n</AccessDenied>', '<AccessDenied />\n<UCard><template #title>Hi</template></UCard>'],
+    },
     'useAdmin()': {
       finds: ['const admin = useAdmin({ search })', 'const { users, ban } = useAdmin()'],
       skips: ['const flags = useAdminFlags()', 'const admin = useAdminDirectory({ search })', 'const role = isAdmin(user)'],

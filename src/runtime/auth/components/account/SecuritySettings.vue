@@ -14,6 +14,7 @@ import { useSettingsMessage } from '../../utils/settings-message'
 import ConfirmDialog from '../../../core/components/ConfirmDialog.vue'
 import { useSignInAlertsState } from './security-alerts'
 import { provideSecurityView, type SecuritySection, type SecuritySettingsSlots, type SecuritySlotContext } from './security-settings'
+import { type BackendError, failureOf } from '../../../core/utils/backend-error'
 
 /**
  * Everything that guards the account: passkey management (add / inline
@@ -51,7 +52,7 @@ const emit = defineEmits({
   'session-revoked': (_id: string) => true,
   'sessions-revoked': () => true,
   'signed-out': () => true,
-  'error': (_message: string) => true,
+  'error': (_error: BackendError) => true,
 })
 const slots = defineSlots<SecuritySettingsSlots>()
 
@@ -128,7 +129,7 @@ async function run(key: string, action: () => Promise<unknown>, okText?: () => s
   catch (e) {
     // The sentence the composable's `error` holds for the same failure.
     note.value = { ok: false, text: () => errorMessage(e) }
-    emit('error', message.value!.text)
+    emit('error', failureOf(e))
   }
   finally {
     running.value = running.value.filter(other => other !== key)

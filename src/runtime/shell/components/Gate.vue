@@ -16,7 +16,7 @@ import GateQuota from './GateQuota.vue'
  * or a role in it (`workspace`), a feature of the plan (`feature`), or
  * room left on a quota (`quota`, `amount`). Naming any check also asks for
  * a sign-in, so a signed-out visitor gets the `fallback`. Exactly one slot
- * renders: the content, `fallback` when a check fails, `placeholder` while
+ * renders: the content, `fallback` when a check fails, `loading` while
  * they load (the server render, and the browser until it has hydrated), and
  * `error` when the plan's features or quotas could not be read: never the
  * content, and never the `fallback`, which would tell a subscriber to buy
@@ -80,12 +80,12 @@ const wordsOf = (quota: string) => quota.replace(/[_-]+/g, ' ')
 const neededOf = (amount: number) => Math.max(1, Number.isFinite(amount) ? Math.ceil(amount) : 1)
 const named = () => props.signedIn || props.role !== undefined || (props.workspace !== undefined && props.workspace !== false) || props.feature !== undefined || props.quota !== undefined
 
-const PLACEHOLDER: GateVerdict = { kind: 'placeholder' }
+const LOADING: GateVerdict = { kind: 'loading' }
 const FALLBACK: GateVerdict = { kind: 'fallback' }
 
 /** Who is signed in, and the app-wide role. */
 function session(): GateVerdict | undefined {
-  if (!hydrated.value || auth.isLoading.value) return PLACEHOLDER
+  if (!hydrated.value || auth.isLoading.value) return LOADING
   if (named() && (!auth.isAuthenticated.value || auth.banned.value)) return FALLBACK
   if (props.role !== undefined && !auth.hasRole(props.role)) return FALLBACK
   return undefined
@@ -94,7 +94,7 @@ function session(): GateVerdict | undefined {
 /** The active workspace, and a built-in role in it. */
 function workspaceCheck(content: GateContent): GateVerdict | undefined {
   if (!workspaces) return undefined
-  if (workspaces.isLoading.value) return PLACEHOLDER
+  if (workspaces.isLoading.value) return LOADING
   const current = workspaces.current.value
   if (!current) return FALLBACK
   const required = props.workspace
@@ -106,7 +106,7 @@ function workspaceCheck(content: GateContent): GateVerdict | undefined {
 /** The plan, read: loading and a failed read, each in its own words. */
 function planRead(plan: UseFeaturesReturn): GateVerdict | undefined {
   if (plan.isLoading.value) {
-    if (slots.placeholder !== undefined) return PLACEHOLDER
+    if (slots.loading !== undefined) return LOADING
     return props.quota !== undefined ? { kind: 'quota-loading' } : { kind: 'nothing' }
   }
   const error = plan.error.value
@@ -157,8 +157,8 @@ const verdict = computed<GateVerdict>(() => {
       v-bind="verdict.content"
     />
     <slot
-      v-else-if="verdict.kind === 'placeholder'"
-      name="placeholder"
+      v-else-if="verdict.kind === 'loading'"
+      name="loading"
     />
     <slot
       v-else-if="verdict.kind === 'fallback'"

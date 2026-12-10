@@ -13,6 +13,7 @@ import { holdsFocus, returnFocus } from '../../core/utils/focus-return'
 import { useMeterUnit } from '../../billing/utils/meter-unit'
 import { VNodes } from '../../core/utils/vnodes'
 import { type LowCreditsNoticeContext, turnedOff } from './notices'
+import { type BackendError, failureOf } from '../../core/utils/backend-error'
 
 /**
  * `<BackendNotices>`' running-low nudge: appears once the prepaid credit
@@ -47,7 +48,7 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits({
   'dismissed': () => true,
   'topped-up': (_url: string) => true,
-  'error': (_message: string) => true,
+  'error': (_error: BackendError) => true,
 })
 defineSlots<{
   /** The sentence with the balance. */
@@ -120,7 +121,7 @@ async function topUp(): Promise<void> {
   }
   catch (failure) {
     failed.value = () => labels.errorMessage(failure, t('topUpFailed'))
-    emit('error', failed.value())
+    emit('error', failureOf(failure))
   }
   finally {
     pending.value = false

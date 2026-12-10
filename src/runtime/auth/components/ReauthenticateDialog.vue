@@ -5,6 +5,7 @@ import { type ReauthenticationStep, useDialogTurn, useReauthentication } from '.
 import { preparePasskeyPrompt } from '../utils/passkey-prompt'
 import { useModalFocus } from '../../core/utils/focus-return'
 import { provideReauthenticateView, type ReauthenticateDialogSlots } from './reauthenticate'
+import type { BackendError } from '../../core/utils/backend-error'
 
 /**
  * "Confirm it's you": the dialog a sensitive action opens when the server
@@ -42,8 +43,8 @@ const emit = defineEmits({
   'reauthenticated': () => true,
   /** The person closed it: the waiting action rejects. */
   'canceled': () => true,
-  /** A step failed: the sentence `error.message` holds. */
-  'error': (_message: string) => true,
+  /** A step failed: its `BackendError`, whose `message` the dialog shows. */
+  'error': (_error: BackendError) => true,
   'step-changed': (_step: ReauthenticationStep) => true,
 })
 const slots = defineSlots<ReauthenticateDialogSlots>()
@@ -96,8 +97,8 @@ watch(reauth.step, (step) => {
 })
 
 const errorText = computed(() => (reauth.error.value ? errorMessage(reauth.error.value) : null))
-watch(errorText, (value) => {
-  if (value && open.value) emit('error', value)
+watch(reauth.error, (failure) => {
+  if (failure && open.value) emit('error', failure)
 })
 
 provideReauthenticateView({

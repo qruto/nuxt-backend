@@ -293,7 +293,7 @@ describe('<Gate role>', () => {
   const slots = {
     default: () => h('div', { id: 'granted' }, 'granted'),
     fallback: () => h('div', { id: 'denied' }, 'denied'),
-    placeholder: () => h('div', { id: 'pending' }, 'pending'),
+    loading: () => h('div', { id: 'pending' }, 'pending'),
   }
 
   it('renders placeholder while loading, fallback when signed out', () => {
@@ -487,7 +487,7 @@ describe('<Gate workspace>', () => {
   const slots = {
     default: (props: { workspace?: { name: string } }) => h('div', { id: 'inside' }, props.workspace?.name),
     fallback: () => h('div', { id: 'no-workspace' }),
-    placeholder: () => h('div', { id: 'pending' }),
+    loading: () => h('div', { id: 'pending' }),
   }
 
   it('renders fallback without an active workspace and the slot with one', () => {

@@ -2,7 +2,7 @@
 import { computed, h, onMounted, ref, shallowRef } from 'vue'
 import { useLabels, valueLabel, type BackendLabels, type LabelOverrides } from '../../../core/composables/use-labels'
 import { useWorkspace, type InvitationDetails } from '../../composables/use-workspace'
-import { failureOf, isUnworded } from '../../../core/utils/backend-error'
+import { type BackendError, failureOf, isUnworded } from '../../../core/utils/backend-error'
 import { SingleRoot, VNodes } from '../../../core/utils/vnodes'
 import { provideInvitationLabels, type AcceptInvitationSlots, type InvitationState, type InvitationView } from './accept-invitation'
 
@@ -37,7 +37,7 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits({
   accepted: (_invitation: InvitationDetails) => true,
   declined: (_invitation: InvitationDetails) => true,
-  error: (_message: string) => true,
+  error: (_error: BackendError) => true,
 })
 defineSlots<AcceptInvitationSlots>()
 
@@ -75,7 +75,7 @@ onMounted(async () => {
   catch (error) {
     failed.value = error
     state.value = 'error'
-    emit('error', failure.value)
+    emit('error', failureOf(error))
   }
 })
 
@@ -100,7 +100,7 @@ async function run(action: 'accept' | 'decline'): Promise<void> {
   catch (error) {
     failed.value = error
     state.value = 'error'
-    emit('error', failure.value)
+    emit('error', failureOf(error))
   }
   finally {
     pending.value = false

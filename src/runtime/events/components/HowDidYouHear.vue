@@ -4,6 +4,7 @@ import { type LabelGroupOverrides, useLabels } from '../../core/composables/use-
 import { useHowDidYouHear } from '../composables/use-how-did-you-hear'
 import { busyAttributes } from '../../core/a11y'
 import { type HowDidYouHearSlots, optionKey } from './how-did-you-hear'
+import { type BackendError, failureOf } from '../../core/utils/backend-error'
 
 /**
  * One optional question after sign-up: "How did you hear about us?". The
@@ -35,8 +36,8 @@ const props = defineProps<{
 const emit = defineEmits({
   /** The answer was kept (its name), the question skipped (`null`), or it was answered before. */
   answered: (_answer: string | null) => true,
-  /** Keeping the answer failed: the message, in the person's language. */
-  error: (_message: string) => true,
+  /** Keeping the answer failed: its `BackendError`. */
+  error: (_error: BackendError) => true,
 })
 
 defineSlots<HowDidYouHearSlots>()
@@ -69,7 +70,7 @@ async function finish(skip: boolean): Promise<void> {
     closed.value?.focus()
   }
   catch (error) {
-    emit('error', labels.errorMessage(error))
+    emit('error', failureOf(error))
   }
   finally {
     answering = false

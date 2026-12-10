@@ -31,7 +31,7 @@ async function mountBoundary(props: { feature?: string | string[] }, extra: Reco
     slots: {
       default: () => h('p', { 'data-slot': 'allowed' }, 'allowed'),
       fallback: () => h('p', { 'data-slot': 'fallback' }, 'fallback'),
-      placeholder: () => h('p', { 'data-slot': 'placeholder' }, 'loading'),
+      loading: () => h('p', { 'data-slot': 'loading' }, 'loading'),
       ...extra,
     },
   })
@@ -45,7 +45,7 @@ beforeEach(() => {
 
 describe('<Gate feature>', () => {
   it('shows the placeholder until the features load', async () => {
-    expect(shown(await mountBoundary({ feature: 'premium' }))).toBe('placeholder')
+    expect(shown(await mountBoundary({ feature: 'premium' }))).toBe('loading')
   })
 
   it('shows the content for a granted feature, by its key, or by its benefit id when it has none', async () => {

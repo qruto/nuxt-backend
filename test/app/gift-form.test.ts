@@ -284,7 +284,7 @@ describe('<GiftForm>', () => {
     const input = part(wrapper, 'input-recipient')
     expect(input.attributes('aria-invalid')).toBe('true')
     expect(input.attributes('aria-describedby')).toBe(alert.attributes('id'))
-    expect(wrapper.emitted('error')).toEqual([[alert.text()]])
+    expect(wrapper.emitted('error')).toEqual([[expect.objectContaining({ message: alert.text() })]])
   })
 
   it('asks a visitor to sign in to send, and says a paid gift is on its way', async () => {

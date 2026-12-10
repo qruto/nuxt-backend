@@ -531,7 +531,7 @@ describe('AuthForm', () => {
     const wrapper = mount(AuthForm)
     await wrapper.find('[data-auth="passkey-sign-in"]').trigger('click')
     await vi.waitFor(() => expect(wrapper.find('[data-auth="error"]').text()).toBe('Something went wrong.'))
-    expect(wrapper.emitted('error')).toStrictEqual([['Something went wrong.']])
+    expect(wrapper.emitted('error')).toEqual([[expect.objectContaining({ message: 'Something went wrong.' })]])
   })
 
   it('is busy while a ceremony runs', async () => {

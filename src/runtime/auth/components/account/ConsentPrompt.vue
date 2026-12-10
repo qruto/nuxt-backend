@@ -7,6 +7,7 @@ import { type ConsentAsk, useConsents } from '../../composables/use-consents'
 import ConsentPromptDialog from './ConsentPromptDialog.vue'
 import ConsentPromptStorage from './ConsentPromptStorage.vue'
 import type { ConsentPromptSlots } from './consent-prompt'
+import type { BackendError } from '../../../core/utils/backend-error'
 
 /**
  * Asks for the consents a person has not given at their current version,
@@ -40,7 +41,7 @@ const emit = defineEmits({
   /** A kind was accepted. */
   granted: (_kind: string) => true,
   /** An answer could not be saved; the reason is also on screen. */
-  error: (_message: string) => true,
+  error: (_error: BackendError) => true,
 })
 
 defineSlots<ConsentPromptSlots>()
@@ -82,7 +83,7 @@ async function answering(calls: () => Promise<void>) {
     await calls()
   }
   catch {
-    if (consents.error.value) emit('error', errorMessage(consents.error.value))
+    if (consents.error.value) emit('error', consents.error.value)
   }
   finally {
     saving.value = false
