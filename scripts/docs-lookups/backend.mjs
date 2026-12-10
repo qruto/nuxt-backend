@@ -6,6 +6,8 @@
  * limits and retention windows, each value read from the constant that
  * enforces it.
  */
+import { readdirSync } from 'node:fs'
+import { join } from 'node:path'
 import { HUMAN_PROOF_ROUTE } from '../../src/convex/core/proof.ts'
 import { DEFAULT_AUTH_ROUTE, DEFAULT_HEALTH_PATH, HEALTH_ROUTE, LOCAL_LOG_ROUTE, VISITOR_IP_ROUTE } from '../../src/convex/core/constants.ts'
 import { PUSH_WORKER_URL } from '../../src/convex/email/notifications/web-push.ts'
@@ -25,7 +27,7 @@ import { HELPER_AREAS, tagOf } from './areas.mjs'
 import { code, codes, link, table } from './markdown.mjs'
 import { constDeclaration, entrypoints } from '../lib/surface.mjs'
 import { apiPageOf, pathSlug, areaTitle } from './registry.mjs'
-import { declarationOf, docOf, docText, firstSentence, interfaceFields, namedImports, sourceOf, ts, valueExports } from './source.mjs'
+import { declarationOf, docOf, docText, firstSentence, interfaceFields, namedImports, root, sourceOf, ts, valueExports } from './source.mjs'
 
 // --- Setup helpers -----------------------------------------------------------
 
@@ -102,7 +104,10 @@ export function componentFunctionsTable() {
   return table(['Module', 'Function', 'Kind', 'App code calls it'], rows)
 }
 
-/** The schema's table groups: the export that holds them, and the module that owns them. */
+/** Where the component's tables are declared: one file per domain, composed by schema.ts beside the folder. */
+const SCHEMA_DIR = 'src/convex/components/backend/schema'
+
+/** The schema's table groups: the export that holds them, and the module that owns them. The page lists them in this order. */
 const TABLE_GROUPS = { tables: 'adapter', billingTables: 'billing and gifts', aiTables: 'ai', webhookTables: 'webhooks', emailTables: 'email', maintenanceTables: 'maintenance', auditTables: 'audit', flagTables: 'flags', accountTables: 'account', consentTables: 'consents', inboundTables: 'inbound', accessTables: 'access', waitlistTables: 'waitlist', referralTables: 'referrals', storageTables: 'storage', jobTables: 'jobs', notificationTables: 'notifications', preferenceTables: 'preferences', announcementTables: 'announcements', lifecycleTables: 'lifecycle', monitoringTables: 'monitoring', reportTables: 'reports', suppressionTables: 'suppressions', deviceTables: 'devices', funnelTables: 'funnel' }
 
 /**
@@ -120,12 +125,14 @@ function tableGroupOf(declaration) {
 
 /** One row per table of the component's schema: the module that owns it and its indexes. */
 export function componentTablesTable() {
-  const schema = sourceOf('src/convex/components/backend/schema.ts')
-  const declarations = schema.statements.filter(ts.isVariableStatement).flatMap(statement => statement.declarationList.declarations)
+  const declarations = readdirSync(join(root, SCHEMA_DIR)).filter(file => file.endsWith('.tables.ts')).sort()
+    .flatMap(file => sourceOf(`${SCHEMA_DIR}/${file}`).statements.filter(ts.isVariableStatement).flatMap(statement => statement.declarationList.declarations))
+  // Each file's groups, checked against TABLE_GROUPS, then listed in its order.
+  const groups = new Map(declarations.filter(declaration => tableGroupOf(declaration)).map(declaration => [declaration.name.getText(), declaration]))
   const rows = []
-  for (const declaration of declarations) {
-    const group = tableGroupOf(declaration)
-    if (!group) continue
+  for (const [name, group] of Object.entries(TABLE_GROUPS)) {
+    const declaration = groups.get(name)
+    if (!declaration) continue
     for (const entry of declaration.initializer.properties.filter(ts.isPropertyAssignment)) {
       const indexes = [...entry.initializer.getText().matchAll(/\.index\('(\w+)'/g)].map(([, index]) => index)
       rows.push([code(entry.name.getText()), group, codes(indexes)])

@@ -77,7 +77,7 @@ const ALL = [
   // Backend
   { file: `${BACKEND}/index.md`, region: 'setup-helpers', source: 'package.json and src/templates.ts', render: setupHelpersTable },
   { file: `${BACKEND}/1.component.md`, region: 'component-functions', source: 'src/convex/components/backend/_generated/component.ts', render: componentFunctionsTable },
-  { file: `${BACKEND}/1.component.md`, region: 'component-tables', source: 'src/convex/components/backend/schema.ts', render: componentTablesTable },
+  { file: `${BACKEND}/1.component.md`, region: 'component-tables', source: 'src/convex/components/backend/schema/*.tables.ts', render: componentTablesTable },
   { file: `${BACKEND}/2.http-routes.md`, region: 'deployment-routes', source: 'src/convex/http.ts', render: deploymentRoutesTable },
   { file: `${BACKEND}/2.http-routes.md`, region: 'app-routes', source: 'src/pages/', render: appRoutesTable },
   { file: `${BACKEND}/3.events.md`, region: 'backend-events', source: 'src/convex/events/catalog.ts', render: backendEventsTable },
