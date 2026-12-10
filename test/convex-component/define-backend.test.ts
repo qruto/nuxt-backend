@@ -182,6 +182,8 @@ describe('a domain the options leave out', () => {
     // No `admin.reports`: the report functions are deployed and say what is missing.
     expect(await refusal(t.query(api.backend.getReports, {}))).toMatchObject({ code: 'unavailable', service: 'admin', reason: 'unconfigured' })
     expect(await refusal(t.mutation(api.backend.reportContent, {} as never))).toMatchObject({ code: 'unavailable', service: 'admin', reason: 'unconfigured' })
+    // No `email.contact`: the contact form's public write stores nothing and sends nothing.
+    expect(await refusal(t.action(api.backend.submitContactMessage, { name: 'Ada', email: 'ada@example.com', message: 'Hello there.' }))).toMatchObject({ code: 'unavailable', service: 'email', reason: 'unconfigured' })
   })
 })
 

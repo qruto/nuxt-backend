@@ -293,6 +293,19 @@ describe('the options', () => {
     expect(() => again({ admin: { reports: {} as never } })).toThrow(/`describe` and `hide` are functions/)
   })
 
+  it('deploys the contact form only with `email.contact`: without it the public write refuses, naming the key', () => {
+    expect(namesNeeding('email.contact')).toEqual(['submitContactMessage'])
+    loaded.defineBackend()
+    const fn = registered((loaded.api as Record<string, unknown>).submitContactMessage)
+    expect(loaded.useBackend('a test').forwarded.has('submitContactMessage')).toBe(false)
+    expect(thrownBy(() => fn._handler({}, {}))).toEqual(unconfigured('email'))
+    expect(messageOf(() => fn._handler({}, {}))).toBe('[nuxt-backend] submitContactMessage needs the `email.contact` key in defineBackend (backend/backend.ts).')
+
+    again({ email: { contact: {} } })
+    expect(loaded.useBackend('a test').forwarded.get('submitContactMessage')).toMatchObject({ domain: 'email' })
+    expect(fn._handler).toBe(loaded.useBackend('a test').forwarded.get('submitContactMessage')!.fn._handler)
+  })
+
   it('checks a limit when backend.ts is evaluated, naming it', () => {
     expect(() => loaded.defineBackend({ limits: { noteWrite: { kind: 'leaky bucket', rate: 10, period: 60_000 } as never } })).toThrow('[nuxt-backend] defineBackend: `limits.noteWrite` needs a `kind`: \'token bucket\' or \'fixed window\'.')
     expect(() => loaded.defineBackend({ limits: { noteWrite: { kind: 'token bucket', rate: 0, period: 60_000 } } })).toThrow('[nuxt-backend] defineBackend: `limits.noteWrite` needs a `rate` and a `period` above zero')
@@ -493,8 +506,8 @@ describe('the generated module and its manifest', () => {
   })
 
   it('give every function that is not in every app the key it needs, and the forwarder carries it', () => {
-    expect(GATES.map(gate => gate.needs)).toEqual(['billing', 'ai', 'referrals', 'admin.reports'])
-    expect([...new Set(rows.map(row => row.needs))].sort()).toEqual(['admin.reports', 'ai', 'billing', 'referrals', undefined])
+    expect(GATES.map(gate => gate.needs)).toEqual(['billing', 'ai', 'referrals', 'admin.reports', 'email.contact'])
+    expect([...new Set(rows.map(row => row.needs))].sort()).toEqual(['admin.reports', 'ai', 'billing', 'email.contact', 'referrals', undefined])
     for (const gate of GATES) expect(rows.filter(row => row.needs === gate.needs).length, gate.needs).toBeGreaterThan(0)
     expect(rows.filter(row => row.needs === 'admin.reports').every(row => row.domain === 'admin')).toBe(true)
     const text = read(API_FILE)
@@ -510,8 +523,8 @@ describe('the generated module and its manifest', () => {
     const has = (options: Record<string, unknown>, key: string) => key.split('.').reduce<unknown>((at, part) => (at as Record<string, unknown> | undefined)?.[part], options) !== undefined
     const keys = (options: Record<string, unknown>) => GATES.filter(gate => has(options, gate.needs)).map(gate => gate.needs)
     const { needs, whole } = neededKeys(options => instance('getAuthUser', ...keys(options).map(key => `of.${key}`)))
-    expect([...needs]).toEqual([['of.billing', 'billing'], ['of.ai', 'ai'], ['of.referrals', 'referrals'], ['of.admin.reports', 'admin.reports']])
-    expect([...whole.keys()]).toEqual(['getAuthUser', 'of.billing', 'of.ai', 'of.referrals', 'of.admin.reports'])
+    expect([...needs]).toEqual([['of.billing', 'billing'], ['of.ai', 'ai'], ['of.referrals', 'referrals'], ['of.admin.reports', 'admin.reports'], ['of.email.contact', 'email.contact']])
+    expect([...whole.keys()]).toEqual(['getAuthUser', 'of.billing', 'of.ai', 'of.referrals', 'of.admin.reports', 'of.email.contact'])
     // One that only two keys together build has no key to name.
     expect(() => neededKeys(options => instance('getAuthUser', ...(has(options, 'ai') && has(options, 'referrals') ? ['getReferredCosts'] : []))))
       .toThrow('[packaged-api] getReferredCosts exists only with several keys of GATES set at once: give it a gate of its own.')

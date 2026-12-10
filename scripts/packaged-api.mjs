@@ -82,6 +82,7 @@ export const GATES = [
   { needs: 'ai', options: { billing: {}, ai: {} } },
   { needs: 'referrals', options: { billing: {}, referrals: {} } },
   { needs: 'admin.reports', options: { admin: { reports: { describe: async () => null, hide: async () => {} } } } },
+  { needs: 'email.contact', options: { email: { contact: {} } } },
 ]
 
 /** The variables building the instance reads, cleared for the generator's own builds. */

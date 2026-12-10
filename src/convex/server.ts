@@ -315,6 +315,12 @@ function billingHooks(hooks: BackendHooks = {}): SetupBillingConfig['hooks'] {
   return event ? { 'billing:event': async (ctx, billingEvent) => void await event(ctx as GenericActionCtx<RegisteredDataModel>, billingEvent) } : {}
 }
 
+/** Email's functions as this call deploys them: the contact form is a public write, there only for an app that asks for it with `email.contact`. */
+function emailFunctions(api: Email['api'], options: BackendOptions['email']): object {
+  const { submitContactMessage: _contactForm, ...rest } = api
+  return options?.contact === undefined ? rest : api
+}
+
 /**
  * The whole backend, from one call in `backend/backend.ts`. With no options:
  * sign-in by email code and passkey, accounts, the admin console, email
@@ -401,7 +407,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   collect(forwarded, 'account', account.api)
   collect(forwarded, 'admin', admin.api)
   collect(forwarded, 'webhooks', webhooks.api)
-  collect(forwarded, 'email', email.api)
+  collect(forwarded, 'email', emailFunctions(email.api, options.email))
   collect(forwarded, 'notifications', notifications.api)
   collect(forwarded, 'events', events.api)
   collect(forwarded, 'access', access.api)

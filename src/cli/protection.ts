@@ -27,7 +27,7 @@ export interface ProtectionDoctorInput {
   siteUrl?: string
   /** The app has `backend/waitlist.ts`: its join passes the bot check. */
   waitlist?: boolean
-  /** The app's `backend/email.ts` re-exports `submitContactMessage`: its contact form passes the bot check. */
+  /** `defineBackend` turns the contact form on (`email.contact`), so `submitContactMessage` deploys: its form passes the bot check. */
   contact?: boolean
 }
 
