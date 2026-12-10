@@ -40,7 +40,7 @@ const LIVE_SUBSCRIPTION_STATUSES = new Set(['active', 'trialing', 'past_due', 'p
 
 /** The registered queries and actions `setupBilling` hands the app in `billing.api`. */
 export function createBillingFunctions(
-  { components, config, products, creditMeters, meterNameById, adapter, reads, cache, allowedEntity, requireEntity, throttle, requireAdmin, requireProviderAccess, syncProducts: syncProductsTable }: BillingContext,
+  { components, config, products, creditMeters, meterNameById, adapter, capabilities, reads, cache, allowedEntity, requireEntity, throttle, requireAdmin, requireProviderAccess, syncProducts: syncProductsTable }: BillingContext,
   { refreshEntitlements }: BillingEntitlements,
   { withChanges, updateSubscription, uncancelSubscription, cancelPendingChange, pauseSubscription, resumeSubscription }: BillingSubscriptions,
   { getOrders, getInvoiceUrl, getUsageHistory, refundOrder }: BillingHistory,
@@ -209,14 +209,12 @@ export function createBillingFunctions(
       if (!(await allowedEntity(ctx, BILLING_ACCESS.read))) return null
       // `saveOffers`: the cancel flow has an offer for some reason, so the billing section opens `<CancelFlow>`.
       // `softOptIn`: a paid checkout joins topics with `softOptIn`, so a checkout shows the notice and its box. The paid order joins them on every provider.
-      // `pause`: the provider pauses a plan until a date, so the billing section offers its pause. Polar does; Stripe pauses nothing, Dodo and Creem only until resumed.
-      // `usageHistory`: `getUsageHistory` answers, so `<UsageHistory>` shows: Polar's events API keeps it, the records keep it everywhere else.
+      // `capabilities`: what the provider can do, `BILLING_CAPABILITIES`' column: the billing section offers a pause where `pause` is `until-date`, an invoice where `invoices` is not `none`.
       return {
         canManage: (await allowedEntity(ctx, BILLING_ACCESS.portal)) !== null,
         saveOffers: Object.values(config.lifecycle?.saveOffers ?? {}).some(Boolean),
         softOptIn: Object.values(config.email.preferences?.topics ?? {}).some(topic => topic.softOptIn === true),
-        pause: !adapter,
-        usageHistory: true,
+        capabilities,
       }
     },
   })

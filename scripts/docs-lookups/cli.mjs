@@ -193,6 +193,11 @@ export const FINDING_DOCS = {
     why: 'An orphan meter records spends nobody pays for.',
     fix: 'Grant the meter\'s credits from a plan or a pack, bill it with a usage price, or drop it.',
   },
+  'billing-meter-mirror': {
+    checks: 'Whether the provider\'s meter has every spend the credit ledger recorded over an hour ago, read with one query of the component\'s usage records. The credit ledger keeps the balance; each spend is also sent to the provider\'s meter (`usage.ingest`), retried every ten minutes until it takes it. Where no spend goes to a provider meter (Stripe, Dodo and Creem keep none) it says it does not apply. No finding when the deployment cannot be read.',
+    why: 'Balances stay right, but the provider\'s usage reports and any usage-based price lag behind the ledger until the mirror catches up.',
+    fix: 'Read the `billing.meter_mirror_failed` lines in the deployment\'s logs (`npx convex logs`) for the provider\'s answer: a revoked token or a deleted meter stops the mirror until it is fixed, then it catches up on its own.',
+  },
   'billing-sweep-handle': {
     checks: 'Whether the backend component still holds the gift or referral sweep\'s handle after `backend.ts` dropped the `billing` or `referrals` key, read with one query of the component\'s tables. No finding when the deployment cannot be read or the options cannot be read from the source.',
     why: 'The component wakes the handle\'s function every hour it has work, and that function now refuses with `unavailable`: the sweep fails every hour, and the gifts or rewards it would deliver wait.',

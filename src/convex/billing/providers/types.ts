@@ -14,36 +14,6 @@ export const BILLING_PROVIDER_NAMES: readonly BillingProviderName[] = ['polar', 
 /** The provider's environment: its sandbox (test mode) or production (live mode). */
 export type ProviderEnvironment = 'sandbox' | 'production'
 
-/** What one provider can do through its API, for the doctor, the docs and a refusal that names what is missing. */
-export interface ProviderCapabilities {
-  /** One-time purchases (a comic issue, a credit pack). */
-  oneTime: boolean
-  /** Renewing subscriptions. */
-  subscriptions: boolean
-  /** A hosted page where customers manage payment methods, invoices and cancellation. */
-  customerPortal: boolean
-  /** Moving a subscription to another product, with proration. */
-  changePlan: boolean
-  /** Cancelling at period end, and taking that back before it ends. */
-  cancelAtPeriodEnd: boolean
-  /** Taking a scheduled cancellation back through the API. */
-  uncancel: boolean
-  /** Pausing and resuming a subscription. */
-  pause: boolean
-  /** Refunding an order through the API (every provider refunds from its dashboard). */
-  refundApi: boolean
-  /** A link to, or the bytes of, an order's invoice or receipt. */
-  invoices: boolean
-  /** Discount or promotion codes at checkout. */
-  discountCodes: boolean
-  /** The provider signs the query it appends to the success URL, so the success page can trust its ids. */
-  signedRedirect: boolean
-  /** The provider sells as merchant of record: it is the seller, and files and remits sales tax and VAT. */
-  merchantOfRecord: boolean
-  /** The provider emails receipts and invoices itself. */
-  sendsReceipts: boolean
-}
-
 /**
  * A call a provider's API does not offer: the app shows the dashboard or the portal instead.
  *

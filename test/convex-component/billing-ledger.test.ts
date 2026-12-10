@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 
-import { beforeEach, describe, expect, test } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { convexTest } from 'convex-test'
 import component from 'nuxt-backend/test'
 import schema from '#hub/component-schema'
@@ -148,5 +148,53 @@ describe('the credit grant ledger', () => {
     await t.mutation(ledger.forgetEntity, { entityId: 'w9' })
     const left = await t.run(async ctx => Object.fromEntries(await Promise.all(tables.map(async table => [table, (await ctx.db.query(table).collect() as Array<{ entityId?: string, userId?: string }>).map(row => row.entityId ?? row.userId)]))))
     expect(left).toEqual(Object.fromEntries(tables.map(table => [table, ['other']])))
+  })
+})
+
+describe('the meter mirror\'s records', () => {
+  const records = api.records
+  // convex-test runs a scheduled function on a real timer, so a run due now
+  // could start between a spend and the count. With the timers held still, it
+  // waits: the runs are counted, and none runs. Any function's handle serves.
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+  const runner = 'function://;pipeline:nextEffectAt'
+  const spend = (externalId: string, mirror?: { customerId: string, runner: string }) =>
+    t.mutation(records.recordUsage, { userId: 'w1', meterId: 'credits', name: 'credits', amount: 2, externalId, ...(mirror ? { mirror } : {}) })
+  const waiting = () => t.run(async ctx => (await ctx.db.system.query('_scheduled_functions').collect()).filter(job => job.state.kind === 'pending').length)
+
+  test('queues a spend for the mirror under the entity\'s customer, one run waiting however many spends, and marks what the provider took', async () => {
+    await spend('s1', { customerId: 'cus_1', runner })
+    await spend('s2', { customerId: 'cus_1', runner })
+    // A spend of an entity the provider does not know stays here alone.
+    await spend('s3')
+    // A settle recorded twice queues it once.
+    await spend('s1', { customerId: 'cus_1', runner })
+    expect(await waiting()).toBe(1)
+    expect((await t.query(records.unmirroredUsage, { limit: 10 })).map(row => [row.externalId, row.customerId, row.amount])).toEqual([['s1', 'cus_1', 2], ['s2', 'cus_1', 2]])
+    await t.mutation(records.markMirrored, { externalIds: ['s1'] })
+    expect((await t.query(records.unmirroredUsage, { limit: 10 })).map(row => row.externalId)).toEqual(['s2'])
+    // The usage history reads every spend, mirrored or not.
+    expect((await t.query(records.usageOf, { userId: 'w1', paginationOpts: { numItems: 10, cursor: null } })).page).toHaveLength(3)
+  })
+
+  test('counts the spends left pending past a moment as the drift, with the oldest one\'s time', async () => {
+    // A moment past every spend here: each transaction's clock may step a millisecond on from the test's.
+    const later = Date.now() + 60_000
+    // Nothing spent through the mirror yet: it has nothing to report on.
+    expect(await t.query(records.mirrorDrift, { before: later })).toEqual({ pending: 0, oldestAt: null, mirrored: false })
+    await spend('s3')
+    expect(await t.query(records.mirrorDrift, { before: later })).toEqual({ pending: 0, oldestAt: null, mirrored: false })
+    await spend('s1', { customerId: 'cus_1', runner })
+    const at = (await t.query(records.unmirroredUsage, { limit: 1 }))[0]!.at
+    await spend('s2', { customerId: 'cus_1', runner })
+    expect(await t.query(records.mirrorDrift, { before: later })).toEqual({ pending: 2, oldestAt: at, mirrored: true })
+    expect(await t.query(records.mirrorDrift, { before: at })).toEqual({ pending: 0, oldestAt: null, mirrored: true })
+    await t.mutation(records.markMirrored, { externalIds: ['s1', 's2'] })
+    expect(await t.query(records.mirrorDrift, { before: later })).toEqual({ pending: 0, oldestAt: null, mirrored: true })
   })
 })

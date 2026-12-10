@@ -10,6 +10,7 @@ import type { BillingEntitlements } from './entitlements.js'
 import type { BillingFreePlan, QueueCtx } from './free-plan.js'
 import type { BillingGifts } from './gifts.js'
 import { createLedgerCycle, deliveryCatalogOf } from './ledger-cycle.js'
+import { createLedgerMirror } from './ledger-mirror.js'
 import type { BillingLifecycleOps } from './lifecycle.js'
 import { activityOf, type EffectHandler, type EffectHandlers, type PendingEffect, runEffects } from './pipeline/effects.js'
 import { resyncReads } from './pipeline/deliver.js'
@@ -98,6 +99,7 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
   const runnerReference = makeFunctionReference<'action', Record<string, never>>(RUN_BILLING_EFFECTS_FUNCTION)
   const catalog = deliveryCatalogOf(adapter, freePlan?.productId)
   const cycle = createLedgerCycle(context, adapter, kit.entitlements.refreshEntitlements)
+  const mirror = createLedgerMirror(context)
 
   const recordsOf = (ctx: RunWriteCtx, effect: PendingEffect) => readEffectRecords(ctx, records.effectRecords, effect)
 
@@ -145,6 +147,12 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
   const followSubscription = async (ctx: RunWriteCtx, effect: PendingEffect): Promise<void> => {
     await kit.entitlements.refreshEntitlements(ctx, effect.entityId)
     if (effect.kind === 'subscription.created' && effect.data.status === 'trialing') await kit.customers.recordTrial(ctx, effect.entityId)
+    // A paused plan keeps its features until the period it paid for ends: its plan is written again then.
+    if (effect.kind === 'subscription.paused') {
+      const subscription = (await reads.subscriptions(ctx, effect.entityId)).find(row => row.id === effect.subscriptionId)
+      const periodEnd = subscription?.currentPeriodEnd ? Date.parse(subscription.currentPeriodEnd) : Number.NaN
+      if (Number.isFinite(periodEnd)) await cycle.wakeAt(ctx as QueueCtx, effect.entityId, periodEnd + 1000)
+    }
     if (effect.kind === 'subscription.ended') {
       await kit.freePlan.restartAfterRevoke(ctx as QueueCtx, effect.entityId, { id: effect.subscriptionId ?? '', customerDeleted: false })
       return
@@ -249,6 +257,10 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
         },
       }, handlersOf(ctx))
       if (run.failed > 0) logBackend('error', 'billing.effect_failed', `${run.failed} billing effects ran out of attempts; \`nuxt-backend doctor\` lists them.`)
+      // Then a batch of the meter mirror, where the provider has meters: the same chain of runs takes what is left.
+      const again = await mirror.mirrorBatch(ctx)
+      const self = again === null ? undefined : await runnerHandle()
+      if (again !== null && self) await ctx.runMutation(pipeline.scheduleEffectRunner, { handle: self, at: again })
       return null
     },
   })

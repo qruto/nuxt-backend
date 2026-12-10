@@ -20,12 +20,19 @@ export function createLedgerEntitlements(context: BillingContext, adapter: Billi
   const { cache, freePlan, reads, components } = context
   const ledger = components.backend.ledger
 
-  /** The products the entity's plan is now: its live subscriptions', else the free plan's. */
+  /**
+   * The products the entity's plan is now: its live subscriptions', else the
+   * free plan's. A trial keeps its plan until it ends; a paused plan until
+   * the period it paid for ends, then none until it resumes, whether the
+   * provider pauses until a date or until resumed (`keepsPlan`): the wake at
+   * the period's end writes the plan again.
+   */
   const activeProducts = async (ctx: RunQueryCtx, userId: string): Promise<string[]> => {
     const now = new Date().toISOString()
     const live = (await reads.subscriptions(ctx, userId))
       .filter(subscription => subscription.endedAt == null && LIVE_STATUSES.has(subscription.status)
-        && !(subscription.status === 'trialing' && subscription.trialEnd != null && subscription.trialEnd <= now))
+        && !(subscription.status === 'trialing' && subscription.trialEnd != null && subscription.trialEnd <= now)
+        && !(subscription.status === 'paused' && (subscription.currentPeriodEnd == null || subscription.currentPeriodEnd <= now)))
       .map(subscription => subscription.productId)
     if (live.length > 0) return [...new Set(live)]
     return freePlan ? [freePlan.productId] : []
@@ -74,6 +81,9 @@ export function createLedgerEntitlements(context: BillingContext, adapter: Billi
   }
 
   const forgetEntity: Billing['forgetEntity'] = async (ctx, userId) => {
+    // The invoice PDFs the app's file storage keeps of its orders first: the orders that name them go next.
+    const storage = (ctx as { storage?: { delete: (id: string) => Promise<void> } }).storage
+    if (storage) for (const file of await ctx.runQuery(components.backend.records.invoiceFilesOf, { entityId: userId })) await storage.delete(file).catch(() => {})
     await ctx.runMutation(cache.deleteByUser, { userId })
     await ctx.runMutation(ledger.forgetEntity, { entityId: userId })
   }

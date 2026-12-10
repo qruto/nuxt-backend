@@ -26,7 +26,7 @@ import { GATEWAY_KEY_FIX, GATEWAY_ORDER_UNREAD, gatewayKeyIsTheFix } from './cap
 import { capabilityOfGroup, type CapabilityName } from './capabilities'
 import { billingWebhookSecretHint, collectPreflightFindings } from './preflight'
 import { resolveFunctionsDir } from './scaffold'
-import { backendLayoutFindings, sweepHandleFindings } from './api-doctor'
+import { backendLayoutFindings, billingDeploymentFindings } from './api-doctor'
 import { lockLocation, readLock } from './api-lock'
 import { BACKEND_MODULE, type BackendFile, backendFileName, backendFileOf, setsOption } from './backend-file'
 import { configFileFinding, configPartsOf } from './config-file'
@@ -985,7 +985,7 @@ async function deployedSurfaceFindings(rootDir: string, { prod, deployed, env, l
   // Bot protection: the deployment's names, the keys visible here, and a
   // proof signed with the secret here, which the deployment takes or not.
   const backendFile = await backendFileOf(rootDir)
-  const [routes, pages, protection, site, admins, email, billing, sweeps] = await Promise.all([
+  const [routes, pages, protection, site, admins, email, billing, deployedBilling] = await Promise.all([
     probes && probeSiteUrl
       ? webhookRouteFindings(probeSiteUrl, { ai: servesAiStream(backendFile), wants, prod })
       : [],
@@ -997,13 +997,13 @@ async function deployedSurfaceFindings(rootDir: string, { prod, deployed, env, l
     // The topics, the webhook's events and the key's reach, as the deployment's own email sync reads them (a dry run).
     emailSetupFindings(rootDir, { prod, reachable: reachable && wants('email'), identifiers }),
     wants('billing') ? billingProviderFindings(rootDir, env, { prod, reachable, siteUrl: probeSiteUrl }) : [],
-    // A sweep the component still wakes for a domain backend.ts dropped.
-    reachable && wants('billing') ? sweepHandleFindings(rootDir, { prod }) : [],
+    // A sweep the component still wakes for a domain backend.ts dropped, and the spends the provider's meter has not taken an hour on.
+    reachable && wants('billing') ? billingDeploymentFindings(rootDir, { prod }) : [],
   ])
   return [
     ...routes,
     ...billing,
-    ...sweeps,
+    ...deployedBilling,
     ...protection,
     // The composable function contract.
     ...identifiers && wants('scaffold') ? functionContractFindings(rootDir, identifiers) : [],

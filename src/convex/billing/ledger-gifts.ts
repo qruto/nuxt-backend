@@ -59,7 +59,7 @@ export function createLedgerGifts(context: BillingContext, adapter: BillingAdapt
   const requireSupported = (args: { plan?: string, currency?: string }): void => {
     if (name === 'creem') throw polarOnly(name, 'a gift')
     if (args.plan !== undefined) throw polarOnly(name, 'a plan as a gift')
-    if (args.currency !== undefined && pricesManyCurrencies(adapter.config.definition)) throw polarOnly(name, 'choosing the currency at checkout')
+    if (args.currency !== undefined && pricesManyCurrencies(adapter.config.definition)) context.requireCapability('currencies', 'choose the currency at checkout')
   }
 
   /**

@@ -1,10 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { BillingApi } from '../composables/use-billing'
 import { useLabels, type BackendLabels, type LabelOverrides } from '../../core/composables/use-labels'
 import { useUsage } from '../composables/use-usage'
-import { useBillingAccess } from '../utils/billing-access'
-import { useBackendNamespace } from '../../core/utils/namespace'
 import { usePageTurns } from '../../core/utils/page-turns'
 import { VNodes } from '../../core/utils/vnodes'
 import PagedList from '../../core/components/PagedList.vue'
@@ -41,8 +38,6 @@ defineEmits({})
 const slots = defineSlots<UsageHistorySlots>()
 
 const usage = useUsage({ meter: () => props.meter, limit: () => props.limit })
-// Billing on Stripe, Dodo or Creem keeps no usage history: the panel shows nothing there.
-const { usageHistory } = useBillingAccess(useBackendNamespace<BillingApi>('billing', 'UsageHistory').getBillingAccess)
 const labels = useLabels('usage', () => props.labels)
 const { t, errorMessage } = labels
 provideUsageLabels(labels)
@@ -63,7 +58,6 @@ const heading = computed(() => props.title ?? t('title'))
 
 <template>
   <div
-    v-if="usageHistory"
     data-backend
     data-usage="root"
     :aria-busy="busy ? 'true' : undefined"

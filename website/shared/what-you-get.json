@@ -733,6 +733,10 @@
           "to": "/docs/reference/cli/diagnostics#billing-meter-usage"
         },
         {
+          "name": "billing-meter-mirror",
+          "to": "/docs/reference/cli/diagnostics#billing-meter-mirror"
+        },
+        {
           "name": "billing-sweep-handle",
           "to": "/docs/reference/cli/diagnostics#billing-sweep-handle"
         },
@@ -1725,9 +1729,9 @@
       "kind": "Findings",
       "items": [
         {
-          "name": "119 in all",
+          "name": "120 in all",
           "to": "/docs/reference/cli/diagnostics",
-          "label": "119 findings in all"
+          "label": "120 findings in all"
         }
       ]
     }

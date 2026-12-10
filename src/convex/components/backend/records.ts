@@ -3,6 +3,7 @@ import { v } from 'convex/values'
 import type { Doc } from './_generated/dataModel.js'
 import { mutation, query } from './_generated/server.js'
 import { isOwnerRole } from './billing.js'
+import { scheduleRunner } from './pipeline.js'
 import { billingOrderFields, billingReversalFields, billingSubscriptionFields, vBillingProvider, vOrderStatus } from './schema.js'
 
 // The billing records the app reads where the backend keeps them (Stripe,
@@ -19,7 +20,7 @@ import { billingOrderFields, billingReversalFields, billingSubscriptionFields, v
 const vNullableString = v.union(v.null(), v.string())
 
 export const vSubscriptionRecord = v.object({ ...billingSubscriptionFields, createdAt: v.number() })
-export const vOrderRecord = v.object({ ...billingOrderFields, status: vOrderStatus, refundedAmount: v.number(), refundsRefused: v.optional(v.number()) })
+export const vOrderRecord = v.object({ ...billingOrderFields, status: vOrderStatus, refundedAmount: v.number(), refundsRefused: v.optional(v.number()), invoiceFile: v.optional(v.string()) })
 export const vRefundRecord = v.object({ ...billingReversalFields, entityId: vNullableString, counted: v.number(), requestedBy: v.optional(v.string()) })
 
 /** The most subscriptions an entity's read returns: a live one and its history. */
@@ -159,12 +160,91 @@ export const recordCheckout = mutation({
 
 /** Record a settled spend once, by its reservation's key: the usage history's row. */
 export const recordUsage = mutation({
-  args: { userId: v.string(), meterId: v.string(), name: v.string(), amount: v.number(), externalId: v.string() },
+  args: {
+    userId: v.string(),
+    meterId: v.string(),
+    name: v.string(),
+    amount: v.number(),
+    externalId: v.string(),
+    /** Mirror the spend to the provider's meter, under its customer: the outbox runner (`runner`, its handle) sends it. */
+    mirror: v.optional(v.object({ customerId: v.string(), runner: v.string() })),
+  },
   returns: v.null(),
-  handler: async (ctx, args) => {
+  handler: async (ctx, { mirror, ...args }) => {
     if (await ctx.db.query('billingUsage').withIndex('externalId', q => q.eq('externalId', args.externalId)).first()) return null
-    await ctx.db.insert('billingUsage', { ...args, at: Date.now() })
+    const now = Date.now()
+    await ctx.db.insert('billingUsage', { ...args, at: now, ...(mirror ? { mirror: 'pending' as const, customerId: mirror.customerId } : {}) })
+    if (mirror) await scheduleRunner(ctx, mirror.runner, now)
     return null
+  },
+})
+
+/**
+ * Keep an order's invoice file, once: a second read that stored its own
+ * while the first was on its way gets the first's back, and deletes its own.
+ * Answers the file kept; `null` for an order the records do not hold.
+ */
+export const keepInvoice = mutation({
+  args: { provider: vBillingProvider, orderId: v.string(), file: v.string() },
+  returns: vNullableString,
+  handler: async (ctx, { provider, orderId, file }) => {
+    const row = await ctx.db.query('billingOrders').withIndex('provider_orderId', q => q.eq('provider', provider).eq('orderId', orderId)).unique()
+    if (!row) return null
+    if (row.invoiceFile !== undefined) return row.invoiceFile
+    await ctx.db.patch('billingOrders', row._id, { invoiceFile: file })
+    return file
+  },
+})
+
+/** The invoice files the entity's orders keep, for its erasure to delete from file storage before the orders go. */
+export const invoiceFilesOf = query({
+  args: { entityId: v.string() },
+  returns: v.array(v.string()),
+  handler: async (ctx, { entityId }) => {
+    const files: string[] = []
+    for await (const order of ctx.db.query('billingOrders').withIndex('entityId_paidAt', q => q.eq('entityId', entityId))) {
+      if (order.invoiceFile !== undefined) files.push(order.invoiceFile)
+    }
+    return files
+  },
+})
+
+const vMirrored = v.object({ externalId: v.string(), customerId: v.string(), name: v.string(), amount: v.number(), at: v.number() })
+
+/** The spends the meter mirror has yet to send, oldest first. */
+export const unmirroredUsage = query({
+  args: { limit: v.number() },
+  returns: v.array(vMirrored),
+  handler: async (ctx, { limit }) => {
+    const rows = await ctx.db.query('billingUsage').withIndex('mirror_at', q => q.eq('mirror', 'pending')).take(Math.min(Math.max(1, limit), 500))
+    return rows.map(({ externalId, customerId, name, amount, at }) => ({ externalId, customerId: customerId ?? '', name, amount, at }))
+  },
+})
+
+/** Mark spends the provider's meter took. */
+export const markMirrored = mutation({
+  args: { externalIds: v.array(v.string()) },
+  returns: v.null(),
+  handler: async (ctx, { externalIds }) => {
+    for (const externalId of externalIds) {
+      const row = await ctx.db.query('billingUsage').withIndex('externalId', q => q.eq('externalId', externalId)).first()
+      if (row?.mirror === 'pending') await ctx.db.patch('billingUsage', row._id, { mirror: 'sent' })
+    }
+    return null
+  },
+})
+
+/** How many spends past `before` the mirror has not sent (counted up to 1,000), and the oldest one's time: the drift `doctor` reports. */
+export const mirrorDrift = query({
+  args: { before: v.number() },
+  returns: v.object({ pending: v.number(), oldestAt: v.union(v.number(), v.null()), mirrored: v.boolean() }),
+  handler: async (ctx, { before }) => {
+    const rows = await ctx.db.query('billingUsage').withIndex('mirror_at', q => q.eq('mirror', 'pending').lt('at', before)).take(1000)
+    // Whether any spend here is mirrored at all: none on a provider without meters.
+    const mirrored = rows.length > 0
+      || (await ctx.db.query('billingUsage').withIndex('mirror_at', q => q.eq('mirror', 'pending')).first()) !== null
+      || (await ctx.db.query('billingUsage').withIndex('mirror_at', q => q.eq('mirror', 'sent')).first()) !== null
+    return { pending: rows.length, oldestAt: rows[0]?.at ?? null, mirrored }
   },
 })
 

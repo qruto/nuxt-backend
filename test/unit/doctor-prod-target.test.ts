@@ -220,7 +220,8 @@ describe('the page paths', () => {
     deployed.authConfig = paths('/join')
     const report = await doctor(['--only', 'billing'])
 
-    expect(vi.mocked(runConvex).mock.calls.some(([, args]) => args[0] === 'run')).toBe(false)
+    // Billing's own read of the deployment, the meter mirror's lag, is the only run.
+    expect(vi.mocked(runConvex).mock.calls.some(([, args]) => args[0] === 'run' && !args.includes('records:mirrorDrift'))).toBe(false)
     expect(report.findings.some(finding => finding.id === 'page-paths')).toBe(false)
   })
 })

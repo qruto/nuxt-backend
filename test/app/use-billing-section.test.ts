@@ -138,7 +138,7 @@ describe('useBillingSection: what each offer waits for', () => {
       user: {},
       queries: {
         'billing:getConfiguredProducts': PRODUCTS,
-        'billing:getBillingAccess': { canManage: true, pause: false },
+        'billing:getBillingAccess': { canManage: true, capabilities: { pause: 'until-resumed' } },
         'billing:getCurrentSubscription': subscription(),
         'billing:getFeatures': { plans: [], benefits: [] },
         'billing:getPricing': PRICING,

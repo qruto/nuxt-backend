@@ -5591,6 +5591,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "mutation",
         "internal",
         {
+          adopts?: string;
           amount: number;
           cycleEnd?: number;
           cycleStart?: number;
@@ -5603,7 +5604,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           source: "plan" | "pack" | "grant";
           userId: string;
         },
-        { balance: number; granted: boolean },
+        { adopted?: boolean; balance: number; granted: boolean },
         Name
       >;
       grantedTo: FunctionReference<
@@ -5611,6 +5612,17 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         { externalId: string },
         string | null,
+        Name
+      >;
+      lapseSubscription: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          entityId: string;
+          provider: "polar" | "stripe" | "dodo" | "creem";
+          subscriptionId: string;
+        },
+        null,
         Name
       >;
       revokeGrant: FunctionReference<
@@ -6588,6 +6600,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             currency: string;
             customerId: string;
             entityId: string;
+            invoiceFile?: string;
             metadata: Record<string, string>;
             orderId: string;
             paidAt: number;
@@ -6659,6 +6672,38 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         null | { email: string; kind: "user" | "workspace" },
         Name
       >;
+      invoiceFilesOf: FunctionReference<
+        "query",
+        "internal",
+        { entityId: string },
+        Array<string>,
+        Name
+      >;
+      keepInvoice: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          file: string;
+          orderId: string;
+          provider: "polar" | "stripe" | "dodo" | "creem";
+        },
+        null | string,
+        Name
+      >;
+      markMirrored: FunctionReference<
+        "mutation",
+        "internal",
+        { externalIds: Array<string> },
+        null,
+        Name
+      >;
+      mirrorDrift: FunctionReference<
+        "query",
+        "internal",
+        { before: number },
+        { mirrored: boolean; oldestAt: number | null; pending: number },
+        Name
+      >;
       orderOf: FunctionReference<
         "query",
         "internal",
@@ -6669,6 +6714,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           currency: string;
           customerId: string;
           entityId: string;
+          invoiceFile?: string;
           metadata: Record<string, string>;
           orderId: string;
           paidAt: number;
@@ -6713,6 +6759,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             currency: string;
             customerId: string;
             entityId: string;
+            invoiceFile?: string;
             metadata: Record<string, string>;
             orderId: string;
             paidAt: number;
@@ -6758,6 +6805,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           amount: number;
           externalId: string;
           meterId: string;
+          mirror?: { customerId: string; runner: string };
           name: string;
           userId: string;
         },
@@ -6829,6 +6877,19 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             | "ended";
           subscriptionId: string;
           trialEnd: null | number;
+        }>,
+        Name
+      >;
+      unmirroredUsage: FunctionReference<
+        "query",
+        "internal",
+        { limit: number },
+        Array<{
+          amount: number;
+          at: number;
+          customerId: string;
+          externalId: string;
+          name: string;
         }>,
         Name
       >;

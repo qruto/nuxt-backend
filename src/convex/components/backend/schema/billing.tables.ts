@@ -486,11 +486,22 @@ export const billingTables = {
     /** The reservation's key: one settle records once. */
     externalId: v.string(),
     at: v.number(),
+    /**
+     * The meter mirror, where the provider has `meters` and the entity a
+     * customer there: `pending` until `usage.ingest` took the spend, then
+     * `sent`. Absent for a spend nothing mirrors. One way: the provider's
+     * meter never writes the ledger, and `doctor` reports a spend left
+     * pending as drift.
+     */
+    mirror: v.optional(v.union(v.literal('pending'), v.literal('sent'))),
+    /** The provider's customer the mirror reports the spend under. */
+    customerId: v.optional(v.string()),
   })
     .index('userId_at', ['userId', 'at'])
     .index('userId_meterId_at', ['userId', 'meterId', 'at'])
     .index('meterId_at', ['meterId', 'at'])
-    .index('externalId', ['externalId']),
+    .index('externalId', ['externalId'])
+    .index('mirror_at', ['mirror', 'at']),
   // What the provider's subscription carries and the synced subscriptions
   // table does not: the plan change scheduled for the next period and when a
   // paused subscription resumes. One row per subscription, written from its
@@ -654,6 +665,8 @@ export const billingTables = {
     announced: v.boolean(),
     /** How many refunds asked through the app the provider refused: the next asks under a new idempotency key, as a refused key answers its refusal again. */
     refundsRefused: v.optional(v.number()),
+    /** The order's invoice PDF as the app's file storage keeps it (Dodo, `invoices: 'pdf'`): read from the provider once, deleted with the account. */
+    invoiceFile: v.optional(v.string()),
   })
     .index('provider_orderId', ['provider', 'orderId'])
     .index('entityId_paidAt', ['entityId', 'paidAt'])

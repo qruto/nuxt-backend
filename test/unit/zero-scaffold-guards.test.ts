@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { lockOf, packagedFunctions, renderLock } from '../../src/api-lock'
-import { backendLayoutFindings, overrideFindings, sweepHandleFindings } from '../../src/api-doctor'
+import { backendLayoutFindings, meterMirrorFindings, overrideFindings, sweepHandleFindings } from '../../src/api-doctor'
 import { type BackendFile, readBackendFile, setsOption } from '../../src/backend-file'
 import { repairProjectFiles } from '../../src/cli/repair'
 import { runConvex } from '#hub/convex-cli'
@@ -287,5 +287,39 @@ describe('sweepHandleFindings', () => {
     backend('options')
     expect(await sweepHandleFindings(rootDir, { prod: false })).toEqual([])
     expect(runConvex).not.toHaveBeenCalled()
+  })
+})
+
+describe('meterMirrorFindings', () => {
+  const drift = (value: unknown) => vi.mocked(runConvex).mockResolvedValue({ stdout: JSON.stringify(value), stderr: '' } as never)
+  const now = Date.UTC(2027, 0, 1, 12)
+
+  it('warns of the spends the provider\'s meter has not taken an hour on, asking the component for those before then', async () => {
+    drift({ pending: 3, oldestAt: Date.UTC(2027, 0, 1, 9) })
+    const [found] = await meterMirrorFindings(rootDir, { prod: true, now })
+    expect(found).toMatchObject({ id: 'billing-meter-mirror', status: 'warn' })
+    expect(found!.message).toContain('3 spends')
+    expect(found!.message).toContain('2027-01-01T09:00:00.000Z')
+    expect(found!.fixHint).toContain('npx convex logs --prod')
+    const args = vi.mocked(runConvex).mock.calls[0]![1]
+    expect(args).toEqual(expect.arrayContaining(['--component', 'backend', 'records:mirrorDrift', JSON.stringify({ before: now - 3_600_000 })]))
+    drift({ pending: 1000, oldestAt: null })
+    expect((await meterMirrorFindings(rootDir, { prod: false, now }))[0]!.message).toMatch(/^1,000 or more spends/)
+  })
+
+  it('passes with nothing waiting, and says nothing when the deployment cannot be read or answers no count', async () => {
+    drift({ pending: 0, oldestAt: null, mirrored: true })
+    expect((await meterMirrorFindings(rootDir, { prod: false, now }))[0]).toMatchObject({ id: 'billing-meter-mirror', status: 'pass', message: expect.stringMatching(/has every spend/) })
+    drift({})
+    expect(await meterMirrorFindings(rootDir, { prod: false, now })).toEqual([])
+    vi.mocked(runConvex).mockRejectedValue(new Error('offline'))
+    expect(await meterMirrorFindings(rootDir, { prod: false, now })).toEqual([])
+  })
+
+  it('says it does not apply where no spend goes to a provider meter, rather than that the meter has them all', async () => {
+    drift({ pending: 0, oldestAt: null, mirrored: false })
+    const [found] = await meterMirrorFindings(rootDir, { prod: false, now })
+    expect(found!.message).toMatch(/^Not applicable: /)
+    expect(found!.message).not.toMatch(/has every spend/)
   })
 })

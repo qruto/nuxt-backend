@@ -11,9 +11,12 @@ export interface ProviderRequest {
   body?: unknown
   query?: Record<string, string | number | boolean | undefined>
   headers?: Record<string, string>
-  /** Read the answer as bytes instead of JSON (an invoice PDF). */
-  binary?: boolean
+  /** Read the answer as bytes instead of JSON (an invoice PDF): only of the `types` named, and no more than `maxBytes`. */
+  binary?: { types: readonly string[], maxBytes: number }
 }
+
+/** The most bytes an invoice the package reads may have: 5 MB. */
+export const INVOICE_MAX_BYTES = 5 * 1024 * 1024
 
 /** A JSON client bound to one provider's base URL and credentials. */
 export type ProviderCall = <T = unknown>(operation: string, request: ProviderRequest) => Promise<T>
@@ -55,9 +58,26 @@ async function refusalOf(provider: BillingProviderName, operation: string, respo
   return new ProviderHttpError(provider, operation, response.status, code)
 }
 
+/**
+ * A binary answer's bytes, refused as unreadable when it says it is another
+ * type, or is larger than the request bounds, by its length or by what
+ * came: a file the package keeps never outgrows the bound.
+ */
+async function bytesOf(provider: BillingProviderName, operation: string, response: Response, { types, maxBytes }: NonNullable<ProviderRequest['binary']>): Promise<ArrayBuffer> {
+  const given = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase()
+  const length = Number(response.headers.get('content-length') ?? 0)
+  if ((given && !types.includes(given)) || length > maxBytes) {
+    await response.body?.cancel()
+    throw new ProviderAnswerError(provider, operation, response.status)
+  }
+  const bytes = await response.arrayBuffer()
+  if (bytes.byteLength > maxBytes) throw new ProviderAnswerError(provider, operation, response.status)
+  return bytes
+}
+
 /** A successful answer's body: bytes, nothing, or JSON. A body that is not JSON is an answer the adapter cannot read, and none of it is quoted. */
-async function answerOf<T>(provider: BillingProviderName, operation: string, response: Response, binary: boolean | undefined): Promise<T> {
-  if (binary) return await response.arrayBuffer() as T
+async function answerOf<T>(provider: BillingProviderName, operation: string, response: Response, binary: ProviderRequest['binary']): Promise<T> {
+  if (binary) return await bytesOf(provider, operation, response, binary) as T
   const text = response.status === 204 ? '' : await response.text()
   if (!text) return undefined as T
   try {

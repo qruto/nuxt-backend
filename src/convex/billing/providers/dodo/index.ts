@@ -1,5 +1,5 @@
 import { BILLING_CAPABILITIES } from '../capabilities.js'
-import { ENTITY_METADATA_KEY, loggableId, pathSegment, providerClient, providerUrl, str } from '../http.js'
+import { ENTITY_METADATA_KEY, INVOICE_MAX_BYTES, loggableId, pathSegment, providerClient, providerUrl, str } from '../http.js'
 import type { ProviderCall } from '../http.js'
 import type { BillingProvider, BillingProviderOptions, ProviderPage } from '../provider.js'
 import type { Order, Refund, Subscription } from '../records.js'
@@ -286,7 +286,7 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, time
       const payment = await getPayment('invoice read', orderId)
       // A payment with no invoice yet, or never (a card update's), names none.
       if (!str(payment.invoice_id)) return { state: 'pending' }
-      return { state: 'ready', kind: 'pdf', bytes: await call<ArrayBuffer>('invoice read', { method: 'GET', path: `invoices/payments/${id(orderId)}`, binary: true }) }
+      return { state: 'ready', kind: 'pdf', bytes: await call<ArrayBuffer>('invoice read', { method: 'GET', path: `invoices/payments/${id(orderId)}`, binary: { types: ['application/pdf', 'application/octet-stream'], maxBytes: INVOICE_MAX_BYTES } }) }
     },
     catalog: {
       list: async () => {

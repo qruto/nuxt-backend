@@ -14,7 +14,7 @@ import { commerceSuite, json, stubApi, type FakeEvent } from './commerce-suite'
 const fixture = vi.hoisted(() => ({
   billing: undefined as Billing | undefined,
   heard: [] as BillingEvent[],
-  ids: { 'pro': 'pdt_pro_month', 'pro:year': 'pdt_pro_year', 'credits100': 'pdt_pack_100' },
+  ids: { 'pro': 'pdt_pro_month', 'pro:year': 'pdt_pro_year', 'basic:year': 'pdt_basic_year', 'credits100': 'pdt_pack_100' },
 }))
 
 // A paid order's steps, each made to throw once on the suite's word (commerce-suite.ts `tripwires`).
@@ -75,6 +75,7 @@ const paidAt = (paymentId: string) => PAID.get(paymentId) ?? PAID.set(paymentId,
 /** A succeeded payment, as `GET /payments/{id}` and `payment.succeeded` carry it. */
 const payment = (paymentId: string, productId: string, amount: number, fields: Record<string, unknown>) => ({
   payment_id: paymentId,
+  invoice_id: `inv_${paymentId}`,
   status: 'succeeded',
   customer: { customer_id: 'cus_dodo_1', email: 'delivered+dodo@resend.dev' },
   product_cart: [{ product_id: productId, quantity: 1 }],
@@ -101,7 +102,12 @@ commerceSuite({
     return stubApi('test.dodopayments.com', '/', (call, state) => {
       if (call.path === 'checkouts') return json({ session_id: 'cks_1', checkout_url: 'https://test.checkout.dodopayments.com/session/cks_1' })
       if (/^customers\/[^/]+\/customer-portal\/session$/.test(call.path)) return json({ link: 'https://test.customer.dodopayments.com/portal/1' })
-      if (call.path === 'refunds') return json({ refund_id: 'rfd_1', payment_id: call.body.payment_id, amount: 1200, currency: 'USD', status: 'pending', created_at: iso(Date.now()) })
+      // A test holds `objects.refundAnswer`: `{ code }` for a refusal Dodo answers with, `{ status: 'failed' }` for a refund that fails at once.
+      if (call.path === 'refunds') {
+        const answer = state.objects.refundAnswer as { code?: string, status?: string } | undefined
+        if (answer?.code) return new Response(JSON.stringify({ code: answer.code, message: 'refused' }), { status: 400, headers: { 'content-type': 'application/json' } })
+        return json({ refund_id: `rfd_${state.calls.filter(each => each.path === 'refunds').length}`, payment_id: call.body.payment_id, amount: 1200, currency: 'USD', status: answer?.status ?? 'pending', created_at: iso(Date.now()) })
+      }
       const [, kind, objectId, lines] = /^(payments|refunds|disputes)\/([^/]+)(\/line-items)?$/.exec(call.path) ?? []
       if (kind && call.method === 'GET') {
         const held = state.objects[objectId!]
@@ -117,7 +123,11 @@ commerceSuite({
       if (call.path === 'subscriptions' && call.method === 'GET') {
         return json({ items: holding.filter(subscription => (subscription.customer as { customer_id: string }).customer_id === call.query.get('customer_id')) })
       }
-      if (call.path.startsWith('invoices/payments/')) return new Response(new Uint8Array([0x25, 0x50, 0x44, 0x46]), { status: 200, headers: { 'content-type': 'application/pdf' } })
+      // The invoice's PDF; a test holds another body under `objects.invoice` to see it refused.
+      if (call.path.startsWith('invoices/payments/')) {
+        const invoice = state.objects.invoice as { body?: string, type?: string } | undefined
+        return new Response(invoice?.body ?? '%PDF-1.7 a test invoice', { status: 200, headers: { 'content-type': invoice?.type ?? 'application/pdf' } })
+      }
       const [, id, action] = /^subscriptions\/([^/]+)(?:\/(.+))?$/.exec(call.path) ?? []
       const held = id ? state.subscriptions[id] : undefined
       if (!held) return undefined
@@ -157,8 +167,8 @@ commerceSuite({
       metadata: { entity_id: entityId },
       ...fields,
     }),
-    yearly(entityId) {
-      return this.subscription(entityId, { product_id: fixture.ids['pro:year'], recurring_pre_tax_amount: 12000, next_billing_date: iso(Date.now() + 365 * DAY) })
+    yearly(entityId, plan = 'pro') {
+      return this.subscription(entityId, { product_id: fixture.ids[`${plan}:year`], recurring_pre_tax_amount: plan === 'pro' ? 12000 : 6000, next_billing_date: iso(Date.now() + 365 * DAY) })
     },
     // A period ending later than the one held is the next: it starts where the last one ended.
     renewed: (subscription, periodEnd) => ({ ...subscription, ...(periodEnd > Date.parse(String(subscription.next_billing_date)) ? { previous_billing_date: subscription.next_billing_date } : {}), next_billing_date: iso(periodEnd) }),

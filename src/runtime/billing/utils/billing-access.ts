@@ -2,9 +2,10 @@ import type { FunctionReference } from 'convex/server'
 import { computed, inject, type ComputedRef } from 'vue'
 import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
 import { useLiveQuery } from '../../core/utils/live-query'
+import type { BillingCapabilities } from '../../../convex/billing/providers/provider.js'
 
 /** The scaffolded `getBillingAccess` query: whether the caller may buy and manage, as the server decides it. */
-type BillingAccessQuery = FunctionReference<'query', 'public', Record<string, never>, { canManage: boolean, saveOffers?: boolean, softOptIn?: boolean, pause?: boolean, usageHistory?: boolean } | null>
+type BillingAccessQuery = FunctionReference<'query', 'public', Record<string, never>, { canManage: boolean, saveOffers?: boolean, softOptIn?: boolean, capabilities?: BillingCapabilities } | null>
 
 /**
  * Whether the caller may buy and manage the billing entity's billing, read
@@ -27,16 +28,13 @@ export function useCanManage(getBillingAccess: BillingAccessQuery | undefined): 
  * which is `false` until known: the billing section then keeps its
  * one-step cancellation; and whether a paid checkout joins topics with
  * `softOptIn` (`softOptIn`), `false` until known: no checkout shows its box;
- * and whether the provider pauses a plan until a date (`pause`), `true`
- * until the server says otherwise, as `canManage` is: Stripe, Dodo and
- * Creem say no; and whether the backend keeps a usage history to read
- * (`usageHistory`), `false` while the read is on its way, so
- * `<UsageHistory>` neither loads nor shows on Stripe, Dodo and Creem, which
- * refuse it; `true` while signed out (the panel shows its empty state), on
- * a backend without the query, and where the read failed, so the history's
- * own load reports why.
+ * and what the provider can do (`capabilities`, its column of
+ * `BILLING_CAPABILITIES`), `null` until known; and whether it pauses a plan
+ * until a date (`pause`, its `pause` capability is `until-date`), `true`
+ * until the server says otherwise, as `canManage` is: Stripe pauses
+ * nothing, Dodo and Creem pause only until resumed.
  */
-export function useBillingAccess(getBillingAccess: BillingAccessQuery | undefined): { canManage: ComputedRef<boolean>, saveOffers: ComputedRef<boolean>, softOptIn: ComputedRef<boolean>, pause: ComputedRef<boolean>, usageHistory: ComputedRef<boolean> } {
+export function useBillingAccess(getBillingAccess: BillingAccessQuery | undefined): { canManage: ComputedRef<boolean>, saveOffers: ComputedRef<boolean>, softOptIn: ComputedRef<boolean>, capabilities: ComputedRef<BillingCapabilities | null>, pause: ComputedRef<boolean> } {
   const auth = inject(ConvexAuthStateKey, null)
   const signedOut = computed(() => auth != null && !auth.isAuthenticated.value)
   const read = getBillingAccess ? useLiveQuery(getBillingAccess, () => (signedOut.value ? 'skip' as const : {})) : null
@@ -48,7 +46,10 @@ export function useBillingAccess(getBillingAccess: BillingAccessQuery | undefine
     }),
     saveOffers: computed(() => read?.data.value?.saveOffers === true),
     softOptIn: computed(() => read?.data.value?.softOptIn === true),
-    pause: computed(() => read?.data.value?.pause !== false),
-    usageHistory: computed(() => !read || signedOut.value || read.error.value != null || read.data.value?.usageHistory === true),
+    capabilities: computed(() => read?.data.value?.capabilities ?? null),
+    pause: computed(() => {
+      const pause = read?.data.value?.capabilities?.pause
+      return pause === undefined || pause === 'until-date'
+    }),
   }
 }

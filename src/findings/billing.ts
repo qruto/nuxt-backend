@@ -12,6 +12,8 @@ export const BILLING_FINDINGS = {
   'billing-webhook-enabled': { title: 'Billing webhook endpoint', prod: 'fail', fixable: true },
   'billing-webhook-events': { title: 'Billing webhook events', fixable: true },
   'billing-meter-usage': { title: 'Billing meters' },
+  // The credit ledger's spends the provider's meter has not taken an hour on.
+  'billing-meter-mirror': { title: 'Meter mirror' },
   // A sweep the component still wakes after backend.ts dropped its domain; the row goes by hand.
   'billing-sweep-handle': { title: 'Sweep handles' },
   'billing-organization': { title: 'Billing organization' },
