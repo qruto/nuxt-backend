@@ -477,14 +477,24 @@ export function createCheckout(
   /**
    * The open checkout of the entity's for the same product on the same
    * terms, handed out again rather than a second one opened (a second
-   * click, a second tab, a page come back to); `rate_limited` while the
-   * same one is still being opened; else `null`, the new one's place held.
+   * click, a second tab, a page come back to), once the provider says it
+   * is still open: one paid already, or expired, is marked so (quietly: the
+   * buyer is here) and a new one opened. `rate_limited` while the same one
+   * is still being opened; else `null`, the new one's place held.
    */
   const heldCheckout = async (ctx: RunWriteCtx, checkout: { entityId: string, productId: string, key: string, openedBy: string | undefined }, terms: Record<string, unknown>): Promise<{ url: string } | null> => {
     const { openedBy, ...row } = checkout
     const fingerprint = await sha256Hex(JSON.stringify(terms))
-    const held = await ctx.runMutation(components.backend.records.openCheckout, { provider: adapter!.name, ...row, fingerprint, ...(openedBy ? { openedBy } : {}) })
-    if (held.kind === 'reuse') return { url: held.url }
+    const open = () => ctx.runMutation(components.backend.records.openCheckout, { provider: adapter!.name, ...row, fingerprint, ...(openedBy ? { openedBy } : {}) })
+    let held = await open()
+    if (held.kind === 'reuse') {
+      const reused = held
+      const read = await adapterCall('checkout read', () => adapter!.client().getCheckout(reused.checkoutId))
+      if (read.status === 'open') return { url: reused.url }
+      await ctx.runMutation(components.backend.pipeline.settleCheckout, { provider: adapter!.name, key: reused.key, status: read.status, orderId: read.orderId, quiet: true })
+      held = await open()
+      if (held.kind === 'reuse') return null
+    }
     if (held.kind === 'busy') throw backendError('rate_limited', { limit: 'checkout', retryAfter: held.retryAfter }, '[nuxt-backend] Billing: this checkout is being opened already — try again in a moment.')
     return null
   }

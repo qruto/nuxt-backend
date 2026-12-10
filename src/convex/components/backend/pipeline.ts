@@ -86,7 +86,8 @@ const vApplicableEvent = v.union(
 const vDeliveredEvent = v.union(
   vApplicableEvent,
   v.object({ type: v.literal('customer.deleted'), provider: vBillingProvider, customerId: v.string() }),
-  v.object({ type: v.literal('checkout.expired'), provider: vBillingProvider, checkoutId: v.string() }),
+  v.object({ type: v.literal('checkout.expired'), provider: vBillingProvider, checkoutId: v.string(), amount: v.optional(v.union(v.null(), v.number())) }),
+  v.object({ type: v.literal('checkout.completed'), provider: vBillingProvider, checkoutId: v.string(), orderId: vNullableString }),
   v.object({ type: v.literal('refetch'), provider: vBillingProvider, kind: v.union(v.literal('subscription'), v.literal('order'), v.literal('refund')), id: v.string(), productId: v.optional(v.string()) }),
 )
 
@@ -169,7 +170,7 @@ async function writeRows(ctx: MutationCtx, provider: BillingProviderName, writes
   for (const row of writes.orders) {
     const stored = await ctx.db.query('billingOrders').withIndex('provider_orderId', q => q.eq('provider', provider).eq('orderId', row.orderId)).unique()
     await (stored ? ctx.db.patch('billingOrders', stored._id, row) : ctx.db.insert('billingOrders', row))
-    if (!stored && row.checkoutId !== null) await completeCheckout(ctx, provider, row.checkoutId, row.orderId, now)
+    if (row.checkoutId !== null && stored?.checkoutId !== row.checkoutId) await completeCheckout(ctx, provider, row.checkoutId, row.orderId, now)
   }
   for (const row of writes.refunds) {
     const stored = await ctx.db.query('billingReversals').withIndex('provider_refundId', q => q.eq('provider', provider).eq('refundId', row.refundId)).unique()
@@ -179,9 +180,9 @@ async function writeRows(ctx: MutationCtx, provider: BillingProviderName, writes
 }
 
 /** The checkout an order was paid through, completed: what the revenue view counts as converted. */
-async function completeCheckout(ctx: MutationCtx, provider: BillingProviderName, checkoutId: string, orderId: string, now: number): Promise<void> {
+async function completeCheckout(ctx: MutationCtx, provider: BillingProviderName, checkoutId: string, orderId: string | null, now: number): Promise<void> {
   const checkout = await ctx.db.query('billingCheckouts').withIndex('provider_checkoutId', q => q.eq('provider', provider).eq('checkoutId', checkoutId)).first()
-  if (checkout && checkout.status !== 'completed') await ctx.db.patch('billingCheckouts', checkout._id, { status: 'completed', completedAt: now, orderId })
+  if (checkout && checkout.status !== 'completed') await ctx.db.patch('billingCheckouts', checkout._id, { status: 'completed', completedAt: now, ...(orderId === null ? {} : { orderId }) })
 }
 
 /** A subscription's row, with the time it next changes on its own (`wakeAt`) and, on first sight, `createdAt`. Answers that time. */
@@ -203,8 +204,9 @@ export const dueWakes = query({
   args: { provider: vBillingProvider, limit: v.optional(v.number()) },
   returns: v.array(v.object({ subscriptionId: v.string(), wakeAt: v.number() })),
   handler: async (ctx, { provider, limit = 20 }) => {
-    const rows = await ctx.db.query('billingSubscriptions').withIndex('wakeAt', q => q.gt('wakeAt', 0).lte('wakeAt', Date.now())).take(100)
-    return rows.filter(row => row.provider === provider).slice(0, Math.min(Math.max(Math.trunc(limit), 1), 50)).map(row => ({ subscriptionId: row.subscriptionId, wakeAt: row.wakeAt! }))
+    // The provider's own rows alone: one a provider switch left behind is never read, and never stands before them.
+    const rows = await ctx.db.query('billingSubscriptions').withIndex('provider_wakeAt', q => q.eq('provider', provider).gt('wakeAt', 0).lte('wakeAt', Date.now())).take(Math.min(Math.max(Math.trunc(limit), 1), 50))
+    return rows.map(row => ({ subscriptionId: row.subscriptionId, wakeAt: row.wakeAt! }))
   },
 })
 
@@ -298,22 +300,30 @@ async function writeEffects(ctx: MutationCtx, effects: Effect[], now: number): P
 
 /**
  * What the delivery's events say of a customer or a checkout: a customer
- * deleted at the provider, a checkout that expired unpaid. Answers how many
- * effects it wrote: an abandoned checkout's, unless `quiet`.
+ * deleted at the provider, a checkout that expired unpaid, or one paid that
+ * its order does not name. Answers how many effects it wrote: an abandoned
+ * checkout's, unless `quiet`.
  */
 async function writeNotices(ctx: MutationCtx, provider: BillingProviderName, events: ApplyDeliveryArgs['events'], now: number, quiet: boolean): Promise<number> {
   let written = 0
   for (const event of events) {
-    if (event.type === 'customer.deleted') {
-      const link = await ctx.db.query('billingCustomers').withIndex('provider_customerId', q => q.eq('provider', provider).eq('customerId', event.customerId)).first()
-      if (link && link.deletedAt === undefined) await ctx.db.patch('billingCustomers', link._id, { deletedAt: now })
-    }
-    if (event.type === 'checkout.expired') {
-      const checkout = await ctx.db.query('billingCheckouts').withIndex('provider_checkoutId', q => q.eq('provider', provider).eq('checkoutId', event.checkoutId)).first()
-      if (checkout && await expireCheckout(ctx, checkout, now, quiet)) written++
-    }
+    if (event.type === 'customer.deleted') await deleteCustomerLink(ctx, provider, event.customerId, now)
+    if (event.type === 'checkout.expired') written += Number(await expireCheckoutById(ctx, provider, event.checkoutId, now, quiet, event.amount ?? null))
+    if (event.type === 'checkout.completed') await completeCheckout(ctx, provider, event.checkoutId, event.orderId, now)
   }
   return written
+}
+
+/** A customer the provider deleted: its link marked, once. */
+async function deleteCustomerLink(ctx: MutationCtx, provider: BillingProviderName, customerId: string, now: number): Promise<void> {
+  const link = await ctx.db.query('billingCustomers').withIndex('provider_customerId', q => q.eq('provider', provider).eq('customerId', customerId)).first()
+  if (link && link.deletedAt === undefined) await ctx.db.patch('billingCustomers', link._id, { deletedAt: now })
+}
+
+/** The checkout the provider said expired, by its id: {@link expireCheckout}, when the app opened it. */
+async function expireCheckoutById(ctx: MutationCtx, provider: BillingProviderName, checkoutId: string, now: number, quiet: boolean, amount: number | null): Promise<boolean> {
+  const checkout = await ctx.db.query('billingCheckouts').withIndex('provider_checkoutId', q => q.eq('provider', provider).eq('checkoutId', checkoutId)).first()
+  return checkout ? expireCheckout(ctx, checkout, now, quiet, amount) : false
 }
 
 /** How long past its expiry a checkout no provider said expired is held open: its paid order's delivery may still be on the way. */
@@ -321,36 +331,85 @@ export const CHECKOUT_EXPIRY_GRACE_MS = 15 * 60_000
 
 /**
  * Mark an open checkout expired, and put its abandonment into the outbox
- * (`checkout.abandoned`, once by its key), unless `quiet` or the entity
- * completed a checkout of the same product since it opened: a buyer who
- * opened a second one and paid it abandoned nothing. Answers whether it
- * wrote the effect.
+ * (`checkout.abandoned`, once by its key, with what it would have charged
+ * where the provider said: `amount`), unless `quiet`, it charged nothing (a
+ * code made it free), or the entity completed a checkout of the same
+ * product since it opened: a buyer who opened a second one and paid it
+ * abandoned nothing. Answers whether it wrote the effect.
  */
-async function expireCheckout(ctx: MutationCtx, checkout: Doc<'billingCheckouts'>, now: number, quiet: boolean): Promise<boolean> {
+async function expireCheckout(ctx: MutationCtx, checkout: Doc<'billingCheckouts'>, now: number, quiet: boolean, amount: number | null): Promise<boolean> {
   if (checkout.status !== 'open') return false
   await ctx.db.patch('billingCheckouts', checkout._id, { status: 'expired' })
   const paid = await ctx.db.query('billingCheckouts').withIndex('entityId_productId_status', q => q.eq('entityId', checkout.entityId).eq('productId', checkout.productId).eq('status', 'completed')).order('desc').first()
   const effectId = `checkout.abandoned:${checkout.key}`
-  if (quiet || (paid && paid._creationTime > checkout._creationTime) || await ctx.db.query('billingEffects').withIndex('effectId', q => q.eq('effectId', effectId)).first()) return false
-  await ctx.db.insert('billingEffects', { effectId, kind: 'checkout.abandoned', provider: checkout.provider, entityId: checkout.entityId, data: { checkoutId: checkout.checkoutId ?? null, productId: checkout.productId, openedBy: checkout.openedBy ?? null }, status: 'pending', attempts: 0, nextAttemptAt: now, createdAt: now })
+  if (quiet || amount === 0 || (paid && paid._creationTime > checkout._creationTime) || await ctx.db.query('billingEffects').withIndex('effectId', q => q.eq('effectId', effectId)).first()) return false
+  await ctx.db.insert('billingEffects', { effectId, kind: 'checkout.abandoned', provider: checkout.provider, entityId: checkout.entityId, data: { checkoutId: checkout.checkoutId ?? null, productId: checkout.productId, openedBy: checkout.openedBy ?? null, amount }, status: 'pending', attempts: 0, nextAttemptAt: now, createdAt: now })
   return true
 }
 
+/** How long a checkout being opened holds the same one back: a provider call's worst case. Past it, the attempt is taken as lost (its action crashed), and its `opening` row goes. */
+export const CHECKOUT_OPENING_MS = 30_000
+/** How long a checkout whose provider could not be read waits for the next read. */
+const CHECKOUT_RECHECK_MS = 60 * 60_000
+/** How long past its expiry a checkout the provider could never be asked about is held: then it is called abandoned unread. */
+const CHECKOUT_GIVE_UP_MS = 3 * 86_400_000
+/** How many open checkouts one run of the sweep hands back to be read: the rest wait for the next run, which the runner schedules at once. */
+const CHECKOUT_READS = 20
+
 /**
- * Expire the open checkouts past their expiry and its grace that no
- * provider said expired (Dodo and Creem send no such event), a batch at a
- * time, each one's abandonment into the outbox: what the outbox runner
- * asks before it leases.
+ * The outbox runner's sweep of the checkouts, before it leases: the
+ * `opening` rows of attempts that never finished, deleted by age; the open
+ * checkouts past their expiry and its grace (Dodo and Creem send no event
+ * that one expired), a batch at a time. Those of another provider (a
+ * provider switch left them) are expired quietly, as no one can ask about
+ * them now; those of `provider` the provider could not be read about for
+ * {@link CHECKOUT_GIVE_UP_MS} are called abandoned unread. The rest of
+ * `provider`'s are answered, for the runner to ask the provider how each
+ * stands before it is called abandoned ({@link settleCheckout}): a buyer
+ * who paid where no order named the checkout abandoned nothing.
  */
-export const expireCheckouts = mutation({
-  args: {},
-  returns: v.number(),
-  handler: async (ctx) => {
+export const sweepCheckouts = mutation({
+  args: { provider: vBillingProvider },
+  returns: v.object({ expired: v.number(), due: v.array(v.object({ key: v.string(), checkoutId: v.string(), entityId: v.string(), productId: v.string() })) }),
+  handler: async (ctx, { provider }) => {
     const now = Date.now()
-    const due = await ctx.db.query('billingCheckouts').withIndex('status_expiresAt', q => q.eq('status', 'open').lte('expiresAt', now - CHECKOUT_EXPIRY_GRACE_MS)).take(100)
-    let written = 0
-    for (const checkout of due) if (await expireCheckout(ctx, checkout, now, false)) written++
-    return written
+    for (const row of await ctx.db.query('billingCheckouts').withIndex('status_expiresAt', q => q.eq('status', 'opening').lte('expiresAt', now)).take(100)) {
+      if (row.createdAt + CHECKOUT_OPENING_MS <= now) await ctx.db.delete('billingCheckouts', row._id)
+    }
+    const rows = await ctx.db.query('billingCheckouts').withIndex('status_expiresAt', q => q.eq('status', 'open').lte('expiresAt', now - CHECKOUT_EXPIRY_GRACE_MS)).take(100)
+    let expired = 0
+    const due: Array<{ key: string, checkoutId: string, entityId: string, productId: string }> = []
+    for (const row of rows) {
+      if (row.provider !== provider || !row.checkoutId) await expireCheckout(ctx, row, now, true, null)
+      else if (row.createdAt + CHECKOUT_GIVE_UP_MS <= now) expired += Number(await expireCheckout(ctx, row, now, false, null))
+      else if (due.length < CHECKOUT_READS) due.push({ key: row.key, checkoutId: row.checkoutId, entityId: row.entityId, productId: row.productId })
+    }
+    return { expired, due }
+  },
+})
+
+/**
+ * What the provider said of an open checkout (`key`), when the sweep, a
+ * return or a reuse asked: `completed` (by `orderId`, where it said),
+ * `expired` (abandoned, unless `quiet` or it charged nothing: `amount`),
+ * or `unread`: the provider could not be asked, and it is asked again in
+ * an hour. Answers whether it wrote an abandonment.
+ */
+export const settleCheckout = mutation({
+  args: { provider: vBillingProvider, key: v.string(), status: v.union(v.literal('completed'), v.literal('expired'), v.literal('unread')), orderId: v.optional(vNullableString), amount: v.optional(v.union(v.null(), v.number())), quiet: v.optional(v.boolean()) },
+  returns: v.boolean(),
+  handler: async (ctx, { provider, key, status, orderId, amount, quiet }) => {
+    const row = await ctx.db.query('billingCheckouts').withIndex('key', q => q.eq('key', key)).first()
+    if (row?.provider !== provider || row.status !== 'open') return false
+    const now = Date.now()
+    if (status === 'completed') {
+      await ctx.db.patch('billingCheckouts', row._id, { status: 'completed', completedAt: now, ...(orderId ? { orderId } : {}) })
+      return false
+    }
+    if (status === 'expired') return expireCheckout(ctx, row, now, quiet === true, amount ?? null)
+    // Past the sweep's reach until the next read, and never handed out again meanwhile: a reuse asks the provider first.
+    await ctx.db.patch('billingCheckouts', row._id, { expiresAt: now + CHECKOUT_RECHECK_MS - CHECKOUT_EXPIRY_GRACE_MS })
+    return false
   },
 })
 
@@ -546,14 +605,14 @@ export const scheduleEffectRunner = mutation({
  * takes it up; a runner that lives settles it before.
  */
 export const nextEffectAt = query({
-  args: {},
+  args: { provider: vBillingProvider },
   returns: v.union(v.number(), v.null()),
-  handler: async (ctx) => {
+  handler: async (ctx, { provider }) => {
     const next = await ctx.db.query('billingEffects').withIndex('status_nextAttemptAt', q => q.eq('status', 'pending')).first()
     // An open checkout is the runner's to expire past its grace: the first one due among those not yet expired.
     const open = await ctx.db.query('billingCheckouts').withIndex('status_expiresAt', q => q.eq('status', 'open')).first()
-    // And a subscription due to change on its own, read then.
-    const waking = await ctx.db.query('billingSubscriptions').withIndex('wakeAt', q => q.gt('wakeAt', 0)).first()
+    // And a subscription of the provider's due to change on its own, read then: another provider's is never read (see `dueWakes`).
+    const waking = await ctx.db.query('billingSubscriptions').withIndex('provider_wakeAt', q => q.eq('provider', provider).gt('wakeAt', 0)).first()
     const times = [next?.nextAttemptAt, open && open.expiresAt + CHECKOUT_EXPIRY_GRACE_MS, waking?.wakeAt].filter((at): at is number => typeof at === 'number')
     return times.length > 0 ? Math.min(...times) : null
   },

@@ -443,6 +443,9 @@ function orderRowOf(row: OrderRow | null, incoming: IncomingOrder): OrderRow {
   const { id, entityId: _claimed, updatedAt: _updatedAt, ...order } = incoming.order
   return {
     ...order,
+    // What a sparse read leaves out (a Creem transaction names no product, and no checkout) never clears what another named.
+    productId: order.productId ?? row?.productId ?? null,
+    checkoutId: order.checkoutId ?? row?.checkoutId ?? null,
     provider: incoming.provider,
     orderId: id,
     providerUpdatedAt: incoming.version,
@@ -458,9 +461,9 @@ function orderRowOf(row: OrderRow | null, incoming: IncomingOrder): OrderRow {
 /** The fields of an order a provider can correct after it was paid. */
 const ORDER_FACTS = ['amount', 'taxAmount', 'currency', 'productId', 'subscriptionId', 'periodStart', 'periodEnd'] as const
 
-/** An order's facts moved by a state, with no payment to announce. */
-function orderFacts(row: OrderRow | null, next: OrderRow, incoming: IncomingOrder, changed: boolean): Applied<OrderRow> {
-  if (row === null) return { write: { kind: 'row', row: next }, ledger: [], effects: [], outcome: 'applied' }
+/** An order's facts moved by a state, with no payment to announce. `named`: an older state names what the row lacks, which it takes all the same. */
+function orderFacts(row: OrderRow | null, next: OrderRow, incoming: IncomingOrder, changed: boolean, named: boolean): Applied<OrderRow> {
+  if (row === null || named) return { write: { kind: 'row', row: next }, ledger: [], effects: [], outcome: 'applied' }
   if (incoming.version < row.providerUpdatedAt) return nothing('stale')
   if (!changed) return repeat(row.providerUpdatedAt, incoming.version)
   return { write: { kind: 'row', row: next }, ledger: [], effects: [], outcome: 'applied' }
@@ -507,19 +510,32 @@ const behind = (subscription: SubscriptionRow, order: OrderRow): boolean =>
  */
 export function applyOrder(row: OrderRow | null, incoming: IncomingOrder, subscription: SubscriptionRow | null = null, asked = false): Applied<OrderRow> {
   if (incoming.free) return nothing('free')
-  const { next, changed } = orderState(row, incoming)
-  if (row && changed && unordered(row, incoming)) return refetchOf('order', next.orderId)
-  if (incoming.history || row?.announced) return orderFacts(row, next, incoming, changed)
+  const { next, changed, named } = orderState(row, incoming)
+  if (row && changed && !named && unordered(row, incoming)) return refetchOf('order', next.orderId)
+  // Announced before any read named its product (a Creem transaction names none): its grant was owed, and is made now.
+  const owed = row?.announced === true && row.productId === null && next.productId !== null
+  if (!owed && (incoming.history || row?.announced)) return orderFacts(row, next, incoming, changed, named)
   const unread = asked ? null : subscriptionToRead(next, subscription)
-  return unread ? refetchOf('subscription', unread) : orderPayment(next, subscription)
+  if (unread) return refetchOf('subscription', unread)
+  return owed ? { write: { kind: 'row', row: next }, ledger: grantOf(next, subscription), effects: [], outcome: 'applied' } : orderPayment(next, subscription)
 }
 
-/** The row an order's state would be stored as, and whether it changes a fact of the stored one. A state older than the row's corrects nothing: the row's facts stand. */
-function orderState(row: OrderRow | null, incoming: IncomingOrder): { next: OrderRow, changed: boolean } {
-  if (row === null) return { next: orderRowOf(null, incoming), changed: false }
-  if (incoming.version < row.providerUpdatedAt) return { next: row, changed: false }
+/**
+ * The row an order's state would be stored as, and whether it changes a
+ * fact of the stored one. A state older than the row's corrects nothing:
+ * the row's facts stand, but for the product and the checkout where the
+ * row has none (`named`), which no state takes back.
+ */
+function orderState(row: OrderRow | null, incoming: IncomingOrder): { next: OrderRow, changed: boolean, named: boolean } {
+  if (row === null) return { next: orderRowOf(null, incoming), changed: false, named: false }
+  if (incoming.version < row.providerUpdatedAt) {
+    const productId = row.productId ?? incoming.order.productId
+    const checkoutId = row.checkoutId ?? incoming.order.checkoutId
+    const named = productId !== row.productId || checkoutId !== row.checkoutId
+    return { next: named ? { ...row, productId, checkoutId } : row, changed: named, named }
+  }
   const next = orderRowOf(row, incoming)
-  return { next, changed: ORDER_FACTS.some(field => row[field] !== next[field]) }
+  return { next, changed: ORDER_FACTS.some(field => row[field] !== next[field]) || next.checkoutId !== row.checkoutId, named: false }
 }
 
 /** The subscription to read before its charge can be granted: one the records do not hold, or hold in a period the order is past. */
@@ -768,7 +784,8 @@ export interface ApplyDeliveryArgs {
 export type DeliveredEvent
   = | ApplicableEvent
     | { type: 'customer.deleted', provider: BillingProviderName, customerId: string }
-    | { type: 'checkout.expired', provider: BillingProviderName, checkoutId: string }
+    | { type: 'checkout.expired', provider: BillingProviderName, checkoutId: string, amount?: number | null }
+    | { type: 'checkout.completed', provider: BillingProviderName, checkoutId: string, orderId: string | null }
     | ({ type: 'refetch', provider: BillingProviderName, productId?: string } & Refetch)
 
 /**
@@ -800,7 +817,7 @@ export interface ApplyDeliveryResult {
 }
 
 /** The key a read stands in for a delivery's own state of the same object by. @internal */
-export function objectKey(event: Exclude<DeliveredEvent, { type: 'customer.deleted' | 'checkout.expired' }>): string {
+export function objectKey(event: Exclude<DeliveredEvent, { type: 'customer.deleted' | 'checkout.expired' | 'checkout.completed' }>): string {
   if (event.type === 'refetch') return `${event.kind}:${event.id}`
   if (event.type === 'subscription.updated') return `subscription:${event.subscription.id}`
   return event.type === 'order.paid' ? `order:${event.order.id}` : `refund:${event.refund.id}`

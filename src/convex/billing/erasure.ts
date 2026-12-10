@@ -47,18 +47,31 @@ export function createBillingErasure(
   }
 
   /**
-   * Delete an entity's customer at an adapter provider that can (Stripe;
-   * one already gone is fine). Dodo and Creem have no call for it, and keep
-   * the customer for their books as merchants of record: the log says so,
-   * naming the customer, for an operator to delete in the dashboard if the
-   * person asks. An entity no checkout made a customer of asks nothing.
+   * An entity's customer at an adapter provider: deleted where the provider
+   * can (Stripe, whose deletion cancels its subscriptions; one already gone
+   * is fine). Dodo and Creem have no call for it, and keep the customer for
+   * their books as merchants of record: each of its subscriptions that has
+   * not ended is cancelled there first, at once, so the provider bills the
+   * person no more once the app forgets them, and the log says the customer
+   * stays, for an operator to delete in the dashboard if the person asks. A
+   * cancellation that fails throws: the erasure stops before the app
+   * forgets anything, and is retried. An entity no checkout made a
+   * customer of asks nothing.
    */
   const deleteAdapterCustomer = async (ctx: RunWriteCtx, billing: BillingAdapter, entityId: string): Promise<void> => {
     const customerId = await ctx.runQuery(components.backend.records.customerOf, { entityId, provider: billing.name })
     if (!customerId) return
     if (billing.capabilities.erasure) return adapterCall('customer erasure', () => billing.client().customers.delete(customerId))
+    const client = billing.client()
+    for (let cursor: string | undefined, page = 0; page === 0 || cursor; page++) {
+      const listed = await adapterCall('subscription list', () => client.listSubscriptions(customerId, cursor))
+      for (const subscription of listed.items) {
+        if (subscription.status !== 'ended') await adapterCall('cancellation', () => client.cancelSubscription(subscription.id, { immediately: true }))
+      }
+      cursor = listed.next ?? undefined
+    }
     const provider = billing.name
-    logBackend('info', 'billing.customer_kept', `An account's erasure left customer ${customerId} at ${provider}: ${provider} has no API to delete a customer, and keeps it for its books. Delete it in the ${provider} dashboard if the person asks.`)
+    logBackend('info', 'billing.customer_kept', `An account's erasure cancelled its subscriptions at ${provider} and left its customer there: ${provider} has no API to delete a customer, and keeps it for its books. Delete it in the ${provider} dashboard if the person asks.`)
   }
 
   /**

@@ -3,7 +3,7 @@ import { v } from 'convex/values'
 import type { Doc } from './_generated/dataModel.js'
 import { mutation, query } from './_generated/server.js'
 import { isOwnerRole } from './billing.js'
-import { CHECKOUT_EXPIRY_GRACE_MS, scheduleRunner } from './pipeline.js'
+import { CHECKOUT_EXPIRY_GRACE_MS, CHECKOUT_OPENING_MS, scheduleRunner } from './pipeline.js'
 import { billingOrderFields, billingReversalFields, billingSubscriptionFields, vBillingProvider, vOrderStatus } from './schema.js'
 
 // The billing records the app reads where the backend keeps them (Stripe,
@@ -139,14 +139,17 @@ export const entityContact = query({
   },
 })
 
-/** How long a checkout whose provider gives no expiry is counted open: a day. */
+/**
+ * How long a checkout whose provider gives no expiry is counted open: a
+ * day. Dodo's and Creem's say none, and neither's docs give a lifetime: the
+ * day is the package's own guess, not the provider's. What stands on it is
+ * safe either way, as the provider is asked how a checkout stands before
+ * one is handed out again or called abandoned.
+ */
 const CHECKOUT_TTL_MS = 24 * 60 * 60 * 1000
 
 /** How long before its expiry an open checkout is no longer handed out again: the buyer needs the time to pay. */
 const CHECKOUT_REUSE_MARGIN_MS = 5 * 60 * 1000
-
-/** How long a checkout being opened holds the same one back: a provider call's worst case. Past it, the attempt is taken as lost. */
-const CHECKOUT_OPENING_MS = 30 * 1000
 
 /**
  * Before the app asks the provider for a checkout: the open one of the
@@ -159,7 +162,7 @@ const CHECKOUT_OPENING_MS = 30 * 1000
  */
 export const openCheckout = mutation({
   args: { provider: vBillingProvider, entityId: v.string(), productId: v.string(), key: v.string(), fingerprint: v.string(), openedBy: v.optional(v.string()) },
-  returns: v.union(v.object({ kind: v.literal('reuse'), url: v.string(), key: v.string() }), v.object({ kind: v.literal('busy'), retryAfter: v.number() }), v.object({ kind: v.literal('open') })),
+  returns: v.union(v.object({ kind: v.literal('reuse'), url: v.string(), key: v.string(), checkoutId: v.string() }), v.object({ kind: v.literal('busy'), retryAfter: v.number() }), v.object({ kind: v.literal('open') })),
   handler: async (ctx, { fingerprint, ...checkout }) => {
     const now = Date.now()
     const rows = (status: 'open' | 'opening') => ctx.db.query('billingCheckouts').withIndex('entityId_productId_status', q => q.eq('entityId', checkout.entityId).eq('productId', checkout.productId).eq('status', status)).take(50)
@@ -168,19 +171,19 @@ export const openCheckout = mutation({
       else if (row.fingerprint === fingerprint && row.provider === checkout.provider) return { kind: 'busy' as const, retryAfter: row.createdAt + CHECKOUT_OPENING_MS - now }
     }
     const held = (await rows('open')).find(row => row.fingerprint === fingerprint && row.provider === checkout.provider && row.url && row.expiresAt > now + CHECKOUT_REUSE_MARGIN_MS)
-    if (held?.url) return { kind: 'reuse' as const, url: held.url, key: held.key }
+    if (held?.url && held.checkoutId) return { kind: 'reuse' as const, url: held.url, key: held.key, checkoutId: held.checkoutId }
     await ctx.db.insert('billingCheckouts', { ...checkout, fingerprint, status: 'opening', createdAt: now, expiresAt: now + CHECKOUT_OPENING_MS })
     return { kind: 'open' as const }
   },
 })
 
-/** The checkout opened under `key` (its return id): whose it is, where, and how it stands; `null` for none. */
+/** The checkout opened under `key` (its return id): whose it is, of what, where, and how it stands; `null` for none. */
 export const checkoutOf = query({
   args: { key: v.string() },
-  returns: v.union(v.null(), v.object({ provider: vBillingProvider, entityId: v.string(), status: v.string(), checkoutId: v.union(v.null(), v.string()) })),
+  returns: v.union(v.null(), v.object({ provider: vBillingProvider, entityId: v.string(), productId: v.string(), status: v.string(), checkoutId: v.union(v.null(), v.string()) })),
   handler: async (ctx, { key }) => {
     const row = await ctx.db.query('billingCheckouts').withIndex('key', q => q.eq('key', key)).first()
-    return row ? { provider: row.provider, entityId: row.entityId, status: row.status, checkoutId: row.checkoutId ?? null } : null
+    return row ? { provider: row.provider, entityId: row.entityId, productId: row.productId, status: row.status, checkoutId: row.checkoutId ?? null } : null
   },
 })
 

@@ -92,6 +92,9 @@ commerceSuite({
     if (type.startsWith('subscription.')) api.subscriptions[String(object.id)] = object
     const transaction = (type === 'subscription.paid' ? object.last_transaction : null) as Record<string, unknown> | null
     if (transaction) api.objects[String(transaction.id)] = transaction
+    // A one-time checkout's transaction, as `GET /transactions` answers it: no product, no metadata.
+    const order = (type === 'checkout.completed' && !object.subscription ? object.order : null) as Record<string, unknown> | null
+    if (order) api.objects[String(order.transaction)] = { id: order.transaction, object: 'transaction', amount: order.amount_paid, amount_paid: order.amount_paid, tax_amount: 0, currency: order.currency, type: 'payment', status: 'paid', order: order.id, customer: (object.customer as { id: string }).id, created_at: Date.parse(String(order.updated_at)) }
   },
   delivery: async ({ type, object }: FakeEvent, id: string) => {
     const body = JSON.stringify({ id, eventType: type, created_at: Date.now(), object })
@@ -130,6 +133,13 @@ commerceSuite({
     }),
     refund: (orderId, refundId) => ({ type: 'refund.created', object: { id: refundId, transaction: { id: orderId }, refund_amount: 500, refund_currency: 'USD', status: 'succeeded', created_at: Date.now() } }),
     dispute: orderId => ({ type: 'dispute.created', object: { id: `disp_${orderId}`, transaction: { id: orderId }, amount: 500, currency: 'USD', created_at: Date.now() } }),
+  },
+  // The charge, and the checkout's own event: the only word that the checkout was paid.
+  checkoutPaid(subscription, orderId) {
+    return [
+      this.events.charge(subscription, orderId),
+      { type: 'checkout.completed', object: { id: 'ch_1', object: 'checkout', customer: subscription.customer, product: subscription.product, subscription: { id: subscription.id }, order: { id: `ord_${orderId}`, transaction: orderId, status: 'paid', amount_paid: 1200, currency: 'USD', updated_at: iso(paidAt(orderId)) }, metadata: subscription.metadata } },
+    ]
   },
   paidCheckout: (api, orderId) => {
     const subscription = Object.values(api.subscriptions)[0]

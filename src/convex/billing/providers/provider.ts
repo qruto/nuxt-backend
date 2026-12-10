@@ -194,8 +194,14 @@ export interface BillingProvider {
    * drops the open `billingCheckouts` row instead of retrying.
    */
   createCheckout: (input: CheckoutInput) => Promise<Checkout>
-  /** Read a checkout back by id: what `finishCheckout` verifies a plain return against, and how an open row learns it was paid when the webhook is late. */
-  getCheckout: (checkoutId: string) => Promise<{ status: 'open' | 'completed' | 'expired', orderId: string | null, subscriptionId: string | null }>
+  /**
+   * Read a checkout back by id: what `finishCheckout` verifies a plain
+   * return against, what a reuse and the outbox runner's sweep ask before
+   * they hand one out again or call it abandoned. `amount` is what it
+   * charges, a code taken off, where the read says (Stripe); `null` where
+   * it does not.
+   */
+  getCheckout: (checkoutId: string) => Promise<{ status: 'open' | 'completed' | 'expired', orderId: string | null, subscriptionId: string | null, amount?: number | null }>
   /** A link into the provider's customer portal for one customer. Polar a customer session, Stripe a billing-portal session, Dodo and Creem a portal link. */
   createPortal: (customerId: string, options?: { returnUrl?: string }) => Promise<{ url: string }>
   /**

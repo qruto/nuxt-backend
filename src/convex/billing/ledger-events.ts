@@ -15,7 +15,7 @@ import type { BillingLifecycleOps } from './lifecycle.js'
 import { activityOf, type EffectHandler, type EffectHandlers, type PendingEffect, runEffects } from './pipeline/effects.js'
 import { resyncReads } from './pipeline/deliver.js'
 import { handleBillingDelivery, readAndApply } from './pipeline/route.js'
-import type { Order, ProviderEvent, Refund, Subscription } from './providers/records.js'
+import type { Order, Refund, Subscription } from './providers/records.js'
 import type { RewardOrders } from './referral-orders.js'
 import type { SyncedSubscription } from './subscriptions.js'
 import type { RunWriteCtx } from './types/base.js'
@@ -254,7 +254,7 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     handler: async (ctx) => {
       // The checkouts past their expiry no provider said expired go first, so their abandonment runs in this batch;
       // then the subscriptions due to change on their own, read back, whose changes join it too.
-      await ctx.runMutation(pipeline.expireCheckouts, {})
+      await sweepCheckouts(ctx)
       await wakeSubscriptions(ctx)
       const run = await runEffects({
         lease: limit => ctx.runMutation(pipeline.leaseEffects, { limit }),
@@ -262,7 +262,7 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
         progress: async (effectId, leaseUntil, step) => {
           await ctx.runMutation(pipeline.markEffectStep, { effectId, leaseUntil, step })
         },
-        nextAt: () => ctx.runQuery(pipeline.nextEffectAt, {}),
+        nextAt: () => ctx.runQuery(pipeline.nextEffectAt, { provider: adapter.name }),
         schedule: async (at) => {
           const self = await runnerHandle()
           if (self) await ctx.runMutation(pipeline.scheduleEffectRunner, { handle: self, at })
@@ -339,21 +339,65 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
   const finishCheckout = async (ctx: RunWriteCtx, entityId: string, key: string): Promise<void> => {
     const checkout = await ctx.runQuery(records.checkoutOf, { key })
     if (checkout?.entityId !== entityId || checkout.provider !== adapter.name || checkout.status !== 'open' || !checkout.checkoutId) return
-    const checkoutId = checkout.checkoutId
     try {
-      const client = adapter.client()
-      const read = await client.getCheckout(checkoutId)
-      const events: ProviderEvent[] = read.status === 'completed' && read.orderId
-        ? [{ type: 'ignored', providerType: 'checkout.returned', refetch: { kind: 'order', id: read.orderId } }]
-        : read.status === 'expired' ? [{ type: 'checkout.expired', providerType: 'checkout.returned', checkoutId }] : []
-      if (events.length === 0) return
-      const runEffectsHandle = await runnerHandle()
-      const receivedAt = Date.now()
-      const loop = { provider: client, now: Date.now, apply: (args: Parameters<Parameters<typeof readAndApply>[0]['apply']>[0]) => ctx.runMutation(pipeline.applyDelivery, { ...args, type: 'checkout.returned', catalog, ...(runEffectsHandle ? { runEffects: runEffectsHandle } : {}) }) }
-      await readAndApply(loop, { provider: adapter.name, deliveryId: `return:${key}`, sentAt: receivedAt, ordering: 'refetch', events }, receivedAt)
+      await askCheckout(ctx, { ...checkout, key, checkoutId: checkout.checkoutId }, 'checkout.returned', false)
     }
     catch (error) {
       logBackend('warn', 'billing.return_unread', 'A buyer came back from a checkout, but it could not be read from the provider: its order applies when its webhook arrives.', error)
+    }
+  }
+
+  /**
+   * Ask the provider how an open checkout of the app's stands, and apply
+   * what it says. A paid one's order is read and applied as a delivery of
+   * its own (`return:<key>`, once), with the product, the checkout and the
+   * entity it does not name taken from the checkout the app opened (a Creem
+   * transaction names none of them: granted as it reads, a pack would grant
+   * nothing), then the checkout is completed. An expired one, or with
+   * `lapsed` an open one past the package's own lifetime for it (the
+   * sweep's), is called abandoned, unless it charged nothing. A read that
+   * fails throws.
+   */
+  const askCheckout = async (ctx: RunWriteCtx, checkout: { key: string, checkoutId: string, entityId: string, productId: string }, type: string, lapsed: boolean): Promise<void> => {
+    const client = adapter.client()
+    const read = await client.getCheckout(checkout.checkoutId)
+    if (read.status === 'completed') {
+      const paid = read.orderId
+      if (paid) {
+        const named = (order: Order): Order => order.id !== paid ? order : { ...order, productId: order.productId ?? checkout.productId, checkoutId: order.checkoutId ?? checkout.checkoutId, entityId: order.entityId ?? checkout.entityId }
+        const provider = { ...client, getOrder: async (orderId: string) => named(await client.getOrder(orderId)) }
+        const runEffectsHandle = await runnerHandle()
+        const receivedAt = Date.now()
+        const loop = { provider, now: Date.now, apply: (args: Parameters<Parameters<typeof readAndApply>[0]['apply']>[0]) => ctx.runMutation(pipeline.applyDelivery, { ...args, type, catalog, ...(runEffectsHandle ? { runEffects: runEffectsHandle } : {}) }) }
+        await readAndApply(loop, { provider: adapter.name, deliveryId: `return:${checkout.key}`, sentAt: receivedAt, ordering: 'refetch', events: [{ type: 'ignored', providerType: type, refetch: { kind: 'order', id: paid } }] }, receivedAt)
+      }
+      await ctx.runMutation(pipeline.settleCheckout, { provider: adapter.name, key: checkout.key, status: 'completed', orderId: paid })
+      return
+    }
+    if (read.status === 'expired' || lapsed) {
+      const abandoned = await ctx.runMutation(pipeline.settleCheckout, { provider: adapter.name, key: checkout.key, status: 'expired', amount: read.amount ?? null })
+      const self = abandoned ? await runnerHandle() : undefined
+      if (self) await ctx.runMutation(pipeline.scheduleEffectRunner, { handle: self, at: Date.now() })
+    }
+  }
+
+  /**
+   * The outbox runner's sweep of the checkouts (`sweepCheckouts`): each of
+   * the provider's open ones past its lifetime asked about before it is
+   * called abandoned, so a buyer who paid where no order named the checkout
+   * abandoned nothing. One the provider could not be read about is asked
+   * again in an hour.
+   */
+  const sweepCheckouts = async (ctx: RunWriteCtx): Promise<void> => {
+    const { due } = await ctx.runMutation(pipeline.sweepCheckouts, { provider: adapter.name })
+    for (const checkout of due) {
+      try {
+        await askCheckout(ctx, checkout, 'checkout.swept', true)
+      }
+      catch (error) {
+        logBackend('warn', 'billing.provider_failed', 'An open checkout past its lifetime could not be read from the provider; it is asked about again in an hour.', error)
+        await ctx.runMutation(pipeline.settleCheckout, { provider: adapter.name, key: checkout.key, status: 'unread' })
+      }
     }
   }
 

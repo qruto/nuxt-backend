@@ -6138,9 +6138,16 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
                 type: "customer.deleted";
               }
             | {
+                amount?: null | number;
                 checkoutId: string;
                 provider: "polar" | "stripe" | "dodo" | "creem";
                 type: "checkout.expired";
+              }
+            | {
+                checkoutId: string;
+                orderId: null | string;
+                provider: "polar" | "stripe" | "dodo" | "creem";
+                type: "checkout.completed";
               }
             | {
                 id: string;
@@ -6316,13 +6323,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         Array<{ subscriptionId: string; wakeAt: number }>,
         Name
       >;
-      expireCheckouts: FunctionReference<
-        "mutation",
-        "internal",
-        {},
-        number,
-        Name
-      >;
       leaseEffects: FunctionReference<
         "mutation",
         "internal",
@@ -6355,7 +6355,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       nextEffectAt: FunctionReference<
         "query",
         "internal",
-        {},
+        { provider: "polar" | "stripe" | "dodo" | "creem" },
         number | null,
         Name
       >;
@@ -6366,11 +6366,40 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         null,
         Name
       >;
+      settleCheckout: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          amount?: null | number;
+          key: string;
+          orderId?: null | string;
+          provider: "polar" | "stripe" | "dodo" | "creem";
+          quiet?: boolean;
+          status: "completed" | "expired" | "unread";
+        },
+        boolean,
+        Name
+      >;
       settleEffect: FunctionReference<
         "mutation",
         "internal",
         { effectId: string; error?: string; leaseUntil: number },
         boolean,
+        Name
+      >;
+      sweepCheckouts: FunctionReference<
+        "mutation",
+        "internal",
+        { provider: "polar" | "stripe" | "dodo" | "creem" },
+        {
+          due: Array<{
+            checkoutId: string;
+            entityId: string;
+            key: string;
+            productId: string;
+          }>;
+          expired: number;
+        },
         Name
       >;
       unreadableDeliveries: FunctionReference<
@@ -6609,6 +6638,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         null | {
           checkoutId: null | string;
           entityId: string;
+          productId: string;
           provider: "polar" | "stripe" | "dodo" | "creem";
           status: string;
         },
@@ -6759,7 +6789,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           productId: string;
           provider: "polar" | "stripe" | "dodo" | "creem";
         },
-        | { key: string; kind: "reuse"; url: string }
+        | { checkoutId: string; key: string; kind: "reuse"; url: string }
         | { kind: "busy"; retryAfter: number }
         | { kind: "open" },
         Name

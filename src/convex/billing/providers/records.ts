@@ -184,7 +184,12 @@ export type Invoice = { state: 'ready', kind: 'link', url: string } | { state: '
  *   nothing; the payment's own event grants.
  * - `order.refunded` and `order.disputed`: a {@link Refund} in any status.
  * - `customer.deleted`: the provider deleted the customer (Polar, Stripe).
- * - `checkout.expired`: an open checkout ended unpaid (Polar, Stripe).
+ * - `checkout.expired`: an open checkout ended unpaid (Polar, Stripe), with
+ *   what it would have charged where the provider says (`amount`: none is
+ *   abandoned at 0, which a code made free).
+ * - `checkout.completed`: a checkout was paid, where its order does not
+ *   name it (a Creem subscription's: its first charge comes as
+ *   `subscription.paid`, with no checkout).
  * - `ignored`: verified, and nothing the package keeps. `type` is the
  *   provider's own name, for the delivery log.
  * - `unreadable`: verified, an event the package keeps, and an object the
@@ -223,7 +228,8 @@ export type ProviderEvent = (
   | { type: 'order.refunded', refund: Refund, version: number | null }
   | { type: 'order.disputed', refund: Refund, version: number | null }
   | { type: 'customer.deleted', customerId: string }
-  | { type: 'checkout.expired', checkoutId: string }
+  | { type: 'checkout.expired', checkoutId: string, amount?: number | null }
+  | { type: 'checkout.completed', checkoutId: string, orderId: string | null }
   | { type: 'ignored' }
   | { type: 'unreadable', objectId: string | null }
 ) & {

@@ -654,7 +654,7 @@ export const billingTables = {
     // The revenue view's read: the subscriptions started before a window ends, newest first.
     .index('createdAt', ['createdAt'])
     // The outbox runner's read: the subscriptions due to change on their own.
-    .index('wakeAt', ['wakeAt']),
+    .index('provider_wakeAt', ['provider', 'wakeAt']),
   // Each paid order, with what was taken back of it. `refundedAmount` is
   // the sum of the `billingReversals` rows counted into it, never a number a
   // delivery sets: two refunds of one order arriving at once add up.

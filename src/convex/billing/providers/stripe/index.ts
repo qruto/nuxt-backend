@@ -1,6 +1,6 @@
 import { BILLING_CAPABILITIES } from '../capabilities.js'
 import { everyPage, type Listing, listedItems } from '../listing.js'
-import { ENTITY_METADATA_KEY, idOf, millis, pathSegment, providerClient, providerUrl, str, stripeForm } from '../http.js'
+import { ENTITY_METADATA_KEY, idOf, millis, num, pathSegment, providerClient, providerUrl, str, stripeForm } from '../http.js'
 import type { ProviderCall } from '../http.js'
 import type { BillingProvider, BillingProviderOptions, CheckoutInput, ProviderPage } from '../provider.js'
 import type { Invoice, Order, Refund, Subscription } from '../records.js'
@@ -204,10 +204,11 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl, ti
     getCheckout: async (checkoutId) => {
       const session = await get('checkout read', `checkout/sessions/${id(checkoutId)}`)
       const subscriptionId = idOf(session?.subscription)
-      if (session?.status === 'expired') return { status: 'expired', orderId: null, subscriptionId: null }
+      const amount = num(session?.amount_total)
+      if (session?.status === 'expired') return { status: 'expired', orderId: null, subscriptionId: null, amount }
       // Complete and unpaid is a delayed method still to settle: not paid yet, so still open.
-      if (session?.status !== 'complete' || session.payment_status === 'unpaid') return { status: 'open', orderId: null, subscriptionId }
-      return { status: 'completed', orderId: session.mode === 'subscription' ? idOf(session.invoice) : idOf(session.payment_intent) ?? str(session.id), subscriptionId }
+      if (session?.status !== 'complete' || session.payment_status === 'unpaid') return { status: 'open', orderId: null, subscriptionId, amount }
+      return { status: 'completed', orderId: session.mode === 'subscription' ? idOf(session.invoice) : idOf(session.payment_intent) ?? str(session.id), subscriptionId, amount }
     },
     createPortal: async (customerId, options) => {
       const session = await post('portal session', 'billing_portal/sessions', { customer: customerId, return_url: options?.returnUrl })
