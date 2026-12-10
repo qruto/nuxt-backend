@@ -2,6 +2,7 @@
 import type { PageTurns } from '../utils/page-turns'
 import { VNodes } from '../utils/vnodes'
 import ListPager from './ListPager.vue'
+import ListTail from './ListTail.vue'
 
 /**
  * The body every paged history list shares (`<BillingHistory>`,
@@ -87,28 +88,11 @@ const slot = (name: keyof typeof props.slots) => props.slots[name] as ((context:
     :pages="pages"
     :labels="{ newer: words.newer, older: words.older, loading: words.pageLoading }"
   />
-  <template v-if="error">
-    <VNodes
-      v-if="slot('error')"
-      :nodes="slot('error')!(context) as never"
-    />
-    <p
-      v-else
-      v-bind="hook('error')"
-      role="alert"
-    >
-      {{ error }}
-    </p>
-  </template>
-  <VNodes
-    v-if="slot('footer')"
-    :nodes="slot('footer')!(context) as never"
+  <ListTail
+    :family="family"
+    :slots="slots"
+    :context="context"
+    :error="error"
+    :status="status"
   />
-  <p
-    v-bind="hook('status')"
-    role="status"
-    aria-live="polite"
-  >
-    {{ status }}
-  </p>
 </template>

@@ -117,6 +117,7 @@ Listing `nuxt-backend` in `modules` registers everything below — nothing needs
 
 <!-- generated:readme-composables (pnpm docs:lookups, from src/nuxt/registry/) -->
 
+- `useAccessDenied` — `<AccessDenied>` without its markup: why the page was refused, where the person asked to go, and the ways on (home, another workspace, another account)
 - `useAccessPhase` — the app's launch phase, so a page offers what a visitor can do now: join the waitlist in early access, bring an invite code while invite only, sign up once public
 - `useAccount` — the account itself: its profile, its export and its deletion
 - `useActivation` — the activation checklist without its markup: the first tasks `defineActivation` declares, which of them are done, the progress, and dismissing it
@@ -134,10 +135,15 @@ Listing `nuxt-backend` in `modules` registers everything below — nothing needs
 - `useAuditLog` — the activity trail, a page at a time: the signed-in account's own (sign-ins, passkeys, email and session changes, workspaces joined, an administrator's actions on it), the active workspace's for its owners and admins, or every event for administrators
 - `useAuth` — who is signed in: the session, the app-wide role, whether an administrator is visiting, and signing out
 - `useBackendConfig` — `appConfig.backend` with the package defaults merged in — the shipped components read content (plan catalog, labels, brand) through this, so a partial user config is always safe to read
+- `useBackendNotices` — `<BackendNotices>` without its markup: whether this notice region is the one the page shows, and the order its notices come in
 - `useBilling` — reactive billing state plus the full subscription lifecycle — checkout, portal, plan change and undoing a scheduled one, cancel (with its save offer) and uncancel, pause/resume — linked to your auth user
+- `useBillingCheckoutLink` — `<BillingCheckoutLink>` without its markup: create a checkout session for the products when the person asks, and open it
+- `useBillingPortalLink` — `<BillingPortalLink>` without its markup: open the provider's customer portal, where a subscriber manages payment methods and invoices
 - `useBillingSection` — the billing section of `/settings` without its markup: the state the plan is in, in the order the section tries them (a gifted plan, a failed payment, a pause, a cancellation or a plan change set for the period's end, a trial, else active), a read that failed as a failure rather than a plan, a return from checkout still finishing as busy, and what each state calls for, with the rules each offer follows: a switch only while nothing is scheduled, a pause only while none is, and its resume date counted the way the provider counts months
 - `useCampaign` — the campaign a visitor arrived with, read from the address: a campaign link's discount code and its UTM attribution, ready for checkout
+- `useCancelFlow` — the headless cancel flow `<CancelFlow>` renders: one optional question, then at most one offer, then the end, with "Cancel my plan" on every screen
 - `useChat` — a chat with a model, live: the person's threads, the open thread's messages with the reply streaming into them, and sending (experimental)
+- `useConnectionStatus` — `<ConnectionStatus>` without its markup: the live connection's state for a person
 - `useConsents` — what a signed-in person agreed to, and the consent manager for optional storage
 - `useContactForm` — the contact form without its markup: a name and an address for a visitor, the message alone for a signed-in account (so the same form on a page behind sign-in is a feedback form), the bot check, a honeypot, and the deployment's refusals
 - `useCredits` — reactive prepaid-credit balance for the current user, plus a `topUp()` checkout and a `refresh()` re-sync
@@ -147,14 +153,22 @@ Listing `nuxt-backend` in `modules` registers everything below — nothing needs
 - `useEmailStatus` — reactive delivery status for a sent email, by the id `send` returned (a value, ref or getter; tracking pauses while it is `null`, `undefined` or blank)
 - `useFeatures` — reactive feature-gating for the current user — the SaaS access primitive
 - `useFlag` — whether a feature flag is on for whoever is looking: their account, their active workspace and their plan, as `backend/flags.ts` declares the flag and the admin console overrides it
+- `useGate` — `<Gate>` without its markup: whether the checks it names admit the person, and while they do not, why
 - `useGiftForm` — the gift form without its markup: a credit pack or a plan pass with its length (the lengths the plan is gifted for, at their live prices), the recipient, a note and a delivery day, and the send, which signs a visitor in and brings them back, then opens the purchaser's checkout over `useGifts().send` (experimental)
 - `useGiftList` — the gift lists without their markup: what a person received and sent, with names, dates and states in their language, and every action over `useGifts()`, a cancel behind a recent sign-in
 - `useGifts` — gifts, from both sides
+- `useHowDidYouHear` — "How did you hear about us?" without its markup: the answers offered, the one picked, an "Other" answer's own words, and keeping the answer (or the skip) once, with the first-touch campaign the address carries
 - `useHumanCheck` — proof that a person makes a call: the client half of `verifyHuman`, for the calls that reach the deployment over the live connection and never pass through the app's server (a waitlist join, a contact form, a referral claim)
 - `useInstallPrompt` — offer the install of the app from a button of its own: whether the browser handed over its install dialog, whether the app is installed, and the action that opens the dialog
 - `useInvite` — redeem an invite code or an access link on a page of your own: check it before anyone signs in, and keep it for the tab so the sign-in hands it over with the code
 - `useJob` — one queued job, live: its status, what holds it and its place in line while it waits, its progress while it runs, and its result or the reason it failed (experimental)
 - `useLabels` — the labels of one packaged component's group, resolved for the person reading them
+- `useLegalContactPoints` — `<LegalContactPoints>` without its markup: the single points of contact the Digital Services Act asks every host to name (Art. 11 for authorities, Art. 12 for the people who use the app), from `appConfig.backend.legal.contactPoints`
+- `useLegalDetail` — `<LegalDetail>` without its markup: one company detail from `appConfig.backend.legal`, the contact and the data protection officer as links when they are an address or a URL, the mediator as its name, linking its site
+- `useLegalModeration` — `<LegalModeration>` without its markup: the automated tools that check content, from `appConfig.backend.legal.moderation`, each with whether its verdict takes effect on its own or waits for a person (DSA Art. 14)
+- `useLegalProcessors` — `<LegalProcessors>` without its markup: the processors an app hands personal data to, each with what it handles, where, and its agreement
+- `useLegalStorage` — `<LegalStorage>` without its markup: the cookies and the browser storage an app keeps, for its cookie notice
+- `useLegalVersion` — `<LegalVersion>` without its markup: the version of one consent kind, the one the consent ledger records when someone agrees
 - `useLoginFlow` — the headless login flow behind `<AuthForm>` — bring your own markup and wire these refs/actions to it
 - `useMemberTicket` — a member's ticket (`access.memberTickets`), on markup of your own: the access link a member shares while the app is closed, admitting a few friends past the waitlist
 - `useNotificationInbox` — `<NotificationInbox>` without its markup: the notifications, where the inbox is, the button's name with the unread count in it, and the bindings for a button and a list that open on the browser's own popover
@@ -179,10 +193,12 @@ Listing `nuxt-backend` in `modules` registers everything below — nothing needs
 - `useShareLink` — one row's share link: whether it has a live one and since when, read live, and the actions that turn it on (or mint a new one) and off, through `getShareLink`, `enableShareLink` and `revokeShareLink` of `backend/storage.ts`
 - `useSignInAlerts` — what an account shows around its sign-ins, without the markup: the latest sign-ins from a device it had not used before, and with its recovery code (the ones the person is also emailed about), each with its device and time, and a button that signs that session out while it is still signed in and is not this browser's
 - `useTwoFactor` — the authenticator app as a second step after a sign-in code (TOTP), for the signed-in account: turn it on (`start`, then `confirm` with the app's first code), off, and new backup codes
+- `useUpgradePrompt` — `<UpgradePrompt>` without its markup: the plans that unlock a feature, the link to the first, whether the person may buy it, and "Not now" with a cool-down
 - `useUploadField` — the upload field without its markup: pick a file (by the button or by dropping it), run your `prepare` on it, upload it with the base module's `useUploadQueue` through the upload URL `setupStorage` mints, then hand the storage id to your `claim`, the first argument, where the deployment checks it
 - `useUsage` — consumption history for a credit meter, read from the provider's events API — the events your server ingested when it spent credits
 - `useWaitlist` — join the waitlist, and read a place in it, on markup of your own: the steps `<WaitlistForm>` runs
 - `useWithdrawal` — the EU withdrawal window: whether the signed-in billing manager's purchase is still inside the 14 days of the Consumer Rights Directive's Art. 9, until when, and the withdrawal itself, the withdrawal function of its Art. 11a — what `<WithdrawalButton>` is built on, for a section of your own around it
+- `useWithdrawalButton` — the headless EU withdrawal button `<WithdrawalButton>` renders, over `useWithdrawal()`: shown for a purchase inside its 14 days, to a billing manager, while `setupBilling({ lifecycle: { withdrawal: true } })` is on
 - `useWorkflowStatus` — reactively track a durable [Workflow](https://www.convex.dev/components/workflow)'s status (experimental)
 - `useWorkspace` — workspace state and actions: the list, the switch, the members and the full invitation flow (invite / accept / decline / cancel — the packaged `AcceptInvitation` component and `/accept-invitation` page build on these)
 

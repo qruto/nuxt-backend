@@ -22,6 +22,7 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 | `preparePhoto()` | Make one photo ready to send, in the browser: decoded (a HEIC through `heic-to` when this browser can't open it, loaded only then), turned upright by its EXIF orientation, scaled down to `longEdge`, and re-encoded as `type` (JPEG by default) on a canvas, which keeps the pixels and drops every metadata tag, GPS included. |
 | `isPhotoFile()` | Whether a file picked, dropped or pasted is worth preparing as a photo: an image type other than SVG and GIF, or a HEIC the device left untyped. |
 | `PhotoPrepError()` | A photo `preparePhoto` could not make ready, as the refusal it is: `invalid_input` on `file`, with `reason`. |
+| `useConnectionStatus()` | `<ConnectionStatus>` without its markup: the live connection's state for a person. |
 
 ## Components
 

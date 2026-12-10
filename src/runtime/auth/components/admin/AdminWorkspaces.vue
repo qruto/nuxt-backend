@@ -6,7 +6,7 @@ import { useAdminDirectory } from '../../composables/use-admin-directory'
 import { useLabels, type BackendLabels, type LabelOverrides } from '../../../core/composables/use-labels'
 import { useReauthentication } from '../../composables/use-reauthentication'
 import { usePageTurns } from '../../../core/utils/page-turns'
-import AdminListTail from './AdminListTail.vue'
+import ListTail from '../../../core/components/ListTail.vue'
 import { type AdminWorkspacesSlotContext, type AdminWorkspacesSlots, provideAdminWorkspacesContext, useAdminList } from './admin'
 import type { BackendError } from '../../../core/utils/backend-error'
 
@@ -74,7 +74,7 @@ const context = computed<AdminWorkspacesSlotContext>(() => ({
 }))
 const pages = usePageTurns(admin, 'admin')
 
-const view = provideAdminWorkspacesContext({
+provideAdminWorkspacesContext({
   ...list,
   labels,
   context,
@@ -108,10 +108,12 @@ const busyList = computed(() => admin.isLoading.value || pages.turning.value !==
       {{ t('workspaces.readOnly') }}
     </p>
     <AdminWorkspacesTable :admin="admin" />
-    <AdminListTail
-      :view="view as never"
-      :admin="admin"
-      :open="Boolean(selected && drawn)"
+    <ListTail
+      family="admin"
+      :slots="slots"
+      :context="context"
+      :error="admin.error.value && !(selected && drawn) ? errorMessage(admin.error.value) : null"
+      :status="pages.turning.value ? t('pageLoading') : ''"
     />
     <AdminWorkspaceDrawer
       v-if="selected && drawn"

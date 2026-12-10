@@ -1,12 +1,8 @@
 <script setup lang="ts">
-import { useAction } from 'nuxt-convex-module/client'
-import { notConfigured } from '../composables/billing-provider'
 import type { BillingApi } from '../composables/use-billing'
-import { useCanManage } from '../utils/billing-access'
+import { useBillingPortalLink } from '../composables/use-billing-links'
 import type { BackendError } from '../../core/utils/backend-error'
-import { useBackendNamespace } from '../../core/utils/namespace'
-import { openUrl } from '../../core/utils/open-url'
-import { type BillingLinkSlots, useClickSession } from './billing-links'
+import type { BillingLinkSlots } from './billing-links'
 
 /**
  * A link that opens the billing customer portal for the caller's billing
@@ -17,6 +13,7 @@ import { type BillingLinkSlots, useClickSession } from './billing-links'
  * paid has no portal yet (`not_ready`, reason `no_customer`) — both emitted
  * as `error`. It renders nothing for a caller the server says manages none
  * of the billing (`useBilling().canManage`).
+ * The logic is `useBillingPortalLink`, so markup of your own can do the same.
  *
  * @example
  * ```vue
@@ -40,16 +37,16 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits({ error: (_error: BackendError) => true })
 defineSlots<BillingLinkSlots>()
 
-const billing = useBackendNamespace<BillingApi>('billing', 'BillingPortalLink', props.api)
-const runPortal = billing.generateCustomerPortalUrl ? useAction(billing.generateCustomerPortalUrl) : null
-const canManage = useCanManage(billing.getBillingAccess)
-const { pending, onClick } = useClickSession(async () => {
-  if (!runPortal) notConfigured('portal')
-  const here = typeof window === 'undefined' ? undefined : window.location.href
-  const returnUrl = props.returnUrl && typeof window !== 'undefined' ? new URL(props.returnUrl, window.location.href).href : here
-  const { url } = await runPortal({ returnUrl })
-  openUrl(url, { redirect: props.redirect })
-}, emit)
+const portal = useBillingPortalLink({
+  returnUrl: () => props.returnUrl,
+  redirect: () => props.redirect,
+  api: props.api,
+  onError: error => emit('error', error),
+})
+const { canManage } = portal
+// The failure goes out as `error`: the click itself does not reject.
+const onClick = (event: MouseEvent): Promise<void> => portal.open(event).catch(() => {})
+const pending = portal.isPending
 </script>
 
 <template>

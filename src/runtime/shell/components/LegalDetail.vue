@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { LabelGroupOverrides } from '../../core/composables/use-labels'
-import { type LegalDetailField, useLegalDetail } from './legal'
+import { type LegalDetailField, useLegalDetail } from '../composables/use-legal'
 
 /**
  * One of the company details `appConfig.backend.legal` holds, inside a
@@ -13,6 +13,7 @@ import { type LegalDetailField, useLegalDetail } from './legal'
  * Content page included: it is globally registered for Markdown. Unset, it
  * renders nothing; in development it marks the gap, so an unfinished page
  * never passes for a finished one.
+ * The logic is `useLegalDetail`, so markup of your own can do the same.
  *
  * @example
  * ```md
@@ -29,7 +30,7 @@ const props = defineProps<{
   labels?: LabelGroupOverrides<'legal'>
 }>()
 
-const detail = useLegalDetail(() => props.field, () => props.labels)
+const detail = useLegalDetail(() => props.field, { labels: () => props.labels })
 </script>
 
 <template>

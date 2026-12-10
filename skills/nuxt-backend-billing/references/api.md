@@ -21,6 +21,11 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 | `useUsage()` | Consumption history for a credit meter, read from the provider's events API — the events your server ingested when it spent credits. |
 | `useWithdrawal()` | The EU withdrawal window: whether the signed-in billing manager's purchase is still inside the 14 days of the Consumer Rights Directive's Art. 9, until when, and the withdrawal itself, the withdrawal function of its Art. 11a — what `<WithdrawalButton>` is built on, for a section of your own around it. |
 | `formatMoney()` | Money the way the provider states it — a minor-unit integer plus an ISO currency code — rendered in `locale`, else the app's active `@nuxtjs/i18n` locale, else English: never the visitor's own, so a server render and the browser write it alike. |
+| `useBillingCheckoutLink()` | `<BillingCheckoutLink>` without its markup: create a checkout session for the products when the person asks, and open it. |
+| `useBillingPortalLink()` | `<BillingPortalLink>` without its markup: open the provider's customer portal, where a subscriber manages payment methods and invoices. |
+| `useUpgradePrompt()` | `<UpgradePrompt>` without its markup: the plans that unlock a feature, the link to the first, whether the person may buy it, and "Not now" with a cool-down. |
+| `useCancelFlow()` | The headless cancel flow `<CancelFlow>` renders: one optional question, then at most one offer, then the end, with "Cancel my plan" on every screen. |
+| `useWithdrawalButton()` | The headless EU withdrawal button `<WithdrawalButton>` renders, over `useWithdrawal()`: shown for a purchase inside its 14 days, to a billing manager, while `setupBilling({ lifecycle: { withdrawal: true } })` is on. |
 
 ## Components
 

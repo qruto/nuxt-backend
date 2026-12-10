@@ -16,6 +16,7 @@ import type { BackendError } from '../../core/utils/backend-error'
  * months), is the server's: `setupBilling({ lifecycle: { saveOffers } })`.
  * When none can stand for the reason, the question's button is "Cancel my
  * plan" itself, and a confirmation comes before the plan ends.
+ * The logic is `useCancelFlow`, so markup of your own can do the same.
  *
  * Its steps are the parts `CancelFlowQuestion`, `CancelFlowOffer`,
  * `CancelFlowConfirm` and `CancelFlowEnd`, each given `useCancelFlow()`;
@@ -57,7 +58,7 @@ const { t } = flow.labels
 const step = computed(() => flow.step.value)
 
 function keydown(event: KeyboardEvent) {
-  if (event.key !== 'Escape' || flow.running.value) return
+  if (event.key !== 'Escape' || flow.isPending.value) return
   event.stopPropagation()
   emit('closed')
 }
@@ -69,7 +70,7 @@ function keydown(event: KeyboardEvent) {
     data-cancel-flow="root"
     :data-step="step"
     :aria-labelledby="flow.id('title')"
-    :aria-busy="flow.running.value ? 'true' : undefined"
+    :aria-busy="flow.isPending.value ? 'true' : undefined"
     @keydown="keydown"
   >
     <h3
@@ -114,7 +115,7 @@ function keydown(event: KeyboardEvent) {
       v-bind="flow.busy('cancel')"
       @click="flow.cancelNow()"
     >
-      {{ flow.running.value === 'cancel' ? t('canceling') : t('cancel') }}
+      {{ flow.action.value === 'cancel' ? t('canceling') : t('cancel') }}
     </button>
     <button
       v-else-if="step === 'ended' || step === 'kept'"
@@ -125,11 +126,11 @@ function keydown(event: KeyboardEvent) {
       {{ t('close') }}
     </button>
     <p
-      v-if="flow.error.value"
+      v-if="flow.errorText.value"
       data-cancel-flow="error"
       role="alert"
     >
-      {{ flow.error.value }}
+      {{ flow.errorText.value }}
     </p>
   </section>
 </template>

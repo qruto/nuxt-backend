@@ -9,7 +9,7 @@ import { useAuthSession } from '../../utils/auth-session'
 import { useConfirmation } from '../../../core/utils/confirmation'
 import { usePageTurns } from '../../../core/utils/page-turns'
 import ConfirmDialog from '../../../core/components/ConfirmDialog.vue'
-import AdminListTail from './AdminListTail.vue'
+import ListTail from '../../../core/components/ListTail.vue'
 import { type AdminUsersSlotContext, type AdminUsersSlots, BAN_DURATIONS, provideAdminUsersContext, useAdminList } from './admin'
 import type { BackendError } from '../../../core/utils/backend-error'
 
@@ -104,7 +104,7 @@ const context = computed<AdminUsersSlotContext>(() => ({
 }))
 const pages = usePageTurns(admin, 'admin')
 
-const view = provideAdminUsersContext({
+provideAdminUsersContext({
   ...list,
   labels,
   context,
@@ -182,10 +182,12 @@ const busyList = computed(() => admin.isLoading.value || pages.turning.value !==
       </h2>
     </slot>
     <AdminUsersTable :admin="admin" />
-    <AdminListTail
-      :view="view as never"
-      :admin="admin"
-      :open="Boolean(selected && drawn)"
+    <ListTail
+      family="admin"
+      :slots="slots"
+      :context="context"
+      :error="admin.error.value && !(selected && drawn) ? errorMessage(admin.error.value) : null"
+      :status="pages.turning.value ? t('pageLoading') : ''"
     />
     <AdminUserDrawer
       v-if="selected && drawn"

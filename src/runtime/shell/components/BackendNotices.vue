@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Component } from 'vue'
-import { useShownFirst } from '../utils/shown-first'
-import { type BackendNotice, type BackendNoticesSlots, NOTICE_ORDER } from './notices'
+import { useBackendNotices } from '../composables/use-backend-notices'
+import type { BackendNotice, BackendNoticesSlots } from './notices'
 import NoticeDeletion from './NoticeDeletion.vue'
 import NoticeGift from './NoticeGift.vue'
 import NoticeImpersonation from './NoticeImpersonation.vue'
@@ -19,6 +19,7 @@ import NoticePastDue from './NoticePastDue.vue'
  * receives its state and actions; an empty slot turns it off. Its words are
  * the `impersonation`, `maintenance`, `pastDue`, `deletion`, `credits`,
  * `gift` and `announcement` labels.
+ * The logic is `useBackendNotices`, so markup of your own can do the same.
  *
  * The packaged pages render it in their frame. A page shows one region
  * however many are mounted: the first one set up (the layout's, before a
@@ -44,7 +45,7 @@ const props = withDefaults(defineProps<{
 }>(), { threshold: undefined })
 defineEmits({})
 const slots = defineSlots<BackendNoticesSlots>()
-const shown = useShownFirst('notices')
+const region = useBackendNotices()
 
 /** Each notice's component, shown in the order `NOTICE_ORDER` gives: most important first. */
 const NOTICES: Record<BackendNotice, Component> = { 'impersonation': NoticeImpersonation, 'maintenance': NoticeMaintenance, 'past-due': NoticePastDue, 'deletion': NoticeDeletion, 'low-credits': NoticeLowCredits, 'gift': NoticeGift, 'announcement': NoticeAnnouncement }
@@ -54,13 +55,13 @@ const noticeProps = (notice: BackendNotice) => ({ slotContent: slots[notice], ..
 
 <template>
   <div
-    v-if="shown"
+    v-if="region.isShown.value"
     data-backend
     data-notices="region"
   >
     <component
       :is="NOTICES[notice]"
-      v-for="notice in NOTICE_ORDER"
+      v-for="notice in region.notices"
       :key="notice"
       v-bind="noticeProps(notice)"
     />

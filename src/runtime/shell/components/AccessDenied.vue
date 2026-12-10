@@ -1,17 +1,13 @@
 <script setup lang="ts">
-import { computed, h, onMounted, ref, shallowRef, useId } from 'vue'
-import { clearError, navigateTo, useError, useRoute, useRuntimeConfig } from '#imports'
+import { computed, h, onMounted, ref, useId } from 'vue'
 import { busyAttributes } from '../../core/a11y'
-import { usePagePath } from '../../core/composables/use-page-path'
-import { useLabels, type BackendLabels, type LabelOverrides } from '../../core/composables/use-labels'
-import { ACCESS_DENIED_REASONS, type AccessDeniedReason } from '../../auth/utils/access-rules'
-import { useAuthSession } from '../../auth/utils/auth-session'
+import type { BackendLabels, LabelOverrides } from '../../core/composables/use-labels'
+import type { AccessDeniedReason } from '../../auth/utils/access-rules'
 import { focusDropped, returnFocus } from '../../core/utils/focus-return'
-import { accessDeniedData, sitePath } from '../../auth/utils/page-access'
-import { shareablePath } from '../../auth/utils/session-end'
 import { VNodes } from '../../core/utils/vnodes'
+import { useAccessDenied } from '../composables/use-access-denied'
 import { type AccessDeniedSlotContext, type AccessDeniedSlots, isPlainClick } from './access-denied'
-import { type BackendError, failureOf } from '../../core/utils/backend-error'
+import type { BackendError } from '../../core/utils/backend-error'
 
 /**
  * What a signed-in person sees when a page is not open to them: the page
@@ -21,6 +17,7 @@ import { type BackendError, failureOf } from '../../core/utils/backend-error'
  * and offers the ways on: the home page, the workspace switcher when a
  * workspace role was missing, and signing in with another account, which
  * comes back here.
+ * The logic is `useAccessDenied`, so markup of your own can do the same.
  *
  * `data-access` attributes for styling, a slot per region, and its copy
  * from the `access` labels. Rendered as the error page with keyboard focus
@@ -58,76 +55,39 @@ const emit = defineEmits({
 })
 defineSlots<AccessDeniedSlots>()
 
-if (import.meta.dev && props.reason !== undefined && !(ACCESS_DENIED_REASONS as readonly string[]).includes(props.reason)) {
-  console.warn(`[nuxt-backend] <AccessDenied reason="${props.reason}">: the reason is one of ${ACCESS_DENIED_REASONS.join(', ')}.`)
-}
-
-const auth = useAuthSession()
-const labels = useLabels('access', () => props.labels)
-const { t, rich } = labels
-const loginPath = usePagePath('login')
-const settingsPath = usePagePath('settings')
-const afterSignIn = (useRuntimeConfig().public.backend as { redirects?: { afterSignIn?: string } } | undefined)?.redirects?.afterSignIn ?? '/'
-const route = useRoute()
-const shownError = useError()
+const denied = useAccessDenied({
+  error: () => props.error,
+  reason: () => props.reason,
+  home: () => props.home,
+  labels: () => props.labels,
+  onSignedOut: () => emit('signed-out'),
+  onError: error => emit('error', error),
+})
+const { t, rich } = denied.labels
+const { email, settingsPath } = denied
+// The failure shows in the page and goes out as `error`: the click itself does not reject.
+const switchAccount = (): Promise<void> => denied.switchAccount().catch(() => {})
+const pending = denied.isPending
+const failed = denied.errorText
 const titleId = `${useId()}-title`
 const title = ref<HTMLElement | null>(null)
-const data = computed(() => accessDeniedData(props.error))
-const reason = computed(() => props.reason ?? data.value?.reason)
-// The page asked for: the guard's own record of it, else the page a server
-// render failed at (the error's `url`), else the current route.
-const path = computed(() => {
-  if (data.value) return data.value.path
-  return shareablePath({ fullPath: sitePath(props.error?.url) ?? route.fullPath })
-})
-const home = computed(() => props.home ?? afterSignIn)
-const email = computed(() => (auth.isAuthenticated.value ? auth.user.value?.email ?? null : null))
-const pending = ref(false)
-// Why signing out failed, worded when it renders.
-const failed = shallowRef<(() => string) | null>(null)
 
-// Off the error page through the router, which clears the error, when one
-// is showing; a plain navigation otherwise.
-const go = (to: string): Promise<unknown> => (shownError.value ? clearError({ redirect: to }) : Promise.resolve(navigateTo(to)))
 function follow(event: MouseEvent, to: string): void {
   if (!isPlainClick(event)) return
   event.preventDefault()
-  void go(to)
-}
-
-async function switchAccount(): Promise<void> {
-  // A second press while signing out does nothing; the button keeps focus (`aria-disabled`).
-  if (pending.value) return
-  pending.value = true
-  failed.value = null
-  try {
-    await auth.signOut()
-  }
-  catch (failure) {
-    failed.value = () => labels.errorMessage(failure, t('switchAccountFailed'))
-    emit('error', failureOf(failure))
-    pending.value = false
-    return
-  }
-  emit('signed-out')
-  try {
-    await go(`${loginPath.value ?? ''}?redirect=${encodeURIComponent(path.value)}`)
-  }
-  finally {
-    pending.value = false
-  }
+  void denied.go(to)
 }
 
 // As the error page, it is the page: when the link that led here went away
 // with focus, the heading takes it. Placed in a page, it leaves focus be.
 onMounted(() => {
-  if (shownError.value && focusDropped()) returnFocus(title.value)
+  if (denied.isErrorPage.value && focusDropped()) returnFocus(title.value)
 })
 
 const context = computed<AccessDeniedSlotContext>(() => ({
-  reason: reason.value,
-  path: path.value,
-  home: home.value,
+  reason: denied.reason.value,
+  path: denied.path.value,
+  home: denied.home.value,
   email: email.value,
   pending: pending.value,
   switchAccount,
@@ -158,7 +118,7 @@ const signedInAs = computed(() => (email.value ? rich('signedInAs', { email: h('
     <div data-access="message">
       <slot v-bind="context">
         <p data-access="reason">
-          {{ reason === 'workspace' ? t('messageWorkspace') : reason === 'banned' ? t('messageBanned') : t('message') }}
+          {{ context.reason === 'workspace' ? t('messageWorkspace') : context.reason === 'banned' ? t('messageBanned') : t('message') }}
         </p>
         <p
           v-if="signedInAs"
@@ -175,11 +135,11 @@ const signedInAs = computed(() => (email.value ? rich('signedInAs', { email: h('
       >
         <a
           data-access="home"
-          :href="home"
-          @click="follow($event, home)"
+          :href="context.home"
+          @click="follow($event, context.home)"
         >{{ t('home') }}</a>
         <a
-          v-if="reason === 'workspace' && settingsPath"
+          v-if="context.reason === 'workspace' && settingsPath"
           data-access="switch-workspace"
           :href="settingsPath"
           @click="follow($event, settingsPath)"
@@ -200,7 +160,7 @@ const signedInAs = computed(() => (email.value ? rich('signedInAs', { email: h('
       data-access="error"
       role="alert"
     >
-      {{ failed() }}
+      {{ failed }}
     </p>
   </section>
 </template>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { LabelGroupOverrides } from '../../core/composables/use-labels'
-import { useLegalTable } from './legal'
+import { useLegalStorage } from '../composables/use-legal'
 
 /**
  * Every cookie and storage key the package writes for the capabilities the
@@ -9,6 +9,7 @@ import { useLegalTable } from './legal'
  * whether it waits for the person's permission. The privacy page shows it;
  * a Content page of your own does too, globally registered for Markdown,
  * so your cookie policy lists what the app writes.
+ * The logic is `useLegalStorage`, so markup of your own can do the same.
  *
  * @example
  * ```md
@@ -25,7 +26,8 @@ const props = defineProps<{
   labels?: LabelGroupOverrides<'legal'>
 }>()
 
-const legal = useLegalTable(() => props.labels)
+const legal = useLegalStorage({ labels: () => props.labels })
+const { t } = legal.labels
 </script>
 
 <template>
@@ -40,31 +42,31 @@ const legal = useLegalTable(() => props.labels)
             scope="col"
             data-legal="column"
           >
-            {{ legal.t('storageName') }}
+            {{ t('storageName') }}
           </th>
           <th
             scope="col"
             data-legal="column"
           >
-            {{ legal.t('storageKind') }}
+            {{ t('storageKind') }}
           </th>
           <th
             scope="col"
             data-legal="column"
           >
-            {{ legal.t('storageWhy') }}
+            {{ t('storageWhy') }}
           </th>
           <th
             scope="col"
             data-legal="column"
           >
-            {{ legal.t('storageLasts') }}
+            {{ t('storageLasts') }}
           </th>
           <th
             scope="col"
             data-legal="column"
           >
-            {{ legal.t('storageConsent') }}
+            {{ t('storageConsent') }}
           </th>
         </tr>
       </thead>
@@ -83,7 +85,7 @@ const legal = useLegalTable(() => props.labels)
             <code>{{ item.name }}</code>
           </th>
           <td data-legal="kind">
-            {{ legal.t(`kinds.${item.kind}`) }}
+            {{ t(`kinds.${item.kind}`) }}
           </td>
           <td data-legal="why">
             {{ item.why }}
@@ -92,7 +94,7 @@ const legal = useLegalTable(() => props.labels)
             {{ item.lasts }}
           </td>
           <td data-legal="consent">
-            {{ legal.t(`consents.${item.consent}`) }}
+            {{ t(`consents.${item.consent}`) }}
           </td>
         </tr>
       </tbody>

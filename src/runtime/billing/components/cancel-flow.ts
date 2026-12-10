@@ -1,4 +1,4 @@
-import { computed, type ComputedRef, inject, nextTick, ref, type Ref, useId } from 'vue'
+import { computed, type ComputedRef, inject, type MaybeRefOrGetter, nextTick, ref, type Ref, shallowRef, toValue, useId } from 'vue'
 import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
 import { toMajorUnits } from '../../../convex/core/money.js'
 import { busyAttributes } from '../../core/a11y'
@@ -23,11 +23,11 @@ export const CANCELLATION_REASONS: readonly CancellationReason[] = ['too_expensi
 export type CancelFlowStep = 'question' | 'offer' | 'confirm' | 'ended' | 'kept'
 
 /** What `<CancelFlow>` is told by its owner. */
-export interface CancelFlowOptions {
+export interface UseCancelFlowOptions {
   /** Copy for this flow, over `appConfig.backend.labels.cancelFlow`. */
-  labels?: () => LabelOverrides<BackendLabels['cancelFlow']> | undefined
+  labels?: MaybeRefOrGetter<LabelOverrides<BackendLabels['cancelFlow']> | undefined>
   /** Which subscription, with `multipleSubscriptions`. */
-  subscriptionId?: () => string | undefined
+  subscriptionId?: MaybeRefOrGetter<string | undefined>
   /** The plan ended its way: canceled, with when it ends (epoch ms). */
   onCanceled?: (endsAt: number | null) => void
   /** The person kept the plan: an offer accepted, or the cancellation undone. */
@@ -47,6 +47,9 @@ export interface CancelFlowSlots {
   /** The end: when the plan ends and "Keep my plan", or that it stays. */
   end: (flow: UseCancelFlowReturn) => unknown
 }
+
+/** An action of the flow, as `busy` and `action` name it. */
+export type CancelFlowAction = 'continue' | 'cancel' | 'accept' | 'keep'
 
 /** `useCancelFlow()`: the cancel flow's state, its actions and what its controls carry. Every part of `<CancelFlow>` receives it. */
 export interface UseCancelFlowReturn {
@@ -71,10 +74,14 @@ export interface UseCancelFlowReturn {
   offers: ComputedRef<boolean>
   /** When the plan ends, epoch ms, once it is canceled (`null` when the server did not say). */
   endsAt: Ref<number | null>
-  /** Which action runs: `continue`, `cancel`, `accept` or `keep`. */
-  running: Ref<'continue' | 'cancel' | 'accept' | 'keep' | null>
+  /** `true` while one of its actions runs. */
+  isPending: ComputedRef<boolean>
+  /** Which action runs: `continue`, `cancel`, `accept` or `keep`, or `null`. */
+  action: ComputedRef<CancelFlowAction | null>
+  /** Why the last step failed, or `null`; when no step has, why `getCancelFlow` could not be read (the flow then still offers "Continue"). */
+  error: ComputedRef<BackendError | null>
   /** Why the last step failed, in the reader's words, or `null`. */
-  error: Ref<string | null>
+  errorText: ComputedRef<string | null>
   /** The eight reasons, each with its words. */
   reasons: ComputedRef<Array<{ value: CancellationReason, label: string }>>
   /** The offer's real terms, in the reader's words. */
@@ -98,7 +105,7 @@ export interface UseCancelFlowReturn {
   /** Ids unique to this flow, by part. */
   id: (part: string) => string
   /** What a button of an action carries: busy while its own action runs, keeping focus (`aria-disabled`). */
-  busy: (action: 'continue' | 'cancel' | 'accept' | 'keep') => Record<string, string | undefined>
+  busy: (action: CancelFlowAction) => Record<string, string | undefined>
 }
 
 /** A money amount in the reader's words, from the currency's smallest unit. */
@@ -112,15 +119,17 @@ function money(amount: number, currency: string, locale: string | undefined): st
  * screen. When no offer can stand, the question's button is "Cancel my
  * plan" itself, and a confirmation comes before the plan ends. Every rule
  * that keeps an offer lawful is the server's (`useBilling().cancel`, read
- * ahead by `getCancelFlow`): this only shows what it answered.
+ * ahead by `getCancelFlow`): this only shows what it answered. It drives
+ * a form through steps, so its actions never reject: a failed step stays
+ * where it is, with the reason in `error`.
  */
-export function useCancelFlow(options: CancelFlowOptions = {}): UseCancelFlowReturn {
+export function useCancelFlow(options: UseCancelFlowOptions = {}): UseCancelFlowReturn {
   const billing = useBilling()
   const api = useBackendNamespace<BillingApi>('billing', 'CancelFlow')
   const auth = inject(ConvexAuthStateKey, null)
   const signedOut = computed(() => auth != null && !auth.isAuthenticated.value)
-  const read = api.getCancelFlow ? useLiveQuery(api.getCancelFlow, () => (signedOut.value ? 'skip' as const : { subscriptionId: options.subscriptionId?.() })) : null
-  const labels = useLabels('cancelFlow', () => options.labels?.())
+  const read = api.getCancelFlow ? useLiveQuery(api.getCancelFlow, () => (signedOut.value ? 'skip' as const : { subscriptionId: toValue(options.subscriptionId) })) : null
+  const labels = useLabels('cancelFlow', () => toValue(options.labels))
   const { t, locale } = labels
   const base = useId()
   const step = ref<CancelFlowStep>('question')
@@ -128,23 +137,24 @@ export function useCancelFlow(options: CancelFlowOptions = {}): UseCancelFlowRet
   const comment = ref('')
   const offer = ref<SaveOffer | null>(null)
   const endsAt = ref<number | null>(null)
-  const running = ref<UseCancelFlowReturn['running']['value']>(null)
-  const error = ref<string | null>(null)
+  const running = ref<CancelFlowAction | null>(null)
+  // The thrown value, kept so its words come from the labels with the flow's fallback.
+  const failure = shallowRef<unknown>(null)
 
   const date = (value: number | null) => value === null ? '' : formatDate(value, { dateStyle: 'long' }, locale.value)
   const planName = (key: string | null) => (key ? billing.products.value?.[key]?.name : undefined) ?? key ?? ''
 
   /** Run one action of the flow: one at a time, its failure in `error`. */
-  const run = async (action: NonNullable<UseCancelFlowReturn['running']['value']>, work: () => Promise<void>) => {
+  const run = async (action: CancelFlowAction, work: () => Promise<void>) => {
     if (running.value) return
     running.value = action
-    error.value = null
+    failure.value = null
     try {
       await work()
     }
-    catch (failure) {
-      error.value = labels.errorMessage(failure, t('failed'))
-      options.onError?.(failureOf(failure))
+    catch (thrown) {
+      failure.value = thrown
+      options.onError?.(failureOf(thrown))
     }
     finally {
       running.value = null
@@ -154,7 +164,7 @@ export function useCancelFlow(options: CancelFlowOptions = {}): UseCancelFlowRet
   /** Cancel, or hear the offer; `offer: false` past it. */
   const send = async (past: boolean) => {
     const outcome = await billing.cancel({
-      subscriptionId: options.subscriptionId?.(),
+      subscriptionId: toValue(options.subscriptionId),
       reason: reason.value,
       comment: comment.value.trim() || undefined,
       ...(past ? { offer: false as const } : {}),
@@ -202,8 +212,10 @@ export function useCancelFlow(options: CancelFlowOptions = {}): UseCancelFlowRet
     offer,
     offers,
     endsAt,
-    running,
-    error,
+    isPending: computed(() => running.value !== null),
+    action: computed(() => running.value),
+    error: computed(() => (failure.value !== null ? failureOf(failure.value) : read?.error.value ?? null)),
+    errorText: computed(() => (failure.value === null ? null : labels.errorMessage(failure.value, t('failed')))),
     reasons: computed(() => CANCELLATION_REASONS.map(value => ({ value, label: t(`reasons.${value}`) }))),
     offerText,
     acceptText,
@@ -211,13 +223,13 @@ export function useCancelFlow(options: CancelFlowOptions = {}): UseCancelFlowRet
     submit: async () => {
       if (offers.value) return run('continue', () => send(false))
       if (running.value) return
-      error.value = null
+      failure.value = null
       step.value = 'confirm'
     },
     cancelNow: () => run('cancel', () => send(true)),
     back: () => {
       if (running.value) return
-      error.value = null
+      failure.value = null
       step.value = 'question'
     },
     accept: () => run('accept', async () => {
@@ -226,7 +238,7 @@ export function useCancelFlow(options: CancelFlowOptions = {}): UseCancelFlowRet
       options.onKept?.()
     }),
     keep: () => run('keep', async () => {
-      await billing.uncancel({ subscriptionId: options.subscriptionId?.() })
+      await billing.uncancel({ subscriptionId: toValue(options.subscriptionId) })
       step.value = 'kept'
       options.onKept?.()
     }),

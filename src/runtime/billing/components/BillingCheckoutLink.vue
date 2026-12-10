@@ -1,11 +1,9 @@
 <script setup lang="ts">
-import { createCheckout } from '../composables/billing-provider'
+import { computed } from 'vue'
 import type { BillingApi, CampaignAttribution } from '../composables/use-billing'
-import { computed, ref } from 'vue'
-import { useBillingAccess } from '../utils/billing-access'
+import { useBillingCheckoutLink } from '../composables/use-billing-links'
 import type { BackendError } from '../../core/utils/backend-error'
-import { useBackendNamespace } from '../../core/utils/namespace'
-import { type BillingLinkSlots, useClickSession } from './billing-links'
+import type { BillingLinkSlots } from './billing-links'
 
 /**
  * A link that opens a checkout for the caller's billing entity. The session
@@ -20,6 +18,7 @@ import { type BillingLinkSlots, useClickSession } from './billing-links'
  * (`useBilling().softOptIn`), the soft opt-in's notice and its "Don't
  * email me" box (`PricingEmailOptOut`) follow the link, and its checkout
  * says whether the box was ticked.
+ * The logic is `useBillingCheckoutLink`, so markup of your own can do the same.
  *
  * @example
  * ```vue
@@ -58,21 +57,24 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits({ error: (_error: BackendError) => true })
 defineSlots<BillingLinkSlots>()
 
-const billing = useBackendNamespace<BillingApi>('billing', 'BillingCheckoutLink', props.api)
-const checkout = createCheckout(billing)
-const { canManage, softOptIn } = useBillingAccess(billing.getBillingAccess)
-const emailOptOut = ref(false)
-const { pending, onClick } = useClickSession(() => checkout(props.productIds, {
-  subscriptionId: props.subscriptionId,
-  metadata: props.metadata,
-  locale: props.locale,
-  discountCode: props.discountCode,
-  discount: props.discount,
-  utm: props.utm,
-  successUrl: props.successUrl,
-  redirect: props.redirect,
-  ...(softOptIn.value ? { emailOptOut: emailOptOut.value } : {}),
-}), emit)
+const session = useBillingCheckoutLink(() => props.productIds, {
+  checkout: () => ({
+    subscriptionId: props.subscriptionId,
+    metadata: props.metadata,
+    locale: props.locale,
+    discountCode: props.discountCode,
+    discount: props.discount,
+    utm: props.utm,
+    successUrl: props.successUrl,
+    redirect: props.redirect,
+  }),
+  api: props.api,
+  onError: error => emit('error', error),
+})
+const { canManage, softOptIn, emailOptOut } = session
+// The failure goes out as `error`: the click itself does not reject.
+const onClick = (event: MouseEvent): Promise<void> => session.open(event).catch(() => {})
+const pending = session.isPending
 // With the soft opt-in, the link and its box render in one group (`data-billing="checkout-group"`); the link alone otherwise.
 /** The link's own attributes: its hook, and its state while the session is created. */
 const link = computed(() => ({

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { LabelGroupOverrides } from '../../core/composables/use-labels'
-import { useLegalModeration } from './legal'
+import { useLegalModeration } from '../composables/use-legal'
 
 /**
  * How content is moderated, as the EU Digital Services Act asks a host's
@@ -10,6 +10,7 @@ import { useLegalModeration } from './legal'
  * each with what it checks and whether its verdict takes effect on its own
  * or waits for a person. The terms page shows it; a Content page of your
  * own does too, globally registered for Markdown.
+ * The logic is `useLegalModeration`, so markup of your own can do the same.
  *
  * @example
  * ```md
@@ -26,8 +27,8 @@ const props = defineProps<{
   labels?: LabelGroupOverrides<'legal'>
 }>()
 
-const moderation = useLegalModeration(() => props.labels)
-const { t } = moderation
+const moderation = useLegalModeration({ labels: () => props.labels })
+const { t } = moderation.labels
 </script>
 
 <template>

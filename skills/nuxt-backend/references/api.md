@@ -15,6 +15,7 @@ skill's own `references/api.md` has the part it covers. The docs: https://nuxt-b
 | `useAuth()` | Who is signed in: the session, the app-wide role, whether an administrator is visiting, and signing out. |
 | `useConnectionState()` | The base module's, from `nuxt-convex-module/client`, under a neutral name. |
 | `useBackendClient()` | The base module's, from `nuxt-convex-module/client`, under a neutral name. |
+| `useConnectionStatus()` | `<ConnectionStatus>` without its markup: the live connection's state for a person. |
 | `useLoginFlow()` | The headless login flow behind `<AuthForm>` — bring your own markup and wire these refs/actions to it. |
 | `useEmailChange()` | The headless email change behind `<ProfileSettings>`: a code from the current address proves the person asking still holds it, a code from the new address proves they hold that one too. |
 | `useWorkspace()` | Workspace state and actions: the list, the switch, the members and the full invitation flow (invite / accept / decline / cancel — the packaged `AcceptInvitation` component and `/accept-invitation` page build on these). |
@@ -35,6 +36,11 @@ skill's own `references/api.md` has the part it covers. The docs: https://nuxt-b
 | `useReferrals()` | A person's referral code, link and rewards: the data behind `<ReferralCard>`, for a page of your own. |
 | `useReferralInvite()` | The state of the page a referral link (`/r/<code>`) opens, headless: what the link offers, the sign-in that returns to the page, and the claim. |
 | `useAdminReferrals()` | The admin console's Referrals tab, as data: the program's totals, the top referrers, the flagged queue and one referrer's history, through `backend/referrals.ts`, and the decision an administrator makes on a flagged referral. |
+| `useBillingCheckoutLink()` | `<BillingCheckoutLink>` without its markup: create a checkout session for the products when the person asks, and open it. |
+| `useBillingPortalLink()` | `<BillingPortalLink>` without its markup: open the provider's customer portal, where a subscriber manages payment methods and invoices. |
+| `useUpgradePrompt()` | `<UpgradePrompt>` without its markup: the plans that unlock a feature, the link to the first, whether the person may buy it, and "Not now" with a cool-down. |
+| `useCancelFlow()` | The headless cancel flow `<CancelFlow>` renders: one optional question, then at most one offer, then the end, with "Cancel my plan" on every screen. |
+| `useWithdrawalButton()` | The headless EU withdrawal button `<WithdrawalButton>` renders, over `useWithdrawal()`: shown for a purchase inside its 14 days, to a billing manager, while `setupBilling({ lifecycle: { withdrawal: true } })` is on. |
 | `usePasskeys()` | Passkey management over the auth client — list, register, rename, remove. |
 | `useTwoFactor()` | The authenticator app as a second step after a sign-in code (TOTP), for the signed-in account: turn it on (`start`, then `confirm` with the app's first code), off, and new backup codes. |
 | `useRoomPresence()` | Who is here: keep the signed-in person in a room (a page, a document, `workspace:<id>`) while the page is open and visible, and list who else is there, live. |
@@ -71,7 +77,17 @@ skill's own `references/api.md` has the part it covers. The docs: https://nuxt-b
 | `useReportAppeal()` | The appeal of a content decision, without its markup: the decision a `#appeal=<token>` link names, the appeal's state, and sending it once. |
 | `useOnboarding()` | The first run at `/welcome` without its markup: the steps in order, where the person is, moving between them, and the stamp that ends it. |
 | `useActivation()` | The activation checklist without its markup: the first tasks `defineActivation` declares, which of them are done, the progress, and dismissing it. |
+| `useHowDidYouHear()` | "How did you hear about us?" without its markup: the answers offered, the one picked, an "Other" answer's own words, and keeping the answer (or the skip) once, with the first-touch campaign the address carries. |
 | `useAppShell()` | The app shell without its markup: who is signed in, the links of the account menu, signing out, and the workspace switcher. |
+| `useGate()` | `<Gate>` without its markup: whether the checks it names admit the person, and while they do not, why. |
+| `useBackendNotices()` | `<BackendNotices>` without its markup: whether this notice region is the one the page shows, and the order its notices come in. |
+| `useAccessDenied()` | `<AccessDenied>` without its markup: why the page was refused, where the person asked to go, and the ways on (home, another workspace, another account). |
+| `useLegalProcessors()` | `<LegalProcessors>` without its markup: the processors an app hands personal data to, each with what it handles, where, and its agreement. |
+| `useLegalStorage()` | `<LegalStorage>` without its markup: the cookies and the browser storage an app keeps, for its cookie notice. |
+| `useLegalDetail()` | `<LegalDetail>` without its markup: one company detail from `appConfig.backend.legal`, the contact and the data protection officer as links when they are an address or a URL, the mediator as its name, linking its site. |
+| `useLegalVersion()` | `<LegalVersion>` without its markup: the version of one consent kind, the one the consent ledger records when someone agrees. |
+| `useLegalContactPoints()` | `<LegalContactPoints>` without its markup: the single points of contact the Digital Services Act asks every host to name (Art. 11 for authorities, Art. 12 for the people who use the app), from `appConfig.backend.legal.contactPoints`. |
+| `useLegalModeration()` | `<LegalModeration>` without its markup: the automated tools that check content, from `appConfig.backend.legal.moderation`, each with whether its verdict takes effect on its own or waits for a person (DSA Art. 14). |
 | `useAdminInbox()` | The admin console's Inbox tab, as data: what people sent through the contact form and by email (reply addresses, workspace addresses, the support inbox), newest first, and the replies an administrator sends to the support inbox's threads, through `backend/email.ts`. |
 | `getBackendError()` | Read a refusal out of anything a call threw or resolved with: a `backendError()` from a Convex function, the rate limiter's own `RateLimited` error, an auth client's `{ data, error }` result or its `error`, a Better Auth `APIError`, and any of these as an `Error`'s `cause`. |
 | `formatMoney()` | Money the way the provider states it — a minor-unit integer plus an ISO currency code — rendered in `locale`, else the app's active `@nuxtjs/i18n` locale, else English: never the visitor's own, so a server render and the browser write it alike. |

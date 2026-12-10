@@ -52,7 +52,7 @@ const { t } = props.flow.labels
       :data-intent="flow.offers.value ? undefined : 'cancel'"
       v-bind="flow.busy('continue')"
     >
-      {{ flow.running.value === 'continue' ? t('canceling') : flow.offers.value ? t('continue') : t('cancel') }}
+      {{ flow.action.value === 'continue' ? t('canceling') : flow.offers.value ? t('continue') : t('cancel') }}
     </button>
   </form>
 </template>

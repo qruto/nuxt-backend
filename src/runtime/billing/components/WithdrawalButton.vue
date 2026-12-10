@@ -11,6 +11,7 @@ import type { BackendError } from '../../core/utils/backend-error'
  * an administrator's. Nothing renders outside the period, for a member who
  * manages no billing, or while `setupBilling({ lifecycle: { withdrawal } })`
  * is off. Its words are the `withdrawal` labels.
+ * The logic is `useWithdrawalButton`, so markup of your own can do the same.
  *
  * @example
  * ```vue
@@ -40,7 +41,7 @@ const { t } = withdrawal.labels
 
 <template>
   <div
-    v-if="withdrawal.period.value || withdrawal.withdrawnAt.value !== null || withdrawal.error.value"
+    v-if="withdrawal.period.value || withdrawal.withdrawnAt.value !== null || withdrawal.errorText.value"
     data-backend
     data-withdrawal="root"
     :data-state="withdrawal.withdrawnAt.value !== null ? 'done' : withdrawal.confirming.value ? 'confirming' : 'idle'"
@@ -103,11 +104,11 @@ const { t } = withdrawal.labels
       </div>
     </template>
     <p
-      v-if="withdrawal.error.value"
+      v-if="withdrawal.errorText.value"
       data-withdrawal="error"
       role="alert"
     >
-      {{ withdrawal.error.value }}
+      {{ withdrawal.errorText.value }}
     </p>
   </div>
 </template>

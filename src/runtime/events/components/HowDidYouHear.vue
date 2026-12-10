@@ -15,6 +15,7 @@ import { type BackendError, failureOf } from '../../core/utils/backend-error'
  * nobody is asked twice: someone who answered or skipped it before sees
  * nothing, and `answered` is emitted at once. Renders nothing for a signed-out
  * visitor.
+ * The logic is `useHowDidYouHear`, so markup of your own can do the same.
  *
  * @example
  * ```vue

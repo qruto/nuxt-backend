@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useId } from 'vue'
 import type { LabelGroupOverrides } from '../../core/composables/use-labels'
-import { useLegalTable } from './legal'
+import { useLegalProcessors } from '../composables/use-legal'
 
 /**
  * The processors an app on the package hands personal data to, as a
@@ -11,6 +11,7 @@ import { useLegalTable } from './legal'
  * (`appConfig.backend.legal.processors`). The privacy and subprocessors
  * pages show it; a Content page of your own does too, globally registered
  * for Markdown, so your policy lists what the app runs.
+ * The logic is `useLegalProcessors`, so markup of your own can do the same.
  *
  * @example
  * ```md
@@ -27,7 +28,8 @@ const props = defineProps<{
   labels?: LabelGroupOverrides<'legal'>
 }>()
 
-const legal = useLegalTable(() => props.labels)
+const legal = useLegalProcessors({ labels: () => props.labels })
+const { t } = legal.labels
 // Each agreement link is described by its row's processor, so a list of links reads apart.
 const id = useId()
 </script>
@@ -44,25 +46,25 @@ const id = useId()
             scope="col"
             data-legal="column"
           >
-            {{ legal.t('subprocessors.name') }}
+            {{ t('subprocessors.name') }}
           </th>
           <th
             scope="col"
             data-legal="column"
           >
-            {{ legal.t('subprocessors.processes') }}
+            {{ t('subprocessors.processes') }}
           </th>
           <th
             scope="col"
             data-legal="column"
           >
-            {{ legal.t('subprocessors.location') }}
+            {{ t('subprocessors.location') }}
           </th>
           <th
             scope="col"
             data-legal="column"
           >
-            {{ legal.t('subprocessors.agreement') }}
+            {{ t('subprocessors.agreement') }}
           </th>
         </tr>
       </thead>
@@ -94,7 +96,7 @@ const id = useId()
               :aria-describedby="`${id}-${index}`"
               rel="noopener"
               target="_blank"
-            >{{ legal.t('subprocessors.agreementLink') }}</a>
+            >{{ t('subprocessors.agreementLink') }}</a>
           </td>
         </tr>
       </tbody>

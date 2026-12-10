@@ -806,7 +806,7 @@ vi.mock('../../src/runtime/core/utils/namespace', () => ({
 vi.mock('../../src/runtime/core/utils/live-query', async importOriginal => ({
   ...await importOriginal<Record<string, unknown>>(),
   useLiveQuery: (query: unknown) => query === consentTermsRef
-    ? { data: computed(() => ({ documents: consentDocuments.value })), isLoading: computed(() => false), error: computed(() => null) }
+    ? { data: computed(() => ({ documents: consentDocuments.value })), isLoading: computed(() => false), isReady: computed(() => true), error: computed(() => null) }
     : query === cancelFlowRef
       ? { data: computed(() => world.cancelFlow.value), isLoading: computed(() => false), error: computed(() => null) }
       : { data: computed(() => world.activation.value), isLoading: computed(() => world.activationLoading.value), error: computed(() => null) },

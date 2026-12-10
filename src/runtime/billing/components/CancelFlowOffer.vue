@@ -24,7 +24,7 @@ const { t } = props.flow.labels
       v-bind="flow.busy('accept')"
       @click="flow.accept()"
     >
-      {{ flow.running.value === 'accept' ? t('accepting') : flow.acceptText.value }}
+      {{ flow.action.value === 'accept' ? t('accepting') : flow.acceptText.value }}
     </button>
   </div>
 </template>
