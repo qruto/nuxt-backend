@@ -172,7 +172,7 @@ describe('backend-file and api-lock', () => {
     starter()
     expect(await status('backend-file')).toEqual(['pass'])
     // A 0.6 file left beside it.
-    write('billing.ts', 'export {}\n')
+    write('billing.ts', 'import { setupBilling } from \'nuxt-backend/billing\'\n')
     expect(await status('backend-file')).toEqual(['warn'])
   })
 

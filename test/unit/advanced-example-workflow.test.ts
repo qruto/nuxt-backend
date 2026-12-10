@@ -18,7 +18,7 @@ function loadOnSignup(): Definition {
   const body = ts.transpileModule(source.replace(/^(?:import .*|export \* from .*)$/gm, ''), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
   const exports: Record<string, unknown> = {}
   const stand = {
-    defineBackend: () => ({ functions: {}, workflows: { define: (definition: Definition) => definition } }),
+    defineBackend: () => ({ functions: {}, workflows: { define: (definition: Definition) => definition }, ai: { meteredAction: (definition: unknown) => definition } }),
     v: { string: () => 'string', union: () => 'union', null: () => 'null' },
     components: { backend: { adapter: { findOne: 'backend:adapter.findOne' }, email: { send: 'backend:email.send' } } },
     internal: {},
