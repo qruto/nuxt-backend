@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { renderConfigFile } from '../../src/config-file'
 import { BACKEND_PATH_KEYS, DEFAULT_BACKEND_PATHS } from '../../src/convex/core/paths'
 import { BACKEND_PAGE_DEFS } from '../../src/pages'
 import { backendPathsOf, parsePathsFile, pathOption, pathsSourceOf, renderPathsFile } from '../../src/paths-file'
@@ -11,8 +12,9 @@ import { registerPathsFile } from '../../src/nuxt/paths'
 import { packageDir } from '../../src/dirs'
 
 // One path source: nuxt.config declares every path, and the module carries
-// the ones the backend needs into the functions directory as
-// paths.generated.ts, which the scaffold passes to the backend's helpers.
+// the ones the backend needs into the functions directory: config.generated.ts,
+// which backend.ts and auth.config.ts pass on; paths.generated.ts in an app
+// laid out as 0.6 scaffolded it, which its files pass to the backend's helpers.
 
 describe('the paths nuxt.config declares', () => {
   it('are each page\'s default path, and the default auth route, when it moves none', () => {
@@ -74,17 +76,17 @@ describe('the generated file', () => {
     expect(module.paths).toEqual(paths)
   })
 
-  it('is what the scaffold writes before the module has run: the defaults', () => {
-    expect(BACKEND_FILE_TEMPLATES['paths.generated.ts']).toBe(renderPathsFile(DEFAULT_BACKEND_PATHS))
+  it('is what the scaffold writes before the module has run: the defaults, in config.generated.ts', () => {
+    expect(BACKEND_FILE_TEMPLATES['paths.generated.ts']).toBeUndefined()
+    expect(BACKEND_FILE_TEMPLATES['config.generated.ts']).toBe(renderConfigFile({ paths: DEFAULT_BACKEND_PATHS, brand: {}, labels: {} }))
   })
 
   it('is read by every scaffold file that needs a path', () => {
-    for (const file of ['auth.config.ts', 'auth.ts', 'account.ts']) {
-      expect(BACKEND_FILE_TEMPLATES[file], file).toContain('import { paths } from \'./paths.generated\'')
+    for (const file of ['auth.config.ts', 'backend.ts']) {
+      expect(BACKEND_FILE_TEMPLATES[file], file).toContain('import { config } from \'./config.generated\'')
     }
-    expect(BACKEND_FILE_TEMPLATES['auth.config.ts']).toContain('defineBackendAuthConfig({ paths })')
-    expect(BACKEND_FILE_TEMPLATES['account.ts']).toContain('setupAccount(components, { audit, billing, email, paths })')
-    expect(BACKEND_FILE_TEMPLATES['auth.ts']).toMatch(/setupAuth\(components, query, \{[\s\S]*\n {2}paths,\n/)
+    expect(BACKEND_FILE_TEMPLATES['auth.config.ts']).toContain('defineAuthConfig(config)')
+    expect(BACKEND_FILE_TEMPLATES['backend.ts']).toContain('defineBackend(config)')
   })
 })
 
@@ -151,7 +153,8 @@ describe('syncing and checking the file', () => {
     const moved = { authRoute: '/auth', pages: { keepAccount: '/keep' } }
     writeFileSync(file(), renderPathsFile(backendPathsOf(moved)))
     writeFileSync(join(rootDir, 'backend', 'auth.config.ts'), 'export { default } from \'nuxt-backend/auth.config\'\n')
-    writeFileSync(join(rootDir, 'backend', 'auth.ts'), BACKEND_FILE_TEMPLATES['auth.ts']!)
+    // A 0.6 app (auth.ts, no backend.ts), its auth.ts as 0.6 scaffolded it: passing the paths on.
+    writeFileSync(join(rootDir, 'backend', 'auth.ts'), 'import { setupAuth } from \'nuxt-backend/auth\'\nimport { paths } from \'./paths.generated\'\n\nexport const auth = setupAuth(components, query, { paths })\n')
     writeFileSync(join(rootDir, 'backend', 'account.ts'), 'export const account = setupAccount(components, { email })\n')
     const [unread] = pathsFileFinding(rootDir, moved)
     expect(unread).toMatchObject({ id: 'paths-file', status: 'warn', fixHint: expect.stringContaining('{ paths } from \'./paths.generated\'') })

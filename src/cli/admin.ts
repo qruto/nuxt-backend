@@ -2,6 +2,7 @@ import { runConvex } from '../convex-cli'
 import { ADMISSION_TTL_MS, ADMIT_BATCH_MAX, cleanAddresses, INVITE_LABEL_MAX } from '../convex/access/tickets'
 import { deploymentFlags } from '../env-push'
 import { finding, type PreflightFinding } from '../findings'
+import { BACKEND_MODULE, functionPath } from '../layout'
 
 // The first administrator. A fresh deployment has none: nobody can open the
 // admin console, ban an account or act as one until an account holds the
@@ -48,19 +49,19 @@ export async function deploymentHasAdmin(rootDir: string, { prod }: { prod: bool
 }
 
 /** The command that makes `email` an administrator, as a person types it. */
-function setRoleCommand(email: string, prod: boolean): string {
-  return `npx convex run${prod ? ' --prod' : ''} functions:setUserRole '${JSON.stringify({ email, role: 'admin' })}'`
+function setRoleCommand(rootDir: string | undefined, email: string, prod: boolean): string {
+  return `npx convex run${prod ? ' --prod' : ''} ${rootDir ? functionPath(rootDir, 'functions', 'setUserRole') : `${BACKEND_MODULE}:setUserRole`} '${JSON.stringify({ email, role: 'admin' })}'`
 }
 
 /** The admin-bootstrap finding for what {@link deploymentHasAdmin} read: none when it could not read. */
-export function adminBootstrapFindings(hasAdmin: boolean | null, { prod }: { prod: boolean }): PreflightFinding[] {
+export function adminBootstrapFindings(hasAdmin: boolean | null, { prod, rootDir }: { prod: boolean, rootDir?: string }): PreflightFinding[] {
   if (hasAdmin === null) return []
   if (hasAdmin) return [finding('admin-bootstrap', 'pass', 'An account holds the admin role: the admin console (/admin) has its administrator.')]
   return [finding(
     'admin-bootstrap',
     'warn',
     'No account holds the admin role yet: nobody can open the admin console (/admin), ban an account or act as one.',
-    `Sign in once, then run \`npx nuxt-backend doctor --fix${prod ? ' --prod' : ''}\` and enter your address, or \`${setRoleCommand('you@example.com', prod)}\`.`,
+    `Sign in once, then run \`npx nuxt-backend doctor --fix${prod ? ' --prod' : ''}\` and enter your address, or \`${setRoleCommand(rootDir, 'you@example.com', prod)}\`.`,
   )]
 }
 
@@ -193,7 +194,7 @@ export async function bootstrapAdmin(rootDir: string, { prod, ask, print }: { pr
     return null
   }
   try {
-    await runConvex(rootDir, ['run', ...deploymentFlags({ prod }), 'functions:setUserRole', JSON.stringify({ email, role: 'admin' })])
+    await runConvex(rootDir, ['run', ...deploymentFlags({ prod }), functionPath(rootDir, 'functions', 'setUserRole'), JSON.stringify({ email, role: 'admin' })])
   }
   catch (error) {
     const why = error instanceof Error ? error.message : String(error)
@@ -222,7 +223,7 @@ export async function firstAdministratorOnFix(rootDir: string, { prod, interacti
   if (interactive) return bootstrapAdmin(rootDir, { prod, ask, print })
   const hasAdmin = await deploymentHasAdmin(rootDir, { prod })
   if (hasAdmin === true) return null
-  const fix = `Run \`npx nuxt-backend doctor --fix${prod ? ' --prod' : ''}\` at a terminal, or \`${setRoleCommand('you@example.com', prod)}\`.`
+  const fix = `Run \`npx nuxt-backend doctor --fix${prod ? ' --prod' : ''}\` at a terminal, or \`${setRoleCommand(rootDir, 'you@example.com', prod)}\`.`
   print(hasAdmin === false
     ? `[nuxt-backend] doctor --fix: no first administrator made: there is no terminal to ask at. ${fix}`
     : `[nuxt-backend] doctor --fix: could not check for a first administrator: the deployment's accounts did not answer, or hold more than doctor reads. If none holds the admin role, ${fix.charAt(0).toLowerCase()}${fix.slice(1)}`)

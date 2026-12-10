@@ -48,6 +48,7 @@ import { type BillingResyncReport, resyncEntityRefusal, resyncLines, resyncRefus
 import { syncBillingCatalog, type BillingSyncOptions, type BillingSyncResult, type ProvisionedWebhook } from './billing/sync'
 import { finish, progress, withContract } from './contract'
 import { targetKeyRefusal } from './target'
+import { functionPath } from '../layout'
 
 // The command lives here; the reconciliation (billing/sync.ts), the
 // deployment it writes (billing/deployment.ts), doctor's cross-checks
@@ -102,7 +103,7 @@ export interface BillingSyncReport {
     /** Why the step was skipped, or the secret kept or not stored. */
     note?: string
   }
-  /** `billing:syncProducts` on the deployment, so pricing renders before the first product webhook. */
+  /** `syncProducts` on the deployment, so pricing renders before the first product webhook. */
   products: {
     status: 'synced' | 'failed' | 'skipped'
     /** Why it was skipped or failed, and what to run instead. */
@@ -118,7 +119,7 @@ export interface BillingSyncDeps {
   readDeployment?: (rootDir: string, prod: boolean) => Promise<SyncDeployment>
   /** Sets one variable on the deployment, through the `env push` engine. */
   setEnv?: (rootDir: string, name: string, value: string) => Promise<void>
-  /** Runs `billing:syncProducts` on the deployment. */
+  /** Runs `syncProducts` on the deployment. */
   syncProducts?: (rootDir: string, prod: boolean) => Promise<void>
   print?: (line: string) => void
 }
@@ -316,19 +317,20 @@ async function setWebhookSecret(rootDir: string, secret: string, prod: boolean, 
  */
 async function refreshProducts(rootDir: string, context: { deployment: SyncDeployment, environment: Environment, prod: boolean, where: string }, deps: BillingSyncDeps, print: Print): Promise<BillingSyncReport['products']> {
   const { deployment, environment, prod, where } = context
-  const blocker = productsRefreshBlocker(deployment, environment, prod)
+  const syncProducts = functionPath(rootDir, 'billing', 'syncProducts')
+  const blocker = productsRefreshBlocker(deployment, environment, prod, syncProducts)
   if (blocker) {
     print(`[nuxt-backend] Products not loaded: ${blocker}`)
     return { status: 'skipped', note: blocker }
   }
   try {
     // Longer than a read: the action pages through the provider's products.
-    await (deps.syncProducts ?? ((dir, onProd) => runConvex(dir, ['run', ...deploymentFlags({ prod: onProd }), 'billing:syncProducts'], { timeout: 120_000 }).then(() => {})))(rootDir, prod)
-    print(`[nuxt-backend] Loaded the products on ${where} (billing:syncProducts).`)
+    await (deps.syncProducts ?? ((dir, onProd) => runConvex(dir, ['run', ...deploymentFlags({ prod: onProd }), syncProducts], { timeout: 120_000 }).then(() => {})))(rootDir, prod)
+    print(`[nuxt-backend] Loaded the products on ${where} (${syncProducts}).`)
     return { status: 'synced' }
   }
   catch (error) {
-    const note = `billing:syncProducts failed on ${where} (${error instanceof Error ? error.message : String(error)}). Run it again once that is fixed: npx convex run${prod ? ' --prod' : ''} billing:syncProducts`
+    const note = `${syncProducts} failed on ${where} (${error instanceof Error ? error.message : String(error)}). Run it again once that is fixed: npx convex run${prod ? ' --prod' : ''} ${syncProducts}`
     print(`[nuxt-backend] ${note}`)
     return { status: 'failed', note }
   }
@@ -473,7 +475,7 @@ export const billingResync = withContract('billing resync', {
     1: 'refused or not run: a deploy key for another deployment than the flags name, an `--entity` list that is empty or names more than 100, an app that bills entities of its own (`billTo: "user"` with its own `resolveEntity`) resynced without `--entity`, a deployment whose billing.ts does not export resyncEntitlements (scaffolded before it), one that refused the resync, or an entity `--entity` named that the provider kept refusing',
   },
 }, defineCommand({
-  meta: { name: 'resync', description: 'Read every billing entity\'s entitlements again from the billing provider into the deployment\'s cache (billing:resyncEntitlements), in turn on the deployment, paced under the provider\'s rate limit: after missed webhooks, or a restored deployment. An app that bills entities of its own (billTo: "user" with its own resolveEntity) names them with --entity' },
+  meta: { name: 'resync', description: 'Read every billing entity\'s entitlements again from the billing provider into the deployment\'s cache (backend:resyncEntitlements), in turn on the deployment, paced under the provider\'s rate limit: after missed webhooks, or a restored deployment. An app that bills entities of its own (billTo: "user" with its own resolveEntity) names them with --entity' },
   args: {
     cwd: { type: 'string', description: 'Project directory', default: '.' },
     prod: { type: 'boolean', description: 'Resync the production deployment', default: false },

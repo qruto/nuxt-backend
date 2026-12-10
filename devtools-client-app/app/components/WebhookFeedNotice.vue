@@ -7,9 +7,9 @@ const state = usePanelState()
 const feed = computed(() => state.snapshot?.webhookFeed)
 const account = computed(() => state.snapshot?.identity)
 
-// The scaffolded functions.ts exports setUserRole, the first-admin bootstrap.
+// The package's setUserRole, the first-admin bootstrap, at the path the app's layout gives it.
 const command = computed(() =>
-  `npx convex run functions:setUserRole '${JSON.stringify({ email: account.value?.email ?? 'you@example.com', role: 'admin' })}'`)
+  `npx convex run ${state.info?.setUserRole ?? 'backend:setUserRole'} '${JSON.stringify({ email: account.value?.email ?? 'you@example.com', role: 'admin' })}'`)
 
 const copied = ref(false)
 async function copyCommand() {

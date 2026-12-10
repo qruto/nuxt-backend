@@ -1,0 +1,229 @@
+/**
+ * `doctor`'s checks of the 0.7 functions directory, on local files only:
+ *
+ * - `backend-file`: `backend.ts` calls `defineBackend` and exports the
+ *   packaged functions, and no 0.6 file is left beside it.
+ * - `managed-files`: the three managed files (src/managed-files.ts).
+ * - `api-lock`: the installed package deploys what `api.lock.json` lists.
+ * - `api-overrides`: what `backend.ts` exports under a packaged function's
+ *   name, and the names two whole re-exports share.
+ *
+ * And one that reads the deployment, `billing-sweep-handle`: a sweep the
+ * backend component still wakes after the app dropped its domain.
+ */
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+import { type ApiLock, lockDifference, lockLocation, lockOf, type PackagedFunction, packagedFunctions, readLock, sameLock } from './api-lock'
+import { type BackendFile, PACKAGED_API, readBackendFile, setsOption } from './backend-file'
+import { leftoverFiles } from './cli/upgrade/layout'
+import { runConvex } from './convex-cli'
+import { ACCESS_INVITATION_FUNCTION, ERASE_ACCOUNT_FUNCTION, NOTIFICATION_DELIVERY_FUNCTION, RESYNC_ENTITLEMENTS_FUNCTION, RUN_GIFT_SWEEP_FUNCTION, RUN_REFERRAL_SWEEP_FUNCTION, START_FREE_PLAN_FUNCTION } from './convex/core/function-names'
+import { deploymentFlags } from './env-push'
+import { finding, type PreflightFinding } from './findings'
+import { resolveFunctionsDir } from './functions-dir'
+import { BACKEND_MODULE } from './layout'
+import { managedFilesFinding } from './managed-files'
+import { MANAGED_FILE_TEMPLATES } from './templates'
+
+/** What a packaged function the package calls by name does, by its name: an export of the app's under that name runs in its place. */
+const CALLED_BY_NAME: ReadonlyMap<string, string> = new Map([
+  [START_FREE_PLAN_FUNCTION, 'the queue that starts the free plan for each billing entity runs it'],
+  [RESYNC_ENTITLEMENTS_FUNCTION, '`billing resync` runs it, and it queues itself page by page'],
+  [RUN_GIFT_SWEEP_FUNCTION, 'the component\'s hourly sweep wakes it to deliver gifts'],
+  [RUN_REFERRAL_SWEEP_FUNCTION, 'the component\'s hourly sweep wakes it to pay referral rewards'],
+  [ERASE_ACCOUNT_FUNCTION, 'an account erasure starts it'],
+  [ACCESS_INVITATION_FUNCTION, 'an admission schedules it to email the invitations'],
+  [NOTIFICATION_DELIVERY_FUNCTION, 'the component schedules it for every email and push notification'],
+].map(([path, does]) => [path!.slice(path!.indexOf(':') + 1), does!]))
+
+/** `names` as a sentence lists them, each in backticks. */
+function listed(names: readonly string[]): string {
+  return names.map(name => `\`${name}\``).join(', ')
+}
+
+/**
+ * `backend-file`: the file is there, calls `defineBackend`, and exports
+ * the packaged functions; and the 0.6 files it replaces are gone. Nothing
+ * before there is a functions directory.
+ */
+function backendFileFinding(rootDir: string, file: Awaited<ReturnType<typeof readBackendFile>>): PreflightFinding[] {
+  const functionsDir = resolveFunctionsDir(rootDir)
+  if (!existsSync(join(rootDir, functionsDir))) return []
+  const name = `${functionsDir}/${BACKEND_MODULE}.ts`
+  if (!file) return [finding('backend-file', 'fail', `${name} is missing: it calls defineBackend and exports every packaged function, so without it the deployment has none of them.`, 'Run: npx nuxt-backend init')]
+  if ('unreadable' in file) return [finding('backend-file', 'warn', `Could not read ${name}: ${file.unreadable}.`, 'Fix the syntax error, then run doctor again.')]
+  if (!file.defines) return [finding('backend-file', 'fail', `${name} does not call defineBackend: every packaged function refuses with \`unavailable\`, reason \`unconfigured\`.`, 'Export `const backend = defineBackend(config)` from it, as `npx nuxt-backend init` writes it in a new app.')]
+  if (!file.star && file.listed.length === 0) return [finding('backend-file', 'fail', `${name} exports no packaged function, so the pages and the CLI find none on the deployment.`, `Add \`export * from '${PACKAGED_API}'\` to it.`)]
+  const leftover = leftoverFiles(rootDir)
+  if (leftover.length > 0) {
+    return [finding('backend-file', 'warn', `0.6 files remain beside ${name}: ${leftover.join(', ')}. Their functions deploy beside the packaged ones, and each still builds its domain a second time.`, 'Move each file\'s options into defineBackend (https://nuxt-backend.dev/docs/reference/configuration/project-files#from-06), then delete it.')]
+  }
+  return [finding('backend-file', 'pass', `${name} calls defineBackend and exports ${file.star ? 'every packaged function' : `${file.listed.length} packaged functions by name`}.`)]
+}
+
+/** The lock the installed package would write for this app's `backend.ts`. */
+function wantedLock(file: BackendFile | null, overrides: readonly string[]): ApiLock {
+  return lockOf(packagedFunctions(), { listed: file && !file.star ? file.listed : null, overrides })
+}
+
+/**
+ * `api-lock`: the public functions the installed package deploys through
+ * `backend.ts` are the ones the committed lock lists. It fails otherwise,
+ * so a version that changes the app's public API cannot pass unreviewed;
+ * `upgrade` rewrites the lock, `--fix` never.
+ */
+function apiLockFinding(rootDir: string, file: BackendFile | null): PreflightFinding[] {
+  if (!file) return []
+  const { name } = lockLocation(rootDir)
+  const held = readLock(rootDir)
+  if (!held) return [finding('api-lock', 'fail', `${name} is missing: it lists the public functions the star of ${file.name} deploys, so a version that adds one shows as a diff.`, 'Run: npx nuxt-backend init (it writes the lock and leaves every other file), and commit it.')]
+  if ('unreadable' in held) return [finding('api-lock', 'fail', `Could not read ${name}: ${held.unreadable}.`, 'Run: npx nuxt-backend upgrade (it rewrites the lock), and commit it.')]
+  const wanted = wantedLock(file, held.overrides)
+  const difference = lockDifference(held, wanted)
+  if (sameLock(difference)) return [finding('api-lock', 'pass', `${name} lists the ${Object.keys(wanted.functions).length} public functions this version deploys.`)]
+  const parts = [
+    ...difference.added.length > 0 ? [`it adds ${listed(difference.added)}`] : [],
+    ...difference.removed.length > 0 ? [`it no longer has ${listed(difference.removed)}`] : [],
+    ...difference.changed.length > 0 ? [`the arguments or the return of ${listed(difference.changed)} changed`] : [],
+  ]
+  return [finding('api-lock', 'fail', `The installed nuxt-backend deploys other public functions than ${name} lists: ${parts.join('; ')}.`, 'Review them, then run: npx nuxt-backend upgrade (it rewrites the lock), and commit it. `doctor --fix` leaves the lock alone.')]
+}
+
+/** What `backend.ts` exports under packaged names, and the names its whole re-exports share. */
+interface Overrides {
+  /** Its own exports named as a function the package calls by name. */
+  called: string[]
+  /** Its own exports named as another internal packaged function. */
+  internal: string[]
+  /** Its own exports named as a public packaged function the lock's `overrides` lists. */
+  accepted: string[]
+  /** Its own exports named as a public packaged function the lock does not list. */
+  unlisted: string[]
+  /** Names a whole re-export of the app's shares with the packaged functions or with another whole re-export: `<name> (<sources>)`. */
+  clashes: string[]
+  /** Whole re-exports that could not be read. */
+  unread: string[]
+  /** Names the lock's `overrides` lists that `backend.ts` does not export. */
+  stale: string[]
+}
+
+/** The overrides of one `backend.ts`, against the package's functions and the lock's `overrides`. */
+export function overridesOf(file: BackendFile, functions: readonly PackagedFunction[], accepted: readonly string[]): Overrides {
+  const deployed = new Map(functions.filter(fn => file.star || file.listed.includes(fn.name)).map(fn => [fn.name, fn]))
+  const own = new Set(file.exports)
+  const overridden = [...own].filter(name => deployed.has(name))
+  const internal = overridden.filter(name => deployed.get(name)!.visibility === 'internal')
+  const from = new Map<string, string[]>()
+  for (const name of deployed.keys()) from.set(name, [PACKAGED_API])
+  for (const star of file.stars) {
+    for (const name of new Set(star.names ?? [])) from.set(name, [...from.get(name) ?? [], star.source])
+  }
+  return {
+    called: internal.filter(name => CALLED_BY_NAME.has(name)),
+    internal: internal.filter(name => !CALLED_BY_NAME.has(name)),
+    accepted: overridden.filter(name => !internal.includes(name) && accepted.includes(name)),
+    unlisted: overridden.filter(name => !internal.includes(name) && !accepted.includes(name)),
+    // A name the file exports itself wins over every star, so it is no clash.
+    clashes: [...from].filter(([name, sources]) => sources.length > 1 && !own.has(name)).map(([name, sources]) => `${name} (${sources.join(', ')})`),
+    unread: file.stars.filter(star => star.names === null).map(star => star.source),
+    stale: accepted.filter(name => !overridden.includes(name)),
+  }
+}
+
+/**
+ * `api-overrides`: the rule for an export of `backend.ts` that carries a
+ * packaged function's name, which wins over the star without a word.
+ *
+ * - An internal one fails: the package calls its own internal functions,
+ *   by reference or by name, and would now run the app's.
+ * - A public one warns, and fails under `--prod`, until the lock's
+ *   `overrides` lists it: replacing a packaged function is a decision,
+ *   and the lock is where the app records it.
+ * - A name two whole re-exports share fails: Convex deploys neither, and
+ *   only the type checker says so (TS2308).
+ */
+function apiOverridesFinding(file: BackendFile | null, lockName: string, accepted: readonly string[]): PreflightFinding[] {
+  if (!file) return []
+  const found = overridesOf(file, packagedFunctions(), accepted)
+  const failures = [
+    ...found.called.map(name => `${file.name} exports its own \`${name}\`, a function the package calls by name (\`${BACKEND_MODULE}:${name}\`: ${CALLED_BY_NAME.get(name)}), so yours runs in its place`),
+    ...found.internal.length > 0 ? [`${file.name} exports its own ${listed(found.internal)}, internal functions the package and its CLI call, so yours run in their place`] : [],
+    ...found.clashes.length > 0 ? [`two whole re-exports of ${file.name} share ${found.clashes.join(', ')}, and Convex deploys a shared name from neither`] : [],
+  ]
+  if (failures.length > 0) return [finding('api-overrides', 'fail', `${failures.join('; ')}.`, 'Rename your function, or export it by name instead of through `export *`. To change what a packaged function does, use its domain\'s options or a hook.')]
+  const warnings = [
+    ...found.unlisted.length > 0 ? [`${file.name} replaces the packaged ${listed(found.unlisted)} with its own, and ${lockName} does not say so`] : [],
+    ...found.stale.length > 0 ? [`${lockName} lists ${listed(found.stale)} under \`overrides\`, which ${file.name} no longer replaces`] : [],
+    ...found.unread.length > 0 ? [`the names of ${found.unread.map(source => `\`export * from '${source}'\``).join(', ')} could not be read, so they are not checked`] : [],
+  ]
+  if (warnings.length > 0) {
+    return [finding('api-overrides', 'warn', `${warnings.join('; ')}.`, [
+      ...found.unlisted.length > 0 ? [`To keep the replacement, add ${found.unlisted.map(name => `"${name}"`).join(', ')} to \`overrides\` in ${lockName}: the pages and the CLI then call yours, with the arguments the package's takes.`] : [],
+      ...found.stale.length > 0 ? [`Delete ${found.stale.map(name => `"${name}"`).join(', ')} from \`overrides\`.`] : [],
+    ].join(' '))]
+  }
+  return [finding('api-overrides', 'pass', found.accepted.length > 0
+    ? `${file.name} replaces ${listed(found.accepted)}, as ${lockName} lists under \`overrides\`.`
+    : `${file.name} replaces no packaged function.`)]
+}
+
+/** Every check of the 0.7 functions directory that reads local files only. */
+export async function backendLayoutFindings(rootDir: string): Promise<PreflightFinding[]> {
+  const read = await readBackendFile(rootDir)
+  const file = read && !('unreadable' in read) ? read : null
+  const held = readLock(rootDir)
+  return [
+    ...backendFileFinding(rootDir, read),
+    ...managedFilesFinding(rootDir, MANAGED_FILE_TEMPLATES),
+    ...apiLockFinding(rootDir, file),
+    ...apiOverridesFinding(file, lockLocation(rootDir).name, held && !('unreadable' in held) ? held.overrides : []),
+  ]
+}
+
+/** The sweeps the backend component wakes the app by, each with the key of `defineBackend` that builds the function it wakes. */
+const SWEEPS = [
+  { table: 'billingGiftSweep', wakes: RUN_GIFT_SWEEP_FUNCTION, needs: 'billing', what: 'gift' },
+  { table: 'referralSweep', wakes: RUN_REFERRAL_SWEEP_FUNCTION, needs: 'referrals', what: 'referral' },
+] as const
+
+/** Which of the component's sweep tables hold a handle, read with one query; `null` when the deployment cannot be read. */
+async function heldSweeps(rootDir: string, prod: boolean): Promise<string[] | null> {
+  const query = `const held = []\n${SWEEPS.map(sweep => `if (await ctx.db.query("${sweep.table}").first()) held.push("${sweep.table}")`).join('\n')}\nreturn held`
+  try {
+    const { stdout } = await runConvex(rootDir, ['run', ...deploymentFlags({ prod }), '--component', 'backend', '--inline-query', query])
+    const held = JSON.parse(stdout) as unknown
+    return Array.isArray(held) ? held.filter((table): table is string => typeof table === 'string') : null
+  }
+  catch {
+    return null
+  }
+}
+
+/**
+ * `billing-sweep-handle`: the backend component keeps the handle of the
+ * gift sweep and of the referral sweep once the app registers one, and
+ * wakes it every hour there is work. An app that then drops its `billing`
+ * or `referrals` key still deploys the function, which now refuses: the
+ * sweep fails every hour until the key is back or the handle is gone.
+ * Nothing cleans a handle up, since the rows it would deliver are the
+ * app's to decide about. Nothing when `backend.ts` cannot say which keys
+ * are set, or the deployment cannot be read.
+ */
+export async function sweepHandleFindings(rootDir: string, { prod }: { prod: boolean }): Promise<PreflightFinding[]> {
+  const read = await readBackendFile(rootDir)
+  const file = read && !('unreadable' in read) ? read : null
+  if (!file?.options) return []
+  const dropped = SWEEPS.filter(sweep => !setsOption(file, sweep.needs))
+  if (dropped.length === 0) return [finding('billing-sweep-handle', 'pass', 'Every sweep the backend component wakes belongs to a domain backend.ts configures.')]
+  const held = await heldSweeps(rootDir, prod)
+  if (!held) return []
+  const left = dropped.filter(sweep => held.includes(sweep.table))
+  if (left.length === 0) return [finding('billing-sweep-handle', 'pass', 'The backend component holds no sweep handle of a domain backend.ts leaves out.')]
+  const flag = prod ? ' --prod' : ''
+  return [finding(
+    'billing-sweep-handle',
+    'warn',
+    `${left.map(sweep => `The backend component still holds the ${sweep.what} sweep's handle (table \`${sweep.table}\`), and ${file.name} has no \`${sweep.needs}\` key: every hour it has work, the sweep wakes \`${BACKEND_MODULE}:${sweep.wakes.slice(sweep.wakes.indexOf(':') + 1)}\`, which refuses with \`unavailable\`.`).join(' ')}`,
+    `Put the ${left.map(sweep => `\`${sweep.needs}\``).join(' and ')} key back in defineBackend, or, to drop the domain for good, delete the one row of ${left.map(sweep => `\`${sweep.table}\``).join(' and ')} in the backend component's data (the Convex dashboard: npx convex dashboard${flag}). Nothing removes it for you.`,
+  )]
+}

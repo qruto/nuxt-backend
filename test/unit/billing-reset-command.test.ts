@@ -113,7 +113,7 @@ describe('billing reset — the reset', () => {
       ['import', '--component', 'polar', '--table', 'customers', '--replace', '--yes', '--format', 'jsonArray'],
       ['import', '--component', 'polar', '--table', 'subscriptions', '--replace', '--yes', '--format', 'jsonArray'],
       ['run', '--component', 'backend', 'billing:clear'],
-      ['run', 'billing:startFreePlan'],
+      ['run', 'backend:startFreePlan'],
     ])
     expect(deployment.calls.at(-1)!.at(-1)).toBe('{}')
     // An empty file replaces each table: nothing is imported.
@@ -133,7 +133,15 @@ describe('billing reset — the reset', () => {
   it('pushes a rewritten id map before the free plan starts, so the new organization\'s free product is subscribed', async () => {
     const { exitCode } = await runBillingReset(rootDir, deps({ sync: { exitCode: 0, report: syncReport(join(rootDir, 'backend/billing.generated.ts')) } }))
     expect(exitCode).toBe(0)
-    expect(deployment.calls.at(-1)).toEqual(['run', '--push', '--typecheck', 'disable', 'billing:startFreePlan', '{}'])
+    expect(deployment.calls.at(-1)).toEqual(['run', '--push', '--typecheck', 'disable', 'backend:startFreePlan', '{}'])
+  })
+
+  it('queues billing:startFreePlan in an app on the scaffolded layout', async () => {
+    writeFileSync(join(rootDir, 'backend/auth.ts'), 'export {}\n')
+    const { exitCode } = await runBillingReset(rootDir, deps())
+    expect(exitCode).toBe(0)
+    expect(deployment.calls.at(-1)).toEqual(['run', 'billing:startFreePlan', '{}'])
+    expect(lines).toContain('[nuxt-backend] Queued the free plan for every billing entity (billing:startFreePlan).')
   })
 
   it('starts no free plan for a catalog without one', async () => {
@@ -141,7 +149,7 @@ describe('billing reset — the reset', () => {
     const { exitCode, report } = await runBillingReset(rootDir, deps())
     expect(exitCode).toBe(0)
     expect(report!.freePlan).toEqual({ status: 'skipped', note: 'the catalog has no free plan' })
-    expect(deployment.calls.some(args => args.includes('billing:startFreePlan'))).toBe(false)
+    expect(deployment.calls.some(args => args.includes('backend:startFreePlan'))).toBe(false)
   })
 
   it('stops at a table it cannot clear, and starts no free plan over half-cleared data', async () => {
@@ -151,14 +159,14 @@ describe('billing reset — the reset', () => {
     expect(report!.cleared.map(entry => entry.status)).toEqual(['cleared', 'failed', 'skipped'])
     expect(report!.cleared[1]!.note).toContain('polar:subscriptions could not be cleared')
     expect(report!.freePlan).toEqual({ status: 'skipped', note: 'the billing data was not cleared' })
-    expect(deployment.calls.some(args => args.includes('billing:clear') || args.includes('billing:startFreePlan'))).toBe(false)
+    expect(deployment.calls.some(args => args.includes('billing:clear') || args.includes('backend:startFreePlan'))).toBe(false)
   })
 
   it('fails with the command to run when the free plan cannot be queued, and with the sync\'s own failure', async () => {
-    deployment.failing = 'billing:startFreePlan'
+    deployment.failing = 'backend:startFreePlan'
     const failed = await runBillingReset(rootDir, deps())
     expect(failed.exitCode).toBe(1)
-    expect(failed.report!.freePlan.note).toContain('npx convex run billing:startFreePlan \'{}\'')
+    expect(failed.report!.freePlan.note).toContain('npx convex run backend:startFreePlan \'{}\'')
     deployment.failing = null
     const unstored = await runBillingReset(rootDir, deps({ sync: { exitCode: 1, report: syncReport() } }))
     expect(unstored.exitCode).toBe(1)

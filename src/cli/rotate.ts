@@ -25,7 +25,7 @@ import { deploymentFlags, generateAuthSecret, readEnvFiles, setDeploymentEnv } f
 import { readSyncDeployment, planWebhook } from './billing/deployment'
 import { billingProviderTarget, providerClient, readProviderEndpoint } from './billing/settings'
 import { finish, progress, withContract } from './contract'
-import { emailSyncRefusal, runEmailSync } from './email'
+import { emailSyncRefusal, noEmailSync, runEmailSync } from './email'
 
 /** The secrets `env rotate` rotates. */
 export const ROTATED_SECRETS = ['AUTH_SECRET', 'EMAIL_WEBHOOK_SECRET', 'BILLING_WEBHOOK_SECRET'] as const
@@ -203,7 +203,7 @@ async function rotateAuthSecret(rootDir: string, flags: Required<RotateOptions>,
 async function rotateEmailSecret(rootDir: string, { prod, dryRun }: Required<RotateOptions>, deps: Required<RotateDeps>, print: (line: string) => void): Promise<RotateOutput> {
   const output: RotateOutput = { name: 'EMAIL_WEBHOOK_SECRET', deployment: prod ? 'production' : 'dev', dryRun, steps: [], state: 'unchanged' }
   const report = await deps.emailSync(rootDir, { prod, dryRun, rotateWebhookSecret: true })
-  if (!report) throw new RotateRefusal('The deployment has no email:syncEmail. Re-export it from backend/email.ts (`export const { syncEmail } = email.api`), then push the backend.')
+  if (!report) throw new RotateRefusal(noEmailSync(rootDir))
   if (report.key !== 'full') throw new RotateRefusal(report.key === 'missing' ? 'EMAIL_API_KEY is not set on the deployment.' : 'EMAIL_API_KEY may only send: rotating the webhook\'s secret needs a full-access key.')
   if (!report.webhook.url || report.webhook.action === 'missing') throw new RotateRefusal('The email provider has no webhook for the deployment\'s /email/events. Run `npx nuxt-backend email sync` to create it.')
   const description = 'rotate the webhook\'s signing secret at the email provider: it signs with the new and the old one for 24 hours'

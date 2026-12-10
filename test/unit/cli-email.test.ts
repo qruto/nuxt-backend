@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -8,14 +8,16 @@ import type { EmailSyncReport } from '../../src/convex/email/sync'
 import type { InboundSyncReport } from '../../src/convex/email/inbound/index'
 
 // `nuxt-backend email sync` runs the deployment's email sync, then its
-// support inbox's (`email:syncInbound`), and folds that report into its log
+// support inbox's (`backend:syncInbound`), and folds that report into its log
 // and its JSON. An app that does not re-export the inbound sync is told so in
 // one line, and the rest of the sync stands.
 
+/** A sync function's path, on either layout: `backend:syncEmail`, or `email:syncEmail` in an app scaffolded by 0.6. */
+const SYNC = vi.hoisted(() => /^(?:backend|email):sync(?:Email|Inbound)$/)
 const deployment = vi.hoisted(() => ({ functions: {} as Record<string, unknown> }))
 vi.mock('#hub/convex-cli', () => ({
   runConvex: vi.fn(async (_rootDir: string, args: string[]) => {
-    const name = args.find(arg => arg.startsWith('email:'))!
+    const name = args.find(arg => SYNC.test(arg))!
     if (!(name in deployment.functions)) throw new Error(`Could not find function for '${name}'`)
     return { stdout: JSON.stringify(deployment.functions[name]), stderr: '' }
   }),
@@ -48,7 +50,7 @@ beforeEach(() => {
   rootDir = mkdtempSync(join(tmpdir(), 'cli-email-'))
   writeFileSync(join(rootDir, '.env.local'), 'CONVEX_DEPLOYMENT=dev:happy-otter-123\n')
   for (const name of ['CONVEX_DEPLOY_KEY', 'CONVEX_DEPLOYMENT']) vi.stubEnv(name, undefined)
-  deployment.functions = { 'email:syncEmail': REPORT, 'email:syncInbound': INBOUND }
+  deployment.functions = { 'backend:syncEmail': REPORT, 'backend:syncInbound': INBOUND }
   vi.mocked(runConvex).mockClear()
   printed = []
 })
@@ -62,7 +64,7 @@ describe('email sync', () => {
   it('runs the support inbox\'s sync after the rest, and folds its report into the log and the JSON', async () => {
     const { exitCode, output } = await runEmailSyncCommand(rootDir, {}, print)
     expect(exitCode).toBe(0)
-    expect(vi.mocked(runConvex).mock.calls.map(([, args]) => args.find(arg => arg.startsWith('email:')))).toEqual(['email:syncEmail', 'email:syncInbound'])
+    expect(vi.mocked(runConvex).mock.calls.map(([, args]) => args.find(arg => SYNC.test(arg)))).toEqual(['backend:syncEmail', 'backend:syncInbound'])
     // The sync paces itself to the provider's rate limit: it gets minutes, not the CLI's default 30 seconds.
     expect(vi.mocked(runConvex).mock.calls[0]![2]).toEqual({ timeout: 300_000 })
     expect(printed).toEqual(expect.arrayContaining([
@@ -77,24 +79,34 @@ describe('email sync', () => {
   })
 
   it('asks the deployment for the support inbox\'s dry run when doctor --fix plans it', async () => {
-    deployment.functions['email:syncInbound'] = { ...INBOUND, inbox: 'would-create', webhook: { ...INBOUND.webhook, state: 'would-update' } }
+    deployment.functions['backend:syncInbound'] = { ...INBOUND, inbox: 'would-create', webhook: { ...INBOUND.webhook, state: 'would-update' } }
     const planned = await runInboundSync(rootDir, { dryRun: true })
-    expect(vi.mocked(runConvex).mock.calls.at(-1)![1].slice(-2)).toEqual(['email:syncInbound', '{"dryRun":true}'])
+    expect(vi.mocked(runConvex).mock.calls.at(-1)![1].slice(-2)).toEqual(['backend:syncInbound', '{"dryRun":true}'])
     expect(inboundSyncLines(planned!)).toEqual(expect.arrayContaining(['  would-create  inbox     support@panels.example', '  would-update  webhook   inbound events — would add inbox.email.received']))
   })
 
-  it('says in one line when the deployment has no email:syncInbound, and carries on', async () => {
-    delete deployment.functions['email:syncInbound']
+  it('says in one line when the deployment has no backend:syncInbound, and carries on', async () => {
+    delete deployment.functions['backend:syncInbound']
     const { exitCode, output } = await runEmailSyncCommand(rootDir, {}, print)
     expect(exitCode).toBe(0)
     expect(printed.filter(line => line.includes('syncInbound'))).toHaveLength(1)
     expect(output).toMatchObject({ log: REPORT.log, inbound: null })
   })
 
+  it('runs email:syncEmail and email:syncInbound in an app on the scaffolded layout, and says where to re-export the second', async () => {
+    mkdirSync(join(rootDir, 'backend'))
+    writeFileSync(join(rootDir, 'backend', 'auth.ts'), 'export {}\n')
+    deployment.functions = { 'email:syncEmail': REPORT }
+    const { exitCode } = await runEmailSyncCommand(rootDir, {}, print)
+    expect(exitCode).toBe(0)
+    expect(vi.mocked(runConvex).mock.calls.map(([, args]) => args.find(arg => SYNC.test(arg)))).toEqual(['email:syncEmail', 'email:syncInbound'])
+    expect(printed).toContain('  skipped       inbound   the deployment has no email:syncInbound: re-export it from backend/email.ts to sync the support inbox')
+  })
+
   it('leaves the support inbox alone on a dry run', async () => {
-    deployment.functions['email:syncEmail'] = { ...REPORT, dryRun: true }
+    deployment.functions['backend:syncEmail'] = { ...REPORT, dryRun: true }
     const { output } = await runEmailSyncCommand(rootDir, { dryRun: true }, print)
-    expect(vi.mocked(runConvex).mock.calls.map(([, args]) => args.find(arg => arg.startsWith('email:')))).toEqual(['email:syncEmail'])
+    expect(vi.mocked(runConvex).mock.calls.map(([, args]) => args.find(arg => SYNC.test(arg)))).toEqual(['backend:syncEmail'])
     expect(output?.inbound).toBeNull()
   })
 })

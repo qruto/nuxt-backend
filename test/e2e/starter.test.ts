@@ -31,7 +31,7 @@ process.env.NUXT_TELEMETRY_DISABLED ||= '1'
 
 /**
  * The pricing copy (`appConfig.backend.billing`) — names, prices and
- * credits resolve live from `billing:getPricing` (canned below).
+ * credits resolve live from `backend:getPricing` (canned below).
  */
 const CATALOG: BackendAppConfigInput = {
   billing: {
@@ -40,7 +40,7 @@ const CATALOG: BackendAppConfigInput = {
   },
 }
 
-/** Canned `billing:getPricing` result: Pro by the month and the year, and one pack. */
+/** Canned `backend:getPricing` result: Pro by the month and the year, and one pack. */
 const PRICING = {
   plans: [{
     key: 'pro',
@@ -58,13 +58,13 @@ const PRICING = {
 
 const stub = await startConvexStub({
   handlers: {
-    'billing:getPricing': () => PRICING,
+    'backend:getPricing': () => PRICING,
     // `useBilling()` still reads the products by key.
-    'billing:getConfiguredProducts': () => ({ pro: { id: 'prod_pro', name: 'Pro plan' }, credits500: { id: 'prod_credits500', name: '500 credits' } }),
+    'backend:getConfiguredProducts': () => ({ pro: { id: 'prod_pro', name: 'Pro plan' }, credits500: { id: 'prod_credits500', name: '500 credits' } }),
     // `useCredits()` subscribes unconditionally; signed out there is no balance.
-    'billing:getCredits': () => null,
+    'backend:getCredits': () => null,
     // The page a referral link opens reads this on the server too.
-    'referrals:previewReferral': ({ code }: { code: string }) => (code === 'ADA123' ? { inviter: 'Ada', program: { referred: { kind: 'trial', days: 14 }, referrer: null, holdDays: 30, caps: { perReferrer: null, perMonth: null } } } : null),
+    'backend:previewReferral': ({ code }: { code: string }) => (code === 'ADA123' ? { inviter: 'Ada', program: { referred: { kind: 'trial', days: 14 }, referrer: null, holdDays: 30, caps: { perReferrer: null, perMonth: null } } } : null),
   },
 })
 
@@ -110,9 +110,9 @@ stub
     return { body: who ? [{ id: 'org_1', name: 'Acme', slug: 'acme', createdAt: '2026-01-01T00:00:00.000Z' }] : [] }
   })
   // The browser reports its time zone after a sign-in, for the email sending rules.
-  .on('email:recordTimeZone', () => null)
+  .on('backend:recordTimeZone', () => null)
   // The admin's plan includes priority support; the member's includes nothing.
-  .on('billing:getFeatures', (_args, call) => {
+  .on('backend:getFeatures', (_args, call) => {
     const subject = call.token ? JSON.parse(Buffer.from(call.token.split('.')[1] ?? '', 'base64url').toString('utf8')).sub : undefined
     return { benefits: subject === 'user_admin' ? [{ benefitId: 'benefit_priority', metadata: { key: 'priority-support' } }] : [] }
   })
@@ -243,7 +243,7 @@ describe('templates/starter (production build)', { timeout: 60_000 }, () => {
     expect(html).toContain('<meta name="description" content="Plans and prices.">')
     // No SEO module in the starter: no Open Graph tags, no structured data.
     expect(html).not.toContain('application/ld+json')
-    expect(stub.calls.some(call => call.path === 'billing:getPricing' && call.transport === 'http')).toBe(true)
+    expect(stub.calls.some(call => call.path === 'backend:getPricing' && call.transport === 'http')).toBe(true)
   })
 
   it('puts a referral link\'s offer in the first paint, and says a code that is none no longer works', async () => {
@@ -251,7 +251,7 @@ describe('templates/starter (production build)', { timeout: 60_000 }, () => {
     expect(html).toContain('data-state="ready"')
     expect(html).toContain('Ada invited you.')
     expect(html).not.toContain('Checking the link')
-    expect(stub.calls.some(call => call.path === 'referrals:previewReferral' && call.transport === 'http')).toBe(true)
+    expect(stub.calls.some(call => call.path === 'backend:previewReferral' && call.transport === 'http')).toBe(true)
 
     const unknown = await $fetch<string>('/r/NOPE')
     expect(unknown).toContain('data-state="invalid"')
@@ -458,7 +458,7 @@ describe('templates/starter in a browser', { timeout: 90_000 }, () => {
     expect(signIn).toBe('/login?redirect=%2Fpricing')
 
     // The server's read rides in the payload; the page then stays live over the socket.
-    const pricingCalls = stub.calls.filter(c => c.path === 'billing:getPricing' && c.transport === 'ws')
+    const pricingCalls = stub.calls.filter(c => c.path === 'backend:getPricing' && c.transport === 'ws')
     expect(pricingCalls.length).toBeGreaterThan(0)
     expect(pricingCalls[0]!.kind).toBe('query')
 

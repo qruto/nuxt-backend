@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as magicast from 'magicast'
 import { brandSourceDirs } from '../../src/brand-file'
+import { DEFAULT_CONFIG_PARTS, renderConfigFile } from '../../src/config-file'
 import { appLabelsOf, labelsOfAppConfig, readAppLabels, renderLabelsFile } from '../../src/labels-file'
 import { labelsFileFinding, syncLabelsFile } from '../../src/labels-sync'
 import { registerAppConfigFiles } from '../../src/nuxt/brand'
@@ -165,9 +166,10 @@ describe('the generated file', () => {
     expect(labelsFileFinding(rootDir, null)).toEqual([])
   })
 
-  it('is what the scaffold, the starter and Panels ship: the labels their app.config sets', async () => {
+  it('is what the starter and Panels ship: the labels their app.config sets', async () => {
     const root = join(import.meta.dirname, '../..')
-    expect(readFileSync(join(root, 'templates/starter/backend/labels.generated.ts'), 'utf-8')).toBe(renderLabelsFile({}))
+    // The starter carries its labels in config.generated.ts, beside the paths and the brand.
+    expect(readFileSync(join(root, 'templates/starter/backend/config.generated.ts'), 'utf-8')).toBe(renderConfigFile({ ...DEFAULT_CONFIG_PARTS, labels: await readAppLabels([join(root, 'templates/starter/app')]) }))
     expect(readFileSync(join(root, 'templates/panels/backend/labels.generated.ts'), 'utf-8')).toBe(renderLabelsFile(await readAppLabels([join(root, 'templates/panels/app')])))
   })
 })

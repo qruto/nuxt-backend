@@ -5,10 +5,11 @@ import { fileURLToPath } from 'node:url'
 // The upgrade fixture. templates/starter as the last release shipped it, a
 // committed snapshot that scripts/upgrade-fixture.mjs writes from git history
 // (no network, no history needed at test time): the unit test asserts what
-// `doctor --fix` adds to it, the e2e test also typechecks and builds the
-// result. The repair machinery itself (test/unit/cli-upgrade.test.ts) runs on
-// a drifted copy of it instead, {@link checkoutDriftedStarter}, so it has
-// something to repair whatever the snapshot lacks.
+// `doctor --fix` adds to it and how `upgrade` moves it to the 0.7 layout,
+// the e2e test also typechecks and builds the result. The repair machinery
+// itself (test/unit/cli-upgrade.test.ts) also runs on a drifted copy of it,
+// {@link checkoutDriftedStarter}, so a file of the app's own has something
+// to repair whatever the snapshot lacks.
 
 /**
  * The snapshot the fixture upgrades from, by its label under
@@ -21,8 +22,10 @@ import { fileURLToPath } from 'node:url'
 export const UPGRADE_BASE = '0.6.0'
 
 /**
- * What the scaffold gained after {@link UPGRADE_BASE}, which the repair must
- * add to the old starter: backend files, `convex.config.ts` mounts (by
+ * What the scaffold gained after {@link UPGRADE_BASE}, which `doctor --fix`
+ * must add to the old starter while it is still on the 0.6 layout (it is
+ * measured against 0.6's text, `SCAFFOLDED_REFERENCE` in src/layout.ts):
+ * backend files, `convex.config.ts` mounts (by
  * component name) and forwarded env names, and `registerBackendRoutes` route
  * groups in `http.ts`. A change that is not an addition (a file, mount or
  * forward the scaffold drops) is edited into the snapshot by hand instead:
@@ -38,13 +41,13 @@ export const ADDED_SINCE_BASE = {
 
 /**
  * What {@link checkoutDriftedStarter} takes out of the {@link UPGRADE_BASE}
- * starter, so the repair has one of each kind to put back: a backend file,
- * a mount (its import and its `app.use`) and a forwarded env name of
- * `convex.config.ts`. Not a list to keep up: a scaffold change touches it
- * only when it drops one of these three, and then the checkout throws and
- * names it.
+ * starter's `convex.config.ts`: a mount (its import and its `app.use`).
+ * The file no longer holds 0.6's scaffold text, so `upgrade` keeps it as the
+ * app's own and puts the mount back, measured against the managed file. Not
+ * a value to keep up: a scaffold change touches it only when it drops the
+ * mount, and then the checkout throws and names it.
  */
-export const DRIFT = { file: 'flags.ts', mount: 'workpool', forward: 'MONITORING_DSN' } as const
+export const DRIFT = { mount: 'workpool' } as const
 
 /** Write a fixture's files into a new directory under `parent` and return it. */
 function checkout(parent: string, fixture: string): string {
@@ -65,19 +68,18 @@ export function checkoutBaseStarter(parent: string): string {
 
 /**
  * Write the {@link UPGRADE_BASE} starter into a new directory under `parent`,
- * {@link DRIFT} taken out, and return it: an older starter with known drift,
- * for the tests of the repair machinery (diffs, dry runs, links, a functions
- * directory outside the app).
+ * {@link DRIFT} taken out, and return it: an older starter whose
+ * `convex.config.ts` is the app's own and lacks a mount, for the tests of
+ * the repair machinery (diffs, dry runs, links, a functions directory
+ * outside the app).
  */
 export function checkoutDriftedStarter(parent: string): string {
   const dir = checkoutBaseStarter(parent)
-  rmSync(join(dir, 'backend', DRIFT.file))
   const config = join(dir, 'backend/convex.config.ts')
   let source = readFileSync(config, 'utf-8')
   for (const line of [
     `import ${DRIFT.mount} from '@convex-dev/${DRIFT.mount}/convex.config'\n`,
     `app.use(${DRIFT.mount})\n`,
-    `    ${DRIFT.forward}: app.env.${DRIFT.forward},\n`,
   ]) {
     if (!source.includes(line)) throw new Error(`The ${UPGRADE_BASE} starter's convex.config.ts has no ${JSON.stringify(line)}: pick another DRIFT in test/helpers/upgrade-fixture.ts.`)
     source = source.replace(line, '')
@@ -88,8 +90,9 @@ export function checkoutDriftedStarter(parent: string): string {
 
 /**
  * What {@link customizeStarter} gives a starter: a brand and a label in
- * app.config, and a packaged page moved in nuxt.config, so the brand, labels
- * and paths files have something of the app's own to carry.
+ * app.config, and a packaged page moved in nuxt.config, so the generated
+ * config (or, on the 0.6 layout, the brand, labels and paths files) has
+ * something of the app's own to carry.
  */
 export const CUSTOM = { brand: 'Panels', label: 'Your strip is ready', login: '/sign-in' } as const
 

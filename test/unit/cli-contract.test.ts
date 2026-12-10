@@ -91,7 +91,7 @@ describe('init --json', () => {
     const report = await init()
 
     expect(Object.keys(report)).toEqual(['created', 'agentsMd', 'mcpJson', 'skills', 'pnpmWorkspace', 'appComponent', 'devScript', 'convexDependency', 'mcpSdkDependency', 'nuxtConfig', 'next'])
-    expect(report.created).toEqual(expect.arrayContaining(['backend/auth.ts', 'convex.json', '.env.example']))
+    expect(report.created).toEqual(expect.arrayContaining(['backend/backend.ts', 'backend/convex.config.ts', 'backend/auth.config.ts', 'backend/http.ts', 'convex.json', '.env.example']))
     for (const file of report.created) expect(existsSync(join(rootDir, file)), file).toBe(true)
     expect(report).toMatchObject({ agentsMd: 'created', mcpJson: 'created', skills: { installed: expect.arrayContaining(['nuxt-backend']), refreshed: [], removed: [], stale: [] }, devScript: 'nuxt-backend dev', nuxtConfig: 'listed', appComponent: null })
     expect(report.convexDependency).toMatch(/^\^?\d|>=/)
@@ -99,7 +99,7 @@ describe('init --json', () => {
     expect(report.mcpSdkDependency).toMatch(/^\^\d/)
     expect(JSON.parse(readFileSync(join(rootDir, 'package.json'), 'utf-8')).devDependencies['@modelcontextprotocol/sdk']).toBe(report.mcpSdkDependency)
     expect(report.next).toEqual(['npm install', 'npm run dev'])
-    expect(vi.mocked(console.error).mock.calls.flat().join('\n')).toContain('Created backend/auth.ts')
+    expect(vi.mocked(console.error).mock.calls.flat().join('\n')).toContain('Created backend/backend.ts')
   })
 
   it('reports only the agent files with --agents', async () => {

@@ -8,6 +8,7 @@ import { deployKeyType, deploymentBackendEnvironment, readEnvFiles } from '../..
 import type { BillingSyncCommandOptions, BillingSyncDeps, BillingSyncReport } from '../billing'
 import { loadCatalog } from './doctor'
 import { PROVIDER_COMPONENT } from './mappings'
+import { functionPath } from '../../layout'
 
 // `billing reset`: start a dev deployment's billing over in the organization
 // BILLING_ACCESS_TOKEN names now. The provider's component maps each billing
@@ -107,13 +108,14 @@ async function clearTables(rootDir: string, print: (line: string) => void): Prom
 async function startFreePlan(rootDir: string, { push }: { push: boolean }, print: (line: string) => void): Promise<BillingResetReport['freePlan']> {
   const catalog = (await loadCatalog(rootDir).catch(() => null))?.catalog
   if (!catalog || !freePlanOf(catalog)) return { status: 'skipped', note: 'the catalog has no free plan' }
+  const startFreePlan = functionPath(rootDir, 'billing', 'startFreePlan')
   try {
-    await runConvex(rootDir, ['run', ...push ? ['--push', '--typecheck', 'disable'] : [], 'billing:startFreePlan', '{}'], { timeout: 120_000 })
-    print(`[nuxt-backend] Queued the free plan for every billing entity (billing:startFreePlan${push ? ', after pushing the new id map' : ''}).`)
+    await runConvex(rootDir, ['run', ...push ? ['--push', '--typecheck', 'disable'] : [], startFreePlan, '{}'], { timeout: 120_000 })
+    print(`[nuxt-backend] Queued the free plan for every billing entity (${startFreePlan}${push ? ', after pushing the new id map' : ''}).`)
     return { status: 'queued' }
   }
   catch (error) {
-    const note = `billing:startFreePlan failed (${error instanceof Error ? error.message : String(error)}). Run it once that is fixed: npx convex run${push ? ' --push' : ''} billing:startFreePlan '{}'`
+    const note = `${startFreePlan} failed (${error instanceof Error ? error.message : String(error)}). Run it once that is fixed: npx convex run${push ? ' --push' : ''} ${startFreePlan} '{}'`
     print(`[nuxt-backend] ${note}`)
     return { status: 'failed', note }
   }

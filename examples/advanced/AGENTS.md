@@ -14,9 +14,10 @@ endpoint).
   `nuxt-backend-upgrade`. `init` copies them all into `.agents/skills/` too.
 - After an upgrade, `npx nuxt-backend init --agents` refreshes those copies and rewrites this
   section for the new version.
-- `backend/` holds the Convex functions (`convex.json` points there). The scaffolded files
-  re-export the package's setup; add your own functions beside them. Never edit
-  `backend/_generated/`: `convex dev` rewrites it.
+- `backend/` holds the Convex functions (`convex.json` points there). `backend/backend.ts`
+  configures the package (`defineBackend`) and exports its functions; add your own beside it.
+  Never edit a file that starts with `// nuxt-backend: managed`, `config.generated.ts` or
+  `backend/_generated/`: the CLI, the module and `convex dev` rewrite them.
 - The app imports them through `#backend/api` and `#backend/dataModel`. Composables such as
   `useAuth`, `useBilling`, `useCredits` and `useWorkspace` are auto-imported.
 - Names are neutral: auth, billing, email, backend. Keep provider names out of app code, labels and

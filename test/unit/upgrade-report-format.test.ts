@@ -11,6 +11,8 @@ function report(overrides: Partial<UpgradeReport> = {}): UpgradeReport {
     to: '0.2.0',
     dryRun: false,
     scaffold: { written: [], changes: [] },
+    layout: { moved: false, replaced: [], kept: [], delete: [] },
+    lock: { added: [], removed: [], changed: [] },
     ejected: [],
     data: { deployment: 'dev', state: 'done', migrations: [] },
     pools: { state: 'none', pools: [], failed: [] },
@@ -49,6 +51,41 @@ describe('upgrade at a terminal', () => {
     expect(section(wrote, 'Scaffold').slice(1)).toEqual(['  ✓ wrote backend/billing.ts', '  ✓ restored backend/email.ts'])
 
     expect(section(formatUpgrade(report()), 'Scaffold').slice(1)).toEqual(['  · nothing to repair'])
+  })
+
+  it('shows the move from 0.6\'s layout: what it replaced, what stays the app\'s, and the files to delete by hand', () => {
+    expect(formatUpgrade(report()).some(line => line.startsWith('Layout'))).toBe(false)
+    const lines = formatUpgrade(report({
+      layout: {
+        moved: true,
+        replaced: ['backend/convex.config.ts', 'backend/auth.config.ts'],
+        kept: [{ file: 'backend/http.ts', reads: 'it imports the 0.6 files' }],
+        delete: ['backend/auth.ts', 'backend/billing.ts'],
+      },
+    }))
+    expect(section(lines, 'Layout')).toEqual([
+      'Layout (0.6\'s file per domain → backend.ts)',
+      '  ✓ replaced backend/convex.config.ts with the managed file',
+      '  ✓ replaced backend/auth.config.ts with the managed file',
+      '  · backend/http.ts is yours and stays: it imports the 0.6 files',
+      '  Nothing is deleted. Move each file\'s options into defineBackend in backend.ts, then delete:',
+      '    backend/auth.ts',
+      '    backend/billing.ts',
+      '  Until they are gone, their functions deploy beside the packaged ones.',
+    ])
+    const planned = formatUpgrade(report({ dryRun: true, layout: { moved: true, replaced: ['backend/http.ts'], kept: [], delete: [] } }))
+    expect(section(planned, 'Layout').slice(1)).toEqual(['  would replace backend/http.ts with the managed file'])
+  })
+
+  it('shows how the public API moves: each function the lock gains, loses or sees change', () => {
+    expect(formatUpgrade(report()).some(line => line.startsWith('Public API'))).toBe(false)
+    const lines = formatUpgrade(report({ lock: { added: [{ name: 'getPricing', kind: 'query', domain: 'billing' }], removed: ['oldThing'], changed: ['setFlag'] } }))
+    expect(section(lines, 'Public API')).toEqual([
+      'Public API (api.lock.json)',
+      '  + getPricing (query, billing)',
+      '  - oldThing',
+      '  ~ setFlag: its arguments or its return changed',
+    ])
   })
 
   it('lists the ejected files only when there are some', () => {

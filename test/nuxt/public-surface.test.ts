@@ -757,12 +757,13 @@ describe('the surface as documented', () => {
     for (const source of typedoc.entryPoints) expect(existsSync(join(root, source)), source).toBe(true)
   })
 
-  it.each(Object.entries(REQUIRED_FUNCTION_EXPORTS))('scaffolds every contract name of %s.ts', (module, names) => {
+  it('scaffolds a backend.ts that serves every contract name', () => {
     // The doctor contract (`src/contract.ts`) must be a subset of what the
-    // scaffold writes, or a fresh project fails its own doctor.
-    const template = BACKEND_FILE_TEMPLATES[`${module}.ts`]
-    expect(template, `the scaffold has ${module}.ts`).toBeDefined()
-    expect(staticExportNames(`${module}.ts`, template)).toEqual(expect.arrayContaining([...names]))
+    // scaffold deploys, or a fresh project fails its own doctor: the scaffold's
+    // backend.ts re-exports `nuxt-backend/api` whole, and that module exports
+    // every contract name.
+    expect(BACKEND_FILE_TEMPLATES['backend.ts']).toContain('export * from \'nuxt-backend/api\'')
+    expect(staticExportNames(join(root, 'src/convex/api.ts'))).toEqual(expect.arrayContaining(Object.values(REQUIRED_FUNCTION_EXPORTS).flat()))
   })
 })
 

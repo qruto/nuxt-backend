@@ -125,6 +125,8 @@ export interface DevtoolsOptionsSnapshot {
 export interface DevtoolsServerInfo {
   /** Functions dir relative to the app root (e.g. `backend`). */
   functionsDir: string
+  /** The function `npx convex run` makes an administrator with, as the app's layout names it (`backend:setUserRole`). */
+  setUserRole: string
   options: DevtoolsOptionsSnapshot
   deployment: DevtoolsDeployment
   pages: DevtoolsPageInfo[]
@@ -225,8 +227,8 @@ export interface DevtoolsEmailPreview {
 
 /**
  * The Email tab's previews: every packaged email in one language, from the
- * app's `email:previewEmails` on the dev deployment. `missing`: the app's
- * `backend/email.ts` does not export the preview functions;
+ * package's `previewEmails` on the dev deployment. `missing`: the deployment
+ * serves no preview functions;
  * `unavailable`: no dev deployment, or the CLI failed.
  */
 export interface DevtoolsEmailPreviews {

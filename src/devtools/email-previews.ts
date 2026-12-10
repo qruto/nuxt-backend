@@ -3,6 +3,7 @@ import { forceColorScheme } from '../convex/email/scheme'
 import { normalizeLocale } from '../convex/core/locale'
 import { configuredDeployment, isDevDeployment } from '../env-push'
 import type { DevtoolsEmailPreview, DevtoolsEmailPreviews, DevtoolsEmailPreviewSend } from './rpc-types'
+import { byLayout, functionPath, KEEP_THE_STAR } from '../layout'
 
 // The DevTools Email tab's previews: the internal `previewEmails`
 // and `sendEmailPreview` of `email.api`, re-exported from `backend/email.ts`, run with the Convex CLI on
@@ -31,12 +32,12 @@ function refusal(rootDir: string): string | null {
  * has no such function, in the words the CLI passes on), or anything else, a
  * deployment or a project the CLI cannot find included.
  */
-function failure(error: unknown): { status: 'missing' | 'unavailable', reason: string } {
+function failure(rootDir: string, error: unknown): { status: 'missing' | 'unavailable', reason: string } {
   const text = `${error instanceof Error ? error.message : String(error)}\n${(error as { stderrTail?: string }).stderrTail ?? ''}`
   if (/could not find (?:public |internal )?function|no such function/i.test(text)) {
-    return { status: 'missing', reason: `backend/email.ts does not export the preview functions. Add: ${PREVIEW_EXPORT}` }
+    return { status: 'missing', reason: byLayout(rootDir, `The deployment has no preview functions: ${KEEP_THE_STAR}.`, `backend/email.ts does not export the preview functions. Add: ${PREVIEW_EXPORT}`) }
   }
-  return { status: 'unavailable', reason: 'The Convex CLI could not run email:previewEmails (is the dev deployment running this version?).' }
+  return { status: 'unavailable', reason: `The Convex CLI could not run ${functionPath(rootDir, 'email', 'previewEmails')} (is the dev deployment running this version?).` }
 }
 
 /** One preview as the panel shows it: its light and its dark rendering, whatever the panel's own theme. */
@@ -58,14 +59,14 @@ function toPreview(entry: Record<string, unknown>): DevtoolsEmailPreview | null 
 
 /**
  * Every packaged email in `locale`, as the dev deployment renders them:
- * `email:previewEmails`, run with the Convex CLI.
+ * `previewEmails`, run with the Convex CLI.
  */
 export async function readEmailPreviews(rootDir: string, locale?: string, now: () => number = Date.now): Promise<DevtoolsEmailPreviews> {
   const refused = refusal(rootDir)
   if (refused) return { status: 'unavailable', reason: refused, readAt: now(), locales: [], previews: [] }
   const wanted = normalizeLocale(locale)
   try {
-    const { stdout } = await runConvex(rootDir, ['run', 'email:previewEmails', JSON.stringify(wanted ? { locale: wanted } : {})], { timeout: 60_000 })
+    const { stdout } = await runConvex(rootDir, ['run', functionPath(rootDir, 'email', 'previewEmails'), JSON.stringify(wanted ? { locale: wanted } : {})], { timeout: 60_000 })
     const answer = JSON.parse(stdout) as PreviewAnswer
     const locales = Array.isArray(answer.locales) ? answer.locales.filter((entry): entry is string => typeof entry === 'string') : []
     return {
@@ -77,13 +78,13 @@ export async function readEmailPreviews(rootDir: string, locale?: string, now: (
     }
   }
   catch (error) {
-    return { ...failure(error), readAt: now(), locales: [], previews: [] }
+    return { ...failure(rootDir, error), readAt: now(), locales: [], previews: [] }
   }
 }
 
 /**
  * Send one preview to a sandbox address through the dev deployment:
- * `email:sendEmailPreview`, which refuses any address but the provider's
+ * `sendEmailPreview`, which refuses any address but the provider's
  * sandbox ones.
  */
 export async function sendEmailPreview(rootDir: string, options: { key: string, locale?: string }): Promise<DevtoolsEmailPreviewSend> {
@@ -94,12 +95,12 @@ export async function sendEmailPreview(rootDir: string, options: { key: string, 
   const locale = normalizeLocale(options.locale)
   const to = 'delivered@resend.dev'
   try {
-    const { stdout } = await runConvex(rootDir, ['run', 'email:sendEmailPreview', JSON.stringify({ key: options.key, to, ...(locale ? { locale } : {}) })], { timeout: 60_000 })
+    const { stdout } = await runConvex(rootDir, ['run', functionPath(rootDir, 'email', 'sendEmailPreview'), JSON.stringify({ key: options.key, to, ...(locale ? { locale } : {}) })], { timeout: 60_000 })
     const emailId = JSON.parse(stdout) as unknown
     return { status: 'sent', to, ...(typeof emailId === 'string' ? { emailId } : {}) }
   }
   catch (error) {
-    const { status, reason } = failure(error)
-    return { status, reason: status === 'missing' ? reason : 'The preview was not sent: the Convex CLI could not run email:sendEmailPreview.' }
+    const { status, reason } = failure(rootDir, error)
+    return { status, reason: status === 'missing' ? reason : `The preview was not sent: the Convex CLI could not run ${functionPath(rootDir, 'email', 'sendEmailPreview')}.` }
   }
 }

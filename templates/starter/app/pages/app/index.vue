@@ -1,26 +1,13 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { api } from '#backend/api'
+import { ref } from 'vue'
 
 definePageMeta({ auth: true })
 
 const { workspaces, setActive, create, invite } = useWorkspace()
-const billing = useBilling()
-const credits = useCredits()
-const gifts = useGifts()
-// A metered action from backend/ai.ts: each call spends one credit.
-const transform = useAction(api.ai.transform)
 
 const workspaceName = ref('')
 const inviteEmail = ref('')
-const giftEmail = ref('')
 const notice = ref('')
-
-// Product keys are the plan and pack keys in backend/billing.catalog.ts. On a
-// billing provider's sandbox with `npx nuxt-backend billing sync`; until then
-// the billing panels show their empty states.
-const planId = computed(() => billing.products.value?.pro?.id)
-const packId = computed(() => billing.products.value?.credits500?.id)
 
 // Each action rejects with the reason when it is refused (a taken slug, an
 // address the app can't email yet): show it where the confirmations go.
@@ -52,23 +39,6 @@ async function sendInvite() {
     await invite({ email })
     inviteEmail.value = ''
   }, `Invitation email sent to ${email}.`)
-}
-
-async function sendGift() {
-  const email = giftEmail.value.trim()
-  if (!packId.value || !email) return
-  // A gift is a credit pack, named by its catalog key, paid on your own
-  // billing account. The recipient signs in and claims the credits into
-  // theirs (the gift notice of <BackendNotices>).
-  await attempt(async () => {
-    await gifts.send('credits500', { recipientEmail: email })
-    giftEmail.value = ''
-  }, `Checkout opened — once paid, ${email} receives the credits.`)
-}
-
-async function spendCredit() {
-  // Reserve → run → settle: a run that fails releases the credit.
-  await attempt(() => transform({ prompt: 'hello' }), 'Spent 1 credit.')
 }
 </script>
 
@@ -124,76 +94,10 @@ async function spendCredit() {
       </template>
     </Gate>
 
-    <section>
-      <h2>Plan</h2>
-      <p class="muted">
-        {{ billing.isSubscribed.value
-          ? `Subscribed — ${billing.subscription.value?.status}`
-          : 'Free plan' }}
-      </p>
-      <div class="row">
-        <button
-          v-if="planId && !billing.isSubscribed.value"
-          class="primary"
-          @click="billing.checkout(planId)"
-        >
-          Upgrade to Pro
-        </button>
-        <button
-          v-if="billing.isSubscribed.value"
-          @click="billing.portal()"
-        >
-          Manage billing
-        </button>
-      </div>
-      <!-- <Gate feature> shows a region by a feature key from billing.catalog.ts. -->
-      <Gate feature="priority_support">
-        <p>Priority support is on.</p>
-        <template #fallback>
-          <p class="muted">
-            Priority support comes with Pro.
-          </p>
-        </template>
-      </Gate>
-    </section>
-
-    <section>
-      <h2>Credits</h2>
-      <p>
-        Balance: <strong>{{ credits.balance.value ?? '—' }}</strong>
-        <span class="muted"> ({{ credits.consumed.value ?? 0 }} spent)</span>
-      </p>
-      <div class="row">
-        <button
-          v-if="packId"
-          @click="credits.topUp(packId)"
-        >
-          Buy 500 credits
-        </button>
-        <button @click="spendCredit">
-          Spend 1 credit
-        </button>
-        <button @click="credits.refresh()">
-          Refresh
-        </button>
-      </div>
-      <form
-        class="row"
-        @submit.prevent="sendGift"
-      >
-        <input
-          v-model="giftEmail"
-          type="email"
-          placeholder="friend@example.com"
-        >
-        <button
-          type="submit"
-          :disabled="!packId"
-        >
-          Gift 500 credits
-        </button>
-      </form>
-    </section>
+    <!--
+      Billing, credits and AI are one key each in backend/backend.ts
+      (`billing`, `ai`): https://nuxt-backend.dev/docs/build/billing
+    -->
 
     <p
       v-if="notice"

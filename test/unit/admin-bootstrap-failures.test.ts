@@ -18,7 +18,7 @@ vi.mock('#hub/convex-cli', () => ({
     deployment.calls.push(args)
     if (!deployment.reachable) throw new Error('convex run exited with code 1: no deployment')
     if (args.includes('--inline-query')) return { stdout: 'false\n', stderr: '' }
-    if (args.includes('functions:setUserRole') && deployment.setRole) throw deployment.setRole
+    if (args.includes('backend:setUserRole') && deployment.setRole) throw deployment.setRole
     if (args.includes('access:admit') && deployment.admit) throw deployment.admit
     if (args.includes('access:admit')) return { stdout: deployment.admitted, stderr: '' }
     return { stdout: 'null', stderr: '' }
@@ -48,11 +48,11 @@ describe('the first administrator, when the deployment does not cooperate', () =
   })
 
   it('says why the role change failed, in its first line, and makes nobody an administrator', async () => {
-    deployment.setRole = new Error('convex run exited with code 1: Uncaught Error: functions:setUserRole is not exported\n    at handler (backend/functions.ts:12)')
+    deployment.setRole = new Error('convex run exited with code 1: Uncaught Error: backend:setUserRole is not exported\n    at handler (backend/backend.ts:12)')
     const print = vi.fn()
     expect(await bootstrapAdmin('/app', { prod: true, ask: async () => 'ada@example.com', print })).toBeNull()
-    expect(deployment.calls.at(-1)!.slice(0, 3)).toEqual(['run', '--prod', 'functions:setUserRole'])
-    expect(print).toHaveBeenCalledWith('[nuxt-backend] doctor --fix: ada@example.com was not made an administrator (convex run exited with code 1: Uncaught Error: functions:setUserRole is not exported).')
+    expect(deployment.calls.at(-1)!.slice(0, 3)).toEqual(['run', '--prod', 'backend:setUserRole'])
+    expect(print).toHaveBeenCalledWith('[nuxt-backend] doctor --fix: ada@example.com was not made an administrator (convex run exited with code 1: Uncaught Error: backend:setUserRole is not exported).')
     expect(print.mock.calls.flat().join('\n')).not.toContain('at handler')
   })
 

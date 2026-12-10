@@ -1,0 +1,134 @@
+/**
+ * `api.lock.json`: the public functions the star of `backend.ts` deploys,
+ * committed beside it. One star makes a function public the moment a
+ * version of the package adds it, so the lock is where that shows: a new
+ * name, a function that left, or one whose arguments or return changed is a
+ * line of a diff in a pull request.
+ *
+ *   {
+ *     "version": 1,
+ *     "functions": {
+ *       "getPricing": "query 5f0e3a1c9d2b7a64 0c1d2e3f4a5b6c7d",
+ *       "setFlag": "mutation 91ab23cd45ef6701 -"
+ *     },
+ *     "overrides": []
+ *   }
+ *
+ * Each function is one line: its kind, a hash of its argument validator and
+ * a hash of its return validator (`-` when it declares none), read from the
+ * package's own list (src/convex/api.manifest.json). Internal functions are
+ * not listed: nothing outside the deployment can call them. `overrides`
+ * names the public packaged functions the app replaces on purpose with an
+ * export of the same name in `backend.ts`; `doctor` reads it.
+ *
+ * `init` writes the lock where there is none, `upgrade` rewrites it and
+ * prints what changed, and `doctor` fails while it differs from what the
+ * installed package would deploy. `doctor --fix` never writes it: accepting
+ * a change to the public API is a decision.
+ */
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { packageDir } from './dirs'
+import { generatedFileLocation } from './generated-file'
+import { readTextIfPresent } from './source-text'
+
+/** The lock's name, in the functions directory. */
+export const LOCK_FILE = 'api.lock.json'
+
+/** One packaged function, as the package's list has it. */
+export interface PackagedFunction {
+  name: string
+  domain: string
+  kind: 'query' | 'mutation' | 'action'
+  visibility: 'public' | 'internal'
+  args: string
+  returns: string | null
+  /** The key of `defineBackend` that builds it, when not every app has it. */
+  needs?: string
+}
+
+let packaged: PackagedFunction[] | undefined
+
+/** Every function `nuxt-backend/api` exports, read once from the package's list. */
+export function packagedFunctions(): readonly PackagedFunction[] {
+  packaged ??= (JSON.parse(readFileSync(join(packageDir, 'src/convex/api.manifest.json'), 'utf8')) as { functions: PackagedFunction[] }).functions
+  return packaged
+}
+
+/** The lock, as the file holds it. */
+export interface ApiLock {
+  version: 1
+  /** Each public function's line, by name: `<kind> <args hash> <returns hash or ->`. */
+  functions: Record<string, string>
+  /** Public packaged functions the app replaces on purpose. */
+  overrides: string[]
+}
+
+/**
+ * The lock the installed package would write: every public function, or
+ * only those in `listed` when the app exports a list instead of the star.
+ * `overrides` is the app's own, carried over.
+ */
+export function lockOf(functions: readonly PackagedFunction[], { listed, overrides = [] }: { listed?: readonly string[] | null, overrides?: readonly string[] } = {}): ApiLock {
+  const kept = listed ? new Set(listed) : null
+  const rows = functions.filter(fn => fn.visibility === 'public' && (!kept || kept.has(fn.name))).sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
+  return {
+    version: 1,
+    functions: Object.fromEntries(rows.map(fn => [fn.name, `${fn.kind} ${fn.args} ${fn.returns ?? '-'}`])),
+    overrides: [...new Set(overrides)].sort(),
+  }
+}
+
+/** The lock's text: one function a line. Deterministic. */
+export function renderLock(lock: ApiLock): string {
+  return `${JSON.stringify(lock, null, 2)}\n`
+}
+
+/** The lock's location, relative to the project and absolute. */
+export function lockLocation(rootDir: string): { name: string, path: string } {
+  return generatedFileLocation(rootDir, LOCK_FILE)
+}
+
+/** The app's lock; `null` when there is none, and the reason when it does not read. */
+export function readLock(rootDir: string): ApiLock | null | { unreadable: string } {
+  const text = readTextIfPresent(lockLocation(rootDir).path)
+  if (text === undefined) return null
+  try {
+    const parsed = JSON.parse(text) as Partial<ApiLock>
+    if (parsed.version !== 1 || !parsed.functions || typeof parsed.functions !== 'object' || Array.isArray(parsed.functions)) return { unreadable: 'it is not a version 1 lock' }
+    const functions = Object.fromEntries(Object.entries(parsed.functions).filter((entry): entry is [string, string] => typeof entry[1] === 'string'))
+    const overrides = Array.isArray(parsed.overrides) ? parsed.overrides.filter((name): name is string => typeof name === 'string') : []
+    return { version: 1, functions, overrides }
+  }
+  catch (error) {
+    return { unreadable: error instanceof Error ? error.message : String(error) }
+  }
+}
+
+/** Write the lock. */
+export function writeLock(rootDir: string, lock: ApiLock): void {
+  writeFileSync(lockLocation(rootDir).path, renderLock(lock))
+}
+
+/** What separates two locks' functions. */
+export interface LockDifference {
+  /** In `wanted` and not in `held`: functions the package would newly deploy. */
+  added: string[]
+  /** In `held` and not in `wanted`: functions that are gone. */
+  removed: string[]
+  /** In both, with another kind, argument or return validator. */
+  changed: string[]
+}
+
+/** How `wanted` (what the installed package deploys) differs from `held` (the committed lock). */
+export function lockDifference(held: ApiLock, wanted: ApiLock): LockDifference {
+  const added = Object.keys(wanted.functions).filter(name => !(name in held.functions))
+  const removed = Object.keys(held.functions).filter(name => !(name in wanted.functions))
+  const changed = Object.keys(wanted.functions).filter(name => name in held.functions && held.functions[name] !== wanted.functions[name])
+  return { added, removed, changed }
+}
+
+/** Whether a difference holds nothing. */
+export function sameLock(difference: LockDifference): boolean {
+  return difference.added.length === 0 && difference.removed.length === 0 && difference.changed.length === 0
+}

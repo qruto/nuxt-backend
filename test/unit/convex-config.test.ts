@@ -4,16 +4,21 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { convexConfigFinding, fixConvexConfig, readConvexConfigDrift } from '../../src/convex-config'
 import { readBackendHealth } from '../../src/devtools/health'
-import { BACKEND_FILE_TEMPLATES } from '../../src/templates'
+import { SCAFFOLDED_REFERENCE } from '../../src/layout'
+import { MANAGED_FILE_TEMPLATES } from '../../src/templates'
 
-// The convex-config check and its fix, over an app's own files. What the
-// scaffold mounts and routes is read from its templates, so each case
-// starts from the template and takes something away — including the shapes
-// a real file takes: a BOM, CRLF line ends, comments, branches, a syntax
-// error.
+// The convex-config check and its fix, over an app's own files. What an
+// app should mount and route is read from the managed files on the 0.7
+// layout, and from 0.6's scaffold in an app still laid out that way
+// (src/layout.ts). Most cases are of the second, which forwards env names
+// and passes route groups by name: each starts from 0.6's text and takes
+// something away — including the shapes a real file takes: a BOM, CRLF
+// line ends, comments, branches, a syntax error.
 
-const CONFIG = BACKEND_FILE_TEMPLATES['convex.config.ts']!
-const HTTP = BACKEND_FILE_TEMPLATES['http.ts']!
+const CONFIG = SCAFFOLDED_REFERENCE['convex.config.ts']
+const HTTP = SCAFFOLDED_REFERENCE['http.ts']
+const MANAGED_CONFIG = MANAGED_FILE_TEMPLATES['convex.config.ts']
+const MANAGED_HTTP = MANAGED_FILE_TEMPLATES['http.ts']
 
 let root: string
 
@@ -48,7 +53,45 @@ function installCrons() {
 /** A backend file that schedules jobs at runtime, so the optional crons component is needed. */
 const DIGEST = 'import { Crons } from \'@convex-dev/crons\'\nimport { components } from \'./_generated/api\'\nexport const schedules = new Crons(components.crons)\n'
 
+describe('convex-config on the 0.7 layout', () => {
+  it('passes for the managed files as they are: the packaged router counts as found, with no route group missing', async () => {
+    write('backend.ts', 'export * from \'nuxt-backend/api\'\n')
+    write('convex.config.ts', MANAGED_CONFIG)
+    write('http.ts', MANAGED_HTTP)
+    expect(MANAGED_HTTP).toContain('export { default } from \'nuxt-backend/http\'')
+    expect(await readConvexConfigDrift(root)).toMatchObject({ missingMounts: [], missingRoutes: [], routerFound: true, missingForwards: [], staleForwards: [], unreadable: [] })
+    expect(await convexConfigFinding(root)).toMatchObject({ status: 'pass' })
+    expect(await fixConvexConfig(root)).toEqual([])
+  })
+
+  it('counts a router of the app\'s own that re-exports the packaged one as found', async () => {
+    write('convex.config.ts', MANAGED_CONFIG)
+    write('http.ts', 'export { default } from \'nuxt-backend/http\'\n')
+    expect(await readConvexConfigDrift(root)).toMatchObject({ routerFound: true, missingRoutes: [] })
+  })
+
+  it('measures an app\'s own convex.config.ts against the managed file, and mounts what it lacks', async () => {
+    write('convex.config.ts', withoutMount(MANAGED_CONFIG, 'shardedCounter'))
+    write('http.ts', MANAGED_HTTP)
+    expect(await readConvexConfigDrift(root)).toMatchObject({ missingMounts: ['@convex-dev/sharded-counter/convex.config'] })
+    expect(await convexConfigFinding(root)).toMatchObject({ status: 'warn', message: expect.stringContaining('does not mount shardedCounter') })
+    expect(await fixConvexConfig(root)).toEqual(['backend/convex.config.ts: mounted shardedCounter'])
+    expect(await readConvexConfigDrift(root)).toMatchObject({ missingMounts: [] })
+  })
+
+  it('asks no env name forwarded by name: the managed file forwards them all', async () => {
+    write('convex.config.ts', MANAGED_CONFIG)
+    write('http.ts', MANAGED_HTTP)
+    expect(await readConvexConfigDrift(root)).toMatchObject({ missingForwards: [], staleForwards: [] })
+  })
+})
+
 describe('convex-config', () => {
+  // An app laid out as 0.6 scaffolded it: an auth.ts beside no backend.ts.
+  beforeEach(() => {
+    write('auth.ts', 'export {}\n')
+  })
+
   it('passes for the scaffold as it is', async () => {
     write('convex.config.ts', CONFIG)
     write('http.ts', HTTP)

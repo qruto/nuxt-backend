@@ -11,7 +11,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, 
 import { tmpdir } from 'node:os'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { resolveFunctionsDir } from '../../scaffold'
-import { repairProjectFiles } from '../repair'
+import { type ProjectRepairs, repairProjectFiles } from '../repair'
 
 /** A file the repairs change: its text before and after. */
 interface FileChange {
@@ -21,9 +21,7 @@ interface FileChange {
 }
 
 /** What the repairs write: new files, their change lines, and every file's text before and after. */
-interface RepairPlan {
-  written: string[]
-  changes: string[]
+interface RepairPlan extends ProjectRepairs {
   files: FileChange[]
 }
 
@@ -83,14 +81,15 @@ export async function planRepairs(rootDir: string): Promise<RepairPlan> {
     copyProject(rootDir, scratch, functionsDir)
     // The copy holds no nuxt.config or app.config: they are read from the app,
     // or the paths, brand and labels files would be planned empty.
-    const { written, changes } = await repairProjectFiles(scratch, undefined, { configRoot: rootDir })
+    // As `upgrade` runs them: a 0.6 app is moved, and the lock rewritten.
+    const repairs = await repairProjectFiles(scratch, undefined, { configRoot: rootDir, move: true, lock: true })
     const files = [...filesUnder(join(scratch, functionsDir), `${functionsDir}/`), 'convex.json', 'package.json'].flatMap((path) => {
       if (!existsSync(join(scratch, path))) return []
       const after = readFileSync(join(scratch, path), 'utf-8')
       const before = existsSync(join(rootDir, path)) ? readFileSync(join(rootDir, path), 'utf-8') : ''
       return after === before ? [] : [{ path, before, after }]
     })
-    return { written, changes, files }
+    return { ...repairs, files }
   }
   finally {
     rmSync(scratchDir, { recursive: true, force: true })

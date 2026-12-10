@@ -51,11 +51,12 @@ export interface BackendEslintOptions {
 
 /**
  * The files the module writes at the top of the functions directory and
- * rewrites from the app's config: the brand, paths and labels files, and the
+ * rewrites from the app's config: `config.generated.ts` (the brand, paths
+ * and labels files, in an app laid out as 0.6 scaffolded it), and the
  * billing id map `billing sync` writes. A lint fix in one is undone by the
  * next write.
  */
-const BACKEND_GENERATED_FILES: readonly string[] = Object.freeze(['brand.generated.ts', 'paths.generated.ts', 'labels.generated.ts', 'billing.generated.ts'])
+const BACKEND_GENERATED_FILES: readonly string[] = Object.freeze(['config.generated.ts', 'brand.generated.ts', 'paths.generated.ts', 'labels.generated.ts', 'billing.generated.ts'])
 
 /** `./backend/` → `backend`: the glob prefix, without a leading `./` or trailing slashes. */
 function normalizeDir(dir: string): string {

@@ -68,11 +68,11 @@ describe('nuxt-backend eject, the command', () => {
     expect(JSON.parse(stdout.join('\n'))).toEqual({ target: 'page:pricing', version, written: ['app/pages/pricing.vue'] })
   })
 
-  it('names the line to add by hand when email.ts has a shape it does not edit', async () => {
-    writeFileSync(join(root, 'backend/email.ts'), 'import { setupEmail } from \'nuxt-backend/email\'\nconst options = makeOptions()\nexport const email = setupEmail(components, options)\n')
+  it('names the line to add by hand when backend.ts has a shape it does not edit', async () => {
+    writeFileSync(join(root, 'backend/backend.ts'), 'import { defineBackend } from \'nuxt-backend/server\'\nimport { config } from \'./config.generated\'\n\nexport * from \'nuxt-backend/api\'\nexport const backend = defineBackend(config)\n')
     await run('email:invite')
-    expect(stdout.at(-1)).toBe('  ↳ Add `invite` to `setupEmail`\'s `templates` in backend/email.ts: `import { invite } from \'./emails/invite\'`.')
-    expect(readFileSync(join(root, 'backend/email.ts'), 'utf8')).not.toContain('./emails/invite')
+    expect(stdout.at(-1)).toBe('  ↳ Add `invite` to `defineBackend({ email: { templates } })` in backend/backend.ts: `import { invite } from \'./emails/invite\'`.')
+    expect(readFileSync(join(root, 'backend/backend.ts'), 'utf8')).not.toContain('./emails/invite')
   })
 
   it('exits 1 for a name it does not know, naming the close ones, and writes nothing', async () => {

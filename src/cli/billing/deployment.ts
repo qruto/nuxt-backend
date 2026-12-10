@@ -3,6 +3,7 @@ import { billingEnvironment } from '../../convex/core/environment'
 import { deploymentBackendEnvironment, deploymentEnvNames, deploymentFunctionSpec } from '../../env-push'
 import { isHttpUrl } from '../../preflight'
 import type { Environment } from './provider'
+import { BACKEND_MODULE } from '../../layout'
 
 // Where `billing sync` writes: the deployment the Convex CLI acts on, read
 // before anything is written; the webhook endpoint that belongs to it; and
@@ -160,9 +161,9 @@ function deploymentMismatch(url: string, deploymentUrl: string | null, flag: str
  * token, from its own billing environment; an environment that differs from
  * the sync's would load the other catalog.
  */
-export function productsRefreshBlocker(deployment: SyncDeployment, environment: Environment, prod: boolean): string | null {
+export function productsRefreshBlocker(deployment: SyncDeployment, environment: Environment, prod: boolean, syncProducts = `${BACKEND_MODULE}:syncProducts`): string | null {
   const flag = prod ? ' --prod' : ''
-  const refresh = `\`npx convex run${flag} billing:syncProducts\``
+  const refresh = `\`npx convex run${flag} ${syncProducts}\``
   const where = deploymentLabel(deployment.url, prod)
   if (deployment.envNames === null) return `the deployment's env could not be read. Once it is reachable, run ${refresh}.`
   if (!deployment.envNames.includes('BILLING_ACCESS_TOKEN')) {

@@ -1,6 +1,6 @@
 import { ConvexCliError, runConvex } from '../../convex-cli'
-import { RESYNC_ENTITLEMENTS_FUNCTION } from '../../convex/core/constants'
 import { deploymentFlags } from '../../env-push'
+import { BACKEND_MODULE, byLayout, functionPath, KEEP_THE_STAR } from '../../layout'
 
 // `billing resync`: every billing entity's entitlements read again from the
 // provider into the deployment's cache, through the scaffold's
@@ -54,8 +54,14 @@ const ENTITY_TIMEOUT_MS = 360_000
 /** The most entities `--entity` names in one run: each is a `convex run` of its own. */
 export const RESYNC_ENTITY_MAX = 100
 
-/** The line that adds the export to an app scaffolded before it. */
-const MISSING_NOTE = 'the deployment has no billing:resyncEntitlements: its backend/billing.ts was scaffolded before it. Add `resyncEntitlements` to the names billing.ts re-exports from `billing.api`, push the backend (npx convex dev, or deploy), then run billing resync again.'
+/** What a deployment without the function is missing, by the app's layout. */
+function missingNote(rootDir: string): string {
+  return byLayout(
+    rootDir,
+    `the deployment has no ${BACKEND_MODULE}:resyncEntitlements: ${KEEP_THE_STAR}, then run billing resync again.`,
+    'the deployment has no billing:resyncEntitlements: its backend/billing.ts was scaffolded before it. Add `resyncEntitlements` to the names billing.ts re-exports from `billing.api`, push the backend (npx convex dev, or deploy), then run billing resync again.',
+  )
+}
 
 /** What a sweep of an app with entities of its own says to do instead. */
 const CUSTOM_NOTE = 'this app bills entities of its own (billTo: \'user\' with its own resolveEntity), which the deployment cannot list, so nothing was queued. Name them: npx nuxt-backend billing resync --entity <id>[,<id>…], at most 100 at a time.'
@@ -88,8 +94,8 @@ function sweepFields(answer: unknown): SweepFields {
 }
 
 /** Why a run stopped, as the report's fields: the export missing, or the deployment refusing. */
-function failureFields(error: unknown, prod: boolean): Pick<BillingResyncReport, 'status' | 'note'> {
-  if (missingFunction(error)) return { status: 'missing', note: MISSING_NOTE }
+function failureFields(rootDir: string, error: unknown, prod: boolean): Pick<BillingResyncReport, 'status' | 'note'> {
+  if (missingFunction(error)) return { status: 'missing', note: missingNote(rootDir) }
   const why = error instanceof Error ? error.message : String(error)
   return { status: 'failed', note: `the ${prod ? 'production' : 'dev'} deployment refused the resync (${why}). A deployment without BILLING_ACCESS_TOKEN has no provider to read: run npx nuxt-backend env push${prod ? ' --prod' : ''} first.` }
 }
@@ -103,7 +109,7 @@ function failureFields(error: unknown, prod: boolean): Pick<BillingResyncReport,
 export async function runBillingResync(rootDir: string, { prod, entities = [] }: { prod: boolean, entities?: readonly string[] }, run: typeof runConvex = runConvex): Promise<BillingResyncReport> {
   const base = { deployment: prod ? 'production' : 'dev', queued: 0, more: false } as const
   const call = async (args: Record<string, string>): Promise<unknown> =>
-    JSON.parse((await run(rootDir, ['run', ...deploymentFlags({ prod }), RESYNC_ENTITLEMENTS_FUNCTION, JSON.stringify(args)], { timeout: args.entityId ? ENTITY_TIMEOUT_MS : RESYNC_TIMEOUT_MS })).stdout)
+    JSON.parse((await run(rootDir, ['run', ...deploymentFlags({ prod }), functionPath(rootDir, 'billing', 'resyncEntitlements'), JSON.stringify(args)], { timeout: args.entityId ? ENTITY_TIMEOUT_MS : RESYNC_TIMEOUT_MS })).stdout)
   const read: ResyncedEntity[] = []
   try {
     if (entities.length === 0) return { ...base, entities: read, ...sweepFields(await call({})) }
@@ -116,7 +122,7 @@ export async function runBillingResync(rootDir: string, { prod, entities = [] }:
     return { ...base, status: 'synced', entities: read }
   }
   catch (error) {
-    return { ...base, entities: read, ...failureFields(error, prod) }
+    return { ...base, entities: read, ...failureFields(rootDir, error, prod) }
   }
 }
 

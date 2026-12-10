@@ -16,7 +16,7 @@ import { generateSecret, migrationsOutcome, migrationsUnanswered, productionOrig
 // migration that failed.
 
 /** What a new preview runs once its functions are pushed: the products table filled from the provider. */
-export const PREVIEW_PRODUCT_SYNC = 'billing:syncProducts'
+export const PREVIEW_PRODUCT_SYNC = 'backend:syncProducts'
 
 export interface BuildDeps {
   backend: Pick<DeployBackend, 'envNames' | 'setEnv'>
@@ -25,6 +25,8 @@ export interface BuildDeps {
   env: Readonly<Record<string, string | undefined>>
   /** The project's package manager: what runs the app's build and the package's CLI. */
   packageManager: PackageManager
+  /** The product sync's function path, where the app's layout names another than {@link PREVIEW_PRODUCT_SYNC}. */
+  productSync?: string
   /** Production's data migrations and workpool backfill, once the push is up. Absent: not run. */
   migrate?: () => Promise<DeploymentMigrations>
   print: (line: string) => void
@@ -49,9 +51,9 @@ export function buildCmd(preview: boolean, env: Readonly<Record<string, string |
  * build's env holds the billing token `env push --preview` puts on it.
  * Without one the sync is refused, and the refusal would fail the build.
  */
-function previewRun(env: Readonly<Record<string, string | undefined>>, print: (line: string) => void): string[] {
-  if (env.BILLING_ACCESS_TOKEN) return ['--preview-run', PREVIEW_PRODUCT_SYNC]
-  print(`[nuxt-backend] deploy --build: the preview's products are not loaded: this build's env has no BILLING_ACCESS_TOKEN. Add a sandbox token to the host's preview env, or run npx convex run --preview-name <branch> ${PREVIEW_PRODUCT_SYNC}.`)
+function previewRun(env: Readonly<Record<string, string | undefined>>, print: (line: string) => void, productSync: string): string[] {
+  if (env.BILLING_ACCESS_TOKEN) return ['--preview-run', productSync]
+  print(`[nuxt-backend] deploy --build: the preview's products are not loaded: this build's env has no BILLING_ACCESS_TOKEN. Add a sandbox token to the host's preview env, or run npx convex run --preview-name <branch> ${productSync}.`)
   return []
 }
 
@@ -94,7 +96,7 @@ export async function runBuild(deps: BuildDeps): Promise<number> {
       return 1
     }
   }
-  const code = await deps.convexDeploy(['deploy', '--cmd', buildCmd(preview, deps.env, deps.packageManager), '--cmd-url-env-var-name', 'NUXT_PUBLIC_BACKEND_URL', ...preview ? previewRun(deps.env, deps.print) : []])
+  const code = await deps.convexDeploy(['deploy', '--cmd', buildCmd(preview, deps.env, deps.packageManager), '--cmd-url-env-var-name', 'NUXT_PUBLIC_BACKEND_URL', ...preview ? previewRun(deps.env, deps.print, deps.productSync ?? PREVIEW_PRODUCT_SYNC) : []])
   if (code !== 0 || preview || !deps.migrate) return code
   return migrateProduction(deps.migrate, deps.print)
 }

@@ -1,14 +1,16 @@
 import { defineCommand } from 'citty'
 import { resolve } from 'node:path'
 import { agentsMdVersion, installedVersion } from '../agents'
+import { type LockDifference, packagedFunctions } from '../api-lock'
 import { deployKeyType, nonProductionDeployKey, readEnvFiles } from '../env-push'
 import { progress, withContract } from './contract'
-import { repairProjectFiles } from './repair'
+import { type ProjectRepairs, repairProjectFiles } from './repair'
 import { type DataReport, migrateDeployment } from './upgrade/data'
 import { unifiedDiff } from './upgrade/diff'
 import { ejectedChanges, type EjectedChange, formatEjected } from './upgrade/ejected'
 import { formatUpgrade } from './upgrade/format'
 import type { PoolsReport } from './upgrade/pools'
+import { type LayoutMove, leftoverFiles } from './upgrade/layout'
 import { planRepairs } from './upgrade/scaffold'
 
 /** What `upgrade --json` prints. */
@@ -18,6 +20,10 @@ export interface UpgradeReport {
   dryRun: boolean
   /** The repairs `doctor --fix` makes: the files written, a line per change, and with `--dry-run` the diffs. */
   scaffold: { written: string[], changes: string[], diffs?: string[] }
+  /** The move from 0.6's layout: what became of the three files both layouts name, and the 0.6 files left to delete by hand. */
+  layout: LayoutMove & { delete: string[] }
+  /** How `api.lock.json` changed: each public function this version adds (with its kind and domain), removes or changes. */
+  lock: { added: Array<{ name: string, kind: string, domain: string }>, removed: string[], changed: string[] }
   /** The ejected files whose stamp names an older version, with the count of upstream changes since. */
   ejected: EjectedChange[]
   data: DataReport
@@ -53,23 +59,39 @@ function nextCommands(rootDir: string, report: Omit<UpgradeReport, 'next'>, prod
  * repairs on a scratch copy, writes nothing, and reads where the
  * migrations stand.
  */
+/** The lock's change as the report carries it: each added function with its kind and domain. */
+function lockReport(difference: LockDifference | undefined): UpgradeReport['lock'] {
+  const byName = new Map(packagedFunctions().map(fn => [fn.name, fn]))
+  return {
+    added: (difference?.added ?? []).map(name => ({ name, kind: byName.get(name)?.kind ?? 'function', domain: byName.get(name)?.domain ?? '' })),
+    removed: difference?.removed ?? [],
+    changed: difference?.changed ?? [],
+  }
+}
+
 export async function runUpgrade(rootDir: string, options: UpgradeOptions): Promise<UpgradeReport> {
   const to = installedVersion(rootDir)
   let scaffold: UpgradeReport['scaffold']
+  let repairs: Pick<ProjectRepairs, 'layout' | 'lock'>
   if (options.dryRun) {
     const planned = await planRepairs(rootDir)
     // A new file's diff would be the whole template: it is listed by name.
     scaffold = { written: planned.written, changes: planned.changes, diffs: planned.files.filter(file => !planned.written.includes(file.path)).map(file => unifiedDiff(file.path, file.before, file.after)) }
+    repairs = planned
   }
   else {
-    options.print('[nuxt-backend] upgrade: the repairs doctor --fix makes…')
-    scaffold = await repairProjectFiles(rootDir)
+    options.print('[nuxt-backend] upgrade: the repairs doctor --fix makes, the 0.7 layout and the lock…')
+    const { written, changes, ...rest } = await repairProjectFiles(rootDir, undefined, { move: true, lock: true })
+    scaffold = { written, changes }
+    repairs = rest
   }
+  const layout = { ...repairs.layout ?? { moved: false, replaced: [], kept: [] }, delete: leftoverFiles(rootDir) }
+  const lock = lockReport(repairs.lock)
 
   const ejected = await ejectedChanges(rootDir)
   options.print(`[nuxt-backend] upgrade: the package's data migrations, ${options.prod ? 'production' : 'dev'} deployment…`)
   const { data, pools } = await migrateDeployment(rootDir, { prod: options.prod, dryRun: options.dryRun, print: options.print })
-  const report = { to, dryRun: options.dryRun, scaffold, ejected, data, pools }
+  const report = { to, dryRun: options.dryRun, scaffold, layout, lock, ejected, data, pools }
   return { ...report, next: nextCommands(rootDir, report, options.prod) }
 }
 
@@ -99,13 +121,13 @@ export const upgrade = withContract('upgrade', {
     '--diff': ['reads only'],
     '--prod --yes': ['writes project files', 'writes production'],
   },
-  json: '`{ to, dryRun, scaffold: { written, changes, diffs }, ejected: [{ target, file, from, to, changes }], data: { deployment, state, reason, migrations }, pools: { state, pools, failed: [{ component, reason }], reason }, next }`: `data.state` is `done`, `running`, `pending`, `none`, `skipped`, `needs-push` or `failed`; `pools.state` is `started`, `none`, `pending`, `skipped` or `failed`; `scaffold.diffs` comes with `--dry-run` only; with `--diff`, `[{ target, file, from, to, changes, diff }]` alone; progress goes to stderr',
+  json: '`{ to, dryRun, scaffold: { written, changes, diffs }, layout: { moved, replaced, kept: [{ file, reads }], delete }, lock: { added: [{ name, kind, domain }], removed, changed }, ejected: [{ target, file, from, to, changes }], data: { deployment, state, reason, migrations }, pools: { state, pools, failed: [{ component, reason }], reason }, next }`: `data.state` is `done`, `running`, `pending`, `none`, `skipped`, `needs-push` or `failed`; `pools.state` is `started`, `none`, `pending`, `skipped` or `failed`; `scaffold.diffs` comes with `--dry-run` only; with `--diff`, `[{ target, file, from, to, changes, diff }]` alone; progress goes to stderr',
   exitCodes: {
     0: 'done: the scaffold repaired; the data migrated, still migrating, waiting for a push, or skipped with no dev deployment; the workpool backfill started on every pool, or none needs it',
     1: 'refused, a data migration or a pool\'s backfill failed, or with `--prod`, production could not be migrated',
   },
 }, defineCommand({
-  meta: { name: 'upgrade', description: 'Move the app to the installed version: repair the scaffold as doctor --fix does, run the package\'s data migrations, and start the workpool backfill on every pool. It rewrites none of the app\'s code' },
+  meta: { name: 'upgrade', description: 'Move the app to the installed version: repair the scaffold as doctor --fix does, move a 0.6 app to backend.ts (writing the new files, deleting none), rewrite api.lock.json, run the package\'s data migrations, and start the workpool backfill on every pool. It rewrites none of the app\'s code' },
   args: {
     'cwd': { type: 'string', description: 'Project directory', default: '.' },
     'dry-run': { type: 'boolean', description: 'Show what the scaffold repairs would change, as diffs, and where the data migrations stand; write nothing', default: false },

@@ -29,7 +29,7 @@ import { spawnConvex } from '../convex-cli'
 import { isDevDeploymentId } from '../deployment'
 import { configuredDeployment, devPushRefusal, isEnvProvisioned, markEnvProvisioned, runEnvPush, type EnvPushRunResult } from '../env-push'
 import { finding, type PreflightFinding } from '../findings'
-import { resolveFunctionsDir, scaffoldBackendFiles } from '../scaffold'
+import { keepManagedFiles, resolveFunctionsDir, scaffoldBackendFiles } from '../scaffold'
 import { withContract } from './contract'
 
 /** The side effects `runDev` performs, injectable for tests. */
@@ -230,6 +230,8 @@ export async function runDev(rootDir: string, nuxtArgs: readonly string[], steps
   if (!existsSync(join(rootDir, resolveFunctionsDir(rootDir)))) {
     scaffoldBackendFiles(rootDir, { log: steps.log })
   }
+  // A managed file an earlier version wrote takes this version's text before the push.
+  else keepManagedFiles(rootDir, steps.log)
 
   const deployment = await attachDeployment(rootDir, env, steps, anonymous)
   if (deployment === INTERRUPTED) return INTERRUPTED

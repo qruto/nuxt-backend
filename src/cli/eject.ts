@@ -7,6 +7,7 @@ import { BACKEND_PAGE_DEFS } from '../pages'
 import { REGISTERED_UI, uiEntry, uiPath } from '../ui/registry'
 import { installedVersion } from '../agents'
 import { resolveFunctionsDir } from '../scaffold'
+import { byLayout } from '../layout'
 import { withContract } from './contract'
 
 // `nuxt-backend eject <Part|page:<key>|email:<name>>`: the packaged source
@@ -116,11 +117,11 @@ function pageMeta(key: string): string | null {
  * and words as the package writes them, stamped, its imports on
  * `nuxt-backend/email`, which exports every type and helper it reads.
  */
-function emailCopy(name: EmailTemplateName, text: string, stamp: string): string {
+function emailCopy(name: EmailTemplateName, text: string, stamp: string, listedIn: string): string {
   const source = text.replace(/from '\.\.\/(?:templates|helpers)\.js'/g, 'from \'nuxt-backend/email\'')
   return [
     `// ${stamp}`,
-    `// Sent in place of the packaged \`${name}\` email: ../email.ts lists it in \`setupEmail\`'s \`templates\`.`,
+    `// Sent in place of the packaged \`${name}\` email: ${listedIn}.`,
     source,
   ].join('\n')
 }
@@ -165,12 +166,14 @@ function copyEmail(rootDir: string, found: Ejectable, stamp: string, write: Writ
   const file = found.files[0]!
   const source = packaged(file.source)
   if (!source) throw new EjectError(`The installed nuxt-backend ships no ${file.source}: reinstall it, then eject again.`)
-  write(file.destination, emailCopy(name, readFileSync(source, 'utf8'), stamp))
-  const emailPath = posix.join(resolveFunctionsDir(rootDir), 'email.ts')
+  // Where the app lists its templates: the `email` key of defineBackend, or setupEmail in a 0.6 app's email.ts.
+  const call = byLayout(rootDir, '`defineBackend({ email: { templates } })`', '`setupEmail`\'s `templates`')
+  const emailPath = posix.join(resolveFunctionsDir(rootDir), byLayout(rootDir, 'backend.ts', 'email.ts'))
+  write(file.destination, emailCopy(name, readFileSync(source, 'utf8'), stamp, `../${posix.basename(emailPath)} lists it in ${call}`))
   const emailFile = join(rootDir, emailPath)
   const before = existsSync(emailFile) ? readFileSync(emailFile, 'utf8') : undefined
   const edited = before === undefined ? false : addEmailTemplate(before, name)
-  if (edited === false) return `Add \`${name}\` to \`setupEmail\`'s \`templates\` in ${emailPath}: \`import { ${name} } from './emails/${emailTemplateFile(name).replace(/\.ts$/, '')}'\`.`
+  if (edited === false) return `Add \`${name}\` to ${call} in ${emailPath}: \`import { ${name} } from './emails/${emailTemplateFile(name).replace(/\.ts$/, '')}'\`.`
   if (edited !== before) write(emailPath, edited)
   return undefined
 }

@@ -9,6 +9,14 @@ export const SCAFFOLD_FINDINGS = {
   'brand-file': { title: 'Brand file', fixable: true },
   // The labels file the module writes from app.config, against app.config.
   'labels-file': { title: 'Labels file', fixable: true },
+  // 0.7's functions directory: backend.ts, the generated config, the managed files and the lock.
+  'backend-file': { title: 'backend.ts' },
+  'config-file': { title: 'Generated config', fixable: true },
+  'managed-files': { title: 'Managed files', fixable: true },
+  // `upgrade` rewrites the lock; `doctor --fix` never does.
+  'api-lock': { title: 'API lock' },
+  // A public packaged function replaced without the lock saying so is production's to refuse.
+  'api-overrides': { title: 'Replaced functions', prod: 'fail' },
   'dev-script': { title: 'Dev script', fixable: true },
   'convex-config': { title: 'Mounts and routes', fixable: true },
   'function-contract': { title: 'Function contract', fixable: true },

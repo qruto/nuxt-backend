@@ -7,7 +7,7 @@
 import { existsSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { finding, type FindingId, type PreflightFinding } from './findings'
-import { resolveFunctionsDir } from './scaffold'
+import { resolveFunctionsDir } from './functions-dir'
 import { readTextIfPresent } from './source-text'
 
 /** A generated file's location in the functions directory, relative to the project and absolute. */

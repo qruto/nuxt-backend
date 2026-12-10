@@ -1,6 +1,9 @@
-import { readFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { moveManagedFiles } from '../../src/cli/upgrade/layout'
 import { BACKEND_FILE_TEMPLATES } from '../../src/templates'
 
 const packageJsonPath = fileURLToPath(new URL('../../package.json', import.meta.url))
@@ -67,11 +70,14 @@ describe('scaffold templates', () => {
     // module — or a loop of `use` calls — crashes the push on current Convex
     // backends (start_push 500), so the scaffold must stay unrolled.
     const config = BACKEND_FILE_TEMPLATES['convex.config.ts']!
+    // The three root files are the package's own, each opening with its marker.
+    for (const file of ['convex.config.ts', 'auth.config.ts', 'http.ts']) expect(BACKEND_FILE_TEMPLATES[file], file).toMatch(/^\/\/ nuxt-backend: managed [0-9a-f]{12}\n/)
     expect(config).toContain(`import { defineApp } from 'convex/server'`)
-    expect(config).toContain(`import { backendEnv } from 'nuxt-backend/app'`)
+    expect(config).toContain(`import { env, forwardEnv } from 'nuxt-backend/app'`)
     expect(config).toContain(`import backend from 'nuxt-backend/convex.config'`)
-    expect(config).toContain(`const app = defineApp({ env: backendEnv })`)
-    expect(config).toContain(`EMAIL_WEBHOOK_SECRET: app.env.EMAIL_WEBHOOK_SECRET`)
+    expect(config).toContain(`const app = defineApp({ env })`)
+    // The deployment's values reach the component through the package's own forwarding.
+    expect(config).toContain(`app.use(backend, { env: forwardEnv(app.env) })`)
     for (const name of ['persistentTextStreaming', 'polar', 'rateLimiter', 'shardedCounter', 'workflow', 'workpool']) {
       expect(config).toContain(`import ${name} from '@convex-dev/`)
       expect(config).toContain(`app.use(${name})`)
@@ -81,32 +87,40 @@ describe('scaffold templates', () => {
     expect(config).toContain(`export default app`)
     expect(config).not.toContain('defineBackendApp')
     expect(config).not.toMatch(/for \(|\.forEach\(/)
-    expect(BACKEND_FILE_TEMPLATES['http.ts']).toContain(
-      `registerBackendRoutes(http, {`,
-    )
-    // The auth route comes from nuxt.config, through the generated paths file.
-    expect(BACKEND_FILE_TEMPLATES['auth.config.ts']).toContain(`import { defineBackendAuthConfig } from 'nuxt-backend/auth.config'`)
-    expect(BACKEND_FILE_TEMPLATES['auth.config.ts']).toContain(`export default defineBackendAuthConfig({ paths })`)
-    expect(BACKEND_FILE_TEMPLATES['auth.ts']).toContain(
-      `import { setupAuth } from 'nuxt-backend/auth'`,
-    )
-    // setupAuth is the one factory: the scaffold exports createAuth, never a
-    // second way to build the options, and passes its wiring at the top level.
-    expect(BACKEND_FILE_TEMPLATES['auth.ts']).toContain('createAuth,')
-    expect(BACKEND_FILE_TEMPLATES['auth.ts']).not.toContain('createAuthOptions')
-    expect(BACKEND_FILE_TEMPLATES['auth.ts']).not.toContain('integrations')
+    // The routes are the package's; backend.ts is imported first, so the backend is defined when they mount.
+    expect(BACKEND_FILE_TEMPLATES['http.ts']).toContain(`import './backend'\n\nexport { default } from 'nuxt-backend/http'`)
+    // The auth route comes from nuxt.config, through the generated config file.
+    expect(BACKEND_FILE_TEMPLATES['auth.config.ts']).toContain(`import { defineAuthConfig } from 'nuxt-backend/auth.config'`)
+    expect(BACKEND_FILE_TEMPLATES['auth.config.ts']).toContain(`import { config } from './config.generated'`)
+    expect(BACKEND_FILE_TEMPLATES['auth.config.ts']).toContain(`export default defineAuthConfig(config)`)
+    // backend.ts is the app's own: every packaged function, and the one call that configures them.
+    const backend = BACKEND_FILE_TEMPLATES['backend.ts']!
+    expect(backend).toContain(`import { defineBackend } from 'nuxt-backend/server'`)
+    expect(backend).toContain(`export * from 'nuxt-backend/api'`)
+    expect(backend).toContain(`export const backend = defineBackend(config)`)
+    expect(backend).not.toContain('createAuthOptions')
   })
 })
 
 describe('website app', () => {
-  it('mounts its backend with the exact default scaffold', () => {
-    // The docs site's backend is the reference consumer: its convex.config.ts
-    // is the default template verbatim, plus the two components it imports
-    // directly and the presence component Panels mounts, so the template is
-    // proven against the live dev deployment by the `convex dev` watcher.
+  it('mounts its backend with the exact 0.6 scaffold, which upgrade replaces with the managed file', () => {
+    // The docs site's backend is the reference consumer, still on the 0.6
+    // layout: its convex.config.ts is 0.6's default template verbatim, plus
+    // the two components it imports directly and the presence component
+    // Panels mounts. upgrade recognizes that text and replaces it.
     const target = fileURLToPath(new URL('../../website/backend/convex.config.ts', import.meta.url))
     const own = /^(?:import (?:aggregate|migrations|presence) from .*|app\.use\((?:aggregate|migrations|presence)\)|\/\/ The playground's own: .*|\/\/ backfills \(migrations\.ts\).*)\n/gm
-    expect(readFileSync(target, 'utf-8').replace(own, '')).toBe(BACKEND_FILE_TEMPLATES['convex.config.ts'])
+    const root = mkdtempSync(join(tmpdir(), 'website-convex-config-'))
+    try {
+      mkdirSync(join(root, 'backend'))
+      writeFileSync(join(root, 'backend/auth.ts'), 'export {}\n')
+      writeFileSync(join(root, 'backend/convex.config.ts'), readFileSync(target, 'utf-8').replace(own, ''))
+      expect(moveManagedFiles(root)).toMatchObject({ moved: true, replaced: ['backend/convex.config.ts'] })
+      expect(readFileSync(join(root, 'backend/convex.config.ts'), 'utf-8')).toBe(BACKEND_FILE_TEMPLATES['convex.config.ts'])
+    }
+    finally {
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 
   it('does not enable React JSX in backend functions', () => {

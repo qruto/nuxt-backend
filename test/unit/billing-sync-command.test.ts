@@ -396,7 +396,7 @@ describe('billing sync — the products', () => {
     expect(exitCode).toBe(0)
     expect(report?.products).toMatchObject({ status: 'failed', note: expect.stringContaining('401 Unauthorized') })
     expect(output()).toContain('401 Unauthorized')
-    expect(output()).toContain('npx convex run billing:syncProducts')
+    expect(output()).toContain('npx convex run backend:syncProducts')
   })
 
   it('does not try before the deployment has its access token, and says what to run', async () => {
@@ -406,7 +406,14 @@ describe('billing sync — the products', () => {
     expect(exitCode).toBe(0)
     expect(steps.syncProducts).not.toHaveBeenCalled()
     expect(report?.products).toMatchObject({ status: 'skipped', note: expect.stringContaining('npx nuxt-backend env push') })
-    expect(output()).toContain('npx convex run billing:syncProducts')
+    expect(output()).toContain('npx convex run backend:syncProducts')
+  })
+
+  it('names billing:syncProducts in an app on the scaffolded layout', async () => {
+    writeFileSync(join(rootDir, 'backend/auth.ts'), 'export {}\n')
+    const { report } = await runBillingSync(rootDir, {}, deps({ deployment: { envNames: ['AUTH_SECRET', 'SITE_URL'] } }))
+
+    expect(report?.products).toMatchObject({ status: 'skipped', note: expect.stringContaining('npx convex run billing:syncProducts') })
   })
 
   it('does not load the other environment\'s catalog', async () => {

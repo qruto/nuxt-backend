@@ -40,6 +40,7 @@ function fakeEnv(resolverBase: string) {
 // flows through `getInfo()` by identity.
 const info: DevtoolsServerInfo = {
   functionsDir: 'backend',
+  setUserRole: 'backend:setUserRole',
   options: {
     authRoute: '/api/auth',
   },

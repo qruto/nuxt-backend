@@ -10,7 +10,7 @@ const TRANSPORT = [
   { name: 'EMAIL_WEBHOOK_SECRET', unset: 'Delivery events are rejected, so statuses stop at "sent".' },
 ] as const
 
-// The packaged emails, as the dev deployment renders them (`email:previewEmails`):
+// The packaged emails, as the dev deployment renders them (`previewEmails`):
 // read when the tab opens, and again on a language change or a refresh.
 const previews = computed(() => state.emailPreviews)
 const locale = ref<string>()

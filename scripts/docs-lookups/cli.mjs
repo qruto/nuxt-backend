@@ -193,6 +193,11 @@ export const FINDING_DOCS = {
     why: 'An orphan meter records spends nobody pays for.',
     fix: 'Grant the meter\'s credits from a plan or a pack, bill it with a usage price, or drop it.',
   },
+  'billing-sweep-handle': {
+    checks: 'Whether the backend component still holds the gift or referral sweep\'s handle after `backend.ts` dropped the `billing` or `referrals` key, read with one query of the component\'s tables. No finding when the deployment cannot be read or the options cannot be read from the source.',
+    why: 'The component wakes the handle\'s function every hour it has work, and that function now refuses with `unavailable`: the sweep fails every hour, and the gifts or rewards it would deliver wait.',
+    fix: 'Put the key back in `defineBackend`, or, to drop the domain for good, delete the table\'s one row in the backend component\'s data (`npx convex dashboard`). Nothing removes it for you.',
+  },
   'billing-organization': {
     checks: '`BILLING_ACCESS_TOKEN` is visible locally and the provider answers with it for the billing environment `BACKEND_ENVIRONMENT` names (the provider\'s sandbox unless it is `production`). It also warns when the deployment holds `BILLING_ACCESS_TOKEN` and the env doctor reads here does not: the provider checks were skipped then, and it says how to run them.',
     why: 'The cross-checks of the provider\'s settings below need it; they are skipped without it.',
@@ -588,6 +593,35 @@ export const FINDING_DOCS = {
     why: 'Without codegen, the app has no typed API and the platform features no-op.',
     fix: 'Run `npx convex dev` (or `npx nuxt-backend dev`).',
   },
+  'backend-file': {
+    checks: '`<functions dir>/backend.ts` exists, calls `defineBackend`, and exports the packaged functions (`export * from \'nuxt-backend/api\'`, or a list of them), read from the source without running it; and no file of the 0.6 layout (`auth.ts`, `billing.ts`, `functions.ts`, the three `*.generated.ts` and the rest) is left beside it. No finding before there is a functions directory, or in an app still laid out as 0.6 laid it out.',
+    fails: 'the file is missing, calls no `defineBackend`, or exports no packaged function',
+    why: 'Without the call every packaged function refuses with `unavailable`, and without the export the deployment has none of them. A 0.6 file left beside it deploys its functions a second time and builds its domain again.',
+    fix: 'Run `npx nuxt-backend init` for a missing file. Move each 0.6 file\'s options into `defineBackend`, then delete the file ([Project files](/docs/reference/configuration/project-files#from-06)).',
+  },
+  'config-file': {
+    checks: '`<functions dir>/config.generated.ts` exists and holds the paths `nuxt.config` declares (`backend.authRoute` and `backend.pages`) and the brand and labels `app.config` sets (`backend.brand`, `backend.labels`), read as the module reads them. Missing or out of date warns. No finding before there is a functions directory, when `nuxt.config` cannot be loaded, or in an app still laid out as 0.6 laid it out (`paths-file`, `brand-file` and `labels-file` check its three files).',
+    why: 'The backend never reads either config: `backend.ts` and `auth.config.ts` pass the file\'s `config` to the package. Without it, or with an old one, the auth routes and the links in its emails point at other paths than the app serves, and its emails name the app otherwise than its pages.',
+    fix: 'Run `npx nuxt-backend doctor --fix` (any `nuxt prepare`, `dev` or `build` writes it too), commit the file and push the functions.',
+  },
+  'managed-files': {
+    checks: 'The three managed files, `convex.config.ts`, `auth.config.ts` and `http.ts`, each against this version\'s text. A managed file opens with `// nuxt-backend: managed <hash>`, the hash of the text under it as the package wrote it (white space, quotes, semicolons and trailing commas aside). It warns for a file that is missing, one that still hashes to its marker but holds an earlier version\'s text, and one whose text no longer hashes to its marker: edited by hand. A file without the marker line is the app\'s own and passes. No finding before there is a functions directory, or in an app still laid out as 0.6 laid it out.',
+    why: 'The CLI rewrites a managed file when a version changes it, so the mounts and routes a version adds arrive with it. An edited file is never rewritten, so a later version\'s changes do not arrive, silently.',
+    fix: '`doctor --fix` writes a missing or stale file (`dev`, `deploy` and `upgrade` do too). For an edited one, delete its marker line to own it, or delete the file and run `npx nuxt-backend doctor --fix` to take the package\'s text back.',
+  },
+  'api-lock': {
+    checks: '`<functions dir>/api.lock.json` lists the public functions the installed package deploys through `backend.ts` (every one with the star, the listed ones without it): each name with its kind and a hash of its `args` and `returns` validators, read from the package\'s own list.',
+    fails: 'the lock is missing or unreadable, or a public function was added, removed or changed since it was written',
+    why: 'One star makes a function public the moment a version adds it. The lock makes that a diff in a pull request, and doctor fails a version bump nobody reviewed.',
+    fix: 'Review the difference, run `npx nuxt-backend upgrade` (it rewrites the lock and prints each change) and commit the lock. `doctor --fix` never writes it.',
+  },
+  'api-overrides': {
+    checks: 'What `backend.ts` exports under a packaged function\'s name, which wins over the star: an internal packaged function (one of the seven the package schedules by name among them, such as `startFreePlan` or `deliverNotification`) fails; a public one warns until `api.lock.json` lists it under `overrides`; a name two whole re-exports share fails. A name `overrides` lists that the file no longer replaces warns.',
+    fails: 'an internal packaged function is overridden, or two whole re-exports share a name',
+    prodFails: 'a public packaged function is replaced and `overrides` does not list it',
+    why: 'The package and its CLI call their own internal functions, and would run the app\'s. A replaced public function changes what every page that calls it gets. Convex deploys a name two stars share from neither, and only the type checker says so.',
+    fix: 'Rename the function, or export it by name rather than through `export *`. To keep a replaced public function, add its name to `overrides` in `api.lock.json`.',
+  },
   'paths-file': {
     checks: '`<functions dir>/paths.generated.ts` exists and holds the paths `nuxt.config` declares (`backend.authRoute`, and `backend.pages` for the invitation, keep-account, security, waitlist, login, unsubscribe, report, settings and privacy pages), read as the module reads them: options written inline in `modules` over the `backend` key. Missing or out of date warns, naming each path that differs. So does a backend file that does not import it while `nuxt.config` moves a path its helper reads: `auth.config.ts` (the auth route), `auth.ts`, `account.ts` (the keep-account page), `waitlist.ts` (the sign-in page) or `access.ts` (the sign-in and privacy pages). No finding before there is a functions directory, or when `nuxt.config` cannot be loaded.',
     why: 'The backend reads its paths from that file: without it, with an old one, or in a file that does not pass it on, the auth routes and the links in its emails point at the default paths, or at pages that moved. An `auth.config.ts` kept from `0.1` serves the token keys under `/api/auth` while the proxy moves, and nobody signs in.',
@@ -615,10 +649,10 @@ export const FINDING_DOCS = {
     fix: '`doctor --fix` adds each missing import and `app.use(…)`, each missing forwarded env name, and each missing route group with its import after the ones the scaffold lists before it, and deletes a forward `0.2.0` removed when it is the scaffold\'s own line (`NAME: app.env.NAME`, a comment ending the line going with it; one written another way stays, and it says so), keeping a BOM, CRLF line ends and comments. It mounts only on a top-level `defineApp()` variable, re-parses the result before writing it, and leaves alone, saying why: a file that does not parse, an app built in a function, an import it cannot match to a mount, a scaffold name mounted from another file, and an optional mount while its package is not installed.',
   },
   'function-contract': {
-    checks: 'Every function the composables bind to (`auth:getAuthUser`, `billing:getCredits`, `email:getEmailStatus` and the rest) exists in `npx convex function-spec`.',
+    checks: 'Every public function `api.lock.json` lists exists in `npx convex function-spec` as `backend:<name>`; in an app still laid out as 0.6 laid it out, every function the composables bind to (`auth:getAuthUser`, `billing:getCredits`, `email:getEmailStatus` and the rest).',
     fails: 'any is missing',
     why: 'A composable whose function is gone reads `undefined` without an error.',
-    fix: '`doctor --fix` restores a missing scaffold file; restore a removed export by hand ([Project files](/docs/reference/configuration/project-files)).',
+    fix: 'Push the backend (`npx nuxt-backend dev`, or `deploy` for production): the deployment runs another version. Keep `export * from \'nuxt-backend/api\'` in `backend.ts` ([Project files](/docs/reference/configuration/project-files)).',
   },
   'deployment-push-public-key': {
     checks: '`PUSH_PUBLIC_KEY` is set on the deployment: the public half of the web push key pair.',

@@ -7,20 +7,31 @@ import { runCommand } from 'citty'
 import { main } from '../../src/cli/main'
 import { PRODUCTION_DEPLOY, type UpgradeReport } from '../../src/cli/upgrade'
 import { migrateData } from '../../src/cli/upgrade/data'
+import { REPLACED_FILES } from '../../src/cli/upgrade/layout'
 import { backfillPools, POOL_BACKFILL } from '../../src/cli/upgrade/pools'
 import { ConvexCliError, runConvex } from '#hub/convex-cli'
 import { PACKAGE_MIGRATIONS, type PackageMigrationStatus } from '../../src/convex/core/package-migrations'
+import { packagedFunctions } from '../../src/api-lock'
+import { MANAGED_FILES } from '../../src/managed-files'
+import { BACKEND_FILE_TEMPLATES, MANAGED_FILE_TEMPLATES } from '../../src/templates'
 import { checkoutBaseStarter, checkoutDriftedStarter, CUSTOM, customizeStarter, DRIFT, removeFixture } from '../helpers/upgrade-fixture'
 
 // `nuxt-backend upgrade` on the upgrade fixture (test/fixtures/upgrade/): the
-// starter as the last release shipped it, with a file, a mount and a
-// forwarded env name taken out (DRIFT) where the scaffold's repair is under
-// test, so there is always something to repair. It repairs the scaffold and runs
-// the package's data migrations, and rewrites none of the app's code. A dry
-// run shows each scaffold change as a diff and writes nothing, the run writes
-// what the dry run showed, and a second run changes nothing. The deployment
-// is a stub of `convex run`; the migrations themselves run in
-// test/convex-component/package-migrations.test.ts.
+// starter as the last release shipped it, on the 0.6 layout, which upgrade
+// moves to backend.ts — with a mount taken out of its convex.config.ts
+// (DRIFT) where the scaffold's repair is under test, so a file of the app's
+// own has something to repair. It writes the 0.7 files, replaces the files
+// that still hold 0.6's scaffold text, deletes nothing, rewrites the lock and
+// runs the package's data migrations. A dry run shows each change as a diff
+// and writes nothing, the run writes what the dry run showed, and a second
+// run changes nothing. The deployment is a stub of `convex run`; the
+// migrations themselves run in test/convex-component/package-migrations.test.ts.
+
+/** The files the move writes beside the 0.6 ones, in the order it reports them. */
+const NEW_FILES = ['backend.ts', 'config.generated.ts', 'api.lock.json']
+
+/** Every public packaged function as the report lists what the lock gained. */
+const PUBLIC_API = packagedFunctions().filter(fn => fn.visibility === 'public').map(({ name, kind, domain }) => ({ name, kind, domain })).sort((a, b) => a.name < b.name ? -1 : 1)
 
 vi.mock('#hub/convex-cli', async importOriginal => ({ ...await importOriginal<typeof import('#hub/convex-cli')>(), runConvex: vi.fn() }))
 
@@ -89,27 +100,97 @@ function deployment(...answers: Array<PackageMigrationStatus[] | Error>) {
   }
 }
 
-describe('a starter that lacks what the scaffold has', () => {
+describe('a 0.6 starter, which upgrade moves to backend.ts', () => {
   beforeEach(() => {
-    dir = checkoutDriftedStarter(parent)
+    dir = checkoutBaseStarter(parent)
   })
 
-  it('gains what it lacks, rewrites none of the app\'s code, and then does nothing', async () => {
+  it('writes the 0.7 files, replaces the 0.6 scaffold text, deletes nothing, and then does nothing', async () => {
     const before = snapshot()
     const report = await upgradeJson()
-    expect(Object.keys(report).sort()).toEqual(['data', 'dryRun', 'ejected', 'next', 'pools', 'scaffold', 'to'])
+    expect(Object.keys(report).sort()).toEqual(['data', 'dryRun', 'ejected', 'layout', 'lock', 'next', 'pools', 'scaffold', 'to'])
     // No dev deployment: the workpools are not asked either.
     expect(report.pools).toMatchObject({ state: 'skipped', pools: [] })
     const after = snapshot()
     expect(Object.keys(after).filter(path => !path.startsWith('backend/') && after[path] !== before[path])).toEqual([])
-    expect(readFileSync(join(dir, 'app/pages/index.vue'), 'utf-8')).toBe(before['app/pages/index.vue'])
-    expect(report.scaffold.written).toEqual([`backend/${DRIFT.file}`])
+    expect(report.scaffold.written).toEqual(NEW_FILES.map(file => `backend/${file}`))
+    for (const file of NEW_FILES) expect(after[`backend/${file}`], file).toBe(BACKEND_FILE_TEMPLATES[file])
+    const managed = MANAGED_FILES.map(file => `backend/${file}`)
+    expect(report.layout).toEqual({
+      moved: true,
+      replaced: managed,
+      kept: [],
+      delete: REPLACED_FILES.map(file => `backend/${file}`).filter(path => path in before),
+    })
+    for (const file of MANAGED_FILES) expect(after[`backend/${file}`], file).toBe(MANAGED_FILE_TEMPLATES[file])
+    // Nothing is deleted, and every other file of the app is as it was.
+    for (const path of Object.keys(before).filter(path => !managed.includes(path))) expect(after[path], path).toBe(before[path])
+    expect(report.lock).toEqual({ added: PUBLIC_API, removed: [], changed: [] })
     expect(report.scaffold.changes).toEqual([
-      `backend/convex.config.ts: mounted ${DRIFT.mount}`,
-      `backend/convex.config.ts: forwarded ${DRIFT.forward}`,
+      ...managed.map(file => `${file} → the managed file (it held 0.6's scaffold text)`),
+      `backend/api.lock.json → ${PUBLIC_API.length} added`,
     ])
-    for (const file of [DRIFT.file, 'convex.config.ts']) expect(after[`backend/${file}`], `backend/${file}`).toBe(readFileSync(join(__dirname, '../../templates/starter/backend', file), 'utf-8'))
-    expect((await upgradeJson()).scaffold).toEqual({ written: [], changes: [] })
+
+    const again = await upgradeJson()
+    expect(again.scaffold).toEqual({ written: [], changes: [] })
+    expect(again.layout).toEqual({ ...report.layout, moved: false, replaced: [] })
+    expect(again.lock).toEqual({ added: [], removed: [], changed: [] })
+    expect(snapshot()).toEqual(after)
+  })
+
+  it('keeps a file of the app\'s own that both layouts name, and says what it still reads', async () => {
+    const http = `${readFileSync(join(dir, 'backend/http.ts'), 'utf-8')}// routes of our own\n`
+    writeFileSync(join(dir, 'backend/http.ts'), http)
+    const report = await upgradeJson()
+    expect(report.layout.replaced).toEqual(['backend/convex.config.ts', 'backend/auth.config.ts'])
+    expect(report.layout.kept).toEqual([{ file: 'backend/http.ts', reads: expect.stringContaining('import \'./backend\'') }])
+    expect(readFileSync(join(dir, 'backend/http.ts'), 'utf-8')).toBe(http)
+  })
+
+  it('names what the lock gains, loses and sees change since the one the app committed', async () => {
+    await upgradeJson()
+    const lockPath = join(dir, 'backend/api.lock.json')
+    const committed = JSON.parse(readFileSync(lockPath, 'utf-8')) as { version: 1, functions: Record<string, string>, overrides: string[] }
+    const [gained, edited] = PUBLIC_API
+    const functions = Object.fromEntries(Object.entries(committed.functions).filter(([name]) => name !== gained!.name))
+    functions[edited!.name] = 'query 0000000000000000 -'
+    functions.retiredFunction = 'query 0000000000000000 -'
+    writeFileSync(lockPath, `${JSON.stringify({ ...committed, functions }, null, 2)}\n`)
+
+    const planned = await upgradeJson('--dry-run')
+    expect(planned.lock).toEqual({ added: [gained], removed: ['retiredFunction'], changed: [edited!.name] })
+    expect(planned.scaffold.changes).toEqual(['backend/api.lock.json → 1 added, 1 removed, 1 changed'])
+    const report = await upgradeJson()
+    expect(report.lock).toEqual(planned.lock)
+    expect(readFileSync(lockPath, 'utf-8')).toBe(BACKEND_FILE_TEMPLATES['api.lock.json'])
+  })
+
+  it('reads the app\'s own nuxt.config and app.config in a dry run, so it plans what the run writes', async () => {
+    customizeStarter(dir)
+    const planned = await upgradeJson('--dry-run')
+    const line = 'backend/config.generated.ts → the paths nuxt.config declares, and the brand and labels of app.config'
+    expect(planned.scaffold.changes).toContain(line)
+    const report = await upgradeJson()
+    expect(report.scaffold.changes).toEqual(planned.scaffold.changes)
+    const config = readFileSync(join(dir, 'backend/config.generated.ts'), 'utf-8')
+    for (const value of Object.values(CUSTOM)) expect(config, value).toContain(value)
+    // Before the fix the scratch copy had no config to read, and a dry run of the upgraded app emptied it.
+    expect((await upgradeJson('--dry-run')).scaffold).toEqual({ written: [], changes: [], diffs: [] })
+  })
+})
+
+describe('a 0.6 starter whose convex.config.ts lacks a mount', () => {
+  beforeEach(() => {
+    dir = checkoutDriftedStarter(parent)
+  })
+
+  it('keeps the file as the app\'s own, and mounts what it lacks', async () => {
+    const report = await upgradeJson()
+    expect(report.layout.kept).toEqual([{ file: 'backend/convex.config.ts', reads: expect.any(String) }])
+    expect(report.scaffold.changes).toContain(`backend/convex.config.ts: mounted ${DRIFT.mount}`)
+    const config = readFileSync(join(dir, 'backend/convex.config.ts'), 'utf-8')
+    expect(config).toContain(`app.use(${DRIFT.mount})`)
+    expect(config).not.toContain('// nuxt-backend: managed')
   })
 
   it.skipIf(process.platform === 'win32')('never writes through a link in a dry run', async () => {
@@ -121,7 +202,7 @@ describe('a starter that lacks what the scaffold has', () => {
     symlinkSync(target, join(dir, 'backend/convex.config.ts'))
     const before = readFileSync(target, 'utf-8')
     try {
-      expect((await upgradeJson('--dry-run')).scaffold.changes).toHaveLength(2)
+      expect((await upgradeJson('--dry-run')).scaffold.changes).toContain(`backend/convex.config.ts: mounted ${DRIFT.mount}`)
       expect(readFileSync(target, 'utf-8')).toBe(before)
     }
     finally {
@@ -138,7 +219,7 @@ describe('a starter that lacks what the scaffold has', () => {
     try {
       const before = snapshot(functions)
       const report = await upgradeJson('--dry-run')
-      expect(report.scaffold.written).toEqual([`../${name}/${DRIFT.file}`])
+      expect(report.scaffold.written).toEqual(NEW_FILES.map(file => `../${name}/${file}`))
       expect(snapshot(functions)).toEqual(before)
       // Before the fix, the scratch copy's `../<name>` was a folder of the temporary directory itself.
       expect(existsSync(join(tmpdir(), name))).toBe(false)
@@ -148,33 +229,17 @@ describe('a starter that lacks what the scaffold has', () => {
     }
   })
 
-  it('shows the scaffold\'s repairs as diffs in a dry run', async () => {
+  it('shows the repairs as diffs in a dry run, and lists each new file by name', async () => {
     const before = snapshot()
     const report = await upgradeJson('--dry-run')
     expect(snapshot()).toEqual(before)
-    expect(report.scaffold.written).toEqual([`backend/${DRIFT.file}`])
-    expect(report.scaffold.diffs).toHaveLength(1)
-    const [diff = ''] = report.scaffold.diffs ?? []
-    expect(diff).toMatch(/^--- a\/backend\/convex\.config\.ts\n/)
-    expect(diff.split('\n').filter(line => /^[+-](?![+-]{2} )/.test(line))).toEqual([
-      `+import ${DRIFT.mount} from '@convex-dev/${DRIFT.mount}/convex.config'`,
-      `+    ${DRIFT.forward}: app.env.${DRIFT.forward},`,
+    expect(report.scaffold.written).toEqual(NEW_FILES.map(file => `backend/${file}`))
+    expect(report.scaffold.diffs?.map(diff => diff.split('\n')[0])).toEqual(['--- a/backend/auth.config.ts', '--- a/backend/convex.config.ts', '--- a/backend/http.ts'])
+    const diff = report.scaffold.diffs?.find(text => text.startsWith('--- a/backend/convex.config.ts\n')) ?? ''
+    expect(diff.split('\n').filter(line => /^[+-](?![+-]{2} )/.test(line)).sort()).toEqual([
       `+app.use(${DRIFT.mount})`,
+      `+import ${DRIFT.mount} from '@convex-dev/${DRIFT.mount}/convex.config'`,
     ])
-  })
-
-  it('reads the app\'s own nuxt.config and app.config in a dry run, so it plans what the run writes', async () => {
-    customizeStarter(dir)
-    const planned = await upgradeJson('--dry-run')
-    const carried = { 'backend/brand.generated.ts': CUSTOM.brand, 'backend/labels.generated.ts': CUSTOM.label, 'backend/paths.generated.ts': CUSTOM.login }
-    for (const [path, value] of Object.entries(carried)) {
-      const diff = planned.scaffold.diffs?.find(text => text.startsWith(`--- a/${path}\n`)) ?? ''
-      expect(diff.split('\n').some(line => line.startsWith('+') && line.includes(value)), `${path}: ${diff}`).toBe(true)
-    }
-    const report = await upgradeJson()
-    expect(report.scaffold.changes).toEqual(planned.scaffold.changes)
-    // Before the fix the scratch copy had no config to read, and a dry run of the upgraded app emptied all three.
-    expect((await upgradeJson('--dry-run')).scaffold).toEqual({ written: [], changes: [], diffs: [] })
   })
 })
 
@@ -184,9 +249,11 @@ describe('a starter of the installed version', () => {
     cpSync(join(__dirname, '../../templates/starter'), dir, { recursive: true, filter: source => !/[/\\](?:node_modules|\.nuxt|\.output|\.env\.local)(?:[/\\]|$)/.test(source) })
   })
 
-  it('needs nothing repaired', async () => {
+  it('needs nothing repaired, moves nothing, and finds its lock current', async () => {
     const report = await upgradeJson('--dry-run')
     expect(report.scaffold).toMatchObject({ written: [], changes: [] })
+    expect(report.layout).toEqual({ moved: false, replaced: [], kept: [], delete: [] })
+    expect(report.lock).toEqual({ added: [], removed: [], changed: [] })
   })
 })
 

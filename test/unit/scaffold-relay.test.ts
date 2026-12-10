@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { packagedFunctions } from '../../src/api-lock'
 import { BACKEND_FILE_TEMPLATES } from '../../src/templates'
 
 /**
@@ -68,22 +69,19 @@ describe('the relay probe', () => {
   })
 })
 
-describe.each([
-  ['default', BACKEND_FILE_TEMPLATES],
-])('the %s scaffold', (_, templates) => {
-  const declared = declarations(templates)
-  const reachable = declared.filter(fn => !PRIVILEGED.test(fn.builder))
-
-  it('declares public functions for the probe to check', () => {
-    expect(reachable.map(fn => fn.id)).toEqual(expect.arrayContaining(['ai.ts:transform', 'billing.ts:consumeCredit', 'billing.ts:createProject']))
+describe('the default scaffold', () => {
+  // On the 0.7 layout an app's backend.ts declares no function of its own:
+  // every function a browser can call comes from the package, through the
+  // star of `nuxt-backend/api`.
+  it('declares no function of its own, so none takes a recipient from a public caller', () => {
+    expect(declarations(BACKEND_FILE_TEMPLATES)).toEqual([])
+    expect(relays(BACKEND_FILE_TEMPLATES)).toEqual([])
+    expect(BACKEND_FILE_TEMPLATES['backend.ts']).toContain('export * from \'nuxt-backend/api\'')
   })
 
-  it('takes no recipient from a public caller', () => {
-    expect(relays(templates)).toEqual([])
-  })
-
-  it('keeps send internal, and ships no any-address send at all', () => {
-    expect(declared.find(fn => fn.id === 'email.ts:send')?.builder).toBe('internalAction')
-    expect(declared.filter(fn => fn.id.startsWith('email.ts:')).map(fn => fn.id)).toEqual(['email.ts:send'])
+  it('ships no any-address send at all, and keeps the preview send internal', () => {
+    const functions = packagedFunctions()
+    expect(functions.map(fn => fn.name)).not.toContain('send')
+    expect(functions.find(fn => fn.name === 'sendEmailPreview')?.visibility).toBe('internal')
   })
 })
