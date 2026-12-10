@@ -1,3 +1,4 @@
+import type { BillingCapabilities } from './provider.js'
 import type { BillingProviderName, ProviderCapabilities } from './types.js'
 
 /**
@@ -75,4 +76,21 @@ export const PROVIDER_CAPABILITIES: Readonly<Record<BillingProviderName, Provide
     merchantOfRecord: true,
     sendsReceipts: true,
   },
+}
+
+/**
+ * What each provider's API can do, as values: the one source the runtime,
+ * the doctor and the docs read. A capability is `true` (or more than
+ * `none`) only once its adapter does it and the conformance suite covers
+ * it: `catalog` and `erasure` are `false` on Stripe, Dodo and Creem
+ * until their adapters write a catalog and (Stripe) delete a customer;
+ * Dodo and Creem have no endpoint that deletes one. `meters` is `false`
+ * on Dodo and Creem though both have usage meters, and on Stripe, where
+ * meters under Managed Payments are unverified: none was run on a sandbox.
+ */
+export const BILLING_CAPABILITIES: Readonly<Record<BillingProviderName, BillingCapabilities>> = {
+  polar: { pause: 'until-date', refunds: 'partial', invoices: 'link', redirect: 'plain', trials: 'checkout', discounts: true, meters: true, catalog: true, currencies: true, erasure: true, checkedAt: '2026-12-10' },
+  stripe: { pause: 'none', refunds: 'partial', invoices: 'link', redirect: 'plain', trials: 'checkout', discounts: true, meters: false, catalog: false, currencies: false, erasure: false, checkedAt: '2026-11-24' },
+  dodo: { pause: 'until-resumed', refunds: 'partial', invoices: 'pdf', redirect: 'plain', trials: 'checkout', discounts: true, meters: false, catalog: false, currencies: false, erasure: false, checkedAt: '2026-11-24' },
+  creem: { pause: 'until-resumed', refunds: 'full', invoices: 'none', redirect: 'signed', trials: 'product', discounts: true, meters: false, catalog: false, currencies: false, erasure: false, checkedAt: '2026-12-08' },
 }

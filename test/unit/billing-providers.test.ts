@@ -14,8 +14,9 @@ import {
 } from '../../src/convex/billing/providers'
 import { createCreemProvider, creemCheckoutOrder, creemRenewalOrder, creemSubscription, readCreemEvent } from '../../src/convex/billing/providers/creem'
 import { createDodoProvider, dodoOrder, dodoSubscription, readDodoEvent } from '../../src/convex/billing/providers/dodo'
-import { hmacSha256Hex, idOf, millis, providerClient, sha256Hex, stringMetadata } from '../../src/convex/billing/providers/http'
+import { hmacSha256Hex, idOf, loggableId, millis, pathSegment, providerClient, providerUrl, sha256Hex, stringMetadata } from '../../src/convex/billing/providers/http'
 import { createStripeProvider, readStripeEvent, STRIPE_API_VERSION, stripeInvoiceOrder, stripeSessionOrder, stripeSubscription, verifyStripeSignature } from '../../src/convex/billing/providers/stripe'
+import { ProviderAnswerError } from '../../src/convex/billing/providers/types'
 import { providerFailurePasses, markPassing } from '../../src/convex/billing/provider-failure'
 import { backendError } from '#hub/errors'
 import { signingSecret } from '../helpers/secrets'
@@ -908,6 +909,49 @@ describe('the shared provider client', () => {
     const call = providerClient('dodo', 'https://test.dodopayments.com/', {}, empty)
     expect(await call('pause', { method: 'PATCH', path: '/subscriptions/sub_1', query: { skip: undefined, flag: true } })).toBeUndefined()
     expect(String((empty as unknown as ReturnType<typeof vi.fn>).mock.calls[0]![0])).toBe('https://test.dodopayments.com/subscriptions/sub_1?flag=true')
+  })
+
+  it('puts the whole exchange under the deadline, the reading of the body included', async () => {
+    // The headers arrive; the body never does.
+    const stalled = (async () => new Response(new ReadableStream({ start() {} }), { status: 200 })) as unknown as typeof fetch
+    const slow = providerClient('dodo', 'https://test.dodopayments.com/', {}, stalled, { timeoutMs: 20 })
+    await expect(slow('read', { method: 'GET', path: 'subscriptions/sub_1' })).rejects.toMatchObject({ statusCode: 0, retryable: true })
+    await expect(slow('invoice', { method: 'GET', path: 'invoices/in_1', binary: true })).rejects.toMatchObject({ statusCode: 0, retryable: true })
+    // A refusal under a deadline is still the provider's own, and an answer in time is the answer.
+    const refusing = (async () => new Response('{"code":"NOPE"}', { status: 422 })) as unknown as typeof fetch
+    await expect(providerClient('dodo', 'https://test.dodopayments.com/', {}, refusing, { timeoutMs: 1000 })('read', { method: 'GET', path: 'x' })).rejects.toMatchObject({ statusCode: 422, code: 'NOPE', retryable: false })
+    const answering = (async () => new Response('{"id":"sub_1"}')) as unknown as typeof fetch
+    expect(await providerClient('dodo', 'https://test.dodopayments.com/', {}, answering, { timeoutMs: 1000 })('read', { method: 'GET', path: 'x' })).toEqual({ id: 'sub_1' })
+  })
+
+  it('reads a 200 that is not JSON as an answer it cannot use, and keeps none of the body', async () => {
+    const html = (async () => new Response('<html>the gateway, naming a customer</html>', { status: 200 })) as unknown as typeof fetch
+    for (const options of [{}, { timeoutMs: 1000 }]) {
+      const error = await providerClient('dodo', 'https://test.dodopayments.com/', {}, html, options)('read', { method: 'GET', path: 'x' }).catch((thrown: unknown) => thrown)
+      expect(error).toBeInstanceOf(ProviderAnswerError)
+      expect(error).toMatchObject({ provider: 'dodo', statusCode: 200, code: 'unreadable_answer', retryable: false })
+      expect(`${(error as Error).message} ${JSON.stringify(error)}`).not.toMatch(/gateway|customer|html/)
+    }
+  })
+
+  it('lets a provider\'s URL out only when it parses, is https and carries no credentials, and an id into a path only as one segment', () => {
+    expect(providerUrl('polar', 'checkout', 'https://pay.example/c/1?session=2')).toBe('https://pay.example/c/1?session=2')
+    for (const hostile of ['javascript:alert(1)', 'http://pay.example/c/1', 'https://buyer:hunter2@pay.example/c/1', 'https://buyer@pay.example/c/1', 'data:text/html,pay', '//pay.example/c/1', '/c/1', 'not a url', '', null, undefined, 7, { url: 'https://pay.example' }]) {
+      const error = (() => {
+        try {
+          return providerUrl('polar', 'checkout', hostile)
+        }
+        catch (thrown) {
+          return thrown
+        }
+      })()
+      expect(error, String(hostile)).toBeInstanceOf(ProviderAnswerError)
+      if (typeof hostile === 'string' && hostile.length > 8) expect((error as Error).message).not.toContain(hostile)
+    }
+    expect(pathSegment('sub_1')).toBe('sub_1')
+    expect(pathSegment('a/../b?c#d')).toBe('a%2F..%2Fb%3Fc%23d')
+    for (const id of ['', '.', '..']) expect(() => pathSegment(id), `"${id}"`).toThrow(TypeError)
+    expect([loggableId('sub_1'), loggableId('b60e5363-5ffc-4d8b-9a1b-000000000000'), loggableId('two words'), loggableId('x'.repeat(81)), loggableId(''), loggableId(7)]).toEqual(['sub_1', 'b60e5363-5ffc-4d8b-9a1b-000000000000', undefined, undefined, undefined, undefined])
   })
 
   it('keeps metadata\'s scalar values as strings, and reads dates and numbers strictly', async () => {

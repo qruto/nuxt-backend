@@ -1,4 +1,4 @@
-import { type BillingProviderName, ProviderHttpError } from './types.js'
+import { type BillingProviderName, ProviderAnswerError, ProviderHttpError } from './types.js'
 
 // The one HTTP path every commerce adapter calls its provider through, and
 // the signature primitives their webhooks need, on Web Crypto alone.
@@ -55,30 +55,105 @@ async function refusalOf(provider: BillingProviderName, operation: string, respo
   return new ProviderHttpError(provider, operation, response.status, code)
 }
 
-/** A successful answer's body: bytes, nothing, or JSON. */
-async function answerOf<T>(response: Response, binary: boolean | undefined): Promise<T> {
+/** A successful answer's body: bytes, nothing, or JSON. A body that is not JSON is an answer the adapter cannot read, and none of it is quoted. */
+async function answerOf<T>(provider: BillingProviderName, operation: string, response: Response, binary: boolean | undefined): Promise<T> {
   if (binary) return await response.arrayBuffer() as T
   const text = response.status === 204 ? '' : await response.text()
-  return (text ? JSON.parse(text) : undefined) as T
+  if (!text) return undefined as T
+  try {
+    return JSON.parse(text) as T
+  }
+  catch {
+    throw new ProviderAnswerError(provider, operation, response.status)
+  }
 }
 
-/** A client for `baseUrl`, sending `headers` (the credentials) with every request. */
+/**
+ * One exchange under a deadline: the request, and the reading of its
+ * answer's body, which can stall after the headers arrived. No whole
+ * answer in time (the connection failed, or `timeoutMs` passed and the
+ * request was aborted) is a `ProviderHttpError` with status 0, which is
+ * retryable. Without a deadline the exchange runs as it always did, and a
+ * failed connection throws what `fetch` throws.
+ */
+async function within<T>(provider: BillingProviderName, operation: string, timeoutMs: number | undefined, exchange: (signal?: AbortSignal) => Promise<T>): Promise<T> {
+  if (timeoutMs === undefined) return exchange()
+  const controller = new AbortController()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const deadline = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      controller.abort()
+      reject(new ProviderHttpError(provider, operation, 0))
+    }, timeoutMs)
+  })
+  try {
+    return await Promise.race([exchange(controller.signal), deadline])
+  }
+  catch (error) {
+    // The provider's own refusal, or an answer that cannot be read, as it is; anything else is no answer.
+    throw error instanceof ProviderHttpError ? error : new ProviderHttpError(provider, operation, 0)
+  }
+  finally {
+    clearTimeout(timer)
+  }
+}
+
+/**
+ * A client for `baseUrl`, sending `headers` (the credentials) with every
+ * request. With `timeoutMs`, each request is aborted after that long.
+ */
 export function providerClient(
   provider: BillingProviderName,
   baseUrl: string,
   headers: Record<string, string>,
   fetchImpl: typeof fetch = globalThis.fetch,
+  options: { timeoutMs?: number } = {},
 ): ProviderCall {
   return async <T>(operation: string, request: ProviderRequest): Promise<T> => {
     const encoded = encodedBody(request.body)
-    const response = await fetchImpl(requestUrl(baseUrl, request), {
-      method: request.method,
-      headers: { ...headers, ...encoded.headers, ...request.headers },
-      body: encoded.body,
+    return within(provider, operation, options.timeoutMs, async (signal) => {
+      const response = await fetchImpl(requestUrl(baseUrl, request), {
+        method: request.method,
+        headers: { ...headers, ...encoded.headers, ...request.headers },
+        body: encoded.body,
+        ...(signal ? { signal } : {}),
+      })
+      if (!response.ok) throw await refusalOf(provider, operation, response)
+      return answerOf<T>(provider, operation, response, request.binary)
     })
-    if (!response.ok) throw await refusalOf(provider, operation, response)
-    return answerOf<T>(response, request.binary)
   }
+}
+
+/**
+ * One segment of a request's path, from an id: percent-encoded, and never
+ * empty, `.` or `..`, which a URL would resolve into another path.
+ */
+export function pathSegment(value: string): string {
+  if (value === '' || value === '.' || value === '..') throw new TypeError('[nuxt-backend] A provider id cannot be empty, "." or "..".')
+  return encodeURIComponent(value)
+}
+
+/**
+ * A URL a provider answered with (a checkout page, a portal session, an
+ * invoice), checked before it leaves the adapter for a browser: it must
+ * parse, be `https:`, and carry no credentials. Anything else is an answer
+ * the adapter cannot use, and the URL is not quoted.
+ */
+export function providerUrl(provider: BillingProviderName, operation: string, value: unknown): string {
+  let url: URL | null = null
+  try {
+    url = typeof value === 'string' ? new URL(value) : null
+  }
+  catch {
+    // Not a URL: refused below, like one of another kind.
+  }
+  if (!url || url.protocol !== 'https:' || url.username !== '' || url.password !== '') throw new ProviderAnswerError(provider, operation)
+  return url.href
+}
+
+/** An id as an error may name it: a provider's own id, short and plain, or nothing. */
+export function loggableId(value: unknown): string | undefined {
+  return typeof value === 'string' && /^[\w-]{1,80}$/.test(value) ? value : undefined
 }
 
 /**
@@ -106,12 +181,21 @@ export function stripeForm(value: Record<string, unknown>): URLSearchParams {
 
 const encoder = new TextEncoder()
 
-/** HMAC-SHA256 of `message` under `key`, as lowercase hex. */
-export async function hmacSha256Hex(key: string | Uint8Array, message: string): Promise<string> {
+/** HMAC-SHA256 of `message` under `key`, as bytes. */
+async function hmacSha256(key: string | Uint8Array, message: string): Promise<Uint8Array> {
   const keyBytes = typeof key === 'string' ? encoder.encode(key) : key
   const cryptoKey = await crypto.subtle.importKey('raw', keyBytes as BufferSource, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
-  const signature = new Uint8Array(await crypto.subtle.sign('HMAC', cryptoKey, encoder.encode(message)))
-  return Array.from(signature, byte => byte.toString(16).padStart(2, '0')).join('')
+  return new Uint8Array(await crypto.subtle.sign('HMAC', cryptoKey, encoder.encode(message)))
+}
+
+/** HMAC-SHA256 of `message` under `key`, as lowercase hex. */
+export async function hmacSha256Hex(key: string | Uint8Array, message: string): Promise<string> {
+  return Array.from(await hmacSha256(key, message), byte => byte.toString(16).padStart(2, '0')).join('')
+}
+
+/** HMAC-SHA256 of `message` under `key`, as base64: how Standard Webhooks writes a signature. */
+export async function hmacSha256Base64(key: string | Uint8Array, message: string): Promise<string> {
+  return btoa(String.fromCharCode(...await hmacSha256(key, message)))
 }
 
 /** SHA-256 of `message`, as lowercase hex. */
