@@ -1,10 +1,11 @@
 import type { DefaultFunctionArgs, FunctionReference } from 'convex/server'
 import { computed, type ComputedRef, inject, type MaybeRefOrGetter, toValue } from 'vue'
 import { ConvexAuthStateKey, useAction, useMutation } from 'nuxt-convex-module/client'
-import { useActionState } from '../../core/utils/action-state'
+import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
 import { diagnostics } from '../../core/utils/diagnostics'
-import { absentQuery, useLiveQuery } from '../../core/utils/live-query'
+import { useLiveQuery } from '../../core/utils/live-query'
+import { combineState } from '../../core/utils/state'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import type { WaitlistApiRefs, WaitlistCaps, WaitlistConsole } from './use-waitlist'
 import type { WaitlistStatus } from '../../../convex/access/waitlist/rules'
@@ -35,6 +36,8 @@ export interface UseWaitlistAdminReturn {
   console: ComputedRef<WaitlistConsole | null | undefined>
   /** `true` while it is first read. */
   isLoading: ComputedRef<boolean>
+  /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
   /** `true` once the read answered that this caller is no administrator. */
   isRefused: ComputedRef<boolean>
   /** `true` while a change is saved. */
@@ -66,8 +69,9 @@ export function useWaitlistAdmin(options: UseWaitlistAdminOptions = {}): UseWait
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
   const authLoading = computed(() => auth != null && auth.isLoading.value)
   const filter = computed(() => Object.fromEntries(Object.entries(toValue(options.filter) ?? {}).filter(([, value]) => typeof value === 'string' && value.trim())) as WaitlistFilter)
-  const read = api.getWaitlistConsole ? useLiveQuery(api.getWaitlistConsole, () => (signedOut.value ? 'skip' : filter.value)) : absentQuery<WaitlistConsole | null>()
-  const { isPending, failure, run } = useActionState(() => signedOut.value)
+  const read = useLiveQuery(api.getWaitlistConsole, () => (signedOut.value ? 'skip' : filter.value))
+  const actions = useActions({ signedOut: () => signedOut.value })
+  const { isPending, run } = actions
   const call = <A extends DefaultFunctionArgs, R>(ref: FunctionReference<'mutation', 'public', A, R> | undefined, name: string) => {
     if (!ref && diagnostics.enabled) console.warn(`[nuxt-backend] useWaitlistAdmin(): the backend exports no \`${name}\`: re-export it from backend/waitlist.ts with the rest of \`waitlist.api\`.`)
     const mutate = ref ? useMutation(ref) : null
@@ -82,16 +86,18 @@ export function useWaitlistAdmin(options: UseWaitlistAdminOptions = {}): UseWait
   const planWave = call(api.planWaitlistWave, 'planWaitlistWave')
   const readCaps = api.getWaitlistCaps ? useAction(api.getWaitlistCaps) : null
 
+  const state = combineState({ reads: [read], session: { isLoading: authLoading }, actions: actions })
   return {
     console: computed(() => {
       if (authLoading.value) return undefined
       if (signedOut.value) return null
       return read.data.value
     }),
-    isLoading: computed(() => authLoading.value || (!signedOut.value && read.isLoading.value)),
+    isLoading: state.isLoading,
+    isReady: state.isReady,
     isRefused: computed(() => !signedOut.value && read.data.value === null),
     isPending,
-    error: computed(() => failure.value ?? (signedOut.value ? null : read.error.value)),
+    error: state.error,
     admit: async input => (await admit(input)).admitted,
     decline: async (ids, { abuse } = {}) => (await decline({ ids, ...(abuse ? { abuse } : {}) })).declined,
     note: async (id, text) => {

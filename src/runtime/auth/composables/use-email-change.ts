@@ -1,6 +1,6 @@
 import { computed, ref, type ComputedRef, type Ref } from 'vue'
 import { backendError } from '../../../convex/core/errors.js'
-import { checkEmail, invalidInput, stepRunner } from '../utils/auth-steps'
+import { checkEmail, invalidInput, stepState } from '../utils/auth-steps'
 import { unwrapAuth } from '../utils/auth-result'
 import type { BackendError } from '../../core/utils/backend-error'
 import { useAuthSession } from '../utils/auth-session'
@@ -37,11 +37,11 @@ export interface UseEmailChangeReturn {
   isPending: ComputedRef<boolean>
   /**
    * Why the last step failed, or `null`: `invalid_input` on `email` for an
-   * address that does not pass, `rate_limited`, … Set it to `null` to clear it.
+   * address that does not pass, `rate_limited`, … `reset()` clears it.
    */
-  error: Ref<BackendError | null>
+  error: ComputedRef<BackendError | null>
   /** Seconds until a rate-limited step can be retried; `null` otherwise. */
-  retryAfter: Ref<number | null>
+  retryAfter: ComputedRef<number | null>
   /** Whether `newEmail` passes `validateEmail` and differs from the current address. */
   emailValid: ComputedRef<boolean>
   /** Email a code to the current address → `confirm-current`. */
@@ -72,10 +72,7 @@ export function useEmailChange(options: UseEmailChangeOptions = {}): UseEmailCha
   const step = ref<EmailChangeStep>('enter-email')
   const newEmail = ref('')
   const otp = ref('')
-  const pending = ref(false)
-  const error = ref<BackendError | null>(null)
-  const retryAfter = ref<number | null>(null)
-  const { run, clearError, refuse } = stepRunner({ pending, error, retryAfter })
+  const { isPending, error, retryAfter, run, clearError, refuse } = stepState()
 
   const currentEmail = () => auth.user.value?.email ?? ''
   const target = () => newEmail.value.trim()
@@ -120,14 +117,13 @@ export function useEmailChange(options: UseEmailChangeOptions = {}): UseEmailCha
     step.value = 'enter-email'
     newEmail.value = ''
     otp.value = ''
-    pending.value = false
   }
 
   return {
     step,
     newEmail,
     otp,
-    isPending: computed(() => pending.value),
+    isPending,
     error,
     retryAfter,
     emailValid,

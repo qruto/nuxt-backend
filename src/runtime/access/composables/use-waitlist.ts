@@ -6,10 +6,10 @@ import type { WaitlistCaps, WaitlistConsole, WaitlistPlace, WaitlistStatusView }
 import { SOURCE_FORM, WAITLIST_SOURCE_MAX, type WaitlistQuestions, type WaitlistStatus } from '../../../convex/access/waitlist/rules'
 import type { CampaignAttribution } from '../../../convex/billing/types/options'
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
-import { checkEmail, invalidInput, stepRunner } from '../../auth/utils/auth-steps'
+import { checkEmail, invalidInput, stepState } from '../../auth/utils/auth-steps'
 import { useActiveLocale } from '../../core/utils/active-locale'
 import { useAuthSession } from '../../auth/utils/auth-session'
-import { absentQuery, useLiveQuery } from '../../core/utils/live-query'
+import { useLiveQuery } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { useCampaign } from '../../billing/composables/use-campaign'
 import { useHumanCheck } from '../../protection/composables/use-human-check'
@@ -115,6 +115,8 @@ export interface UseWaitlistReturn {
   shareLink: ComputedRef<string | null>
   /** `true` while a status token's place is first read. */
   isLoading: ComputedRef<boolean>
+  /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
   /**
    * `true` once the page has looked for a status link: on mount with
    * `statusLink`, as only the browser reads the fragment, so the server
@@ -147,9 +149,9 @@ export interface UseWaitlistReturn {
   /** `true` while a step's call runs. */
   isPending: ComputedRef<boolean>
   /** Why the last step failed, or `null`. */
-  error: Ref<BackendError | null>
+  error: ComputedRef<BackendError | null>
   /** Seconds until a rate-limited step can be retried; `null` for any other failure. */
-  retryAfter: Ref<number | null>
+  retryAfter: ComputedRef<number | null>
   /** The attributes and handlers for markup of your own. */
   bind: WaitlistBindings
 }
@@ -236,16 +238,13 @@ export function useWaitlist(options: UseWaitlistOptions = {}): UseWaitlistReturn
   let joinKey: string | undefined
   const ref_ = ref<string | null>(options.ref === undefined ? referralFromAddress(route) : options.ref)
   const signedIn = ref(false)
-  const pending = ref(false)
-  const error = ref<BackendError | null>(null)
-  const retryAfter = ref<number | null>(null)
-  const { run, clearError, refuse } = stepRunner({ pending, error, retryAfter })
+  const { isPending: pending, error, retryAfter, run, clearError, refuse } = stepState()
 
   // The person's own standing: what the code's check showed, then the live
   // read behind their status token.
   const joined = shallowRef<WaitlistPlace | null>(null)
   const token = ref<string | null>(null)
-  const live = api.waitlistStatus ? useLiveQuery(api.waitlistStatus, () => (token.value ? { token: token.value } : 'skip')) : absentQuery<WaitlistStatusView | null>()
+  const live = useLiveQuery(api.waitlistStatus, () => (token.value ? { token: token.value } : 'skip'))
   const place = computed(() => live.data.value ?? joined.value ?? undefined)
   const origin = usePageOrigin()
   const shareLink = computed(() => {
@@ -255,7 +254,7 @@ export function useWaitlist(options: UseWaitlistOptions = {}): UseWaitlistReturn
     const to = toValue(options.shareTo) || route.path || '/'
     return `${origin}${to}${to.includes('?') ? '&' : '?'}ref=${encodeURIComponent(code)}`
   })
-  const asked = api.getWaitlistQuestions ? useLiveQuery(api.getWaitlistQuestions, {}) : absentQuery<WaitlistQuestions>()
+  const asked = useLiveQuery(api.getWaitlistQuestions, {})
 
   // With `statusLink`, the status token this tab keeps, out of the address.
   const kept: TabKeep | null = options.statusLink ? keptStatusToken() : null
@@ -365,7 +364,8 @@ export function useWaitlist(options: UseWaitlistOptions = {}): UseWaitlistReturn
     },
     place,
     shareLink,
-    isLoading: computed(() => live.isLoading.value),
+    isLoading: live.isLoading,
+    isReady: live.isReady,
     linkChecked,
     left,
     signedIn,

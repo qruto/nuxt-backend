@@ -2,7 +2,7 @@ import { computed, getCurrentInstance, onMounted, ref, type ComputedRef } from '
 import { type Passkey, type RegisterPasskeyOptions, useAuthSession } from '../utils/auth-session'
 import { unwrapAuth } from '../utils/auth-result'
 import { preparePasskeyPrompt } from '../utils/passkey-prompt'
-import { useActionState } from '../../core/utils/action-state'
+import { useActions } from '../../core/utils/actions'
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
 import { clientCapabilities, type PasskeyCapabilities, signalAcceptedCredentials } from '../utils/passkey-signals'
 
@@ -19,6 +19,8 @@ export interface UsePasskeysReturn {
   passkeys: ComputedRef<Passkey[] | undefined>
   /** `true` while the list loads. */
   isLoading: ComputedRef<boolean>
+  /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
   /** `true` while `add`, `rename` or `remove` runs. */
   isPending: ComputedRef<boolean>
   /**
@@ -86,7 +88,9 @@ export function usePasskeys(options: UsePasskeysOptions = {}): UsePasskeysReturn
   const loads = ref(0)
   const loadFailure = ref<BackendError | null>(null)
   const signedOut = () => !auth.isLoading.value && !auth.isAuthenticated.value
-  const { isPending, failure, run } = useActionState(signedOut)
+  const actions = useActions({ signedOut })
+  const { isPending, run } = actions
+  const failure = actions.error
 
   const capabilities = ref<PasskeyCapabilities | null>(null)
   const userOf = () => auth.user.value as { id: string, email: string, passkeyOnly?: boolean | null } | null | undefined
@@ -121,6 +125,7 @@ export function usePasskeys(options: UsePasskeysOptions = {}): UsePasskeysReturn
   return {
     passkeys: computed(() => list.value),
     isLoading: computed(() => loads.value > 0),
+    isReady: computed(() => list.value !== undefined && loads.value === 0),
     isPending,
     error: computed(() => (signedOut() ? null : failure.value ?? loadFailure.value)),
     refresh,

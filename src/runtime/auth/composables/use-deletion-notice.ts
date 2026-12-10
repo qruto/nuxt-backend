@@ -1,11 +1,12 @@
 import { computed, type ComputedRef, inject, ref, toValue, watch, type MaybeRefOrGetter } from 'vue'
 import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
 import type { AccountDeletion } from '../../../convex/auth/account/index'
-import { useActionState } from '../../core/utils/action-state'
-import { absentQuery, useLiveQuery } from '../../core/utils/live-query'
+import { useActions } from '../../core/utils/actions'
+import { useLiveQuery } from '../../core/utils/live-query'
 import { useApiNamespace } from '../../core/utils/namespace'
 import type { AccountApi } from './use-account'
 import { formatDate } from '../../core/utils/format'
+import { defineBindings } from '../../core/utils/bindings'
 import { type LabelGroupOverrides, useLabels } from '../../core/composables/use-labels'
 
 /** What the `deletion` slot of `<BackendNotices>` receives. */
@@ -44,11 +45,11 @@ export interface UseDeletionNoticeReturn {
   labels: ReturnType<typeof useLabels<'deletion'>>
   /** The attributes of each element, to spread with `v-bind`. */
   bind: {
-    root: ComputedRef<Record<string, unknown>>
-    message: ComputedRef<Record<string, unknown>>
-    keep: ComputedRef<Record<string, unknown>>
-    error: ComputedRef<Record<string, unknown>>
-    status: ComputedRef<Record<string, unknown>>
+    readonly root: Record<string, unknown>
+    readonly message: Record<string, unknown>
+    readonly keep: Record<string, unknown>
+    readonly error: Record<string, unknown>
+    readonly status: Record<string, unknown>
   }
 }
 
@@ -67,11 +68,11 @@ export function useDeletionNotice(overrides?: MaybeRefOrGetter<LabelGroupOverrid
   const labels = useLabels('deletion', () => toValue(overrides))
   const state = inject(ConvexAuthStateKey, null)
   const signedOut = computed(() => state == null || !state.isAuthenticated.value)
-  const read = api?.getAccountDeletion
-    ? useLiveQuery(api.getAccountDeletion, () => (signedOut.value ? 'skip' : {}))
-    : absentQuery<AccountDeletion | null>()
+  const read = useLiveQuery(api?.getAccountDeletion, () => (signedOut.value ? 'skip' : {}))
   const runKeep = api?.cancelAccountDeletion ? useMutation(api.cancelAccountDeletion) : null
-  const { isPending, failure, run } = useActionState(() => signedOut.value)
+  const actions = useActions({ signedOut: () => signedOut.value })
+  const { isPending, run } = actions
+  const failure = actions.error
   const kept = ref(false)
 
   const deletion = computed(() => (signedOut.value ? null : read.data.value ?? null))
@@ -91,13 +92,13 @@ export function useDeletionNotice(overrides?: MaybeRefOrGetter<LabelGroupOverrid
     if (canceled) kept.value = true
   }
 
-  const bind: UseDeletionNoticeReturn['bind'] = {
-    root: computed(() => ({ 'data-deletion': 'notice', 'data-state': kept.value ? 'kept' : isPending.value ? 'pending' : 'scheduled', 'aria-label': labels.t('label') })),
-    message: computed(() => ({ 'data-deletion': 'message' })),
-    keep: computed(() => ({ 'type': 'button', 'data-deletion': 'keep', 'aria-disabled': isPending.value || undefined, 'onClick': keep })),
-    error: computed(() => ({ 'role': 'alert', 'data-deletion': 'error' })),
-    status: computed(() => ({ 'role': 'status', 'aria-live': 'polite', 'data-deletion': 'status' })),
-  }
+  const bind: UseDeletionNoticeReturn['bind'] = defineBindings({
+    root: () => ({ 'data-deletion': 'notice', 'data-state': kept.value ? 'kept' : isPending.value ? 'pending' : 'scheduled', 'aria-label': labels.t('label') }),
+    message: () => ({ 'data-deletion': 'message' }),
+    keep: () => ({ 'type': 'button', 'data-deletion': 'keep', 'aria-disabled': isPending.value || undefined, 'onClick': keep }),
+    error: () => ({ 'role': 'alert', 'data-deletion': 'error' }),
+    status: () => ({ 'role': 'status', 'aria-live': 'polite', 'data-deletion': 'status' }),
+  })
 
   return { deletion, kept: computed(() => kept.value), visible, message, isPending, error, announcement, keep, labels, bind }
 }

@@ -4,7 +4,7 @@ import { AUTOFILL_FIELD, canAutofillPasskeys } from '../client/passkey-ceremony'
 import { unwrapAuth } from './auth-result'
 import { signInMethod, useLastSignInState } from './last-sign-in'
 import { markLocalSignOut, sessionKey } from './local-sign-out'
-import { useActionState } from '../../core/utils/action-state'
+import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
 import type { SignInMethod } from '../../../convex/core/constants.js'
 import { backendError } from '../../../convex/core/errors.js'
@@ -293,7 +293,9 @@ async function autofillSignIn(client: UseBetterAuthReturn['client']): Promise<Be
 export function useAuthSession(): AuthSession {
   const base = useBaseAuth()
   const { client } = base
-  const { isPending, failure, run } = useActionState(() => !base.isLoading.value && !base.isAuthenticated.value)
+  const actions = useActions({ signedOut: () => !base.isLoading.value && !base.isAuthenticated.value })
+  const { isPending, run } = actions
+  const failure = actions.error
   const lastMethod = useLastSignInState()
   /** Record how this browser just signed in, as the cookie the answer set says. */
   const signedInWith = (method: SignInMethod) => (user: BetterAuthUser): BetterAuthUser => {

@@ -4,7 +4,7 @@ import type { NuxtApp } from '#app'
 import { useAuth } from '../composables/use-auth'
 import { useBackendPagePath } from '../../core/composables/use-backend-page-path'
 import { useOnboarding } from '../composables/use-onboarding'
-import { absentQuery, useLiveQuery } from '../../core/utils/live-query'
+import { useLiveQuery } from '../../core/utils/live-query'
 import { useApiNamespace } from '../../core/utils/namespace'
 
 // The one redirect that leads a new account to the first run: right after
@@ -58,9 +58,7 @@ export function watchOnboarding({ nuxtApp, router }: WatchOnboarding): () => voi
       const login = useBackendPagePath('login')
       const alone = [welcome, useBackendPagePath('acceptInvitation'), login, useBackendPagePath('invite'), useBackendPagePath('waitlist'), useBackendPagePath('keepAccount')]
       const account = useApiNamespace<ConsentsApi>('account')
-      const consents = account?.getConsents
-        ? useLiveQuery(account.getConsents, () => (isSignedIn.value ? {} : 'skip'))
-        : absentQuery<{ missing: string[] } | null>()
+      const consents = useLiveQuery(account?.getConsents, () => (isSignedIn.value ? {} : 'skip'))
 
       const recent = computed(() => {
         const created = (user.value as { createdAt?: Date | string | number } | null)?.createdAt

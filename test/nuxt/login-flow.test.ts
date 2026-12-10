@@ -468,7 +468,9 @@ describe('AuthForm', () => {
       await nextTick()
       expect(wrapper.find(`[data-slot="${step}"]`).exists()).toBe(true)
     }
-    flow.error.value = { code: 'unauthenticated', data: {}, message: 'Sign in to continue.' }
+    // A refused address: `error` is read-only, so a step fails to fill it.
+    flow.email.value = 'not-an-address'
+    await flow.sendCode()
     await nextTick()
 
     expect([...seen.keys()].sort()).toEqual([...names].sort())

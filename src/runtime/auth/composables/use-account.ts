@@ -2,9 +2,10 @@ import type { FunctionReference } from 'convex/server'
 import { computed, inject, type ComputedRef } from 'vue'
 import { ConvexAuthStateKey, useAction, useMutation } from 'nuxt-convex-module/client'
 import type { AccountDeletion, AccountExport, AccountExportStatus } from '../../../convex/auth/account/index'
-import { useActionState } from '../../core/utils/action-state'
+import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
-import { absentQuery, useLiveQuery } from '../../core/utils/live-query'
+import { useLiveQuery } from '../../core/utils/live-query'
+import { combineState } from '../../core/utils/state'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { useAuthSession } from '../utils/auth-session'
 
@@ -52,6 +53,8 @@ export interface UseAccountReturn {
   confirmation: ComputedRef<string>
   /** `true` while the session or the export is still being read. */
   isLoading: ComputedRef<boolean>
+  /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
   /**
    * The deletion waiting out its grace period, live: `{ requestedAt,
    * deletesAt }` (epoch ms), or `null` when none is scheduled and when
@@ -133,16 +136,14 @@ export function useAccount(options: UseAccountOptions = {}): UseAccountReturn {
   const signedOut = computed(() => state == null || !state.isAuthenticated.value)
   const authLoading = computed(() => state != null && state.isLoading.value)
 
-  const read = api.getAccountExport
-    ? useLiveQuery(api.getAccountExport, () => (signedOut.value ? 'skip' : {}))
-    : absentQuery<AccountExportStatus | null>()
-  const readDeletion = api.getAccountDeletion
-    ? useLiveQuery(api.getAccountDeletion, () => (signedOut.value ? 'skip' : {}))
-    : absentQuery<AccountDeletion | null>()
+  const read = useLiveQuery(api.getAccountExport, () => (signedOut.value ? 'skip' : {}))
+  const readDeletion = useLiveQuery(api.getAccountDeletion, () => (signedOut.value ? 'skip' : {}))
   const runExport = api.exportAccountData ? useAction(api.exportAccountData) : null
   const runCancel = api.cancelAccountDeletion ? useMutation(api.cancelAccountDeletion) : null
-  const { isPending, failure, run } = useActionState(() => signedOut.value)
+  const actions = useActions({ signedOut: () => signedOut.value })
+  const { isPending, run } = actions
 
+  const combined = combineState({ reads: [read, readDeletion], session: { isLoading: authLoading }, actions: actions })
   return {
     latestExport: computed(() => {
       if (authLoading.value) return undefined
@@ -165,9 +166,10 @@ export function useAccount(options: UseAccountOptions = {}): UseAccountReturn {
       if (signedOut.value || !api.getAccountDeletion) return null
       return readDeletion.data.value
     }),
-    isLoading: computed(() => authLoading.value || (!signedOut.value && (read.isLoading.value || readDeletion.isLoading.value))),
+    isLoading: combined.isLoading,
+    isReady: combined.isReady,
     isPending,
-    error: computed(() => (signedOut.value ? null : failure.value ?? read.error.value ?? readDeletion.error.value)),
+    error: combined.error,
     // Silent here: the session's own run already told the `backend:error` hook.
     updateProfile: fields => run(() => auth.updateUser(fields), { silent: true }),
     exportData: () => run(async () => {

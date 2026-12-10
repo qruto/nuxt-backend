@@ -1,6 +1,7 @@
 import { computed, type ComputedRef, ref, toValue, type MaybeRefOrGetter } from 'vue'
 import { useMutation } from 'nuxt-convex-module/client'
-import { useActionState } from '../../core/utils/action-state'
+import { useActions } from '../../core/utils/actions'
+import { defineBindings } from '../../core/utils/bindings'
 import { useApiNamespace } from '../../core/utils/namespace'
 import type { AccountApi } from './use-account'
 import { type LabelGroupOverrides, useLabels } from '../../core/composables/use-labels'
@@ -19,9 +20,9 @@ export interface UseKeepAccountReturn {
   keep: () => Promise<void>
   labels: ReturnType<typeof useLabels<'deletion'>>
   bind: {
-    keep: ComputedRef<Record<string, unknown>>
-    status: ComputedRef<Record<string, unknown>>
-    error: ComputedRef<Record<string, unknown>>
+    readonly keep: Record<string, unknown>
+    readonly status: Record<string, unknown>
+    readonly error: Record<string, unknown>
   }
 }
 
@@ -38,7 +39,9 @@ export function useKeepAccount(token: MaybeRefOrGetter<string | undefined>, over
   const api = useApiNamespace<AccountApi>('account')
   const labels = useLabels('deletion', () => toValue(overrides))
   const runKeep = api?.cancelAccountDeletion ? useMutation(api.cancelAccountDeletion) : null
-  const { isPending, failure, run } = useActionState()
+  const actions = useActions()
+  const { isPending, run } = actions
+  const failure = actions.error
   const outcome = ref<'kept' | 'nothing' | null>(null)
 
   const state = computed<KeepAccountState>(() => {
@@ -63,11 +66,11 @@ export function useKeepAccount(token: MaybeRefOrGetter<string | undefined>, over
     if (canceled !== null) outcome.value = canceled ? 'kept' : 'nothing'
   }
 
-  const bind: UseKeepAccountReturn['bind'] = {
-    keep: computed(() => ({ 'type': 'button', 'data-deletion': 'keep', 'aria-disabled': state.value === 'pending' || state.value === 'kept' || undefined, 'onClick': keep })),
-    status: computed(() => ({ 'role': 'status', 'aria-live': 'polite', 'data-deletion': 'status' })),
-    error: computed(() => ({ 'role': 'alert', 'data-deletion': 'error' })),
-  }
+  const bind: UseKeepAccountReturn['bind'] = defineBindings({
+    keep: () => ({ 'type': 'button', 'data-deletion': 'keep', 'aria-disabled': state.value === 'pending' || state.value === 'kept' || undefined, 'onClick': keep }),
+    status: () => ({ 'role': 'status', 'aria-live': 'polite', 'data-deletion': 'status' }),
+    error: () => ({ 'role': 'alert', 'data-deletion': 'error' }),
+  })
 
   return { state, error, announcement, keep, labels, bind }
 }

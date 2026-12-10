@@ -1,7 +1,7 @@
 import { computed, getCurrentInstance, getCurrentScope, onMounted, onScopeDispose, ref, useId, watch, type ComputedRef, type Ref } from 'vue'
 import { AUTOFILL_FIELD, AUTOFILL_RENEW_MS } from '../client/passkey-ceremony'
-import { quietly } from '../../core/utils/action-state'
-import { checkEmail, invalidInput, stepRunner } from '../utils/auth-steps'
+import { quietly } from '../../core/utils/actions'
+import { checkEmail, invalidInput, stepState } from '../utils/auth-steps'
 import { useActiveLocale } from '../../core/utils/active-locale'
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
 import { onLastSignInSettled } from '../utils/last-sign-in'
@@ -132,14 +132,14 @@ export interface UseLoginFlowReturn {
   /**
    * Why the last step failed, or `null`: `invalid_input` on `email` for an
    * address `validateEmail` refused, `rate_limited`, `forbidden` with reason
-   * `banned` for a banned account, … Set it to `null` to clear it.
+   * `banned` for a banned account, … `reset()` clears it.
    */
-  error: Ref<BackendError | null>
+  error: ComputedRef<BackendError | null>
   /**
    * Seconds until a rate-limited step can be retried, for a countdown next
    * to `error`; `null` when the last failure was not a rate limit or gave no wait.
    */
-  retryAfter: Ref<number | null>
+  retryAfter: ComputedRef<number | null>
   /** Whether the current email passes `validateEmail`. */
   emailValid: ComputedRef<boolean>
   /** Sign in with a passkey already saved on this device, through the browser's passkey prompt. */
@@ -262,16 +262,13 @@ export function useLoginFlow(options: UseLoginFlowOptions = {}): UseLoginFlowRet
   const access = useApiNamespace<AccessApiRefs>('access')
   const checkInvite = access?.checkInvite ? useMutation(access.checkInvite) : null
   const recovering = ref(false)
-  const pending = ref(false)
-  const error = ref<BackendError | null>(null)
-  const retryAfter = ref<number | null>(null)
 
   const validate = (value: string): true | string | undefined => checkEmail(options.validateEmail, value)
   const emailValid = computed(() => validate(email.value) === true)
 
   const trimmedEmail = () => email.value.trim()
 
-  const { run, clearError, refuse } = stepRunner({ pending, error, retryAfter })
+  const { isPending, error, retryAfter, run, clearError, refuse } = stepState()
   // A switch between the app's code and a backup code starts the field again.
   watch(withBackupCode, () => {
     twoFactorCode.value = ''
@@ -371,7 +368,7 @@ export function useLoginFlow(options: UseLoginFlowOptions = {}): UseLoginFlowRet
         void offerAutofill()
       }
       // The passkey the person picked was refused: say why, where they are.
-      else refuse(failureOf(cause))
+      else void refuse(cause)
     }
     finally {
       if (offer === mine) {
@@ -546,14 +543,13 @@ export function useLoginFlow(options: UseLoginFlowOptions = {}): UseLoginFlowRet
     age.value = ''
     trustDevice.value = false
     waitlist.value = null
-    pending.value = false
   }
 
   const { t, errorMessage } = useLabels('auth')
   const id = getCurrentInstance() ? useId() : `bk-login-${++flows}`
   const bind = loginBindings({
     step,
-    isPending: pending,
+    isPending,
     error,
     lastMethod: auth.lastSignInMethod,
     email,
@@ -579,7 +575,7 @@ export function useLoginFlow(options: UseLoginFlowOptions = {}): UseLoginFlowRet
     trustDevice,
     waitlist,
     passkeyRequired: computed(() => recovering.value),
-    isPending: computed(() => pending.value),
+    isPending,
     error,
     retryAfter,
     emailValid,

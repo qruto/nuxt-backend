@@ -2,6 +2,7 @@ import { computed, type ComputedRef, type MaybeRefOrGetter, ref, toValue } from 
 import { busyAttributes } from '../../core/a11y'
 import { alertDevice, type SignInAlert, type SignInAlertsApi, useSignInAlertsState } from '../components/account/security-alerts'
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
+import { defineBindings } from '../../core/utils/bindings'
 import { DATE_AND_TIME, formatDate } from '../../core/utils/format'
 import { type LabelGroupOverrides, useLabels, type UseLabelsReturn } from '../../core/composables/use-labels'
 import { type SessionInfo, type SessionsApi, useSessions } from './use-sessions'
@@ -20,6 +21,8 @@ export interface UseSignInAlertsReturn {
   alerts: ComputedRef<SignInAlert[] | undefined>
   /** `true` until the first read lands. */
   isLoading: ComputedRef<boolean>
+  /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
+  isReady: ComputedRef<boolean>
   /** `true` while `signOut` runs. */
   isPending: ComputedRef<boolean>
   /** Why the last sign-out failed, else why the alerts could not be read, else `null`. A sign-out clears its own failure when the next one starts. */
@@ -42,22 +45,21 @@ export interface UseSignInAlertsReturn {
   labels: UseLabelsReturn<'security'>
   /**
    * Attribute bindings, with the accessibility attributes, for markup of
-   * your own. `root`, `status` and `error` are computed refs: spread their
-   * `.value` (`v-bind="alerts.bind.root.value"`). `alert` and `signOut` are
-   * functions of one alert that return its attributes as a plain object
-   * (`v-bind="alerts.bind.signOut(alert)"`).
+   * your own. Spread `root`, `status` and `error` as they are
+   * (`v-bind="alerts.bind.root"`); `alert` and `signOut` are functions of
+   * one alert that return its attributes (`v-bind="alerts.bind.signOut(alert)"`).
    */
   bind: {
     /** The list: `data-alerts="root"`, busy while the alerts load or a sign-out runs. */
-    root: ComputedRef<Record<string, unknown>>
+    readonly root: Record<string, unknown>
     /** One alert's row: `data-state` says a new device or the recovery code. */
     alert: (alert: SignInAlert) => Record<string, unknown>
     /** One alert's sign-out button: its click, `aria-disabled` while it signs out, named after the device and the time. */
     signOut: (alert: SignInAlert) => Record<string, unknown>
     /** A polite live region, always in the page: put `status` in it. */
-    status: ComputedRef<Record<string, unknown>>
+    readonly status: Record<string, unknown>
     /** An alert for `error`: render it while `error` is set, with `labels.errorMessage(error)` in it. */
-    error: ComputedRef<Record<string, unknown>>
+    readonly error: Record<string, unknown>
   }
 }
 
@@ -81,13 +83,13 @@ const keyOf = (alert: SignInAlert) => `${alert.at}:${alert.sessionId ?? ''}`
  * const { t } = signIns.labels
  * </script>
  * <template>
- *   <ul v-bind="signIns.bind.root.value">
+ *   <ul v-bind="signIns.bind.root">
  *     <li v-for="alert in signIns.alerts.value" :key="`${alert.at}:${alert.sessionId ?? ''}`" v-bind="signIns.bind.alert(alert)">
  *       {{ signIns.sentence(alert) }}
  *       <button v-if="signIns.canSignOut(alert)" v-bind="signIns.bind.signOut(alert)">{{ t('alertSignOut') }}</button>
  *     </li>
  *   </ul>
- *   <p v-bind="signIns.bind.status.value">{{ signIns.status.value }}</p>
+ *   <p v-bind="signIns.bind.status">{{ signIns.status.value }}</p>
  * </template>
  * ```
  */
@@ -128,6 +130,7 @@ export function useSignInAlerts(options: UseSignInAlertsOptions = {}): UseSignIn
   return {
     alerts: read.alerts,
     isLoading: read.isLoading,
+    isReady: read.isReady,
     isPending,
     error,
     device,
@@ -138,10 +141,10 @@ export function useSignInAlerts(options: UseSignInAlertsOptions = {}): UseSignIn
     signOut,
     status,
     labels,
-    bind: {
-      root: computed(() => ({ 'data-alerts': 'root', 'aria-busy': read.isLoading.value || isPending.value ? 'true' : undefined })),
-      alert: alert => ({ 'data-alerts': 'alert', 'data-state': alert.recovery ? 'recovery' : 'new-device' }),
-      signOut: (alert) => {
+    bind: defineBindings({
+      root: () => ({ 'data-alerts': 'root', 'aria-busy': read.isLoading.value || isPending.value ? 'true' : undefined }),
+      alert: (alert: SignInAlert) => ({ 'data-alerts': 'alert', 'data-state': alert.recovery ? 'recovery' : 'new-device' }),
+      signOut: (alert: SignInAlert) => {
         const pending = signingOut.value === keyOf(alert)
         return {
           'type': 'button',
@@ -153,8 +156,8 @@ export function useSignInAlerts(options: UseSignInAlertsOptions = {}): UseSignIn
           },
         }
       },
-      status: computed(() => ({ 'role': 'status', 'aria-live': 'polite', 'data-alerts': 'status' })),
-      error: computed(() => ({ 'role': 'alert', 'data-alerts': 'error' })),
-    },
+      status: () => ({ 'role': 'status', 'aria-live': 'polite', 'data-alerts': 'status' }),
+      error: () => ({ 'role': 'alert', 'data-alerts': 'error' }),
+    }),
   }
 }

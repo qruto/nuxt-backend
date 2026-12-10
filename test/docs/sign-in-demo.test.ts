@@ -16,8 +16,8 @@ import { component, NuxtLink } from './sfc'
 
 const auth = vi.hoisted(() => ({ current: undefined as unknown }))
 vi.mock('#hub/auth-session', () => ({ useAuthSession: () => auth.current }))
-// The flow's runner keeps its failures off the app's error hook; there is no app here.
-vi.mock('../../src/runtime/core/utils/action-state', () => ({ quietly: <T>(start: () => T): T => start() }))
+// The flow's steps run on the one action engine, which finds no Nuxt app here: no error hook to tell.
+vi.mock('../../src/runtime/core/utils/error-hook', () => ({ useErrorHook: () => () => {} }))
 // No hydration to follow either: the page opened where it opened.
 vi.mock('../../src/runtime/auth/utils/last-sign-in', () => ({ onLastSignInSettled: () => {} }))
 // The app's language, from @nuxtjs/i18n: the demo has none.

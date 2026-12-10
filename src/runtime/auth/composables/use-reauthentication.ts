@@ -1,10 +1,10 @@
-import { computed, getCurrentInstance, inject, nextTick, onBeforeUnmount, ref, watch, type ComputedRef, type Ref } from 'vue'
+import { computed, effectScope, getCurrentInstance, inject, nextTick, onBeforeUnmount, ref, watch, type ComputedRef, type Ref } from 'vue'
 import { tryUseNuxtApp } from '#imports'
 import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
 import { REAUTHENTICATE_HEADER, type SignInMethod } from '../../../convex/core/constants.js'
 import { backendError } from '../../../convex/core/errors.js'
 import { unwrapAuth } from '../utils/auth-result'
-import { stepRunner } from '../utils/auth-steps'
+import { type StepState, stepState } from '../utils/auth-steps'
 import { type BackendError, getBackendError } from '../../core/utils/backend-error'
 import { useLastSignInState } from '../utils/last-sign-in'
 import { useAuthSession } from '../utils/auth-session'
@@ -45,9 +45,9 @@ export interface UseReauthenticationReturn {
    * (`invalid_input` on `passkey`), a wrong code, another account's passkey
    * (`forbidden`, reason `other_account`), a rate limit.
    */
-  error: Ref<BackendError | null>
+  error: ComputedRef<BackendError | null>
   /** Seconds until a rate-limited step can be retried; `null` otherwise. */
-  retryAfter: Ref<number | null>
+  retryAfter: ComputedRef<number | null>
   /** Sign in again with a passkey on this device. Never rejects: a failure stays in `error`. */
   withPasskey: () => Promise<void>
   /** Email a code to the account's own address → `verify-code`. Never rejects. */
@@ -82,9 +82,7 @@ interface Coordinator {
   required: Ref<boolean>
   step: Ref<ReauthenticationStep>
   otp: Ref<string>
-  pending: Ref<boolean>
-  error: Ref<BackendError | null>
-  retryAfter: Ref<number | null>
+  steps: StepState
   waiting: Array<{ resolve: () => void, reject: (reason: unknown) => void }>
   /** The prompts on the page (dialogs, and components with `prompt: true`), oldest first: only the oldest dialog opens. */
   prompts: Ref<number[]>
@@ -101,9 +99,8 @@ function createCoordinator(): Coordinator {
     required: ref(false),
     step: ref<ReauthenticationStep>('choose'),
     otp: ref(''),
-    pending: ref(false),
-    error: ref<BackendError | null>(null),
-    retryAfter: ref<number | null>(null),
+    // The app's, not the first caller's: it outlives the component that made it.
+    steps: effectScope(true).run(stepState)!,
     waiting: [],
     prompts: ref([]),
     outcome: null,
@@ -136,8 +133,7 @@ function settle(state: Coordinator, outcome: 'confirmed' | 'cancelled'): void {
   state.required.value = false
   state.step.value = 'choose'
   state.otp.value = ''
-  state.error.value = null
-  state.retryAfter.value = null
+  state.steps.clearError()
   for (const waiter of waiting) {
     if (outcome === 'confirmed') waiter.resolve()
     else waiter.reject(cancelled())
@@ -228,7 +224,7 @@ export function useReauthentication(options: UseReauthenticationOptions = {}): U
   if (options.prompt) registerPrompt(state)
   const connection = inject(ConvexAuthStateKey, null)
   const lastMethod = useLastSignInState()
-  const { run, clearError } = stepRunner(state)
+  const { run, clearError } = state.steps
 
   const email = computed(() => {
     const address = (auth.user.value as { email?: unknown } | null)?.email
@@ -325,9 +321,9 @@ export function useReauthentication(options: UseReauthenticationOptions = {}): U
     step: state.step,
     email,
     otp: state.otp,
-    isPending: computed(() => state.pending.value),
-    error: state.error,
-    retryAfter: state.retryAfter,
+    isPending: state.steps.isPending,
+    error: state.steps.error,
+    retryAfter: state.steps.retryAfter,
     withPasskey,
     sendCode,
     verifyCode,
