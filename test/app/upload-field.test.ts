@@ -6,6 +6,8 @@ import { backendError } from '#hub/errors'
 import { createBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
 import UploadField from '../../src/runtime/data/components/UploadField.vue'
 import { useShareLink } from '../../src/runtime/data/composables/use-share-link'
+import { type UseUploadFieldReturn, useUploadField } from '../../src/runtime/data/composables/use-upload-field'
+import { diagnostics } from '../../src/runtime/core/utils/diagnostics'
 
 // <UploadField> and useShareLink over the backend mock, the way an app tests
 // a page with an upload or a share button: the upload goes to the URL
@@ -251,6 +253,51 @@ const ShareStrip = defineComponent({
       share.error.value ? h('p', { role: 'alert' }, share.error.value.message) : null,
     ])
   },
+})
+
+describe('useUploadField, on the backend mock', () => {
+  /** The field's state from a component that calls it as an app's own markup would. */
+  async function withField(...args: Parameters<typeof useUploadField>): Promise<UseUploadFieldReturn> {
+    let field: UseUploadFieldReturn | undefined
+    await mountSuspended(defineComponent({
+      setup() {
+        field = useUploadField(...args)
+        return () => h('div')
+      },
+    }))
+    return field!
+  }
+
+  it('takes the claim first and the options second, and resolves pick with the claimed id', async () => {
+    const claim = vi.fn(async () => null)
+    const claimed = vi.fn()
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const enabled = diagnostics.enabled
+    diagnostics.enabled = true
+    const field = await withField(claim, { onClaimed: claimed })
+    diagnostics.enabled = enabled
+    expect(await field.pick(photo())).toBe('kg2upload')
+    expect(claim).toHaveBeenCalledWith('kg2upload')
+    expect(claimed).toHaveBeenCalledWith('kg2upload')
+    expect(field.storageId.value).toBe('kg2upload')
+    expect(field.error.value).toBeNull()
+    expect(warned).not.toHaveBeenCalled()
+    warned.mockRestore()
+  })
+
+  it('warns in development when handed the claim inside an object, the 0.6 call shape', async () => {
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const enabled = diagnostics.enabled
+    diagnostics.enabled = true
+    try {
+      await withField({ claim: async () => null } as never)
+    }
+    finally {
+      diagnostics.enabled = enabled
+    }
+    expect(warned).toHaveBeenCalledWith(expect.stringContaining('useUploadField() takes its subject first, as useUploadField(claim, options)'))
+    warned.mockRestore()
+  })
 })
 
 describe('useShareLink, on the backend mock', () => {

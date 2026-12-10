@@ -338,6 +338,34 @@ describe('useSessions', () => {
     expect(sessions.error.value?.code).toBe('unavailable')
   })
 
+  it('keeps an action\'s newer failure while the read re-emits the failure it already had', async () => {
+    sessionRows.value = new ConvexError({ code: 'unauthenticated' })
+    const sessions = withSessions()
+    revokeSessionMutation.mockRejectedValueOnce(new ConvexError({ code: 'rate_limited', retryAfter: 1000 }))
+    await sessions.revoke('s-other').catch(() => {})
+    expect(sessions.error.value?.code).toBe('rate_limited')
+    // The same failure again, as a new object: the read is still failing, nothing new happened to it.
+    sessionRows.value = new ConvexError({ code: 'unauthenticated' })
+    await nextTick()
+    expect(sessions.error.value?.code).toBe('rate_limited')
+  })
+
+  it('clears the read\'s failure once it recovers, and takes over again only when it fails anew', async () => {
+    sessionRows.value = new ConvexError({ code: 'unauthenticated' })
+    const sessions = withSessions()
+    expect(sessions.error.value?.code).toBe('unauthenticated')
+    sessionRows.value = rows
+    await nextTick()
+    expect(sessions.error.value).toBeNull()
+    expect(sessions.sessions.value?.map(session => session.id)).toEqual(['s-current', 's-other'])
+    revokeSessionMutation.mockRejectedValueOnce(new ConvexError({ code: 'rate_limited', retryAfter: 1000 }))
+    await sessions.revoke('s-other').catch(() => {})
+    expect(sessions.error.value?.code).toBe('rate_limited')
+    sessionRows.value = new ConvexError({ code: 'unavailable', service: 'backend', reason: 'unexpected' })
+    await nextTick()
+    expect(sessions.error.value?.code).toBe('unavailable')
+  })
+
   it('says what to export when revokeSession is missing', async () => {
     const sessions = withSessions({ listSessions: 'auth:listSessions' } as never)
     await expect(sessions.revoke('s-other')).rejects.toThrow('needs `revokeSession`')

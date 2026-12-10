@@ -138,8 +138,8 @@ describe('the client field renames', () => {
       skips: ['const { sessions, error } = useSessions()', 'const listErrors = []'],
     },
     'useFlag(key, options)': {
-      finds: ['const { isEnabled } = useFlag(\'beta\')', 'useFlag(key, { server: false })'],
-      skips: ['const flags = useAdminFlags()'],
+      finds: ['const { isEnabled } = useFlag(\'beta\')', 'const { isEnabled, isLoading } = await useFlag(key, { server: false })', 'await useFlag(\'beta\')', 'if (useFlag(\'beta\').isEnabled.value) open()'],
+      skips: ['const flags = useAdminFlags()', 'const isBeta = useFlag(\'beta\')', 'const isBeta = useFlag(key, { server: false })', 'if (useFlag(\'beta\').value) open()', 'const { error } = useSessions()'],
     },
     'useAdmin()': {
       finds: ['const admin = useAdmin({ search })', 'const { users, ban } = useAdmin()'],

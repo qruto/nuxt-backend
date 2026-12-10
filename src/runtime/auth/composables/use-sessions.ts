@@ -116,10 +116,12 @@ export function useSessions(options: UseSessionsOptions = {}): UseSessionsReturn
   const actions = useActions({ signedOut: () => signedOut.value })
   const { isPending, run } = actions
 
-  // The latest failure wins: a read that fails after an action did says why
-  // the list is gone, not why the action was refused.
-  watch(() => read.error.value, (failure) => {
-    if (failure) actions.clear()
+  // The latest failure wins: a read that starts failing after an action did
+  // says why the list is gone, not why the action was refused. Only the
+  // turn from no failure to one counts: the read re-emits its failure as a
+  // new object, which must not clear an action's newer one.
+  watch(() => read.error.value !== null, (failing) => {
+    if (failing) actions.clear()
   })
   const combined = combineState({ reads: [read], session: { isLoading: authLoading }, actions: actions })
   return {

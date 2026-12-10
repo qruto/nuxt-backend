@@ -592,7 +592,7 @@
         "composables/**/*.ts",
         "layouts/**/*.vue"
       ],
-      "match": "\\buseFlag\\b",
+      "match": "\\{[^}]*\\b(?:isEnabled|isLoading|error)\\b[^}]*\\}\\s*=\\s*(?:await\\s+)?useFlag\\(|\\bawait\\s+useFlag\\(|\\buseFlag\\([^()]*(?:\\([^()]*\\)[^()]*)*\\)\\.(?:isEnabled|isLoading|error)\\b",
       "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
     },
     {
