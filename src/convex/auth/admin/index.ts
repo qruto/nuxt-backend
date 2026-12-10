@@ -152,7 +152,7 @@ export interface AdminWorkspaceDetail {
 /** A page request, as `paginationOptsValidator` takes it. */
 type PaginationArgs = typeof paginationOptsValidator.type
 
-/** The public reads `backend/admin.ts` re-exports, behind `useAdmin` and the admin console. */
+/** The public reads `backend/admin.ts` re-exports, behind `useAdminDirectory` and the admin console. */
 export interface AdminApi {
   /**
    * A page of accounts, newest first; `search` keeps those whose address
@@ -322,7 +322,7 @@ function boundedPage(options: PaginationArgs): PaginationArgs {
  *
  * const admin = setupAdmin(components)
  *
- * // The reads behind useAdmin and the admin console (/admin).
+ * // The reads behind useAdminDirectory and the admin console (/admin).
  * export const { listUsers, getUser, listWorkspaces, getWorkspace } = admin.api
  * ```
  *
