@@ -8,7 +8,7 @@ import { execBinary, packageManagerOf, runScript, type PackageManager } from './
 import { adoptBackendDevScript } from './cli/dev'
 import { packageDir } from './dirs'
 import { backendFileName } from './backend-file'
-import { onLayout06 } from './cli/upgrade/layout'
+import { onLayout06, runsConvexAuth } from './cli/upgrade/layout'
 import { recordPnpmSkillsDenial, pnpmWorkspaceMessage, type PnpmWorkspaceAction } from './pnpm-workspace'
 import { ensureDefaultLayout, ensureIndexPage, mountPagesInAppComponent, scaffoldBackendFiles } from './scaffold'
 
@@ -121,6 +121,7 @@ function declarePeer(rootDir: string, name: string, field: 'dependencies' | 'dev
  * dependency. A file that exists is never touched without `force`.
  */
 export function setUpProject(rootDir: string, { force = false, agents = true, print }: { force?: boolean, agents?: boolean, print: (line: string) => void }): ProjectSetup {
+  if (runsConvexAuth(rootDir)) print('[nuxt-backend] This app runs Convex Auth: init writes none of the package\'s backend files, which are Better Auth\'s.')
   if (onLayout06(rootDir)) print(`[nuxt-backend] This app has the 0.6 layout, a file per domain: init leaves its functions directory as it is. \`npx nuxt-backend upgrade\` moves it to ${backendFileName(rootDir)}.`)
   const created = scaffoldBackendFiles(rootDir, { force, log: print })
   if (writeEnvExample(rootDir, force, print)) created.push('.env.example')
