@@ -1,4 +1,4 @@
-import { actionGeneric, type Auth, type GenericActionCtx, type GenericDataModel } from 'convex/server'
+import type { Auth, GenericActionCtx, GenericDataModel } from 'convex/server'
 import type { GenericId } from 'convex/values'
 import type { SpendReservation } from '../billing/index.js'
 import { BILLING_ACCESS } from '../billing/context.js'
@@ -62,7 +62,7 @@ function limitRefusal(limit: string, retryAfter: number | undefined, detail: str
  * settle what was spent (or release on failure) after, and fire the balance
  * hooks once a settle lands.
  */
-export function createMetering({ config, billing, rateLimiter, cache, refuseAi, streamTimeout, requests, moderation, recordCost, routing }: AiContext) {
+export function createMetering({ config, billing, rateLimiter, cache, refuseAi, streamTimeout, requests, moderation, recordCost, routing, fn }: AiContext) {
   /**
    * Check a metered definition where it is made, so a bad model id or rate
    * fails the push rather than a call.
@@ -409,8 +409,13 @@ export function createMetering({ config, billing, rateLimiter, cache, refuseAi, 
 
   const meteredAction: Ai['meteredAction'] = (definition) => {
     checkDefinition(definition, 'ai.meteredAction')
-    return actionGeneric({
+    // A metered call spends the caller's credits, so it is theirs alone: a visit is refused.
+    return fn.action('ai.meteredAction', {
+      policy: { access: 'user', sensitive: true },
+      // It spends its own named limit (`ai` by default) before anything is counted, not `write`.
+      limit: false,
       args: definition.args,
+      returns: definition.returns,
       // Loose internal typing: precise arg types live on MeteredActionConfig;
       // the open `Args` generic fights Convex's conditional args-array types.
       handler: (async (ctx: GenericActionCtx<GenericDataModel>, args: Record<string, unknown>) => {

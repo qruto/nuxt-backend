@@ -1,6 +1,5 @@
 import { type FunctionReference, type GenericActionCtx, type GenericDataModel, paginationOptsValidator } from 'convex/server'
 import { v } from 'convex/values'
-import { DEFAULT_ADMIN_ROLES } from '../core/constants.js'
 import { logBackend } from '../core/log.js'
 import { type AdapterFindOne, type Administrators, createAccessReads, isAdministratorNow } from '../core/policy.js'
 import { callerId, packagedBuilders } from '../core/packaged.js'
@@ -70,8 +69,7 @@ export type RecordCost = ReturnType<typeof costRecorder>
  * a decision's statement of reasons, for the person it was about or an
  * administrator, `null` to anyone else.
  */
-export function costsApi(components: AiComponents): AiApi {
-  const administrators: Administrators = { roles: DEFAULT_ADMIN_ROLES, userIds: [] }
+export function costsApi(components: AiComponents, administrators: Administrators): AiApi {
   // The builders and the reads touch no auth table until the first call: setupAi itself reads none.
   const fn = packagedBuilders({ components: components as never, administrators })
   let reads: ReturnType<typeof createAccessReads> | undefined

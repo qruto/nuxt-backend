@@ -1518,10 +1518,11 @@ The words of a notification kind of the app's own, under its type without `app.`
 ### EmailOptions
 
 ```ts
-type EmailOptions = Omit<SetupEmailOptions, "paths" | "brand" | "labels">;
+type EmailOptions = Omit<SetupEmailOptions, "paths" | "brand" | "labels" | "adminRoles" | "adminUserIds">;
 ```
 
 Email, the `email` key of `defineBackend`: templates, topics, the theme.
+Its administrators, like every domain's, are the `admin` key's `adminRoles` and `adminUserIds`.
 
 ***
 

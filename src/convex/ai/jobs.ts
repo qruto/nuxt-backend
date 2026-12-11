@@ -8,19 +8,14 @@ import {
   type GenericMutationCtx,
   type GenericQueryCtx,
   getFunctionName,
-  internalActionGeneric,
-  internalMutationGeneric,
   makeFunctionReference,
-  mutationGeneric,
   paginationOptsValidator,
-  queryGeneric,
   type RegisteredAction,
   type RegisteredMutation,
   type RegisteredQuery,
 } from 'convex/server'
-import { type ObjectType, type PropertyValidators, v } from 'convex/values'
+import { type Infer, type ObjectType, type PropertyValidators, v } from 'convex/values'
 import type { ComponentApi } from '../components/backend/_generated/component.js'
-import { DEFAULT_ADMIN_ROLES } from '../core/constants.js'
 import { backendError, getBackendError } from '../core/errors.js'
 import {
   budgetPeriod,
@@ -39,7 +34,8 @@ import {
   windowStartOf,
 } from './jobs-policy.js'
 import { logBackend } from '../core/log.js'
-import { type Administrators, createAccessReads, isAdministratorNow, requireAdministratorInPerson } from '../core/policy.js'
+import { callerId } from '../core/packaged.js'
+import { createAccessReads, isAdministratorNow, requireAdministratorInPerson } from '../core/policy.js'
 import { setupAudit } from '../events/index.js'
 import type { SpendReservation } from '../billing/index.js'
 import { BILLING_ACCESS, BILLING_METERS, BILLING_TO } from '../billing/context.js'
@@ -53,6 +49,7 @@ import { type AiImageModel, meteredImageModel } from './images.js'
 import { settledAmount } from './metering.js'
 import { meteredModel, type ModelCall, modelIdOf, modelRefusal, requireModelId, routeModel } from './models.js'
 import { provenVisitor } from '../core/visitor.js'
+import { vAdminJobPage, vJobView, vQueueOverview } from './validators.js'
 import { imageStore, type ImageStoreContext, type JobProvenance, type ProvenanceRefs } from './provenance/index.js'
 
 export type { JobTier } from './jobs-policy.js'
@@ -663,7 +660,7 @@ export function defineJobQueue(components: JobQueueComponents, options: DefineJo
   const modelDefaults = new Map(models.map(({ model, ...limit }) => [model, limit]))
 
   const reads = createAccessReads(backend.adapter.findOne as never)
-  const administrators: Administrators = { roles: DEFAULT_ADMIN_ROLES, userIds: [] }
+  const { administrators, fn } = context
   const audit = backend.audit ? setupAudit(components as never) : undefined
   const record = async (ctx: Ctx, event: Parameters<NonNullable<typeof audit>['recordBackendEvent']>[1]): Promise<void> => {
     try {
@@ -775,7 +772,8 @@ export function defineJobQueue(components: JobQueueComponents, options: DefineJo
         }
       },
     }) as unknown as { _handler: (ctx: Ctx, args: Record<string, unknown>) => Promise<unknown> }
-    return internalMutationGeneric({
+    return fn.mutation('jobs.define', {
+      policy: { access: 'internal' },
       args: {
         workflowId: v.optional(v.string()),
         generationNumber: v.optional(v.number()),
@@ -842,7 +840,8 @@ export function defineJobQueue(components: JobQueueComponents, options: DefineJo
     if (!(Number.isFinite(timeout) && timeout > 0 && timeout < policy.stallAfter)) {
       throw new TypeError(`[nuxt-backend] jobs.step: \`timeout\` is a number of ms above 0 and below the queue's \`stallAfter\` (${policy.stallAfter}), or the job would be failed as stalled while its step still runs.`)
     }
-    return internalActionGeneric({
+    return fn.action('jobs.step', {
+      policy: { access: 'internal' },
       args: { ...definition.args, queuedJob: v.optional(v.object({ id: v.string(), attempt: v.number() })) },
       returns: v.any(),
       handler: async (ctx, { queuedJob, ...args }): Promise<StepOutcome> => {
@@ -1190,7 +1189,8 @@ export function defineJobQueue(components: JobQueueComponents, options: DefineJo
     }
   }
 
-  const runQueue = internalMutationGeneric({
+  const runQueue = fn.mutation('jobs.runQueue', {
+    policy: { access: 'internal' },
     args: {
       op: v.optional(v.union(v.literal('pick'), v.literal('progress'), v.literal('claim'))),
       jobId: v.optional(v.string()),
@@ -1375,7 +1375,8 @@ export function defineJobQueue(components: JobQueueComponents, options: DefineJo
     }
   }
 
-  const billJob = internalActionGeneric({
+  const billJob = fn.action('jobs.billJob', {
+    policy: { access: 'internal' },
     args: {
       op: v.union(v.literal('charge'), v.literal('hold'), v.literal('refund'), v.literal('moderate')),
       jobId: v.string(),
@@ -1434,8 +1435,11 @@ export function defineJobQueue(components: JobQueueComponents, options: DefineJo
     return { ...view, provenance: { models: job.usage?.models ?? [], finishedAt: job.endedAt ?? job.joinedAt, inputs } }
   }
 
-  const getJob = queryGeneric({
+  // A job for who started it, the workspace that pays and an administrator; `null` for anyone else.
+  const getJob = fn.query('jobs.getJob', {
+    policy: { access: 'user' },
     args: { jobId: v.string() },
+    returns: v.union(vJobView, v.null()),
     handler: async (ctx, { jobId }): Promise<JobView | null> => {
       const identity = await ctx.auth.getUserIdentity()
       const job = identity ? await ctx.runQuery(queue.get, { jobId }) as JobRow | null : null
@@ -1490,16 +1494,18 @@ export function defineJobQueue(components: JobQueueComponents, options: DefineJo
     return was
   }
 
-  const cancelJob = mutationGeneric({
+  // Stopping a job is a way out: it spends no `write`, so a drained bucket never keeps a spend running.
+  const cancelJob = fn.mutation('jobs.cancelJob', {
+    policy: { access: 'user' },
+    limit: false,
     args: { jobId: v.string(), refund: v.optional(v.boolean()) },
     returns: v.null(),
     handler: async (ctx, { jobId, refund }) => {
-      const identity = await ctx.auth.getUserIdentity()
-      if (!identity) throw backendError('unauthenticated', {}, '[nuxt-backend] Sign in to cancel a job.')
+      const caller = await callerId(ctx)
       const job = await ctx.runQuery(queue.get, { jobId }) as JobRow | null
-      if (!job || !await mayCancel(ctx, job, identity.subject)) throw backendError('forbidden', { reason: 'not_allowed' }, '[nuxt-backend] cancelJob: this job is not yours to cancel.')
+      if (!job || !await mayCancel(ctx, job, caller)) throw backendError('forbidden', { reason: 'not_allowed' }, '[nuxt-backend] cancelJob: this job is not yours to cancel.')
       if (refund) await requireAdministrator(ctx, 'cancelJob({ refund })')
-      await cancelLive(ctx, job, identity.subject, refund === true)
+      await cancelLive(ctx, job, caller, refund === true)
       return null
     },
   })
@@ -1512,27 +1518,31 @@ export function defineJobQueue(components: JobQueueComponents, options: DefineJo
     return await cancelLive(ctx, job, caller ?? APP_OWNER, cancelOptions.refund === true)
   }
 
-  const getQueue = queryGeneric({
+  // The Queue tab: for administrators in person, refused (`forbidden`) to anyone else.
+  const getQueue = fn.query('jobs.getQueue', {
+    policy: { access: 'admin' },
     args: {},
+    returns: vQueueOverview,
     handler: async (ctx) => {
-      if (!await isAdmin(ctx, 'getQueue')) return null
-      const { guests, ...overview } = await ctx.runQuery(queue.overview, { policy, models }) as { guests: { running: number, waiting: number } }
+      const { guests, ...overview } = await ctx.runQuery(queue.overview, { policy, models }) as Omit<Infer<typeof vQueueOverview>, 'pausedAi' | 'guests'> & { guests: { running: number, waiting: number } }
       // The guest jobs' count, once the queue takes guests (`defineJobQueue({ guest })`).
       return { ...overview, guests: guest ? guests : null, pausedAi: await paused(ctx, 'ai') }
     },
   })
 
-  const listJobs = queryGeneric({
+  const listJobs = fn.query('jobs.listJobs', {
+    policy: { access: 'admin' },
     args: { paginationOpts: paginationOptsValidator, deadLetters: v.optional(v.boolean()) },
+    returns: vAdminJobPage,
     handler: async (ctx, { paginationOpts, deadLetters }) => {
-      if (!await isAdmin(ctx, 'listJobs')) return { page: [], isDone: true, continueCursor: '' }
       const page = await ctx.runQuery(queue.list, defined({ paginationOpts, deadLetters: deadLetters || undefined })) as { page: JobRow[], isDone: boolean, continueCursor: string }
       return { ...page, page: page.page.map(adminViewOf) }
     },
   })
 
   const vNullable = v.optional(v.union(v.number(), v.null()))
-  const setQueue = mutationGeneric({
+  const setQueue = fn.mutation('jobs.setQueue', {
+    policy: { access: 'admin', recentSignIn: true },
     args: {
       paused: v.optional(v.boolean()),
       concurrency: vNullable,
@@ -1541,7 +1551,7 @@ export function defineJobQueue(components: JobQueueComponents, options: DefineJo
     },
     returns: v.null(),
     handler: async (ctx, change) => {
-      const actor = await requireAdministrator(ctx, 'setQueue')
+      const actor = await callerId(ctx)
       checkConcurrency(change.concurrency)
       const tier = change.tier && tierChangeOf(policy, change.tier)
       const model = change.model && modelChangeOf(change.model, await ctx.runQuery(queue.modelLimit, { model: change.model.id, ...defaultsOf(change.model.id) }))
@@ -1565,11 +1575,12 @@ export function defineJobQueue(components: JobQueueComponents, options: DefineJo
     return true
   }
 
-  const retryJob = mutationGeneric({
+  const retryJob = fn.mutation('jobs.retryJob', {
+    policy: { access: 'admin', recentSignIn: true },
     args: { jobId: v.string() },
     returns: v.null(),
     handler: async (ctx, { jobId }) => {
-      const actor = await requireAdministrator(ctx, 'retryJob')
+      const actor = await callerId(ctx)
       const job = await ctx.runQuery(queue.get, { jobId }) as JobRow | null
       if (!job?.deadLetter || job.status !== 'failed') throw backendError('invalid_input', { field: 'jobId', reason: 'not_dead_letter' }, '[nuxt-backend] retryJob: only a failed job in the dead letters goes back in line.')
       if (refundInFlight(job)) throw backendError('invalid_input', { field: 'jobId', reason: 'refund_pending' }, '[nuxt-backend] retryJob: this job\'s refund is still on its way. Retry it once the refund lands.')
@@ -1590,11 +1601,11 @@ export function defineJobQueue(components: JobQueueComponents, options: DefineJo
     },
   })
 
-  const discardJob = mutationGeneric({
+  const discardJob = fn.mutation('jobs.discardJob', {
+    policy: { access: 'admin', recentSignIn: true },
     args: { jobId: v.string() },
     returns: v.null(),
     handler: async (ctx, { jobId }) => {
-      await requireAdministrator(ctx, 'discardJob')
       await ctx.runMutation(queue.discard, { jobId })
       return null
     },

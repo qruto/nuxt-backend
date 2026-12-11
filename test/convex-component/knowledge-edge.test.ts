@@ -212,10 +212,10 @@ describe('a document', () => {
 })
 
 describe('who may use a store', () => {
-  test('signed out, or outside any workspace, reads an empty library and may add nothing', async () => {
+  test('signed out is refused; outside any workspace reads an empty library and may add nothing', async () => {
     const t = testApp()
     const loner = await asUser(t, { workspace: false })
-    expect(await t.query(store.documents, { paginationOpts: firstPage })).toEqual({ page: [], isDone: true, continueCursor: '' })
+    expect(await refusal(t.query(store.documents, { paginationOpts: firstPage }))).toMatchObject({ code: 'unauthenticated' })
     expect(await loner.query(store.documents, { paginationOpts: firstPage })).toEqual({ page: [], isDone: true, continueCursor: '' })
     expect(await refusal(t.mutation(store.add, { title: 'Notes', text: 'x' }))).toMatchObject({ code: 'unauthenticated' })
     expect(await refusal(loner.mutation(store.add, { title: 'Notes', text: 'x' }))).toMatchObject({ code: 'forbidden', data: { reason: 'no_workspace' } })

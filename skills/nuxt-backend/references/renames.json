@@ -921,6 +921,31 @@
     },
     {
       "release": "0.7.0",
+      "kind": "option",
+      "from": "adminRoles",
+      "to": "admin: { adminRoles, adminUserIds }",
+      "change": "renamed",
+      "section": "One file, `backend.ts`, wires the backend",
+      "note": "and `adminUserIds` leave each domain's options for one list under `admin`, which the console tabs, the event trail, flags, the webhook log, AI's costs and job queue and the `admin` builder all read; `email`, `events`, `access` and `ai` take neither key",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#one-file-backendts-wires-the-backend"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "option",
+      "from": "meteredAction",
+      "to": "meteredAction",
+      "change": "reshaped",
+      "section": "Every function is `api.backend.<name>`, named for what it does",
+      "note": "takes `{ args, returns, handler }`: `returns` is required, as on the `user`, `member` and `admin` builders: Convex checks every answer against it",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts"
+      ],
+      "match": "\\bmeteredAction\\(",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#every-function-is-apibackendname-named-for-what-it-does"
+    },
+    {
+      "release": "0.7.0",
       "kind": "export",
       "from": "FunctionDeclaration",
       "to": "FunctionDeclaration",

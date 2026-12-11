@@ -44,6 +44,7 @@ const store = ai.meteredAction({
   meter: false,
   model: 'test/image',
   args: { shape: v.string(), bytes: v.optional(v.bytes()), inputs: v.optional(v.any()), sourceType: v.optional(v.any()) },
+  returns: v.id('_storage'),
   handler: async (ctx, { shape, bytes, inputs, sourceType }) => {
     const raw = bytes ? new Uint8Array(bytes) : PNG
     const file = shape === 'bytes'
@@ -60,6 +61,7 @@ const store = ai.meteredAction({
 const unattributed = ai.meteredAction({
   meter: false,
   args: {},
+  returns: v.id('_storage'),
   handler: async ctx => ctx.storeImage(PNG),
 })
 const provenanceOf = queryGeneric({ args: { storageId: v.string() }, handler: async (ctx, { storageId }) => ai.provenanceOf(ctx, storageId) })

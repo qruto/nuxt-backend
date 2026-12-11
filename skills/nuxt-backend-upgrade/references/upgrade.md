@@ -68,6 +68,7 @@ agent files and skills.
 | `setupAccount` | `defineBackend({ account })` | removed | the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'` |
 | `setupAdmin` | `defineBackend({ admin })` | removed | the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'` |
 | `setupWebhooks` | — | removed | the webhook delivery log needs no setup: `listAdminWebhooks` and `replayWebhook` arrive through the star |
+| `adminRoles` | `admin: { adminRoles, adminUserIds }` | renamed | and `adminUserIds` leave each domain's options for one list under `admin`, which the console tabs, the event trail, flags, the webhook log, AI's costs and job queue and the `admin` builder all read; `email`, `events`, `access` and `ai` take neither key |
 
 ## [Nineteen import paths, one per domain](https://nuxt-backend.dev/docs/ship/releases/upgrade#nineteen-import-paths-one-per-domain)
 
@@ -131,6 +132,7 @@ agent files and skills.
 
 | Was | Now | Change | Note |
 |---|---|---|---|
+| `meteredAction` | `meteredAction` | reshaped | takes `{ args, returns, handler }`: `returns` is required, as on the `user`, `member` and `admin` builders: Convex checks every answer against it |
 | `FunctionDeclaration` | `FunctionDeclaration` | reshaped | drops `impersonation`: while an administrator impersonates, every `admin`, `sensitive` and `recentSignIn` policy refuses, and nothing else can. The builders it declares for take `{ args, returns, handler }`, `returns` required by type (`FunctionBuilder`) |
 | `impersonation: 'refused'` | `sensitive: true` | renamed | beside a function's `args`; `impersonation: 'allowed'` goes, as every function not `admin`, `sensitive` or `recentSignIn` lets a visit in. `billing.requireEntity` keeps its own `impersonation` |
 | `withFeature(key)` | `feature: key` | renamed | beside `args` of a `user` or `member` function: `member.query({ feature: 'reports', args, handler })` |

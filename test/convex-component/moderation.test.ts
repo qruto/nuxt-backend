@@ -115,6 +115,7 @@ const appSchema = defineSchema({
 const check = ai.meteredAction({
   meter: false,
   args: { text: v.optional(v.string()), images: v.optional(v.array(v.string())), require: v.optional(v.boolean()) },
+  returns: v.any(),
   handler: async (ctx, { text, images, require }) => {
     if (require) {
       await ai.requireSafe(ctx, { text, images })
@@ -126,11 +127,13 @@ const check = ai.meteredAction({
 const checkTextOnly = textOnly.meteredAction({
   meter: false,
   args: { images: v.array(v.string()), text: v.optional(v.string()) },
+  returns: v.any(),
   handler: async (ctx, { images, text }) => textOnly.moderate(ctx, { images, text }),
 })
 const checkById = byId.meteredAction({
   meter: false,
   args: { text: v.string() },
+  returns: v.null(),
   handler: async (ctx, { text }) => {
     await byId.requireSafe(ctx, { text })
     return null
@@ -188,6 +191,7 @@ const caption = ai.meteredAction({
   meter: false,
   moderate: ({ prompt }) => ({ text: prompt }),
   args: { prompt: v.string() },
+  returns: v.number(),
   handler: async () => ++captioned,
 })
 /** An upload, as the browser would leave it: stored by the component, unclaimed by the app. */
@@ -202,6 +206,7 @@ const upload = mutationGeneric({
 const readBytes = ai.meteredAction({
   meter: false,
   args: { storageId: v.string() },
+  returns: v.union(v.number(), v.null()),
   handler: async (ctx, { storageId }) => (await storage.bytes(ctx, storageId))?.length ?? null,
 })
 

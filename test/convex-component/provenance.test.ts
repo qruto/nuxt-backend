@@ -144,11 +144,13 @@ const cover = ai.meteredAction({
   meter: false,
   model: 'test/image',
   args: { kind: v.union(v.literal('png'), v.literal('gif')), composite: v.optional(v.boolean()) },
+  returns: v.id('_storage'),
   handler: async (ctx, { kind, composite }) => ctx.storeImage(kind === 'png' ? new Blob([PNG], { type: 'image/png' }) : new Blob([GIF], { type: 'image/gif' }), composite ? { sourceType: 'composite' } : {}),
 })
 const unprovenanced = plain.meteredAction({
   meter: false,
   args: {},
+  returns: v.id('_storage'),
   handler: async ctx => ctx.storeImage(PNG),
 })
 

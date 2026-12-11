@@ -344,6 +344,9 @@ export const reportTables = {
 /** A job's status in the queue. */
 export const vJobStatus = v.union(v.literal('queued'), v.literal('running'), v.literal('done'), v.literal('failed'), v.literal('canceled'))
 
+/** How far a running job is: steps done of the total, and what it does now. */
+export const vJobProgress = v.object({ done: v.number(), total: v.number(), label: v.optional(v.string()) })
+
 /** A queued job's credit hold: the reservation `reserveCredits({ hold })` made, as plain data. */
 export const vJobHold = v.object({
   externalId: v.string(),
@@ -433,7 +436,7 @@ export const jobTables = {
     workflowId: v.optional(v.string()),
     /** Attempts of its steps, the throttled ones included. */
     attempts: v.number(),
-    progress: v.optional(v.object({ done: v.number(), total: v.number(), label: v.optional(v.string()) })),
+    progress: v.optional(vJobProgress),
     result: v.optional(v.any()),
     /** Why it failed, as a catalog error payload: what the person sees. */
     error: v.optional(v.any()),

@@ -6,7 +6,10 @@ import { costRecorder, type RecordCost } from './costs.js'
 import { type ModelRouting, requireModelId, routingOf } from './models.js'
 import { createModeration, type FlagRefs, type Moderation } from './moderation.js'
 import { backendEnvironment } from '../core/delivery.js'
+import { DEFAULT_ADMIN_ROLES } from '../core/constants.js'
 import { backendError } from '../core/errors.js'
+import type { Administrators } from '../core/policy.js'
+import { packagedBuilders, type PackagedBuilders } from '../core/packaged.js'
 import { type PauseCheck, pauseCheck, refusePaused } from '../flags/pauses.js'
 
 /**
@@ -46,6 +49,14 @@ export interface AiContext {
   moderation: Moderation
   /** Record what a run's model calls cost, against who made it: the Costs tab and the AI spend alert read it. */
   recordCost: RecordCost
+  /** Who counts as an administrator: `setupAi`'s `adminRoles` and `adminUserIds`. */
+  administrators: Administrators
+  /**
+   * The package's builder, over these administrators and this limiter: the
+   * app's chats, stores, streams, metered actions and job queue are built
+   * by it, each with its policy and its return validator.
+   */
+  fn: PackagedBuilders
   /** The gateways a `provider/model` id goes through, in order, and the region its calls are pinned to (`setupAi`'s `gateway` and `inferenceRegion`). */
   routing: ModelRouting
 }
@@ -92,5 +103,8 @@ export function createAiContext(components: AiComponents, config: SetupAiConfig)
     await refusePaused(paused, ctx, 'ai')
   }
 
-  return { config, billing, rateLimiter, pts, requests, cache, paused, refuseAi, corsOrigin, streamTimeout, streamRegistry, moderation, recordCost, routing }
+  const administrators: Administrators = { roles: config.adminRoles ?? DEFAULT_ADMIN_ROLES, userIds: config.adminUserIds ?? [] }
+  // The builders touch no auth table until the first call: setupAi itself reads none.
+  const fn = packagedBuilders({ components: components as never, administrators, rateLimiter: rateLimiter as never })
+  return { config, billing, rateLimiter, pts, requests, cache, paused, refuseAi, corsOrigin, streamTimeout, streamRegistry, moderation, recordCost, routing, administrators, fn }
 }

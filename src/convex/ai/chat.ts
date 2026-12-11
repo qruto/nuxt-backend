@@ -5,11 +5,8 @@ import {
   type GenericDataModel,
   type GenericMutationCtx,
   type GenericQueryCtx,
-  internalActionGeneric,
   makeFunctionReference,
-  mutationGeneric,
   paginationOptsValidator,
-  queryGeneric,
   type RegisteredAction,
   type RegisteredMutation,
   type RegisteredQuery,
@@ -23,6 +20,7 @@ import type { AiContext } from './context.js'
 import type { AiMetering } from './metering.js'
 import { failedRun, type ModelCall, modelRefusal, refusalRouting, requireModelId, routeModel } from './models.js'
 import { estimateCost, finalizeCost, isReportedCost, requireReportedCost } from './pricing.js'
+import { vChatMessagePage, vChatThread } from './validators.js'
 import type { Knowledge } from './knowledge.js'
 import { KNOWLEDGE_SEARCH } from './knowledge.js'
 import { backendError } from '../core/errors.js'
@@ -216,7 +214,7 @@ function quotedPassages(passages: ReadonlyArray<{ text: string, document: { titl
  * schedules.
  */
 export function createChats(context: AiContext, metering: AiMetering, agentComponent: unknown) {
-  const { config, billing, rateLimiter, refuseAi, routing } = context
+  const { config, billing, rateLimiter, refuseAi, routing, fn } = context
   const { prepare, closeSpend, releaseMetered, armRelease, modelPicker } = metering
   const rows = context.requests as unknown as ThreadRefs
   const agentRefs = agentComponent as AgentRefs
@@ -278,8 +276,11 @@ export function createChats(context: AiContext, metering: AiMetering, agentCompo
       return row && row.chat === name && row.owner === caller.owner && row.userId === caller.userId ? row : null
     }
 
-    const threads = queryGeneric({
+    // A person's own threads, read where a visit reads them too; writing is theirs alone.
+    const threads = fn.query('chat.threads', {
+      policy: { access: 'user' },
       args: {},
+      returns: v.array(vChatThread),
       handler: async (ctx): Promise<ChatThread[]> => {
         const caller = await ownerFor(ctx, 'read')
         if (!caller) return []
@@ -288,8 +289,10 @@ export function createChats(context: AiContext, metering: AiMetering, agentCompo
       },
     })
 
-    const messages = queryGeneric({
+    const messages = fn.query('chat.messages', {
+      policy: { access: 'user' },
       args: { threadId: v.string(), paginationOpts: paginationOptsValidator },
+      returns: vChatMessagePage,
       handler: async (ctx, { threadId, paginationOpts }) => {
         const empty = { page: [] as ChatMessage[], isDone: true, continueCursor: '' }
         const caller = await ownerFor(ctx, 'read')
@@ -322,8 +325,12 @@ export function createChats(context: AiContext, metering: AiMetering, agentCompo
       },
     })
 
-    const send = mutationGeneric({
+    const send = fn.mutation('chat.send', {
+      policy: { access: 'user', sensitive: true },
+      // It spends its own named limit (`ai` by default) before anything is counted, not `write`.
+      limit: false,
       args: { text: v.string(), threadId: v.optional(v.string()) },
+      returns: v.string(),
       handler: async (ctx, args): Promise<string> => {
         const text = requireText(args.text)
         const caller = (await ownerFor(ctx, 'write'))!
@@ -380,8 +387,10 @@ export function createChats(context: AiContext, metering: AiMetering, agentCompo
       }
     }
 
-    const remove = mutationGeneric({
+    const remove = fn.mutation('chat.remove', {
+      policy: { access: 'user', sensitive: true },
       args: { threadId: v.string() },
+      returns: v.null(),
       handler: async (ctx, { threadId }): Promise<null> => {
         const caller = (await ownerFor(ctx, 'write'))!
         const row = await ownThread(ctx, threadId, caller)
@@ -392,7 +401,8 @@ export function createChats(context: AiContext, metering: AiMetering, agentCompo
       },
     })
 
-    const reply = internalActionGeneric({
+    const reply = fn.action('chat.reply', {
+      policy: { access: 'internal' },
       args: {
         threadId: v.string(),
         promptMessageId: v.string(),
@@ -402,6 +412,7 @@ export function createChats(context: AiContext, metering: AiMetering, agentCompo
         reservation: v.any(),
         usage: v.any(),
       },
+      returns: v.null(),
       handler: async (ctx, args): Promise<null> => {
         const reservation = args.reservation as SpendReservation
         const usage = args.usage as MeteredUsage

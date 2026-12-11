@@ -12,9 +12,9 @@
  */
 import type { Presence } from '@convex-dev/presence'
 import { v } from 'convex/values'
-import { type FunctionReference, type GenericMutationCtx, type GenericDataModel, mutationGeneric, queryGeneric, type RegisteredMutation, type RegisteredQuery } from 'convex/server'
+import type { FunctionReference, GenericMutationCtx, GenericDataModel, RegisteredMutation, RegisteredQuery } from 'convex/server'
 import { backendError } from '../core/errors.js'
-import { ownCaller } from '../core/policy.js'
+import { callerId, packagedBuilders } from '../core/packaged.js'
 
 /** The presence component's handle, `components.presence`. */
 type PresenceComponent = ConstructorParameters<typeof Presence>[0]
@@ -112,6 +112,9 @@ function loadedPresence(component: PresenceComponent): Presence {
   })
 }
 
+/** One person in a room, as `list` answers it ({@link RoomMember}). */
+const vRoomMember = v.object({ userId: v.string(), online: v.boolean(), lastDisconnected: v.number(), name: v.optional(v.string()), image: v.optional(v.string()) })
+
 /** The fewest and most heartbeat intervals the server accepts, in milliseconds. */
 const INTERVAL = { min: 1_000, max: 5 * 60_000 }
 /** The longest room id: a document's id or a key of the app's own. */
@@ -139,11 +142,18 @@ export function setupPresence(components: PresenceComponents, options: SetupPres
   const limit = options.limit ?? 50
   if (!Number.isInteger(limit) || limit < 1 || limit > 200) throw new TypeError('[nuxt-backend] setupPresence({ limit }): a whole number from 1 to 200.')
   const findUser = components.backend.adapter.findOne
+  // The builders touch no auth table until the first call: setupPresence itself reads none.
+  const fn = packagedBuilders({ components: components as never })
 
-  const heartbeat = mutationGeneric({
+  // Being in a room is the person's own: an administrator acting as them is refused, and shows up nowhere.
+  const heartbeat = fn.mutation('presence:heartbeat', {
+    policy: { access: 'user', sensitive: true },
+    // A heartbeat beats every few seconds while a room is open: it spends no `write`.
+    limit: false,
     args: { roomId: v.string(), userId: v.string(), sessionId: v.string(), interval: v.number() },
+    returns: v.object({ roomToken: v.string(), sessionToken: v.string() }),
     handler: async (ctx, { roomId, userId, sessionId, interval }) => {
-      const caller = await ownCaller(ctx, 'presence:heartbeat')
+      const caller = await callerId(ctx)
       if (userId !== caller) throw backendError('forbidden', { reason: 'presence_user' }, '[nuxt-backend] presence:heartbeat: a heartbeat counts the signed-in account only.')
       if (!roomId || roomId.length > ROOM_ID_MAX) throw backendError('invalid_input', { field: 'roomId' }, `[nuxt-backend] presence:heartbeat: a room id of 1 to ${ROOM_ID_MAX} characters.`)
       if (!sessionId || sessionId.length > 128) throw backendError('invalid_input', { field: 'sessionId' }, '[nuxt-backend] presence:heartbeat: a session id of 1 to 128 characters.')
@@ -155,11 +165,13 @@ export function setupPresence(components: PresenceComponents, options: SetupPres
     },
   })
 
-  const list = queryGeneric({
+  // A token outlives the sign-in that earned it: names and pictures go to a signed-in caller only, in person.
+  const list = fn.query('presence:list', {
+    policy: { access: 'user', sensitive: true },
     args: { roomToken: v.string() },
+    returns: v.array(vRoomMember),
     handler: async (ctx, { roomToken }): Promise<RoomMember[]> => {
-      // A token outlives the sign-in that earned it: names and pictures go to a signed-in caller only.
-      const caller = await ownCaller(ctx, 'presence:list')
+      const caller = await callerId(ctx)
       // The token is the room's, shared by everyone in it, and outlives a removal: the caller must still be in the room.
       const people = await presence.list(ctx, roomToken, limit)
       const inRoom = (rows: typeof people) => rows.some(row => row.userId === caller)
@@ -179,8 +191,11 @@ export function setupPresence(components: PresenceComponents, options: SetupPres
     },
   })
 
-  const disconnect = mutationGeneric({
+  // The session token is the capability: a tab that closes after its sign-in ended still leaves the room.
+  const disconnect = fn.mutation('presence:disconnect', {
+    policy: { access: 'public' },
     args: { sessionToken: v.string() },
+    returns: v.null(),
     handler: async (ctx, { sessionToken }) => presence.disconnect(ctx, sessionToken),
   })
 

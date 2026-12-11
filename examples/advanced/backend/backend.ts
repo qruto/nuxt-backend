@@ -122,6 +122,7 @@ export const onSignup = backend.workflows.define({
 export const transform = backend.ai.meteredAction({
   meter: 'credits',
   args: { prompt: v.string() },
+  returns: v.object({ echo: v.string(), chargedTo: v.string() }),
   handler: async (ctx, { prompt }) => ({ echo: prompt.toUpperCase(), chargedTo: ctx.usage.entityId }),
 })
 

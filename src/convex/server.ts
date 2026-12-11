@@ -28,6 +28,7 @@ import { setupBilling } from './billing/index.js'
 import { type ReferralComponents, type Referrals, setupReferrals, type SetupReferralsOptions } from './billing/referrals/index.js'
 import type { BillingComponents, BillingEvent, SetupBillingConfig } from './billing/types/setup.js'
 import type { Billing } from './billing/types/surface.js'
+import { DEFAULT_ADMIN_ROLES } from './core/constants.js'
 import { dormant, DORMANT_ROUTES } from './core/dormant.js'
 import { nameFunctionsUnderBackend } from './core/function-names.js'
 import { createFunctions, type FunctionsComponents } from './core/functions.js'
@@ -150,7 +151,11 @@ export interface BackendOptions extends BackendConfig {
   auth?: AuthOptions
   /** Account data: export, erasure, consents. */
   account?: AccountOptions
-  /** The admin console. With `reports`, the content duties: the report functions exist once it is set. */
+  /**
+   * The admin console. With `reports`, the content duties: the report functions exist once it is set.
+   * Its `adminRoles` and `adminUserIds` name the administrators of every domain: the console's tabs,
+   * the event trail, flags, the webhook log, AI's costs and job queue, and the `admin` builder's roles.
+   */
   admin?: AdminOptions
   /** Email: templates, topics, the theme. */
   email?: EmailOptions
@@ -368,6 +373,15 @@ function emailFunctions(api: Email['api'], options: BackendOptions['email']): ob
 }
 
 /**
+ * Who counts as an administrator, named once under `admin`: every console
+ * read, the AI costs and the job queue, the event trail, flags and the
+ * webhook log let the same people in.
+ */
+function administratorsOf(admin: AdminOptions | undefined): { adminRoles: string[], adminUserIds: string[] } {
+  return { adminRoles: [...(admin?.adminRoles ?? DEFAULT_ADMIN_ROLES)], adminUserIds: [...(admin?.adminUserIds ?? [])] }
+}
+
+/**
  * The whole backend, from one call in `backend/backend.ts`. With no options:
  * sign-in by email code and passkey, accounts, the admin console, email
  * (codes print in the dev console without a key), events, notifications,
@@ -409,13 +423,14 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   const builders: BackendBuilders = options.builders ?? { query: queryGeneric, mutation: mutationGeneric, action: actionGeneric }
   const { paths, brand, labels } = options
   const configured = configuredDomains(options)
+  const administrators = administratorsOf(options.admin)
 
   const limits = setupRateLimiter(components, checkedLimits(options.limits))
   const limiter = limits as AnyLimiter
   const workflows = setupWorkflows(components)
-  const email = setupEmail(components, { ...options.email, paths, brand, labels, rateLimiter: limiter })
+  const email = setupEmail(components, { ...options.email, ...administrators, paths, brand, labels, rateLimiter: limiter })
   const notifications = setupNotifications(components, { ...options.notifications, email, paths, rateLimiter: limiter })
-  const events = setupAudit(components, { ...options.events, notifications, rateLimiter: limiter })
+  const events = setupAudit(components, { ...options.events, ...administrators, notifications, rateLimiter: limiter })
   // An optional domain is built only once its key is here. Building billing
   // reads the deployment's env (`BILLING_PROVIDER`, the provider's keys), and
   // an app without billing must not fail its push over a variable it never uses.
@@ -424,7 +439,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   const ownBilling = billing ? { billing } : {}
   const account = setupAccount(components, { ...options.account, audit: events, ...ownBilling, email, paths, rateLimiter: limiter })
   const { questions, rule } = accessParts(options.access)
-  const access = setupAccess(components, { ...rule, audit: events, email, paths, rateLimiter: limiter })
+  const access = setupAccess(components, { ...rule, ...administrators, audit: events, email, paths, rateLimiter: limiter })
   const waitlist = setupWaitlist(components, { questions, access, email, paths, rateLimiter: limiter })
   const { authComponent, createAuth, ...authApi } = setupAuth<RegisteredDataModel>(components, builders.query, {
     ...options.auth,
@@ -437,13 +452,13 @@ export function defineBackend(options: BackendOptions = {}): Backend {
     ...authHooks(options.hooks ?? {}),
   })
   // One shared limiter: a `user` or a `member` write spends `write`.
-  const { authed, workspace, admin: adminTier, setUserRole } = createFunctions<RegisteredDataModel>(builders, { components, ...ownBilling, rateLimiter: limits, limits: { authed: 'write', workspace: 'write' }, limitNames: Object.keys({ ...DEFAULT_LIMITS, ...options.limits }) })
+  const { authed, workspace, admin: adminTier, setUserRole } = createFunctions<RegisteredDataModel>(builders, { components, ...ownBilling, rateLimiter: limits, limits: { authed: 'write', workspace: 'write' }, adminRoles: administrators.adminRoles, limitNames: Object.keys({ ...DEFAULT_LIMITS, ...options.limits }) })
   // The report emails and the appeal link of `admin.reports` go through this call's email and paths.
   const admin = setupAdmin<RegisteredDataModel>(components, { ...options.admin, email, paths, rateLimiter: limiter })
-  const webhooks = setupWebhooks(components)
-  const flags = setupFlags(components, { flags: checkedFlags(options.flags), audit: events, ...ownBilling })
+  const webhooks = setupWebhooks(components, administrators)
+  const flags = setupFlags(components, { flags: checkedFlags(options.flags), audit: events, ...ownBilling, ...administrators })
   const storage = setupStorage<RegisteredDataModel>(components, { ...options.storage, ...ownBilling, rateLimiter: limiter })
-  const ai = billing && configured.has('ai') ? setupAi(components, { ...options.ai, billing, rateLimiter: limits } as SetupAiConfig) : undefined
+  const ai = billing && configured.has('ai') ? setupAi(components, { ...options.ai, ...administrators, billing, rateLimiter: limits } as SetupAiConfig) : undefined
   const referrals = billing && configured.has('referrals') ? setupReferrals(components, { ...options.referrals, billing }) : undefined
   // With no billing nothing starts a free plan: an entity made outside the auth routes queues no function by name.
   if (!billing) onEntityCreated(createAuth, async () => {})

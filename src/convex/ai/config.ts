@@ -1,5 +1,5 @@
 import type { actionGeneric, FunctionReference, GenericActionCtx, GenericDataModel, httpActionGeneric, queryGeneric, RegisteredQuery } from 'convex/server'
-import type { ObjectType, PropertyValidators } from 'convex/values'
+import type { ObjectType, PropertyValidators, Validator } from 'convex/values'
 import type { PersistentTextStreaming } from '@convex-dev/persistent-text-streaming'
 import type { RateLimitConfig } from '@convex-dev/rate-limiter'
 import type { LanguageModel } from 'ai'
@@ -322,6 +322,10 @@ export interface SetupAiConfig {
   rateLimiter?: AiRateLimiter
   /** CORS origin for the stream endpoint. Defaults to the `SITE_URL` env var. */
   cors?: { origin?: string }
+  /** The app-wide roles that read what AI cost and run the job queue's console, read fresh. Default `['admin']`. */
+  adminRoles?: readonly string[]
+  /** The accounts that read what AI cost and run the job queue's console by id, whatever their role. */
+  adminUserIds?: readonly string[]
   /**
    * A per-entity credit budget on top of the call-rate limit. Requires
    * `rateLimiter` (it is enforced through it).
@@ -585,6 +589,8 @@ export interface MeteredActionConfig<Args extends PropertyValidators, Result = u
    */
   moderate?: (args: ObjectType<Args>) => ModerationInput & Pick<ModerationSubject, 'subject' | 'stage'>
   args: Args
+  /** What the handler answers, as a validator: required, as on every function of yours. `v.null()` for nothing. */
+  returns: Validator<Result, 'required', string>
   handler: (ctx: GenericActionCtx<GenericDataModel> & MeteredContext, args: ObjectType<Args>) => Promise<Result>
 }
 

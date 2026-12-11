@@ -103,7 +103,7 @@ const EXPECTED: Record<string, string> = {
   dismissActivation: 'user+sensitive',
   dismissAnnouncement: 'user+sensitive',
   emailInvitations: 'internal',
-  enableShareLink: 'user',
+  enableShareLink: 'user+sensitive',
   endAnnouncement: 'admin+recentSignIn',
   eraseAccountData: 'internal',
   exportAccountData: 'user+sensitive',

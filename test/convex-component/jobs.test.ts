@@ -108,7 +108,9 @@ const billing = {
 } as unknown as Billing
 
 const rateLimiter = setupRateLimiter(components as never)
-const ai = setupAi(components as never, { billing, rateLimiter })
+// Administrators named by id, as `defineBackend({ admin: { adminUserIds } })` hands them to setupAi: filled as a test goes.
+const namedAdministrators: string[] = []
+const ai = setupAi(components as never, { billing, rateLimiter, adminUserIds: namedAdministrators })
 const jobs = defineJobQueue(components as never, {
   ai,
   concurrency: 2,
@@ -544,13 +546,30 @@ describe('the admin side', () => {
     expect(person!.input).toBeGreaterThan(0)
   })
 
+  test('an account named by id is an administrator here, whatever its role: the costs and the queue answer it', async () => {
+    const t = testApp()
+    const named = await asUser(t)
+    expect(await refusal(named.query(ref.getCosts, { since: Date.now() - DAY }))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
+    expect(await refusal(named.query(ref.getQueue, {}))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
+
+    namedAdministrators.push(named.userId)
+    try {
+      expect(await named.query(ref.getCosts, { since: Date.now() - DAY })).toMatchObject({ runs: 0 })
+      expect(await named.query(ref.getQueue, {})).toMatchObject({ concurrency: 2, paused: false })
+      expect(await named.query(ref.listJobs, { paginationOpts: { numItems: 10, cursor: null } })).toMatchObject({ page: [], isDone: true })
+    }
+    finally {
+      namedAdministrators.length = 0
+    }
+  })
+
   test('setQueue is for administrators, and refuses what the queue cannot take', async () => {
     const t = testApp()
     const ada = await asUser(t)
     const admin = await asUser(t, { role: 'admin' })
 
     expect(await refusal(ada.mutation(ref.setQueue, { paused: true }))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
-    expect(await ada.query(ref.getQueue, {})).toBeNull()
+    expect(await refusal(ada.query(ref.getQueue, {}))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
 
     expect(await refusal(admin.mutation(ref.setQueue, { tier: { name: 'standard', dedicated: 1 } }))).toMatchObject({ code: 'invalid_input', data: { field: 'dedicated' } })
     expect(await refusal(admin.mutation(ref.setQueue, { tier: { name: 'priority', budget: { units: 10 } } }))).toMatchObject({ code: 'invalid_input', data: { field: 'budget' } })

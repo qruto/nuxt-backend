@@ -2,7 +2,7 @@ import { createFunctionHandle, type FunctionReference, type GenericActionCtx, ty
 import { v } from 'convex/values'
 import { vCampaignTouch, vRecordedEvent, vSourceView } from '../components/backend/schema.js'
 import type { Activation, ActivationLookup, ActivationView } from './activation.js'
-import { IMPERSONATED_BY_CLAIM } from '../core/constants.js'
+import { DEFAULT_ADMIN_ROLES, IMPERSONATED_BY_CLAIM } from '../core/constants.js'
 import { backendError } from '../core/errors.js'
 import { type AppEventType, type BackendEventData, type BackendEventType, type EventDeliveries, eventProblem, type EventRow } from './catalog.js'
 import { type CampaignTouch, isEventKind, SOURCE_DETAIL_MAX } from './funnel.js'
@@ -141,7 +141,7 @@ export interface AuditApi {
   listActivity: RegisteredQuery<'public', { paginationOpts: PaginationArgs }, Promise<AuditPage | null>>
   /** The active workspace's activity, for its owners and admins (`workspaceRoles`), read fresh. `null` for anyone else. */
   listWorkspaceActivity: RegisteredQuery<'public', { paginationOpts: PaginationArgs }, Promise<AuditPage | null>>
-  /** Every event, for the app's administrators (`adminRoles`), in person. Refused (`forbidden`) to anyone else. */
+  /** Every event, for the app's administrators (`adminRoles` and `adminUserIds`), in person. Refused (`forbidden`) to anyone else. */
   listAllActivity: RegisteredQuery<'public', { paginationOpts: PaginationArgs }, Promise<AuditPage>>
   /**
    * The activation checklist as the caller reads it: each task with whether its event landed, the progress and whether it was dismissed. `null` when nobody is signed in; with no `checklist` set up, a view with no tasks. While an administrator visits the account, the progress reads but `readOnly` is `true`.
@@ -232,7 +232,9 @@ export interface SetupAuditOptions {
   /** The workspace roles that read a workspace's activity (`listWorkspaceActivity`). Default `['owner', 'admin']`. */
   workspaceRoles?: string[]
   /** The app-wide roles that read every event (`listAllActivity`), read fresh. Default `['admin']`. */
-  adminRoles?: string[]
+  adminRoles?: readonly string[]
+  /** The accounts that read every event by id, whatever their role. */
+  adminUserIds?: readonly string[]
   /**
    * The activation checklist `defineActivation` declares: three to seven
    * first tasks, each done when its event is recorded for the person.
@@ -327,7 +329,7 @@ export function setupAudit(components: AuditComponents, options: SetupAuditOptio
   const refs = components.backend as AuditRefs
   const reads = createAccessReads(refs.adapter.findOne)
   const workspaceRoles = options.workspaceRoles ?? WORKSPACE_ROLES
-  const fn = packagedBuilders({ components: components as never, administrators: { roles: options.adminRoles ?? ['admin'], userIds: [] }, rateLimiter: options.rateLimiter })
+  const fn = packagedBuilders({ components: components as never, administrators: { roles: options.adminRoles ?? DEFAULT_ADMIN_ROLES, userIds: options.adminUserIds ?? [] }, rateLimiter: options.rateLimiter })
   if (options.activation !== undefined && !isEventKind(options.activation)) {
     throw new TypeError(`[nuxt-backend] setupAudit: \`activation\` ${options.activation} is no event kind: one of yours under \`app.\` (app.strip_published), or one the package records.`)
   }

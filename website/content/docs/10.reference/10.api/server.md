@@ -405,7 +405,7 @@ dependencies the package now hands over itself.
 | <a id="limits"></a> `limits?` | [`LimitsOptions`](#limitsoptions) | Your limit definitions, merged over `DEFAULT_LIMITS`. Checked when `backend.ts` is evaluated: one that cannot work fails the push, naming the limit. | - |
 | <a id="auth-1"></a> `auth?` | [`AuthOptions`](/docs/reference/api/auth#authoptions) | Sign-in: methods, gates, workspaces. | - |
 | <a id="account-1"></a> `account?` | [`AccountOptions`](/docs/reference/api/auth#accountoptions) | Account data: export, erasure, consents. | - |
-| <a id="admin-1"></a> `admin?` | [`AdminOptions`](/docs/reference/api/auth#adminoptions) | The admin console. With `reports`, the content duties: the report functions exist once it is set. | - |
+| <a id="admin-1"></a> `admin?` | [`AdminOptions`](/docs/reference/api/auth#adminoptions) | The admin console. With `reports`, the content duties: the report functions exist once it is set. Its `adminRoles` and `adminUserIds` name the administrators of every domain: the console's tabs, the event trail, flags, the webhook log, AI's costs and job queue, and the `admin` builder's roles. | - |
 | <a id="email-1"></a> `email?` | [`EmailOptions`](/docs/reference/api/email#emailoptions) | Email: templates, topics, the theme. | - |
 | <a id="notifications-1"></a> `notifications?` | [`NotificationsOptions`](/docs/reference/api/email#notificationsoptions) | Notifications: which events notify, and on which channels. | - |
 | <a id="events"></a> `events?` | [`AuditOptions`](/docs/reference/api/events#auditoptions) | The event trail. | - |

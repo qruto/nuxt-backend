@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, type FunctionReference, makeFunctionReference } from 'convex/server'
+import { v } from 'convex/values'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { backendError, getBackendError } from '#hub/errors'
@@ -36,12 +37,13 @@ const billing = {
 const ai = setupAi(components as never, { billing, rateLimiter: setupRateLimiter(components as never), budget: { units: 100, period: DAY } })
 
 const estimate = 80
-const under = ai.meteredAction({ meter: 'credits', cost: { estimate, finalize: () => 10 }, args: {}, handler: async () => 'ok' })
-const whole = ai.meteredAction({ meter: 'credits', cost: estimate, args: {}, handler: async () => 'ok' })
+const under = ai.meteredAction({ meter: 'credits', cost: { estimate, finalize: () => 10 }, args: {}, returns: v.string(), handler: async () => 'ok' })
+const whole = ai.meteredAction({ meter: 'credits', cost: estimate, args: {}, returns: v.string(), handler: async () => 'ok' })
 const failing = ai.meteredAction({
   meter: 'credits',
   cost: estimate,
   args: {},
+  returns: v.null(),
   handler: async () => {
     throw new Error('The run failed.')
   },

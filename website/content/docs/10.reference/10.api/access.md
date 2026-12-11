@@ -307,7 +307,14 @@ Launch phases, invites and the waitlist, the `access` key of `defineBackend`.
 
 #### Extends
 
-- `Omit`\<`SetupAccessOptions`, `"audit"` \| `"email"` \| `"paths"` \| `"rateLimiter"` \| `"waitlist"`\>
+- `Omit`\<`SetupAccessOptions`, 
+  \| `"audit"`
+  \| `"email"`
+  \| `"paths"`
+  \| `"rateLimiter"`
+  \| `"waitlist"`
+  \| `"adminRoles"`
+  \| `"adminUserIds"`\>
 
 #### Properties
 
@@ -316,8 +323,6 @@ Launch phases, invites and the waitlist, the `access` key of `defineBackend`.
 | <a id="phases-1"></a> `phases?` | readonly [`AccessPhase`](/docs/reference/api/use-access#accessphase)[] | The phases the app goes through, in order: any of `early-access`, `invite-only` and `public`. A new deployment starts on the first. Default: all three. | `Omit.phases` |
 | <a id="domains"></a> `domains?` | readonly `string`[] | Domains whose every address signs up in any phase (the part after `@`, matched exactly): your own team's. | `Omit.domains` |
 | <a id="workspaceinvitations"></a> `workspaceInvitations?` | `number` \| `false` | How many new addresses one account's workspace invitations admit while the app is closed. An account that a workspace invitation admitted admits nobody by its own, so one admitted account can't open the phase to a chain of others. `false`: a workspace invitation is no ticket. Default `10`. | `Omit.workspaceInvitations` |
-| <a id="adminroles"></a> `adminRoles?` | readonly `string`[] | The app-wide roles that run the Access tab, read fresh. Default `['admin']`. | `Omit.adminRoles` |
-| <a id="adminuserids"></a> `adminUserIds?` | readonly `string`[] | Accounts that run the Access tab whatever their role, by id. | `Omit.adminUserIds` |
 | <a id="waitlist-1"></a> `waitlist?` | [`WaitlistOptions`](#waitlistoptions) & `Pick`\<`SetupWaitlistOptions`, `"questions"`\> | The waitlist of the `early-access` phase: the rule its line runs on, and the questions asked beside the address. | - |
 
 ## Type Aliases
