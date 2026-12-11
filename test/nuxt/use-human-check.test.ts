@@ -22,7 +22,7 @@ const SITE_KEY = '1x00000000000000000000AA'
 /** Run the plugin as the app would, with this public runtime config. */
 async function start({ authRoute = '/api/auth', botDetection = false, challengeSiteKey = '' }: { authRoute?: string, botDetection?: boolean, challengeSiteKey?: string }) {
   const config = useRuntimeConfig().public as Record<string, unknown>
-  config.backend = { ...(config.backend as object), authRoute, botDetection, challengeSiteKey }
+  config.backend = { ...(config.backend as object), pages: { auth: authRoute }, botDetection, challengeSiteKey }
   const nuxtApp = useNuxtApp()
   await nuxtApp.runWithContext(() => (plugin as unknown as (app: typeof nuxtApp) => unknown)(nuxtApp))
 }
@@ -75,7 +75,7 @@ describe('the auth client on the app\'s auth route', () => {
     return `${options!.baseURL}${url}`
   }
 
-  it('sends every request to `backend.authRoute`, where the proxy is', async () => {
+  it('sends every request to `backend.pages.auth`, where the proxy is', async () => {
     await start({ authRoute: '/auth/' })
     expect(await sentTo('https://app.test/api/auth')).toBe('https://app.test/auth/get-session')
   })

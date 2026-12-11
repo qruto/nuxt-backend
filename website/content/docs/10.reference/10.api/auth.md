@@ -510,7 +510,7 @@ One of the caller's device sessions, as `listSessions` returns it.
 ### BackendPaths
 
 The app paths the backend links to or serves on, as nuxt.config declares
-them (`backend.authRoute` and `backend.pages`). The Nuxt module writes them
+them (`backend.pages`). The Nuxt module writes them
 to `paths.generated.ts` in the functions directory on every `nuxt prepare`,
 `dev` and `build`, and the scaffold passes that file's `paths` to
 `defineBackendAuthConfig`, `setupAuth`, `setupAccount` and `setupWaitlist`:
@@ -520,7 +520,7 @@ nuxt.config stays the one place an app writes a path.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="authroute"></a> `authRoute` | `string` | The auth routes' base path: the same-origin proxy (`backend.authRoute`), Better Auth's `basePath` and the Convex auth config's JWKS route. |
+| <a id="auth"></a> `auth` | `string` | The auth routes' base path: the same-origin proxy (`backend.pages.auth`), Better Auth's `basePath` and the Convex auth config's JWKS route. |
 | <a id="acceptinvitation"></a> `acceptInvitation` | `string` | The page a workspace invitation email links to (`pages.acceptInvitation`): `{SITE_URL}{path}?id=<invitationId>`. |
 | <a id="keepaccount"></a> `keepAccount` | `string` | The page the "keep my account" link of a scheduled deletion opens (`pages.keepAccount`): `{SITE_URL}{path}?token=…`. |
 | <a id="security"></a> `security` | `string` | The page the `passkeyRecovered` email links to (`pages.security`). |

@@ -67,17 +67,14 @@ const COMPOSABLES: readonly Composable[] = [
  * Expose the SaaS layer as Nuxt auto-imports — one name per concept. The core
  * data composables (`useQuery`, `useMutation`, ...) come from
  * `nuxt-convex-module`; `useAuth` is this package's extended service over
- * the base module's, whose own name {@link hideBaseBrandNames} hides. In
- * Convex Auth mode (`betterAuth: false`) neither `useAuth` nor the
- * Nitro `backendAuth` is registered: both read Better Auth's session, and
- * the base module's `useAuthActions` and `setupConvexAuthNuxt` stand in.
+ * the base module's, whose own name {@link hideBaseBrandNames} hides.
  */
-export function registerSaasComposables(resolver: Resolver, { betterAuth = true }: { betterAuth?: boolean } = {}): void {
-  if (betterAuth) auth.registerSession(resolver)
+export function registerSaasComposables(resolver: Resolver): void {
+  auth.registerSession(resolver)
   ui.registerComponents(resolver)
   for (const { name, from } of COMPOSABLES) {
     const composable = { name, from: resolver.resolve(from) }
     addImports(composable)
   }
-  if (betterAuth) auth.registerBackendAuth(resolver)
+  auth.registerBackendAuth(resolver)
 }

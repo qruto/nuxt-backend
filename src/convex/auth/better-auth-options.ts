@@ -115,7 +115,7 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
   const resolvedAuthConfig = options.authConfig ?? authConfig
   const resolvedAuthOptions = options.authOptions ?? {}
   const paths = resolveBackendPaths(options.paths, 'setupAuth')
-  const resolvedBasePath = paths.authRoute
+  const resolvedBasePath = paths.auth
   // Better Auth needs an explicit baseURL or it warns and derives the origin
   // from each incoming request. The app proxies /api/auth to the Convex site,
   // so default to CONVEX_SITE_URL (always present on a Convex deployment) when

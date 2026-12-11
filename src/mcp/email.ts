@@ -11,7 +11,8 @@
 import { Resend } from 'resend'
 import { z } from 'zod'
 import { DEFAULT_INBOX_ADDRESS, inboxRefusal, readInbox, type InboxReport } from '../cli/inbox'
-import { deploymentBackendEnvironment, readEnvFiles } from '../env-push'
+import { deploymentBackendEnvironment } from '../env-push'
+import { readEnvFiles } from '../deployment'
 import { isSandboxAddress } from '../runtime/email/utils/sandbox-code'
 import { defineTool, limit, ToolRefusal, type DevTool, type ToolContext } from './tools'
 

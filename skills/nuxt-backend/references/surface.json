@@ -9,11 +9,9 @@
         "AccessDeniedData",
         "AccessDeniedReason",
         "AdminTabMeta",
-        "AuthProvider",
-        "BackendAuthOptions",
-        "BackendAuthService",
         "InstallableOptions",
         "ModuleOptions",
+        "ModulePagesOptions",
         "ModuleRedirectsOptions",
         "PageAccessRules"
       ]
@@ -1413,7 +1411,6 @@
     "consent-urls": "auth",
     "admin-bootstrap": "auth",
     "page-paths": "auth",
-    "auth-provider": "auth",
     "backend-site-url": "data",
     "deployment-env": "data",
     "deployment-backend-environment": "data",
@@ -1531,6 +1528,7 @@
     ],
     "data": [
       "NUXT_PUBLIC_BACKEND_URL",
+      "NUXT_PUBLIC_BACKEND_SITE_URL",
       "BACKEND_ENVIRONMENT"
     ],
     "jobs": [],
@@ -1598,6 +1596,7 @@
     "PROTECTION_CHALLENGE_SECRET_KEY": "optional",
     "MONITORING_DSN": "optional",
     "NUXT_PUBLIC_BACKEND_URL": "optional",
+    "NUXT_PUBLIC_BACKEND_SITE_URL": "optional",
     "NUXT_PUBLIC_BACKEND_CHALLENGE_SITE_KEY": "optional"
   },
   "functions": {

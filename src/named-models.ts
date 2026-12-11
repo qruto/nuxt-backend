@@ -14,7 +14,7 @@ import { join } from 'node:path'
 // `model: 'openai/gpt-5-mini'` or `model('openai/gpt-5-mini')`, with the
 // runtime's own id pattern: an id it accepts is one read here.
 import { NAMED_MODEL } from './convex/ai/model-id'
-import { resolveFunctionsDir } from './scaffold'
+import { resolveFunctionsDir } from './functions-dir'
 
 /**
  * A string literal or a comment, whichever starts first: strings are read

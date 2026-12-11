@@ -470,7 +470,7 @@ describe('the managed files\' helpers', () => {
 
   it('defineAuthConfig takes the generated config whole and reads its paths', async () => {
     const { defineAuthConfig, defineBackendAuthConfig } = await import('nuxt-backend/auth.config')
-    const config = { paths: { authRoute: '/api/session' }, brand: { name: 'Notes' }, labels: {} }
+    const config = { paths: { auth: '/api/session' }, brand: { name: 'Notes' }, labels: {} }
     expect(defineAuthConfig(config)).toEqual(defineBackendAuthConfig({ paths: config.paths }))
     expect(defineAuthConfig()).toEqual(defineBackendAuthConfig())
   })

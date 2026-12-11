@@ -64,7 +64,7 @@ const vDeviceSession = v.object({ id: v.string(), userAgent: v.union(v.string(),
 
 /** The app's paths the deployment links to and serves on (`BackendPaths`). */
 const vBackendPaths = v.object({
-  authRoute: v.string(),
+  auth: v.string(),
   acceptInvitation: v.string(),
   keepAccount: v.string(),
   security: v.string(),
@@ -265,7 +265,7 @@ function assertSetupOptions(options: unknown): void {
   // The auth route comes from the paths file alone: an `authOptions.basePath` would otherwise be dropped without a word.
   const basePath = 'basePath' in given ? 'basePath' : given.authOptions && 'basePath' in given.authOptions ? 'authOptions.basePath' : null
   if (basePath) {
-    throw new TypeError(`[nuxt-backend] setupAuth no longer takes \`${basePath}\`: set \`backend.authRoute\` in nuxt.config, and pass the \`paths\` of paths.generated.ts, which the Nuxt module writes from it.`)
+    throw new TypeError(`[nuxt-backend] setupAuth no longer takes \`${basePath}\`: set \`backend.pages.auth\` in nuxt.config, and pass the \`paths\` of paths.generated.ts, which the Nuxt module writes from it.`)
   }
   assertWorkspaceOptions(given.workspaces)
   if (typeof given.email?.sendTemplate !== 'function') {

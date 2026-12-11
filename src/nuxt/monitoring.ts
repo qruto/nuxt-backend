@@ -3,11 +3,11 @@ import { resolve } from 'node:path'
 import { addNitroPlugin, addPlugin, addServerHandler, type Resolver } from '@nuxt/kit'
 import type { Nuxt } from '@nuxt/schema'
 import { defu } from 'defu'
-import { computeDeployment } from '../deployment'
-import { readEnvFiles } from '../env-push'
+import { computeDeployment, readEnvFiles } from '../deployment'
 import { appMonitoringDsn, MONITORING_SDK, monitoringSdkVersion, sdkServesTunnel, SOURCE_MAP_ENV, TUNNEL_SDK_VERSION } from '../monitoring'
 import { HEALTH_ROUTE, LOCAL_LOG_ROUTE } from '../convex/core/constants'
 import { logger } from './logger'
+import { allowPolicyException } from './security'
 
 // The monitoring layer in the Nuxt app: the error-reporting SDK, wired when
 // it is installed and a DSN is set; the DSN in runtime config, so app code
@@ -163,15 +163,9 @@ export function registerMonitoring(resolver: Resolver, nuxt: Nuxt, wiring: Monit
     const capture = resolver.resolve(`${SDK_DIR}/capture.server`)
     addNitroPlugin({ nitro2: capture, nitro3: capture })
     if (path.direct) {
-      // Reports that go straight to the ingest need its origin in the security
-      // headers. Nitro runs the policy hook in plugin order, and the base
-      // module's plugin narrows `connect-src`, so this one goes in once every
-      // module has set up: ahead of the base module's it would find the
-      // directive unset, and leave it.
-      nuxt.hook('modules:done', () => {
-        const csp = resolver.resolve('./runtime/server/monitoring/csp')
-        addNitroPlugin({ nitro2: csp, nitro3: csp })
-      })
+      // Reports that go straight to the ingest need its origin in the
+      // security headers: the policy plugin adds it (src/nuxt/security.ts).
+      allowPolicyException(nuxt, 'directReports')
     }
     warnOnDirectReports(wiring, own)
     warnWithoutSourceMaps(env)

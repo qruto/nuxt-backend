@@ -7,7 +7,7 @@
 import { Polar } from '@polar-sh/sdk'
 import { z } from 'zod'
 import { providerClientOptions } from '../convex/billing/provider-client'
-import { readEnvFiles } from '../env-push'
+import { readEnvFiles } from '../deployment'
 import { defineTool, limit, messageOf, ToolRefusal, type DevTool, type ToolContext } from './tools'
 
 /** The provider client the tools use: tests pass a fake. */

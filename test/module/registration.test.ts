@@ -35,8 +35,7 @@ interface DependencyOptions {
   convex?: {
     url?: string
     siteUrl?: string
-    authRoute?: string
-    betterAuth?: { authClient?: string, loginPath?: string, crossDomainCallbackRoute?: string }
+    betterAuth?: { authClient?: string, loginPath?: string, authRoute?: string, crossDomainCallbackRoute?: string }
     polar?: boolean
     clerk?: boolean
     auth0?: boolean
@@ -424,19 +423,17 @@ describe('module registration (defaults)', () => {
         terms: '/legal/terms',
         subprocessors: '/legal/subprocessors',
         accessibility: '/legal/accessibility',
+        auth: '/api/auth',
       },
-      authRoute: '/api/auth',
       redirects: { afterSignIn: '/' },
-      // The inbox is registered: the shell shows its bell.
-      notificationInbox: true,
       // Bot protection: BotID only in a build on Vercel, the challenge only with a site key.
       botDetection: false,
       challengeSiteKey: '',
       // No DSN: the browser reports nowhere, and nothing names the service.
       monitoring: { dsn: '', environment: expect.any(String), tunnel: false },
-      jobs: false,
-      // No reports in setupAdmin: the console has no Reports tab.
-      reports: false,
+      // backend.ts has billing; no reports in its admin options and no jobs module:
+      // the console has neither tab, and the shell shows its bell.
+      capabilities: { billing: true, notifications: true, reports: false, jobs: false },
       // No SEO module: the pricing page keeps to its meta description.
       seo: false,
     })
@@ -1043,66 +1040,14 @@ describe('page route rules', () => {
   })
 })
 
-describe('Convex Auth mode', () => {
-  // `backend.auth: 'convex-auth'`: the base module's Convex Auth, sign-in
-  // only, and none of what the package builds on Better Auth's accounts.
-  const getNuxt = useBoot({ backend: { auth: 'convex-auth' } })
-
-  it('turns the base module\'s Better Auth and Polar off and its Convex Auth on, at the package\'s sign-in path', () => {
-    expect(dependencyOptions(getNuxt()).convex).toMatchObject({
-      betterAuth: false,
-      convexAuth: { loginPath: '/login' },
-      polar: false,
-      clerk: false,
-      auth0: false,
-    })
-  })
-
-  it('mounts no ready-made page, and publishes every page as off', async () => {
-    const nuxt = getNuxt()
-    expect((await extendPages(nuxt)).filter(page => page.file?.startsWith(runtimeDir))).toEqual([])
-    const published = (nuxt.options.runtimeConfig.public.backend as unknown as { pages: Record<string, unknown> }).pages
-    expect(Object.values(published).every(path => path === false)).toBe(true)
-  })
-
-  it('registers no page guard, and neither useAuth nor backendAuth', async () => {
-    const nuxt = getNuxt()
-    expect((await resolveMiddleware(nuxt)).map(entry => entry.name)).not.toContain('backend-access')
-    const imports = await extendImports(nuxt)
-    expect(imports.filter(entry => entry.name === 'useAuth')).toEqual([])
-    expect(nitroImports(nuxt).filter(entry => (entry.as ?? entry.name) === 'backendAuth')).toEqual([])
-  })
-
-  it('keeps the base module\'s Convex Auth names, brand-named or not', async () => {
-    const names = (await extendImports(getNuxt())).map(entry => entry.as ?? entry.name)
-    expect(names).toEqual(expect.arrayContaining(['provideConvexAuth', 'useAuthActions', 'useSendEmailMagicLink', 'useSignInWithGithub', 'resolveAuthRedirect']))
-    expect(names).not.toContain('useBetterAuth')
-    expect(names).not.toContain('useConvex')
-  })
-
-  it('adds none of the plugins that read the Better Auth session, and no visitor-address route', () => {
-    const plugins = ourPlugins(getNuxt()).map(src => src.replace(/^.*[\\/]runtime[\\/]plugins[\\/]/, '').replace(/\.ts$/, '')).sort()
-    expect(plugins).toEqual(['chunk-recovery.client', 'install-prompt.client', 'noindex', 'protection.client', 'trusted-types.client'])
-    expect(getNuxt().options.serverHandlers.map(handler => handler.handler)).not.toContain(join(runtimeDir, 'server/visitor-ip'))
-  })
-})
-
-describe('Convex Auth mode, passed inline', () => {
-  // Nuxt resolves the dependencies before it merges inline options: the base
-  // module still gets the provider setup runs.
-  const getNuxt = useBoot({ modules: [['nuxt-backend', { auth: 'convex-auth' }]] })
-
-  it('configures the base module for the provider setup runs', async () => {
-    expect(dependencyOptions(getNuxt()).convex).toMatchObject({ betterAuth: false, convexAuth: { loginPath: '/login' }, polar: false })
-    expect((await extendImports(getNuxt())).filter(entry => entry.name === 'useAuth')).toEqual([])
-  })
-})
-
-describe('an auth option naming neither provider', () => {
-  it('stops the boot with a named error', async () => {
-    const error = await bootError({ backend: { auth: 'clerk' } })
-    expect(error.name).toBe('BackendOptionsError')
-    expect(error.message).toContain('`backend.auth` is `"clerk"`.')
+describe('a removed option', () => {
+  // Refused in `moduleDependencies`, inline or under the `backend` key, before the base module is configured.
+  it('stops the boot with a named error that says what replaces it', async () => {
+    for (const config of [{ backend: { auth: 'convex-auth' } }, { modules: [['nuxt-backend', { auth: 'convex-auth' }]] }, { backend: { authRoute: '/auth' } }]) {
+      const error = await bootError(config)
+      expect(error.name, JSON.stringify(config)).toBe('BackendOptionsError')
+      expect(error.message).toContain('was removed in 0.7.0')
+    }
   })
 })
 
@@ -1160,6 +1105,15 @@ describe('with @nuxtjs/i18n installed', () => {
     expect(rules['/fr/login']).toMatchObject({ prerender: false })
     expect(rules['/fr/login']?.cache).toBeUndefined()
   })
+
+  // The fixture has no backend.ts: sign-in is all it has.
+  it('gates the client plugins on the capabilities it detects: no checkout return without billing, no presence without notifications', () => {
+    expect((nuxt.options.runtimeConfig.public.backend as { capabilities?: unknown }).capabilities).toEqual({ billing: false, notifications: false, reports: false, jobs: false })
+    const names = ourPlugins(nuxt).map(src => src.replace(/^.*[\\/]runtime[\\/]plugins[\\/]/, '').replace(/\.ts$/, ''))
+    expect(names).toContain('session-ended')
+    expect(names).not.toContain('checkout-return')
+    expect(names).not.toContain('email-presence')
+  })
 })
 
 describe('custom login and pricing paths', () => {
@@ -1185,11 +1139,11 @@ describe('option forwarding through moduleDependencies', () => {
   // Any existing file: the base module validates a custom auth client path.
   const authClient = join(fixtureDir, 'backend/backend.ts')
   const getNuxt = useBoot({
-    backend: { url, authRoute: '/api/session' },
+    backend: { url, pages: { auth: '/api/session' } },
     convex: { betterAuth: { authClient } },
   })
 
-  it('forwards url as a default with its .site twin, authRoute under betterAuth, and keeps a user betterAuth object', () => {
+  it('forwards url as a default with its .site twin, pages.auth under betterAuth, and keeps a user betterAuth object', () => {
     expect(dependencyOptions(getNuxt()).convex).toEqual({
       url,
       siteUrl,
@@ -1222,6 +1176,7 @@ describe('a user betterAuth object without an authClient', () => {
     expect(dependencyOptions(getNuxt()).convex?.betterAuth).toEqual({
       authClient: join(runtimeDir, 'auth/client/auth-client'),
       loginPath: '/login',
+      authRoute: '/api/auth',
       crossDomainCallbackRoute: '/cb',
     })
   })

@@ -8,7 +8,7 @@ import { execBinary, packageManagerOf, runScript, type PackageManager } from './
 import { adoptBackendDevScript } from './cli/dev'
 import { packageDir } from './dirs'
 import { backendFileName } from './backend-file'
-import { onLayout06, runsConvexAuth } from './cli/upgrade/layout'
+import { onLayout06, runsConvexAuth } from './layout'
 import { recordPnpmSkillsDenial, pnpmWorkspaceMessage, type PnpmWorkspaceAction } from './pnpm-workspace'
 import { ensureDefaultLayout, ensureIndexPage, mountPagesInAppComponent, scaffoldBackendFiles } from './scaffold'
 

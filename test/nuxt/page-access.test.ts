@@ -71,7 +71,7 @@ beforeEach(() => {
   const nuxtApp = useNuxtApp()
   nuxtApp.isHydrating = false
   const config = useRuntimeConfig().public as Record<string, unknown>
-  config.backend = { ...(config.backend as object), pages: { login: '/signin' }, authRoute: '/api/auth' }
+  config.backend = { ...(config.backend as object), pages: { login: '/signin', auth: '/api/auth' } }
 })
 
 describe('the rules a page declares', () => {

@@ -31,8 +31,7 @@ it in the Convex dashboard). `convex deploy` pushes `backend/` to the production
 the build with `NUXT_PUBLIC_BACKEND_URL` set. Nothing in the package is host-specific.
 
 - **On the host:** `NUXT_PUBLIC_BACKEND_URL` (injected above; the `.convex.site` origin derives from
-  it, and `NUXT_PUBLIC_CONVEX_SITE_URL`, the base module's own name, sets a custom domain or a
-  self-hosted deployment) and `CONVEX_DEPLOY_KEY`.
+  it, and `NUXT_PUBLIC_BACKEND_SITE_URL` sets a custom domain or a self-hosted deployment) and `CONVEX_DEPLOY_KEY`.
 - **On the deployment:** `AUTH_SECRET` and `SITE_URL` (required: the push fails without them),
   then `BACKEND_ENVIRONMENT` (`env push` derives it) and the optional `EMAIL_*` and `BILLING_*`. `SITE_URL` is the app's public origin: the only
   trusted browser origin and the base of every emailed link.

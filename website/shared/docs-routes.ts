@@ -467,6 +467,8 @@ export const DOCS_REDIRECTS: DocsRedirect[] = [
 
   // 0.7.0 cut A/B experiments: their page goes to the flags they were built on.
   { from: '/docs/build/growth/measure/experiments', to: '/docs/ship/operate/flags' },
+  // 0.7.0 removed Convex Auth mode: its page goes to the note on what replaces it.
+  { from: '/docs/build/auth/convex-auth', to: '/docs/reference/backend#convex-auth' },
 
   // The generated reference.
   { from: OLD_REFERENCE, to: REFERENCE_ROUTE },
@@ -632,7 +634,6 @@ export const GENERATED_SECTIONS: readonly string[] = [
   '/docs/reference/cli/diagnostics#api-lock',
   '/docs/reference/cli/diagnostics#api-overrides',
   '/docs/reference/cli/diagnostics#auth',
-  '/docs/reference/cli/diagnostics#auth-provider',
   '/docs/reference/cli/diagnostics#auth-secret',
   '/docs/reference/cli/diagnostics#backend-file',
   '/docs/reference/cli/diagnostics#backend-site-url',
@@ -891,7 +892,6 @@ export const FINDING_IDS = [
   'consent-urls',
   'admin-bootstrap',
   'page-paths',
-  'auth-provider',
   'backend-site-url',
   'deployment-env',
   'deployment-backend-environment',

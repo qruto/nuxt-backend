@@ -5,7 +5,7 @@
     "admitEmails": "mutation cc04eba69b847d1c 523d2364de8f4272 admin+recentSignIn",
     "admitWaitlist": "mutation 83b9496ea233184e de29e3732477d6c0 admin+recentSignIn",
     "appealDecision": "mutation 6bf5cf0b199c37a1 bcde375ebd4cbacf public",
-    "authConfig": "query 5151b7eb8536aa97 fad3891489f7d93e public",
+    "authConfig": "query 5151b7eb8536aa97 614b0e5877e67425 public",
     "cancelAccountDeletion": "mutation 719cffd6966fb0aa 7cb541e84f226754 public",
     "cancelAnnouncement": "action 8b114161049d5d20 - -",
     "cancelGift": "action 30bd241cd1372db9 - -",

@@ -55,9 +55,9 @@ export const contractRegion = path => `cli-${path.replace(/ /g, '-')}`
  */
 export const FINDING_DOCS = {
   'backend-site-url': {
-    checks: 'A backend site URL is configured: the site origin derived from `NUXT_PUBLIC_BACKEND_URL` (or the `url` module option, or `CONVEX_DEPLOYMENT`), or `NUXT_PUBLIC_CONVEX_SITE_URL`, the base module\'s own variable, for a custom domain.',
+    checks: 'A backend site URL is configured: the site origin derived from `NUXT_PUBLIC_BACKEND_URL` (or the `url` module option, or `CONVEX_DEPLOYMENT`), or `NUXT_PUBLIC_BACKEND_SITE_URL` for a custom domain; and that 0.6\'s `NUXT_PUBLIC_CONVEX_SITE_URL` is not set without it, since nothing reads that name any more.',
     why: 'Without it the `/api/auth` proxy has no target, so nobody can sign in.',
-    fix: 'Normally derived for you; set `NUXT_PUBLIC_BACKEND_URL` to point at another deployment, or `NUXT_PUBLIC_CONVEX_SITE_URL` for a custom domain or a self-hosted backend.',
+    fix: 'Normally derived for you; set `NUXT_PUBLIC_BACKEND_URL` to point at another deployment, or `NUXT_PUBLIC_BACKEND_SITE_URL` for a custom domain or a self-hosted backend. Rename `NUXT_PUBLIC_CONVEX_SITE_URL` to it, with the same value.',
   },
   'deployment-env': {
     checks: 'The deployment env could be read at all (`npx convex env list`).',
@@ -105,15 +105,10 @@ export const FINDING_DOCS = {
     fix: '`npx nuxt-backend env push` defaults it on a dev deployment; pass `--site-url` everywhere else.',
   },
   'page-paths': {
-    checks: 'The paths the deployment serves on and links to (`paths` from the deployed `auth:authConfig`: the auth route, and the invitation, keep-account, security, waitlist, login, unsubscribe, report, settings and privacy pages) against the ones `nuxt.config` declares (`backend.authRoute` and `backend.pages`). They differ when the deployed code predates the generated `paths.generated.ts`, or does not pass its `paths` to `defineBackendAuthConfig`, `setupAuth` and `setupAccount`. No finding when the deployment or `nuxt.config` cannot be read.',
+    checks: 'The paths the deployment serves on and links to (`paths` from the deployed `auth:authConfig`: the auth route, and the invitation, keep-account, security, waitlist, login, unsubscribe, report, settings and privacy pages) against the ones `nuxt.config` declares (`backend.pages`, `auth` included). They differ when the deployed code predates the generated `paths.generated.ts`, or does not pass its `paths` to `defineBackendAuthConfig`, `setupAuth` and `setupAccount`. No finding when the deployment or `nuxt.config` cannot be read.',
     fails: 'any path differs',
     why: 'A different auth route sends the proxy to routes the deployment does not serve, so nobody signs in; a different page path sends the email that links to it to a 404.',
     fix: 'Pass the generated `paths` on as the scaffold does, then let `npx convex dev` push, or deploy.',
-  },
-  'auth-provider': {
-    checks: 'Whether `nuxt.config` runs Convex Auth (`backend.auth: \'convex-auth\'`). Only then is there a finding: it warns that the app is sign-in only, with the package\'s pages, page guard, workspaces, billing, AI credits and account features off, and doctor leaves out the checks that do not apply: `auth-secret`, `site-url`, `backend-site-url` and every billing check. No finding for a Better Auth app, or when `nuxt.config` cannot be read.',
-    why: 'In this mode the package\'s account features do not run, so a failing check of one says nothing about the app.',
-    fix: 'Nothing to fix: it reports the mode. To run Better Auth again, remove `backend.auth` ([Sign in with Convex Auth](/docs/build/auth/convex-auth)).',
   },
   'email-transport': {
     checks: '`EMAIL_API_KEY` is visible locally or set on the deployment.',
@@ -451,11 +446,11 @@ export const FINDING_DOCS = {
     fix: 'Drop the `swr`, `isr`, `cache` or `prerender` route rule that reaches the page (the module exempts private pages at their exact paths only), and keep server rendering on for it.',
   },
   'site-auth-proxy': {
-    checks: 'An anonymous `GET <authRoute>/ok` (`/api/auth/ok` by default) on production\'s site, Better Auth\'s own health answer through the sign-in proxy: `{ ok: true }` passes; a `5xx` fails; a `404`, another answer or none warns.',
+    checks: 'An anonymous `GET <pages.auth>/ok` (`/api/auth/ok` by default) on production\'s site, Better Auth\'s own health answer through the sign-in proxy: `{ ok: true }` passes; a `5xx` fails; a `404`, another answer or none warns.',
     prodFails: 'the proxy answers `5xx`: it cannot reach the deployment',
     prodOnly: true,
     why: 'The proxy forwards to the HTTP routes\' origin the build baked in, derived from the backend URL the build knew. A build that knew none (`NUXT_PUBLIC_BACKEND_URL` set for the runtime only) leaves it empty, and every sign-in request fails.',
-    fix: 'Set `NUXT_PUBLIC_BACKEND_URL` where the app builds, or set `NUXT_PUBLIC_CONVEX_SITE_URL` on the app\'s host to the deployment\'s `https://<name>.convex.site` URL, then redeploy ([Deploy to Vercel](/docs/ship/deploy/vercel#the-backends-url-at-build)).',
+    fix: 'Set `NUXT_PUBLIC_BACKEND_URL` where the app builds, or set `NUXT_PUBLIC_BACKEND_SITE_URL` on the app\'s host to the deployment\'s `https://<name>.convex.site` URL, then redeploy ([Deploy to Vercel](/docs/ship/deploy/vercel#the-backends-url-at-build)).',
   },
   'admin-bootstrap': {
     checks: 'Whether an account on the deployment holds the `admin` role, read off the auth tables of the `backend` component (`convex run --component backend --inline-query`, which answers `true` or `false` and reads no address). An account whose roles include `admin` passes (`admin,support` too); none warns. Only the `admin` role itself is looked for: administrators who hold only a role of the app\'s own read as none, so give them `admin` as well. No finding when the deployment cannot be read, or when it holds more than 8,000 accounts and none of the first 8,000 is an administrator.',
@@ -605,7 +600,7 @@ export const FINDING_DOCS = {
     fix: 'Run `npx nuxt-backend init` for a missing file. Move each 0.6 file\'s options into `defineBackend`, then delete the file ([Project files](/docs/reference/configuration/project-files#from-06)).',
   },
   'config-file': {
-    checks: '`<functions dir>/config.generated.ts` exists and holds the paths `nuxt.config` declares (`backend.authRoute` and `backend.pages`) and the brand and labels `app.config` sets (`backend.brand`, `backend.labels`), read as the module reads them. Missing or out of date warns. No finding before there is a functions directory, in Convex Auth mode, or when `nuxt.config` cannot be loaded.',
+    checks: '`<functions dir>/config.generated.ts` exists and holds the paths `nuxt.config` declares (`backend.pages`, `auth` included) and the brand and labels `app.config` sets (`backend.brand`, `backend.labels`), read as the module reads them. Missing or out of date warns. No finding before there is a functions directory, in Convex Auth mode, or when `nuxt.config` cannot be loaded.',
     why: 'The backend never reads either config: `backend.ts` and `auth.config.ts` pass the file\'s `config` to the package. Without it, or with an old one, the auth routes and the links in its emails point at other paths than the app serves, and its emails name the app otherwise than its pages.',
     fix: 'Run `npx nuxt-backend doctor --fix` (any `nuxt prepare`, `dev` or `build` writes it too), commit the file and push the functions.',
   },

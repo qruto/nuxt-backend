@@ -1,8 +1,8 @@
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
-import { addNitroPlugin, type Resolver } from '@nuxt/kit'
+import type { Resolver } from '@nuxt/kit'
 import type { Nuxt } from '@nuxt/schema'
-import { securityDisabled } from './security'
+import { allowPolicyException, securityDisabled } from './security'
 
 // The HEIC decoder `preparePhoto` loads when a browser can't open a HEIC
 // itself. `heic-to` is an optional peer (LGPL-3.0). Its `heic-to/csp` build,
@@ -28,9 +28,9 @@ export function heicDecoderInstalled(rootDir: string): boolean {
 
 /**
  * Point `heic-to/csp` at the stand-in when the app has not installed it.
- * When it has, and the security headers are on, a Nitro plugin adds
+ * When it has, and the security headers are on, the policy plugin adds
  * `blob:` to `worker-src`, the one source its decoder needs beyond the
- * package's policy (src/runtime/server/photo-decoder-csp.ts).
+ * package's policy (src/runtime/server/security-policy.ts).
  */
 export function registerPhotoDecoder(resolver: Resolver, nuxt: Nuxt): void {
   if (!heicDecoderInstalled(nuxt.options.rootDir)) {
@@ -38,7 +38,5 @@ export function registerPhotoDecoder(resolver: Resolver, nuxt: Nuxt): void {
     nuxt.options.alias[HEIC_DECODER] = resolver.resolve('./runtime/data/utils/heic-absent')
     return
   }
-  if (securityDisabled(nuxt)) return
-  const plugin = resolver.resolve('./runtime/server/photo-decoder-csp')
-  addNitroPlugin({ nitro2: plugin, nitro3: plugin })
+  if (!securityDisabled(nuxt)) allowPolicyException(nuxt, 'blobWorkers')
 }

@@ -5,7 +5,7 @@ import type { DataModel } from './_generated/dataModel'
 
 export const config = {
   paths: {
-    authRoute: '/api/auth',
+    auth: '/api/auth',
     acceptInvitation: '/accept-invitation',
     keepAccount: '/account/keep',
     security: '/security',

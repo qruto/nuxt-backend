@@ -7,7 +7,8 @@ import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { defineCommand } from 'citty'
 import { MCP_SDK } from '../agents'
-import { nonProductionDeployKey, readEnvFiles } from '../env-push'
+import { nonProductionDeployKey } from '../env-push'
+import { readEnvFiles } from '../deployment'
 import { withContract } from './contract'
 
 /** Whether `error` is the SDK failing to resolve, as opposed to a failure inside the server. */

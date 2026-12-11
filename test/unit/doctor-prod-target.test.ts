@@ -32,14 +32,14 @@ let probed: string[]
 // The URLs and the deploy key doctor reads come from the process env too:
 // start from none, so a value set on the runner cannot stand in for the one
 // under test.
-const URL_VARS = ['NUXT_PUBLIC_CONVEX_SITE_URL', 'NUXT_PUBLIC_BACKEND_URL', 'NUXT_PUBLIC_CONVEX_URL', 'CONVEX_DEPLOYMENT', 'CONVEX_DEPLOY_KEY', 'CONVEX_DEPLOYMENT_TOKEN']
+const URL_VARS = ['NUXT_PUBLIC_BACKEND_SITE_URL', 'NUXT_PUBLIC_BACKEND_URL', 'NUXT_PUBLIC_CONVEX_URL', 'CONVEX_DEPLOYMENT', 'CONVEX_DEPLOY_KEY', 'CONVEX_DEPLOYMENT_TOKEN']
 
 beforeEach(() => {
   deployed.authConfig = {}
   deployed.previewDefaults = 'AUTH_SECRET\nSITE_URL\n'
   for (const name of URL_VARS) vi.stubEnv(name, undefined)
   rootDir = mkdtempSync(join(tmpdir(), 'doctor-prod-'))
-  writeFileSync(join(rootDir, '.env.local'), 'CONVEX_DEPLOYMENT=dev:happy-otter-123\nNUXT_PUBLIC_CONVEX_SITE_URL=https://happy-otter-123.convex.site\n')
+  writeFileSync(join(rootDir, '.env.local'), 'CONVEX_DEPLOYMENT=dev:happy-otter-123\nNUXT_PUBLIC_BACKEND_SITE_URL=https://happy-otter-123.convex.site\n')
   vi.spyOn(console, 'log').mockImplementation(() => {})
   vi.spyOn(console, 'warn').mockImplementation(() => {})
   vi.mocked(runConvex).mockClear()
@@ -193,7 +193,7 @@ describe('the page paths', () => {
   // The deployment reports the paths it links to and serves on (the
   // `backend:authConfig` read); nuxt.config declares them, here the defaults.
   // They differ when the deployed code does not carry the generated file.
-  const paths = (acceptInvitation: string) => ({ paths: { authRoute: '/api/auth', acceptInvitation, keepAccount: '/account/keep', security: '/security', waitlist: '/waitlist' } })
+  const paths = (acceptInvitation: string) => ({ paths: { auth: '/api/auth', acceptInvitation, keepAccount: '/account/keep', security: '/security', waitlist: '/waitlist' } })
 
   it.each([
     ['/accept-invitation', 'pass'],

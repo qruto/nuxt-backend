@@ -1,4 +1,5 @@
 import type { BackendPageDef } from './define'
+import { DEFAULT_AUTH_ROUTE } from '../convex/core/constants'
 import type { BackendPageKey } from '../runtime/core/composables/use-page-path'
 import { BACKEND_PAGE_DEFS, type ModulePagesOptions } from './registry'
 
@@ -38,6 +39,16 @@ export function resolvePagePath(pages: ModulePagesOptions | undefined, key: Back
   return path ? normalizePagePath(path) : def.defaultPath
 }
 
+/**
+ * The auth route's path: `pages.auth`, else `/api/auth`. Only a string
+ * is a path; the module refuses anything else at startup.
+ */
+export function resolveAuthPath(pages: ModulePagesOptions | undefined): string {
+  const value: unknown = pages?.auth
+  const path = typeof value === 'string' ? value.trim() : ''
+  return path ? normalizePagePath(path) : DEFAULT_AUTH_ROUTE
+}
+
 /** A config value as a message quotes it: `false`, `"/x"`, `null`. */
 function quoted(value: unknown): string {
   return `\`${JSON.stringify(value) ?? String(value)}\``
@@ -61,18 +72,24 @@ export function pagesOptionProblems(pages: unknown): string[] {
   if (pages === null || typeof pages !== 'object' || Array.isArray(pages)) {
     return [`\`backend.pages\` is ${quoted(pages)}. It takes a path or \`false\` per page key: to replace a page, put an app page at its path.`]
   }
-  return BACKEND_PAGE_DEFS.flatMap((def) => {
+  const auth: unknown = (pages as Record<string, unknown>).auth
+  const authProblem = auth === undefined || typeof auth === 'string' ? [] : [`\`backend.pages.auth\` is ${quoted(auth)}. It takes the auth route's path (\`${DEFAULT_AUTH_ROUTE}\` by default), never \`false\`: auth is always on.`]
+  return [...authProblem, ...BACKEND_PAGE_DEFS.flatMap((def) => {
     const value: unknown = (pages as Record<string, unknown>)[def.key]
     if (value === undefined || value === false || typeof value === 'string') return []
     return [`\`backend.pages.${def.key}\` is ${quoted(value)}. Give it a path to move the page, \`false\` to turn it off, or leave it out; to replace the page, put an app page at its path (\`${def.defaultPath}\` by default).`]
-  })
+  })]
 }
 
-/** Every page key with its mount path, `false` for a page turned off: what `runtimeConfig.public.backend.pages` publishes. */
-export function publishedBackendPages(pages: ModulePagesOptions | undefined): Record<BackendPageKey, string | false> {
-  return Object.fromEntries(
+/** What `runtimeConfig.public.backend.pages` publishes: every page key with its mount path, `false` for a page turned off, and `auth`, the auth route. */
+export type PublishedPages = Record<BackendPageKey, string | false> & { auth: string }
+
+/** Every page key with its mount path, `false` for a page turned off, and the auth route: what `runtimeConfig.public.backend.pages` publishes. */
+export function publishedBackendPages(pages: ModulePagesOptions | undefined): PublishedPages {
+  const published = Object.fromEntries(
     BACKEND_PAGE_DEFS.map(def => [def.key, isPageOff(pages, def.key) ? false : resolvePagePath(pages, def.key)]),
   ) as Record<BackendPageKey, string | false>
+  return { auth: resolveAuthPath(pages), ...published }
 }
 
 /** Every page key with its path, a page turned off at its default. */

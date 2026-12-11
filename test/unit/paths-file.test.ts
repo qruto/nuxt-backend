@@ -13,11 +13,11 @@ import { BACKEND_FILE_TEMPLATES } from '../../src/templates'
 describe('the paths nuxt.config declares', () => {
   it('are each page\'s default path, and the default auth route, when it moves none', () => {
     expect(backendPathsOf(undefined)).toEqual(DEFAULT_BACKEND_PATHS)
-    expect(backendPathsOf({})).toEqual({ authRoute: '/api/auth', acceptInvitation: '/accept-invitation', keepAccount: '/account/keep', security: '/security', waitlist: '/waitlist', login: '/login', unsubscribe: '/unsubscribe', report: '/report', settings: '/settings', privacy: '/legal/privacy' })
+    expect(backendPathsOf({})).toEqual({ auth: '/api/auth', acceptInvitation: '/accept-invitation', keepAccount: '/account/keep', security: '/security', waitlist: '/waitlist', login: '/login', unsubscribe: '/unsubscribe', report: '/report', settings: '/settings', privacy: '/legal/privacy' })
   })
 
   it('default each page to the path the module mounts it at', () => {
-    for (const key of BACKEND_PATH_KEYS.filter(key => key !== 'authRoute')) {
+    for (const key of BACKEND_PATH_KEYS.filter(key => key !== 'auth')) {
       const page = pathOption(key).replace('backend.pages.', '')
       expect(DEFAULT_BACKEND_PATHS[key], key).toBe(BACKEND_PAGE_DEFS.find(def => def.key === page)!.defaultPath)
     }
@@ -25,15 +25,15 @@ describe('the paths nuxt.config declares', () => {
 
   // The module mounts the proxy at '/api/auth' with a warning: the backend must serve the same route, not refuse it.
   it('read an auth route as the module mounts it, with a leading slash and none trailing', () => {
-    expect(backendPathsOf({ authRoute: 'api/auth' }).authRoute).toBe('/api/auth')
-    expect(backendPathsOf({ authRoute: ' auth// ' }).authRoute).toBe('/auth')
-    expect(backendPathsOf({ authRoute: '/' }).authRoute).toBe('/')
+    expect(backendPathsOf({ pages: { auth: 'api/auth' } }).auth).toBe('/api/auth')
+    expect(backendPathsOf({ pages: { auth: ' auth// ' } }).auth).toBe('/auth')
+    expect(backendPathsOf({ pages: { auth: '/' } }).auth).toBe('/')
   })
 
   it('follow a moved page and auth route, and keep a page turned off at its default path', () => {
-    expect(backendPathsOf({ authRoute: '/auth/', pages: { acceptInvitation: '/join', security: '/account/security', keepAccount: false, login: '/sign-in' } })).toEqual({
+    expect(backendPathsOf({ pages: { auth: '/auth/', acceptInvitation: '/join', security: '/account/security', keepAccount: false, login: '/sign-in' } })).toEqual({
       ...DEFAULT_BACKEND_PATHS,
-      authRoute: '/auth',
+      auth: '/auth',
       acceptInvitation: '/join',
       security: '/account/security',
       login: '/sign-in',
@@ -41,15 +41,15 @@ describe('the paths nuxt.config declares', () => {
   })
 })
 
-// doctor and doctor --fix read nuxt.config as the module does: --fix once rewrote an inline authRoute back to the default.
+// doctor and doctor --fix read nuxt.config as the module does: --fix once rewrote an inline auth route back to the default.
 describe('the options nuxt.config gives the module', () => {
   it('are the inline ones over the backend key, merged as Nuxt merges them', () => {
-    expect(pathsSourceOf({ modules: [['nuxt-backend', { authRoute: '/auth' }]] })).toEqual({ authRoute: '/auth' })
+    expect(pathsSourceOf({ modules: [['nuxt-backend', { pages: { auth: '/auth' } }]] })).toEqual({ pages: { auth: '/auth' } })
     expect(pathsSourceOf({
-      backend: { authRoute: '/a', pages: { login: '/sign-in', security: '/s' } },
-      modules: ['@nuxtjs/i18n', ['nuxt-backend', { authRoute: '/b', pages: { security: '/account/security' } }]],
-    })).toEqual({ authRoute: '/b', pages: { login: '/sign-in', security: '/account/security' } })
-    expect(pathsSourceOf({ backend: { authRoute: '/a' }, modules: ['nuxt-backend'] })).toEqual({ authRoute: '/a' })
+      backend: { pages: { auth: '/a', login: '/sign-in', security: '/s' } },
+      modules: ['@nuxtjs/i18n', ['nuxt-backend', { pages: { auth: '/b', security: '/account/security' } }]],
+    })).toEqual({ pages: { auth: '/b', login: '/sign-in', security: '/account/security' } })
+    expect(pathsSourceOf({ backend: { pages: { auth: '/a' } }, modules: ['nuxt-backend'] })).toEqual({ pages: { auth: '/a' } })
     expect(pathsSourceOf({})).toEqual({})
   })
 })

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
+import { detectCapabilities } from '../../src/nuxt/capabilities'
 import { dropsStylesheet, styledCapabilities } from '../../src/nuxt/styles'
 import { REGISTERED_UI, UI_ENTRIES, UI_INTERNALS, UI_SHARED_STYLES, uiPath } from '../../src/ui/registry'
 
@@ -105,17 +106,18 @@ describe('the package stylesheets', () => {
     })
   })
 
-  it('detect billing by the billing key backend.ts sets', async () => {
+  it('load the stylesheets of the capabilities the build detected', async () => {
     root = mkdtempSync(join(tmpdir(), 'nb-styles-'))
-    expect([...await styledCapabilities(root)]).toEqual(['auth'])
+    const styled = async () => [...styledCapabilities(await detectCapabilities(root!))]
+    expect(await styled()).toEqual(['auth'])
     mkdirSync(join(root, 'backend'))
     const backend = (options: string) => writeFileSync(join(root!, 'backend/backend.ts'), `import { defineBackend } from 'nuxt-backend/server'\nimport { config } from './config.generated'\n\nexport * from 'nuxt-backend/api'\nexport const backend = defineBackend(${options})\n`)
     backend('config')
-    expect([...await styledCapabilities(root)]).toEqual(['auth', 'notifications'])
+    expect(await styled()).toEqual(['auth', 'notifications'])
     backend('{ ...config, billing: { plans } }')
-    expect([...await styledCapabilities(root)]).toEqual(['auth', 'billing', 'notifications'])
+    expect(await styled()).toEqual(['auth', 'billing', 'notifications'])
     // Options it cannot read: loading too much beats an unstyled pricing table.
     backend('makeOptions()')
-    expect([...await styledCapabilities(root)]).toEqual(['auth', 'billing', 'notifications'])
+    expect(await styled()).toEqual(['auth', 'billing', 'notifications'])
   })
 })

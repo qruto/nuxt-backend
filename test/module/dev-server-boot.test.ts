@@ -105,7 +105,9 @@ describe('a nuxt dev boot', () => {
       headers: { 'Cross-Origin-Resource-Policy': 'cross-origin' },
       security: { headers: { crossOriginResourcePolicy: 'cross-origin' } },
     })
-    expect(nitroPlugins(nuxt).filter(plugin => /server[\\/]content-wasm/.test(plugin))).toEqual([])
+    // One policy plugin, without Content's exception.
+    expect(nitroPlugins(nuxt).filter(plugin => /server[\\/]security-policy/.test(plugin))).toHaveLength(1)
+    expect((nuxt.options.runtimeConfig as { backendPolicy?: { wasm?: boolean } }).backendPolicy?.wasm).not.toBe(true)
   })
 
   it('leaves connect-src alone without a DSN: no SDK reports anywhere', () => {
@@ -209,7 +211,7 @@ describe('a Vercel build whose app has its own Sentry server config', () => {
   it('sends the package\'s browser config straight to the ingest, lets its origin out, and says so', () => {
     const nuxt = boot.nuxt()
     expect((nuxt.options.runtimeConfig.public.backend as { monitoring: { tunnel: boolean } }).monitoring.tunnel).toBe(false)
-    expect(nitroPlugins(nuxt).filter(plugin => /server[\\/]monitoring[\\/]csp/.test(plugin))).toHaveLength(1)
+    expect((nuxt.options.runtimeConfig as { backendPolicy?: unknown }).backendPolicy).toMatchObject({ directReports: true })
     expect(boot.output()).toContain('the app has its own sentry.server.config')
   })
 })
@@ -232,8 +234,14 @@ describe('a production boot of an app with Content, nuxt-seo-utils and a brand l
     expect(rules['/_og/**']).toMatchObject({ security: { headers: { crossOriginResourcePolicy: 'cross-origin' } } })
   })
 
-  it('lets Content\'s WebAssembly run: the policy plugin goes in once every module has set up', () => {
-    expect(nitroPlugins(boot.nuxt()).filter(plugin => /server[\\/]content-wasm/.test(plugin))).toHaveLength(1)
+  it('lets Content\'s WebAssembly run: the one policy plugin goes in once every module has set up, after the base module\'s', () => {
+    const plugins = nitroPlugins(boot.nuxt())
+    const ours = plugins.filter(plugin => /server[\\/]security-policy/.test(plugin))
+    expect(ours).toHaveLength(1)
+    const base = plugins.findIndex(plugin => /nuxt-convex-module[\\/]dist[\\/]runtime[\\/]nuxt[\\/]security/.test(plugin))
+    expect(base).toBeGreaterThanOrEqual(0)
+    expect(base).toBeLessThan(plugins.indexOf(ours[0]!))
+    expect((boot.nuxt().options.runtimeConfig as { backendPolicy?: unknown }).backendPolicy).toMatchObject({ wasm: true })
   })
 
   it('leaves nuxt-seo-utils\' canonicalLowercase as it was', () => {
@@ -252,6 +260,6 @@ describe('a production boot of an app with nuxt-security off', () => {
     const nuxt = boot.nuxt()
     expect(nuxt.options.routeRules?.['/_og/**']).toBeUndefined()
     expect(nuxt.options.routeRules?.['/brand/logo.png']).toBeUndefined()
-    expect(nitroPlugins(nuxt).filter(plugin => /server[\\/]content-wasm/.test(plugin))).toEqual([])
+    expect(nitroPlugins(nuxt).filter(plugin => /server[\\/]security-policy/.test(plugin))).toEqual([])
   })
 })

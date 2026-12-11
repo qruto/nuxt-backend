@@ -1,9 +1,9 @@
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
-import { addNitroPlugin, addPlugin, addServerHandler, type Resolver } from '@nuxt/kit'
+import { addPlugin, addServerHandler, type Resolver } from '@nuxt/kit'
 import type { Nuxt } from '@nuxt/schema'
 import { nitroAliases } from '../aliases'
-import { readEnvFiles } from '../env-push'
+import { readEnvFiles } from '../deployment'
 import { logger } from './logger'
 
 // Bot protection on the app's side: what the browser is told
@@ -81,10 +81,8 @@ export function registerProtection(resolver: Resolver, nuxt: Nuxt): void {
   // protected auth routes sit under the auth proxy's own route, which the
   // base module mounts, and it answers the proof route
   // (`/api/human-proof`) itself.
-  // On `nuxt/server` (the gate) and importing only it (the CSP plugin): one
-  // file each serves both Nitro majors.
+  // On `nuxt/server`, so one file serves both Nitro majors. With a site key,
+  // the policy plugin lets the challenge in (src/runtime/server/security-policy.ts).
   addServerHandler({ middleware: true, handler: { nuxt: resolver.resolve('./runtime/server/protection/gate') } })
-  const csp = resolver.resolve('./runtime/server/protection/csp')
-  addNitroPlugin({ nitro2: csp, nitro3: csp })
   addPlugin({ src: resolver.resolve('./runtime/plugins/protection.client'), mode: 'client' })
 }

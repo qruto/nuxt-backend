@@ -1,14 +1,13 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
-import { DEFAULT_AUTH_ROUTE } from '../convex/core/constants'
 import { BACKEND_FILE } from '../backend-file'
-import { REPLACED_FILES } from '../cli/upgrade/layout'
+import { REPLACED_FILES } from '../layout'
 import { computeDeployment } from '../deployment'
 import { detectCapabilities } from '../capabilities'
 import { appMonitoringDsn, monitoringSdkInstalled } from '../monitoring'
 import { collectPreflightFindings, OPTIONAL_DEPLOYMENT_ENV, REQUIRED_DEPLOYMENT_ENV, type PreflightFinding } from '../preflight'
-import { BACKEND_PAGE_DEFS, pagePathShape, type BackendPageKey } from '../pages'
+import { BACKEND_PAGE_DEFS, pagePathShape, resolveAuthPath, type BackendPageKey, type ModulePagesOptions } from '../pages'
 import type {
   DevtoolsDeploymentEnv,
   DevtoolsEnvTier,
@@ -21,7 +20,7 @@ import type {
  * `ModuleOptions`) so this file never imports the module entry.
  */
 export interface DevtoolsOptionsInput {
-  authRoute?: string
+  pages?: ModulePagesOptions
 }
 
 export interface BuildDevtoolsInfoInput {
@@ -130,7 +129,7 @@ export function buildDevtoolsInfo(input: BuildDevtoolsInfoInput): DevtoolsServer
     functionsDir: input.functionsDir,
     setUserRole: 'backend:setUserRole',
     options: {
-      authRoute: options.authRoute ?? DEFAULT_AUTH_ROUTE,
+      authRoute: resolveAuthPath(options.pages),
     },
     deployment,
     pages: input.pages,

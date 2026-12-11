@@ -17,8 +17,8 @@
 import { resolve } from 'node:path'
 import { defineCommand } from 'citty'
 import { runConvex } from '../convex-cli'
-import { isDevDeploymentId } from '../deployment'
-import { configuredDeployment, deployKeyType, readEnvFiles } from '../env-push'
+import { isDevDeploymentId, readEnvFiles } from '../deployment'
+import { configuredDeployment, deployKeyType } from '../env-push'
 import { findCode, isSandboxAddress } from '../runtime/email/utils/sandbox-code'
 import { withContract } from './contract'
 

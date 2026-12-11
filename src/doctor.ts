@@ -15,17 +15,16 @@ import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { runConvex } from './convex-cli'
 import { emailSyncFindings, runEmailSync } from './cli/email'
-import { computeDeployment, deriveDeploymentUrls, isLocalDeploymentId, resolveSiteUrl } from './deployment'
-import { configuredDeployment, deploymentEnvNames, deploymentFlags, deploymentFunctionSpec, readEnvFiles } from './env-push'
+import { computeDeployment, deriveDeploymentUrls, isLocalDeploymentId, resolveSiteUrl, readEnvFiles } from './deployment'
+import { configuredDeployment, deploymentEnvNames, deploymentFlags, deploymentFunctionSpec } from './env-push'
 import { projectEnvDefaultNames } from './env-defaults'
 import { BACKEND_ENV, OPTIONAL_DEPLOYMENT_ENV, REMOVED_DEPLOYMENT_ENV, REQUIRED_DEPLOYMENT_ENV } from './env-registry'
 import { billingEnvironment, parseBackendEnvironment } from './convex/core/environment'
-import { authProviderOf, CONVEX_AUTH_DOCS_URL, CONVEX_AUTH_NOTICE } from './nuxt/auth-provider'
 import { applyProductionPosture, deploymentEnvId, finding, type FindingGroup, type FindingId, type PreflightFinding } from './findings'
 import { GATEWAY_KEY_FIX, GATEWAY_ORDER_UNREAD, gatewayKeyIsTheFix } from './capabilities/gateway-route'
 import { capabilityOfGroup, type CapabilityName } from './capabilities'
 import { billingWebhookSecretHint, collectPreflightFindings } from './preflight'
-import { resolveFunctionsDir } from './scaffold'
+import { resolveFunctionsDir } from './functions-dir'
 import { backendLayoutFindings, billingDeploymentFindings } from './api-doctor'
 import { lockLocation, readLock } from './api-lock'
 import { BACKEND_MODULE, type BackendFile, backendFileName, backendFileOf, setsOption } from './backend-file'
@@ -83,7 +82,7 @@ async function readDeployment(rootDir: string, options: { prod: boolean, reachab
 
 /** What doctor reads of the app's nuxt.config: the module's pages, and whether it serves docs for agents. */
 interface AppConfig {
-  backend?: { auth?: unknown, pages?: ModulePagesOptions, authRoute?: string, installable?: InstallableOptions | false }
+  backend?: { pages?: ModulePagesOptions, installable?: InstallableOptions | false }
   /** nuxt-llms' options: set when the app (or a layer it extends, such as Docus) serves `llms.txt`. */
   llms?: unknown
   modules?: unknown[]
@@ -184,7 +183,7 @@ function functionContractFindings(rootDir: string, identifiers: ReadonlySet<stri
 
 /** What a path the deployment holds apart from nuxt.config breaks. */
 const BROKEN_BY: Readonly<Record<keyof BackendPaths, string>> = {
-  authRoute: 'the auth proxy forwards to routes the deployment does not serve, so nobody signs in',
+  auth: 'the auth proxy forwards to routes the deployment does not serve, so nobody signs in',
   acceptInvitation: 'invitees land on a 404',
   keepAccount: 'the "keep my account" link of a scheduled deletion lands on a 404',
   security: 'a recovered passkey-only account\'s notice links to a 404',
@@ -961,7 +960,7 @@ async function liveSiteFindings(posture: Promise<ProductionPosture | null>, { ap
     backendUrl: deploymentUrl,
     gatedPath: paths.settings,
     loginPath: paths.login,
-    authRoute: paths.authRoute,
+    authRoute: paths.auth,
     llms: servesAgentDocs(config),
     wants,
   })
@@ -1154,23 +1153,11 @@ function aiGatewayBudgetFinding(rootDir: string, posture: ProductionPosture, { d
   )]
 }
 
-/** Whether nuxt.config runs Convex Auth mode (`backend.auth: 'convex-auth'`). False when it does not load. */
-async function convexAuthMode(appConfig: () => Promise<AppConfig | null>): Promise<boolean> {
-  const options = await loadedBackendOptions(appConfig)
-  return authProviderOf((options as { auth?: unknown } | null)?.auth) === 'convex-auth'
-}
-
-/** The checks that do not apply in Convex Auth mode: Better Auth's secret, the site URL its emails link to, and its /api/auth proxy. */
-const BETTER_AUTH_ONLY: ReadonlySet<string> = new Set(['auth-secret', 'site-url', 'backend-site-url'])
-
-/** In Convex Auth mode, what runs and what is off, in place of the checks that do not apply. */
-const authProviderFinding = (): PreflightFinding => finding('auth-provider', 'warn', `${CONVEX_AUTH_NOTICE} The checks of AUTH_SECRET, SITE_URL, the /api/auth proxy and billing do not apply, and are left out.`, `What runs, and how to set it up: ${CONVEX_AUTH_DOCS_URL}`)
-
 /** The scaffold's own checks, on local files only: the generated files, `backend.ts` with the managed files and the lock, the dev script, the mounts and routes, the agent files, `.env.example` and name collisions. */
-async function scaffoldFindings(rootDir: string, appConfig: () => Promise<AppConfig | null>, { convexAuth }: { convexAuth: boolean }): Promise<PreflightFinding[]> {
+async function scaffoldFindings(rootDir: string, appConfig: () => Promise<AppConfig | null>): Promise<PreflightFinding[]> {
   return [
-    // Convex Auth mode runs no defineBackend: no backend.ts, generated config, managed files or lock to check.
-    ...convexAuth ? [codegenFinding(rootDir)] : [...await generatedFileFindings(rootDir, appConfig), ...await backendLayoutFindings(rootDir)],
+    ...await generatedFileFindings(rootDir, appConfig),
+    ...await backendLayoutFindings(rootDir),
     ...devScriptFinding(rootDir),
     await convexConfigFinding(rootDir),
     agentFilesFinding(rootDir, installedVersion(rootDir)),
@@ -1206,9 +1193,7 @@ async function localFeatureFindings(rootDir: string, { env, wants, deployed, pro
 export async function runDoctorChecks(rootDir: string, { prod, only, deployedNames, posture: given }: { prod: boolean, only?: readonly CapabilityName[], deployedNames?: string[] | null, posture?: Promise<ProductionPosture | null> }): Promise<PreflightFinding[]> {
   // nuxt.config, loaded once for every check that reads it.
   const appConfig = appConfigLoader(rootDir)
-  // Convex Auth mode turns billing off with the accounts it belongs to: its checks do not run.
-  const convexAuth = await convexAuthMode(appConfig)
-  const wantsCapability = (capability: CapabilityName) => (!only || only.length === 0 || only.includes(capability)) && !(convexAuth && capability === 'billing')
+  const wantsCapability = (capability: CapabilityName) => !only || only.length === 0 || only.includes(capability)
   // A check is tagged with its finding group; the group's capability decides.
   const wants = (group: FindingGroup) => wantsCapability(capabilityOfGroup(group))
   const env = { ...readEnvFiles(rootDir), ...process.env } as Record<string, string | undefined>
@@ -1257,15 +1242,14 @@ export async function runDoctorChecks(rootDir: string, { prod, only, deployedNam
       siteUrlConfigured: Boolean(siteUrl),
       ...(deployed ? { deployedNames: new Set(deployed) } : {}),
     }),
-    ...wants('scaffold') ? await scaffoldFindings(rootDir, appConfig, { convexAuth }) : [],
-    ...convexAuth && wantsCapability('auth') ? [authProviderFinding()] : [],
+    ...wants('scaffold') ? await scaffoldFindings(rootDir, appConfig) : [],
     // Under --prod the deployment is production's, whatever .env.local names.
     ...deploymentEnvFindings(rootDir, deployed, { prod, ...deploymentRoute(computeDeployment(rootDir, env).kind, prod), posture }),
     ...await localFeatureFindings(rootDir, { env, wants, deployed, prod, appConfig }),
     ...surface,
     ...catalog,
     ...metrics,
-  ].filter(reported => wantsCapability(reported.capability) && !(convexAuth && BETTER_AUTH_ONLY.has(reported.id)))
+  ].filter(reported => wantsCapability(reported.capability))
   return prod ? productionFindings(findings, { posture, launch, startFreePlan: `${BACKEND_MODULE}:startFreePlan` }) : findings
 }
 

@@ -35,7 +35,7 @@ export const CAPABILITIES = {
     purpose: 'The database with realtime queries, server rendering, full-text search, aggregates, counters and file storage.',
     providers: [{ name: 'Convex', gives: 'the database, realtime queries, search and file storage' }],
     development: 'a dev deployment of your own, or a local one on this machine',
-    env: ['NUXT_PUBLIC_BACKEND_URL', 'BACKEND_ENVIRONMENT'],
+    env: ['NUXT_PUBLIC_BACKEND_URL', 'NUXT_PUBLIC_BACKEND_SITE_URL', 'BACKEND_ENVIRONMENT'],
     dotenvTitle: 'Backend',
     findings: ['deployment', 'scaffold'],
     docs: '/docs/build/data',

@@ -50,7 +50,6 @@ const EXPERIMENTAL: Record<string, string[]> = {
   '`<Gate quota>`': ['/docs/build/billing/subscriptions/quotas'],
   '`setupPresence`': ['/docs/build/data/read-write/presence'],
   '`billingProviderName`': ['/docs/services/merchants'],
-  '`backend.auth: \'convex-auth\'`': ['/docs/build/auth/convex-auth'],
 }
 
 describe('stability chips', () => {

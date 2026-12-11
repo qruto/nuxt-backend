@@ -63,7 +63,7 @@ const onMain = (path: string): boolean => {
 }
 
 describe('module options', () => {
-  const keys = interfaceKeys(at('src/module.ts'), 'ModuleOptions')
+  const keys = interfaceKeys(at('src/nuxt/options.ts'), 'ModuleOptions')
   const reference = read(contentFile('/docs/reference/configuration/module-options'))
 
   it('reads the interface', () => {

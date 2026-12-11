@@ -39,6 +39,7 @@ agent files and skills.
 | `useAnnouncementsAdmin()` | `useAdminAnnouncements` |
 | `useInboxAdmin()` | `useAdminInbox` |
 | `LegalDetailView` | `UseLegalDetailReturn` |
+| `NUXT_PUBLIC_CONVEX_SITE_URL` | `NUXT_PUBLIC_BACKEND_SITE_URL` |
 
 ## [The package requires Convex 1.49, and the workflow component moves to 0.5](https://nuxt-backend.dev/docs/ship/releases/upgrade#the-package-requires-convex-149-and-the-workflow-component-moves-to-05)
 
@@ -207,3 +208,23 @@ agent files and skills.
 | `provideAuditLabels(labels)` | `provideAuditLogContext` | renamed | the same argument |
 | `InvitationView` | `AcceptInvitationActionsContext` | renamed | the type of `AcceptInvitationActions`'s `invitation` prop |
 | `AdminListView` | `AdminListContext` | renamed | what `<AdminUsers>` and `<AdminWorkspaces>` hand their parts |
+
+## [The module drops `auth`, and `authRoute` moves into `pages`](https://nuxt-backend.dev/docs/ship/releases/upgrade#the-module-drops-auth-and-authroute-moves-into-pages)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `AuthProvider` | — | removed | one auth: the `auth` module option is gone |
+| `BackendAuthOptions` | — | removed | one auth: the `auth` module option is gone |
+| `BackendAuthService` | — | removed | one auth: the `auth` module option is gone |
+| `backend.auth` | — | removed | one auth, Better Auth; an app on `'convex-auth'` uses nuxt-convex-module's Convex Auth directly |
+| `runtimeConfig.public.backend.authRoute` | `runtimeConfig.public.backend.pages.auth` | renamed |  |
+| `backend.authRoute` | `backend.pages.auth` | renamed | a path only: the auth route cannot be turned off |
+| `runtimeConfig.public.backend.jobs` | `runtimeConfig.public.backend.capabilities.jobs` | renamed | the domains the build detected, in one object |
+| `runtimeConfig.public.backend.reports` | `runtimeConfig.public.backend.capabilities.reports` | renamed | the domains the build detected, in one object |
+| `paths.authRoute` | `paths.auth` | renamed | the generated config's paths, which the module rewrites; a `paths` object of your own passed to `defineBackend` or `defineBackendAuthConfig` renames the key |
+
+## [The site URL variable is `NUXT_PUBLIC_BACKEND_SITE_URL`](https://nuxt-backend.dev/docs/ship/releases/upgrade#the-site-url-variable-is-nuxt_public_backend_site_url)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `NUXT_PUBLIC_CONVEX_SITE_URL` | `NUXT_PUBLIC_BACKEND_SITE_URL` | renamed | the module passes it to the base module as `siteUrl` |

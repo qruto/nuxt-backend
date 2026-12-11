@@ -29,7 +29,8 @@ import { spawnConvex } from '../convex-cli'
 import { isDevDeploymentId } from '../deployment'
 import { configuredDeployment, devPushRefusal, isEnvProvisioned, markEnvProvisioned, runEnvPush, type EnvPushRunResult } from '../env-push'
 import { finding, type PreflightFinding } from '../findings'
-import { keepManagedFiles, resolveFunctionsDir, scaffoldBackendFiles } from '../scaffold'
+import { keepManagedFiles, scaffoldBackendFiles } from '../scaffold'
+import { resolveFunctionsDir } from '../functions-dir'
 import { withContract } from './contract'
 
 /** The side effects `runDev` performs, injectable for tests. */

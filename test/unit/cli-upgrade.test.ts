@@ -7,7 +7,7 @@ import { runCommand } from 'citty'
 import { main } from '../../src/cli/main'
 import { PRODUCTION_DEPLOY, type UpgradeReport } from '../../src/cli/upgrade'
 import { migrateData } from '../../src/cli/upgrade/data'
-import { REPLACED_FILES } from '../../src/cli/upgrade/layout'
+import { REPLACED_FILES } from '../../src/layout'
 import { repairProjectFiles } from '../../src/cli/repair'
 import { backfillPools, POOL_BACKFILL } from '../../src/cli/upgrade/pools'
 import { ConvexCliError, runConvex } from '#hub/convex-cli'
@@ -258,10 +258,10 @@ describe('a starter of the installed version', () => {
   })
 })
 
-describe('a Convex Auth app (examples/convex-auth)', () => {
+describe('a Convex Auth app (test/fixtures/convex-auth)', () => {
   beforeEach(() => {
     dir = mkdtempSync(join(parent, 'convex-auth-'))
-    cpSync(join(__dirname, '../../examples/convex-auth'), dir, { recursive: true, filter: source => !/[/\\](?:node_modules|\.nuxt|\.output|\.env\.local)(?:[/\\]|$)/.test(source) })
+    cpSync(join(__dirname, '../../test/fixtures/convex-auth'), dir, { recursive: true, filter: source => !/[/\\](?:node_modules|\.nuxt|\.output|\.env\.local)(?:[/\\]|$)/.test(source) })
   })
 
   it('is not taken for a 0.6 app: upgrade writes none of the package\'s files, moves nothing and locks nothing', async () => {

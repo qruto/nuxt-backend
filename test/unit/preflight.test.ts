@@ -48,6 +48,16 @@ describe('collectPreflightFindings', () => {
     expect(finding.fixHint).toContain('NUXT_PUBLIC_BACKEND_URL')
   })
 
+  it('names 0.6\'s NUXT_PUBLIC_CONVEX_SITE_URL, which nothing reads, and the name to set, though a site URL derives', () => {
+    const env = { ...fullEnv, NUXT_PUBLIC_CONVEX_SITE_URL: 'https://api.example.com' }
+    const finding = byId(collectPreflightFindings({ env, siteUrlConfigured: true }), 'backend-site-url')
+    expect(finding.status).toBe('warn')
+    expect(finding.message).toContain('https://api.example.com')
+    expect(finding.fixHint).toContain('Rename NUXT_PUBLIC_CONVEX_SITE_URL to NUXT_PUBLIC_BACKEND_SITE_URL')
+    // Once the new name is set too, the old one is a leftover nothing reads.
+    expect(byId(collectPreflightFindings({ env: { ...env, NUXT_PUBLIC_BACKEND_SITE_URL: 'https://api.example.com' }, siteUrlConfigured: true }), 'backend-site-url').status).toBe('pass')
+  })
+
   it.each([
     ['short', 'too-short'],
     ['placeholder', 'changeme'],

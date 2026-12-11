@@ -38,8 +38,9 @@ describe('the env registry', () => {
   })
 
   it('has no name for a variable 0.2.0 removed: its replacement is the only way to say it', () => {
-    expect(Object.keys(REMOVED_ENV)).toEqual(['EMAIL_TEST_MODE', 'BILLING_ENVIRONMENT', 'MONITORING_ENVIRONMENT', 'AUTH_TRUST_LOCAL_ORIGINS', 'NUXT_BACKEND_LOG_OTP', 'NUXT_PUBLIC_BACKEND_SITE_URL', 'BILLING_SIMULATOR_URL', 'NUXT_BACKEND_SIMULATE_MODELS'])
-    expect(REMOVED_DEPLOYMENT_ENV).not.toContain('NUXT_PUBLIC_BACKEND_SITE_URL')
+    expect(Object.keys(REMOVED_ENV)).toEqual(['EMAIL_TEST_MODE', 'BILLING_ENVIRONMENT', 'MONITORING_ENVIRONMENT', 'AUTH_TRUST_LOCAL_ORIGINS', 'NUXT_BACKEND_LOG_OTP', 'BILLING_SIMULATOR_URL', 'NUXT_BACKEND_SIMULATE_MODELS', 'NUXT_PUBLIC_CONVEX_SITE_URL'])
+    // The site URL is the app's to read, never the deployment's.
+    expect(REMOVED_DEPLOYMENT_ENV).toEqual(Object.keys(REMOVED_ENV).filter(name => name !== 'NUXT_PUBLIC_CONVEX_SITE_URL'))
     for (const name of Object.keys(REMOVED_ENV)) {
       expect(Object.keys(BACKEND_ENV)).not.toContain(name)
       expect(CONTRACT_ENV_NAMES).not.toContain(name)

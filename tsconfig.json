@@ -37,6 +37,9 @@
     // the registration fixture is never built (no codegen).
     "test/fixtures/zero-scaffold",
     "test/fixtures/registration",
+    // A 0.6 Convex Auth app the CLI tests copy: on an option 0.7 removed, never
+    // built here (its codegen is ignored).
+    "test/fixtures/convex-auth",
     // A local scan workspace (SECURITY.md), never part of the build.
     ".deepsec"
   ]

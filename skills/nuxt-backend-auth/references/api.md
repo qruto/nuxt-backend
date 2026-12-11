@@ -85,7 +85,7 @@ Types: `AccountConsentCtx`, `AccountDataRecord`, `AccountDataSource`, `AccountDa
 
 | Export | What it is |
 |---|---|
-| `defineBackendAuthConfig()` | The Convex auth config that trusts the backend's tokens: the session JWTs the `backend` component signs, verified against its JWKS on the deployment's site URL, under the auth route nuxt.config names (`backend.authRoute`). |
+| `defineBackendAuthConfig()` | The Convex auth config that trusts the backend's tokens: the session JWTs the `backend` component signs, verified against its JWKS on the deployment's site URL, under the auth route nuxt.config names (`backend.pages.auth`). |
 | `defineAuthConfig()` | The Convex auth config of an app `defineBackend` wires: the managed `backend/auth.config.ts` hands it the generated config, whose paths name the auth route. |
 | `default` | The default export. |
 
@@ -140,7 +140,6 @@ Let addresses sign up while the app is closed: an invitation by address each, as
 | `consent-urls` | auth | Consent documents |
 | `admin-bootstrap` | auth | First administrator |
 | `page-paths` | auth | Page paths |
-| `auth-provider` | auth | Auth provider |
 | `bot-protection` | protection | Bot protection |
 | `protection-proof` | protection | Bot-check proof |
 | `protection-challenge-keys` | protection | Challenge keys |
@@ -158,6 +157,7 @@ Let addresses sign up while the app is closed: an invitation by address each, as
 | `SITE_URL` | auth | deployment | required | a deploy fails: auth trusts it as the app origin, and every emailed link names it |
 | `PROTECTION_PROOF_SECRET` | protection | both | optional | the auth routes that send a code take no proof of a bot check: on Vercel, BotID still refuses the bots that come through the app, but not the ones that call the deployment's own URL |
 | `PROTECTION_CHALLENGE_SECRET_KEY` | protection | deployment | optional | the deployment verifies no challenge answer, so off Vercel nothing checks for bots |
+| `NUXT_PUBLIC_BACKEND_SITE_URL` | data | app | optional | the HTTP routes' origin is the .convex.site twin of the deployment's URL |
 | `NUXT_PUBLIC_BACKEND_CHALLENGE_SITE_KEY` | protection | app | optional | no challenge widget renders, so the deployment's PROTECTION_CHALLENGE_SECRET_KEY refuses every code request that carries no proof |
 
 ## The scaffold's function contract

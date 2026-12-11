@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { finding, type PreflightFinding } from '../../findings'
-import { resolveFunctionsDir } from '../../scaffold'
+import { resolveFunctionsDir } from '../../functions-dir'
 import { BACKEND_FILE } from '../../backend-file'
 
 // --- doctor: the growth funnel's activation step ---

@@ -255,6 +255,13 @@ export const BACKEND_ENV = {
     dotenv: true,
     findings: ['backend-site-url'],
   },
+  NUXT_PUBLIC_BACKEND_SITE_URL: {
+    side: 'app',
+    without: 'the HTTP routes\' origin is the .convex.site twin of the deployment\'s URL',
+    values: 'the HTTP routes\' origin, for a custom domain in front of them or a self-hosted backend',
+    example: 'https://api.example.com',
+    findings: ['backend-site-url', 'site-auth-proxy'],
+  },
   NUXT_PUBLIC_BACKEND_CHALLENGE_SITE_KEY: {
     side: 'app',
     without: 'no challenge widget renders, so the deployment\'s PROTECTION_CHALLENGE_SECRET_KEY refuses every code request that carries no proof',
@@ -305,10 +312,11 @@ export const DEV_ONLY_DEPLOYMENT_ENV: Readonly<Record<string, string>> = Object.
 export const DERIVED_DEPLOYMENT_ENV: ReadonlySet<string> = new Set(CONTRACT_ENV_NAMES.filter(name => entry(name).derived))
 
 /**
- * The variables `0.2.0` removes, each with what replaced it. `env push` never
- * forwards one (none is in the contract), and `doctor` names any still set on
- * a deployment (`deployment-removed-env`). The Environment variables page
- * carries the same list.
+ * The variables a release removed, each with what replaced it: seven in
+ * `0.2.0`, and `0.7.0`'s rename of the site URL. `env push` never forwards
+ * one (none is in the contract), and `doctor` names any still set: on a
+ * deployment (`deployment-removed-env`), or the site URL where the app reads
+ * it (`backend-site-url`). The Environment variables page carries the same list.
  */
 export const REMOVED_ENV = {
   EMAIL_TEST_MODE: 'BACKEND_ENVIRONMENT: test mode everywhere but production',
@@ -316,10 +324,10 @@ export const REMOVED_ENV = {
   MONITORING_ENVIRONMENT: 'BACKEND_ENVIRONMENT, which names the monitoring environment',
   AUTH_TRUST_LOCAL_ORIGINS: 'BACKEND_ENVIRONMENT=development, which trusts the local origins',
   NUXT_BACKEND_LOG_OTP: 'BACKEND_ENVIRONMENT=development, which logs the sign-in codes',
-  NUXT_PUBLIC_BACKEND_SITE_URL: 'derived from NUXT_PUBLIC_BACKEND_URL; a custom domain sets NUXT_PUBLIC_CONVEX_SITE_URL, the base module\'s own variable',
   BILLING_SIMULATOR_URL: 'nothing: development bills in Polar\'s sandbox',
   NUXT_BACKEND_SIMULATE_MODELS: 'nothing: development calls the same models through the Convex AI Gateway or AI_GATEWAY_API_KEY',
+  NUXT_PUBLIC_CONVEX_SITE_URL: 'NUXT_PUBLIC_BACKEND_SITE_URL, the same value (0.7.0)',
 } as const satisfies Record<string, string>
 
-/** The removed names that could still be set on a deployment. */
-export const REMOVED_DEPLOYMENT_ENV: readonly string[] = Object.keys(REMOVED_ENV).filter(name => name !== 'NUXT_PUBLIC_BACKEND_SITE_URL')
+/** The removed names that could still be set on a deployment: all but the site URL, which the app reads. */
+export const REMOVED_DEPLOYMENT_ENV: readonly string[] = Object.keys(REMOVED_ENV).filter(name => name !== 'NUXT_PUBLIC_CONVEX_SITE_URL')

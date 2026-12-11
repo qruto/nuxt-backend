@@ -70,8 +70,7 @@ export function parseEnvFile(content: string): Record<string, string> {
 
 /**
  * The HTTP-actions origin, from every way it can be known, in precedence
- * order: the base module's own `NUXT_PUBLIC_CONVEX_SITE_URL` (a custom domain
- * or a self-hosted backend), the derived deployment URL, and finally the
+ * order: `NUXT_PUBLIC_BACKEND_SITE_URL` (a custom domain or a self-hosted backend), the derived deployment URL, and finally the
  * client URL's cloud origin mapped to its `.site` twin — the platform-build
  * case, where `npx convex deploy --cmd-url-env-var-name` exposes only the
  * client URL and nothing else is derivable.
@@ -81,7 +80,7 @@ export function resolveSiteUrl(input: {
   env: Record<string, string | undefined>
   derived: DerivedDeploymentUrls | null
 }): string | undefined {
-  const explicit = input.env.NUXT_PUBLIC_CONVEX_SITE_URL ?? input.derived?.siteUrl
+  const explicit = input.env.NUXT_PUBLIC_BACKEND_SITE_URL ?? input.derived?.siteUrl
   if (explicit) return explicit
   const cloudUrl = input.url ?? input.env.NUXT_PUBLIC_BACKEND_URL ?? input.env.NUXT_PUBLIC_CONVEX_URL ?? input.derived?.url
   return cloudUrl ? siteFromCloudUrl(cloudUrl) ?? undefined : undefined
@@ -93,7 +92,7 @@ export function resolveSiteUrl(input: {
  *
  * - `CONVEX_SELF_HOSTED_URL` → that origin as `url`; `siteUrl` stays underived
  *   (self-hosted serves HTTP actions on a separate origin the slug can't
- *   predict — set `NUXT_PUBLIC_CONVEX_SITE_URL` explicitly).
+ *   predict — set `NUXT_PUBLIC_BACKEND_SITE_URL` explicitly).
  * - `CONVEX_URL` (+ `CONVEX_SITE_URL`) written beside `CONVEX_DEPLOYMENT` →
  *   taken verbatim (a `local:` / `anonymous:` backend on `127.0.0.1:<port>`,
  *   or the `--start` environment); a `.site` twin is mapped from a cloud URL.
@@ -164,5 +163,36 @@ export function computeDeployment(rootDir: string, env: Record<string, string | 
     id,
     ...urls,
     ...(cloud && /^[a-z0-9-]+$/.test(name) ? { dashboardUrl: `https://dashboard.convex.dev/d/${name}` } : {}),
+  }
+}
+
+/** Minimal .env parser — enough for KEY=VALUE lines (dotenv-style). */
+export function readEnvFiles(rootDir: string): Record<string, string> {
+  const env: Record<string, string> = {}
+  for (const name of ['.env', '.env.local']) {
+    const path = join(rootDir, name)
+    if (!existsSync(path)) continue
+    // One parser for both readers, so an inline comment is
+    // dropped here too — `CONVEX_DEPLOYMENT=dev:<slug> # team: …` as written.
+    Object.assign(env, parseEnvFile(readFileSync(path, 'utf-8')))
+  }
+  return env
+}
+
+/**
+ * The app's origin as the env here names it: `SITE_URL`, else the origin of
+ * `NUXT_SITE_URL`, the name Nuxt's site config (and the SEO modules on it)
+ * reads, so an app that already names its site once is not asked twice. A
+ * `NUXT_SITE_URL` that is no URL is passed as it is, for the check to name.
+ */
+export function localSiteUrl(env: Readonly<Record<string, string | undefined>>): string | undefined {
+  if (env.SITE_URL !== undefined) return env.SITE_URL
+  const site = env.NUXT_SITE_URL?.trim()
+  if (!site) return undefined
+  try {
+    return new URL(site).origin
+  }
+  catch {
+    return site
   }
 }

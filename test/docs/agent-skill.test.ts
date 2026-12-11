@@ -137,7 +137,7 @@ describe('the agent guidance', () => {
     // constant an import path exports (`BACKEND_ERRORS`) is no env var.
     const surface = JSON.parse(read(`${SKILLS_DIR}/${CORE_SKILL.name}/references/surface.json`)) as { entrypoints: Record<string, { values: string[] }> }
     const constants = Object.values(surface.entrypoints).flatMap(entry => entry.values)
-    const known = new Set<string>([...Object.keys(BACKEND_ENV), 'CONVEX_DEPLOYMENT', 'CONVEX_SITE_URL', 'CONVEX_SELF_HOSTED_URL', 'CONVEX_DEPLOY_KEY', 'NUXT_PUBLIC_CONVEX_SITE_URL', ...MONITORING_PLATFORM_ENV, ...constants])
+    const known = new Set<string>([...Object.keys(BACKEND_ENV), 'CONVEX_DEPLOYMENT', 'CONVEX_SITE_URL', 'CONVEX_SELF_HOSTED_URL', 'CONVEX_DEPLOY_KEY', 'NUXT_PUBLIC_BACKEND_SITE_URL', ...MONITORING_PLATFORM_ENV, ...constants])
     for (const [, name] of text.matchAll(/`([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)(?:=[^`]*)?`/g)) expect(known, name).toContain(name)
   })
 

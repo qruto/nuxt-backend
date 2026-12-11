@@ -49,8 +49,12 @@ describe('the rename map', () => {
   it('gives every section an anchor of its own', () => {
     const sections = [...new Set(RENAMES.map(entry => entry.section))]
     const anchors = sections.map(headingAnchor)
-    expect(anchors.every(anchor => /^[\p{Ll}\p{N}-]+$/u.test(anchor))).toBe(true)
+    expect(anchors.every(anchor => /^[\p{Ll}\p{N}_-]+$/u.test(anchor))).toBe(true)
     expect(new Set(anchors).size).toBe(sections.length)
+  })
+
+  it('keeps an underscore, as the site writes the anchor of a heading that names a variable', () => {
+    expect(headingAnchor('The site URL variable is `NUXT_PUBLIC_BACKEND_SITE_URL`')).toBe('the-site-url-variable-is-nuxt_public_backend_site_url')
   })
 
   it('links a section on the Upgrade page', () => {

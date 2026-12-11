@@ -1,6 +1,6 @@
 /**
  * `config.generated.ts`, the one file that carries what the app's config
- * says to the backend: the paths nuxt.config declares (`backend.authRoute`,
+ * says to the backend: the paths nuxt.config declares (`backend.pages.auth`,
  * `backend.pages`), and the brand and the labels app.config sets
  * (`backend.brand`, `backend.labels`). The backend never reads either
  * config, so the Nuxt module writes them here on every start, and

@@ -19,7 +19,7 @@ export interface SiteProbeInput {
   /** A page behind the sign-in gate, and the sign-in page it sends visitors to. */
   gatedPath: string
   loginPath: string
-  /** The same-origin auth proxy's route (`backend.authRoute`), `/api/auth` by default. */
+  /** The same-origin auth proxy's route (`backend.pages.auth`), `/api/auth` by default. */
   authRoute: string
   /** The app declares docs for agents (`llms.txt`), so it should serve them. */
   llms: boolean
@@ -247,7 +247,7 @@ async function gatedPageFinding(input: SiteProbeInput, fetcher: typeof fetch): P
  * deployment's HTTP routes origin, which the build bakes in from the backend
  * URL it knows; a build that knew none (the URL set only on the host, at
  * runtime) leaves it empty, and every sign-in request fails with a 500 until
- * the host also sets `NUXT_PUBLIC_CONVEX_SITE_URL`.
+ * the host also sets `NUXT_PUBLIC_BACKEND_SITE_URL`.
  */
 async function authProxyFinding(input: SiteProbeInput, fetcher: typeof fetch): Promise<PreflightFinding> {
   const url = `${input.origin}${input.authRoute}/ok`
@@ -257,9 +257,9 @@ async function authProxyFinding(input: SiteProbeInput, fetcher: typeof fetch): P
     return finding('site-auth-proxy', 'pass', `${input.authRoute} reaches the deployment: ${url} answers ok.`)
   }
   if (response.status >= 500) {
-    return finding('site-auth-proxy', 'fail', `${url} answered ${response.status}: the sign-in proxy cannot reach the deployment, so no one can sign in. A build that did not know the backend URL leaves the proxy without the deployment's HTTP routes origin.`, 'Set NUXT_PUBLIC_CONVEX_SITE_URL on the app\'s host to the deployment\'s https://<name>.convex.site URL (a custom domain in front of the HTTP routes goes there too), then redeploy; or set NUXT_PUBLIC_BACKEND_URL where the build runs, so the build derives it.')
+    return finding('site-auth-proxy', 'fail', `${url} answered ${response.status}: the sign-in proxy cannot reach the deployment, so no one can sign in. A build that did not know the backend URL leaves the proxy without the deployment's HTTP routes origin.`, 'Set NUXT_PUBLIC_BACKEND_SITE_URL on the app\'s host to the deployment\'s https://<name>.convex.site URL (a custom domain in front of the HTTP routes goes there too), then redeploy; or set NUXT_PUBLIC_BACKEND_URL where the build runs, so the build derives it.')
   }
-  return finding('site-auth-proxy', 'warn', `${url} answered ${response.status}${response.status === 404 ? ': no auth proxy is mounted there' : ''}.`, 'Check `backend.authRoute` in nuxt.config, and the app host\'s rewrites for that path.')
+  return finding('site-auth-proxy', 'warn', `${url} answered ${response.status}${response.status === 404 ? ': no auth proxy is mounted there' : ''}.`, 'Check `backend.pages.auth` in nuxt.config, and the app host\'s rewrites for that path.')
 }
 
 // --- The docs for agents ---------------------------------------------------------

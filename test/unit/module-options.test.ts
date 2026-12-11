@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { assertModuleOptions } from '../../src/nuxt/options'
-import { pagesOptionProblems, privatePagePaths, resolvedBackendPages, resolvePagePath } from '../../src/pages'
+import type { Nuxt } from '@nuxt/schema'
+import { assertModuleOptions, readModuleOptions, settleModuleOptions } from '../../src/nuxt/options'
+import { pagesOptionProblems, privatePagePaths, publishedBackendPages, resolveAuthPath, resolvedBackendPages, resolvePagePath } from '../../src/pages'
 
 // A `pages` value that is neither a path nor `false`: `doctor` and the page
 // helpers read it without crashing, and the module refuses it, naming each
@@ -59,9 +60,83 @@ describe('pagesOptionProblems', () => {
   })
 })
 
+describe('the auth route, a page key', () => {
+  it('is `pages.auth`, `/api/auth` by default, read as the proxy mounts it', () => {
+    expect(resolveAuthPath(undefined)).toBe('/api/auth')
+    expect(resolveAuthPath({ auth: ' auth// ' })).toBe('/auth')
+    expect(publishedBackendPages({ auth: '/session' }).auth).toBe('/session')
+    expect(publishedBackendPages(undefined).auth).toBe('/api/auth')
+  })
+
+  it('takes a path only: auth is always on', () => {
+    expect(pagesOptionProblems({ auth: '/session' })).toEqual([])
+    for (const value of [false, true, null]) {
+      expect(pagesOptionProblems({ auth: value }), String(value)).toEqual([`\`backend.pages.auth\` is \`${JSON.stringify(value)}\`. It takes the auth route's path (\`/api/auth\` by default), never \`false\`: auth is always on.`])
+    }
+  })
+})
+
+describe('a removed option', () => {
+  it('stops the build, naming what replaces it', () => {
+    for (const [options, replacement] of [
+      [{ auth: 'convex-auth' }, /`backend\.auth` was removed in 0\.7\.0\. Use nothing: Better Auth is the package's one auth/],
+      [{ auth: 'better-auth' }, /`backend\.auth` was removed in 0\.7\.0/],
+      [{ authRoute: '/auth' }, /`backend\.authRoute` was removed in 0\.7\.0\. Use `backend\.pages\.auth`/],
+      [{ siteUrl: 'https://x.convex.site' }, /`backend\.siteUrl` was removed in 0\.2\.0\. Use the origin derived from `url`\. A custom domain sets NUXT_PUBLIC_BACKEND_SITE_URL/],
+      [{ autoEnv: true }, /`backend\.autoEnv` was removed in 0\.2\.0/],
+      [{ scaffold: true }, /`backend\.scaffold` was removed in 0\.2\.0\. Use `npx nuxt-backend init`/],
+      [{ mcp: true }, /`backend\.mcp` was removed in 0\.2\.0\. Use nothing yet/],
+      [{ loginPath: '/in' }, /`backend\.loginPath` was removed in 0\.2\.0\. Use `backend\.pages\.login`/],
+    ] as const) {
+      const error = refusal(options)
+      expect(error.name).toBe('BackendOptionsError')
+      expect(error.message, JSON.stringify(options)).toMatch(replacement)
+      expect(error.message).toContain('https://nuxt-backend.dev/docs/reference/configuration/module-options#removed-options')
+    }
+  })
+})
+
+describe('readModuleOptions', () => {
+  const nuxtWith = (options: Record<string, unknown>) => ({ options }) as unknown as Nuxt
+
+  it('reads the inline options over the backend key, as Nuxt merges them, with the defaults', () => {
+    const options = readModuleOptions(nuxtWith({
+      backend: { css: false, pages: { login: '/sign-in', pricing: false } },
+      modules: ['@nuxtjs/i18n', ['nuxt-backend', { pages: { login: '/in', auth: '/session' } }]],
+    }))
+    expect(options).toEqual({ css: false, devtools: true, pages: { login: '/in', auth: '/session', pricing: false } })
+  })
+
+  it('reads once per Nuxt instance, so the dependency phase and setup see one object', () => {
+    const nuxt = nuxtWith({ backend: { css: false } })
+    expect(readModuleOptions(nuxt)).toBe(readModuleOptions(nuxt))
+  })
+
+  it('refuses an inline option the backend key would not show', () => {
+    expect(() => readModuleOptions(nuxtWith({ modules: [['nuxt-backend', { authRoute: '/auth' }]] }))).toThrow(/backend\.authRoute` was removed/)
+  })
+})
+
+describe('settleModuleOptions', () => {
+  const nuxtWith = (options: Record<string, unknown>) => ({ options }) as unknown as Nuxt
+
+  it('runs setup on the options Nuxt hands it: an installModule call\'s, which the nuxt.config read never sees', () => {
+    const nuxt = nuxtWith({ modules: [] })
+    expect(readModuleOptions(nuxt)).toEqual({ devtools: true })
+    const settled = settleModuleOptions(nuxt, { css: false, pages: { login: '/in' } })
+    expect(settled).toEqual({ devtools: true, css: false, pages: { login: '/in' } })
+    // Every later reader gets the same object.
+    expect(readModuleOptions(nuxt)).toBe(settled)
+  })
+
+  it('checks them too', () => {
+    expect(() => settleModuleOptions(nuxtWith({}), { authRoute: '/auth' } as never)).toThrow(/backend\.authRoute` was removed/)
+  })
+})
+
 describe('assertModuleOptions', () => {
   it('passes the options it takes, and a module turned off', () => {
-    expect(() => assertModuleOptions({ pages: { login: '/sign-in' }, authRoute: '/api/auth', devtools: false })).not.toThrow()
+    expect(() => assertModuleOptions({ pages: { login: '/sign-in', auth: '/api/auth' }, devtools: false })).not.toThrow()
     expect(() => assertModuleOptions({})).not.toThrow()
     expect(() => assertModuleOptions(undefined)).not.toThrow()
     expect(() => assertModuleOptions(false)).not.toThrow()

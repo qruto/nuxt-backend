@@ -30,6 +30,6 @@ describe.skip(`the module on Nuxt 5 (blocked: ${BLOCKER})`, () => {
   it('registers its pages and its auth proxy on the Vite server builder', () => {
     const backend = nuxt.options.runtimeConfig.public.backend
     expect(backend.pages.login).toBe('/login')
-    expect(backend.authRoute).toBe('/api/auth')
+    expect(backend.pages.auth).toBe('/api/auth')
   })
 })

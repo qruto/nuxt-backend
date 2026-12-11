@@ -111,7 +111,7 @@ describe('scaffoldBackendFiles options', () => {
   })
 
   it('writes nothing into a Convex Auth backend, its auth.ts included, even when moving', () => {
-    cpSync(join(__dirname, '../../examples/convex-auth/backend'), join(rootDir, 'backend'), { recursive: true })
+    cpSync(join(__dirname, '../../test/fixtures/convex-auth/backend'), join(rootDir, 'backend'), { recursive: true })
     const before = readdirSync(join(rootDir, 'backend')).sort()
     expect(scaffoldBackendFiles(rootDir, { log: () => {} })).toEqual([])
     expect(scaffoldBackendFiles(rootDir, { move: true, log: () => {} })).toEqual([])
@@ -119,7 +119,7 @@ describe('scaffoldBackendFiles options', () => {
   })
 
   it('init in a Convex Auth app writes none of the backend files, and says why', async () => {
-    cpSync(join(__dirname, '../../examples/convex-auth/backend'), join(rootDir, 'backend'), { recursive: true })
+    cpSync(join(__dirname, '../../test/fixtures/convex-auth/backend'), join(rootDir, 'backend'), { recursive: true })
     await run(['init'])
     expect(existsSync(join(rootDir, 'backend/backend.ts'))).toBe(false)
     expect(existsSync(join(rootDir, 'backend/http.ts'))).toBe(false)
@@ -574,7 +574,7 @@ describe('doctor', () => {
   it('checks only the capabilities --only names', async () => {
     const fetchMock = vi.fn(async (_url: string | URL) => new Response('', { status: 400 }))
     vi.stubGlobal('fetch', fetchMock)
-    writeFileSync(join(rootDir, '.env.local'), 'NUXT_PUBLIC_CONVEX_SITE_URL=https://demo.convex.site\n')
+    writeFileSync(join(rootDir, '.env.local'), 'NUXT_PUBLIC_BACKEND_SITE_URL=https://demo.convex.site\n')
 
     await run(['doctor', '--json', '--only', 'email,auth'])
 
@@ -616,7 +616,7 @@ describe('doctor', () => {
   })
 
   it('probes webhook routes when a site URL is configured', async () => {
-    writeFileSync(join(rootDir, '.env.local'), 'NUXT_PUBLIC_CONVEX_SITE_URL=https://demo.convex.site\n')
+    writeFileSync(join(rootDir, '.env.local'), 'NUXT_PUBLIC_BACKEND_SITE_URL=https://demo.convex.site\n')
     const fetchMock = vi.fn(async (url: string | URL) => {
       // Billing mounted (empty probe rejected by signature check), email not.
       return String(url).includes('/billing/events')
@@ -647,9 +647,7 @@ describe('doctor', () => {
     // report, and not a reason for the first `doctor` to exit 1.
     // The site URL comes from the process env, as a host sets it: under
     // --prod, .env.local's URLs name the dev deployment and are not probed.
-    vi.stubEnv('NUXT_PUBLIC_CONVEX_SITE_URL', 'https://demo.convex.site')
-    // The package's own name wins over the platform's; keep a runner's value out.
-    vi.stubEnv('NUXT_PUBLIC_BACKEND_SITE_URL', undefined)
+    vi.stubEnv('NUXT_PUBLIC_BACKEND_SITE_URL', 'https://demo.convex.site')
     vi.stubGlobal('fetch', vi.fn(async () => new Response('secret not set', { status: 503 })))
     const statuses = async (args: string[]) => {
       vi.mocked(console.log).mockClear()

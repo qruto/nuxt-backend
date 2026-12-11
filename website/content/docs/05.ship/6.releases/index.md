@@ -14,7 +14,7 @@ navigation:
 `0.6.0` widens where an app can sell and how people sign in, and hands the waitlist's rules to the app. The [Feature map](/docs/start/feature-map) lists every feature with its status, and the [Changelog](/docs/ship/releases/changelog) every change. What the release brings, capability by capability:
 
 - **[Billing](/docs/services/merchants).** `setupBilling` runs on Stripe Managed Payments, Dodo Payments and Creem as well as Polar, with the same checkout, portal, plans and webhooks. A refund that arrives before its order is held until the order does, and a yearly plan's months follow their own order.
-- **[Auth](/docs/build/auth/accounts/security).** An account can add an authenticator app, asked for after the sign-in code, with backup codes and a trusted device. [Convex auth](/docs/build/auth/convex-auth) is an opt-in mode for an app that only needs sign-in.
+- **[Auth](/docs/build/auth/accounts/security).** An account can add an authenticator app, asked for after the sign-in code, with backup codes and a trusted device. Convex auth is an opt-in mode for an app that only needs sign-in.
 - **[Data](/docs/build/data/read-write/presence).** Presence shows who else is on a page, and clears when they leave or lose access.
 - **[Growth](/docs/build/growth/launch/waitlist).** `setupAccess({ waitlist })` sets how far each friend moves a person up the line, with no limit if the app wants, and a head start for the friend. `place: { rank: false }` keeps the place and the size of the list to the administrators. They plan the next wave in the admin console, and each person reads only whether they are in it and how many friends short they are. A sharer can get one "a friend joined" email a day, and one mailbox earns one credit.
 

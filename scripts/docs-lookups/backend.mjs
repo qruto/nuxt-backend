@@ -166,7 +166,7 @@ export function deploymentRoutesTable() {
     return [code(fallback ?? field.name), route[0], route[1], route[2], code(`routes.${field.name}`)]
   })
   return table(['Route', 'Methods', 'Called by', 'Guarded by', 'Moved with'], [
-    [code(`${DEFAULT_AUTH_ROUTE}/*`), 'GET, POST', 'The app\'s auth proxy', 'Better Auth: sessions, codes and the route limits `auth` sets', `${code('backend.authRoute')} in nuxt.config, through the paths file`],
+    [code(`${DEFAULT_AUTH_ROUTE}/*`), 'GET, POST', 'The app\'s auth proxy', 'Better Auth: sessions, codes and the route limits `auth` sets', `${code('backend.pages.auth')} in nuxt.config, through the paths file`],
     ...rows,
     [code(UNSUBSCRIBE_ROUTE), 'GET, POST', 'A mail client\'s one-click unsubscribe (RFC 8058), from the `List-Unsubscribe` header of every email sent under a topic', 'A token signed under `AUTH_SECRET`: `GET` sends the reader to the unsubscribe page, `POST` unsubscribes at once; mounted with the email events route', 'fixed'],
     [code('/storage/<id>'), 'GET', 'Whoever holds a URL `storage.signedUrl` minted', 'A signature under the app\'s secret that expires (an hour by default, seven days at most); mounted with the `storage` key', 'fixed'],
@@ -185,7 +185,7 @@ function pageDoc(key) {
 export function appRoutesTable() {
   const pages = BACKEND_PAGE_DEFS.map(def => [code(def.defaultPath), 'GET', def.auth ? 'Signed in (`definePageMeta({ auth })`), never cached' : 'Public', pageDoc(def.key), code(`pages.${def.key}`)])
   return table(['Route', 'Methods', 'Access', 'What it is', 'Moved with'], [
-    [code(`${DEFAULT_AUTH_ROUTE}/**`), 'GET, POST', 'Public', 'The same-origin proxy to the deployment\'s auth routes', code('authRoute')],
+    [code(`${DEFAULT_AUTH_ROUTE}/**`), 'GET, POST', 'Public', 'The same-origin proxy to the deployment\'s auth routes', code('pages.auth')],
     [code(HUMAN_PROOF_ROUTE), 'POST', 'Public, behind the bot check', 'Signs a short-lived proof for one call that `verifyHuman` checks', 'fixed'],
     [code(HEALTH_ROUTE), 'GET', 'Public: each capability\'s state only; the detail for an admin, or on a deployment named `development`', 'The app\'s [health](/docs/ship/operate/monitoring#the-health-endpoint), for uptime checks', 'fixed'],
     [code(VISITOR_IP_ROUTE), 'GET', 'Public, never cached', 'The caller\'s own IP address as the app\'s server sees it, which a checkout forwards for the billing provider\'s local pricing; nothing keeps it', 'fixed'],

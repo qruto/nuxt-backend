@@ -12,7 +12,7 @@ export type HumanCheckMode = 'detection' | 'challenge' | 'off'
 
 /** What the protection plugin reads from the public runtime config. */
 export interface ProtectionClientConfig {
-  /** The auth proxy route (`backend.authRoute`). */
+  /** The auth proxy route (`backend.pages.auth`). */
   authRoute: string
   /** BotID checks requests in this browser: the app is built and served on Vercel (`backend.botDetection`). */
   botDetection: boolean
@@ -61,7 +61,7 @@ async function answer(siteKey: string, action?: string): Promise<string> {
 
 /**
  * The auth client plugin. Every request goes to the app's auth route
- * (`backend.authRoute`), where the proxy is, instead of the route the
+ * (`backend.pages.auth`), where the proxy is, instead of the route the
  * client was created with (`DEFAULT_AUTH_ROUTE`). With a challenge, every request to a protected
  * auth route carries its answer, so `useLoginFlow`
  * and an app's own call to `client.emailOtp.sendVerificationOtp` all pass

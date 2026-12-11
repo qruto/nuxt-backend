@@ -47,9 +47,11 @@ export const BACKEND_PAGE_DEFS = [
  * The ready-made pages, by key. Every page mounts at its default path; give a
  * key a path to mount the page there instead, or `false` to turn it off. An
  * app page at a page's path always wins: the module detects it and mounts
- * nothing there.
+ * nothing there. `auth` is the auth route's path, never `false`.
  */
 export interface ModulePagesOptions {
+  /** The same-origin auth proxy and the auth routes behind it, which the backend serves under the same path and its emails link through. A path only: auth is always on. Default `/api/auth`. */
+  auth?: string
   /** Where an invited person accepts a workspace invitation (private). Default `/accept-invitation`; the module writes it into the functions directory's `paths.generated.ts`, which invitation emails link from. */
   acceptInvitation?: string | false
   /** The accessibility statement (public): the standard the app follows, how it is checked, and where to report a barrier, filled from `appConfig.backend.legal` and marked "not legal advice". Default `/legal/accessibility`. */

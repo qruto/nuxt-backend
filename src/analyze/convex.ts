@@ -8,7 +8,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
-import { resolveFunctionsDir } from '../scaffold'
+import { resolveFunctionsDir } from '../functions-dir'
 import type { BundleInsight, BundlePackage, BundlePart, BundleReport, BundleShare } from './types'
 
 /** The analyzer's `components --json` rows that matter here. */
