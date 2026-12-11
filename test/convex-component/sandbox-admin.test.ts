@@ -20,8 +20,8 @@ const components = componentsGeneric() as unknown as { backend: ComponentApi<'ba
 const admin = setupAdmin(components as never)
 const tiers = createFunctions({ query: queryGeneric, mutation: mutationGeneric, action: actionGeneric }, { components: components as never })
 
-const whoAmI = tiers.admin.query({ args: {}, handler: async ctx => ctx.user.id })
-const touch = tiers.admin.mutation({ args: { note: v.string() }, handler: async ctx => ctx.user.id })
+const whoAmI = tiers.admin.query({ args: {}, returns: v.string(), handler: async ctx => ctx.user.id })
+const touch = tiers.admin.mutation({ args: { note: v.string() }, returns: v.string(), handler: async ctx => ctx.user.id })
 
 const testApp = defineBackendTestApp(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),

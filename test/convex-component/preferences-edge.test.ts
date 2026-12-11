@@ -6,6 +6,8 @@ import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { confirmationToken, DAY_MS, unsubscribeToken } from '../../src/convex/email/preferences/rules'
 import { setupEmail } from '#hub/email'
+import { getBackendError } from '#hub/errors'
+import { setupRateLimiter } from '#hub/rate-limit'
 
 // The preference center's edges, past email-preferences.test.ts: each
 // contact's write to the provider (found there already, its segment, its
@@ -24,6 +26,8 @@ const email = setupEmail(components as never, {
     updates: { name: 'Updates', description: 'What changed this week.', subscribedByDefault: true },
   },
   caps: { perWeek: 2 },
+  // The app's limiter, as defineBackend hands it over: the person's writes spend `write`.
+  rateLimiter: setupRateLimiter(components as never),
 })
 const TOPICS = [{ key: 'productNews', subscribedByDefault: false }, { key: 'stripTips', subscribedByDefault: false }, { key: 'updates', subscribedByDefault: true }]
 
@@ -163,6 +167,31 @@ afterEach(() => {
   vi.unstubAllGlobals()
   vi.stubEnv('EMAIL_API_KEY', undefined)
   vi.restoreAllMocks()
+})
+
+describe('a toggle loop on a topic', () => {
+  test('spends `write` on each join until it is refused, and leaving still works', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    let refusal: ReturnType<typeof getBackendError> = null
+    for (let attempt = 0; attempt < 80 && !refusal; attempt++) {
+      refusal = getBackendError(await ada.mutation(setTopic, { topic: 'stripTips', subscribed: true }).then(() => null, (error: unknown) => error))
+      if (!refusal) await ada.mutation(setTopic, { topic: 'stripTips', subscribed: false })
+    }
+    expect(refusal).toMatchObject({ code: 'rate_limited' })
+    // Leaving is a way out: a drained bucket never keeps mail coming.
+    await ada.mutation(setTopic, { topic: 'updates', subscribed: false })
+    expect(await states({ email: 'ada@example.com' })).toMatchObject({ stripTips: 'unsubscribed', updates: 'unsubscribed' })
+  })
+
+  test('writes the contact to the provider once, with the last choice', async () => {
+    provider()
+    await t.mutation(ref.saveIds, { ids: IDS })
+    const ada = await asUser(t, { email: 'delivered+ada@resend.dev' })
+    for (let toggle = 0; toggle < 10; toggle++) await ada.mutation(setTopic, { topic: 'updates', subscribed: toggle % 2 === 1 })
+    await settle()
+    expect(made('POST', '/contacts')).toHaveLength(1)
+    expect(made('PATCH', '/contacts/delivered+ada@resend.dev/topics').map(call => call.body)).toEqual([[{ id: 'top_updates', subscription: 'opt_in' }]])
+  })
 })
 
 describe('a contact\'s write to the provider', () => {

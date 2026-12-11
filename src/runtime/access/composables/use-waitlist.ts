@@ -27,7 +27,7 @@ export interface WaitlistApiRefs {
   joinWaitlist?: FunctionReference<'action', 'public', { email: string, answers?: Record<string, string>, launchNews?: boolean, launchNewsText?: string, source?: string, ref?: string, locale?: string, human?: string | null }, { join: string } | null>
   waitlistStatus?: FunctionReference<'query', 'public', { token: string }, WaitlistStatusView | null>
   leaveWaitlist?: FunctionReference<'mutation', 'public', { token: string }, null>
-  getWaitlistConsole?: FunctionReference<'query', 'public', { status?: WaitlistStatus, domain?: string, source?: string, question?: string, answer?: string }, WaitlistConsole | null>
+  getWaitlistConsole?: FunctionReference<'query', 'public', { status?: WaitlistStatus, domain?: string, source?: string, question?: string, answer?: string }, WaitlistConsole>
   admitWaitlist?: FunctionReference<'mutation', 'public', { ids?: string[], next?: number }, { admitted: number }>
   declineWaitlist?: FunctionReference<'mutation', 'public', { ids: string[], abuse?: boolean }, { declined: number }>
   noteWaitlist?: FunctionReference<'mutation', 'public', { id: string, note: string }, null>

@@ -39,7 +39,9 @@ import { type AdapterFindOne, type Administrators, createAccessReads, type Polic
 //
 // A `user` or `member` write spends the shared `write` limit, keyed by the
 // account, unless it says `limit: false`: the account's defence and its ways
-// out spend nothing, so a stolen session that drains the bucket cannot keep
+// out spend nothing (a write that is a way out one way and not the other,
+// such as leaving a topic and joining it, gives `limit` a test of its
+// arguments: it spends when that says so), so a stolen session that drains the bucket cannot keep
 // the person from signing it out. The registered function carries what it
 // spends (`Symbol.for('nuxt-backend.spends')`), and the sensitive-action
 // table is held to it.
@@ -70,7 +72,7 @@ export interface PackagedDeps {
 
 /** A rate limiter that defines the `write` limit. */
 export interface PackagedRateLimiter {
-  limit: (ctx: never, name: never, options?: never) => Promise<unknown>
+  limit: (ctx: never, name: never, ...options: never) => Promise<unknown>
 }
 
 /** A packaged function's definition: its policy, its validators and its handler. */
@@ -80,8 +82,11 @@ export interface PackagedDefinition<K extends Kind, Ctx, A extends ArgsValidator
    * `false` for a write that spends no `write`: the account's defence and
    * its ways out (signing a device out, withdrawing a consent, an export with
    * its own cap), which a stolen session draining the bucket must not block.
+   * A test of the arguments for a write that is a way out only one way: it
+   * spends `write` when the test answers `true` (joining a topic), and
+   * nothing otherwise (leaving it).
    */
-  limit?: false
+  limit?: false | ((args: ArgsOf<A>) => boolean)
   args: A
   returns: R
   handler: (ctx: Ctx, args: ArgsOf<A>) => Infer<R> | Promise<Infer<R>>
@@ -194,12 +199,15 @@ function admitsNull(validator: GenericValidator): boolean {
 }
 
 /** Whether a function spends `write`: a `user` or `member` mutation or action that does not opt out. */
-function spendsWrite(kind: Kind, policy: Policy<Kind>, limit: false | undefined): boolean {
+function spendsWrite(kind: Kind, policy: Policy<Kind>, limit: Limit): boolean {
   return kind !== 'query' && (policy.access === 'user' || policy.access === 'member') && limit !== false
 }
 
-/** Mark a registered function with the policy it checks and the limit it spends. */
-function marked<F extends object>(fn: F, kind: Kind, definition: { policy: Policy<Kind>, limit?: false }): F {
+/** A definition's `limit`: none said, `false`, or a test of the arguments. */
+type Limit = false | ((args: never) => boolean) | undefined
+
+/** Mark a registered function with the policy it checks and the limit it spends (`write` for one that may). */
+function marked<F extends object>(fn: F, kind: Kind, definition: { policy: Policy<Kind>, limit?: Limit }): F {
   Object.defineProperty(fn, POLICY, { value: definition.policy, enumerable: false })
   Object.defineProperty(fn, SPENDS, { value: spendsWrite(kind, definition.policy, definition.limit) ? 'write' : null, enumerable: false })
   return fn
@@ -216,11 +224,12 @@ function marked<F extends object>(fn: F, kind: Kind, definition: { policy: Polic
  */
 export function packagedBuilders(deps: PackagedDeps) {
   const resolved = { ...deps, administrators: deps.administrators ?? { roles: ['admin'], userIds: [] } }
-  const wrap = <Ctx extends AuthorizationCtx, A, Out>(kind: Kind, name: string, definition: { policy: Policy<Kind>, limit?: false, returns: GenericValidator, handler: (ctx: Ctx, args: A) => Out }) => {
+  const wrap = <Ctx extends AuthorizationCtx, A, Out>(kind: Kind, name: string, definition: { policy: Policy<Kind>, limit?: false | ((args: A) => boolean), returns: GenericValidator, handler: (ctx: Ctx, args: A) => Out }) => {
     const { policy, handler } = definition
     // An administrator's read refuses in words: the console reads `forbidden` from `error`.
     const nullable = kind === 'query' && policy.access !== 'admin' && admitsNull(definition.returns)
-    const spends = spendsWrite(kind, policy, definition.limit) && resolved.rateLimiter !== undefined
+    const spends = spendsWrite(kind, policy, definition.limit as Limit) && resolved.rateLimiter !== undefined
+    const test = typeof definition.limit === 'function' ? definition.limit : undefined
     return async (ctx: Ctx, args: A) => {
       try {
         await enforce(ctx, policy, kind, resolved, name)
@@ -229,7 +238,7 @@ export function packagedBuilders(deps: PackagedDeps) {
         if (nullable && READ_REFUSALS.has(getBackendError(error)?.code ?? '')) return null
         throw error
       }
-      if (spends) await resolved.rateLimiter!.limit(ctx as never, 'write' as never, { key: await callerId(ctx), throws: true } as never)
+      if (spends && (!test || test(args))) await resolved.rateLimiter!.limit(ctx as never, 'write' as never, ...[{ key: await callerId(ctx), throws: true }] as never)
       return handler(ctx, args)
     }
   }

@@ -94,8 +94,8 @@ const testApp = defineBackendTestApp(defineSchema({}), {
     const builders = { query: queryGeneric, mutation: mutationGeneric, action: actionGeneric }
     const { workspace } = createFunctions(builders, { components: componentsGeneric() as never, billing: billing as never, rateLimiter: limits as never, limits: { authed: 'write', workspace: 'write' } })
     return {
-      sso: workspace.query({ feature: 'sso', args: {}, handler: async ctx => ctx.workspace.id }),
-      prioritySupport: workspace.action({ feature: 'priority', args: {}, handler: async () => 'ran' }),
+      sso: workspace.query({ feature: 'sso', args: {}, returns: v.string(), handler: async ctx => ctx.workspace.id }),
+      prioritySupport: workspace.action({ feature: 'priority', args: {}, returns: v.string(), handler: async () => 'ran' }),
       has: queryGeneric({ args: { feature: v.string() }, handler: (ctx, { feature }) => billing.hasFeature(ctx, feature) }),
       require: mutationGeneric({ args: { feature: v.string() }, handler: async (ctx, { feature }) => {
         await billing.requireFeature(ctx, feature)

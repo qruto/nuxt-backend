@@ -132,12 +132,16 @@ An action that spends a person's credits is a [metered action](/docs/build/ai/me
 `usePaginatedQuery(query, args, { initialNumItems })` loads a long list a page at a time. The query takes `paginationOpts` and returns a page:
 
 ```ts [backend/messages.ts]
-import { paginationOptsValidator } from 'convex/server'
+import { paginationOptsValidator, paginationResultValidator } from 'convex/server'
 import { v } from 'convex/values'
-import { authed } from './functions'
+import { user } from './backend'
+import schema from './schema'
 
-export const listPaginated = authed.query({
+const message = v.object({ ...schema.tables.messages.validator.fields, _id: v.id('messages'), _creationTime: v.number() })
+
+export const listPaginated = user.query({
   args: { channel: v.string(), paginationOpts: paginationOptsValidator },
+  returns: paginationResultValidator(message),
   handler: (ctx, { channel, paginationOpts }) => ctx.db.query('messages')
     .withIndex('by_channel', q => q.eq('channel', channel))
     .order('desc')

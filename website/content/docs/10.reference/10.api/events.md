@@ -258,7 +258,7 @@ What records an event: a mutation or an action ctx (an HTTP action's too).
 ### AuditOptions
 
 ```ts
-type AuditOptions = Omit<SetupAuditOptions, "notifications">;
+type AuditOptions = Omit<SetupAuditOptions, "notifications" | "rateLimiter">;
 ```
 
 The event trail, the `events` key of `defineBackend`.

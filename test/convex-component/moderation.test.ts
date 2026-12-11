@@ -261,7 +261,7 @@ const ref = {
   getJob: makeFunctionReference<'query', { jobId: string }, Record<string, unknown> | null>('jobs:getJob'),
   checkPoliced: makeFunctionReference<'action', { text?: string, images?: string[], require?: boolean }, Record<string, unknown> | null>('safety:checkPoliced'),
   checkUnlogged: makeFunctionReference<'action', { text: string }, Record<string, unknown>>('safety:checkUnlogged'),
-  listModerationFlags: makeFunctionReference<'query', { paginationOpts: { numItems: number, cursor: string | null }, escalated?: boolean }, { page: Array<Record<string, unknown>>, isDone: boolean } | null>('ai:listModerationFlags'),
+  listModerationFlags: makeFunctionReference<'query', { paginationOpts: { numItems: number, cursor: string | null }, escalated?: boolean }, { page: Array<Record<string, unknown>>, isDone: boolean }>('ai:listModerationFlags'),
 }
 
 const firstPage = { numItems: 10, cursor: null }
@@ -526,8 +526,8 @@ describe('the moderation policy', () => {
     vi.advanceTimersByTime(1000)
     await ada.action(ref.checkPoliced, { images: [gif] })
 
-    expect(await ada.query(ref.listModerationFlags, { paginationOpts: firstPage })).toBeNull()
-    const all = (await admin.query(ref.listModerationFlags, { paginationOpts: firstPage }))!
+    expect(await refusal(ada.query(ref.listModerationFlags, { paginationOpts: firstPage }))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
+    const all = await admin.query(ref.listModerationFlags, { paginationOpts: firstPage })
     expect(all.page.map(flag => flag.codes)).toEqual([['S12', 'S4'], ['S10']])
     expect(all.page[0]).toMatchObject({ id: expect.any(String), at: expect.any(Number), userId: ada.userId, subject: 'comic-1', stage: 'title', categories: ['minors_sexual', 'sexual'], codes: ['S12', 'S4'], blocked: true, escalate: true, model: 'meta-llama/llama-guard-4-12b', policy: 'block S10,S4; escalate S4', legalHold: true })
     const escalated = (await admin.query(ref.listModerationFlags, { paginationOpts: firstPage, escalated: true }))!

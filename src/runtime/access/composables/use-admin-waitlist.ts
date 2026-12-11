@@ -4,7 +4,7 @@ import { ConvexAuthStateKey, useAction, useMutation } from 'nuxt-convex-module/c
 import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
 import { diagnostics } from '../../core/utils/diagnostics'
-import { useAdminQuery } from '../../core/utils/admin-query'
+import { useLiveQuery } from '../../core/utils/live-query'
 import { combineState } from '../../core/utils/state'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import type { WaitlistApiRefs, WaitlistCaps, WaitlistConsole } from './use-waitlist'
@@ -68,7 +68,7 @@ export function useAdminWaitlist(options: UseAdminWaitlistOptions = {}): UseAdmi
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
   const authLoading = computed(() => auth != null && auth.isLoading.value)
   const filter = computed(() => Object.fromEntries(Object.entries(toValue(options.filter) ?? {}).filter(([, value]) => typeof value === 'string' && value.trim())) as WaitlistFilter)
-  const read = useAdminQuery(api.getWaitlistConsole, () => (signedOut.value ? 'skip' : filter.value))
+  const read = useLiveQuery(api.getWaitlistConsole, () => (signedOut.value ? 'skip' : filter.value))
   const actions = useActions({ signedOut: () => signedOut.value })
   const { isPending, run } = actions
   const call = <A extends DefaultFunctionArgs, R>(ref: FunctionReference<'mutation', 'public', A, R> | undefined, name: string) => {

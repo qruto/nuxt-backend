@@ -1,4 +1,4 @@
-import { type Auth, type FunctionReference, type GenericActionCtx, type GenericDataModel, mutationGeneric, queryGeneric, type RegisteredMutation, type RegisteredQuery } from 'convex/server'
+import type { Auth, FunctionReference, GenericActionCtx, GenericDataModel, RegisteredMutation, RegisteredQuery } from 'convex/server'
 import { v } from 'convex/values'
 import { vFlagOverride } from '../components/backend/schema.js'
 import { DEFAULT_ADMIN_ROLES, IMPERSONATED_BY_CLAIM } from '../core/constants.js'
@@ -8,7 +8,9 @@ import { experimentVerdict, type ExperimentVerdict, guardrailWorse, type RateInt
 import type { Audit } from '../events/index.js'
 import type { BackendEventData } from '../events/catalog.js'
 import type { Billing } from '../billing/index.js'
-import { type AdapterFindOne, type Administrators, createAccessReads, isAdministratorNow, requireAdministratorInPerson, requireAdministratorNow } from '../core/policy.js'
+import { type AdapterFindOne, type Administrators, createAccessReads } from '../core/policy.js'
+import { packagedBuilders } from '../core/packaged.js'
+import { vAdminFlag, vExperimentResult, vFlagValues } from './validators.js'
 
 // Feature flags and kill switches, for the app: read a flag inside a query
 // or a mutation (`isEnabled`, `requireFlag`), every flag's value for the
@@ -94,8 +96,8 @@ export interface AdminFlag {
 export interface FlagsApi {
   /** Every flag's value for the caller, and the maintenance banner. Anyone may read it, signed in or not. */
   getFlags: RegisteredQuery<'public', Record<string, never>, Promise<FlagValues>>
-  /** Every flag with its default and its override, the package's own first, then the app's, then overrides of flags the code no longer declares. `null` for anyone who is not an administrator now. */
-  listFlags: RegisteredQuery<'public', Record<string, never>, Promise<AdminFlag[] | null>>
+  /** Every flag with its default and its override, the package's own first, then the app's, then overrides of flags the code no longer declares. Refused (`forbidden`) to anyone who is not an administrator now, in person. */
+  listFlags: RegisteredQuery<'public', Record<string, never>, Promise<AdminFlag[]>>
   /**
    * Store a flag's override, or remove it with `null` so the flag holds its
    * default: any stored override, a flag the code no longer declares
@@ -109,7 +111,7 @@ export interface FlagsApi {
    * key without variants.
    */
   exposeExperiment: RegisteredMutation<'public', { key: string }, Promise<{ variant: string } | null>>
-  /** Every experiment the code declares, with its results per variant. Refused as `forbidden` (`admin_only`) for anyone who is not an administrator. */
+  /** Every experiment the code declares, with its results per variant. Refused (`forbidden`) to anyone who is not an administrator now, in person. */
   getExperiments: RegisteredQuery<'public', Record<string, never>, Promise<ExperimentResult[]>>
 }
 
@@ -280,6 +282,7 @@ export function setupFlags<const F extends FlagDefinitions>(components: FlagsCom
   const refs = components.backend as FlagRefs
   const reads = createAccessReads(refs.adapter.findOne)
   const administrators: Administrators = { roles: options.adminRoles ?? DEFAULT_ADMIN_ROLES, userIds: options.adminUserIds ?? [] }
+  const fn = packagedBuilders({ components: components as never, administrators })
   const definitions = options.flags
   if (typeof (options.audit as Partial<Audit> | undefined)?.recordBackendEvent !== 'function') {
     throw new TypeError('[nuxt-backend] setupFlags: `audit` is not a setupAudit instance. Pass the app\'s, from audit.ts: `setupFlags(components, { flags, audit })`. If you already do, an import cycle hands it over before audit.ts finished loading.')
@@ -341,8 +344,6 @@ export function setupFlags<const F extends FlagDefinitions>(components: FlagsCom
     throw backendError('forbidden', { reason: 'flag_off' }, `[nuxt-backend] The \`${key}\` flag is off for this caller.`)
   }
 
-  const requireAdministrator = (ctx: FlagCtx, what: string) => requireAdministratorInPerson(ctx, reads, administrators, what)
-
   /** The app's experiments: its flags with variants. */
   const experiments = Object.entries(definitions).filter(([, definition]) => definition.variants?.length)
 
@@ -398,8 +399,10 @@ export function setupFlags<const F extends FlagDefinitions>(components: FlagsCom
     return exposure.variant
   }
 
-  const getFlags = queryGeneric({
+  const getFlags = fn.query('getFlags', {
+    policy: { access: 'public' },
     args: {},
+    returns: vFlagValues,
     handler: async (ctx): Promise<FlagValues> => {
       const rows = new Map((await ctx.runQuery(refs.flags.list, {})).map(row => [row.key, row.override]))
       const subject = await subjectFor(ctx, undefined, [...rows])
@@ -410,10 +413,11 @@ export function setupFlags<const F extends FlagDefinitions>(components: FlagsCom
     },
   })
 
-  const listFlags = queryGeneric({
+  const listFlags = fn.query('listFlags', {
+    policy: { access: 'admin' },
     args: {},
-    handler: async (ctx): Promise<AdminFlag[] | null> => {
-      if (!await isAdministratorNow(ctx, reads, administrators, 'listFlags')) return null
+    returns: v.array(vAdminFlag),
+    handler: async (ctx): Promise<AdminFlag[]> => {
       const rows = new Map((await ctx.runQuery(refs.flags.list, {})).map(row => [row.key, row]))
       const entry = (key: string, definition: FlagDefinition, kind: { builtIn: boolean, declared: boolean }): AdminFlag => ({
         key,
@@ -434,11 +438,11 @@ export function setupFlags<const F extends FlagDefinitions>(components: FlagsCom
     },
   })
 
-  const setFlag = mutationGeneric({
+  const setFlag = fn.mutation('setFlag', {
+    policy: { access: 'admin', recentSignIn: true },
     args: { key: v.string(), override: v.union(v.null(), vFlagOverride) },
     returns: v.null(),
     handler: async (ctx, { key, override }) => {
-      await requireAdministrator(ctx, 'setFlag')
       // A flag the code no longer declares takes no override, but the one it left can be removed.
       if (!definitionOf(key) && (override !== null || !await ctx.runQuery(refs.flags.get, { key }))) throw backendError('invalid_input', { field: 'key' }, `[nuxt-backend] setFlag: \`${key}\` is no flag of this app.`)
       const stored = override === null ? null : normalizeOverride(key, override)
@@ -455,7 +459,8 @@ export function setupFlags<const F extends FlagDefinitions>(components: FlagsCom
     },
   })
 
-  const exposeExperiment = mutationGeneric({
+  const exposeExperiment = fn.mutation('exposeExperiment', {
+    policy: { access: 'public' },
     args: { key: v.string() },
     returns: v.union(v.null(), v.object({ variant: v.string() })),
     handler: async (ctx, { key }) => {
@@ -464,10 +469,11 @@ export function setupFlags<const F extends FlagDefinitions>(components: FlagsCom
     },
   })
 
-  const getExperiments = queryGeneric({
+  const getExperiments = fn.query('getExperiments', {
+    policy: { access: 'admin' },
     args: {},
+    returns: v.array(vExperimentResult),
     handler: async (ctx): Promise<ExperimentResult[]> => {
-      await requireAdministratorNow(ctx, reads, administrators, 'getExperiments')
       const rows = new Map((await ctx.runQuery(refs.flags.list, {})).map(row => [row.key, row.override]))
       return Promise.all(experiments.map(async ([key, definition]) => {
         const kinds = [...new Set([...(definition.goal ? [definition.goal] : []), ...(definition.guardrails ?? [])])]

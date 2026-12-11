@@ -1,8 +1,10 @@
-import { type FunctionReference, type GenericActionCtx, type GenericDataModel, internalActionGeneric, type RegisteredAction } from 'convex/server'
+import type { FunctionReference, GenericActionCtx, GenericDataModel, RegisteredAction } from 'convex/server'
 import { v } from 'convex/values'
 import { Resend, type Topic } from 'resend'
 import { type EmailTopic, type EmailTopics, type ResolvedCaps, topicVersion } from './preferences/rules.js'
 import { senderDomain } from './posture.js'
+import type { PackagedBuilders } from '../core/packaged.js'
+import { vEmailSyncReport } from './validators.js'
 import { flowAutomationName, type FlowSettings, flowTemplateAlias, type LifecycleFlow } from './lifecycle/flows.js'
 
 // `nuxt-backend email sync`, run on the deployment with its own key: what
@@ -600,9 +602,11 @@ export async function syncEmail(
 export type EmailSyncActionArgs = { dryRun?: boolean, webhook?: string, enableWebhook?: boolean, rotateWebhookSecret?: boolean }
 
 /** The internal action `backend/email.ts` re-exports for `npx nuxt-backend email sync` and `doctor`. */
-export function syncEmailAction(refs: SyncRefs, declared: { topics: EmailTopics, contactProperties: Readonly<Record<string, EmailContactProperty>>, address: () => string | undefined, lifecycle?: LifecycleSyncDeclared }): RegisteredAction<'internal', EmailSyncActionArgs, Promise<EmailSyncReport>> {
-  return internalActionGeneric({
+export function syncEmailAction(fn: PackagedBuilders, refs: SyncRefs, declared: { topics: EmailTopics, contactProperties: Readonly<Record<string, EmailContactProperty>>, address: () => string | undefined, lifecycle?: LifecycleSyncDeclared }): RegisteredAction<'internal', EmailSyncActionArgs, Promise<EmailSyncReport>> {
+  return fn.action('syncEmail', {
+    policy: { access: 'internal' },
     args: { dryRun: v.optional(v.boolean()), webhook: v.optional(v.string()), enableWebhook: v.optional(v.boolean()), rotateWebhookSecret: v.optional(v.boolean()) },
+    returns: vEmailSyncReport,
     handler: (ctx, { dryRun, webhook, enableWebhook, rotateWebhookSecret }) => syncEmail(ctx, refs, { topics: declared.topics, contactProperties: declared.contactProperties, address: declared.address(), ...(declared.lifecycle ? { lifecycle: declared.lifecycle } : {}) }, { dryRun: dryRun === true, webhook: webhook ?? 'auto', enableWebhook: enableWebhook === true, rotateWebhookSecret: rotateWebhookSecret === true }),
-  }) as RegisteredAction<'internal', EmailSyncActionArgs, Promise<EmailSyncReport>>
+  })
 }

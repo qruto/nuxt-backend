@@ -4,7 +4,7 @@ import { ConvexAuthStateKey, useAction } from 'nuxt-convex-module/client'
 import type { InboxConsole, InboxRow } from '../../../convex/email/inbound/index.js'
 import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
-import { useAdminQuery } from '../../core/utils/admin-query'
+import { useLiveQuery } from '../../core/utils/live-query'
 import { combineState } from '../../core/utils/state'
 import { useBackendNamespace } from '../../core/utils/namespace'
 
@@ -12,7 +12,7 @@ export type { InboxConsole, InboxRow } from '../../../convex/email/inbound/index
 
 /** The functions of `email.api` the Inbox tab reads and calls. */
 export interface InboxApiRefs {
-  getInboxConsole?: FunctionReference<'query', 'public', Record<string, never>, InboxConsole | null>
+  getInboxConsole?: FunctionReference<'query', 'public', Record<string, never>, InboxConsole>
   replyToInbox?: FunctionReference<'action', 'public', { kind: 'contact' | 'inbound', id: string, text: string }, null>
 }
 
@@ -51,7 +51,7 @@ export function useAdminInbox(options: UseAdminInboxOptions = {}): UseAdminInbox
   const auth = inject(ConvexAuthStateKey, null)
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
   const authLoading = computed(() => auth != null && auth.isLoading.value)
-  const read = useAdminQuery(api.getInboxConsole, () => (signedOut.value ? 'skip' : {}))
+  const read = useLiveQuery(api.getInboxConsole, () => (signedOut.value ? 'skip' : {}))
   const send = api.replyToInbox ? useAction(api.replyToInbox) : null
   const actions = useActions({ signedOut: () => signedOut.value })
   const { isPending, run } = actions

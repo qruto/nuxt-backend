@@ -143,13 +143,15 @@ The handler itself only orders the steps, so it must make the same calls in the 
 
 ## Start a job
 
-`jobs.enqueue(ctx, job, args)` puts a job in line from a mutation of your own, beside the row the job writes into. Here `workspace` is the [function tier](/docs/build/auth/access/functions) the scaffold's `backend/functions.ts` exports:
+`jobs.enqueue(ctx, job, args)` puts a job in line from a mutation of your own, beside the row the job writes into. Here `member` is the [function tier](/docs/build/auth/access/functions) the scaffold's `backend/backend.ts` exports:
 
 ```ts [backend/strips.ts]
-import { workspace } from './functions'
+import { v } from 'convex/values'
+import { member } from './backend'
 
-export const create = workspace.mutation({
+export const create = member.mutation({
   args: { idea: v.string(), panels: v.number() },
+  returns: v.id('strips'),
   handler: async (ctx, { idea, panels }) => {
     const stripId = await ctx.db.insert('strips', { workspaceId: ctx.workspace.id, idea })
     const { jobId } = await jobs.enqueue(ctx, internal.strips.render, { stripId, idea, panels })
@@ -177,6 +179,7 @@ Content you make once for everyone, such as the examples a demo shows, is the ap
 ```ts [backend/demo.ts]
 export const seed = admin.mutation({
   args: {},
+  returns: v.null(),
   handler: async (ctx) => {
     const { jobId } = await jobs.enqueue(ctx, internal.demo.drawExample, { ideaId: 'surfing-cat' }, { billTo: 'app' })
     await ctx.db.insert('examples', { ideaId: 'surfing-cat', jobId, panels: [] })

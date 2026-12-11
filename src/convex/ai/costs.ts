@@ -1,8 +1,10 @@
-import { type FunctionReference, type GenericActionCtx, type GenericDataModel, paginationOptsValidator, queryGeneric } from 'convex/server'
+import { type FunctionReference, type GenericActionCtx, type GenericDataModel, paginationOptsValidator } from 'convex/server'
 import { v } from 'convex/values'
 import { DEFAULT_ADMIN_ROLES } from '../core/constants.js'
 import { logBackend } from '../core/log.js'
 import { type AdapterFindOne, type Administrators, createAccessReads, isAdministratorNow } from '../core/policy.js'
+import { callerId, packagedBuilders } from '../core/packaged.js'
+import { vAiCosts, vModerationPage, vModerationStatement } from './validators.js'
 import type { AiApi, AiComponents, AiCosts } from './config.js'
 import { type ModerationFlag, type ModerationStatement, withheldFromUploader } from './moderation.js'
 import type { ModelCall } from './models.js'
@@ -61,46 +63,48 @@ export function costRecorder(costs: AiComponents['backend']['costs'], spendLimit
 export type RecordCost = ReturnType<typeof costRecorder>
 
 /**
- * `getCosts`: what AI cost per person over a window, for administrators,
- * whose role is read fresh; `null` for anyone else, an administrator
- * acting as someone included.
+ * `getCosts` and `listModerationFlags`: what AI cost per person over a
+ * window and what the safety classifier flagged, for administrators now, in
+ * person, whose role is read fresh; refused (`forbidden`) to anyone else,
+ * an administrator acting as someone included. `getModerationStatement`:
+ * a decision's statement of reasons, for the person it was about or an
+ * administrator, `null` to anyone else.
  */
 export function costsApi(components: AiComponents): AiApi {
   const administrators: Administrators = { roles: DEFAULT_ADMIN_ROLES, userIds: [] }
-  // Made on the first read: setupAi itself touches no auth table.
+  // The builders and the reads touch no auth table until the first call: setupAi itself reads none.
+  const fn = packagedBuilders({ components: components as never, administrators })
   let reads: ReturnType<typeof createAccessReads> | undefined
-  const getCosts = queryGeneric({
+  const moderation = (components.backend as unknown as { moderation?: { list: FunctionReference<'query', 'internal'>, get: FunctionReference<'query', 'internal'> } }).moderation
+  const getCosts = fn.query('getCosts', {
+    policy: { access: 'admin' },
     args: { since: v.number() },
-    handler: async (ctx, { since }): Promise<AiCosts | null> => {
-      reads ??= createAccessReads(components.backend.adapter.findOne as AdapterFindOne)
-      if (!await isAdministratorNow(ctx as never, reads, administrators, 'getCosts')) return null
-      return await ctx.runQuery(components.backend.costs.summary, { since })
-    },
+    returns: vAiCosts,
+    handler: async (ctx, { since }): Promise<AiCosts> => await ctx.runQuery(components.backend.costs.summary, { since }),
   })
-  // What the safety classifier flagged: the Moderation tab's page, for administrators.
-  const listModerationFlags = queryGeneric({
+  // What the safety classifier flagged: the Moderation tab's page.
+  const listModerationFlags = fn.query('listModerationFlags', {
+    policy: { access: 'admin' },
     args: { paginationOpts: paginationOptsValidator, escalated: v.optional(v.boolean()) },
+    returns: vModerationPage,
     handler: async (ctx, { paginationOpts, escalated }) => {
-      reads ??= createAccessReads(components.backend.adapter.findOne as AdapterFindOne)
-      const flags = (components.backend as unknown as { moderation?: { list: FunctionReference<'query', 'internal'> } }).moderation
-      if (!await isAdministratorNow(ctx as never, reads, administrators, 'listModerationFlags')) return null
-      if (!flags) return { page: [], isDone: true, continueCursor: '' }
-      return await ctx.runQuery(flags.list, { paginationOpts, ...(escalated ? { escalated } : {}) })
+      if (!moderation) return { page: [], isDone: true, continueCursor: '' }
+      return await ctx.runQuery(moderation.list, { paginationOpts, ...(escalated ? { escalated } : {}) })
     },
   })
   // A decision's statement of reasons (DSA Art. 17), for the person it was about or an administrator.
-  const getModerationStatement = queryGeneric({
+  const getModerationStatement = fn.query('getModerationStatement', {
+    policy: { access: 'user' },
     args: { flagId: v.string() },
+    returns: v.union(vModerationStatement, v.null()),
     handler: async (ctx, { flagId }): Promise<ModerationStatement | null> => {
-      const identity = await ctx.auth.getUserIdentity()
-      const flags = (components.backend as unknown as { moderation?: { get: FunctionReference<'query', 'internal'> } }).moderation
-      if (!identity || !flags) return null
-      const flag = await ctx.runQuery(flags.get, { id: flagId }) as ModerationFlag | null
+      if (!moderation) return null
+      const flag = await ctx.runQuery(moderation.get, { id: flagId }) as ModerationFlag | null
       if (!flag) return null
       reads ??= createAccessReads(components.backend.adapter.findOne as AdapterFindOne)
       const administrator = await isAdministratorNow(ctx as never, reads, administrators, 'getModerationStatement')
       // Suspected child sexual abuse material goes to the authorities, never back to who uploaded it.
-      if (!administrator && (flag.userId !== identity.subject || withheldFromUploader(flag))) return null
+      if (!administrator && (flag.userId !== await callerId(ctx) || withheldFromUploader(flag))) return null
       return statementOf(flag)
     },
   })

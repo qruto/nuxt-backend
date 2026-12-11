@@ -210,6 +210,23 @@ function run<T>(t: App, ref: FunctionReference<'mutation', 'internal'>, args: Re
 }
 
 /**
+ * An email sent to `to`, the principal's own address: the provider's test
+ * mode takes its sandbox addresses only, so the send runs as production's
+ * does. Nothing leaves: every provider request is refused.
+ */
+async function sentTo(t: App, send: FunctionReference<'mutation', 'internal'>, to: string): Promise<string> {
+  const before = process.env.BACKEND_ENVIRONMENT
+  process.env.BACKEND_ENVIRONMENT = 'production'
+  try {
+    return await run<string>(t, send, { to, subject: 'Probe', text: 'probe' })
+  }
+  finally {
+    if (before === undefined) delete process.env.BACKEND_ENVIRONMENT
+    else process.env.BACKEND_ENVIRONMENT = before
+  }
+}
+
+/**
  * The principal's own things: another signed-in device, a sent email, a paid
  * gift, the billing entity's customer with a live subscription (set to
  * cancel at the period's end, with a plan change scheduled on it) and credits
@@ -224,7 +241,7 @@ async function seedOwned(t: App, principal: TestUser, entityId = principal.works
   const session = await run<{ _id: string }>(t, adapter!.create!, {
     input: { model: 'session', data: { userId: principal.userId, token: `probe-device-${principal.userId}`, createdAt: now, updatedAt: now, expiresAt: now + 86_400_000 } },
   })
-  const emailId = await run<string>(t, email!.send!, { to: 'delivered@resend.dev', subject: 'Probe', text: 'probe' })
+  const emailId = await sentTo(t, email!.send!, principal.email)
   const giftId = await run<string>(t, gifts!.create!, { recipientEmail: principal.email, purchaserUserId: 'purchaser', pack: PACK, productIds: ['prod_probe_pack'], giftProductId: 'prod_probe_pack_gift' })
   await run(t, gifts!.markPaid!, { giftId, billingOrderId: 'order_gift_probe' })
   await run(t, gifts!.setDiscount!, { giftId, discountId: 'disc_probe' })

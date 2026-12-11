@@ -74,8 +74,11 @@
       "kind": "action",
       "visibility": "public",
       "args": "8b114161049d5d20",
-      "returns": null,
-      "policy": null
+      "returns": "c8c3c3873b92f4f7",
+      "policy": {
+        "access": "admin",
+        "recentSignIn": true
+      }
     },
     {
       "name": "cancelGift",
@@ -178,8 +181,10 @@
       "kind": "mutation",
       "visibility": "public",
       "args": "0a0481a8978df301",
-      "returns": null,
-      "policy": null
+      "returns": "07ff8e16bf7cf327",
+      "policy": {
+        "access": "public"
+      }
     },
     {
       "name": "createInvite",
@@ -237,8 +242,10 @@
       "kind": "action",
       "visibility": "internal",
       "args": "10896ca8082f2381",
-      "returns": null,
-      "policy": null
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "internal"
+      }
     },
     {
       "name": "dismissActivation",
@@ -247,7 +254,10 @@
       "visibility": "public",
       "args": "5151b7eb8536aa97",
       "returns": "bcde375ebd4cbacf",
-      "policy": null
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      }
     },
     {
       "name": "dismissAnnouncement",
@@ -256,7 +266,10 @@
       "visibility": "public",
       "args": "8b114161049d5d20",
       "returns": "bcde375ebd4cbacf",
-      "policy": null
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      }
     },
     {
       "name": "emailInvitations",
@@ -276,7 +289,9 @@
       "visibility": "public",
       "args": "9e3d423606adeb8f",
       "returns": "43c33bdc77c2c013",
-      "policy": null
+      "policy": {
+        "access": "user"
+      }
     },
     {
       "name": "endAnnouncement",
@@ -284,8 +299,11 @@
       "kind": "mutation",
       "visibility": "public",
       "args": "8b114161049d5d20",
-      "returns": null,
-      "policy": null
+      "returns": "34a27f26c0f51de8",
+      "policy": {
+        "access": "admin",
+        "recentSignIn": true
+      }
     },
     {
       "name": "eraseAccountData",
@@ -317,7 +335,9 @@
       "visibility": "public",
       "args": "e00eac8d754dbc28",
       "returns": "747b30d1f4904d56",
-      "policy": null
+      "policy": {
+        "access": "public"
+      }
     },
     {
       "name": "flagCrime",
@@ -359,7 +379,9 @@
       "visibility": "public",
       "args": "5151b7eb8536aa97",
       "returns": "00404e686415370f",
-      "policy": null
+      "policy": {
+        "access": "user"
+      }
     },
     {
       "name": "getAccessConsole",
@@ -414,7 +436,9 @@
       "visibility": "public",
       "args": "5151b7eb8536aa97",
       "returns": "1821d43a8eff42ac",
-      "policy": null
+      "policy": {
+        "access": "user"
+      }
     },
     {
       "name": "getAnnouncements",
@@ -422,8 +446,10 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": null,
-      "policy": null
+      "returns": "41db266c5e6ea425",
+      "policy": {
+        "access": "public"
+      }
     },
     {
       "name": "getAnnouncementsConsole",
@@ -431,8 +457,10 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": null,
-      "policy": null
+      "returns": "c6eae9dafbb53626",
+      "policy": {
+        "access": "admin"
+      }
     },
     {
       "name": "getAppeal",
@@ -526,8 +554,10 @@
       "kind": "query",
       "visibility": "public",
       "args": "e78aa252a693279c",
-      "returns": null,
-      "policy": null,
+      "returns": "2865978f41c2b9e0",
+      "policy": {
+        "access": "admin"
+      },
       "needs": "ai"
     },
     {
@@ -556,8 +586,10 @@
       "kind": "query",
       "visibility": "public",
       "args": "06f13d8a258beac3",
-      "returns": null,
-      "policy": null
+      "returns": "fcaef2725a694758",
+      "policy": {
+        "access": "public"
+      }
     },
     {
       "name": "getEmailPreferences",
@@ -565,8 +597,11 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": null,
-      "policy": null
+      "returns": "add25b8f76d21c0c",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      }
     },
     {
       "name": "getEmailStatus",
@@ -574,8 +609,10 @@
       "kind": "query",
       "visibility": "public",
       "args": "89a0bddf79860c14",
-      "returns": null,
-      "policy": null
+      "returns": "3eabc8af4a3a0254",
+      "policy": {
+        "access": "user"
+      }
     },
     {
       "name": "getExperiments",
@@ -583,8 +620,10 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": null,
-      "policy": null
+      "returns": "5dc5c22a2dca82cb",
+      "policy": {
+        "access": "admin"
+      }
     },
     {
       "name": "getFeatures",
@@ -603,7 +642,9 @@
       "visibility": "public",
       "args": "8c7a079e770de215",
       "returns": "9eb9d9bb9dd67fb0",
-      "policy": null
+      "policy": {
+        "access": "user"
+      }
     },
     {
       "name": "getFlags",
@@ -611,8 +652,10 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": null,
-      "policy": null
+      "returns": "8d4fa0ac9df164e0",
+      "policy": {
+        "access": "public"
+      }
     },
     {
       "name": "getFunnel",
@@ -631,8 +674,10 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": null,
-      "policy": null
+      "returns": "d6d83cfbe340180d",
+      "policy": {
+        "access": "admin"
+      }
     },
     {
       "name": "getInvoiceUrl",
@@ -650,8 +695,10 @@
       "kind": "query",
       "visibility": "public",
       "args": "acefabfc02a44459",
-      "returns": null,
-      "policy": null,
+      "returns": "96df5d8d01b1104b",
+      "policy": {
+        "access": "user"
+      },
       "needs": "ai"
     },
     {
@@ -660,8 +707,11 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": null,
-      "policy": null
+      "returns": "4a06d160ff2c73a5",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      }
     },
     {
       "name": "getOnboarding",
@@ -700,8 +750,10 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": null,
-      "policy": null
+      "returns": "c8884188451dbeb5",
+      "policy": {
+        "access": "public"
+      }
     },
     {
       "name": "getReceivedGifts",
@@ -771,8 +823,10 @@
       "kind": "action",
       "visibility": "public",
       "args": "4065713dec16fc26",
-      "returns": null,
-      "policy": null
+      "returns": "c3a8800622905a08",
+      "policy": {
+        "access": "public"
+      }
     },
     {
       "name": "getSentGifts",
@@ -791,7 +845,9 @@
       "visibility": "public",
       "args": "9e3d423606adeb8f",
       "returns": "07d1ce80e65e07b6",
-      "policy": null
+      "policy": {
+        "access": "user"
+      }
     },
     {
       "name": "getSource",
@@ -800,7 +856,9 @@
       "visibility": "public",
       "args": "5151b7eb8536aa97",
       "returns": "715d6816c17231ba",
-      "policy": null
+      "policy": {
+        "access": "user"
+      }
     },
     {
       "name": "getSuppressions",
@@ -808,8 +866,10 @@
       "kind": "query",
       "visibility": "public",
       "args": "aba4a69d6728db62",
-      "returns": null,
-      "policy": null
+      "returns": "9d2909e930955668",
+      "policy": {
+        "access": "admin"
+      }
     },
     {
       "name": "getUnreadCount",
@@ -817,8 +877,11 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": null,
-      "policy": null
+      "returns": "c2f2509a3094ad23",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      }
     },
     {
       "name": "getUsageHistory",
@@ -880,8 +943,10 @@
       "kind": "query",
       "visibility": "public",
       "args": "f14bd0a6d604268b",
-      "returns": null,
-      "policy": null
+      "returns": "2a742e61322673f0",
+      "policy": {
+        "access": "admin"
+      }
     },
     {
       "name": "getWithdrawal",
@@ -954,8 +1019,11 @@
       "kind": "action",
       "visibility": "public",
       "args": "92a026eb059d4cf1",
-      "returns": null,
-      "policy": null
+      "returns": "f21bb73c37fd4b87",
+      "policy": {
+        "access": "admin",
+        "recentSignIn": true
+      }
     },
     {
       "name": "listActivity",
@@ -963,8 +1031,10 @@
       "kind": "query",
       "visibility": "public",
       "args": "aba4a69d6728db62",
-      "returns": null,
-      "policy": null
+      "returns": "43186292e83898d2",
+      "policy": {
+        "access": "user"
+      }
     },
     {
       "name": "listAllActivity",
@@ -972,8 +1042,10 @@
       "kind": "query",
       "visibility": "public",
       "args": "aba4a69d6728db62",
-      "returns": null,
-      "policy": null
+      "returns": "d48a23bb42c17e86",
+      "policy": {
+        "access": "admin"
+      }
     },
     {
       "name": "listAllSubscriptions",
@@ -991,8 +1063,10 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": null,
-      "policy": null
+      "returns": "40056b8b8d517fdc",
+      "policy": {
+        "access": "admin"
+      }
     },
     {
       "name": "listModerationFlags",
@@ -1000,8 +1074,10 @@
       "kind": "query",
       "visibility": "public",
       "args": "e5b5488147c5a859",
-      "returns": null,
-      "policy": null,
+      "returns": "a73389b6dfebbf4b",
+      "policy": {
+        "access": "admin"
+      },
       "needs": "ai"
     },
     {
@@ -1010,8 +1086,11 @@
       "kind": "query",
       "visibility": "public",
       "args": "aba4a69d6728db62",
-      "returns": null,
-      "policy": null
+      "returns": "73d96a0b7c11a31d",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      }
     },
     {
       "name": "listSessions",
@@ -1052,8 +1131,14 @@
       "kind": "query",
       "visibility": "public",
       "args": "aba4a69d6728db62",
-      "returns": null,
-      "policy": null
+      "returns": "43186292e83898d2",
+      "policy": {
+        "access": "member",
+        "roles": [
+          "owner",
+          "admin"
+        ]
+      }
     },
     {
       "name": "listWorkspaces",
@@ -1072,8 +1157,11 @@
       "kind": "mutation",
       "visibility": "public",
       "args": "62f6cca53f179468",
-      "returns": null,
-      "policy": null
+      "returns": "5600062a76558a25",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      }
     },
     {
       "name": "noteWaitlist",
@@ -1115,8 +1203,11 @@
       "kind": "mutation",
       "visibility": "public",
       "args": "8b114161049d5d20",
-      "returns": null,
-      "policy": null
+      "returns": "a33de2db0317db10",
+      "policy": {
+        "access": "admin",
+        "recentSignIn": true
+      }
     },
     {
       "name": "previewEmails",
@@ -1124,8 +1215,10 @@
       "kind": "query",
       "visibility": "internal",
       "args": "ce54fcef5458a793",
-      "returns": null,
-      "policy": null
+      "returns": "f205e1ef872d8eb9",
+      "policy": {
+        "access": "internal"
+      }
     },
     {
       "name": "previewReferral",
@@ -1143,8 +1236,11 @@
       "kind": "mutation",
       "visibility": "public",
       "args": "4d5f5cc321092147",
-      "returns": null,
-      "policy": null
+      "returns": "8b114161049d5d20",
+      "policy": {
+        "access": "admin",
+        "recentSignIn": true
+      }
     },
     {
       "name": "recordSource",
@@ -1153,7 +1249,10 @@
       "visibility": "public",
       "args": "e2bd072d01c3fde1",
       "returns": "3189ee9f75319a35",
-      "policy": null
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      }
     },
     {
       "name": "recordTimeZone",
@@ -1161,8 +1260,11 @@
       "kind": "mutation",
       "visibility": "public",
       "args": "ed1bfbf327d15b4c",
-      "returns": null,
-      "policy": null
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      }
     },
     {
       "name": "refundOrder",
@@ -1180,8 +1282,11 @@
       "kind": "action",
       "visibility": "public",
       "args": "288a17af565adebc",
-      "returns": null,
-      "policy": null
+      "returns": "2fec056bd5324d83",
+      "policy": {
+        "access": "admin",
+        "recentSignIn": true
+      }
     },
     {
       "name": "replyToInbox",
@@ -1190,7 +1295,10 @@
       "visibility": "public",
       "args": "27e5d2ac912b7242",
       "returns": "bcde375ebd4cbacf",
-      "policy": null
+      "policy": {
+        "access": "admin",
+        "recentSignIn": true
+      }
     },
     {
       "name": "reportContent",
@@ -1286,7 +1394,9 @@
       "visibility": "public",
       "args": "9e3d423606adeb8f",
       "returns": "bcde375ebd4cbacf",
-      "policy": null
+      "policy": {
+        "access": "user"
+      }
     },
     {
       "name": "runBillingEffects",
@@ -1324,8 +1434,11 @@
       "kind": "action",
       "visibility": "public",
       "args": "748364b9916b7d73",
-      "returns": null,
-      "policy": null
+      "returns": "176bb241fb5684aa",
+      "policy": {
+        "access": "admin",
+        "recentSignIn": true
+      }
     },
     {
       "name": "sendEmailPreview",
@@ -1333,8 +1446,10 @@
       "kind": "mutation",
       "visibility": "internal",
       "args": "d6880000aae58bbe",
-      "returns": null,
-      "policy": null
+      "returns": "9eb9d9bb9dd67fb0",
+      "policy": {
+        "access": "internal"
+      }
     },
     {
       "name": "sendNotice",
@@ -1366,8 +1481,11 @@
       "kind": "mutation",
       "visibility": "public",
       "args": "8c3b2235e40243ec",
-      "returns": null,
-      "policy": null
+      "returns": "985e285a51239b73",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      }
     },
     {
       "name": "setFlag",
@@ -1376,7 +1494,10 @@
       "visibility": "public",
       "args": "8f94d00fce510c03",
       "returns": "bcde375ebd4cbacf",
-      "policy": null
+      "policy": {
+        "access": "admin",
+        "recentSignIn": true
+      }
     },
     {
       "name": "setNotificationChannel",
@@ -1384,8 +1505,11 @@
       "kind": "mutation",
       "visibility": "public",
       "args": "6cbd4ac7e06d47d6",
-      "returns": null,
-      "policy": null
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      }
     },
     {
       "name": "setReferralSharing",
@@ -1425,7 +1549,9 @@
       "visibility": "public",
       "args": "878e7c9d0ef101e6",
       "returns": "659c95f1433090dc",
-      "policy": null,
+      "policy": {
+        "access": "public"
+      },
       "needs": "email.contact"
     },
     {
@@ -1434,8 +1560,11 @@
       "kind": "mutation",
       "visibility": "public",
       "args": "4376d8ff4f2d6fa7",
-      "returns": null,
-      "policy": null
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      }
     },
     {
       "name": "syncEmail",
@@ -1443,8 +1572,10 @@
       "kind": "action",
       "visibility": "internal",
       "args": "1be04099d86f5a63",
-      "returns": null,
-      "policy": null
+      "returns": "3f18e182180ed928",
+      "policy": {
+        "access": "internal"
+      }
     },
     {
       "name": "syncEntitlements",
@@ -1462,8 +1593,10 @@
       "kind": "action",
       "visibility": "internal",
       "args": "1b331df74005bd80",
-      "returns": null,
-      "policy": null
+      "returns": "349cdbc62ce54b51",
+      "policy": {
+        "access": "internal"
+      }
     },
     {
       "name": "syncProducts",
@@ -1491,8 +1624,11 @@
       "kind": "mutation",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": null,
-      "policy": null
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      }
     },
     {
       "name": "unsubscribeByLink",
@@ -1500,8 +1636,10 @@
       "kind": "mutation",
       "visibility": "public",
       "args": "d136d6b47d2a66cf",
-      "returns": null,
-      "policy": null
+      "returns": "7cb541e84f226754",
+      "policy": {
+        "access": "public"
+      }
     },
     {
       "name": "unsubscribePush",
@@ -1509,8 +1647,11 @@
       "kind": "mutation",
       "visibility": "public",
       "args": "e4de164b04a2cca0",
-      "returns": null,
-      "policy": null
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      }
     },
     {
       "name": "updateProfile",

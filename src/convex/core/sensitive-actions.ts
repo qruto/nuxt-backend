@@ -218,18 +218,19 @@ const ROWS = {
   'account:chooseStorage': OWN,
   // Finishing the first run, and dismissing the checklist, are the account's own.
   'account:completeOnboarding': { ...OWN, limit: WRITE },
-  'audit:dismissActivation': OWN,
+  'audit:dismissActivation': { ...OWN, limit: WRITE },
   // How a person found the app is theirs to say: an administrator acting as the account can't answer for it.
-  'audit:recordSource': OWN,
+  'audit:recordSource': { ...OWN, limit: WRITE },
   // The link's token needs no sign-in, and a visit may use it; the call without a token is the account's own, which the function refuses to a visit.
   'account:cancelAccountDeletion': VISIT,
   // Signing a device out is the account's defence: it spends no `write` (core/packaged.ts, `limit: false`).
   'auth:revokeSession': OWN,
   // Reading what the app told a person is theirs: an administrator acting as the account marks nothing read.
-  'notifications:markNotificationsRead': OWN,
+  'notifications:markNotificationsRead': { ...OWN, limit: WRITE },
   // A person's channels and the devices they allowed web push on are their own: an administrator acting as the account changes none.
-  'notifications:setNotificationChannel': OWN,
-  'notifications:subscribePush': OWN,
+  // Spends `write` turning a channel on; turning one off is a way out and spends nothing.
+  'notifications:setNotificationChannel': { ...OWN, limit: WRITE },
+  'notifications:subscribePush': { ...OWN, limit: WRITE },
   'notifications:unsubscribePush': OWN,
   'ai:transform': { ...OWN, limit: { entity: 'ai' } },
   'billing:syncEntitlements': { ...VISIT, limit: { entity: 'billingSync' } },
@@ -264,14 +265,15 @@ const ROWS = {
   'flags:exposeExperiment': VISIT,
   // The preference center's choices are the account's own; the links in an
   // email carry a signed token instead of a sign-in, and a visit may follow them.
-  'email:setEmailTopic': OWN,
+  // Spends `write` joining a topic; leaving one is a way out and spends nothing.
+  'email:setEmailTopic': { ...OWN, limit: WRITE },
   'email:unsubscribeAllTopics': OWN,
-  'email:recordTimeZone': OWN,
+  'email:recordTimeZone': { ...OWN, limit: WRITE },
   'email:unsubscribeByLink': VISIT,
   'email:confirmEmailTopic': VISIT,
   // A person hides a notice for themself; an administrator publishes, sends
   // and takes one down in person, since it reaches everyone.
-  'email:dismissAnnouncement': OWN,
+  'email:dismissAnnouncement': { ...OWN, limit: WRITE },
   'email:publishAnnouncement': STEP_UP,
   'email:endAnnouncement': STEP_UP,
   'email:previewAnnouncement': STEP_UP,

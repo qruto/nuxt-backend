@@ -1,24 +1,21 @@
-import {
-  actionGeneric,
-  type FunctionReference,
-  type GenericActionCtx,
-  type GenericDataModel,
-  mutationGeneric,
-  queryGeneric,
-  type RegisteredAction,
-  type RegisteredMutation,
-  type RegisteredQuery,
+import type {
+  FunctionReference,
+  GenericActionCtx,
+  GenericDataModel,
+  RegisteredAction,
+  RegisteredMutation,
+  RegisteredQuery,
 } from 'convex/server'
 import { v } from 'convex/values'
 import { Resend } from 'resend'
-import { vAnnouncementInput } from './rules.js'
+import { vAnnouncementInput, vAnnouncementsConsole, vLiveAnnouncement } from './rules.js'
 import { backendEnvironment } from '../../core/delivery.js'
 import type { EmailBlock } from '../blocks.js'
 import { type EmailTopics, withTopicFooter } from '../preferences/rules.js'
 import type { EmailMessage, EmailRenderContext } from '../templates.js'
 import { backendError } from '../../core/errors.js'
 import { logBackend } from '../../core/log.js'
-import { type AdapterFindOne, type Administrators, createAccessReads, isAdministratorNow, ownCaller, requireAdministratorInPerson } from '../../core/policy.js'
+import { callerId, type PackagedBuilders } from '../../core/packaged.js'
 import type { Audit } from '../../events/index.js'
 
 // Announcements, for the app: the notice `<BackendNotices>` shows every
@@ -94,8 +91,8 @@ export interface AnnouncementsApi {
   getAnnouncements: RegisteredQuery<'public', Record<string, never>, Promise<LiveAnnouncement[]>>
   /** The caller dismisses an announcement: it stays dismissed for them. */
   dismissAnnouncement: RegisteredMutation<'public', { id: string }, Promise<null>>
-  /** The Announcements tab's data. `null` for anyone who is not an administrator now. */
-  getAnnouncementsConsole: RegisteredQuery<'public', Record<string, never>, Promise<AnnouncementsConsole | null>>
+  /** The Announcements tab's data. Refused (`forbidden`) to anyone who is not an administrator now, in person. */
+  getAnnouncementsConsole: RegisteredQuery<'public', Record<string, never>, Promise<AnnouncementsConsole>>
   /** Publish an announcement: its notice shows at once. An administrator's, in person, with a recent sign-in. */
   publishAnnouncement: RegisteredMutation<'public', PublishAnnouncementInput, Promise<{ id: string }>>
   /** End an announcement's notice before it expires. An administrator's, in person, with a recent sign-in. */
@@ -143,8 +140,8 @@ interface AnnouncementsRefs {
 /** What announcements need from `setupEmail`. */
 export interface AnnouncementsDeps {
   refs: AnnouncementsRefs
-  findOne: AdapterFindOne | undefined
-  administrators: Administrators
+  /** The package's function builders over the email domain's components and administrators. */
+  builders: PackagedBuilders
   topics: EmailTopics
   address: () => string | undefined
   /** The unsubscribe page's path, from the app's paths file. */
@@ -216,14 +213,7 @@ async function provider<T>(what: string, call: Promise<{ data: T | null, error: 
  * @internal
  */
 export function createAnnouncements(deps: AnnouncementsDeps): AnnouncementsApi {
-  const { refs, topics, administrators } = deps
-  const reads = deps.findOne ? createAccessReads(deps.findOne) : null
-  type Ctx = Parameters<typeof requireAdministratorInPerson>[0]
-
-  const requireAdmin = (ctx: Ctx, what: string): Promise<string> => {
-    if (!reads) throw backendError('forbidden', { reason: 'admin_only' }, `[nuxt-backend] ${what} is for administrators, and the backend component has no auth adapter to read them.`)
-    return requireAdministratorInPerson(ctx, reads, administrators, what)
-  }
+  const { refs, topics, builders: fn } = deps
   const record = async (ctx: Parameters<Audit['recordBackendEvent']>[0], event: { type: 'announcement.published' | 'announcement.ended' | 'announcement.sent' | 'announcement.cancelled', data: Record<string, string | boolean> }) => {
     if (deps.audit) await deps.audit.recordBackendEvent(ctx, event as never)
   }
@@ -237,8 +227,11 @@ export function createAnnouncements(deps: AnnouncementsDeps): AnnouncementsApi {
     return segmentId && topicId ? { segmentId, topicId } : null
   }
 
-  const getAnnouncements = queryGeneric({
+  // Every signed-in page shows the live ones; a signed-out caller reads none.
+  const getAnnouncements = fn.query('getAnnouncements', {
+    policy: { access: 'public' },
     args: {},
+    returns: v.array(vLiveAnnouncement),
     handler: async (ctx): Promise<LiveAnnouncement[]> => {
       const identity = await ctx.auth.getUserIdentity()
       if (!identity) return []
@@ -246,19 +239,20 @@ export function createAnnouncements(deps: AnnouncementsDeps): AnnouncementsApi {
     },
   })
 
-  const dismissAnnouncement = mutationGeneric({
+  const dismissAnnouncement = fn.mutation('dismissAnnouncement', {
+    policy: { access: 'user', sensitive: true },
     args: { id: v.string() },
     returns: v.null(),
     handler: async (ctx, { id }) => {
-      const userId = await ownCaller(ctx, 'dismissAnnouncement')
-      return ctx.runMutation(refs.announcements.dismiss, { id, userId })
+      return ctx.runMutation(refs.announcements.dismiss, { id, userId: await callerId(ctx) })
     },
   })
 
-  const getAnnouncementsConsole = queryGeneric({
+  const getAnnouncementsConsole = fn.query('getAnnouncementsConsole', {
+    policy: { access: 'admin' },
     args: {},
-    handler: async (ctx): Promise<AnnouncementsConsole | null> => {
-      if (!reads || !await isAdministratorNow(ctx, reads, administrators, 'getAnnouncementsConsole')) return null
+    returns: vAnnouncementsConsole,
+    handler: async (ctx): Promise<AnnouncementsConsole> => {
       const ids = await ctx.runQuery(refs.preferences.providerIds, {})
       const rows = await ctx.runQuery(refs.announcements.list, {})
       return {
@@ -274,10 +268,12 @@ export function createAnnouncements(deps: AnnouncementsDeps): AnnouncementsApi {
     },
   })
 
-  const publishAnnouncement = mutationGeneric({
+  const publishAnnouncement = fn.mutation('publishAnnouncement', {
+    policy: { access: 'admin', recentSignIn: true },
     args: vAnnouncementInput,
+    returns: v.object({ id: v.string() }),
     handler: async (ctx, input): Promise<{ id: string }> => {
-      const adminId = await requireAdmin(ctx, 'publishAnnouncement')
+      const adminId = await callerId(ctx)
       const checked = checkedInput(input, topics)
       const id = await ctx.runMutation(refs.announcements.publish, { ...checked, publishedBy: adminId })
       await record(ctx, { type: 'announcement.published', data: { announcement: id, broadcast: Boolean(checked.broadcast) } })
@@ -285,10 +281,11 @@ export function createAnnouncements(deps: AnnouncementsDeps): AnnouncementsApi {
     },
   })
 
-  const endAnnouncement = mutationGeneric({
+  const endAnnouncement = fn.mutation('endAnnouncement', {
+    policy: { access: 'admin', recentSignIn: true },
     args: { id: v.string() },
+    returns: v.object({ ended: v.boolean() }),
     handler: async (ctx, { id }): Promise<{ ended: boolean }> => {
-      await requireAdmin(ctx, 'endAnnouncement')
       const ended = await ctx.runMutation(refs.announcements.end, { id })
       if (ended) await record(ctx, { type: 'announcement.ended', data: { announcement: id } })
       return { ended }
@@ -302,10 +299,11 @@ export function createAnnouncements(deps: AnnouncementsDeps): AnnouncementsApi {
     return row
   }
 
-  const previewAnnouncement = mutationGeneric({
+  const previewAnnouncement = fn.mutation('previewAnnouncement', {
+    policy: { access: 'admin', recentSignIn: true },
     args: { id: v.string() },
+    returns: v.object({ emailId: v.union(v.string(), v.null()) }),
     handler: async (ctx, { id }): Promise<{ emailId: string | null }> => {
-      await requireAdmin(ctx, 'previewAnnouncement')
       const identity = await ctx.auth.getUserIdentity()
       const to = typeof (identity as { email?: unknown } | null)?.email === 'string' ? (identity as { email: string }).email : null
       if (!to) throw backendError('invalid_input', { field: 'to' }, '[nuxt-backend] previewAnnouncement: your session names no address to send the preview to.')
@@ -365,10 +363,12 @@ export function createAnnouncements(deps: AnnouncementsDeps): AnnouncementsApi {
     return { providerId: claim.next === 'send' ? claim.providerId : await createBroadcast(ctx, resend, id, claim, link) }
   }
 
-  const sendAnnouncement = actionGeneric({
+  const sendAnnouncement = fn.action('sendAnnouncement', {
+    policy: { access: 'admin', recentSignIn: true },
     args: { id: v.string(), scheduledAt: v.optional(v.number()) },
+    returns: v.object({ sendAt: v.union(v.number(), v.null()) }),
     handler: async (ctx, { id, scheduledAt }): Promise<{ sendAt: number | null }> => {
-      const adminId = await requireAdmin(ctx, 'sendAnnouncement')
+      const adminId = await callerId(ctx)
       checkSend(scheduledAt)
       const row = await broadcastOf(ctx, id)
       const resend = new Resend(readEnv('EMAIL_API_KEY'))
@@ -384,10 +384,11 @@ export function createAnnouncements(deps: AnnouncementsDeps): AnnouncementsApi {
     },
   })
 
-  const cancelAnnouncement = actionGeneric({
+  const cancelAnnouncement = fn.action('cancelAnnouncement', {
+    policy: { access: 'admin', recentSignIn: true },
     args: { id: v.string() },
+    returns: v.object({ cancelled: v.boolean() }),
     handler: async (ctx, { id }): Promise<{ cancelled: boolean }> => {
-      await requireAdmin(ctx, 'cancelAnnouncement')
       const { cancelled: draft, providerId } = await ctx.runMutation(refs.announcements.cancelBroadcast, { id })
       // A broadcast the provider holds is stopped where it waits, and cancelled here once the provider deleted it: a refusal leaves it as it was.
       const key = readEnv('EMAIL_API_KEY')

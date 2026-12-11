@@ -11,7 +11,6 @@ import { forgetInvite, keepInvite, keptInvite, takeInviteFromAddress } from '../
 import { onPageOpen } from '../../core/utils/page-open'
 import { diagnostics } from '../../core/utils/diagnostics'
 import { awaitable, useLiveQuery } from '../../core/utils/live-query'
-import { useAdminQuery } from '../../core/utils/admin-query'
 import { combineState } from '../../core/utils/state'
 import { useApiNamespace, useBackendNamespace } from '../../core/utils/namespace'
 import { usePageOrigin } from '../../core/utils/page-origin'
@@ -24,7 +23,7 @@ export type { AccessPhase, InviteKind, InviteStatus } from '../../../convex/acce
 export interface AccessApiRefs {
   getAccessPhase?: FunctionReference<'query', 'public', Record<string, never>, AccessPhaseState>
   checkInvite?: FunctionReference<'mutation', 'public', { code: string }, { status: InviteStatus }>
-  getAccessConsole?: FunctionReference<'query', 'public', Record<string, never>, AccessConsole | null>
+  getAccessConsole?: FunctionReference<'query', 'public', Record<string, never>, AccessConsole>
   setAccessPhase?: FunctionReference<'mutation', 'public', { phase: AccessPhase }, null>
   createInvite?: FunctionReference<'mutation', 'public', { kind: InviteKind, label: string, maxUses: number, expiresAt?: number }, { id: string, code: string }>
   revokeInvite?: FunctionReference<'mutation', 'public', { id: string }, null>
@@ -300,7 +299,7 @@ export function useAdminAccess(options: UseAdminAccessOptions = {}): UseAdminAcc
   const auth = inject(ConvexAuthStateKey, null)
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
   const authLoading = computed(() => auth != null && auth.isLoading.value)
-  const read = useAdminQuery(api.getAccessConsole, () => (signedOut.value ? 'skip' : {}))
+  const read = useLiveQuery(api.getAccessConsole, () => (signedOut.value ? 'skip' : {}))
   const actions = useActions({ signedOut: () => signedOut.value })
   const { isPending, run } = actions
   const call = <A extends DefaultFunctionArgs, R>(ref: FunctionReference<'mutation', 'public', A, R> | undefined, name: string) => {

@@ -8,6 +8,7 @@ import {
   newReplyToken,
 } from '../../email/inbound/rules.js'
 import { logBackend } from '../../core/log.js'
+import { inboxRowFields, vContactDelivery } from '../../email/inbound/validators.js'
 import type { Doc } from './_generated/dataModel.js'
 import { env, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
 import { resendClient } from './email.js'
@@ -45,9 +46,6 @@ const EXPORT_BYTES_MAX = 2 * 1024 * 1024
 
 /** How old a reply address's clock may get before handing the address out again moves it to now: a day, so the year it is kept counts from about its last email, without a write for every email. */
 const REPLY_ADDRESS_REFRESH_MS = 24 * 60 * 60 * 1000
-
-/** Where a contact message went. */
-const vDelivery = v.union(v.literal('support'), v.literal('copy'), v.literal('kept'), v.literal('held'), v.literal('failed'))
 
 /**
  * The reply address of a person and a thread: the same one every time, made
@@ -87,7 +85,7 @@ export const replyOf = query({
 
 /** Where a contact message's copy for the team went, with what the provider answered. */
 interface Copy {
-  delivery: typeof vDelivery.type
+  delivery: typeof vContactDelivery.type
   emailId?: string
   error?: string
 }
@@ -139,7 +137,7 @@ export const storeContact = mutation({
     support: v.optional(v.string()),
     to: v.optional(v.string()),
   },
-  returns: v.object({ id: v.id('contactMessages'), ref: v.string(), delivery: vDelivery }),
+  returns: v.object({ id: v.id('contactMessages'), ref: v.string(), delivery: vContactDelivery }),
   handler: async (ctx, { support, to, ...args }) => {
     const ref = newContactRef()
     const copy = await queueCopy(ctx, { ref, ...(args.name ? { name: args.name } : {}), ...(args.email ? { email: args.email } : {}), ...(args.userId ? { userId: args.userId } : {}), body: args.message }, { ...(support ? { support } : {}), ...(to ? { to } : {}) })
@@ -254,23 +252,7 @@ export const markReplied = mutation({
 })
 
 /** One row of the Inbox tab, before the app adds who the account is. */
-const vRow = v.object({
-  id: v.string(),
-  kind: v.union(v.literal('contact'), v.literal('reply'), v.literal('workspace'), v.literal('support')),
-  at: v.number(),
-  from: v.union(v.string(), v.null()),
-  name: v.union(v.string(), v.null()),
-  subject: v.union(v.string(), v.null()),
-  text: v.string(),
-  attachments: v.array(v.object({ name: v.string(), size: v.optional(v.number()) })),
-  userId: v.union(v.string(), v.null()),
-  delivery: v.union(vDelivery, v.null()),
-  workspaceId: v.union(v.string(), v.null()),
-  thread: v.union(v.string(), v.null()),
-  threadId: v.union(v.string(), v.null()),
-  canReply: v.boolean(),
-  repliedAt: v.union(v.number(), v.null()),
-})
+const vRow = v.object(inboxRowFields)
 
 /** The newest messages of both kinds, newest first: what the Inbox tab lists. */
 export const consoleRows = query({

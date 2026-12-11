@@ -30,13 +30,19 @@ const { user } = useAuth()
 </template>
 ```
 
-And a function with one builder, the `authed` tier, which refuses anyone signed out before your handler runs:
+And a function with one builder, the `user` tier, which refuses anyone signed out before your handler runs:
 
 ```ts [backend/strips.ts]
-import { authed } from './functions'
+import { v } from 'convex/values'
+import { user } from './backend'
+import schema from './schema'
 
-export const mine = authed.query({
+/** A strip as stored: the table's fields and the document's own. */
+const strip = v.object({ ...schema.tables.strips.validator.fields, _id: v.id('strips'), _creationTime: v.number() })
+
+export const mine = user.query({
   args: {},
+  returns: v.array(strip),
   handler: async ctx => ctx.db.query('strips')
     .withIndex('authorId', q => q.eq('authorId', ctx.user.id))
     .take(50),

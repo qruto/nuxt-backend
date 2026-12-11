@@ -126,9 +126,9 @@ The reads re-exported from your `backend/admin.ts`.
 
 | Property | Type |
 | ------ | ------ |
-| <a id="listusers"></a> `listUsers?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, [`AdminPageArgs`](#adminpageargs), [`AdminUserPage`](/docs/reference/api/auth#adminuserpage) \| `null`\> |
+| <a id="listusers"></a> `listUsers?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, [`AdminPageArgs`](#adminpageargs), [`AdminUserPage`](/docs/reference/api/auth#adminuserpage)\> |
 | <a id="getuser"></a> `getUser?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, \{ `userId`: `string`; \}, [`AdminUserDetail`](#adminuserdetail) \| `null`\> |
-| <a id="listworkspaces"></a> `listWorkspaces?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, [`AdminPageArgs`](#adminpageargs), \| [`AdminWorkspacePage`](/docs/reference/api/auth#adminworkspacepage) \| `null`\> |
+| <a id="listworkspaces"></a> `listWorkspaces?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, [`AdminPageArgs`](#adminpageargs), [`AdminWorkspacePage`](/docs/reference/api/auth#adminworkspacepage)\> |
 | <a id="getworkspace"></a> `getWorkspace?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, \{ `workspaceId`: `string`; \}, [`AdminWorkspaceDetail`](#adminworkspacedetail) \| `null`\> |
 
 ***

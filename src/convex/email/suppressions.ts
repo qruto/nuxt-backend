@@ -1,11 +1,13 @@
-import { actionGeneric, type FunctionReference, type GenericActionCtx, type GenericDataModel, paginationOptsValidator, queryGeneric, type RegisteredAction, type RegisteredQuery } from 'convex/server'
+import { type FunctionReference, type GenericActionCtx, type GenericDataModel, paginationOptsValidator, paginationResultValidator, type RegisteredAction, type RegisteredQuery } from 'convex/server'
 import { v } from 'convex/values'
 import { Resend } from 'resend'
 import { requireProviderAdminEnvironment } from '../core/delivery.js'
 import { backendError } from '../core/errors.js'
 import { logBackend } from '../core/log.js'
 import { normalizeEmail } from '../core/tokens.js'
-import { type AdapterFindOne, type Administrators, createAccessReads, isAdministratorNow, requireAdministratorInPerson } from '../core/policy.js'
+import type { AdapterFindOne } from '../core/policy.js'
+import type { PackagedBuilders } from '../core/packaged.js'
+import { vSuppression } from './validators.js'
 import type { Audit } from '../events/index.js'
 
 // Suppression-aware sign-in, the email side: the provider's suppression
@@ -36,8 +38,13 @@ type PaginationArgs = typeof paginationOptsValidator.type
 
 /** The functions `setupEmail` adds to `email.api` for the Suppressions tab. */
 export interface SuppressionsApi {
-  /** The addresses the provider suppressed, newest first, a page at a time: a paginated query. `null` to anyone but an administrator in person. */
-  getSuppressions: RegisteredQuery<'public', { paginationOpts: PaginationArgs }, Promise<SuppressionsPage | null>>
+  /**
+   * The addresses the provider suppressed, newest first, a page at a time: a
+   * paginated query. Refused (`forbidden`) to anyone but an administrator in
+   * person; `unavailable` (reason `unconfigured`) in a backend component that
+   * keeps no suppression copy.
+   */
+  getSuppressions: RegisteredQuery<'public', { paginationOpts: PaginationArgs }, Promise<SuppressionsPage>>
   /** Lift an address's suppression through the provider, so mail reaches it again: an administrator's write, behind a recent sign-in, recorded on the activity trail. */
   liftSuppression: RegisteredAction<'public', { email: string }, Promise<{ lifted: boolean }>>
 }
@@ -114,9 +121,10 @@ async function followDropped(ctx: MutationRunner, refs: SuppressionRefs, data: R
 /** What the suppression functions need of `setupEmail`. */
 export interface SuppressionsDeps {
   refs: SuppressionRefs | undefined
-  /** The auth adapter's `findOne`: the administrator's role, read fresh, and the account an address belongs to. */
+  /** The auth adapter's `findOne`: the account an address belongs to. */
   findOne: AdapterFindOne | undefined
-  administrators: Administrators
+  /** The package's function builders, over the email domain's administrators. */
+  fn: PackagedBuilders
   audit: Pick<Audit, 'recordBackendEvent'> | undefined
   /** The provider client, with the deployment's key: a test passes a fake. */
   client?: () => Pick<Resend, 'suppressions'>
@@ -129,23 +137,24 @@ export interface SuppressionsDeps {
  * @internal
  */
 export function createSuppressions(deps: SuppressionsDeps): SuppressionsApi {
-  const reads = deps.findOne ? createAccessReads(deps.findOne) : null
   const client = deps.client ?? (() => new Resend(readKey()))
 
-  const getSuppressions = queryGeneric({
+  const getSuppressions = deps.fn.query('getSuppressions', {
+    policy: { access: 'admin' },
     args: { paginationOpts: paginationOptsValidator },
-    handler: async (ctx, { paginationOpts }): Promise<SuppressionsPage | null> => {
-      if (!reads || !deps.refs || !await isAdministratorNow(ctx, reads, deps.administrators, 'getSuppressions')) return null
+    returns: paginationResultValidator(vSuppression),
+    handler: async (ctx, { paginationOpts }): Promise<SuppressionsPage> => {
+      if (!deps.refs) throw backendError('unavailable', { service: 'email', reason: 'unconfigured' }, '[nuxt-backend] getSuppressions: this backend component keeps no suppression copy; run `npx nuxt-backend upgrade` and deploy.')
       const result = await ctx.runQuery(deps.refs.list, { paginationOpts })
       return { page: result.page, isDone: result.isDone, continueCursor: result.continueCursor }
     },
   })
 
-  const liftSuppression = actionGeneric({
+  const liftSuppression = deps.fn.action('liftSuppression', {
+    policy: { access: 'admin', recentSignIn: true },
     args: { email: v.string() },
+    returns: v.object({ lifted: v.boolean() }),
     handler: async (ctx, args): Promise<{ lifted: boolean }> => {
-      if (!reads) throw backendError('forbidden', { reason: 'admin_only' }, '[nuxt-backend] liftSuppression is for administrators, and the backend component has no auth adapter to read them.')
-      await requireAdministratorInPerson(ctx, reads, deps.administrators, 'liftSuppression')
       // A public sandbox (the playground) lets anyone be an administrator: a lift there changes the provider's list for real.
       requireProviderAdminEnvironment('liftSuppression', 'lifting a suppression changes the email provider\'s list')
       const email = normalizeEmail(args.email)

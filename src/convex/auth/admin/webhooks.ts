@@ -1,6 +1,6 @@
 import { PolarCore } from '@polar-sh/sdk/core.js'
 import { webhooksRedeliverWebhookEvent } from '@polar-sh/sdk/funcs/webhooksRedeliverWebhookEvent.js'
-import { actionGeneric, type FunctionReference, queryGeneric, type RegisteredAction, type RegisteredQuery } from 'convex/server'
+import type { FunctionReference, RegisteredAction, RegisteredQuery } from 'convex/server'
 import { v } from 'convex/values'
 import { Resend } from 'resend'
 import { DEFAULT_ADMIN_ROLES } from '../../core/constants.js'
@@ -8,7 +8,9 @@ import { backendEnvironment, readEnv, requireProviderAdminEnvironment } from '..
 import { billingEnvironment } from '../../core/environment.js'
 import { backendError } from '../../core/errors.js'
 import { logBackend } from '../../core/log.js'
-import { type AdapterFindOne, type Administrators, createAccessReads, isAdministratorNow, requireAdministratorInPerson } from '../../core/policy.js'
+import type { Administrators } from '../../core/policy.js'
+import { packagedBuilders } from '../../core/packaged.js'
+import { vWebhookDeliveryRow } from '../../components/backend/schema.js'
 import { type Audit, setupAudit } from '../../events/index.js'
 import { providerClientOptions } from '../../billing/provider-client.js'
 import type { WebhookDeliveryRow, WebhookOutcome, WebhookService } from '../../core/webhook-guard.js'
@@ -19,9 +21,8 @@ export type { WebhookDeliveryRow, WebhookOutcome } from '../../core/webhook-guar
 // (`/billing/events`, `/email/events`) and a replay of any delivery
 // through the provider's own redelivery, so it arrives signed at the same
 // route, verified, deduplicated and logged like the first. The scaffold's
-// `backend/webhooks.ts` re-exports both. Each reads the caller's role
-// fresh; a replay is an administrator's write: in person, behind a recent
-// sign-in, stamped on the delivery (`replayedAt`) and recorded on the
+// `backend/webhooks.ts` re-exports both. Each is an administrator's, in
+// person, the role read fresh; a replay is a write behind a recent sign-in, stamped on the delivery (`replayedAt`) and recorded on the
 // activity trail (`webhook.replayed`).
 
 /** What a replay answered: the provider took it, and when the delivery was stamped. */
@@ -34,11 +35,11 @@ export interface WebhooksApi {
   /**
    * The delivery log, newest first: every verified delivery of both
    * providers with its outcome, and a row per kind of request refused
-   * before any signature verified (`count`). `null` to anyone but an
-   * administrator now, signed out included. `limit` defaults to 50, at
-   * most 200.
+   * before any signature verified (`count`). Refused (`unauthenticated`,
+   * `forbidden`) to anyone but an administrator now, in person. `limit`
+   * defaults to 50, at most 200.
    */
-  getWebhookDeliveries: RegisteredQuery<'public', { limit?: number }, Promise<WebhookDeliveryRow[] | null>>
+  getWebhookDeliveries: RegisteredQuery<'public', { limit?: number }, Promise<WebhookDeliveryRow[]>>
   /**
    * Ask the delivery's provider to send it again: Polar redelivers the
    * webhook event, Resend replays it. Only a delivery the log holds
@@ -66,7 +67,7 @@ export interface SetupWebhooksOptions {
   audit?: Pick<Audit, 'recordBackendEvent'>
 }
 
-/** The `backend` component as the log reads it. */
+/** The `backend` component as the log reads it: the log, and the auth adapter administrators are read through. */
 export interface WebhooksComponents {
   backend: unknown
 }
@@ -137,25 +138,24 @@ const REPLAYERS: Record<WebhookService, (deliveryId: string) => Promise<void>> =
  * ```
  */
 export function setupWebhooks(components: WebhooksComponents, options: SetupWebhooksOptions = {}): Webhooks {
-  const backend = components.backend as { webhooks: WebhookRefs, adapter?: { findOne: AdapterFindOne }, audit?: unknown }
+  const backend = components.backend as { webhooks: WebhookRefs, audit?: unknown }
   const refs = backend.webhooks
-  const reads = backend.adapter ? createAccessReads(backend.adapter.findOne) : null
   const administrators: Administrators = { roles: options.adminRoles ?? DEFAULT_ADMIN_ROLES, userIds: options.adminUserIds ?? [] }
-  const trail = options.audit ?? (backend.audit && backend.adapter ? setupAudit(components as never) : undefined)
+  const fn = packagedBuilders({ components: components as never, administrators })
+  const trail = options.audit ?? (backend.audit ? setupAudit(components as never) : undefined)
 
-  const getWebhookDeliveries = queryGeneric({
+  const getWebhookDeliveries = fn.query('getWebhookDeliveries', {
+    policy: { access: 'admin' },
     args: { limit: v.optional(v.number()) },
-    handler: async (ctx, { limit }): Promise<WebhookDeliveryRow[] | null> => {
-      if (!reads || !await isAdministratorNow(ctx, reads, administrators, 'getWebhookDeliveries')) return null
-      return ctx.runQuery(refs.listRecent, { limit })
-    },
+    returns: v.array(vWebhookDeliveryRow),
+    handler: async (ctx, { limit }) => ctx.runQuery(refs.listRecent, { limit }),
   })
 
-  const replayWebhookDelivery = actionGeneric({
+  const replayWebhookDelivery = fn.action('replayWebhookDelivery', {
+    policy: { access: 'admin', recentSignIn: true },
     args: { service: v.union(v.literal('billing'), v.literal('email')), deliveryId: v.string() },
+    returns: v.object({ replayedAt: v.number() }),
     handler: async (ctx, { service, deliveryId }): Promise<WebhookReplay> => {
-      if (!reads) throw backendError('forbidden', { reason: 'admin_only' }, '[nuxt-backend] replayWebhookDelivery is for administrators, and the backend component has no auth adapter to read them.')
-      await requireAdministratorInPerson(ctx, reads, administrators, 'replayWebhookDelivery')
       // A public sandbox (the playground) lets anyone be an administrator: a replay there reaches the provider for real.
       requireProviderAdminEnvironment('replayWebhookDelivery', 'a replay asks the provider to send a delivery again')
       const entry = await ctx.runQuery(refs.entry, { service, deliveryId })

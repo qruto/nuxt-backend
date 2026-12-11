@@ -90,7 +90,7 @@ const submitTestCopy = makeFunctionReference<'action', { name?: string, email?: 
 const submitSandbox = makeFunctionReference<'action', { name?: string, email?: string, message: string }, { sent: true }>('sandbox:submitContactMessage')
 const submitBare = makeFunctionReference<'action', { name?: string, email?: string, message: string }, { sent: true }>('bare:submitContactMessage')
 const submitStrict = makeFunctionReference<'action', { name?: string, email?: string, message: string }, { sent: true }>('strict:submitContactMessage')
-const inboxOf = makeFunctionReference<'query', Record<string, never>, InboxConsole | null>('email:getInboxConsole')
+const inboxOf = makeFunctionReference<'query', Record<string, never>, InboxConsole>('email:getInboxConsole')
 const replyTo = makeFunctionReference<'action', { kind: 'contact' | 'inbound', id: string, text: string }, null>('email:replyToInbox')
 const addressOf = makeFunctionReference<'mutation', { userId: string, thread: string }, string>('email:makeAddress')
 const webhook = makeFunctionReference<'action', { body: string, headers: Record<string, string> }, { status: number }>('email:deliver')
@@ -262,13 +262,18 @@ describe('the contact form', () => {
     expect(warn.mock.calls.flat().join(' ')).not.toContain('@example.com')
   })
 
-  test('shows administrators the console and nobody else', async () => {
+  test('shows administrators the console and refuses everyone else', async () => {
     await t.action(submit, stranger)
-    expect(await t.query(inboxOf, {})).toBeNull()
+    expect(await refusalOf(t.query(inboxOf, {}))).toMatchObject({ code: 'unauthenticated' })
     const user = await asUser(t, { role: 'user' })
-    expect(await user.query(inboxOf, {})).toBeNull()
+    expect(await refusalOf(user.query(inboxOf, {}))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
     const admin = await asUser(t, { role: 'admin' })
-    expect((await admin.query(inboxOf, {}))!.support).toBe('support@panels.example')
+    const visit = await asUser(t, { role: 'user', impersonatedBy: admin.userId })
+    expect(await refusalOf(visit.query(inboxOf, {}))).toMatchObject({ code: 'forbidden', data: { reason: 'impersonating' } })
+    const inbox = await admin.query(inboxOf, {})
+    expect(inbox.support).toBe('support@panels.example')
+    // The provider's thread id stays on the server.
+    expect(inbox.rows.every(row => !('threadId' in row) && !('userId' in row))).toBe(true)
   })
 })
 

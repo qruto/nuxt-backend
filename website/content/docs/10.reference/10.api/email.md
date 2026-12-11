@@ -111,7 +111,7 @@ The announcement functions `backend/email.ts` re-exports from `email.api`.
 | ------ | ------ | ------ |
 | <a id="getannouncements"></a> `getAnnouncements` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`LiveAnnouncement`](#liveannouncement)[]\>\> | The announcements the caller sees now, the newest first: `[]` signed out. |
 | <a id="dismissannouncement"></a> `dismissAnnouncement` | `RegisteredMutation`\<`"public"`, \{ `id`: `string`; \}, `Promise`\<`null`\>\> | The caller dismisses an announcement: it stays dismissed for them. |
-| <a id="getannouncementsconsole"></a> `getAnnouncementsConsole` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`AnnouncementsConsole`](#announcementsconsole) \| `null`\>\> | The Announcements tab's data. `null` for anyone who is not an administrator now. |
+| <a id="getannouncementsconsole"></a> `getAnnouncementsConsole` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`AnnouncementsConsole`](#announcementsconsole)\>\> | The Announcements tab's data. Refused (`forbidden`) to anyone who is not an administrator now, in person. |
 | <a id="publishannouncement"></a> `publishAnnouncement` | `RegisteredMutation`\<`"public"`, [`PublishAnnouncementInput`](#publishannouncementinput), `Promise`\<\{ `id`: `string`; \}\>\> | Publish an announcement: its notice shows at once. An administrator's, in person, with a recent sign-in. |
 | <a id="endannouncement"></a> `endAnnouncement` | `RegisteredMutation`\<`"public"`, \{ `id`: `string`; \}, `Promise`\<\{ `ended`: `boolean`; \}\>\> | End an announcement's notice before it expires. An administrator's, in person, with a recent sign-in. |
 | <a id="previewannouncement"></a> `previewAnnouncement` | `RegisteredMutation`\<`"public"`, \{ `id`: `string`; \}, `Promise`\<\{ `emailId`: `string` \| `null`; \}\>\> | Send yourself the broadcast as a transactional email, in test mode outside production. An administrator's, in person. |
@@ -800,7 +800,7 @@ The preference center's public functions, which `backend/email.ts` re-exports fr
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="getemailpreferences"></a> `getEmailPreferences` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`EmailTopicPreference`](#emailtopicpreference)[] \| `null`\>\> | The caller's topics, with their words and the caller's choice. `null` signed out. |
+| <a id="getemailpreferences"></a> `getEmailPreferences` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`EmailTopicPreference`](#emailtopicpreference)[] \| `null`\>\> | The caller's topics, with their words and the caller's choice. `null` signed out, and to an administrator acting as the caller. |
 | <a id="setemailtopic"></a> `setEmailTopic` | `RegisteredMutation`\<`"public"`, \{ `topic`: `string`; `subscribed`: `boolean`; \}, `Promise`\<\{ `state`: [`TopicState`](#topicstate); \}\>\> | The caller joins or leaves one topic. Joining a topic with double opt-in sends its confirmation and answers `pending`. |
 | <a id="unsubscribealltopics"></a> `unsubscribeAllTopics` | `RegisteredMutation`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<`null`\>\> | The caller leaves every topic. |
 | <a id="getemaillink"></a> `getEmailLink` | `RegisteredQuery`\<`"public"`, \{ `token?`: `string`; `confirm?`: `string`; \}, `Promise`\<[`EmailLinkView`](#emaillinkview) \| `null`\>\> | What an unsubscribe link (`token`) or a confirmation link (`confirm`) names; `null` for one that does not work. Anyone may read it: the token is the proof. |
@@ -880,7 +880,7 @@ The functions `setupEmail` adds to `email.api` for the Suppressions tab.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="getsuppressions"></a> `getSuppressions` | `RegisteredQuery`\<`"public"`, \{ `paginationOpts`: \{ `id?`: `number`; `endCursor?`: `string` \| `null`; `maximumRowsRead?`: `number`; `maximumBytesRead?`: `number`; `numItems`: `number`; `cursor`: `string` \| `null`; \}; \}, `Promise`\<[`SuppressionsPage`](#suppressionspage) \| `null`\>\> | The addresses the provider suppressed, newest first, a page at a time: a paginated query. `null` to anyone but an administrator in person. |
+| <a id="getsuppressions"></a> `getSuppressions` | `RegisteredQuery`\<`"public"`, \{ `paginationOpts`: \{ `id?`: `number`; `endCursor?`: `string` \| `null`; `maximumRowsRead?`: `number`; `maximumBytesRead?`: `number`; `numItems`: `number`; `cursor`: `string` \| `null`; \}; \}, `Promise`\<[`SuppressionsPage`](#suppressionspage)\>\> | The addresses the provider suppressed, newest first, a page at a time: a paginated query. Refused (`forbidden`) to anyone but an administrator in person; `unavailable` (reason `unconfigured`) in a backend component that keeps no suppression copy. |
 | <a id="liftsuppression"></a> `liftSuppression` | `RegisteredAction`\<`"public"`, \{ `email`: `string`; \}, `Promise`\<\{ `lifted`: `boolean`; \}\>\> | Lift an address's suppression through the provider, so mail reaches it again: an administrator's write, behind a recent sign-in, recorded on the activity trail. |
 
 ***
@@ -1528,7 +1528,7 @@ Email, the `email` key of `defineBackend`: templates, topics, the theme.
 ### NotificationsOptions
 
 ```ts
-type NotificationsOptions = Omit<SetupNotificationsOptions, "email" | "paths">;
+type NotificationsOptions = Omit<SetupNotificationsOptions, "email" | "paths" | "rateLimiter">;
 ```
 
 Notifications, the `notifications` key of `defineBackend`: which events notify, and on which channels.

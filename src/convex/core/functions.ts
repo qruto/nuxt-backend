@@ -1,5 +1,6 @@
-import { customAction, customCtx, customMutation, customQuery } from 'convex-helpers/server/customFunctions'
-import type { ActionBuilder, GenericDataModel, MutationBuilder, QueryBuilder } from 'convex/server'
+import { customAction, customCtx, customMutation, customQuery, type CustomBuilder, type CustomCtx, type Registration } from 'convex-helpers/server/customFunctions'
+import type { ActionBuilder, ArgsArrayForOptionalValidator, ArgsArrayToObject, DefaultArgsForOptionalValidator, FunctionVisibility, GenericDataModel, MutationBuilder, QueryBuilder, ReturnValueForOptionalValidator } from 'convex/server'
+import type { GenericValidator, PropertyValidators } from 'convex/values'
 import { refuseStaleSignIn } from './policy.js'
 import { type AuthorizationComponents, type AuthorizationCtx, type AuthorizationUser, type CallerRule, createAuthorization, defineSetUserRole } from './authorization.js'
 import { RECENT_SIGN_IN_TTL } from './constants.js'
@@ -30,7 +31,7 @@ export { normalizeEmail, randomToken, sha256Hex } from './tokens.js'
 export type { SensitiveAction, SensitiveLimit } from './sensitive-actions.js'
 export type { AuthorizationComponents, AuthorizationCtx, AuthorizationUser as FunctionUser, AuthorizationWorkspace, CallerRule } from './authorization.js'
 
-/** The workspace context the `workspace` tier injects as `ctx.workspace`. */
+/** The workspace context the `member` builder injects as `ctx.workspace`. */
 export interface FunctionWorkspace {
   id: string
   slug: string
@@ -98,19 +99,39 @@ function signInWindow(declared: boolean | number | undefined, fallback: number |
   return declared
 }
 
+/**
+ * A builder of `backend.functions`: `{ args, returns, handler }` and the
+ * declaration, `returns` required, as on the packaged builders. A function
+ * says what it answers, so a client reads its type from the validator, and
+ * Convex checks every answer against it.
+ */
+export type FunctionBuilder<FuncType extends 'query' | 'mutation' | 'action', Ctx, Visibility extends FunctionVisibility, Declared> = <
+  // `void` as Convex's own builders take it: a function that names no `args`.
+  // eslint-disable-next-line @typescript-eslint/no-invalid-void-type
+  ArgsValidator extends PropertyValidators | void | GenericValidator,
+  ReturnsValidator extends PropertyValidators | GenericValidator,
+  ReturnValue extends ReturnValueForOptionalValidator<ReturnsValidator> = ReturnValueForOptionalValidator<ReturnsValidator>,
+  OneOrZeroArgs extends ArgsArrayForOptionalValidator<ArgsValidator> = DefaultArgsForOptionalValidator<ArgsValidator>,
+>(definition: { args?: ArgsValidator, returns: ReturnsValidator, handler: (ctx: Ctx, ...args: OneOrZeroArgs) => ReturnValue } & Declared) => Registration<FuncType, Visibility, ArgsArrayToObject<OneOrZeroArgs>, ReturnValue>
+
+/** convex-helpers' custom builder as a {@link FunctionBuilder}: the same context and declaration, `returns` required. */
+type RequiringReturns<Builder> = Builder extends CustomBuilder<infer FuncType, infer _Args, infer _Ctx, infer _MadeArgs, infer _InputCtx, infer Visibility, infer Declared>
+  ? FunctionBuilder<FuncType, CustomCtx<Builder>, Visibility, Declared>
+  : never
+
 /** Which of the declaration's fields a builder takes beside the ones every builder does. */
 interface TierFields { roles?: true, feature?: true, billing?: boolean, limits?: ReadonlySet<string> }
 
 /**
  * A builder that checks the definition's declaration when the function is
  * defined, so a wrong one fails the push rather than its first call: a
- * window is `true`, `false` or seconds above 0, and a query takes none (it
+ * window is `true`, `false` or milliseconds above 0, and a query takes none (it
  * is not rerun as time passes, and must not read the clock); `sensitive` is
  * `true`; `roles` and `feature` only where the builder takes them; a
  * `limit` a declared limit's name or `false`; and 0.6's `impersonation` names what took
  * its place.
  */
-function checkingDeclaration<Builder>(builder: Builder, kind: 'query' | 'write', tier: string, fields: TierFields): Builder {
+function checkingDeclaration<Builder>(builder: Builder, kind: 'query' | 'write', tier: string, fields: TierFields): RequiringReturns<Builder> {
   const build = builder as unknown as (definition: unknown) => unknown
   return ((definition: unknown) => {
     const declared = (typeof definition === 'object' && definition !== null ? definition : {}) as Declaration
@@ -120,7 +141,7 @@ function checkingDeclaration<Builder>(builder: Builder, kind: 'query' | 'write',
       if (refusal) throw new TypeError(`[nuxt-backend] ${refusal}`)
     }
     return build(definition)
-  }) as unknown as Builder
+  }) as unknown as RequiringReturns<Builder>
 }
 
 /** A declaration as written, 0.6's `impersonation` included. */
@@ -220,8 +241,9 @@ function reportingActions<Builder>(builder: Builder): Builder {
 
 /**
  * The app's function builders, `backend.functions`: `authed` (`user`),
- * `workspace` (`member`) and `admin`, each a drop-in
- * `{ query, mutation, action }` that checks the caller before the handler
+ * `workspace` (`member`) and `admin`, each a
+ * `{ query, mutation, action }` taking `{ args, returns, handler }`
+ * ({@link FunctionBuilder}) that checks the caller before the handler
  * runs, against the policy its access and the function's declaration make
  * ({@link FunctionDeclaration}).
  *

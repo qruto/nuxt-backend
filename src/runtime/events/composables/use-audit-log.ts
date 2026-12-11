@@ -2,10 +2,10 @@ import type { FunctionReference } from 'convex/server'
 import { computed, inject, toValue, type ComputedRef, type MaybeRefOrGetter } from 'vue'
 import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
 import type { AuditEntry, AuditPage } from '../../../convex/events/index'
-import type { BackendError } from '../../core/utils/backend-error'
+import { backendError } from '../../../convex/core/errors.js'
+import { type BackendError, failureOf } from '../../core/utils/backend-error'
 import { useCursorPages } from '../../core/utils/cursor-pages'
-import type { LiveQuery } from '../../core/utils/live-query'
-import { useAdminQuery } from '../../core/utils/admin-query'
+import { type LiveQuery, useLiveQuery } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { useReaderKey } from '../../core/utils/reader'
 
@@ -28,7 +28,7 @@ export type AuditPageArgs = {
 export interface AuditLogApi {
   listActivity?: FunctionReference<'query', 'public', AuditPageArgs, AuditPage | null>
   listWorkspaceActivity?: FunctionReference<'query', 'public', AuditPageArgs, AuditPage | null>
-  listAllActivity?: FunctionReference<'query', 'public', AuditPageArgs, AuditPage | null>
+  listAllActivity?: FunctionReference<'query', 'public', AuditPageArgs, AuditPage>
 }
 
 export interface UseAuditLogOptions {
@@ -79,6 +79,16 @@ const MAX_LIMIT = 100
 const QUERIES = { mine: 'listActivity', workspace: 'listWorkspaceActivity', all: 'listAllActivity' } as const satisfies Record<AuditScope, keyof AuditLogApi>
 
 /**
+ * Why a person's scope answered `null`: the workspace's trail is for its
+ * owners and admins (`forbidden`, reason `workspace_role`); the account's
+ * own answers `null` only signed out, which reads as no error. The
+ * administrators' scope refuses in words on its own.
+ */
+const NULL_REFUSALS: Partial<Record<AuditScope, () => BackendError>> = {
+  workspace: () => failureOf(backendError('forbidden', { reason: 'workspace_role' })),
+}
+
+/**
  * The activity trail, a page at a time: the signed-in account's own (sign-ins,
  * passkeys, email and session changes, workspaces joined, an administrator's
  * actions on it), the active workspace's for its owners and admins, or every
@@ -121,27 +131,38 @@ export function useAuditLog(options: UseAuditLogOptions = {}): UseAuditLogReturn
   const args = (which: AuditScope) => () => signedOut.value || scope.value !== which
     ? 'skip' as const
     : { paginationOpts: { numItems: limit.value, cursor: pages.cursor.value } }
-  const read = (which: AuditScope): LiveQuery<AuditPage> => useAdminQuery(api[QUERIES[which]], args(which))
-  const reads: Record<AuditScope, LiveQuery<AuditPage>> = { mine: read('mine'), workspace: read('workspace'), all: read('all') }
+  const read = (which: AuditScope): LiveQuery<AuditPage | null> => useLiveQuery(api[QUERIES[which]] as FunctionReference<'query', 'public', AuditPageArgs, AuditPage | null> | undefined, args(which))
+  const reads: Record<AuditScope, LiveQuery<AuditPage | null>> = { mine: read('mine'), workspace: read('workspace'), all: read('all') }
   const current = computed(() => reads[scope.value])
 
   const isLoading = computed(() => authLoading.value || (!signedOut.value && Boolean(api[QUERIES[scope.value]]) && current.value.isLoading.value))
 
-  const data = computed(() => current.value.data.value)
+  // A person's scope answers `null` to a caller it refuses: no page, and its reason in `error`.
+  const refused = computed(() => current.value.data.value === null)
+  const refusals = new Map<AuditScope, BackendError>()
+  const refusal = (which: AuditScope) => {
+    const make = NULL_REFUSALS[which]
+    if (!make) return null
+    if (!refusals.has(which)) refusals.set(which, make())
+    return refusals.get(which)!
+  }
+
+  const data = computed(() => current.value.data.value ?? undefined)
+  const error = computed(() => (signedOut.value ? null : current.value.error.value ?? (refused.value ? refusal(scope.value) : null)))
 
   return {
     events: computed(() => {
       if (authLoading.value) return undefined
       if (signedOut.value || !api[QUERIES[scope.value]]) return []
-      if (current.value.error.value?.code === 'forbidden') return []
+      if (error.value?.code === 'forbidden') return []
       return data.value?.page
     }),
     page: pages.page,
     hasMore: pages.hasMore,
     hasPrevious: pages.hasPrevious,
     isLoading,
-    isReady: computed(() => !authLoading.value && current.value.isReady.value),
-    error: computed(() => (signedOut.value ? null : current.value.error.value)),
+    isReady: computed(() => !authLoading.value && current.value.isReady.value && !refused.value),
+    error,
     next: pages.next,
     previous: pages.previous,
     reset: pages.reset,

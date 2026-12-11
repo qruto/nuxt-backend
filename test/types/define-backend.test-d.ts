@@ -1,4 +1,5 @@
 import type { HttpRouter } from 'convex/server'
+import { v } from 'convex/values'
 import { describe, expectTypeOf, test } from 'vitest'
 import type { AuthCreatedUser, AuthDeletedUser } from '../../src/convex/auth/types'
 import type { Backend, BackendHookCtx, BackendHooks, BackendOptions, PackagedApi, RegisteredDataModel } from 'nuxt-backend/server'
@@ -23,6 +24,7 @@ describe('nuxt-backend/server', () => {
     expectTypeOf<RegisteredDataModel>().toEqualTypeOf<DataModel>()
     user.query({
       args: {},
+      returns: v.union(v.id('notes'), v.null()),
       handler: async (ctx) => {
         const first = await ctx.db.query('notes').first()
         expectTypeOf(first).toEqualTypeOf<Doc<'notes'> | null>()
@@ -31,11 +33,22 @@ describe('nuxt-backend/server', () => {
         await ctx.db.query('nope').collect()
         // @ts-expect-error not a field of the index
         await ctx.db.query('notes').withIndex('by_author', q => q.eq('nope', 1)).collect()
-        return first?._id satisfies Id<'notes'> | undefined
+        return (first?._id satisfies Id<'notes'> | undefined) ?? null
       },
     })
-    member.mutation({ args: {}, handler: async ctx => expectTypeOf(ctx.workspace.id).toBeString() })
-    admin.query({ args: {}, handler: async ctx => expectTypeOf(ctx.user.id).toBeString() })
+    member.mutation({ args: {}, returns: v.null(), handler: async ctx => void expectTypeOf(ctx.workspace.id).toBeString() })
+    admin.query({ args: {}, returns: v.null(), handler: async ctx => void expectTypeOf(ctx.user.id).toBeString() })
+  })
+
+  test('a function of an app builder says what it answers', () => {
+    // @ts-expect-error `returns` is required, as on the packaged builders
+    user.query({ args: {}, handler: async () => 1 })
+    // @ts-expect-error a bare handler declares no `returns`
+    member.mutation(async () => null)
+    // The answer is checked against it.
+    // @ts-expect-error a string is no number
+    admin.query({ args: {}, returns: v.number(), handler: async () => 'one' })
+    expectTypeOf(user.query({ args: {}, returns: v.number(), handler: async () => 1 })).not.toBeNever()
   })
 
   test('a hook takes the event\'s ctx and may return anything', () => {
@@ -62,6 +75,7 @@ describe('nuxt-backend/server', () => {
     expectTypeOf<Parameters<typeof backend.flags.requireFlag>[1]>().toBeString()
     user.mutation({
       args: {},
+      returns: v.null(),
       handler: async (ctx) => {
         await backend.flags.isEnabled(ctx, 'betaNotes')
         await backend.limits.limit(ctx, 'noteWrite', { key: ctx.user.id })

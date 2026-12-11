@@ -10,9 +10,10 @@ import { useWorkspace } from '../auth/composables/use-workspace'
 import type { BackendAppConfigInput } from '../config'
 import { useApiNamespace } from '../core/utils/namespace'
 import { failureOf } from '../core/utils/backend-error'
+import { useLiveQuery } from '../core/utils/live-query'
 import { createBackendDevtoolsBridge } from './bridge'
 import { createOnDemandSections } from './on-demand'
-import { patchWebhookFeed } from './webhook-feed'
+import { patchWebhookFeed, webhookFeedAnswer } from './webhook-feed'
 import type {
   BackendDevtoolsBridge,
   BackendDevtoolsBridgeHost,
@@ -34,14 +35,14 @@ declare global {
 }
 
 // The delivery feed and its replay ride the webhooks namespace (the
-// scaffolded `webhooks.ts` re-exports them). Admin-only: the feed is `null`
-// for anyone else, and a replay is refused.
+// scaffolded `webhooks.ts` re-exports them). Admin-only: the feed and a
+// replay refuse anyone else as `forbidden`.
 interface DevtoolsWebhooksNamespace {
   getWebhookDeliveries?: FunctionReference<
     'query',
     'public',
     { limit?: number },
-    DevtoolsWebhookDeliverySnapshot[] | null
+    DevtoolsWebhookDeliverySnapshot[]
   >
   replayWebhookDelivery?: FunctionReference<'action', 'public', { service: 'billing' | 'email', deliveryId: string }, { replayedAt: number }>
 }
@@ -236,7 +237,7 @@ function watchActiveSections(patch: BackendDevtoolsBridgeHost['patch']): void {
     : computed(() => undefined)
   const webhooks = useApiNamespace<DevtoolsWebhooksNamespace>('webhooks')
   const deliveries = webhooks?.getWebhookDeliveries
-    ? useQuery(webhooks.getWebhookDeliveries, { limit: DELIVERY_LIMIT })
+    ? useLiveQuery(webhooks.getWebhookDeliveries, { limit: DELIVERY_LIMIT })
     : undefined
 
   watchEffect(() => {
@@ -300,7 +301,7 @@ function watchActiveSections(patch: BackendDevtoolsBridgeHost['patch']): void {
   watchEffect(() => {
     // Only once the feed has answered: its first value is the baseline the
     // activity log compares later deliveries against.
-    const rows = deliveries.value
+    const rows = webhookFeedAnswer(deliveries.data.value, deliveries.error.value)
     if (rows !== undefined) patchWebhookFeed(patch, rows)
   })
 }

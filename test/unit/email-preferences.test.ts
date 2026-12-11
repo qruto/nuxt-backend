@@ -12,12 +12,15 @@ import {
   withTopicFooter,
 } from '../../src/convex/email/preferences/rules'
 import { createEmailPreferences } from '../../src/convex/email/preferences/index'
+import { packagedBuilders } from '../../src/convex/core/packaged'
 
 // The rules behind email topics, run without a deployment: what setupEmail
 // refuses, the signed links, the quiet hours across midnight and time zones,
 // the topic footer, and what a send under a topic carries once it passes.
 
 const SECRET = 'unit-secret-0123456789abcdefghijkl'
+/** The builders the preference center makes its functions with: no call reaches them here. */
+const fn = packagedBuilders({ components: {} as never })
 
 describe('declarations', () => {
   test('refuse a key, words or defaults the provider would not take', () => {
@@ -106,6 +109,7 @@ describe('a send under a topic', () => {
     const at = Date.now() + 60_000
     const runMutation = vi.fn().mockResolvedValue({ outcome: 'send', contactId: 'k1234', at })
     const preferences = createEmailPreferences({
+      fn,
       refs: { gate: 'gate' } as never,
       topics: { stripTips: { name: 'Strip tips', description: 'Ideas.', subscribedByDefault: false } },
       caps: {},
@@ -135,6 +139,7 @@ describe('a send under a topic', () => {
     vi.stubEnv('CONVEX_SITE_URL', 'https://slug.convex.site')
     const runMutation = vi.fn().mockResolvedValue({ outcome: 'send', contactId: 'k1234', at: Date.now() })
     const preferences = createEmailPreferences({
+      fn,
       refs: { gate: 'gate' } as never,
       topics: { stripTips: { name: 'Strip tips', description: 'Ideas.', subscribedByDefault: false } },
       caps: {},
@@ -149,7 +154,7 @@ describe('a send under a topic', () => {
   })
 
   test('to two people at once is refused', async () => {
-    const preferences = createEmailPreferences({ refs: {} as never, topics: { stripTips: { name: 'x', description: 'y', subscribedByDefault: false } }, caps: {}, address: () => undefined, unsubscribePath: '/unsubscribe', sendConfirmation: async () => null })
+    const preferences = createEmailPreferences({ fn, refs: {} as never, topics: { stripTips: { name: 'x', description: 'y', subscribedByDefault: false } }, caps: {}, address: () => undefined, unsubscribePath: '/unsubscribe', sendConfirmation: async () => null })
     await expect(preferences.prepare({ runMutation: vi.fn() } as never, { to: ['a@example.com', 'b@example.com'] }, 'stripTips', async () => ({ unsubscribe: 'x' }))).rejects.toThrow(/one address/)
   })
 })

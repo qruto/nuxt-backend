@@ -65,6 +65,7 @@
         "CheckInOptions",
         "CheckInStatus",
         "CronInterval",
+        "FunctionBuilder",
         "FunctionDeclaration",
         "FunctionUser",
         "FunctionWorkspace",

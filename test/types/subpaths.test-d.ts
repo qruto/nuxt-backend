@@ -234,10 +234,10 @@ describe('integrations', () => {
     void audit.recordBackendEvent(ctx, { type: 'app.project_archived', targetId: 'p1', data: { name: 'Apollo', count: 2 } })
     // @ts-expect-error -- not a kind, and not under `app.`
     void audit.recordBackendEvent(ctx, { type: 'project.archived' })
-    // Each read answers a page, or `null` to a caller it is not for.
+    // A person's read answers a page, or `null` to a caller it is not for; the administrator's refuses anyone else.
     type Answers<Q> = Q extends RegisteredQuery<'public', infer _Args, infer Result> ? Awaited<Result> : never
     expectTypeOf<Answers<typeof audit.api.listActivity>>().toEqualTypeOf<AuditPage | null>()
-    expectTypeOf<Answers<typeof audit.api.listAllActivity>>().toEqualTypeOf<AuditPage | null>()
+    expectTypeOf<Answers<typeof audit.api.listAllActivity>>().toEqualTypeOf<AuditPage>()
     expectTypeOf(BACKEND_EVENTS['auth.signed_in'].scope).toEqualTypeOf<'account'>()
     expectTypeOf(BACKEND_EVENTS['workspace.member_invited'].scope).toEqualTypeOf<'workspace'>()
     expectTypeOf(vBackendEvent.type.id).toEqualTypeOf<string>()
@@ -422,7 +422,7 @@ describe('integrations', () => {
     expectTypeOf(BACKEND_FLAGS.pause_ai.pauses).toEqualTypeOf<'ai'>()
     type Answers<Q> = Q extends RegisteredQuery<'public', infer _Args, infer Result> ? Awaited<Result> : never
     expectTypeOf<Answers<typeof flags.api.getFlags>>().toEqualTypeOf<FlagValues>()
-    expectTypeOf<Answers<typeof flags.api.listFlags>>().toEqualTypeOf<AdminFlag[] | null>()
+    expectTypeOf<Answers<typeof flags.api.listFlags>>().toEqualTypeOf<AdminFlag[]>()
   })
 
   test('nuxt-backend/ai', () => {

@@ -4,7 +4,6 @@ import { useAsyncState } from '@vueuse/core'
 import { ConvexAuthStateKey, useConvex } from 'nuxt-convex-module/client'
 import type { AiCosts, PersonCost } from '../../../convex/ai/config'
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
-import { adminRefusal } from '../../core/utils/admin-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
 
 export type { AiCosts, PersonCost } from '../../../convex/ai/config'
@@ -17,7 +16,7 @@ export type CostWindow = typeof COST_WINDOWS[number]
 
 /** The function of `ai.api` the Costs tab reads. */
 export interface AiCostsApiRefs {
-  getCosts?: FunctionReference<'query', 'public', { since: number }, AiCosts | null>
+  getCosts?: FunctionReference<'query', 'public', { since: number }, AiCosts>
 }
 
 export interface UseAiCostsOptions {
@@ -70,7 +69,7 @@ export function useAiCosts(options: UseAiCostsOptions = {}): UseAiCostsReturn {
   const days = ref<CostWindow>(options.days ?? COST_WINDOWS[0])
   // The last read's answer stays while the next one is on its way; a late answer for an older window is dropped.
   const read = useAsyncState(
-    async (): Promise<AiCosts | null | undefined> => (convex && api.getCosts && !signedOut.value ? await convex.query(api.getCosts, { since: costWindowStart(days.value) }) : undefined),
+    async (): Promise<AiCosts | undefined> => (convex && api.getCosts && !signedOut.value ? await convex.query(api.getCosts, { since: costWindowStart(days.value) }) : undefined),
     undefined,
     { immediate: false, resetOnExecute: false, onError: () => {} },
   )
@@ -78,14 +77,8 @@ export function useAiCosts(options: UseAiCostsOptions = {}): UseAiCostsReturn {
     await read.execute()
   }
   watch([days, signedOut], refresh, { immediate: true })
-  // DELETE WITH B2: `getCosts` answers `null` to a caller who is no
-  // administrator, until the server refuses with `forbidden` itself.
-  const refused = computed(() => !signedOut.value && read.state.value === null)
-  const error = computed(() => {
-    if (signedOut.value) return null
-    if (read.error.value !== undefined) return failureOf(read.error.value)
-    return refused.value ? adminRefusal() : null
-  })
+  // A caller who is no administrator is refused in words: `forbidden` in `error`.
+  const error = computed(() => (signedOut.value || read.error.value === undefined ? null : failureOf(read.error.value)))
 
   return {
     days,

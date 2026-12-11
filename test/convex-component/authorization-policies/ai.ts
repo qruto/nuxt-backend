@@ -4,7 +4,7 @@ import type { Policy } from './types'
 export const aiPolicies: Record<string, Policy> = {
   // ai.ts: a metered action spends the workspace's credits. What AI cost per
   // person is for an administrator whose role is read fresh; anyone else,
-  // an administrator acting as someone included, reads `null`.
+  // an administrator acting as someone included, is refused (`forbidden`).
   'ai:transform': { access: 'member', impersonation: 'refused' },
   'backend:getCosts': { access: 'admin', impersonation: 'refused' },
   'backend:listModerationFlags': { access: 'admin', impersonation: 'refused' },

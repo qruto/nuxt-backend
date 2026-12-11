@@ -87,7 +87,7 @@ Import a builder from `./backend` as a value: the import is what loads your opti
 
 ### Impersonation
 
-One rule, the strictest 0.6 had: while an administrator impersonates a person, every `'admin'` policy refuses, and so does every `sensitive` and `recentSignIn` one, as `forbidden`, reason `impersonating`. Everything else runs as the person and goes on the audit trail with the administrator as its actor. A function no longer chooses: the `impersonation` field is gone.
+One rule, the strictest 0.6 had: while an administrator impersonates a person, every `'admin'` policy refuses, and so does every `sensitive` and `recentSignIn` one, as `forbidden`, reason `impersonating`. Everything else runs as the person, and its row on the activity trail records both: the person as `actorId`, and the administrator behind the session as `impersonatorId` ([Activity trail](/docs/build/auth/admin/audit-log)). A function no longer chooses: the `impersonation` field is gone.
 
 ## Validation
 

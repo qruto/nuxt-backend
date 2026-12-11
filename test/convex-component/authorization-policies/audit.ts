@@ -4,10 +4,11 @@ import type { Policy } from './types'
 export const auditPolicies: Record<string, Policy> = {
   // audit.ts: the activity trail, each read for its own reader: the
   // account's own, the active workspace's for its owners and admins, every
-  // event for an administrator. A read answers anyone else `null`.
+  // event for an administrator in person. A person's read answers anyone
+  // else `null`; the administrator's refuses them as `forbidden`.
   'backend:listActivity': { access: 'authed' },
   'backend:listWorkspaceActivity': { access: 'manage' },
-  'backend:listAllActivity': { access: 'admin' },
+  'backend:listAllActivity': { access: 'admin', impersonation: 'refused' },
   // The activation checklist: the caller's own progress, which an
   // administrator's visit reads too (read-only); dismissing it is in person.
   'backend:getActivation': { access: 'authed' },

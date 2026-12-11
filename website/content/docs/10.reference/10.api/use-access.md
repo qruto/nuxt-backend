@@ -72,7 +72,7 @@ The functions re-exported from your `backend/access.ts`.
 | ------ | ------ |
 | <a id="getaccessphase"></a> `getAccessPhase?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, `Record`\<`string`, `never`\>, [`AccessPhaseState`](#accessphasestate)\> |
 | <a id="checkinvite"></a> `checkInvite?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"public"`, \{ `code`: `string`; \}, \{ `status`: [`InviteStatus`](#invitestatus); \}\> |
-| <a id="getaccessconsole"></a> `getAccessConsole?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, `Record`\<`string`, `never`\>, [`AccessConsole`](#accessconsole) \| `null`\> |
+| <a id="getaccessconsole"></a> `getAccessConsole?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, `Record`\<`string`, `never`\>, [`AccessConsole`](#accessconsole)\> |
 | <a id="setaccessphase"></a> `setAccessPhase?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"public"`, \{ `phase`: [`AccessPhase`](#accessphase); \}, `null`\> |
 | <a id="createinvite"></a> `createInvite?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"public"`, \{ `kind`: [`InviteKind`](#invitekind); `label`: `string`; `maxUses`: `number`; `expiresAt?`: `number`; \}, \{ `id`: `string`; `code`: `string`; \}\> |
 | <a id="revokeinvite"></a> `revokeInvite?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"public"`, \{ `id`: `string`; \}, `null`\> |

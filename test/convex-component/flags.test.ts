@@ -74,13 +74,13 @@ const testApp = defineBackendTestApp(defineSchema({}), {
 type App = ReturnType<typeof testApp>
 
 const getFlags = makeFunctionReference<'query', Record<string, never>, FlagValues>('flags:getFlags')
-const listFlags = makeFunctionReference<'query', Record<string, never>, AdminFlag[] | null>('flags:listFlags')
+const listFlags = makeFunctionReference<'query', Record<string, never>, AdminFlag[]>('flags:listFlags')
 const setFlag = makeFunctionReference<'mutation', { key: string, override: FlagOverride | null }, null>('flags:setFlag')
 const readFlagRef = makeFunctionReference<'query', { key: string }, boolean>('flags:readFlag')
 const readForRef = makeFunctionReference<'query', { key: string, userId: string }, boolean>('flags:readFor')
 const guardedRef = makeFunctionReference<'mutation', Record<string, never>, string>('flags:guarded')
 const listActivity = makeFunctionReference<'query', { paginationOpts: { numItems: number, cursor: string | null } }, AuditPage | null>('audit:listActivity')
-const nextListFlags = makeFunctionReference<'query', Record<string, never>, AdminFlag[] | null>('next:listFlags')
+const nextListFlags = makeFunctionReference<'query', Record<string, never>, AdminFlag[]>('next:listFlags')
 const nextSetFlag = makeFunctionReference<'mutation', { key: string, override: FlagOverride | null }, null>('next:setFlag')
 const checkoutRef = makeFunctionReference<'action', Record<string, never>, { url: string }>('billing:checkout')
 const changePlanRef = makeFunctionReference<'action'>('billing:changePlan')
@@ -195,17 +195,17 @@ describe('evaluation inside a function', () => {
 })
 
 describe('the admin console\'s list and write', () => {
-  test('lists the package\'s own flags first, then the app\'s, each with its override, for an administrator only', async () => {
+  test('lists the package\'s own flags first, then the app\'s, each with its override, for an administrator only, refusing anyone else', async () => {
     const root = await administrator()
     await root.mutation(setFlag, { key: 'newEditor', override: { enabled: true } })
     const list = await root.query(listFlags, {})
     expect(list?.map(flag => [flag.key, flag.builtIn])).toEqual([['pause_signups', true], ['pause_checkout', true], ['pause_ai', true], ['maintenance', true], ['newEditor', false], ['boards', false], ['tips', false]])
     expect(list?.find(flag => flag.key === 'newEditor')).toMatchObject({ default: false, by: 'user', override: { enabled: true }, updatedAt: expect.any(Number) })
     expect(list?.find(flag => flag.key === 'boards')).toMatchObject({ by: 'workspace', override: null, updatedAt: null })
-    expect(await (await asUser(t)).query(listFlags, {})).toBeNull()
-    expect(await t.query(listFlags, {})).toBeNull()
+    expect(await refusalOf((await asUser(t)).query(listFlags, {}))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
+    expect(await refusalOf(t.query(listFlags, {}))).toMatchObject({ code: 'unauthenticated' })
     const visit = await asUser(t, { role: 'admin', impersonatedBy: root.userId })
-    expect(await visit.query(listFlags, {})).toBeNull()
+    expect(await refusalOf(visit.query(listFlags, {}))).toMatchObject({ code: 'forbidden', data: { reason: 'impersonating' } })
   })
 
   test('takes a change from an administrator in person with a recent sign-in, and refuses everyone else', async () => {
@@ -224,7 +224,7 @@ describe('the admin console\'s list and write', () => {
 
   test('lets in an administrator named by id, as the rest of the console does', async () => {
     const named = await asUser(t)
-    expect(await named.query(listFlags, {})).toBeNull()
+    expect(await refusalOf(named.query(listFlags, {}))).toMatchObject({ code: 'forbidden' })
     namedAdministrators.push(named.userId)
     expect(await named.query(listFlags, {})).toHaveLength(7)
     await named.mutation(setFlag, { key: 'pause_ai', override: { enabled: true } })
@@ -242,7 +242,7 @@ describe('the admin console\'s list and write', () => {
     // A key nothing was ever stored for has nothing to remove.
     expect(await refusalOf(root.mutation(nextSetFlag, { key: 'oldEditor', override: null }))).toMatchObject({ code: 'invalid_input', data: { field: 'key' } })
     await root.mutation(nextSetFlag, { key: 'newEditor', override: null })
-    expect((await root.query(nextListFlags, {}))?.map(flag => flag.key)).not.toContain('newEditor')
+    expect((await root.query(nextListFlags, {})).map(flag => flag.key)).not.toContain('newEditor')
     // Declared again, it starts from its default.
     expect(await root.query(readFlagRef, { key: 'newEditor' })).toBe(false)
     const page = await root.query(listActivity, { paginationOpts: { numItems: 5, cursor: null } })

@@ -15,7 +15,7 @@ this one covers reading, writing and background work.
   `useBackendClient()` makes a one-off imperative call, and `<StorageImage>` shows an image in file
   storage. The base module's brand-named composables and components are not auto-imported in a
   nuxt-backend app: use these neutral names.
-- For user-scoped functions, use the builders in `backend/functions.ts` (`authed`, `workspace`,
+- For user-scoped functions, use the builders `backend/backend.ts` exports (`user`, `member`,
   `admin`; the `nuxt-backend-auth` skill). Read them with `'skip'` until `useAuth().isAuthenticated`:
   `useQuery(api.strips.list, () => (isAuthenticated.value ? {} : 'skip'))`. `isSignedIn` turns `true` on
   a page load a moment before the connection holds the token, and a read asked then is refused

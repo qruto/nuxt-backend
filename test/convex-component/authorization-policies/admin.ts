@@ -3,7 +3,7 @@ import type { Policy } from './types'
 /** What the scaffold's `admin.ts` exports (index.ts, `POLICIES`). */
 export const adminPolicies: Record<string, Policy> = {
   // admin.ts: the admin console's reads, for an administrator whose role is
-  // read fresh. A read answers anyone else `null`, an administrator acting
+  // read fresh. A read refuses anyone else (`forbidden`), an administrator acting
   // as someone included (an administrator's account is never visited, so
   // that session can only be one opened before a promotion).
   'backend:listUsers': { access: 'admin', impersonation: 'refused' },

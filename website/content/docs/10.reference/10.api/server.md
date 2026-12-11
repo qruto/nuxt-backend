@@ -104,7 +104,7 @@ The signed-in user, as read from identity claims.
 
 ### AuthorizationWorkspace
 
-A workspace the caller belongs to, as the `workspace` tier injects it as `ctx.workspace`.
+A workspace the caller belongs to, as the `member` builder injects it as `ctx.workspace`.
 
 #### Properties
 
@@ -132,7 +132,7 @@ Any Convex ctx that can read identity and run component queries.
 
 ### FunctionWorkspace
 
-The workspace context the `workspace` tier injects as `ctx.workspace`.
+The workspace context the `member` builder injects as `ctx.workspace`.
 
 #### Properties
 
@@ -442,18 +442,18 @@ The app's own function builders, each named for who may call what it builds.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="user"></a> `user` | \{ `query`: `CustomBuilder`\<`"query"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericQueryCtx`\<`GenericDataModel`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; `mutation`: `CustomBuilder`\<`"mutation"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericMutationCtx`\<`GenericDataModel`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; `action`: `CustomBuilder`\<`"action"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericActionCtx`\<`GenericDataModel`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; \} | A signed-in person: `ctx.user`. |
-| `user.query` | `CustomBuilder`\<`"query"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericQueryCtx`\<`GenericDataModel`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\> | - |
-| `user.mutation` | `CustomBuilder`\<`"mutation"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericMutationCtx`\<`GenericDataModel`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\> | - |
-| `user.action` | `CustomBuilder`\<`"action"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericActionCtx`\<`GenericDataModel`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\> | - |
-| <a id="member"></a> `member` | \{ `query`: `CustomBuilder`\<`"query"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); `workspace`: [`FunctionWorkspace`](#functionworkspace); \}, `Record`\<`string`, `never`\>, `GenericQueryCtx`\<`GenericDataModel`\>, `"public"`, [`MemberFunctionDeclaration`](#memberfunctiondeclaration)\>; `mutation`: `CustomBuilder`\<`"mutation"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); `workspace`: [`FunctionWorkspace`](#functionworkspace); \}, `Record`\<`string`, `never`\>, `GenericMutationCtx`\<`GenericDataModel`\>, `"public"`, [`MemberFunctionDeclaration`](#memberfunctiondeclaration)\>; `action`: `CustomBuilder`\<`"action"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); `workspace`: [`FunctionWorkspace`](#functionworkspace); \}, `Record`\<`string`, `never`\>, `GenericActionCtx`\<`GenericDataModel`\>, `"public"`, [`MemberFunctionDeclaration`](#memberfunctiondeclaration)\>; \} | A member of the active workspace: `ctx.user` and `ctx.workspace`. |
-| `member.query` | `CustomBuilder`\<`"query"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); `workspace`: [`FunctionWorkspace`](#functionworkspace); \}, `Record`\<`string`, `never`\>, `GenericQueryCtx`\<`GenericDataModel`\>, `"public"`, [`MemberFunctionDeclaration`](#memberfunctiondeclaration)\> | - |
-| `member.mutation` | `CustomBuilder`\<`"mutation"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); `workspace`: [`FunctionWorkspace`](#functionworkspace); \}, `Record`\<`string`, `never`\>, `GenericMutationCtx`\<`GenericDataModel`\>, `"public"`, [`MemberFunctionDeclaration`](#memberfunctiondeclaration)\> | - |
-| `member.action` | `CustomBuilder`\<`"action"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); `workspace`: [`FunctionWorkspace`](#functionworkspace); \}, `Record`\<`string`, `never`\>, `GenericActionCtx`\<`GenericDataModel`\>, `"public"`, [`MemberFunctionDeclaration`](#memberfunctiondeclaration)\> | - |
-| <a id="admin-2"></a> `admin` | \{ `query`: `CustomBuilder`\<`"query"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericQueryCtx`\<`GenericDataModel`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; `mutation`: `CustomBuilder`\<`"mutation"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericMutationCtx`\<`GenericDataModel`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; `action`: `CustomBuilder`\<`"action"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericActionCtx`\<`GenericDataModel`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; \} | A person with the `admin` role. |
-| `admin.query` | `CustomBuilder`\<`"query"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericQueryCtx`\<`GenericDataModel`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\> | - |
-| `admin.mutation` | `CustomBuilder`\<`"mutation"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericMutationCtx`\<`GenericDataModel`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\> | - |
-| `admin.action` | `CustomBuilder`\<`"action"`, `Record`\<`string`, `never`\>, \{ `user`: [`FunctionUser`](#functionuser); \}, `Record`\<`string`, `never`\>, `GenericActionCtx`\<`GenericDataModel`\>, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\> | - |
+| <a id="user"></a> `user` | \{ `query`: [`FunctionBuilder`](#functionbuilder)\<`"query"`, `Omit`\<`GenericQueryCtx`\<`GenericDataModel`\>, `"user"`\> & \{ `user`: [`FunctionUser`](#functionuser); \}, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; `mutation`: [`FunctionBuilder`](#functionbuilder)\<`"mutation"`, `Omit`\<`GenericMutationCtx`\<`GenericDataModel`\>, `"user"`\> & \{ `user`: [`FunctionUser`](#functionuser); \}, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; `action`: [`FunctionBuilder`](#functionbuilder)\<`"action"`, `Omit`\<`GenericActionCtx`\<`GenericDataModel`\>, `"user"`\> & \{ `user`: [`FunctionUser`](#functionuser); \}, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; \} | A signed-in person: `ctx.user`. |
+| `user.query` | [`FunctionBuilder`](#functionbuilder)\<`"query"`, `Omit`\<`GenericQueryCtx`\<`GenericDataModel`\>, `"user"`\> & \{ `user`: [`FunctionUser`](#functionuser); \}, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\> | - |
+| `user.mutation` | [`FunctionBuilder`](#functionbuilder)\<`"mutation"`, `Omit`\<`GenericMutationCtx`\<`GenericDataModel`\>, `"user"`\> & \{ `user`: [`FunctionUser`](#functionuser); \}, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\> | - |
+| `user.action` | [`FunctionBuilder`](#functionbuilder)\<`"action"`, `Omit`\<`GenericActionCtx`\<`GenericDataModel`\>, `"user"`\> & \{ `user`: [`FunctionUser`](#functionuser); \}, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\> | - |
+| <a id="member"></a> `member` | \{ `query`: [`FunctionBuilder`](#functionbuilder)\<`"query"`, `Omit`\<`GenericQueryCtx`\<`GenericDataModel`\>, `"user"` \| `"workspace"`\> & \{ `user`: [`FunctionUser`](#functionuser); `workspace`: [`FunctionWorkspace`](#functionworkspace); \}, `"public"`, [`MemberFunctionDeclaration`](#memberfunctiondeclaration)\>; `mutation`: [`FunctionBuilder`](#functionbuilder)\<`"mutation"`, `Omit`\<`GenericMutationCtx`\<`GenericDataModel`\>, `"user"` \| `"workspace"`\> & \{ `user`: [`FunctionUser`](#functionuser); `workspace`: [`FunctionWorkspace`](#functionworkspace); \}, `"public"`, [`MemberFunctionDeclaration`](#memberfunctiondeclaration)\>; `action`: [`FunctionBuilder`](#functionbuilder)\<`"action"`, `Omit`\<`GenericActionCtx`\<`GenericDataModel`\>, `"user"` \| `"workspace"`\> & \{ `user`: [`FunctionUser`](#functionuser); `workspace`: [`FunctionWorkspace`](#functionworkspace); \}, `"public"`, [`MemberFunctionDeclaration`](#memberfunctiondeclaration)\>; \} | A member of the active workspace: `ctx.user` and `ctx.workspace`. |
+| `member.query` | [`FunctionBuilder`](#functionbuilder)\<`"query"`, `Omit`\<`GenericQueryCtx`\<`GenericDataModel`\>, `"user"` \| `"workspace"`\> & \{ `user`: [`FunctionUser`](#functionuser); `workspace`: [`FunctionWorkspace`](#functionworkspace); \}, `"public"`, [`MemberFunctionDeclaration`](#memberfunctiondeclaration)\> | - |
+| `member.mutation` | [`FunctionBuilder`](#functionbuilder)\<`"mutation"`, `Omit`\<`GenericMutationCtx`\<`GenericDataModel`\>, `"user"` \| `"workspace"`\> & \{ `user`: [`FunctionUser`](#functionuser); `workspace`: [`FunctionWorkspace`](#functionworkspace); \}, `"public"`, [`MemberFunctionDeclaration`](#memberfunctiondeclaration)\> | - |
+| `member.action` | [`FunctionBuilder`](#functionbuilder)\<`"action"`, `Omit`\<`GenericActionCtx`\<`GenericDataModel`\>, `"user"` \| `"workspace"`\> & \{ `user`: [`FunctionUser`](#functionuser); `workspace`: [`FunctionWorkspace`](#functionworkspace); \}, `"public"`, [`MemberFunctionDeclaration`](#memberfunctiondeclaration)\> | - |
+| <a id="admin-2"></a> `admin` | \{ `query`: [`FunctionBuilder`](#functionbuilder)\<`"query"`, `Omit`\<`GenericQueryCtx`\<`GenericDataModel`\>, `"user"`\> & \{ `user`: [`FunctionUser`](#functionuser); \}, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; `mutation`: [`FunctionBuilder`](#functionbuilder)\<`"mutation"`, `Omit`\<`GenericMutationCtx`\<`GenericDataModel`\>, `"user"`\> & \{ `user`: [`FunctionUser`](#functionuser); \}, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; `action`: [`FunctionBuilder`](#functionbuilder)\<`"action"`, `Omit`\<`GenericActionCtx`\<`GenericDataModel`\>, `"user"`\> & \{ `user`: [`FunctionUser`](#functionuser); \}, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; \} | A person with the `admin` role. |
+| `admin.query` | [`FunctionBuilder`](#functionbuilder)\<`"query"`, `Omit`\<`GenericQueryCtx`\<`GenericDataModel`\>, `"user"`\> & \{ `user`: [`FunctionUser`](#functionuser); \}, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\> | - |
+| `admin.mutation` | [`FunctionBuilder`](#functionbuilder)\<`"mutation"`, `Omit`\<`GenericMutationCtx`\<`GenericDataModel`\>, `"user"`\> & \{ `user`: [`FunctionUser`](#functionuser); \}, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\> | - |
+| `admin.action` | [`FunctionBuilder`](#functionbuilder)\<`"action"`, `Omit`\<`GenericActionCtx`\<`GenericDataModel`\>, `"user"`\> & \{ `user`: [`FunctionUser`](#functionuser); \}, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\> | - |
 
 ***
 
@@ -654,6 +654,47 @@ code whose fields are all optional, then the English detail for the log.
 | Type Parameter |
 | ------ |
 | <a id="type-parameter-c-2"></a> `C` *extends* [`BackendErrorCode`](#backenderrorcode) |
+
+***
+
+### FunctionBuilder
+
+```ts
+type FunctionBuilder<FuncType, Ctx, Visibility, Declared> = <ArgsValidator, ReturnsValidator, ReturnValue, OneOrZeroArgs>(definition) => Registration<FuncType, Visibility, ArgsArrayToObject<OneOrZeroArgs>, ReturnValue>;
+```
+
+A builder of `backend.functions`: `{ args, returns, handler }` and the
+declaration, `returns` required, as on the packaged builders. A function
+says what it answers, so a client reads its type from the validator, and
+Convex checks every answer against it.
+
+#### Type Parameters
+
+| Type Parameter |
+| ------ |
+| <a id="type-parameter-functype"></a> `FuncType` *extends* `"query"` \| `"mutation"` \| `"action"` |
+| <a id="type-parameter-ctx"></a> `Ctx` |
+| <a id="type-parameter-visibility"></a> `Visibility` *extends* `FunctionVisibility` |
+| <a id="type-parameter-declared"></a> `Declared` |
+
+#### Type Parameters
+
+| Type Parameter | Default type |
+| ------ | ------ |
+| <a id="type-parameter-__typeargsvalidator"></a> `ArgsValidator` *extends* `PropertyValidators` \| `void` \| `GenericValidator` | - |
+| <a id="type-parameter-__typereturnsvalidator"></a> `ReturnsValidator` *extends* `PropertyValidators` \| `GenericValidator` | - |
+| <a id="type-parameter-__typereturnvalue"></a> `ReturnValue` *extends* `ReturnValueForOptionalValidator`\<`ReturnsValidator`\> | `ReturnValueForOptionalValidator`\<`ReturnsValidator`\> |
+| <a id="type-parameter-__typeoneorzeroargs"></a> `OneOrZeroArgs` *extends* `ArgsArrayForOptionalValidator`\<`ArgsValidator`\> | `DefaultArgsForOptionalValidator`\<`ArgsValidator`\> |
+
+#### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `definition` | \{ `args?`: `ArgsValidator`; `returns`: `ReturnsValidator`; `handler`: (`ctx`, ...`args`) => `ReturnValue`; \} & `Declared` |
+
+#### Returns
+
+`Registration`\<`FuncType`, `Visibility`, `ArgsArrayToObject`\<`OneOrZeroArgs`\>, `ReturnValue`\>
 
 ***
 
@@ -1819,7 +1860,7 @@ rethrows it: the caller still sees the failure.
 
 | Type Parameter |
 | ------ |
-| <a id="type-parameter-ctx"></a> `Ctx` |
+| <a id="type-parameter-ctx-1"></a> `Ctx` |
 | <a id="type-parameter-args"></a> `Args` *extends* `unknown`[] |
 | <a id="type-parameter-result"></a> `Result` |
 
@@ -1867,7 +1908,7 @@ that never runs, or runs late, is the monitor's missed check-in.
 
 | Type Parameter |
 | ------ |
-| <a id="type-parameter-ctx-1"></a> `Ctx` |
+| <a id="type-parameter-ctx-2"></a> `Ctx` |
 | <a id="type-parameter-args-1"></a> `Args` *extends* `unknown`[] |
 | <a id="type-parameter-result-1"></a> `Result` |
 

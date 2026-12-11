@@ -1,5 +1,5 @@
 import { RateLimiter } from '@convex-dev/rate-limiter'
-import { actionGeneric, type FunctionReference, type GenericActionCtx, type GenericDataModel, internalActionGeneric, queryGeneric } from 'convex/server'
+import type { FunctionReference, GenericActionCtx, GenericDataModel } from 'convex/server'
 import { v } from 'convex/values'
 import { Resend } from 'resend'
 import { backendEnvironment, contactMailbox, readEnv } from '../../core/delivery.js'
@@ -27,10 +27,11 @@ import { logBackend } from '../../core/log.js'
 import { protectionEnv } from '../../core/proof.js'
 import { normalizeEmail, sha256Hex } from '../../core/tokens.js'
 import { addressDigest } from '../../access/waitlist/rules.js'
-import { type AdapterFindOne, type Administrators, createAccessReads, isAdministratorNow, refuseCaller, requireAdministratorInPerson } from '../../core/policy.js'
+import { type AdapterFindOne, refuseCaller } from '../../core/policy.js'
+import { callerId, type PackagedBuilders } from '../../core/packaged.js'
+import { vInboundSyncReport, vInboxConsole } from './validators.js'
 import { verifyHuman } from '../../core/functions.js'
 import { DEFAULT_LIMITS } from '../../core/rate-limit.js'
-import { DEFAULT_ADMIN_ROLES } from '../../core/constants.js'
 
 // The contact form and inbound mail, behind `setupEmail`: the form's write
 // and its protections, the receiving webhook's routing (reply addresses,
@@ -172,7 +173,7 @@ interface InboundRefs {
     markHandled: FunctionReference<'mutation', 'internal', { id: string }, null>
     markReplied: FunctionReference<'mutation', 'internal', { kind: 'contact' | 'inbound', id: string, by: string }, null>
     replyTarget: FunctionReference<'query', 'internal', { kind: 'contact' | 'inbound', id: string }, { kind: 'contact' | 'support', threadId: string, inboxEmailId: string } | null>
-    consoleRows: FunctionReference<'query', 'internal', Record<string, never>, Array<Omit<InboxRow, 'account'> & { userId: string | null }>>
+    consoleRows: FunctionReference<'query', 'internal', Record<string, never>, Array<Omit<InboxRow, 'account'> & { userId: string | null, threadId: string | null }>>
   }
   adapter: { findOne: AdapterFindOne }
 }
@@ -241,8 +242,8 @@ export interface InboundDeps {
   components: { backend: Record<string, unknown>, rateLimiter?: unknown }
   inbound: InboundOptions | undefined
   contact: ContactOptions | undefined
-  adminRoles?: readonly string[]
-  adminUserIds?: readonly string[]
+  /** The package's function builders, over the email domain's administrators. */
+  fn: PackagedBuilders
   rateLimiter?: InboundRateLimiter
 }
 
@@ -288,8 +289,7 @@ function addressesOf(...lists: Array<string[] | undefined>) {
 export function createInbound(deps: InboundDeps) {
   const { inbound, contact } = deps
   const refs = deps.components.backend as unknown as Partial<InboundRefs>
-  const administrators: Administrators = { roles: deps.adminRoles ?? DEFAULT_ADMIN_ROLES, userIds: deps.adminUserIds ?? [] }
-  const reads = refs.adapter ? createAccessReads(refs.adapter.findOne) : undefined
+  const { fn } = deps
   const own = deps.components.rateLimiter
     ? new RateLimiter(deps.components.rateLimiter as never, { contact: DEFAULT_LIMITS.contact, contactGlobal: DEFAULT_LIMITS.contactGlobal, inboundMail: DEFAULT_LIMITS.inboundMail, inboundMailGlobal: DEFAULT_LIMITS.inboundMailGlobal, admin: DEFAULT_LIMITS.admin })
     : undefined
@@ -305,9 +305,6 @@ export function createInbound(deps: InboundDeps) {
   const findUser = async (ctx: Pick<HookCtx, 'runQuery'>, field: '_id' | 'email', value: string) => refs.adapter
     ? await ctx.runQuery(refs.adapter.findOne, { model: 'user', where: [{ field, value }] }) as { _id?: string, name?: string | null, email?: string, locale?: string | null, banned?: boolean | null } | null
     : null
-
-  /** The tab's reads and writes are an administrator's, in person. */
-  const isAdmin = (ctx: never, what: string) => reads ? isAdministratorNow(ctx, reads, administrators, what) : Promise.resolve(false)
 
   // --- The reply address ---------------------------------------------------
 
@@ -344,7 +341,10 @@ export function createInbound(deps: InboundDeps) {
     return { accountId: account ? identity!.subject : null, account }
   }
 
-  const submitContactMessage = actionGeneric({
+  // Public: anyone may write, behind the bot check and the limits. An
+  // administrator acting as an account is refused in the handler (senderOf).
+  const submitContactMessage = fn.action('submitContactMessage', {
+    policy: { access: 'public' },
     args: {
       name: v.optional(v.string()),
       email: v.optional(v.string()),
@@ -619,10 +619,12 @@ export function createInbound(deps: InboundDeps) {
 
   // --- The Inbox tab -------------------------------------------------------
 
-  const getInboxConsole = queryGeneric({
+  const getInboxConsole = fn.query('getInboxConsole', {
+    policy: { access: 'admin' },
     args: {},
-    handler: async (ctx): Promise<InboxConsole | null> => {
-      if (!await isAdmin(ctx as never, 'getInboxConsole')) return null
+    // Refused (`forbidden`) to anyone but an administrator now, in person.
+    returns: vInboxConsole,
+    handler: async (ctx): Promise<InboxConsole> => {
       const rows = await ctx.runQuery(component().consoleRows, {})
       const accounts = new Map<string, { id: string, name: string, email: string } | null>()
       for (const id of new Set(rows.map(row => row.userId).filter((id): id is string => id !== null))) {
@@ -631,17 +633,17 @@ export function createInbound(deps: InboundDeps) {
       }
       return {
         support: support ?? null,
-        rows: rows.map(({ userId, ...row }) => ({ ...row, account: userId ? accounts.get(userId) ?? null : null })),
+        rows: rows.map(({ userId, threadId: _threadId, ...row }) => ({ ...row, account: userId ? accounts.get(userId) ?? null : null })),
       }
     },
   })
 
-  const replyToInbox = actionGeneric({
+  const replyToInbox = fn.action('replyToInbox', {
+    policy: { access: 'admin', recentSignIn: true },
     args: { kind: v.union(v.literal('contact'), v.literal('inbound')), id: v.string(), text: v.string() },
     returns: v.null(),
     handler: async (ctx, { kind, id, text }): Promise<null> => {
-      if (!reads) throw new TypeError('[nuxt-backend] replyToInbox needs the backend component\'s adapter.')
-      const adminId = await requireAdministratorInPerson(ctx as never, reads, administrators, 'replyToInbox')
+      const adminId = await callerId(ctx)
       const reply = checkedReply(text)
       if (!reply) throw backendError('invalid_input', { field: 'text' }, '[nuxt-backend] replyToInbox: write the reply (at most 10,000 characters).')
       const target = support ? await ctx.runQuery(component().replyTarget, { kind, id }) : null
@@ -707,9 +709,11 @@ export function createInbound(deps: InboundDeps) {
     else Object.assign(report.webhook, { state: 'updated', added: [...added] })
   }
 
-  const syncInbound = internalActionGeneric({
+  const syncInbound = fn.action('syncInbound', {
+    policy: { access: 'internal' },
     // A dry run reads what is there and changes nothing: `doctor --fix` asks with it first.
     args: { dryRun: v.optional(v.boolean()) },
+    returns: vInboundSyncReport,
     handler: async (_ctx, { dryRun = false }): Promise<InboundSyncReport> => {
       const report: InboundSyncReport = { support: support ?? null, inbox: null, domain: null, webhook: { state: 'ok', id: null, added: [] }, todo: [] }
       if (!support) {

@@ -1,5 +1,5 @@
 import { v } from 'convex/values'
-import { vAnnouncementInput, vAnnouncementLink as vLink, vBroadcastDraft, vBroadcastState } from '../../email/announcements/rules.js'
+import { vAnnouncementInput, vAnnouncementRow as vConsoleRow, vBroadcastDraft, vLiveAnnouncement as vLive } from '../../email/announcements/rules.js'
 import type { Doc, Id } from './_generated/dataModel.js'
 import { mutation, type MutationCtx, query } from './_generated/server.js'
 
@@ -27,20 +27,6 @@ const CLAIM_TTL_MS = 2 * 60_000
 
 /** How long an announcement and its dismissals are kept after it expired or ended. */
 export const ANNOUNCEMENT_RETENTION_MS = 90 * 24 * 60 * 60_000
-
-/** One live announcement, as the notice shows it. */
-const vLive = v.object({ id: v.string(), message: v.string(), link: v.optional(vLink), expiresAt: v.number(), publishedAt: v.number() })
-
-/** One announcement as the console lists it. */
-const vConsoleRow = v.object({
-  id: v.string(),
-  message: v.string(),
-  link: v.optional(vLink),
-  publishedAt: v.number(),
-  expiresAt: v.number(),
-  endedAt: v.optional(v.number()),
-  broadcast: v.optional(v.object({ ...vBroadcastDraft.fields, state: vBroadcastState, sendAt: v.optional(v.number()) })),
-})
 
 /** Whether an announcement shows now. */
 const isLive = (row: Announcement, now: number) => row.endedAt === undefined && row.expiresAt > now

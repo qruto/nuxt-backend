@@ -132,7 +132,7 @@ export const { listUsers, getUser, listWorkspaces, getWorkspace } = admin.api
   :::
 ::
 
-Each read answers `null` to anyone who is not an administrator now. The role is read fresh on every call, so a demoted or banned administrator reads nothing on their next call. A visit to someone's account reads nothing either. Give `setupAdmin` the same `adminRoles` you give `setupAuth({ admin })` when you name more administrator roles.
+Each read refuses anyone who is not an administrator now as `forbidden`, which the console's composables hold in `error`. The role is read fresh on every call, so a demoted or banned administrator is refused on their next call. A visit to someone's account is refused too. Give `setupAdmin` the same `adminRoles` you give `setupAuth({ admin })` when you name more administrator roles.
 
 ## Your own page: `useAdminDirectory`
 
@@ -169,10 +169,12 @@ const ban = (id: string) => withReauthentication(() => admin.ban(id, { reason: '
 Build them with the `admin` tier. It reads the role fresh, refuses a visit to someone's account on writes, and asks its writes for a recent sign-in ([Protect backend functions](/docs/build/auth/access/functions)):
 
 ```ts [backend/reports.ts]
-import { admin } from './functions'
+import { v } from 'convex/values'
+import { admin } from './backend'
 
 export const exportSignups = admin.action({
   args: {},
+  returns: v.null(),
   handler: async (ctx) => {
     // ctx.user is an administrator, signed in within the last ten minutes, in person.
   },

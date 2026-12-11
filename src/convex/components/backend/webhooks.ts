@@ -2,7 +2,7 @@ import { v } from 'convex/values'
 import { internal } from './_generated/api.js'
 import type { Doc } from './_generated/dataModel.js'
 import { internalMutation, type MutationCtx, mutation, query, type QueryCtx } from './_generated/server.js'
-import { vDeliveryOutcome } from './schema.js'
+import { vDeliveryOutcome, vWebhookDeliveryRow } from './schema.js'
 
 /**
  * Webhook delivery log — never a source of truth. Every request on
@@ -203,16 +203,7 @@ function feedSize(limit: number | undefined): number {
  */
 export const listRecent = query({
   args: { limit: v.optional(v.number()) },
-  returns: v.array(v.object({
-    service: v.string(),
-    deliveryId: v.string(),
-    type: v.optional(v.string()),
-    outcome: vDeliveryOutcome,
-    note: v.optional(v.string()),
-    receivedAt: v.number(),
-    count: v.optional(v.number()),
-    replayedAt: v.optional(v.number()),
-  })),
+  returns: v.array(vWebhookDeliveryRow),
   handler: async (ctx, { limit }) => {
     const size = feedSize(limit)
     const rows = await ctx.db.query('webhookDeliveries').withIndex('receivedAt').order('desc').take(size)

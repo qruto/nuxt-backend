@@ -7,7 +7,9 @@ import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { setupAudit } from '#hub/audit'
 import { setupEmail } from '#hub/email'
 import type { NotificationsPage } from 'nuxt-backend/email'
+import { getBackendError } from '#hub/errors'
 import { setupNotifications } from '#hub/notifications'
+import { setupRateLimiter } from '#hub/rate-limit'
 import { base64urlEncode, generatePushKeys } from '../../src/convex/email/notifications/web-push'
 
 // What the email and push channels decide past the happy path, as
@@ -60,6 +62,8 @@ const notifications = setupNotifications(components as never, {
     'app.strip_quiet': { channels: ['app', 'email', 'push'] },
     'app.strip_note': { channels: ['app', 'push'] },
   },
+  // The app's limiter, as defineBackend hands it over: the person's writes spend `write`.
+  rateLimiter: setupRateLimiter(components as never),
 })
 const audit = setupAudit(components as never, { notifications })
 
@@ -134,6 +138,20 @@ describe('setupNotifications({ notify })', () => {
     expect(setup({ 'app.strip_shared': { channels: ['sms'] } })).toThrow(/channels are `app`, `email`, `push`/)
     // Its words would sit where a package kind's are.
     expect(setup({ 'app.auth.passkey_added': { channels: ['app'] } })).toThrow(/would replace a package kind's/)
+  })
+})
+
+describe('a toggle loop on a channel', () => {
+  test('spends `write` turning it on until that is refused, and turning one off still works', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    let refusal: ReturnType<typeof getBackendError> = null
+    for (let attempt = 0; attempt < 80 && !refusal; attempt++) {
+      refusal = getBackendError(await ada.mutation(chooseRef, { type: 'app.strip_quiet', channel: 'email', enabled: true }).then(() => null, (error: unknown) => error))
+      if (!refusal) await ada.mutation(chooseRef, { type: 'app.strip_quiet', channel: 'email', enabled: false })
+    }
+    expect(refusal).toMatchObject({ code: 'rate_limited' })
+    // Turning a channel off is a way out: a drained bucket never keeps it on.
+    await ada.mutation(chooseRef, { type: 'app.strip_shared', channel: 'push', enabled: false })
   })
 })
 

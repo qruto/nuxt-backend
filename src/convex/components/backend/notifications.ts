@@ -3,8 +3,8 @@ import { v } from 'convex/values'
 import type { Doc } from './_generated/dataModel.js'
 import { mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
 import { normalizeLocale } from '../../core/locale.js'
-import { administratorActs, nameReader, partyOf, vPartyKind } from './parties.js'
-import { vEventData } from './schema.js'
+import { administratorActs, nameReader, partyOf } from './parties.js'
+import { vMarkedRead, vNotificationChannel as vChannel, vNotificationParty as vParty, vStoredNotification, vUnreadCount } from '../../email/notifications/validators.js'
 import { type EventRow, isBackendEventType } from '../../events/catalog.js'
 import { logBackend } from '../../core/log.js'
 import {
@@ -258,23 +258,6 @@ async function deliverTo(
 
 // ── Reading the inbox ─────────────────────────────────────────────────────
 
-/** Someone a notification names. `you`: the reader. `user`: another account, by its name. `administrator`: an administrator, unnamed. `app`: nobody signed in. `erased`: an account since erased. */
-const vParty = v.object({ kind: vPartyKind, name: v.union(v.string(), v.null()) })
-
-/** One notification as the inbox reads it. */
-export const vNotification = v.object({
-  id: v.string(),
-  type: v.string(),
-  at: v.number(),
-  readAt: v.union(v.number(), v.null()),
-  channels: v.array(v.string()),
-  actor: vParty,
-  workspace: v.union(v.object({ id: v.string(), name: v.union(v.string(), v.null()) }), v.null()),
-  targetId: v.union(v.string(), v.null()),
-  link: v.union(v.string(), v.null()),
-  data: vEventData,
-})
-
 /** One row, its ids put into words its reader may see. */
 async function itemOf(row: Doc<'notifications'>, names: ReturnType<typeof nameReader>) {
   // An administrator who acted on the account, or as any account, is unnamed, and no id of another account leaves.
@@ -302,7 +285,7 @@ async function itemOf(row: Doc<'notifications'>, names: ReturnType<typeof nameRe
  */
 export const list = query({
   args: { userId: v.string(), paginationOpts: paginationOptsValidator },
-  returns: paginationResultValidator(vNotification),
+  returns: paginationResultValidator(vStoredNotification),
   handler: async (ctx, { userId, paginationOpts }) => {
     const result = await ctx.db.query('notifications').withIndex('userId_at', q => q.eq('userId', userId)).order('desc')
       .paginate({ ...paginationOpts, numItems: Math.max(1, Math.min(Math.floor(paginationOpts.numItems), NOTIFICATION_PAGE_MAX)) })
@@ -319,7 +302,7 @@ async function unreadRows(ctx: QueryCtx | MutationCtx, userId: string, limit: nu
 /** How many notifications a person has not read: exact up to {@link UNREAD_COUNT_MAX}, then `more`. */
 export const unread = query({
   args: { userId: v.string() },
-  returns: v.object({ count: v.number(), more: v.boolean() }),
+  returns: vUnreadCount,
   handler: async (ctx, { userId }) => {
     const rows = await unreadRows(ctx, userId, UNREAD_COUNT_MAX + 1)
     return { count: Math.min(rows.length, UNREAD_COUNT_MAX), more: rows.length > UNREAD_COUNT_MAX }
@@ -356,7 +339,7 @@ export const markRead = mutation({
 /** Mark a batch of a person's unread notifications read: how many, and whether none are left. */
 export const markAllRead = mutation({
   args: { userId: v.string() },
-  returns: v.object({ marked: v.number(), done: v.boolean() }),
+  returns: vMarkedRead,
   handler: async (ctx, { userId }) => {
     const rows = await unreadRows(ctx, userId, MARK_BATCH + 1)
     const readAt = Date.now()
@@ -387,8 +370,6 @@ export const forget = mutation({
 })
 
 // ── Channel choices ───────────────────────────────────────────────────────
-
-const vChannel = v.union(v.literal('app'), v.literal('email'), v.literal('push'))
 
 /** The most choices one person keeps: a kind and a channel each. */
 const CHOICES_MAX = 500

@@ -28,7 +28,7 @@ export interface UseAuthReturn {
    * Whether a signed-in read can go: someone is signed in, and the backend
    * connection holds their token. On every page load `isSignedIn` turns
    * `true` a moment sooner, from the session, while the token is still on
-   * its way, and a query of a signed-in tier (`authed`, `workspace`,
+   * its way, and a query of a signed-in builder (`user`, `member`,
    * `admin`) started in that moment is refused `unauthenticated`. Skip
    * such a query until this is `true`:
    * `useQuery(api.strips.list, () => (isAuthenticated.value ? {} : 'skip'))`.

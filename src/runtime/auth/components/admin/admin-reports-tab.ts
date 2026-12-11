@@ -6,7 +6,7 @@ import type { ReportReason } from '../../../../convex/ai/reports/rules'
 import { formatDate } from '../../../core/utils/format'
 import { useAdminChanges } from '../../utils/admin-changes'
 import type { ConfirmFn } from '../../../core/utils/confirmation'
-import { useAdminQuery } from '../../../core/utils/admin-query'
+import { useLiveQuery } from '../../../core/utils/live-query'
 import { useBackendNamespace } from '../../../core/utils/namespace'
 
 // The Reports tab's state and actions, headless: `AdminReports.vue` renders
@@ -18,7 +18,7 @@ type Subject = { table: string, id: string }
 
 /** The report functions re-exported from your `backend/admin.ts`. */
 interface ReportsAdminRefs {
-  getReports?: FunctionReference<'query', 'public', Record<string, never>, ReportsConsole | null>
+  getReports?: FunctionReference<'query', 'public', Record<string, never>, ReportsConsole>
   decideReport?: FunctionReference<'mutation', 'public', { subject?: Subject, notice?: string, action: 'hide' | 'dismiss', reason: string, ground?: 'illegal' | 'terms' }, null>
   flagCrime?: FunctionReference<'mutation', 'public', { subject?: Subject, notice?: string, note?: string }, null>
   decideAppeal?: FunctionReference<'mutation', 'public', { appealId: string, outcome: 'uphold' | 'reverse', reason: string }, null>
@@ -65,7 +65,7 @@ export function useReportsTab(confirm?: () => ConfirmFn | undefined) {
   const api = useBackendNamespace<ReportsAdminRefs>('admin', 'AdminReports')
   const auth = inject(ConvexAuthStateKey, null)
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
-  const read = useAdminQuery(api.getReports, () => (signedOut.value ? 'skip' : {}))
+  const read = useLiveQuery(api.getReports, () => (signedOut.value ? 'skip' : {}))
   const decideReport = api.decideReport ? useMutation(api.decideReport) : null
   const flagCrime = api.flagCrime ? useMutation(api.flagCrime) : null
   const decideAppeal = api.decideAppeal ? useMutation(api.decideAppeal) : null

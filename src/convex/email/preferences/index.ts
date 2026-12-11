@@ -1,11 +1,9 @@
-import {
-  type FunctionReference,
-  type GenericActionCtx,
-  type GenericDataModel,
-  mutationGeneric,
-  queryGeneric,
-  type RegisteredMutation,
-  type RegisteredQuery,
+import type {
+  FunctionReference,
+  GenericActionCtx,
+  GenericDataModel,
+  RegisteredMutation,
+  RegisteredQuery,
 } from 'convex/server'
 import { v } from 'convex/values'
 import {
@@ -29,7 +27,8 @@ import { backendError } from '../../core/errors.js'
 import { logBackend } from '../../core/log.js'
 import { normalizeEmail } from '../../core/tokens.js'
 import { authSecrets, firstVerified, liveSecrets } from '../../core/secrets.js'
-import { ownCaller } from '../../core/policy.js'
+import { callerId, type PackagedBuilders } from '../../core/packaged.js'
+import { vEmailLink, vEmailPreferences, vTopicState } from '../validators.js'
 
 // The preference center, for the app: the reads and writes the profile's
 // Email section, the unsubscribe page and `useEmailPreferences` call, the
@@ -79,7 +78,7 @@ export interface EmailLinkView {
 
 /** The preference center's public functions, which `backend/email.ts` re-exports from `email.api`. */
 export interface EmailPreferencesApi {
-  /** The caller's topics, with their words and the caller's choice. `null` signed out. */
+  /** The caller's topics, with their words and the caller's choice. `null` signed out, and to an administrator acting as the caller. */
   getEmailPreferences: RegisteredQuery<'public', Record<string, never>, Promise<EmailTopicPreference[] | null>>
   /** The caller joins or leaves one topic. Joining a topic with double opt-in sends its confirmation and answers `pending`. */
   setEmailTopic: RegisteredMutation<'public', { topic: string, subscribed: boolean }, Promise<{ state: TopicState }>>
@@ -123,6 +122,8 @@ export interface EmailPreferencesDeps {
   address: () => string | undefined
   /** The unsubscribe page's path, from the app's paths file: the links in an email open it. */
   unsubscribePath: string
+  /** The package's function builders, over the email domain's components. */
+  fn: PackagedBuilders
   /** Send the double opt-in's confirmation. */
   sendConfirmation: (ctx: RunMutationCtx & Partial<RunQueryCtx>, data: { email: string, topic: string, confirmUrl: string }) => Promise<unknown>
 }
@@ -304,19 +305,20 @@ export function createEmailPreferences(deps: EmailPreferencesDeps): EmailPrefere
 
   // ── The public functions ─────────────────────────────────────────────
 
-  /** The caller's account and address, or the refusal. */
+  /** The caller's account and address, once the policy let them through; refused when the account has no address. */
   const caller = async (ctx: { auth: { getUserIdentity: () => Promise<{ subject: string, email?: string } | null> } }, what: string) => {
-    const userId = await ownCaller(ctx, what)
+    const userId = await callerId(ctx)
     const email = (await ctx.auth.getUserIdentity())?.email
     if (typeof email !== 'string' || !email) throw backendError('invalid_input', { field: 'email' }, `[nuxt-backend] ${what}: the account has no email address.`)
     return { userId, email: normalizeEmail(email) }
   }
 
-  const getEmailPreferences = queryGeneric({
+  // A person's own, in person: signed out, or an administrator acting as them, reads `null`.
+  const getEmailPreferences = deps.fn.query('getEmailPreferences', {
+    policy: { access: 'user', sensitive: true },
     args: {},
+    returns: vEmailPreferences,
     handler: async (ctx): Promise<EmailTopicPreference[] | null> => {
-      const identity = await ctx.auth.getUserIdentity()
-      if (!identity) return null
       const { userId, email } = await caller(ctx, 'getEmailPreferences')
       const read = await ctx.runQuery(refs.read, { userId, email, topics: refsOf() })
       const states = new Map(read.topics.map(entry => [entry.key, entry.state]))
@@ -330,8 +332,13 @@ export function createEmailPreferences(deps: EmailPreferencesDeps): EmailPrefere
     },
   })
 
-  const setEmailTopic = mutationGeneric({
+  const setEmailTopic = deps.fn.mutation('setEmailTopic', {
+    policy: { access: 'user', sensitive: true },
+    // Leaving a topic is a way out and spends no `write`, so a drained bucket never keeps mail
+    // coming; joining one spends it, so a toggle loop cannot flood the ledger or the provider.
+    limit: ({ subscribed }) => subscribed,
     args: { topic: v.string(), subscribed: v.boolean() },
+    returns: v.object({ state: vTopicState }),
     handler: async (ctx, args): Promise<{ state: TopicState }> => {
       const { userId, email } = await caller(ctx, 'setEmailTopic')
       const topic = declared(args.topic, 'setEmailTopic')
@@ -344,8 +351,12 @@ export function createEmailPreferences(deps: EmailPreferencesDeps): EmailPrefere
     },
   })
 
-  const unsubscribeAllTopics = mutationGeneric({
+  const unsubscribeAllTopics = deps.fn.mutation('unsubscribeAllTopics', {
+    policy: { access: 'user', sensitive: true },
+    // A way out: it spends no `write`.
+    limit: false,
     args: {},
+    returns: v.null(),
     handler: async (ctx): Promise<null> => {
       const { userId } = await caller(ctx, 'unsubscribeAllTopics')
       await ctx.runMutation(refs.unsubscribe, { userId, topic: ALL_TOPICS, topics: await allArgs(), source: 'profile' })
@@ -355,8 +366,11 @@ export function createEmailPreferences(deps: EmailPreferencesDeps): EmailPrefere
 
   const wordsOf = (key: string) => ({ key, name: topics[key]!.name, description: topics[key]!.description })
 
-  const getEmailLink = queryGeneric({
+  // Anyone: the signed token is the proof.
+  const getEmailLink = deps.fn.query('getEmailLink', {
+    policy: { access: 'public' },
     args: { token: v.optional(v.string()), confirm: v.optional(v.string()) },
+    returns: vEmailLink,
     handler: async (ctx, { token, confirm }): Promise<EmailLinkView | null> => {
       const secrets = liveSecrets(authSecrets())
       if (secrets.length === 0) return null
@@ -375,8 +389,10 @@ export function createEmailPreferences(deps: EmailPreferencesDeps): EmailPrefere
     },
   })
 
-  const unsubscribeByLink = mutationGeneric({
+  const unsubscribeByLink = deps.fn.mutation('unsubscribeByLink', {
+    policy: { access: 'public' },
     args: { token: v.string(), all: v.optional(v.boolean()) },
+    returns: v.boolean(),
     handler: async (ctx, { token, all }): Promise<boolean> => {
       if (token.length > 256) throw backendError('invalid_input', { field: 'token' }, '[nuxt-backend] unsubscribeByLink: this link does not work.')
       if (!await readUnsubscribe(token)) throw backendError('invalid_input', { field: 'token' }, '[nuxt-backend] unsubscribeByLink: this link does not work.')
@@ -385,8 +401,10 @@ export function createEmailPreferences(deps: EmailPreferencesDeps): EmailPrefere
     },
   })
 
-  const confirmEmailTopic = mutationGeneric({
+  const confirmEmailTopic = deps.fn.mutation('confirmEmailTopic', {
+    policy: { access: 'public' },
     args: { confirm: v.string() },
+    returns: v.union(v.literal('confirmed'), v.literal('nothing')),
     handler: async (ctx, { confirm }): Promise<'confirmed' | 'nothing'> => {
       const named = confirm.length <= 256 ? await readConfirmation(confirm) : null
       if (!named || !Object.hasOwn(topics, named.topic)) return 'nothing'
@@ -394,8 +412,10 @@ export function createEmailPreferences(deps: EmailPreferencesDeps): EmailPrefere
     },
   })
 
-  const recordTimeZone = mutationGeneric({
+  const recordTimeZone = deps.fn.mutation('recordTimeZone', {
+    policy: { access: 'user', sensitive: true },
     args: { timeZone: v.string() },
+    returns: v.null(),
     handler: async (ctx, { timeZone }): Promise<null> => {
       const { userId, email } = await caller(ctx, 'recordTimeZone')
       await ctx.runMutation(refs.seen, { userId, email, ...(isTimeZone(timeZone) ? { timeZone } : {}) })

@@ -106,7 +106,7 @@ agent files and skills.
 
 | Was | Now | Change | Note |
 |---|---|---|---|
-| `FunctionDeclaration` | `FunctionDeclaration` | reshaped | drops `impersonation`: while an administrator impersonates, every `admin`, `sensitive` and `recentSignIn` policy refuses, and nothing else can |
+| `FunctionDeclaration` | `FunctionDeclaration` | reshaped | drops `impersonation`: while an administrator impersonates, every `admin`, `sensitive` and `recentSignIn` policy refuses, and nothing else can. The builders it declares for take `{ args, returns, handler }`, `returns` required by type (`FunctionBuilder`) |
 | `impersonation: 'refused'` | `sensitive: true` | renamed | beside a function's `args`; `impersonation: 'allowed'` goes, as every function not `admin`, `sensitive` or `recentSignIn` lets a visit in. `billing.requireEntity` keeps its own `impersonation` |
 | `withFeature(key)` | `feature: key` | renamed | beside `args` of a `user` or `member` function: `member.query({ feature: 'reports', args, handler })` |
 | `withRole(role)` | `roles` | removed | an app-wide role of yours is checked in the handler, on `ctx.user.role`; workspace roles go beside `args` of a `member` function: `roles: ['owner']` |

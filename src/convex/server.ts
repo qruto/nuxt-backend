@@ -388,8 +388,8 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   const limiter = limits as AnyLimiter
   const workflows = setupWorkflows(components)
   const email = setupEmail(components, { ...options.email, paths, brand, labels, rateLimiter: limiter })
-  const notifications = setupNotifications(components, { ...options.notifications, email, paths })
-  const events = setupAudit(components, { ...options.events, notifications })
+  const notifications = setupNotifications(components, { ...options.notifications, email, paths, rateLimiter: limiter })
+  const events = setupAudit(components, { ...options.events, notifications, rateLimiter: limiter })
   // An optional domain is built only once its key is here. Building billing
   // reads the deployment's env (`BILLING_PROVIDER`, the provider's keys), and
   // an app without billing must not fail its push over a variable it never uses.
@@ -489,7 +489,7 @@ export type { Account } from './auth/account/index.js'
 export type { Admin, AdminWithReports } from './auth/admin/index.js'
 export { defineRetention, scheduleRetention } from './core/functions.js'
 export type { Policy } from './core/policy.js'
-export type { AuthorizationCtx, AuthorizationWorkspace, BackendError, BackendErrorArgs, BackendErrorCode, BackendErrorData, BackendErrorPayload, CallerRule, FunctionDeclaration, MemberFunctionDeclaration, FunctionUser, FunctionWorkspace, RetentionOptions, RetentionSchedule } from './core/functions.js'
+export type { AuthorizationCtx, AuthorizationWorkspace, BackendError, BackendErrorArgs, BackendErrorCode, BackendErrorData, BackendErrorPayload, CallerRule, FunctionBuilder, FunctionDeclaration, MemberFunctionDeclaration, FunctionUser, FunctionWorkspace, RetentionOptions, RetentionSchedule } from './core/functions.js'
 export { checkingIn, reportingErrors } from './core/monitoring/index.js'
 export type { BackendCronSchedule, CheckInOptions, CheckInStatus, CronInterval, ReportErrorOptions } from './core/monitoring/index.js'
 export type { RateLimitConfig } from './core/rate-limit.js'

@@ -413,8 +413,8 @@ what was decided:
   provider deleted never starts the free plan again. **Open: to close with account and workspace
   erasure.**
 - **Activity trail** (`audit:listActivity`, `audit:listWorkspaceActivity`, `audit:listAllActivity`,
-  `recordBackendEvent` and the auth layer's write points; 2026-10-19). Each read is for one reader
-  and answers `null` to anyone else, with the caller read fresh from the component's tables:
+  `recordBackendEvent` and the auth layer's write points; 2026-10-19). Each read is for one reader:
+  a person's answers `null` to anyone else, the administrators' refuses them as `forbidden`, with the caller read fresh from the component's tables:
   an account reads the rows about it, a workspace's owners and admins (by their role in the
   member table now) the rows inside the active workspace, an administrator (role and ban read
   now) every row; no scope names any of them, so an agent's token reads nothing. A page's cursor
@@ -433,7 +433,7 @@ what was decided:
   **New.**
 - **Admin console and impersonation** (`admin:listUsers`, `admin:getUser`, `admin:listWorkspaces`,
   `admin:getWorkspace`, `/admin/impersonate-user`, `/admin/ban-user`, `/admin/unban-user`;
-  2026-10-19). The console's reads answer `null` to anyone who is not an administrator now: the
+  2026-10-19). The console's reads refuse anyone who is not an administrator now as `forbidden`: the
   caller's role and ban are read fresh from the user table, an agent's token is refused (no scope
   names one), and so is a session opened by impersonating someone. Accounts carry no session
   token: a device session is its id and its times, and signing an account's devices out goes
@@ -454,7 +454,7 @@ what was decided:
   a hint; the one that counts runs in the function (`requireFlag`) and reads the override in the
   same transaction. `getFlags` is public by design: it answers each flag's value for the caller and
   the maintenance message, never an override, so nobody learns whom a flag targets; `listFlags`
-  answers `null` to anyone who is not an administrator now (role and ban read fresh, by the same
+  refuses (`forbidden`) anyone who is not an administrator now (role and ban read fresh, by the same
   `adminRoles` and `adminUserIds` the console takes), an agent and an administrator acting as
   someone. `setFlag` takes an administrator in person with a recent sign-in (its row of the
   sensitive-action table), refuses a key the app does not declare (it only removes an override a

@@ -15,9 +15,9 @@ interface Row { name: string, domain: string, kind: 'query' | 'mutation' | 'acti
 const rows = manifest.functions as Row[]
 
 /** The domains whose functions are all on the package's builder. */
-const ON_THE_BUILDER = ['access', 'account', 'admin', 'auth', 'waitlist']
-/** The domains still to move: B2b (the rest of the package) and B2c (billing). */
-const TO_MOVE = ['ai', 'billing', 'email', 'events', 'flags', 'notifications', 'referrals', 'storage', 'webhooks']
+const ON_THE_BUILDER = ['access', 'account', 'admin', 'ai', 'auth', 'email', 'events', 'flags', 'notifications', 'storage', 'waitlist', 'webhooks']
+/** The domains still to move: billing and its referrals (B2c). */
+const TO_MOVE = ['billing', 'referrals']
 
 describe('the package\'s functions on its builder', () => {
   it('sorts every domain into one of the two lists', () => {
@@ -43,10 +43,24 @@ describe('the package\'s functions on its builder', () => {
   })
 })
 
-/** The probe suite's words for the policy's: `authed` is `user`; an impersonation it refuses is `sensitive`, except for an administrator's, which always refuses one. */
-function probeAccess(probe: ProbePolicy): string {
-  return probe.access === 'authed' ? 'user' : probe.access === 'manage' ? 'user' : probe.access
+/**
+ * The probe suite's words for the policy's: `authed` is `user`; `manage` is a
+ * `member` policy that names workspace roles (the workspace's own trail), or a
+ * `user` one acting for the billing entity. An impersonation it refuses is
+ * `sensitive`, except for an administrator's, which always refuses one.
+ */
+function probeAccess(probe: ProbePolicy, policy: NonNullable<Row['policy']>): string {
+  if (probe.access === 'authed') return 'user'
+  if (probe.access === 'manage') return policy.roles ? 'member' : 'user'
+  return probe.access
 }
+
+/**
+ * Public functions whose handler refuses an administrator's visit on its own,
+ * which a `public` policy cannot say: the contact form stores no message as
+ * words the account never wrote.
+ */
+const REFUSES_VISITS_IN_HANDLER = new Set(['submitContactMessage'])
 
 describe('the probe suite and the manifest', () => {
   const probes: Record<string, ProbePolicy> = { ...POLICIES, ...OPT_IN_POLICIES }
@@ -56,9 +70,9 @@ describe('the probe suite and the manifest', () => {
     const probe = probes[`backend:${name}`]
     expect(probe, `the probe suite has no policy for backend:${name}`).toBeDefined()
     const policy = row.policy!
-    expect(policy.access).toBe(probeAccess(probe!))
+    expect(policy.access).toBe(probeAccess(probe!, policy))
     // What the probes call an impersonation refused: an administrator's always, else a sensitive one's or one taking a recent sign-in.
-    const refusesVisits = policy.access === 'admin' || policy.sensitive === true || policy.recentSignIn !== undefined
+    const refusesVisits = policy.access === 'admin' || policy.sensitive === true || policy.recentSignIn !== undefined || REFUSES_VISITS_IN_HANDLER.has(name)
     expect(refusesVisits, 'impersonation').toBe(probe!.impersonation === 'refused')
     expect(policy.recentSignIn !== undefined, 'recentSignIn').toBe(probe!.recentSignIn === true)
   })
@@ -76,48 +90,105 @@ const EXPECTED: Record<string, string> = {
   appealDecision: 'public',
   authConfig: 'public',
   cancelAccountDeletion: 'public',
+  cancelAnnouncement: 'admin+recentSignIn',
   checkInvite: 'public',
   chooseStorage: 'user+sensitive',
   completeOnboarding: 'user+sensitive',
+  confirmEmailTopic: 'public',
   createInvite: 'admin+recentSignIn',
   decideAppeal: 'admin+recentSignIn',
   decideReport: 'admin+recentSignIn',
   declineWaitlist: 'admin+recentSignIn',
+  deliverNotification: 'internal',
+  dismissActivation: 'user+sensitive',
+  dismissAnnouncement: 'user+sensitive',
   emailInvitations: 'internal',
+  enableShareLink: 'user',
+  endAnnouncement: 'admin+recentSignIn',
   eraseAccountData: 'internal',
   exportAccountData: 'user+sensitive',
+  exposeExperiment: 'public',
   flagCrime: 'admin+recentSignIn',
+  generateUploadUrl: 'user',
   getAccessConsole: 'admin',
   getAccessPhase: 'public',
   getAccountDeletion: 'user+sensitive',
   getAccountExport: 'user+sensitive',
+  getActivation: 'user',
+  getAnnouncements: 'public',
+  getAnnouncementsConsole: 'admin',
   getAppeal: 'public',
   getAuthUser: 'user',
   getConsentTerms: 'public',
   getConsents: 'user+sensitive',
+  getCosts: 'admin',
+  getEmailLink: 'public',
+  getEmailPreferences: 'user+sensitive',
+  getEmailStatus: 'user',
+  getExperiments: 'admin',
+  getFileUrl: 'user',
+  getFlags: 'public',
   getFunnel: 'admin',
+  getInboxConsole: 'admin',
+  getModerationStatement: 'user',
+  getNotificationChannels: 'user+sensitive',
   getOnboarding: 'user',
+  getPushConfig: 'public',
   getReports: 'admin',
+  getSandboxInbox: 'public',
+  getShareLink: 'user',
+  getSource: 'user',
+  getSuppressions: 'admin',
+  getUnreadCount: 'user+sensitive',
   getUser: 'admin',
   getWaitlistCaps: 'admin',
   getWaitlistConsole: 'admin',
   getWaitlistQuestions: 'public',
+  getWebhookDeliveries: 'admin',
   getWorkspace: 'admin',
   grantConsent: 'user+sensitive',
   joinWaitlist: 'public',
   leaveWaitlist: 'public',
+  liftSuppression: 'admin+recentSignIn',
+  listActivity: 'user',
+  listAllActivity: 'admin',
+  listFlags: 'admin',
+  listModerationFlags: 'admin',
+  listNotifications: 'user+sensitive',
   listSessions: 'user',
   listSignInAlerts: 'user',
   listUsers: 'admin',
+  listWorkspaceActivity: 'member+roles=admin,owner',
   listWorkspaces: 'admin',
+  markNotificationsRead: 'user+sensitive',
   noteWaitlist: 'admin+recentSignIn',
   planWaitlistWave: 'admin+recentSignIn',
+  previewAnnouncement: 'admin+recentSignIn',
+  previewEmails: 'internal',
+  publishAnnouncement: 'admin+recentSignIn',
+  recordSource: 'user+sensitive',
+  recordTimeZone: 'user+sensitive',
+  replayWebhookDelivery: 'admin+recentSignIn',
+  replyToInbox: 'admin+recentSignIn',
   reportContent: 'user+sensitive',
   revokeInvite: 'admin+recentSignIn',
   revokeSession: 'user+sensitive',
+  revokeShareLink: 'user',
+  sendAnnouncement: 'admin+recentSignIn',
+  sendEmailPreview: 'internal',
   sendNotice: 'public',
   setAccessPhase: 'admin+recentSignIn',
+  setEmailTopic: 'user+sensitive',
+  setFlag: 'admin+recentSignIn',
+  setNotificationChannel: 'user+sensitive',
   setUserRole: 'internal',
+  submitContactMessage: 'public',
+  subscribePush: 'user+sensitive',
+  syncEmail: 'internal',
+  syncInbound: 'internal',
+  unsubscribeAllTopics: 'user+sensitive',
+  unsubscribeByLink: 'public',
+  unsubscribePush: 'user+sensitive',
   updateProfile: 'user',
   waitlistStatus: 'public',
   withdrawConsent: 'user+sensitive',
@@ -146,7 +217,8 @@ describe('each packaged function\'s policy, read from the source', () => {
   // A stolen session that drains `write` must not keep the person from
   // signing it out, withdrawing a consent or taking their data.
   it('spends no write on the account\'s defence and its ways out', () => {
-    for (const name of ['revokeSession', 'withdrawConsent', 'chooseStorage', 'exportAccountData']) expect(spends.get(name), name).toBeNull()
+    const waysOut = ['revokeSession', 'withdrawConsent', 'chooseStorage', 'exportAccountData', 'unsubscribeAllTopics', 'unsubscribePush', 'revokeShareLink']
+    for (const name of waysOut) expect(spends.get(name), name).toBeNull()
     expect(spends.get('updateProfile')).toBe('write')
   })
 

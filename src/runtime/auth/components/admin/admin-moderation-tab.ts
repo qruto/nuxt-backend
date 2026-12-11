@@ -4,7 +4,7 @@ import type { ModerationFlag } from '../../../../convex/ai/moderation'
 import { formatDate } from '../../../core/utils/format'
 import { useLabels } from '../../../core/composables/use-labels'
 import { useCursorPages } from '../../../core/utils/cursor-pages'
-import { useAdminQuery } from '../../../core/utils/admin-query'
+import { useLiveQuery } from '../../../core/utils/live-query'
 import { useBackendNamespace } from '../../../core/utils/namespace'
 
 // The Moderation tab's state, headless: `AdminModeration.vue` renders it.
@@ -14,7 +14,7 @@ import { useBackendNamespace } from '../../../core/utils/namespace'
 
 /** The function of `ai.api` the Moderation tab reads. */
 interface ModerationApiRefs {
-  listModerationFlags?: FunctionReference<'query', 'public', { paginationOpts: { numItems: number, cursor: string | null }, escalated?: boolean }, { page: ModerationFlag[], isDone: boolean, continueCursor: string } | null>
+  listModerationFlags?: FunctionReference<'query', 'public', { paginationOpts: { numItems: number, cursor: string | null }, escalated?: boolean }, { page: ModerationFlag[], isDone: boolean, continueCursor: string }>
 }
 
 /** How many flags a page shows. */
@@ -31,10 +31,10 @@ export function useModerationTab() {
   const id = useId()
   const escalated = ref(false)
   // The page is read after `pages` exists: it reads its cursor from it.
-  let list = useAdminQuery<NonNullable<ModerationApiRefs['listModerationFlags']>>(undefined, 'skip')
+  let list = useLiveQuery<NonNullable<ModerationApiRefs['listModerationFlags']>>(undefined, 'skip')
   const pages = useCursorPages(() => `${escalated.value}:${PAGE_SIZE}`, () => list.data.value, () => list.isLoading.value)
   if (api.listModerationFlags) {
-    list = useAdminQuery(api.listModerationFlags, () => ({ paginationOpts: { numItems: PAGE_SIZE, cursor: pages.cursor.value }, ...(escalated.value ? { escalated: true } : {}) }))
+    list = useLiveQuery(api.listModerationFlags, () => ({ paginationOpts: { numItems: PAGE_SIZE, cursor: pages.cursor.value }, ...(escalated.value ? { escalated: true } : {}) }))
   }
 
   return {

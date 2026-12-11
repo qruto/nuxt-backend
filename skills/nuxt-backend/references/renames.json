@@ -536,7 +536,7 @@
       "to": "FunctionDeclaration",
       "change": "reshaped",
       "section": "Every function is `api.backend.<name>`, named for what it does",
-      "note": "drops `impersonation`: while an administrator impersonates, every `admin`, `sensitive` and `recentSignIn` policy refuses, and nothing else can",
+      "note": "drops `impersonation`: while an administrator impersonates, every `admin`, `sensitive` and `recentSignIn` policy refuses, and nothing else can. The builders it declares for take `{ args, returns, handler }`, `returns` required by type (`FunctionBuilder`)",
       "scope": [
         "backend/**/*.ts",
         "convex/**/*.ts"

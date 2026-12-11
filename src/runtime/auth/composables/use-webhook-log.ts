@@ -5,7 +5,7 @@ import type { WebhookService } from '../../../convex/core/webhook-guard.js'
 import type { WebhookDeliveryRow, WebhookReplay } from '../../../convex/auth/admin/webhooks.js'
 import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
-import { useAdminQuery } from '../../core/utils/admin-query'
+import { useLiveQuery } from '../../core/utils/live-query'
 import { combineState } from '../../core/utils/state'
 import { useBackendNamespace } from '../../core/utils/namespace'
 
@@ -17,7 +17,7 @@ const LOG_SIZE = 200
 
 /** The functions `backend/webhooks.ts` re-exports. */
 export interface WebhookLogApiRefs {
-  getWebhookDeliveries?: FunctionReference<'query', 'public', { limit?: number }, WebhookDeliveryRow[] | null>
+  getWebhookDeliveries?: FunctionReference<'query', 'public', { limit?: number }, WebhookDeliveryRow[]>
   replayWebhookDelivery?: FunctionReference<'action', 'public', { service: WebhookService, deliveryId: string }, WebhookReplay>
 }
 
@@ -54,7 +54,7 @@ export function useWebhookLog(options: UseWebhookLogOptions = {}): UseWebhookLog
   const auth = inject(ConvexAuthStateKey, null)
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
   const authLoading = computed(() => auth != null && auth.isLoading.value)
-  const read = useAdminQuery(api?.getWebhookDeliveries, () => (signedOut.value ? 'skip' : { limit: LOG_SIZE }))
+  const read = useLiveQuery(api?.getWebhookDeliveries, () => (signedOut.value ? 'skip' : { limit: LOG_SIZE }))
   const send = api?.replayWebhookDelivery ? useAction(api.replayWebhookDelivery) : null
   const actions = useActions({ signedOut: () => signedOut.value })
   const { isPending, run } = actions

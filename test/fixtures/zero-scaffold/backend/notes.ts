@@ -58,5 +58,6 @@ export const admission = query({
 /** A helper of a domain this app never configured. */
 export const plans = user.query({
   args: {},
+  returns: v.array(v.string()),
   handler: async ctx => backend.billing.activePlans(ctx),
 })

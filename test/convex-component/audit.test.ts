@@ -162,6 +162,11 @@ describe('recordBackendEvent', () => {
 })
 
 /** A page of a view, as the caller reads it. */
+/** The code a read refused with, or `null` when it answered. */
+function refusedWith(call: Promise<unknown>) {
+  return call.then(() => null, (error: unknown) => getBackendError(error)?.code ?? String(error))
+}
+
 async function page(caller: Pick<App, 'query'>, ref: typeof listActivity, cursor: string | null = null, numItems = 20) {
   return caller.query(ref, { paginationOpts: { numItems, cursor } }) as Promise<AuditPage | null>
 }
@@ -230,11 +235,11 @@ describe('the activity views', () => {
     expect(await page(t, listWorkspaceActivity)).toBeNull()
   })
 
-  test('an administrator reads every event; nobody else does', async () => {
+  test('an administrator reads every event; anyone else is refused', async () => {
     const { owner, admin } = await seedTrail()
     expect((await page(admin, listAllActivity))?.page).toHaveLength(4)
-    expect(await page(owner, listAllActivity)).toBeNull()
-    expect(await page(t, listAllActivity)).toBeNull()
+    expect(await refusedWith(page(owner, listAllActivity))).toBe('forbidden')
+    expect(await refusedWith(page(t, listAllActivity))).toBe('unauthenticated')
     expect(await page(t, listActivity)).toBeNull()
   })
 

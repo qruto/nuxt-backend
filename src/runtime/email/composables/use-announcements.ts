@@ -11,7 +11,6 @@ import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
 import { diagnostics } from '../../core/utils/diagnostics'
 import { useLiveQuery } from '../../core/utils/live-query'
-import { useAdminQuery } from '../../core/utils/admin-query'
 import { combineState } from '../../core/utils/state'
 import { useApiNamespace, useBackendNamespace } from '../../core/utils/namespace'
 
@@ -27,7 +26,7 @@ export type {
 export interface AnnouncementsApiRefs {
   getAnnouncements?: FunctionReference<'query', 'public', Record<string, never>, LiveAnnouncement[]>
   dismissAnnouncement?: FunctionReference<'mutation', 'public', { id: string }, null>
-  getAnnouncementsConsole?: FunctionReference<'query', 'public', Record<string, never>, AnnouncementsConsole | null>
+  getAnnouncementsConsole?: FunctionReference<'query', 'public', Record<string, never>, AnnouncementsConsole>
   publishAnnouncement?: FunctionReference<'mutation', 'public', PublishAnnouncementInput, { id: string }>
   endAnnouncement?: FunctionReference<'mutation', 'public', { id: string }, { ended: boolean }>
   previewAnnouncement?: FunctionReference<'mutation', 'public', { id: string }, { emailId: string | null }>
@@ -152,7 +151,7 @@ export function useAdminAnnouncements(options: UseAdminAnnouncementsOptions = {}
   const auth = inject(ConvexAuthStateKey, null)
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
   const authLoading = computed(() => auth != null && auth.isLoading.value)
-  const read = useAdminQuery(api.getAnnouncementsConsole, () => (signedOut.value ? 'skip' : {}))
+  const read = useLiveQuery(api.getAnnouncementsConsole, () => (signedOut.value ? 'skip' : {}))
   const actions = useActions({ signedOut: () => signedOut.value })
   const { isPending, run } = actions
   const missing = (name: string): never => {

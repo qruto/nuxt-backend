@@ -5,10 +5,9 @@ export const emailPolicies: Record<string, Policy> = {
   // email.ts. `getSandboxInbox`, public by design (a sandbox address's mail,
   // for demos and e2e runs), is not in the scaffold: only the website
   // re-exports it.
-  'backend:getEmailStatus': {
-    access: 'authed',
-    byDesign: 'The email id is the capability: `send` returns it to server code, and the status carries no recipient or body.',
-  },
+  // A recipient's own email, by the account's address (an administrator in
+  // person reads any): an id that leaked names no one else's status.
+  'backend:getEmailStatus': { access: 'authed', owned: true },
   // The preference center: the account's own topics, never an administrator's
   // to change for it, and the links in an email, whose signed token is the
   // authorization.

@@ -259,6 +259,14 @@ describe('the person\'s channel choices', () => {
     expect(await t.query(channelsRef, {})).toBeNull()
   })
 
+  // The choices are the person's own: an administrator acting as the account reads none of them, and a page settles on that.
+  test('read nothing for an administrator acting as the account, and change nothing for one', async () => {
+    const admin = await asUser(t, { role: 'admin', workspace: false })
+    const visit = await asUser(t, { impersonatedBy: admin.userId, workspace: false })
+    expect(await visit.query(channelsRef, {})).toBeNull()
+    await expect(visit.mutation(chooseRef, { type: 'auth.passkey_added', channel: 'email', enabled: false })).rejects.toThrow(/acting as this account/)
+  })
+
   test('leave out the kinds of a billing feature the deployment never used, until it does', async () => {
     const ada = await asUser(t, { email: 'ada@example.com', workspace: false })
     const types = async () => (await ada.query(channelsRef, {}))!.map(kind => kind.type)
